@@ -57,6 +57,12 @@ async def cleanup_loop() -> None:
             gone = await archive_events.purge()
             if gone:
                 logger.info("Cleanup removed {} archive events past retention", gone)
+            # The cached capture indexes are named after the domains that were
+            # looked at: they follow the scans out, and stay under a size.
+            from services import cdx
+            purged = await cdx.purge_cache()
+            if purged["removed"]:
+                logger.info("Cleanup removed {} cached index files", purged["removed"])
             from db import maintain
             await maintain()  # PRAGMA optimize + WAL checkpoint
         except asyncio.CancelledError:

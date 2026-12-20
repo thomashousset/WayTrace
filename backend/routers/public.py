@@ -18,6 +18,7 @@ from config import settings
 from db import (
     FTS_MAX_PAGES,
     delete_job,
+    domain_has_jobs,
     find_public_demo_scan,
     get_job_by_url_id,
     search_scan_pages,
@@ -160,7 +161,24 @@ async def delete_scan(url_id: str, request: Request):
         # it, so a running scan cannot resurrect itself after deletion.
         await store.cancel_job(live["id"])
     await delete_job(url_id)
+    await _forget_domain_if_last((live or persisted).get("domain"))
     return {"url_id": url_id, "deleted": True}
+
+
+async def _forget_domain_if_last(domain: str | None) -> None:
+    """Deleting the last scan of a domain also deletes what else names that
+    domain on this server: its cached capture index. It used to stay for good,
+    so the folder listed every domain ever looked at, deleted scans included.
+    Best effort: the scan is deleted whatever happens here."""
+    if not domain:
+        return
+    try:
+        if await domain_has_jobs(domain):
+            return
+        from services import cdx
+        await cdx.forget_domain(domain)
+    except Exception as exc:
+        logger.debug("could not forget the cached index of a deleted scan: {}", exc)
 
 
 @router.get("/s/{url_id}/search")
