@@ -30,6 +30,7 @@ from models import (
 from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
+from services import sources as scan_sources
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -135,6 +136,27 @@ _FAILURE_SIGNATURES: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# A scan that reads Common Crawl alone fails when its index cannot be read at
+# all. Kept out of _FAILURE_SIGNATURES, which matches exception texts and whose
+# codes the interface translates one by one: until it knows these, it shows
+# its sentence for an unidentified failure.
+_CC_FAILURES = {
+    "commoncrawl_paused":
+        "Common Crawl asked this server to slow down, and its requests are paused "
+        "for a few minutes. Archive.org scans are not affected. Try again later.",
+    "commoncrawl_blocked":
+        "Common Crawl is refusing connections from this server, so its requests "
+        "are paused for a while. Archive.org scans are not affected.",
+    "commoncrawl_disabled":
+        "Common Crawl is not enabled on this instance.",
+    "commoncrawl_unreachable":
+        "Common Crawl's index could not be read: it answered with an error, or not "
+        "within the time we allow. Try again later.",
+}
+_CC_FAILURE_CODES = {"commoncrawl_paused": "commoncrawl_paused", "blocked": "commoncrawl_blocked",
+                     "commoncrawl_disabled": "commoncrawl_disabled"}
+
+
 def classify_failure(exc: BaseException) -> tuple[str, str]:
     """Map an exception to (code, user-facing message).
 
@@ -149,6 +171,12 @@ def classify_failure(exc: BaseException) -> tuple[str, str]:
             f"The scan passed {settings.scan_timeout_seconds // 60} minutes and was "
             "stopped."
         )
+    from services.cc_politeness import CcError
+    if isinstance(exc, CcError):
+        # Common Crawl's failures have codes of their own: none of them is
+        # archive.org's doing, and the sentences above all name it.
+        code = _CC_FAILURE_CODES.get(exc.code, "commoncrawl_unreachable")
+        return code, _CC_FAILURES[code]
     text = str(exc).lower()
     for code, needle, message in _FAILURE_SIGNATURES:
         if needle in text:
@@ -405,6 +433,10 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
     # of it: the results of a scan that had just sent its thousands of
     # requests were dropped from memory, and the row left "running" had the
     # whole scan run again at the next start.
+    # The archive read, for the reuse guardrail. A Wayback scan leaves the
+    # column as every scan before it did (NULL, read as "wayback").
+    source = scan_sources.scan_source(live.get("config"))
+    source_kw = {"source": source} if source != scan_sources.WAYBACK else {}
     for pause in _SAVE_RETRY_PAUSES:
         if pause:
             await asyncio.sleep(pause)
@@ -419,6 +451,7 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
                 status=live.get("status", "failed"),
                 meta=live.get("meta"),
                 results=live.get("results"),
+                **source_kw,
             )
             break
         except Exception:
@@ -640,6 +673,149 @@ def _index_age(cdx_result: dict) -> int | None:
     return max(0, int(time.time() - cached_at)) if cached_at else None
 
 
+# ---------------------------------------------------------------------------
+# Common Crawl's part of a scan (services/sources.py). None of it runs for a
+# Wayback scan, the default and the only kind unless COMMONCRAWL_ENABLED.
+# ---------------------------------------------------------------------------
+
+def _require_commoncrawl() -> None:
+    from services.cc_politeness import CcError
+    if not settings.commoncrawl_enabled:
+        raise CcError("Common Crawl is not enabled on this instance", "commoncrawl_disabled")
+
+
+async def _fetch_cc_index(domain: str, config: ScanConfig | None, *, budget=None,
+                          deadline_seconds: float, wait_if_paused: bool,
+                          shared: bool = False, on_progress=None) -> dict:
+    from services import commoncrawl
+    read = commoncrawl.read_index_shared if shared else commoncrawl.read_index
+    kwargs = {"date_from": config.date_from if config else None,
+              "date_to": config.date_to if config else None,
+              "deadline_seconds": deadline_seconds, "wait_if_paused": wait_if_paused}
+    if not shared:
+        kwargs.update(budget=budget, on_progress=on_progress)
+    return await read(domain, **kwargs)
+
+
+async def _scan_indexes(job_id: str, domain: str, config: ScanConfig | None,
+                        use_wb: bool) -> tuple[dict, dict]:
+    """The indexes of a scan that reads Common Crawl, read at the same time
+    (two servers, two governors). Returns (Wayback answer, Common Crawl
+    state). Of a scan of both, one index failing leaves the other to make
+    the report, which says so; the scan fails only when neither answered."""
+    from services.cc_politeness import CcError, RequestBudget
+    _require_commoncrawl()
+    cc = {"result": None, "error": None, "wb_error": None, "budget": RequestBudget()}
+
+    async def _progress(done: int, total: int) -> None:
+        # The bar moves through the index phase (5 to 10 %); the step keeps
+        # its "Fetching snapshots" sentence, which the interface translates.
+        await store.update_job(job_id, progress=5 + int(5 * done / max(total, 1)))
+
+    cc_task = asyncio.ensure_future(_fetch_cc_index(
+        domain, config, budget=cc["budget"], deadline_seconds=settings.cc_index_deadline_seconds,
+        wait_if_paused=True, on_progress=None if use_wb else _progress))
+    cdx_result: dict = {"snapshots": [], "total_found": 0}
+    try:
+        if use_wb:
+            try:
+                cdx_result = await _fetch_index(domain)
+            except Exception as exc:
+                cc["wb_error"] = exc
+        try:
+            cc["result"] = await cc_task
+        except CcError as exc:
+            cc["error"] = exc
+    finally:
+        if not cc_task.done():
+            cc_task.cancel()
+            await asyncio.gather(cc_task, return_exceptions=True)
+    if cc["result"] is None:
+        if use_wb and cc["wb_error"] is None:
+            logger.warning("Common Crawl index unavailable for job {} ({}): Wayback only",
+                           job_ref(job_id), cc["error"])
+        else:
+            raise cc["wb_error"] or cc["error"]
+    elif cc["wb_error"] is not None:
+        logger.warning("Wayback index unavailable for job {} ({}): Common Crawl only",
+                       job_ref(job_id), cc["wb_error"])
+    return cdx_result, cc
+
+
+def _cc_meta(source: str, cc: dict | None, *, selected: int = 0, overlap: int = 0,
+             pages: list[dict] | None = None, stats: dict | None = None) -> dict:
+    """What a report that read Common Crawl says about its archives: which
+    were read (meta.sources), which failed, and Common Crawl's coverage and
+    cost (meta.commoncrawl). Empty for a Wayback scan, whose meta is what it
+    always was."""
+    if cc is None:
+        return {}
+    failed = {}
+    if cc.get("wb_error") is not None:
+        failed["wayback"] = classify_failure(cc["wb_error"])[0]
+    if cc.get("error") is not None:
+        failed["commoncrawl"] = classify_failure(cc["error"])[0]
+    read = [s for s in scan_sources.archives_of(source) if s not in failed]
+    result = cc.get("result")
+    cc_pages = [p for p in (pages or []) if p.get("source") == "commoncrawl"]
+    stats = stats or {}
+    budget = cc.get("budget")
+    out = {
+        "source": source,
+        "sources": read,
+        "commoncrawl": {
+            **scan_sources.commoncrawl_coverage(result, failed.get("commoncrawl")),
+            "selected": selected,
+            # Common Crawl captures of an address and month the Wayback
+            # selection already held, not downloaded: one capture counted once.
+            "dropped_as_duplicate": overlap,
+            "pages_scraped": sum(1 for p in cc_pages if p.get("html") is not None),
+            "pages_failed": sum(1 for p in cc_pages if p.get("html") is None),
+            "pages_truncated": sum(1 for p in cc_pages if p.get("truncated")),
+            "failures": stats.get("failures") or {},
+            "stopped": stats.get("stopped") or (result or {}).get("stopped"),
+            "requests": dict(budget.by_lane) if budget is not None else {},
+            "request_budget": budget.limit if budget is not None else None,
+            "budget_exhausted": bool(budget.exhausted) if budget is not None else False,
+            # In a report of both archives the page search covers the Wayback
+            # pages only: a hit links to a replay, which Common Crawl has not.
+            "searchable": source == scan_sources.COMMONCRAWL,
+        },
+    }
+    if failed:
+        out["sources_failed"] = failed
+    return out
+
+
+def _cc_selection(cc: dict | None, config: ScanConfig | None,
+                  wb_selected: list[dict]) -> tuple[dict | None, list[dict], int]:
+    """(filter result, captures to download, captures dropped as already in
+    the Wayback selection) for Common Crawl's part of a scan."""
+    result = (cc or {}).get("result")
+    if not result:
+        return None, [], 0
+    filtered = filter_snapshots(result.get("snapshots") or [], config)
+    capped = scan_sources.cap_selection(filtered["selected"])
+    kept, overlap = scan_sources.drop_overlap(capped, wb_selected)
+    return filtered, kept, overlap
+
+
+def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict | None,
+                   cat_set, cc: dict) -> dict:
+    """Subdomains from each archive's URLs, then one accumulator: the two
+    merged when both were read, Common Crawl's tagged as such when it was
+    read alone (services/sources.py)."""
+    host_rows = ((cc or {}).get("result") or {}).get("host_rows") or []
+    if cc_accum is None:
+        mine_subdomains(pages + host_rows, domain, accum, cat_set)
+        scan_sources.tag_one_source(accum, scan_sources.COMMONCRAWL)
+        return accum
+    mine_subdomains([p for p in pages if p.get("source") != "commoncrawl"], domain, accum, cat_set)
+    mine_subdomains([p for p in pages if p.get("source") == "commoncrawl"] + host_rows,
+                    domain, cc_accum, cat_set)
+    return scan_sources.merge_accums(accum, cc_accum)
+
+
 async def _scan_pipeline(
     job_id: str, domain: str, start: float,
     config: ScanConfig | None = None,
@@ -648,6 +824,16 @@ async def _scan_pipeline(
     empty_results = {cat: [] for cat in ALL_CATEGORIES}
     categories = resolve_categories(config)
     probe = _probes.get(job_id) or _ScanProbe()
+    # Which archives this scan reads (services/sources.py). For a Wayback
+    # scan `cc` stays None and every branch below that names Common Crawl
+    # is skipped: the scan runs, and asks archive.org, exactly as before.
+    source = scan_sources.scan_source(config)
+    use_wb = scan_sources.reads_wayback(source)
+    use_cc = scan_sources.reads_commoncrawl(source)
+    cc: dict | None = None
+    cc_selected: list[dict] = []
+    cc_overlap = 0
+    cc_stats: dict = {}
 
     try:
         pages_deduped = 0
@@ -685,19 +871,30 @@ async def _scan_pipeline(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
             _index_started = time.monotonic()
-            cdx_result = await _fetch_index(domain)
+            if use_cc:
+                cdx_result, cc = await _scan_indexes(job_id, domain, config, use_wb)
+            else:
+                cdx_result = await _fetch_index(domain)
             probe.phase("index_seconds", time.monotonic() - _index_started)
             index_age = _index_age(cdx_result)
             index_stale = bool(cdx_result.get("stale"))
-            inventory, inventory_missing, inventory_age = await _inventory_of_index(domain, cdx_result)
+            if cc is None or (use_wb and cc["wb_error"] is None):
+                inventory, inventory_missing, inventory_age = await _inventory_of_index(domain, cdx_result)
+            else:
+                # The URL inventory is built from the Wayback index rows.
+                inventory, inventory_missing, inventory_age = None, (
+                    "commoncrawl" if not use_wb else "no_index"), None
 
             # Phase 2: Filtering
             await store.update_job(
                 job_id, step="Selecting diverse snapshots...", progress=10
             )
             filtered = filter_snapshots(cdx_result["snapshots"], config)
+            cc_filtered = None
+            if cc is not None:
+                cc_filtered, cc_selected, cc_overlap = _cc_selection(cc, config, filtered["selected"])
 
-            if not filtered["selected"]:
+            if not filtered["selected"] and not cc_selected:
                 await store.update_job(
                     job_id,
                     status="completed",
@@ -722,6 +919,7 @@ async def _scan_pipeline(
                         # the domain served: documents, files, dead links.
                         "urls": await _keep_inventory(
                             job_id, inventory, inventory_missing, inventory_age, []),
+                        **_cc_meta(source, cc),
                     },
                     results=empty_results,
                 )
@@ -734,11 +932,25 @@ async def _scan_pipeline(
             pages_deduped = filtered.get("pages_deduped", 0)
             unique_paths = filtered.get("unique_paths")
             narrow_sample = bool(filtered.get("narrow_sample"))
+            if cc_filtered is not None:
+                # One report over both archives: its span and its counts
+                # cover both. The breadth stays the Wayback one when there
+                # is one (Common Crawl samples a domain far more thinly).
+                total_found += cc["result"]["total_found"]
+                pages_deduped += cc_filtered.get("pages_deduped", 0)
+                spans = [d for d in (date_first, cc_filtered["date_first_seen"]) if d]
+                date_first = min(spans) if spans else None
+                spans = [d for d in (date_last, cc_filtered["date_last_seen"]) if d]
+                date_last = max(spans) if spans else None
+                if not selected:
+                    unique_paths = cc_filtered.get("unique_paths")
+                    narrow_sample = bool(cc_filtered.get("narrow_sample"))
 
         # Phase 3: Scraping
+        n_selected = len(selected) + len(cc_selected)
         await store.update_job(
             job_id,
-            step=f"Scraping {len(selected)} archived pages...",
+            step=f"Scraping {n_selected} archived pages...",
             progress=15,
         )
 
@@ -750,6 +962,9 @@ async def _scan_pipeline(
         # CPU-bound extraction overlaps the (rate-limited, mostly-idle) network wait.
         cat_set = set(categories) if categories else None
         accum = new_accum()
+        # Of a scan of both archives, Common Crawl's pages are extracted into
+        # an accumulator of their own and merged at the end (_merge_sources).
+        cc_accum = new_accum() if (cc is not None and use_wb) else None
         page_seq: dict = {}
         _q: asyncio.Queue = asyncio.Queue()
         _DONE = object()
@@ -770,10 +985,16 @@ async def _scan_pipeline(
 
         scrape_stats: dict = {}
         _download_started = time.monotonic()
-        scrape_task = asyncio.ensure_future(
-            scrape_snapshots(selected, job_id, on_page=_on_page, stats=scrape_stats,
-                             deadline=_scrape_deadline(start))
-        )
+        if cc is not None:
+            scrape_task = asyncio.ensure_future(scan_sources.download_all(
+                scrape_snapshots, selected, cc_selected, job_id, on_page=_on_page,
+                wb_stats=scrape_stats, cc_stats=cc_stats, deadline=_scrape_deadline(start),
+                budget=cc["budget"]))
+        else:
+            scrape_task = asyncio.ensure_future(
+                scrape_snapshots(selected, job_id, on_page=_on_page, stats=scrape_stats,
+                                 deadline=_scrape_deadline(start))
+            )
         scrape_task.add_done_callback(lambda _t: _q.put_nowait(_DONE))
 
         extract_deadline = _extract_deadline(start)
@@ -800,7 +1021,9 @@ async def _scan_pipeline(
                     continue
                 _t0 = time.monotonic()
                 _chars = len(p["html"])
-                process_page(p, domain, accum, cat_set, page_seq)
+                process_page(p, domain,
+                             cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
+                             else accum, cat_set, page_seq)
                 # The raw page is not needed past this point: keep only the
                 # visible text the page index stores. The scraper's result
                 # list holds every page until the scan ends, so a 3000-page
@@ -827,7 +1050,11 @@ async def _scan_pipeline(
                 _pending["chars"] -= chunk_chars
                 _room.set()
             ex_seen += len(chunk)
-            live_counts = {c: len(accum[c]) for c in ALL_CATEGORIES if accum[c]}
+            if cc_accum is None:
+                live_counts = {c: len(accum[c]) for c in ALL_CATEGORIES if accum[c]}
+            else:
+                live_counts = {c: len(accum[c].keys() | cc_accum[c].keys())
+                               for c in ALL_CATEGORIES if accum[c] or cc_accum[c]}
             # Don't fight the scraper's step/progress during the overlap; just
             # stream the live counts so findings fill in as pages arrive.
             await store.update_job(job_id, live_counts=live_counts)
@@ -869,7 +1096,9 @@ async def _scan_pipeline(
         # Pages we skipped because archive.org was refusing this server's IP
         # (hard block), as opposed to genuine archive gaps. Surfaced so the UI
         # can explain an empty scan honestly instead of blaming "archive gaps".
-        pages_blocked = sum(1 for p in pages if p.get("error") == "blocked")
+        # Common Crawl's own refusals are counted in meta.commoncrawl.
+        pages_blocked = sum(1 for p in pages if p.get("error") == "blocked"
+                            and p.get("source") != "commoncrawl")
         # Pages the scan stopped asking for because archive.org cut the
         # connection on nearly every request (scraper._CUTS_TO_GIVE_UP). Not a
         # block of this server and not archive gaps, so counted apart.
@@ -882,9 +1111,14 @@ async def _scan_pipeline(
         # Finalize: subdomains from the CDX URLs (cheap), then convert the
         # accumulator to sorted result lists off the event loop.
         await store.update_job(job_id, step="Extracting OSINT data...", progress=94)
-        mine_subdomains(pages, domain, accum, cat_set)
+        if cc is not None:
+            accum = _merge_sources(pages, domain, accum, cc_accum, cat_set, cc)
+        else:
+            mine_subdomains(pages, domain, accum, cat_set)
         results = await asyncio.to_thread(finalize_accum, accum, categories)
         merge_analytics_ids(results)
+        if cc is not None:
+            scan_sources.fill_missing_sources(results)
         # Best-effort favicon hashing (breaker-gated, capped). Never fatal.
         # Bounded in time: it waits for rate tokens like any request, so a
         # pause asked by archive.org at the end of a scan used to be able to
@@ -893,10 +1127,17 @@ async def _scan_pipeline(
             _FAVICON_MAX_SECONDS,
             start + settings.scan_timeout_seconds - time.time() - _AFTER_FAVICONS_RESERVE_SECONDS,
         )
+        # The hashing asks the Wayback Machine for each icon: not for a scan
+        # of Common Crawl alone, and only for the icons a Wayback page
+        # carried in a scan of both, so archive.org gets no more of these
+        # requests than from a Wayback scan of the same pages.
+        favicons = results.get("favicons") or []
+        if cc is not None:
+            favicons = scan_sources.wayback_favicons(favicons) if use_wb else []
         try:
-            if favicon_seconds > 0:
+            if favicon_seconds > 0 and (cc is None or favicons):
                 await asyncio.wait_for(
-                    hash_favicons(results.get("favicons") or [], domain),
+                    hash_favicons(favicons, domain),
                     timeout=favicon_seconds,
                 )
         except asyncio.TimeoutError:
@@ -904,8 +1145,14 @@ async def _scan_pipeline(
                         favicon_seconds, job_ref(job_id))
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
+        if cc is not None:
+            scan_sources.keep_favicon_hashes(favicons, results)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
-        urls_meta = await _keep_inventory(job_id, inventory, inventory_missing, inventory_age, pages)
+        # The inventory lists the Wayback index: what the scan did with each
+        # of its addresses is told by the Wayback pages.
+        urls_meta = await _keep_inventory(
+            job_id, inventory, inventory_missing, inventory_age,
+            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"])
         inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
@@ -921,9 +1168,13 @@ async def _scan_pipeline(
             _uid = live.get("url_id") if live else None
             if _uid:
                 # The text was taken from each page as it was extracted.
+                # In a report of both archives a hit must open a Wayback
+                # replay: Common Crawl's pages are left out of the search
+                # (meta.commoncrawl.searchable).
                 fts_rows = [
                     (p.get("timestamp", ""), p.get("url", ""), p["text"])
                     for p in pages if p.get("text")
+                    and not (use_wb and p.get("source") == "commoncrawl")
                 ]
                 # Over the cap, spread the indexed pages across the whole
                 # period. Pages come in date order, and keeping the first
@@ -943,15 +1194,21 @@ async def _scan_pipeline(
         # gap rather than leaving the reader to subtract two numbers whose
         # meaning is not obvious.
         pages_attempted = len(pages)
-        truncated = pages_attempted < len(selected)
+        selected_total = len(selected) + len(cc_selected)
+        truncated = pages_attempted < selected_total
         truncation_reason = None
         if truncated:
+            # Common Crawl's request budget and its share of the deadline
+            # stop its download the way the scrape budget stops the Wayback
+            # one; meta.commoncrawl.stopped says which.
             truncation_reason = (
-                "scrape_budget" if scrape_stats.get("budget_exhausted") else "incomplete"
+                "scrape_budget"
+                if scrape_stats.get("budget_exhausted") or cc_stats.get("budget_exhausted")
+                else "incomplete"
             )
             logger.info(
                 "Partial coverage for job {}: {}/{} selected snapshots fetched ({})",
-                job_ref(job_id), pages_attempted, len(selected), truncation_reason,
+                job_ref(job_id), pages_attempted, selected_total, truncation_reason,
             )
         elif pages_unextracted:
             # Every page was asked for, but the scan ran out of time to read
@@ -966,7 +1223,7 @@ async def _scan_pipeline(
         meta = {
             "domain": domain,
             "total_snapshots_found": total_found,
-            "snapshots_analyzed": len(selected),
+            "snapshots_analyzed": selected_total,
             "pages_scraped": pages_scraped,
             "pages_failed": pages_failed,
             "pages_blocked": pages_blocked,
@@ -1019,6 +1276,10 @@ async def _scan_pipeline(
             # cost archive.org: see _ScanProbe.
             "timings": probe.timings(),
             "archive": probe.archive(scrape_stats),
+            # Absent from a Wayback scan: which archives were read, and
+            # Common Crawl's coverage and cost (see _cc_meta).
+            **_cc_meta(source, cc, selected=len(cc_selected), overlap=cc_overlap,
+                       pages=pages, stats=cc_stats),
         }
 
         await store.update_job(
@@ -1158,6 +1419,9 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
     fetch_cdx_snapshots reads the cache before anything else and refuses to
     send a request while the breaker is open.
     """
+    source = scan_sources.scan_source(body.config)
+    if source != scan_sources.WAYBACK:
+        return await _preflight_with_commoncrawl(body, request, response, source)
     try:
         # A preflight does not wait long for another WayTrace process on this
         # machine (a command-line scan) to give up its turn: it says so.
@@ -1205,6 +1469,109 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
         return await asyncio.to_thread(_assemble_preflight, cdx_result["snapshots"], body.domain)
 
 
+def _refuse_commoncrawl_disabled() -> None:
+    if not settings.commoncrawl_enabled:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": "commoncrawl_disabled",
+                    "message": "Common Crawl is not enabled on this instance."},
+        )
+
+
+# One Common Crawl index reading at a time per client address: the index is a
+# small shared server, and a preflight is open to anyone. A second look from
+# the same address waits for the first; two looks at the same domain share
+# one reading (commoncrawl.read_index_shared).
+_cc_preflight_locks: dict[str, asyncio.Lock] = {}
+
+
+@asynccontextmanager
+async def _cc_preflight_turn(client_ip: str):
+    from services.ip_utils import rate_key
+    key = rate_key(client_ip)
+    lock = _cc_preflight_locks.get(key)
+    if lock is None:
+        lock = _cc_preflight_locks[key] = asyncio.Lock()
+    try:
+        async with lock:
+            yield
+    finally:
+        if not lock.locked() and _cc_preflight_locks.get(key) is lock:
+            _cc_preflight_locks.pop(key, None)
+
+
+async def _preflight_with_commoncrawl(body: JobCreate, request: Request, response: Response | None,
+                                      source: str) -> PreflightResponse:
+    """The preflight of a scan that reads Common Crawl: what each archive
+    holds. Common Crawl's index is read for cc_preflight_deadline_seconds at
+    most, and only what is not already kept; a reading cut short says so
+    (sources.commoncrawl.partial) and leaves what it read to the scan.
+    Common Crawl being paused or failing is reported in the answer, never as
+    an error: the cached part is still worth showing."""
+    from services.cc_politeness import CcError
+    _refuse_commoncrawl_disabled()
+    if body.selected_snapshots:
+        raise HTTPException(status_code=422, detail={
+            "error": "selection_unsupported",
+            "message": "Choosing captures one by one is only offered for the Wayback Machine."})
+    use_wb = scan_sources.reads_wayback(source)
+    cc_result, cc_error = None, None
+
+    async def _cc() -> None:
+        nonlocal cc_result, cc_error
+        try:
+            async with _cc_preflight_turn(get_client_ip(request)):
+                cc_result = await _fetch_cc_index(
+                    body.domain, body.config, shared=True, wait_if_paused=False,
+                    deadline_seconds=settings.cc_preflight_deadline_seconds)
+        except CcError as exc:
+            cc_error = classify_failure(exc)[0]
+
+    cc_task = asyncio.ensure_future(_cc())
+    cdx_result = None
+    try:
+        if use_wb:
+            try:
+                async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
+                    cdx_result = await _fetch_index(body.domain)
+            except archive_lock.ArchiveBusy:
+                raise HTTPException(status_code=503, detail={
+                    "error": "archive_busy_local",
+                    "message": "Another WayTrace process on this machine is using archive.org "
+                               "(a command-line scan, most likely). Try again once it has finished.",
+                    "retry_after": 60})
+            except RuntimeError as exc:
+                code, message = classify_failure(exc)
+                if code == "archive_paused":
+                    paused = archive_health.is_open()
+                    raise HTTPException(status_code=503, detail={
+                        "error": "archive_paused",
+                        "message": archive_health.status()["message"] if paused else message,
+                        "retry_after": archive_health.seconds_remaining() if paused
+                        else archive_health.index_seconds_remaining()})
+                raise HTTPException(status_code=502, detail={"error": code, "message": message})
+        await cc_task
+    finally:
+        if not cc_task.done():
+            # The reading is shared and goes on for whoever else waits on it.
+            cc_task.cancel()
+            await asyncio.gather(cc_task, return_exceptions=True)
+
+    if response is not None and cdx_result is not None:
+        age = _index_age(cdx_result)
+        response.headers["X-Index-Age"] = str(age or 0)
+        response.headers["X-Index-Source"] = (
+            "live" if age is None else "stale-cache" if cdx_result.get("stale") else "cache")
+    main = cdx_result["snapshots"] if cdx_result is not None else (cc_result or {}).get("snapshots") or []
+    async with _get_assembly_sem():
+        answer = await asyncio.to_thread(_assemble_preflight, main, body.domain)
+    answer.suggested_config = answer.suggested_config.model_copy(update={"source": source})
+    answer.sources = {"commoncrawl": scan_sources.commoncrawl_coverage(cc_result, cc_error)}
+    if cdx_result is not None:
+        answer.sources["wayback"] = scan_sources.coverage(cdx_result["snapshots"])
+    return answer
+
+
 # ---------------------------------------------------------------------------
 # Scan CRUD
 # ---------------------------------------------------------------------------
@@ -1247,11 +1614,20 @@ async def create_scan(body: JobCreate, request: Request):
     # value: a scan never crosses an account boundary, because on this service
     # the domain itself is the sensitive part.
     owner_id: int | None = None
+    # The archive the scan reads. Anything but the Wayback Machine is refused
+    # unless COMMONCRAWL_ENABLED is set, before any lookup or request.
+    source = scan_sources.scan_source(body.config)
+    if source != scan_sources.WAYBACK:
+        _refuse_commoncrawl_disabled()
+        if body.selected_snapshots:
+            raise HTTPException(status_code=422, detail={
+                "error": "selection_unsupported",
+                "message": "Choosing captures one by one is only offered for the Wayback Machine."})
     # Guardrail: if this caller already has this domain in flight, attach them
     # to that scan instead of doubling the archive.org load (double submit, two
     # tabs, a refresh mid-queue).
     if not body.force and not body.selected_snapshots:
-        live_same = await store.find_live_job_for_domain(body.domain, owner_id)
+        live_same = await store.find_live_job_for_domain(body.domain, owner_id, source)
         if live_same is not None:
             return ScanCreateResponse(
                 job_id="", url_id=live_same["url_id"],
@@ -1271,7 +1647,7 @@ async def create_scan(body: JobCreate, request: Request):
     if not body.force and not body.selected_snapshots:
         from db import find_recent_scan_for_domain
         try:
-            existing = await find_recent_scan_for_domain(body.domain, owner_id)
+            existing = await find_recent_scan_for_domain(body.domain, owner_id, source)
         except Exception as exc:   # never let a lookup failure block a scan
             logger.debug("reuse lookup skipped: {}", exc)
             existing = None
@@ -1284,8 +1660,10 @@ async def create_scan(body: JobCreate, request: Request):
             )
 
     # archive.org circuit breaker open: refuse fast, queue nothing, send no
-    # request, so we never add load while it is rate-limiting us.
-    if archive_health.is_open():
+    # request, so we never add load while it is rate-limiting us. A scan of
+    # Common Crawl alone asks archive.org nothing and is not held by it; a
+    # pause of Common Crawl's own is waited out by the scan.
+    if scan_sources.reads_wayback(source) and archive_health.is_open():
         raise HTTPException(
             status_code=503,
             detail={"error": "archive_paused", "message": archive_health.status()["message"],

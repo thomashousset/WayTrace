@@ -375,7 +375,8 @@ async def test_an_existing_base_gets_the_table_and_keeps_its_scans(tmp_path):
     tables = {r[0] for r in await (await conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")).fetchall()}
     await conn.close()
-    assert version == 23 and "scan_urls" in tables
+    # The latest version: migrations after 23 apply on top (24 adds jobs.source).
+    assert version == db.MIGRATIONS[-1][0] and "scan_urls" in tables
     assert (await db.get_job_by_url_id("s1"))["meta"] == {"pages_scraped": 3}
     # And a second start changes nothing.
     await db.init_db(path)

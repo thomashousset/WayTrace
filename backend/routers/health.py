@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
 from services import archive_events, archive_health, archive_rate, maintenance
+from services import sources as scan_sources
 from store import store
 
 router = APIRouter(prefix="/api", tags=["health"])
@@ -75,7 +76,14 @@ async def diagnostics():
         "queue": {"active": len(store.active), "waiting": len(store.waiting)},
         "index_cache": await cdx.cache_stats(),
         "last_scans": archive_events.recent_scans(),
+        # Common Crawl's lanes, apart from archive.org's figures above.
+        **({"commoncrawl": _commoncrawl_diagnostics()} if settings.commoncrawl_enabled else {}),
     }
+
+
+def _commoncrawl_diagnostics() -> dict:
+    from services import cc_politeness
+    return cc_politeness.diagnostics()
 
 
 # Longest snapshot list a scan request may carry: the bound declared on
@@ -170,8 +178,22 @@ async def service_status():
             # so the page never states a limit the server does not apply.
             "snapshot_ceiling": max(int(settings.hosted_snapshot_ceiling or 0), 0),
             "max_selected_snapshots": _MAX_SELECTED_SNAPSHOTS,
+            # The archives a scan may read here: ["wayback"], plus
+            # "commoncrawl" when COMMONCRAWL_ENABLED is set. The scan form
+            # offers the choice only when there is one.
+            "sources": scan_sources.available(),
         },
+        **({"commoncrawl": _commoncrawl_status()} if settings.commoncrawl_enabled else {}),
     }
+
+
+def _commoncrawl_status() -> dict:
+    """ok / slow / paused for Common Crawl, as `archive` is for archive.org."""
+    try:
+        from services import cc_politeness
+        return cc_politeness.status()
+    except Exception:
+        return {"state": "ok", "cooldown_remaining": 0, "message": ""}
 
 
 @router.get("/stats", response_model=StatsResponse)

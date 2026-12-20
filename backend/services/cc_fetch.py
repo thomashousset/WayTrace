@@ -239,9 +239,11 @@ async def fetch_pages(snapshots: list[dict], job_id: str, *, on_page=None,
             results[i] = result
             outcomes["ok" if result.get("html") is not None else result.get("error", "failed")] += 1
             done["n"] += 1
-            if report_progress and (done["n"] % update_every == 0 or done["n"] == total):
-                await store.update_job(job_id, progress=15 + int(done["n"] / total * 60),
-                                       step=f"Reading Common Crawl record {done['n']}/{total}")
+            completed = done["n"]
+            if report_progress and (completed % update_every == 0 or completed == total):
+                # The scraper's own words: the interface re-writes this shape.
+                await store.update_job(job_id, progress=15 + int(completed / total * 60),
+                                       step=f"Scraping page {completed}/{total}")
             if on_page is not None:
                 handing["n"] += 1
                 idle.clear()

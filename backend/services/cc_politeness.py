@@ -489,8 +489,8 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
             raise CcBlocked(f"{lane.breaker.label} refuses this server")
         if lane.breaker.is_open():
             if not wait_if_paused:
-                raise CcPaused(f"{lane.breaker.label} is cooling down for "
-                               f"{lane.breaker.seconds_remaining()}s")
+                raise CcPaused(f"Common Crawl paused: {lane.breaker.label} asked this server "
+                               f"to slow down, {lane.breaker.seconds_remaining()}s left")
             pause = max(1.0, min(lane.breaker.seconds_remaining() + 1.0, 20.0))
             if _now() + pause >= deadline:
                 raise last or CcDeadline("deadline reached while Common Crawl was paused")

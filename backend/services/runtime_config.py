@@ -142,6 +142,51 @@ TUNABLES: dict[str, Tunable] = {
     "archive_hard_streak_reset": Tunable(
         "archive", "int", "Quiet gap that resets the refusal escalation.",
         recommended=900, min=60, max=7200, unit="s"),
+    # Common Crawl, when commoncrawl_enabled is on (services/cc_politeness.py).
+    # Read on every request: no hook needed. Its index is one small shared
+    # server, hence the low red zones; it always takes one connection at most.
+    "cc_index_rate_per_minute": Tunable(
+        "archive", "int", "Common Crawl: starting request rate towards its index server.",
+        recommended=20, min=1, max=60, unit="req/min",
+        risk={"direction": "above", "orange": 30, "red": 60}),
+    "cc_index_rate_max": Tunable(
+        "archive", "int", "Common Crawl: ceiling of the index request rate.",
+        recommended=30, min=1, max=60, unit="req/min",
+        risk={"direction": "above", "orange": 30, "red": 60}),
+    "cc_data_rate_per_minute": Tunable(
+        "archive", "int", "Common Crawl: starting rate of record downloads.",
+        recommended=60, min=1, max=600, unit="req/min",
+        risk={"direction": "above", "orange": 120, "red": 300}),
+    "cc_data_rate_max": Tunable(
+        "archive", "int", "Common Crawl: ceiling of the record download rate.",
+        recommended=120, min=1, max=600, unit="req/min",
+        risk={"direction": "above", "orange": 120, "red": 300}),
+    "cc_data_concurrency": Tunable(
+        "archive", "int", "Common Crawl: simultaneous record downloads, all scans combined.",
+        recommended=2, min=1, max=8,
+        risk={"direction": "above", "orange": 3, "red": 5}),
+    "cc_request_budget": Tunable(
+        "archive", "int", "Common Crawl: requests one scan may send, index and records. 0 removes the bound.",
+        recommended=400, min=0, max=10000, infinite_at=0,
+        risk={"direction": "above", "orange": 1000, "red": 3000}),
+    "cc_max_pages_per_scan": Tunable(
+        "archive", "int", "Common Crawl: records downloaded per scan, chosen year by year.",
+        recommended=300, min=1, max=5000,
+        risk={"direction": "above", "orange": 1000, "red": 3000}),
+    "cc_max_crawls": Tunable(
+        "archive", "int", "Common Crawl: crawls read per scan, the newest of each year.",
+        recommended=16, min=1, max=60,
+        risk={"direction": "above", "orange": 24, "red": 48}),
+    "cc_max_pages_per_crawl": Tunable(
+        "archive", "int", "Common Crawl: index pages read per crawl (about 3000 captures each).",
+        recommended=2, min=1, max=20,
+        risk={"direction": "above", "orange": 4, "red": 10}),
+    "cc_preflight_deadline_seconds": Tunable(
+        "archive", "int", "Common Crawl: longest index reading for the scope page; the scan reads the rest.",
+        recommended=45, min=5, max=120, unit="s"),
+    "cc_index_deadline_seconds": Tunable(
+        "archive", "int", "Common Crawl: longest index reading within a scan.",
+        recommended=300, min=30, max=1800, unit="s"),
     # --- snapshot selection ------------------------------------------------
     "hosted_snapshot_ceiling": Tunable(
         "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
@@ -180,6 +225,10 @@ TUNABLES: dict[str, Tunable] = {
         "advanced", "choice", "Verbosity of the server logs.",
         recommended="INFO", restart=True,
         choices=("DEBUG", "INFO", "WARNING", "ERROR")),
+    # Read by each scan request and preflight: applies at once.
+    "commoncrawl_enabled": Tunable(
+        "advanced", "bool", "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.",
+        recommended=False),
 }
 
 # Boot values, captured before any override lands: what "reset" returns to.
