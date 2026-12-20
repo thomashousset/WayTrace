@@ -233,7 +233,9 @@ async def export_scan_html(url_id: str):
 # exfiltrate the rest of the sheet the moment an analyst opened the download.
 # Prefixing with an apostrophe is what spreadsheets read as "this is text":
 # the value stays legible and strips back to the original in one character.
-_FORMULA_LEAD = ("=", "+", "-", "@", "\t", "\r")
+# The four full-width forms are there because some East Asian spreadsheet
+# setups fold them to their ASCII twin before deciding what a cell is.
+_FORMULA_LEAD = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
 
 
 def _csv_safe(value) -> str:
