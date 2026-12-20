@@ -1,4 +1,4 @@
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    /* No @import here: the fonts are local files declared in index.html (#wt-fonts). This sheet is embedded as it is in the offline export, so it must name no file. */
 
     :root {
       /* Deep truffle-brown dark default. Sans-only. Hierarchy via weight/size/caps, never serif. */
@@ -51,7 +51,7 @@
       --ease-out: cubic-bezier(.16,1,.3,1);
 
       --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Fira Code', monospace;
+      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Fira Code', monospace;
     }
 
     /* Light mode: cool porcelain white, deliberate contrast with the warm dark. */
