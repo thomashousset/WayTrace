@@ -129,6 +129,13 @@
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01"/><path d="M10 9h.01"/><path d="M14 9h.01"/><path d="M18 9h.01"/><path d="M6 13h.01"/><path d="M18 13h.01"/><path d="M9 15h6"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3Z"/></symbol>
 </svg>
 <a class="skip-link" href="#wt-main" onclick="skipToMain(event)" data-i18n="skip.main">Skip to the main content</a>
 
@@ -561,11 +568,12 @@
 <div id="view-results" class="view">
   <div class="results-page">
     <div id="error-results" class="error-msg"></div>
+    <!-- Who, when, how much of the archive, and the actions: two bands. -->
     <div class="results-header">
-      <div>
+      <div class="rp-id">
         <div class="results-domain-row">
           <h1 class="results-domain" id="res-domain"></h1>
-          <span class="tag results-domain-tag">ARCHIVE</span>
+          <span class="tag results-domain-tag" id="res-status"></span>
         </div>
         <div class="results-meta" id="res-meta"></div>
       </div>
@@ -573,16 +581,20 @@
         <button class="btn" onclick="openExportDrawer()" data-i18n="Export">Export</button>
       </div>
     </div>
-    <div id="res-favicons"></div>
+    <!-- Coverage, highlights and presence: the thirty-second reading. -->
+    <section class="r2-ov" id="r2-overview" aria-labelledby="r2-ov-title" hidden></section>
     <div id="report2">
-      <div class="r2-toolbar">
-        <div class="seg r2-views" role="tablist" aria-label="Report view">
-          <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span data-i18n="Categories">Categories</span></button>
-          <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span data-i18n="Activity">Activity</span></button>
-        </div>
-        <div class="r2-searches">
-          <label class="r2-search">
-            <span class="cap" data-i18n="Filter extracted results">Filter extracted results</span>
+      <!-- One query bar, sticky: the view, the filter, the period, the page
+           text search; the presence tabs; the filters in force as tokens. -->
+      <div class="rp-query" id="r2-query">
+        <div class="rq-row rq-row1">
+          <div class="seg r2-views" role="tablist" aria-label="Report view">
+            <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
+            <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
+          </div>
+          <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
+          <label class="r2-search rq-filter">
+            <span class="sr-only" data-i18n="Filter extracted results">Filter extracted results</span>
             <span class="field">
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
               <input id="r2-filter" class="input" type="text" autocomplete="off" spellcheck="false"
@@ -591,28 +603,34 @@
               <kbd class="kbd" aria-hidden="true">/</kbd>
             </span>
           </label>
-          <label class="r2-search r2-search-server">
-            <span class="cap" data-i18n="Search the archived pages">Search the archived pages</span>
-            <input type="search" id="pagesearch-input" class="input" autocomplete="off"
-                   placeholder="any word in the archived HTML…"
-                   data-i18n-ph="any word in the archived HTML…"
-                   aria-label="Search the archived page content"
-                   onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
-                   oninput="debouncedPageSearch()">
+          <details class="wt-menu rq-period" id="r2-period" hidden>
+            <summary class="btn"></summary>
+            <div class="wt-menu-pop r2-period-pop"></div>
+          </details>
+          <label class="r2-search r2-search-server rq-pages">
+            <span class="sr-only" data-i18n="Search the archived pages">Search the archived pages</span>
+            <span class="field">
+              <svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg>
+              <input type="search" id="pagesearch-input" class="input" autocomplete="off"
+                     placeholder="any word in the archived HTML…"
+                     data-i18n-ph="any word in the archived HTML…"
+                     aria-label="Search the archived page content"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
+                     oninput="debouncedPageSearch()">
+            </span>
           </label>
+          <button class="btn btn-ghost btn-icon r2-kbhint" type="button" onclick="showKbHelp()" aria-label="keyboard shortcuts" title="keyboard shortcuts" data-i18n-aria="kb.hint" data-i18n-title="kb.hint"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
         </div>
+        <div class="rq-row rq-row2" id="r2-summary"></div>
+        <div class="rq-tokens" id="r2-tokens" hidden></div>
       </div>
-      <button class="r2-kbhint" type="button" onclick="showKbHelp()">
-        <kbd>?</kbd><span data-i18n="kb.hint">keyboard shortcuts</span>
-      </button>
       <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
-      <div id="r2-summary"></div>
-      <!-- DEMO 2.0 (B) -->
-      <div id="r2-scrub" class="scrub"></div>
       <div class="r2-body">
-        <aside class="r2-rail" id="r2-rail"></aside>
+        <aside class="r2-rail" id="r2-rail" aria-label="Categories" data-i18n-aria="Categories"></aside>
         <div class="r2-main" id="r2-main"></div>
       </div>
+      <!-- Values ticked in the table, and what can be done with them. -->
+      <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" hidden></div>
     </div>
     <!-- A star is the one thanks an open-source project can count; asked
          once, under a finished report, never in a popup. -->
@@ -674,7 +692,7 @@
   <div class="kb-panel" role="dialog" aria-label="Keyboard shortcuts">
     <h2 class="kb-title" data-i18n="kb.title">Keyboard Shortcuts</h2>
     <div class="kb-list">
-      <span class="kb-key">t</span><span class="kb-desc" data-i18n="kb.t">Switch to the Activity view</span>
+      <span class="kb-key">t</span><span class="kb-desc" data-i18n="kb.t">Switch to the timeline</span>
       <span class="kb-key">e</span><span class="kb-desc" data-i18n="kb.e">Open / close Export drawer</span>
       <span class="kb-key">/</span><span class="kb-desc" data-i18n="kb.slash">Focus the search field</span>
       <span class="kb-key">h</span><span class="kb-desc" data-i18n="kb.h">Go to scan History</span>

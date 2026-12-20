@@ -73,7 +73,8 @@ def test_a_link_carries_the_filter_and_its_category(live_server, page):
 
 def test_back_returns_to_the_previous_category_without_reloading(live_server, page):
     _open(page, live_server)
-    first = page.locator("#r2-rail .r2-rlink.on").inner_text()
+    # A report opens on all its findings, not on its first category.
+    assert page.locator("#r2-rail .r2-rall.on").count() == 1
     page.locator(".r2-rlink", has_text="Subdomains").first.click()
     page.locator("#r2-vbtn-activity").click()
     assert "view=activity" in page.evaluate("location.hash")
@@ -83,7 +84,7 @@ def test_back_returns_to_the_previous_category_without_reloading(live_server, pa
     assert page.locator("#r2-rail .r2-rlink.on").inner_text().startswith("Subdomains")
     page.go_back()
     page.wait_for_timeout(300)
-    assert page.locator("#r2-rail .r2-rlink.on").inner_text() == first
+    assert page.locator("#r2-rail .r2-rall.on").count() == 1
     assert page.locator("#view-results.active").count() == 1     # still on the report
     assert page.evaluate("window.__loads") == 1
 
