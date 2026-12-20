@@ -1526,6 +1526,9 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
                     deadline_seconds=settings.cc_preflight_deadline_seconds)
         except CcError as exc:
             cc_error = classify_failure(exc)[0]
+        except Exception as exc:     # never a 500 for the second archive
+            logger.warning("Common Crawl preflight for {} failed: {!r}", body.domain, exc)
+            cc_error = "commoncrawl_unreachable"
 
     cc_task = asyncio.ensure_future(_cc())
     cdx_result = None

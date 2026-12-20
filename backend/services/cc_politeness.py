@@ -464,6 +464,19 @@ async def drain(resp, cap: int = 64 * 1024) -> bytes:
     return bytes(out[:cap])
 
 
+async def _token(lane: Lane, deadline: float) -> bool:
+    """A token of the lane's governor, or False if none comes before the
+    deadline."""
+    left = deadline - _now() - _MIN_ATTEMPT_SECONDS
+    if left <= 0 or lane.rate.hold_remaining() >= left:
+        return False
+    try:
+        await asyncio.wait_for(lane.rate.acquire(), timeout=left)
+    except asyncio.TimeoutError:
+        return False
+    return True
+
+
 async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
                   read: Callable[[object], Awaitable[object]],
                   deadline: float, budget: RequestBudget | None = None,
@@ -500,7 +513,10 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
             raise last or CcDeadline("deadline reached")
         wait = None
         async with lane.sem.get():
-            await lane.rate.acquire()
+            # A pause (a Retry-After of up to ten minutes, asked by an answer
+            # to another request) is waited out only as far as the deadline.
+            if not await _token(lane, deadline):
+                raise last or CcDeadline("deadline reached while Common Crawl asked to wait")
             # The slot and the token took time: look again before sending.
             if lane.breaker.is_hard_block() or lane.breaker.is_open():
                 continue
@@ -514,7 +530,8 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
             async def _hop() -> None:
                 # A redirect hop is a request like another: its own token,
                 # its own share of the budget.
-                await lane.rate.acquire()
+                if not await _token(lane, deadline):
+                    raise CcDeadline("deadline reached before a redirect could be followed")
                 if budget is not None:
                     budget.take(lane.name)
                 lane.sent += 1
