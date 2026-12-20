@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 from loguru import logger
 from selectolax.parser import HTMLParser
 
-from . import prefilter
+from . import guards, prefilter
 from .helpers import (
     canonicalize_phone_key,
     bucket_key,
@@ -627,7 +627,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # blobs that carry "telephone":"…" / "phone":"…". The key whitelist
     # keeps this from harvesting arbitrary strings.
     for node in ctx.tree.css("script"):
-        body = node.text() or ""
+        body = guards.regex_text(node.text() or "")
         if not body:
             continue
         # Cheap pre-check on potentially large script bodies before the
@@ -832,7 +832,7 @@ def _cat_subdomains(ctx: ExtractionContext) -> None:
         try:
             data = json.loads(body)
         except (json.JSONDecodeError, ValueError):
-            for m in subdomain_re.finditer(body):
+            for m in subdomain_re.finditer(guards.regex_text(body)):
                 _record_subdomain(ctx, m.group(0), "jsonld")
             continue
         _walk_jsonld_for_subdomains(ctx, data)
@@ -1306,6 +1306,16 @@ CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = {
 # JSON-LD structured data fans out across multiple buckets (persons, phones,
 # organizations, addresses), so it runs if any of those is requested.
 _JSONLD_STRUCTURED_CATEGORIES = {"persons", "phones", "organizations", "addresses"}
+# The two it alone fills: what a page lost when the pass was skipped.
+_JSONLD_ONLY_CATEGORIES = ("organizations", "addresses")
+
+# The categories the report ranks as leaks run first: a page that spends its
+# time budget (guards.PAGE_TIME_BUDGET_SECONDS) has at least been read for
+# them. JWTs and directory listings, the other two, are read by process_page
+# whatever the time. The rest keeps the registry's order; none of these four
+# shares a bucket with another extractor, so moving them changes no result.
+_LEAKS_FIRST = ("api_keys", "connection_strings", "cloud_buckets", "internal_ips")
+_RUN_ORDER = _LEAKS_FIRST + tuple(c for c in CATEGORY_EXTRACTORS if c not in _LEAKS_FIRST)
 
 
 # ---------------------------------------------------------------------------
@@ -1317,13 +1327,31 @@ def extract_page(
     html: str, page_url: str, timestamp: str, domain: str, accum: dict,
     categories: set[str] | None = None,
     response_headers: dict | None = None,
+) -> dict | None:
+    """Extract one page into ``accum``. Returns what the per-page limits cut
+    (``guards.PageGuard.report``), None when they cut nothing."""
+    with guards.page_guard(len(html)) as guard:
+        _extract_page(
+            html, page_url, timestamp, domain, accum, categories,
+            response_headers, guard,
+        )
+        return guard.report()
+
+
+def _extract_page(
+    html: str, page_url: str, timestamp: str, domain: str, accum: dict,
+    categories: set[str] | None,
+    response_headers: dict | None,
+    guard: guards.PageGuard,
 ) -> None:
     html = strip_wayback_artifacts(html)
     tree = HTMLParser(html)
+    # The DOM extractors read the whole tree; the regexes a bounded text.
+    html = guards.regex_text(html)
     ctx = ExtractionContext(
         tree=tree,
         raw_text=html,
-        visible_text=tree.text(separator=" "),
+        visible_text=guards.regex_text(tree.text(separator=" ")),
         domain=domain,
         month=ts_to_month(timestamp),
         accum=accum,
@@ -1336,8 +1364,13 @@ def extract_page(
     # Without this, a NoneType in any single category lets extract_page_safe
     # discard EVERY category's findings for the page (lost emails, phones,
     # subdomains... all wiped by one stray .strip() on None).
-    for cat, fn in CATEGORY_EXTRACTORS.items():
+    for cat in _RUN_ORDER:
+        fn = CATEGORY_EXTRACTORS[cat]
         if categories is not None and cat not in categories:
+            continue
+        # Between two categories is the only place a page can be stopped.
+        if guard.out_of_time():
+            guard.skipped.append(cat)
             continue
         try:
             fn(ctx)
@@ -1348,6 +1381,12 @@ def extract_page(
             )
 
     if categories is None or categories & _JSONLD_STRUCTURED_CATEGORIES:
+        if guard.out_of_time():
+            guard.skipped += [
+                c for c in _JSONLD_ONLY_CATEGORIES
+                if categories is None or c in categories
+            ]
+            return
         try:
             extract_jsonld_structured(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, ctx.domain)
         except Exception as exc:

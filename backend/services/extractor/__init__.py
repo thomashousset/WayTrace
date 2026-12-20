@@ -8,6 +8,7 @@ from .finalize import (  # noqa: F401
     new_accum, mine_subdomains, process_page,
 )
 from .highlights import compute_highlights  # noqa: F401
+from .guards import summarize_extraction_limits  # noqa: F401
 
 # Re-export patterns and helpers for tests and external consumers
 from .patterns import (  # noqa: F401
@@ -58,6 +59,7 @@ __all__ = [
     "finalize_accum",
     "compute_highlights",
     "extract_all",
+    "summarize_extraction_limits",
     # Patterns
     "EMAIL_RE", "PHONE_RE", "TRACKER_PATTERNS", "SOCIAL_PATTERNS",
     "S3_RE", "GCS_RE", "AZURE_RE", "DO_SPACES_RE",
