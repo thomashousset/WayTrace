@@ -2,9 +2,12 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
+from services.extractor.french_business_ids_extract import extract_french_business_ids
 
 
 def _run(html: str) -> list[dict]:
@@ -71,10 +74,10 @@ def test_detects_siret_bare_with_context():
 
 
 def test_detects_tva_fr_number():
-    html = "<p>TVA FR40552081317</p>"
+    html = "<p>TVA FR03552081317</p>"
     items = _run(html)
     tva = next(it for it in items if it["type"] == "tva_fr")
-    assert tva["value"] == "FR40552081317"
+    assert tva["value"] == "FR03552081317"
 
 
 def test_detects_rcs_with_city_and_siren():
@@ -159,3 +162,32 @@ def test_ignores_long_numeric_id_in_english_prose():
     # An 11-digit order id is not a 9- or 14-digit identifier; no detection.
     html = "<p>Your order 12345678901 has shipped via courier.</p>"
     assert _run(html) == []
+
+
+# ---------------------------------------------------------------------------
+# VAT key: (12 + 3 x (SIREN mod 97)) mod 97
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("html,value", [
+    ("<p>TVA FR44732829320</p>", "FR44732829320"),
+    ("<p>TVA : FR 44 732 829 320</p>", "FR44732829320"),
+    ("<p>TVA : FR-44-732829320</p>", "FR44732829320"),
+    ("<p>N° TVA intracommunautaire FR44.732.829.320</p>", "FR44732829320"),
+])
+def test_tva_with_the_right_key_is_validated(html, value):
+    [tva] = [it for it in extract_french_business_ids(html) if it["type"] == "tva_fr"]
+    assert (tva["value"], tva["validated"]) == (value, True)
+
+
+@pytest.mark.parametrize("html", [
+    "<p>TVA FR00732829320</p>",          # wrong key
+    "<p>TVA : FR-40-732829320</p>",      # wrong key, dashes
+    "<p>code FRAB123456789 ref FR12345678901</p>",   # a letter key with no "TVA", a product code
+])
+def test_tva_with_a_wrong_key_is_not_reported(html):
+    assert [it for it in extract_french_business_ids(html) if it["type"] == "tva_fr"] == []
+
+
+def test_a_letter_key_is_kept_unvalidated_next_to_the_word():
+    [tva] = [it for it in extract_french_business_ids("<p>N° TVA : FRAB732829320</p>") if it["type"] == "tva_fr"]
+    assert tva["validated"] is False

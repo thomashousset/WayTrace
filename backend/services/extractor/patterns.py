@@ -716,7 +716,7 @@ CRYPTO_PATTERNS = {
 # number, not a SIREN, and is rejected by the backreference.
 SIREN_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}(?![\d])")
 SIRET_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
-TVA_FR_RE = re.compile(r"\bFR[ ]?[0-9A-HJ-NP-Z]{2}[ .]?\d{3}[ .]?\d{3}[ .]?\d{3}\b")
+TVA_FR_RE = re.compile(r"\bFR[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
 RCS_RE = re.compile(
     r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,
