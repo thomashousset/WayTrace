@@ -243,7 +243,20 @@ def coerce(key: str, value) -> object:
 def _run_hooks(hooks: set[str]) -> None:
     if "rate_reset" in hooks:
         from services import archive_rate
+        # reset() rebuilds the governor from the settings, and forgets with it
+        # a pause in progress: saving the starting rate or the burst, or
+        # resetting the settings, in the middle of a Retry-After let every
+        # queued request leave at once, at the full starting rate. A pause
+        # archive.org asked for is not a setting. It is put back for the time
+        # it had left, on a bucket that exists so that hold() empties it, and
+        # the refusal behind it is reported again so the rate that follows the
+        # pause is the reduced one.
+        held = archive_rate.hold_remaining()
         archive_rate.reset()
+        if held > 0:
+            archive_rate._get_bucket()
+            archive_rate.hold(held)
+            archive_rate.report_refusal()
     if "sem_reset" in hooks:
         from services import scraper
         scraper.reset_global_semaphore()
