@@ -214,6 +214,13 @@ def _reset_archive_singletons():
             _ah._last_hard_trip_at = 0.0
             _ah._last_latency = 0.0
             _ah._last_latency_at = 0.0
+            _ah._index_fails.clear()
+            _ah._index_open_until = 0.0
+            _ah._index_timeouts_total = 0
+        # What the index client remembers between two calls: the requests in
+        # flight and the failures it does not ask about again.
+        from services import cdx as _cdx
+        _cdx.reset_state_for_tests()
 
     _clear()
     yield

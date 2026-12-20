@@ -133,11 +133,25 @@ async def test_one_attempt_no_longer_pauses_the_service_on_its_own(monkeypatch, 
 async def test_refusals_still_feed_the_breaker(monkeypatch, events):
     # The protection is unchanged: refusals keep counting, and enough of them
     # in the window still pause every scan.
-    _install(monkeypatch, 403)
-    for _ in range(archive_health._FAIL_THRESHOLD):
+    session = _install(monkeypatch, 403)
+    for n in range(archive_health._FAIL_THRESHOLD):
         with pytest.raises(RuntimeError):
-            await cdx.fetch_cdx_snapshots("x.com", use_cache=False, retries=2)
+            # One domain each: a refusal is remembered, and the same domain
+            # asked again sends nothing (test_a_refused_domain_is_not_asked_again).
+            await cdx.fetch_cdx_snapshots(f"refused-{n}.example", use_cache=False, retries=2)
+    assert session.get.call_count == archive_health._FAIL_THRESHOLD
     assert archive_health.is_open()
+
+
+@pytest.mark.asyncio
+async def test_a_refused_domain_is_not_asked_again(monkeypatch, events):
+    session = _install(monkeypatch, 403)
+    for _ in range(4):
+        with pytest.raises(cdx.CdxRefused) as exc:
+            await cdx.fetch_cdx_snapshots("x.com", use_cache=False, retries=2)
+        assert "403" in str(exc.value)
+    assert session.get.call_count == 1
+    assert events == ["http_5xx"]
 
 
 @pytest.mark.asyncio
@@ -168,7 +182,7 @@ async def test_the_scan_does_not_fall_back_after_a_refusal(monkeypatch):
 
     monkeypatch.setattr(scan_mod, "fetch_cdx_snapshots", _refuse)
     with pytest.raises(cdx.CdxRefused):
-        await scan_mod._fetch_index("x.com", cache_fallback=True)
+        await scan_mod._fetch_index("x.com")
     assert calls == ["timestamp:6"]
 
 
@@ -184,7 +198,7 @@ async def test_the_fallback_still_runs_after_a_timeout(monkeypatch):
         return {"snapshots": [], "total_found": 0}
 
     monkeypatch.setattr(scan_mod, "fetch_cdx_snapshots", _slow_then_ok)
-    result = await scan_mod._fetch_index("ex.com", cache_fallback=False)
+    result = await scan_mod._fetch_index("ex.com")
     assert result["total_found"] == 0
     assert calls == ["timestamp:6", "urlkey"]
 

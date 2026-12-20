@@ -22,7 +22,7 @@ async def _counts(monkeypatch, value):
     monkeypatch.setattr(settings, "archive_retry_count", value)
     monkeypatch.setattr(scan_mod, "fetch_cdx_snapshots", _down)
     with pytest.raises(RuntimeError):
-        await scan_mod._fetch_index("retry.example.com", cache_fallback=False)
+        await scan_mod._fetch_index("retry.example.com")
     return seen
 
 

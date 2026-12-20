@@ -26,6 +26,14 @@ async def boot(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "database_url", str(tmp_path / "wt.db"))
     monkeypatch.setattr(settings, "log_dir", str(tmp_path / "logs"))
     monkeypatch.setattr(settings, "log_level", "INFO")
+
+    # The two background loops are not what is tested, and stopping them in
+    # the middle of a database call leaves a worker thread answering a loop
+    # that is gone.
+    async def _idle(*a, **k):
+        return None
+    monkeypatch.setattr(main, "queue_worker_loop", _idle)
+    monkeypatch.setattr(main, "cleanup_loop", _idle)
     runtime_config.reset_state_for_tests()
     main._configure_logging()                  # what the import did, at INFO
     await dbmod.init_db(settings.database_url)
