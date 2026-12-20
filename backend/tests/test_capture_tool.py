@@ -151,9 +151,13 @@ def test_the_finished_report_came_out_of_the_real_pipeline(seeded):
     assert len(filled) >= 10
     assert meta["total_findings"] == sum(len(results[name]) for name in filled)
     assert results["highlights"], "the server computes highlights for a report with findings"
-    # No finding sends the page to archive.org for a favicon thumbnail.
-    assert results["favicons"]
-    assert all(not f["source_url"].startswith("https://web.archive.org") for f in results["favicons"])
+    # The favicons are the copies the scan kept, served by the instance; one
+    # of them has none (an SVG), for the pictures of the placeholder.
+    favicons = results["favicons"]
+    kept = [f for f in favicons if isinstance(f.get("image"), int)]
+    assert kept and len(kept) < len(favicons)
+    status, _body = server.request("GET", f"/api/s/{server.ids['report']}/favicons/{kept[0]['image']}")
+    assert status == 200
 
 
 def test_the_finished_report_has_a_url_inventory_worth_showing(seeded):
@@ -279,11 +283,12 @@ def test_load_is_held_until_the_page_reports_ready(seeded):
     assert server.take_report("shot-under-test") is None
 
 
-def test_the_local_copy_of_the_archive_serves_icons_only(seeded):
+def test_the_capture_server_keeps_no_copy_of_the_archive(seeded):
+    # The report loads no image from the archive any more: the copy of it
+    # the capture server used to answer under /__capture__/ is gone.
     server, _ = seeded
     mirror = "/__capture__/web.archive.org/web/20200101000000im_/https://www.acme-industries.example"
-    assert server.request("GET", mirror + "/static/brand/favicon-32.png")[0] == 200
-    assert server.request("GET", mirror + "/contact")[0] == 404
+    assert server.request("GET", mirror + "/static/brand/favicon-32.png")[0] == 404
 
 
 # --- nothing leaves -----------------------------------------------------------

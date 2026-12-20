@@ -797,6 +797,11 @@ const I18N_EN = {
   'more.all': 'Show all ({n})',
   'more.cooc': 'Show the {n} other values',
   'more.fav': 'Show the {n} other favicons',
+  'fav.open': 'Open the archived icon on web.archive.org',
+  'fav.notkept': 'This scan kept no copy of this icon. Open it on web.archive.org',
+  'fav.notkept_nolink': 'This scan kept no copy of this icon',
+  'fd.fav': 'Icon',
+  'fd.fav.kept': 'The copy this scan downloaded to hash the icon, shown from this instance.',
   'filter.in': '{n} results for “{q}” in {c}',
   'filter.widen': 'Search every category',
   'filter.clear': 'Clear the filter',
@@ -1895,6 +1900,11 @@ const I18N = {
     'more.all': 'Tout afficher ({n})',
     'more.cooc': 'Afficher les {n} autres valeurs',
     'more.fav': 'Afficher les {n} autres favicons',
+    'fav.open': "Ouvrir l'icône archivée sur web.archive.org",
+    'fav.notkept': "Ce scan n'a pas gardé de copie de cette icône. L'ouvrir sur web.archive.org",
+    'fav.notkept_nolink': "Ce scan n'a pas gardé de copie de cette icône",
+    'fd.fav': 'Icône',
+    'fd.fav.kept': "La copie que ce scan a téléchargée pour hacher l'icône, affichée depuis cette instance.",
     'filter.in': '{n} résultats pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
@@ -7087,17 +7097,16 @@ function renderReport2(info, findings, job) {
   report2Render();
 }
 
-/* Show the site's own (archived) favicon next to the scan name. Uses the most
-   recent favicon finding's archived image (only archive.org is contacted); falls
-   back to just the name if none or the image fails. */
+/* Show the site's own (archived) favicon next to the scan name: the most
+   recent one the scan kept, served by this instance. Just the name when it
+   kept none, or when the image does not load. */
 function _r2SetHeaderFavicon(domain) {
   const el = document.getElementById('res-domain');
   if (!el) return;
-  const favs = (_r2.byCat.get('favicons') || []).slice();
+  const favs = (_r2.byCat.get('favicons') || []).filter(f => _r2FavSrc(f));
   favs.sort((a, b) => String(b.last_seen || '').localeCompare(String(a.last_seen || '')));
-  const src = favs.length ? _r2FavSrc(favs[0]) : '';
-  if (src) {
-    el.innerHTML = `<img class="res-fav" src="${escAttr(src)}" alt="" onerror="this.remove()">${esc(domain || '')}`;
+  if (favs.length) {
+    el.innerHTML = `<img class="res-fav" src="${escAttr(_r2FavSrc(favs[0]))}" alt="" onerror="this.remove()">${esc(domain || '')}`;
   } else {
     el.textContent = domain || '';
   }
@@ -8853,34 +8862,59 @@ function firstMonthStr(mi) {                 // month index -> "YYYY-MM"
   return y + '-' + String(m).padStart(2, '0');
 }
 
-/* The archived image of a favicon. Built on the address of the icon, read at
-   the date of the capture that carried it, as the server does it
-   (favicon_hash._wayback_raw_url). It was built on the address of the PAGE,
-   which archive.org answers with HTML, so every tile showed its fallback. */
+/* The image of a favicon, as this instance holds it: the copy its scan kept
+   (metadata.image), served from /api/s/{id}/favicons/{n}, or embedded as a
+   data: image in an exported report. Never an address on another host: the
+   page used to load each icon from web.archive.org, and every reader of a
+   report told archive.org who they were and which domain they looked at.
+   '' when the scan kept none. */
+const FAV_DATA_RE = /^data:image\/(?:png|gif|jpeg|webp|x-icon);base64,[A-Za-z0-9+/]+={0,2}$/;
 function _r2FavSrc(f) {
-  const m = f.metadata || {};
-  const page = /^(.*?\/web\/)(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
-  if (!page || !/(^|\/)web\.archive\.org\/web\/$/.test(page[1].replace(/^https?:\/\//, ''))) return '';
-  let icon = '';
-  try { icon = new URL(m.url || f.value || '', page[3]).href; } catch (_) { return ''; }
-  if (!/^https?:\/\//.test(icon) || /[\s\\]/.test(icon)) return '';
-  return `${page[1]}${page[2]}im_/${icon}`;
+  const n = f && f.metadata ? f.metadata.image : null;
+  if (!Number.isInteger(n) || n < 0 || n >= 10000) return '';
+  if (IS_EXPORT) {
+    const kept = (_r2.job && _r2.job.favicon_images) || {};
+    const d = Object.prototype.hasOwnProperty.call(kept, String(n)) ? kept[String(n)] : '';
+    return typeof d === 'string' && FAV_DATA_RE.test(d) ? d : '';
+  }
+  return _r2.job && _r2.job.url_id ? `/api/s/${encodeURIComponent(_r2.job.url_id)}/favicons/${n}` : '';
 }
-/* Favicon evolution gallery: each archived favicon, oldest first (only
-   archive.org is contacted), with a tile in its place when none loads. */
+/* The archived icon itself, for a reader who wants to see on archive.org one
+   the scan did not keep: a link they open, never an image the page loads.
+   Built on the address of the icon at the date of the capture that carried
+   it, as the server asks for it (favicon_hash._wayback_raw_url). */
+function _r2FavArchived(f) {
+  const m = f.metadata || {};
+  const page = /^https:\/\/web\.archive\.org\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
+  if (!page) return '';
+  let icon = '';
+  try { icon = new URL(m.url || f.value || '', page[2]).href; } catch (_) { return ''; }
+  if (!/^https?:\/\//.test(icon) || /[\s\\]/.test(icon)) return '';
+  return `https://web.archive.org/web/${page[1]}im_/${icon}`;
+}
+// The tile of a favicon: its kept image, or the placeholder. Either way a
+// link to the archived icon when there is one, opened only by a click.
+function _r2FavTile(f, cls) {
+  const src = _r2FavSrc(f), arch = _r2FavArchived(f);
+  const img = src
+    ? `<img class="r2-favimg" src="${escAttr(_r2FavSrc(f))}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">${icon('globe')}</span>`
+    : `<span class="r2-favph">${icon('globe')}</span>`;
+  const said = t(src ? 'fav.open' : 'fav.notkept');
+  return arch
+    ? `<a class="r2-favico${cls ? ' ' + cls : ''}" href="${escAttr(arch)}" target="_blank" rel="noopener noreferrer" title="${escAttr(said)}" aria-label="${escAttr(said)}">${img}</a>`
+    : `<span class="r2-favico${cls ? ' ' + cls : ''}"${src ? '' : ` title="${escAttr(t('fav.notkept_nolink'))}"`}>${img}</span>`;
+}
+/* Favicon evolution gallery: each favicon, oldest first, with a tile in its
+   place when the scan kept no image of it. Nothing is asked of another host. */
 function report2Favicons() {
   const favs = (_r2.byCat.get('favicons') || []).slice()
     .sort((a, b) => String(a.first_seen || '').localeCompare(String(b.first_seen || '')));
   if (!favs.length) return '';
   const cells = favs.slice(0, report2State.favAll ? favs.length : 6).map(f => {
     const m = f.metadata || {};
-    const src = _r2FavSrc(f);
     const hash = (m.md5 || m.sha256 || '').slice(0, 8);
     const span = [f.first_seen, f.last_seen].filter(Boolean).join(' → ');
-    const img = src
-      ? `<img class="r2-favimg" src="${escAttr(src)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">${icon('globe')}</span>`
-      : `<span class="r2-favph">${icon('globe')}</span>`;
-    return `<div class="r2-favera"><div class="r2-favico">${img}</div>
+    return `<div class="r2-favera">${_r2FavTile(f)}
       <span class="r2-favm"><b>${esc(span || '·')}</b>${hash ? esc(hash) : ''}</span></div>`;
   }).join('<span class="r2-favarr">→</span>');
   const rest = report2State.favAll ? 0 : favs.length - 6;
@@ -9559,7 +9593,14 @@ function renderFindingDrawer(finding) {
     `;
   }
 
-  body.innerHTML = hero + hashSection + sourceSection + coSection;
+  // A favicon: the image the scan kept of it, from this instance, or the
+  // placeholder and the link to the archived icon.
+  const favSection = finding.category === 'favicons'
+    ? `<div class="fd-section-label">${esc(t('fd.fav'))}</div>`
+      + `<div class="fd-fav">${_r2FavTile(finding)}<p class="fd-note">${esc(t(_r2FavSrc(finding) ? 'fd.fav.kept' : 'fav.notkept_nolink'))}</p></div>`
+    : '';
+
+  body.innerHTML = hero + favSection + hashSection + sourceSection + coSection;
 }
 
 // The value of the open detail, to the clipboard.

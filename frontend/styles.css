@@ -2006,6 +2006,11 @@
     .r2-favm b { display: block; font-weight: var(--fw-regular); color: var(--text-dim); }
     .r2-favarr { color: var(--text-faint); }
     .r2-favmore { flex: none; }
+    /* A tile is a link to the archived icon, opened by a click only. */
+    a.r2-favico:hover { border-color: var(--border-hover); }
+    .fd-fav { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+    .fd-fav .r2-favico { flex: none; width: 48px; height: 48px; }
+    .fd-fav .fd-note { margin: 0; }
 
     /* Scan details, folded under the header. */
     .r2-scandetails { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }

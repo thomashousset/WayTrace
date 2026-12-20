@@ -72,9 +72,10 @@ def install(monkeypatch, tmp_path, stall_at: int = 30):
 
 
 def keep_sources(hash_favicons):
-    """The capture tool's favicon double, without the one thing it does for
-    the screenshots: pointing source_url at the capture server's own copy of
-    the archive. A report keeps its Wayback addresses."""
+    """The capture tool's favicon double, with whatever it does to source_url
+    undone. It used to point it at the capture server's own copy of the
+    archive, for the screenshots; it no longer does, and a report keeps its
+    Wayback addresses either way."""
     async def hashed(favicons, domain):
         sources = [item.get("source_url") for item in favicons]
         try:

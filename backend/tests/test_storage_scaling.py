@@ -69,11 +69,12 @@ async def _fetch(sql, *params):
 @pytest.mark.asyncio
 async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     versions = [v for v, _sql in db.MIGRATIONS]
-    # 23 (the URL inventories) and 24 (jobs.source, the archive a scan read)
-    # came after them: see test_url_inventory_storage.py and
-    # test_commoncrawl_scan.py.
-    assert versions == sorted(versions) and versions[-4:] == [21, 22, 23, 24]
-    assert {21, 22, 23, 24} <= db._IDEMPOTENT_MIGRATIONS
+    # 23 (the URL inventories), 24 (jobs.source, the archive a scan read)
+    # and 25 (the favicons a scan kept) came after them: see
+    # test_url_inventory_storage.py, test_commoncrawl_scan.py and
+    # test_favicons_served_by_the_instance.py.
+    assert versions == sorted(versions) and versions[-5:] == [21, 22, 23, 24, 25]
+    assert {21, 22, 23, 24, 25} <= db._IDEMPOTENT_MIGRATIONS
     await db.index_scan_pages("s1", _pages("alpha"))
     # Applied a second time over themselves, as after a start interrupted
     # between a migration and the version it stamps.

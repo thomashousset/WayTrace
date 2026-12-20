@@ -14,7 +14,7 @@ from loguru import logger
 
 from config import settings
 from db import save_job as _save_job_to_db
-from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_urls
+from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_favicons, save_scan_urls
 from selectolax.parser import HTMLParser
 from models import (
     DateRange,
@@ -39,7 +39,7 @@ from services.extractor import (
 from services.extractor.helpers import remove_nodes
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
-from services.favicon_hash import hash_favicons
+from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
 from services.filters import (
     filter_snapshots, _compute_cap, _normalize_path, _score_path, _evenly_spaced,
     _allocate_budget_by_year,
@@ -707,6 +707,32 @@ async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None
         return {"available": False, "reason": "error"}
 
 
+async def _keep_favicons(job_id: str, kept: list) -> None:
+    """Store the icons the favicon hashing read, and write on each favicon
+    finding the number its image is served under ("image", see
+    GET /api/s/{url_id}/favicons/{n}). A finding without it shows a
+    placeholder. Best effort: an icon that cannot be kept never costs the
+    scan, and nothing is asked of archive.org here."""
+    if not kept:
+        return
+    try:
+        live = await store.get_job(job_id)
+        url_id = live.get("url_id") if live else None
+        if not url_id:
+            return
+        marks, rows = numbered_icons(kept)
+        if not rows:
+            return
+        await save_scan_favicons(url_id, rows)
+        for item, n in marks:
+            # In a scan of both archives the hashing was handed copies, each
+            # pointing at its finding (sources.wayback_favicons).
+            target = item.get("_of") if isinstance(item.get("_of"), dict) else item
+            target["image"] = n
+    except Exception as exc:
+        logger.warning("favicons not kept for job {}: {!r}", job_ref(job_id), exc)
+
+
 def _index_age(cdx_result: dict) -> int | None:
     """Seconds since this index was read from archive.org, None when it has
     just been (no cache involved)."""
@@ -1184,12 +1210,16 @@ async def _scan_pipeline(
         # redirects, used to be asked for after that.
         if ((await store.get_job(job_id)) or {}).get("stop_requested"):
             favicon_seconds = 0
+        # The icons the hashing reads, kept for the report to show from this
+        # server (favicon_hash.keeping): no request is added for them.
+        kept_icons: list = []
         try:
             if favicon_seconds > 0 and (cc is None or favicons):
-                await asyncio.wait_for(
-                    hash_favicons(favicons, domain),
-                    timeout=favicon_seconds,
-                )
+                with keeping_favicons(kept_icons):
+                    await asyncio.wait_for(
+                        hash_favicons(favicons, domain),
+                        timeout=favicon_seconds,
+                    )
         except asyncio.TimeoutError:
             logger.info("favicon hashing stopped after {:.0f}s for job {}",
                         favicon_seconds, job_ref(job_id))
@@ -1197,6 +1227,7 @@ async def _scan_pipeline(
             logger.debug("favicon hashing skipped: {}", exc)
         if cc is not None:
             scan_sources.keep_favicon_hashes(favicons, results)
+        await _keep_favicons(job_id, kept_icons)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
         # The inventory lists the Wayback index: what the scan did with each
         # of its addresses is told by the Wayback pages.
