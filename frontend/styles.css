@@ -1805,6 +1805,9 @@
     .r2-rmn i { width: 6px; height: 6px; border: 1.5px solid var(--state-removed); border-radius: var(--radius-full); }
     .r2-rmn + .r2-c { margin-left: var(--sp-1); }
     .r2-rlink.zero { color: var(--text-faint); }
+    /* A view of the category above it, told by its indent and a smaller
+       type: no rule or bar on its edge. */
+    .r2-rlink.r2-rsub { min-height: 26px; padding-left: calc(var(--sp-3) + var(--sp-4)); font-size: var(--fs-xs); }
     .r2-rall { color: var(--text); font-weight: var(--fw-medium); }
     .r2-rgroup { margin-top: var(--sp-3); }
     .r2-rgh { min-height: 26px; color: var(--text-faint); }
@@ -1890,6 +1893,7 @@
     .dt .c-first, .dt .c-last { width: 80px; }
     .dt .c-occ { width: 60px; }
     .dt .c-src { width: 108px; }
+    .dt .c-links { width: 96px; white-space: nowrap; }
     .dt .c-copy { width: 64px; padding-left: 0; text-align: right; white-space: nowrap; }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
@@ -2059,6 +2063,8 @@
       .findings .c-occ { order: 8; text-align: right; }
       .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
       .findings > tbody > tr.r2-row > td.c-src { display: none; }
+      .findings .c-links { order: 9; }
+      .findings > tbody > tr.r2-domrow { padding-left: var(--sp-2); }  /* no box to tick */
       .findings .lvl-w { max-width: 132px; }
       .findings > tbody > tr.r2-cooc-row, .findings > tbody > tr.r2-more-row { display: block; }
       .findings > tbody > tr.r2-cooc-row > td, .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }

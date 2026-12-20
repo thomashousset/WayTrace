@@ -114,6 +114,13 @@ beyond the first 200, the search in the archived pages works on large scans,
 and the open category, filter and tab live in the report's address, so a
 reload or a shared link opens the same view.
 
+**Unique outgoing domains have a line of their own.** The outgoing links
+grouped by site, a toggle inside the category since 2.4 that readers did not
+find, are now a line of the rail under "Outgoing links", in the table of the
+rest of the report (state, span, first and last seen, links), kept in the
+address (`out=domains`). "Copy column" copies the domains it shows, no longer
+the links behind them, and a click on a site lists its links.
+
 Also: running the tests no longer contacts archive.org (the suite blocks any
 connection that is not local), CI lints the code, tests Python 3.12 and 3.13
 and builds and starts the Docker image, and `tools/capture` photographs every
