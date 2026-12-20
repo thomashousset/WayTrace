@@ -31,7 +31,9 @@ from services import archive_health
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
+    summarize_extraction_limits,
 )
+from services.extractor.helpers import remove_nodes
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons
 from services.filters import (
@@ -55,8 +57,10 @@ def _visible_text(html: str | None) -> str:
         return ""
     try:
         tree = HTMLParser(html)
-        for node in tree.css("script, style, noscript, template"):
-            node.decompose()
+        # Not node.decompose() in a loop: on a tag left open the engine frees
+        # tens of thousands of attributes one at a time and rescans the list
+        # each time (28 s for a 2 MB page). remove_nodes bounds that case.
+        remove_nodes(tree.css("script, style, noscript, template"))
         root = tree.body or tree.root
         return root.text(separator=" ", strip=True) if root is not None else ""
     except Exception:
@@ -687,6 +691,11 @@ async def _scan_pipeline(
             "pages_abandoned": pages_abandoned,
             "pages_truncated": pages_truncated,
             "pages_unextracted": pages_unextracted,
+            # Pages the extractor read only in part: text over the size limit,
+            # categories skipped when a page ran out of time, values dropped
+            # by the per-page ceiling. All zero and empty on an ordinary scan.
+            # A value last seen on such a page is not proof that it was removed.
+            "extraction": summarize_extraction_limits(pages),
             # What the download cost archive.org: requests sent, redirect
             # hops and retries included, and connections opened.
             "requests_sent": scrape_stats.get("requests"),
