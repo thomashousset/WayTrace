@@ -29,7 +29,9 @@ from config import settings
 from services import archive_health, archive_rate
 from services.net_guard import GuardedResolver, guarded_wayback_get
 from services import identity
-from services.scraper import _get_global_sem
+from services.scraper import (
+    PacedRedirects, _get_global_sem, escapes_archived_site, read_body,
+)
 
 # A favicon is tiny; cap the read so a mislabelled large asset can't hurt us.
 _MAX_FAVICON_BYTES = 512 * 1024
@@ -108,6 +110,12 @@ def _wayback_raw_url(item: dict, domain: str) -> str | None:
     abs_url = _abs_favicon(item.get("url") or "", domain)
     if not abs_url:
         return None
+    # The address comes from a <link> in an archived page. With enough "../"
+    # it left /web/<timestamp>im_/ and made this server call another
+    # archive.org endpoint (/save/..., for one): see escapes_archived_site.
+    # Whitespace and backslashes have no place in it either.
+    if escapes_archived_site(abs_url) or re.search(r"[\s\\]", abs_url):
+        return None
     ts = None
     m = _TS_RE.search(item.get("source_url") or "")
     if m:
@@ -159,13 +167,27 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
         try:
             async with _get_global_sem():
                 await archive_rate.acquire()
-                async with guarded_wayback_get(session, url) as resp:
+                # The breaker may have opened while this one waited its turn.
+                if archive_health.is_open():
+                    return
+                # The icon is asked for at the date of the page that linked
+                # it, so archive.org nearly always answers with a redirect to
+                # the capture it has: PacedRedirects gives that second request
+                # its own rate token.
+                async with guarded_wayback_get(PacedRedirects(session), url) as resp:
                     if resp.status != 200:
                         if resp.status in (429, 503):
                             archive_health.record_failure()
                         return
-                    data = await resp.content.read(_MAX_FAVICON_BYTES + 1)
-            if not data or len(data) > _MAX_FAVICON_BYTES or len(data) < 16:
+                    # To the end of the body: one read returned the first
+                    # network segment, and an icon that came in several gave
+                    # an MD5, a SHA-256 and a Shodan hash of its beginning,
+                    # with nothing to tell them from the right ones.
+                    data, too_big, cut = await read_body(resp.content, _MAX_FAVICON_BYTES)
+                    if cut is not None:
+                        # Part of an icon hashes to nothing useful.
+                        raise cut
+            if not data or too_big or len(data) < 16:
                 # too big (not a real favicon) or a sub-16-byte sentinel: skip.
                 archive_health.record_success()
                 return
