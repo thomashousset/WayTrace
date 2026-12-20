@@ -678,6 +678,7 @@ async def scrape_snapshots(
                             _set_global_pause(wait)
                             archive_rate.report_refusal()
                         elif status in (404, 410):
+                            archive_health.record_response()
                             await drain_body(resp.content)
                             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_404"}
                             break
@@ -702,6 +703,7 @@ async def scrape_snapshots(
                                 break
                             wait = 3 * (attempt + 1)
                         elif status >= 400:
+                            archive_health.record_response()
                             await drain_body(resp.content)
                             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_4xx"}
                             break

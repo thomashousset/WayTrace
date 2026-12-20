@@ -232,6 +232,33 @@ def test_a_few_failures_among_many_successes_do_not_open_it():
     assert not ah.is_open()
 
 
+def test_a_third_of_the_answers_failing_does_not_open_it_either():
+    # Below half the breaker stays closed: at a lower bar a scan would spend
+    # an ordinary bad day paused.
+    for _ in range(40):
+        ah.record_success()
+        ah.record_success()
+        ah.record_failure()
+    assert not ah.is_open()
+
+
+def test_missing_captures_count_as_answers_but_do_not_clear_the_streak():
+    # A 404 is archive.org working. Among the recent answers it keeps a few
+    # failures from looking like half of everything...
+    for _ in range(12):
+        ah.record_failure()
+        ah.record_response()
+        ah.record_response()
+        ah.record_success()
+    assert not ah.is_open()
+    # ...and between two failures it does not reset the count of failures in
+    # a row, which only a clean page does.
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+        ah.record_response()
+    assert ah.is_open()
+
+
 def test_the_rate_rule_forgets_old_failures(monkeypatch):
     clock = {"now": 5000.0}
     monkeypatch.setattr(ah.time, "time", lambda: clock["now"])
