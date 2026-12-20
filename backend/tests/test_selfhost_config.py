@@ -189,6 +189,37 @@ async def test_retention_zero_is_accepted_and_infinite(client):
     assert flat["scan_retention_days"]["infinite_at"] == 0
 
 
+# --- a settings change never lifts a pause archive.org asked for ---------------
+# Saving the starting rate or the burst, or resetting them, rebuilds the rate
+# governor, which used to forget the pause in progress with it.
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [
+    lambda c: c.put("/api/config", json={"archive_rate_per_minute": 42}),
+    lambda c: c.put("/api/config", json={"archive_rate_burst": 4}),
+    lambda c: c.post("/api/config/reset", json={"keys": ["archive_rate_burst"]}),
+    lambda c: c.post("/api/config/reset", json={}),
+], ids=["save-rate", "save-burst", "reset-one", "reset-all"])
+async def test_a_settings_change_keeps_a_pause_in_progress(client, change):
+    await client.put("/api/config", json={"archive_rate_burst": 5})
+    archive_rate.hold(300)
+    r = await change(client)
+    assert r.status_code == 200
+    assert 299 < archive_rate.hold_remaining() <= 300
+    # No burst at the end of the pause: the new bucket starts empty too.
+    assert archive_rate._get_bucket()._tokens == 0.0
+
+
+@pytest.mark.asyncio
+async def test_the_rate_after_the_pause_is_the_reduced_one(client):
+    archive_rate.hold(300)
+    r = await client.put("/api/config", json={"archive_rate_per_minute": 42})
+    assert r.status_code == 200
+    # The new starting rate, cut as the refusal behind the pause had cut the
+    # old one. Without a pause it applies whole (next test).
+    assert archive_rate.current_rate_per_minute() == 21.0
+
+
 @pytest.mark.asyncio
 async def test_rate_governor_hook_applies_new_start_rate(client):
     r = await client.put("/api/config", json={"archive_rate_per_minute": 42,
