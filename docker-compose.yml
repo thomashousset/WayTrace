@@ -11,7 +11,7 @@ services:
       - waytrace-data:/data
     # Your settings: .env is kept out of the image (.dockerignore), so compose
     # has to hand it over. Optional, so a bare `docker compose up` still works.
-    # The two lines under environment win over it: the database must stay on
+    # The lines under environment win over it: the database must stay on
     # the /data volume.
     env_file:
       - path: .env
@@ -19,7 +19,19 @@ services:
     environment:
       - LOG_LEVEL=INFO
       - DATABASE_URL=/data/waytrace.db
+      # SQLite's temporary files go to the volume, not to the in-memory /tmp.
+      - SQLITE_TMPDIR=/data
     restart: unless-stopped
+    # The process needs no privilege at all: it runs as an ordinary user, binds
+    # a high port and writes to /data only. So it gets no capability, no way to
+    # gain one, and a root filesystem it cannot write to; /tmp is memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Handle SIGTERM cleanly so uvicorn can drain in-flight requests
     # before Docker SIGKILLs the PID-1 process on shutdown.
     init: true
