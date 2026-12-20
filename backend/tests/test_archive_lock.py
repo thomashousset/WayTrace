@@ -89,9 +89,12 @@ def test_a_caller_that_will_not_wait_is_told_the_machine_is_busy(other_process):
 
 
 @pytest.mark.asyncio
-async def test_a_preflight_answers_busy_while_another_process_scans(other_process, monkeypatch):
+async def test_a_preflight_answers_busy_while_another_process_scans(other_process, monkeypatch, tmp_path):
     import routers.scan as scan_module
     from main import app
+    from services import cdx
+    # No index of the domain kept: one would be served without the turn.
+    monkeypatch.setattr(cdx, "_CACHE_DIR", tmp_path / "cache")
     other_process(5)
     monkeypatch.setattr(scan_module, "_PREFLIGHT_TURN_WAIT_SECONDS", 0.3)
 
@@ -120,3 +123,39 @@ async def test_a_scan_waits_for_another_process_before_reaching_archive_org(othe
     # The other process held the turn for 1.5 s: the scan waited for it.
     assert reached and reached[0] - asked >= 1.0
     holder.wait(timeout=10)
+
+
+def test_a_lock_file_this_user_cannot_write_still_makes_it_wait(tmp_path, monkeypatch):
+    """Another user's lock file, readable but not writable here (the host's
+    user and the container's on one /data volume): it used to be skipped,
+    and with it the only lock the two had in common."""
+    from config import settings
+    monkeypatch.setattr(settings, "database_url", str(tmp_path / "wt.db"))
+    monkeypatch.setenv("WAYTRACE_LOCK_DIR", str(tmp_path / "private"))
+    (tmp_path / "private").mkdir()
+    shared = tmp_path / ".waytrace-archive.lock"
+    shared.write_text("")
+    os.chmod(shared, 0o444)
+    probe = r"""
+import fcntl, sys
+with open(sys.argv[1]) as handle:
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        print("free")
+    except BlockingIOError:
+        print("held")
+"""
+
+    def other_user_sees():
+        return subprocess.run([sys.executable, "-c", probe, str(shared)],
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+
+    async def scenario():
+        async with archive_lock.archive_turn(wait_seconds=0):
+            return other_user_sees()
+    try:
+        assert asyncio.run(scenario()) == "held"
+        assert other_user_sees() == "free"
+        assert shared.read_text() == ""          # no pid written where it cannot be
+    finally:
+        os.chmod(shared, 0o600)
