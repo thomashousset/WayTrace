@@ -191,6 +191,23 @@ def test_a_503_with_retry_after_on_the_index_pauses_everything(monkeypatch):
     assert index["total_found"] == 1
 
 
+def test_a_slow_machine_does_not_move_the_simulated_clock(monkeypatch):
+    """The test above, with the URL inventory of the index built slowly, as
+    on a loaded machine. That work went to a thread, and while it ran the
+    simulated clock moved on to the scraper's timers: past the 90 s after
+    which the rate climbs back, it read 52.5 instead of 37.5 (2 suites in 9
+    under load). Thread work now runs inline on that clock (run_virtual)."""
+    import time
+    from services import url_inventory
+    real = url_inventory.Builder.add_rows
+
+    def slow_add_rows(self, rows):
+        time.sleep(0.3)
+        return real(self, rows)
+    monkeypatch.setattr(url_inventory.Builder, "add_rows", slow_add_rows)
+    test_a_503_with_retry_after_on_the_index_pauses_everything(monkeypatch)
+
+
 def test_a_503_without_retry_after_on_the_index_changes_nothing(monkeypatch):
     archive = FakeArchive(_index_plan(IndexResponse(503)))
     seen = {}

@@ -96,6 +96,16 @@ def run_virtual(monkeypatch, main):
     clock = SimpleNamespace(monotonic=loop.time, time=loop.time)
     for module in (scraper, archive_rate, archive_health):
         monkeypatch.setattr(module, "time", clock)
+
+    # Work handed to a thread (asyncio.to_thread: the URL inventory of the
+    # index, the cache files) runs inline instead. While a thread works the
+    # loop has nothing ready and moves its clock to the next timer, so the
+    # slower the machine, the further simulated time ran ahead of the code
+    # under test: test_cdx_slows_the_governor saw the rate climb back
+    # before it could read it, under load.
+    async def _inline(fn, /, *args, **kwargs):
+        return fn(*args, **kwargs)
+    monkeypatch.setattr(asyncio, "to_thread", _inline)
     # State stamped with the real clock means nothing on this one.
     archive_rate.reset()
     try:
