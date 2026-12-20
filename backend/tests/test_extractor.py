@@ -631,16 +631,19 @@ class TestComputeHighlights:
         assert pivot[0]["values"] == ["mybucket.s3.amazonaws.com"]
 
     def test_named_internal_emails_are_pivot(self):
-        """Dotted/hyphenated internal mailboxes = PIVOT; gmail externe ignored."""
+        """Internal mailboxes of a person = PIVOT. A consumer-webmail address
+        is a person's own and has its own PIVOT block since EXT-98 (it used
+        to be ignored); a third-party company address is not a lead."""
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["emails"] = [
             {"value": "jane.doe@example.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 3},
-            {"value": "user@gmail.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "jdupont@gmail.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "sales@partner.org", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
         ]
         highlights = compute_highlights(results, "example.com")
-        pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "emails"]
-        assert len(pivot) == 1
-        assert "1 named mailbox" in pivot[0]["title"]
+        pivot = {h["title"]: h["values"] for h in highlights if h["severity"] == "PIVOT" and h["category"] == "emails"}
+        assert pivot == {"1 named mailbox(es) @example.com": ["jane.doe@example.com"],
+                         "1 personal mailbox(es) (consumer webmail)": ["jdupont@gmail.com"]}
 
     def test_generic_mailbox_is_not_pivot(self):
         """Public mailboxes like contact@/info@ don't qualify as PIVOT."""

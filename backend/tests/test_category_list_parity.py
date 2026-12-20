@@ -134,6 +134,7 @@ def test_every_highlight_category_has_an_item_value_branch():
     src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
     categories = set(re.findall(r'_add\(\s*"[A-Z]+",\s*"([a-z_]+)"', src)) - {"outreach", "api_keys_public"}
     py = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "item_values.py").read_text(encoding="utf-8")
-    known = set(re.findall(r'category == "([a-z_]+)"', py)) | {"emails", "subdomains", "cloud_buckets"}
+    # These keep their value under "value", which is item_value's default.
+    known = set(re.findall(r'category == "([a-z_]+)"', py)) | {"emails", "subdomains", "cloud_buckets", "french_business_ids"}
     assert categories <= known, sorted(categories - known)
     assert compute_highlights({}, "example.fr") == []

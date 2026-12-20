@@ -24,6 +24,54 @@ _GENERIC_EMAIL_LOCAL_PARTS = (
     "marketing@", "press@", "sales@", "rgpd@", "dpo@", "careers@",
     "handicap@", "accessibilite@", "hr@", "recruiting@",
 )
+# A mailbox named for a function, not a person (compared with the local part
+# minus digits and a "+tag"). The test used to be "holds a dot or a hyphen":
+# jdupont@ (initial and name, the most common scheme) was not a person, and
+# service-client@ was one.
+_ROLE_LOCAL_PARTS = frozenset({
+    "info", "infos", "contact", "contacts", "support", "hello", "bonjour", "team", "equipe", "office",
+    "marketing", "press", "presse", "sales", "vente", "ventes", "commercial", "rgpd", "dpo", "careers",
+    "jobs", "emploi", "recrutement", "recruiting", "handicap", "accessibilite", "hr", "rh", "accueil",
+    "direction", "compta", "comptabilite", "facturation", "billing", "sav", "service-client",
+    "serviceclient", "webmaster", "admin", "administrateur", "administration", "secretariat",
+    "communication", "newsletter", "abuse", "postmaster", "help", "aide", "boutique", "shop", "commande",
+    "commandes", "reservation", "reservations", "devis", "partenariats", "juridique", "legal", "privacy",
+    "security", "securite", "technique", "tech", "it", "formation", "evenements", "events", "mairie",
+    "noreply", "no-reply", "ne-pas-repondre", "service", "clients", "client", "general", "mail", "email",
+})
+# Consumer webmail: an address there is a person's own (EXT-98).
+_PERSONAL_EMAIL_DOMAINS = frozenset({
+    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "hotmail.com", "hotmail.fr", "outlook.com",
+    "outlook.fr", "live.com", "live.fr", "msn.com", "orange.fr", "wanadoo.fr", "free.fr", "laposte.net",
+    "sfr.fr", "neuf.fr", "icloud.com", "me.com", "gmx.com", "gmx.fr", "gmx.de", "proton.me",
+    "protonmail.com", "aol.com", "yandex.ru", "mail.ru", "club-internet.fr", "aliceadsl.fr", "bbox.fr",
+    "numericable.fr", "web.de", "libero.it", "free.fr",
+})
+
+
+def _email_role(value: str) -> bool:
+    local = value.split("@", 1)[0].split("+", 1)[0].rstrip("0123456789").lower()
+    return local in _ROLE_LOCAL_PARTS
+
+
+# An HTML comment that holds a credential, or a developer's note worth
+# reading (EXT-85). Others stay in the background.
+_COMMENT_CREDENTIAL_RE = re.compile(
+    r"pass(?:word|wd)?\s*[:=]|mot\s+de\s+passe|\bmdp\s*[:=]|\bpwd\s*[:=]|api[_\-]?key\s*[:=]"
+    r"|secret\s*[:=]|token\s*[:=]|identifiants?\s*:",
+    re.IGNORECASE,
+)
+_COMMENT_NOTE_RE = re.compile(
+    r"\b(?:todo|fixme|hack|xxx|debug|test\s+account|staging|preprod|recette|ne\s+pas\s+publier"
+    r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
+    re.IGNORECASE,
+)
+# A document nobody publishes on purpose (EXT-84).
+_SENSITIVE_DOCUMENT_RE = re.compile(
+    r"(?:^|[/_.\-])(?:backup|sauvegarde|dump|export|salaires?|paie|clients?|passwords?|mdp|confidentiel"
+    r"|interne|internal|private|prive)(?:[/_.\-]|$)",
+    re.IGNORECASE,
+)
 
 # An admin, API or authentication route. The prefix must end where a path
 # segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
@@ -306,11 +354,21 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
     # Named-mailbox emails (jane.doe@, j-smith@) are PIVOT; generic
     # info@/contact@/support@ are CONTEXT and shown in that bucket below.
     emails = results.get("emails", [])
-    domain_emails = [e for e in emails if e.get("value", "").endswith(f"@{domain}")]
+
+    def _on_target(value: str) -> bool:
+        host = value.rsplit("@", 1)[-1].lower()
+        return host == domain or host.endswith("." + domain)
+
+    domain_emails = [e for e in emails if _on_target(e.get("value", ""))]
     named_emails = [
         e for e in domain_emails
         if not any(e["value"].startswith(g) for g in _GENERIC_EMAIL_LOCAL_PARTS)
-        and ("." in e["value"].split("@", 1)[0] or "-" in e["value"].split("@", 1)[0])
+        and not _email_role(e["value"])
+    ]
+    role_emails = [e for e in domain_emails if e not in named_emails]
+    personal_emails = [
+        e for e in emails
+        if e.get("value", "").rsplit("@", 1)[-1].lower() in _PERSONAL_EMAIL_DOMAINS and not _email_role(e["value"])
     ]
     if named_emails:
         _add(
@@ -319,6 +377,14 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(e.get("value", "") for e in named_emails[:5]),
             "Cross-check on HIBP, LinkedIn, GitHub commits. Staff naming scheme = guessable peers",
             items=named_emails,
+        )
+    if personal_emails:
+        _add(
+            "PIVOT", "emails",
+            f"{len(personal_emails)} personal mailbox(es) (consumer webmail)",
+            ", ".join(e.get("value", "") for e in personal_emails[:5]),
+            "A personal address published by the site: often its author's or owner's own",
+            items=personal_emails,
         )
 
     endpoints = results.get("endpoints", [])
@@ -585,7 +651,117 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=pivot_disclosures,
         )
 
+    # Categories that had no rule, so a SIRET ranked with a viewport tag
+    # (EXT-94): identities of the owner are leads.
+    phones = results.get("phones", [])
+    if phones:
+        _add(
+            "PIVOT", "phones",
+            f"{len(phones)} phone number(s)",
+            ", ".join(str(p.get("value") or p.get("normalized", "")) for p in phones[:5]),
+            "Reverse-lookup the number; the same number on two sites ties them to one owner",
+            items=phones,
+        )
+    business_ids = [b for b in results.get("french_business_ids", []) if b.get("validated")]
+    if business_ids:
+        _add(
+            "PIVOT", "french_business_ids",
+            f"{len(business_ids)} validated company identifier(s) (SIREN, SIRET, VAT, RCS)",
+            ", ".join(f"{b.get('type', '')}:{b.get('value', '')}" for b in business_ids[:5]),
+            "Look the company up in the national register (annuaire-entreprises.data.gouv.fr): officers, address, history",
+            items=business_ids,
+        )
+    for category, label in (("organizations", "organisation(s) declared in structured data"),
+                            ("addresses", "postal address(es) declared in structured data")):
+        found = results.get(category, [])
+        if found:
+            _add(
+                "PIVOT", category,
+                f"{len(found)} {label}",
+                ", ".join(str(item_value(category, o) or "") for o in found[:3]),
+                "The site's own statement of who runs it and where",
+                items=found,
+            )
+    for category, label, tip in (
+        ("auth_providers", "identity provider tenant(s)", "The tenant names the organisation's identity platform; its login page is a lead"),
+        ("job_boards", "job board account(s)", "Job postings name teams, tools and sometimes people"),
+        ("bug_bounty_programs", "bug bounty or disclosure program(s)", "The program's scope lists the assets the owner claims"),
+    ):
+        found = results.get(category, [])
+        if found:
+            _add("PIVOT", category, f"{len(found)} {label}",
+                 ", ".join(str(item_value(category, o) or "") for o in found[:3]), tip, items=found)
+    captcha_keys = [c for c in results.get("captcha_providers", []) if c.get("sitekey")]
+    if captcha_keys:
+        _add(
+            "PIVOT", "captcha_providers",
+            f"{len(captcha_keys)} captcha site key(s)",
+            ", ".join(f"{c.get('provider', '')}:{c.get('sitekey', '')}" for c in captcha_keys[:3]),
+            "A site key is account-scoped: the same key on another site, the same owner",
+            items=captcha_keys,
+        )
+    socials = results.get("social_profiles", [])
+    if socials:
+        _add(
+            "PIVOT", "social_profiles",
+            f"{len(socials)} social profile(s)",
+            ", ".join(f"{s.get('platform', '')}:{s.get('handle', '')}" for s in socials[:5]),
+            "The accounts the site links to as its own; their history and followers are leads",
+            items=socials,
+        )
+
+    comments = results.get("html_comments", [])
+    credential_comments = [c for c in comments if _COMMENT_CREDENTIAL_RE.search(c.get("comment", ""))]
+    note_comments = [c for c in comments if c not in credential_comments and _COMMENT_NOTE_RE.search(c.get("comment", ""))]
+    if credential_comments:
+        _add(
+            "LEAK", "html_comments",
+            f"{len(credential_comments)} HTML comment(s) holding a credential",
+            ", ".join(c.get("comment", "")[:60] for c in credential_comments[:3]),
+            "Left in the page source: assume the credential was seen, check whether it still works",
+            items=credential_comments,
+        )
+    if note_comments:
+        _add(
+            "PIVOT", "html_comments",
+            f"{len(note_comments)} developer comment(s) (TODO, debug, paths, queries)",
+            ", ".join(c.get("comment", "")[:60] for c in note_comments[:3]),
+            "Developer notes name environments, paths and accounts the page never shows",
+            items=note_comments,
+        )
+
+    documents = results.get("linked_documents", [])
+    sensitive_docs = [d for d in documents if _SENSITIVE_DOCUMENT_RE.search(_path_of(d.get("url", "")) or d.get("url", ""))]
+    if sensitive_docs:
+        _add(
+            "LEAK", "linked_documents",
+            f"{len(sensitive_docs)} sensitive document(s) linked",
+            ", ".join(d.get("url", "")[:80] for d in sensitive_docs[:3]),
+            "Exports, backups and internal files: check the archived copy and whether it is still served",
+            items=sensitive_docs,
+        )
+
     # ----- CONTEXT: understanding the target -----------------------------
+    if role_emails:
+        _add(
+            "CONTEXT", "emails",
+            f"{len(role_emails)} generic mailbox(es) @{domain}",
+            ", ".join(e.get("value", "") for e in role_emails[:5]),
+            "Functional mailboxes: the departments the site exposes",
+            items=role_emails,
+        )
+    ordinary_docs = [d for d in documents if d not in sensitive_docs]
+    for category, items, label, tip in (
+        ("linked_documents", ordinary_docs, "document(s) linked", "Document metadata (author, software, dates) often names people"),
+        ("status_pages", results.get("status_pages", []), "status page(s) referenced", "Incident history dates outages and migrations"),
+        ("http_headers", results.get("http_headers", []), "response header value(s) archived", "Server and framework versions at the time of the capture"),
+        ("iframe_sources", results.get("iframe_sources", []), "embedded frame(s)", "Embedded services the site relied on"),
+        ("html_titles", results.get("html_titles", []), "page title(s)", "Titles date the site's changes of name and purpose"),
+    ):
+        if items:
+            _add("CONTEXT", category, f"{len(items)} {label}",
+                 ", ".join(str(item_value(category, i) or "")[:60] for i in items[:3]), tip, items=items)
+
     if loopback:
         _add(
             "CONTEXT", "internal_ips",
