@@ -512,3 +512,18 @@ async def test_a_refused_connection_is_a_block_of_common_crawl_only(monkeypatch)
     assert stats["stopped"] == "blocked"
     assert any(p.get("error") == "blocked" for p in pages)
     assert not archive_health.is_open() and not polite.INDEX.breaker.is_open()
+
+
+@pytest.mark.asyncio
+async def test_a_pause_longer_than_the_deadline_is_not_slept_through(monkeypatch):
+    # Another request was told Retry-After: 600. A preview with 10 s to go
+    # stops at once instead of holding the browser for ten minutes.
+    crawls, files = _archive({CRAWL_B: [(f"https://{DOMAIN}/", "20231201000000", b"x")]})
+    async with LocalCommonCrawl(crawls, files) as server:
+        _point_at(monkeypatch, server)
+        polite.INDEX.rate.hold(600)
+        started = time.monotonic()
+        with pytest.raises(polite.CcDeadline):
+            await commoncrawl.read_index(DOMAIN, deadline_seconds=10)
+        assert time.monotonic() - started < 5
+        assert sum(server.counts.values()) == 0

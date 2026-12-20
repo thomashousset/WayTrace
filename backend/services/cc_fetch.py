@@ -203,7 +203,8 @@ async def fetch_pages(snapshots: list[dict], job_id: str, *, on_page=None,
         try:
             gz = await polite.request(http, polite.DATA, data_url(snap), read=_read,
                                       deadline=deadline, budget=budget,
-                                      headers={"Range": f"bytes={start}-{end}"},
+                                      headers={"Range": f"bytes={start}-{end}",
+                                               "Accept-Encoding": "identity"},
                                       wait_if_paused=True)
         except polite.CcBudgetSpent:
             stop["reason"] = "cc_budget"
@@ -258,7 +259,10 @@ async def fetch_pages(snapshots: list[dict], job_id: str, *, on_page=None,
 
     headers = {"User-Agent": await identity.current_user_agent()}
     workers = max(1, int(settings.cc_data_concurrency))
-    async with commoncrawl.session(headers=headers, trace_configs=[trace]) as http:
+    # The record is a gzip member read as bytes: never decoded on the way in
+    # (warc.py decompresses it, bounded).
+    async with commoncrawl.session(headers=headers, trace_configs=[trace],
+                                   auto_decompress=False) as http:
         await asyncio.gather(*(_worker(http) for _ in range(min(workers, max(total, 1)))))
 
     kept = [r for r in results if r is not None]
