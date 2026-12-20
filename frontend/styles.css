@@ -674,9 +674,10 @@
     .navbar {
       position: sticky; top: 0; z-index: var(--z-nav);
       display: flex; align-items: center; gap: var(--sp-4);
-      height: var(--h-nav); padding: 0 24px;
+      height: var(--h-nav); padding: 0 max(var(--gutter), calc((100% - var(--w-app)) / 2));
       background: var(--bg); border-bottom: 1px solid var(--border);
     }
+    body:has(#view-results.active) .navbar { --w-app: var(--w-report); }
     /* The wordmark: the one amber thing in the bar. */
     .nav-brand {
       display: inline-flex; align-items: baseline; flex: none; cursor: pointer; border-radius: var(--radius-sm);
@@ -715,9 +716,9 @@
     /* On small screens (any view), the navbar search is too cramped, drop it
        from layout entirely. Scans can still be launched from the home page
        hero form or by navigating back to /. */
-    @media (max-width: 720px) {
+    @media (max-width: 639px) {
       .navbar .nav-search { display: none !important; }
-      .navbar { gap: var(--sp-2); padding: 0 var(--sp-3); }
+      .navbar { gap: var(--sp-2); }
       /* Mode and language stay; palettes and source are a tap away in the
          footer of the home page, and five 44px targets do not fit a phone. */
       .nav-actions { margin-left: auto; gap: 0; }
@@ -732,6 +733,30 @@
        and silently stopped every position:sticky descendant from sticking. */
     .view.active { display: block; animation: viewIn 120ms var(--ease-out) backwards; }
     @keyframes viewIn { from { opacity: 0; } }
+
+    /* ===== PAGE SHELL =====
+       One frame for every page: the window less a gutter, 1440px at most,
+       centred. A page title starts at its left edge, which is also where the
+       wordmark of the bar starts, so it no longer jumps from one screen to
+       the next (there were eight page widths). Inside the frame the content
+       takes one of three measures, set left: prose, form, or all of it. The
+       report is the one page that goes wider, to use a large screen; home is
+       the one centred page. The names after .page are the wrappers each view
+       already had. */
+    .page, .pub-page, .scope-page, .results-page, .history-page, .themes-page, .setup-page, .cl-page, .legal-page, .notfound-page {
+      width: min(100% - 2 * var(--gutter), var(--w-app)); margin-inline: auto;
+      padding: var(--sp-8) 0 var(--sp-16);
+    }
+    .page-wide, .results-page { --w-app: var(--w-report); }
+    .page-prose > *, .legal-page > * { max-width: var(--w-prose); }
+    .page-form > *, .scope-page > *, .themes-page > *, .setup-page > *, .cl-page > *, .notfound-page > * { max-width: var(--w-form); }
+    @media (max-width: 639px) {
+      .page, .pub-page, .scope-page, .results-page, .history-page, .themes-page, .setup-page, .cl-page, .legal-page, .notfound-page {
+        padding: var(--sp-5) 0 var(--sp-12);
+      }
+      /* A domain heading a page: one step down on a phone. */
+      :root { --fs-domain: 1.25rem; }
+    }
 
     /* Page titles and their lead: one treatment on every page. */
     .page-title, .cl-h, .history-title, .setup-title, .notfound-title, .themes-page h1, .legal-page h1 {
@@ -782,7 +807,7 @@
     .home-ver-pop .hv-all { display: inline-block; margin-top: var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text);
       text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .home-ver-pop .hv-all:hover { text-decoration-color: var(--accent); }
-    @media (max-width: 720px) {
+    @media (max-width: 639px) {
       .home-ver { position: static; display: block; margin-top: var(--sp-1); }
       .home-ver-pop { width: min(330px, calc(100vw - 32px)); }
     }
@@ -844,7 +869,6 @@
     .home-foot .hs-state.down { color: var(--danger); }
 
     /* ===== CHANGELOG ===== */
-    .cl-page { max-width: 780px; margin: 0 auto; padding: 48px 24px 72px; }
     .cl-sub { margin-bottom: var(--sp-8); }
     .cl-ver { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-6); padding: var(--sp-5) 0; border-top: 1px solid var(--border-subtle); }
     .cl-side h2 { font-size: var(--fs-md); line-height: var(--lh-snug); }
@@ -855,10 +879,9 @@
     .cl-notes li.cl-extra { display: none; }
     .cl-notes.open li.cl-extra { display: list-item; }
     .cl-more { margin: var(--sp-3) 0 0 var(--sp-2); }
-    @media (max-width: 600px) { .cl-ver { grid-template-columns: 1fr; gap: var(--sp-2); } }
+    @media (max-width: 639px) { .cl-ver { grid-template-columns: 1fr; gap: var(--sp-2); } }
 
     /* ===== SCOPE PICKER ===== */
-    .scope-page { padding: 48px 24px; max-width: 720px; margin: 0 auto; }
     .scope-domain { margin-bottom: var(--sp-1-5); }
     .scope-sub { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); margin-bottom: var(--sp-5); }
     /* Waiting out an archive.org pause: calm, a countdown and a bar, and the
@@ -881,7 +904,7 @@
     .scope-empty-btn { margin-top: var(--sp-3); }
 
     /* The settings of a scan: one card, a section per setting. */
-    .scope-intro { padding: var(--sp-4) var(--sp-5) 0; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
+    .scope-intro { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
     .scope-card { padding: var(--sp-4) var(--sp-5); }
     .scope-card + .scope-card, .scope-custom + .scope-card { border-top: 1px solid var(--border-subtle); }
     .scope-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
@@ -905,7 +928,7 @@
     .scope-item-count, .scope-item-range { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
     .scope-item:not(.checked) .scope-item-name, .scope-item:not(.checked) .scope-item-count, .scope-item:not(.checked) .scope-item-range { color: var(--text-faint); }
     .scope-item-indent { display: inline-block; }
-    @media (max-width: 640px) {
+    @media (max-width: 639px) {
       /* The name takes a line of its own: sharing one with two fixed columns
          left it no width at all. */
       .scope-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 var(--sp-3); }
@@ -977,7 +1000,7 @@
     .scal-legend { display: flex; align-items: center; gap: var(--sp-1-5); margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
     .scal-legend i { display: inline-block; width: 22px; height: 4px; border-radius: var(--radius-full); background: linear-gradient(90deg, var(--surface3), var(--text-faint)); }
     .mrp-manual { display: flex; align-items: center; gap: var(--sp-1-5); margin-top: var(--sp-3); }
-    @media (max-width: 560px) {
+    @media (max-width: 639px) {
       .mrp-pop { position: fixed; left: 50%; top: auto; bottom: 12px; transform: translateX(-50%); width: 340px; }
     }
 
@@ -1016,7 +1039,6 @@
     .scope-terms a { color: var(--text-dim); }
 
     /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH ===== */
-    .pub-page { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
     .pub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3) var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-6); }
     .pub-meta { margin-top: var(--sp-1-5); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
     .pub-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
@@ -1086,13 +1108,12 @@
     .pub-privacy-text { margin-bottom: var(--sp-3); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); }
     .pub-share-row { display: flex; gap: var(--sp-2); align-items: stretch; }
     .pub-share-input { flex: 1; min-width: 0; }
-    @media (max-width: 520px) {
+    @media (max-width: 639px) {
       .pub-share-row { flex-direction: column; }
       .pub-share-row .btn { width: 100%; }
     }
 
     /* ===== RESULTS ===== */
-    .results-page { padding: 32px 24px 48px; max-width: 1120px; margin: 0 auto; }
     .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); margin-bottom: var(--sp-5); }
     .results-domain-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
     .results-domain { display: flex; align-items: center; gap: var(--sp-3); }
@@ -1145,7 +1166,7 @@
     .wt-menu-pop a { flex-direction: column; align-items: flex-start; gap: var(--sp-0-5); }
     .wt-menu-pop a b { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
     .wt-menu-pop a span { font-size: var(--fs-xs); color: var(--text-dim); }
-    @media (max-width: 640px) {
+    @media (max-width: 639px) {
       .results-header { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
       /* On a phone the actions take the width: side by side at their natural
          size they wrap to two or three lines each. */
@@ -1173,7 +1194,6 @@
     .src-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
     /* ===== HISTORY ===== */
-    .history-page { padding: 32px 24px 48px; max-width: 1120px; margin: 0 auto; }
     .history-header { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); }
     .error-msg { display: none; margin-bottom: var(--sp-4); }
     .error-msg.visible { display: block; }
@@ -1288,10 +1308,10 @@
     /* Admin informational notice: everything works, just setting expectations */
     .archive-banner.notice { background: var(--info-soft); }
 
-    .notfound-page { max-width: 480px; margin: 0 auto; padding: 100px 24px; text-align: center; }
     .notfound-code { margin-bottom: var(--sp-2); font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--mono); color: var(--text-faint); }
-    .notfound-sub { margin: var(--sp-1-5) auto var(--sp-5); }
-    .notfound-note { max-width: 46ch; margin: var(--sp-8) auto 0; text-align: left; color: var(--text-dim); }
+    .notfound-sub { margin-bottom: var(--sp-5); }
+    .notfound-acts { justify-content: flex-start; }
+    .notfound-note { max-width: 46ch; margin-top: var(--sp-8); color: var(--text-dim); }
 
     /* ===== PERIOD SCRUBBER ===== */
     .scrub:empty { display: none; }
@@ -1325,7 +1345,6 @@
     ::view-transition-new(wt-domain) { animation-duration: .5s; height: 100%; }
 
     /* Legal page: one column, the sections and nothing else. */
-    .legal-page { max-width: 760px; margin: 0 auto; padding: 44px 24px 96px; }
     .legal-updated { margin-bottom: var(--sp-6); font-size: var(--fs-sm); color: var(--text-faint); }
     .legal-text h2 { margin: var(--sp-8) 0 var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-snug); }
     .legal-page p, .legal-page li { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
@@ -1374,9 +1393,12 @@
     .r2-cooc-cat { min-width: 96px; font-size: var(--fs-2xs); color: var(--text-faint); }
     .r2-cooc-val { padding: 0 var(--sp-1-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font: var(--fw-regular) var(--fs-xs)/1.5 var(--mono); color: var(--text); }
     .r2-cooc-more { font-size: var(--fs-2xs); color: var(--text-faint); }
-    @media (max-width: 820px) { #r2-summary { justify-content: flex-start; } }
 
-    .r2-body { display: grid; grid-template-columns: 232px 1fr; gap: 0; }
+    /* The rail and the list. A tablet held upright keeps the two columns,
+       with a narrower rail (it fell to one column at exactly its width); a
+       phone stacks them. */
+    .r2-body { display: grid; grid-template-columns: var(--w-rail) minmax(0, 1fr); gap: 0; }
+    @media (max-width: 1023px) { .r2-body { --w-rail: 200px; } }
     .r2-rail {
       position: sticky; top: calc(var(--h-nav) + var(--sp-4)); align-self: start;
       max-height: calc(100vh - var(--h-nav) - var(--sp-6)); overflow: auto; scrollbar-width: thin;
@@ -1408,8 +1430,8 @@
     .r2-pivnote { padding: var(--sp-2) var(--sp-3) var(--sp-1); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
 
     .r2-main { padding: var(--sp-4) 0 var(--sp-6) var(--sp-6); min-width: 0; }
-    @media (max-width: 820px) {
-      .r2-body { grid-template-columns: 1fr; }
+    @media (max-width: 639px) {
+      .r2-body { grid-template-columns: minmax(0, 1fr); }
       .r2-rail { position: static; border-right: 0; border-bottom: 1px solid var(--border-subtle); max-height: none; padding-right: 0; }
       .r2-main { padding: var(--sp-4) 0; }
     }
@@ -1480,7 +1502,7 @@
     /* Narrow screens: the value goes on its own line and occ/seen/source flow
        below as a compact meta row, so the fixed columns never crush the value. Declared after the base rule it
        overrides: it used to sit before it and never applied. */
-    @media (max-width: 560px) {
+    @media (max-width: 639px) {
       .r2-colhead { display: none; }
       /* A wrapping flex row, not a one-column grid: grid items are always
          blocks, so "display: inline" on them did nothing and each finding
@@ -1535,7 +1557,7 @@
     .r2-capa.pivot { background: var(--tier-pivot); }
     .r2-capz, .r2-evleg .down, .r2-ev.down .r2-mk { background: var(--surface); border: 1.5px solid var(--state-removed); }
     .r2-gone { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, transparent, transparent 3px, var(--surface3) 3px, var(--surface3) 4px); }
-    @media (max-width: 820px) {
+    @media (max-width: 639px) {
       .r2-lane { grid-template-columns: 96px 1fr; }
       .r2-years { margin-left: 104px; }
     }
@@ -1570,7 +1592,6 @@
     .r2-empty-compose { padding: var(--sp-5) var(--sp-4); font-size: var(--fs-sm); color: var(--text-faint); }
 
     /* ===== Themes page (Appearance) ===== */
-    .themes-page { max-width: 880px; margin: 0 auto; padding: 56px 24px 96px; }
     .themes-sub { margin-bottom: var(--sp-5); }
     .themes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-10); }
     .theme-card {
@@ -1625,7 +1646,7 @@
     .config-row.dirty .config-key { font-weight: var(--fw-medium); }
     /* :not([hidden]) so the hidden attribute still wins. */
     .config-restart-bar:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-    @media (max-width: 640px) {
+    @media (max-width: 639px) {
       .config-row { flex-direction: column; align-items: stretch; }
       .config-ctl { align-items: flex-start; }
     }
@@ -1652,7 +1673,6 @@
     /* ===== First-run setup wizard =====
        Sections separated by a rule, like every other page: the large card
        around the form is gone. */
-    .setup-page { max-width: 760px; margin: 0 auto; padding: 48px 24px 96px; }
     .setup-head { position: relative; margin-bottom: var(--sp-6); }
     .setup-skip { position: absolute; top: 0; right: 0; }
     .setup-section { padding: var(--sp-5) 0; border-top: 1px solid var(--border-subtle); }
@@ -1668,17 +1688,26 @@
     .setup-id-val, .setup-ua-val { padding: 2px var(--sp-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
     .setup-hint { display: block; margin-top: var(--sp-1-5); max-width: 62ch; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
     .setup-footer { display: flex; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-5); border-top: 1px solid var(--border-subtle); }
-    @media (max-width: 640px) {
+    @media (max-width: 639px) {
       .setup-skip { position: static; margin-top: var(--sp-2); }
     }
 
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 640px) {
+    /* ===== PHONE =====
+       Under 640px a page is one column. What follows is what no component
+       settles by itself. */
+    @media (max-width: 639px) {
       .home-hero { padding-top: var(--sp-8); }
-      .pub-page { padding: 20px 16px 64px; }
       .pub-head { flex-direction: column; align-items: stretch; }
       .pub-actions .btn { flex: 1; }
       .pub-state-card { padding: var(--sp-4); }
+      /* A scan of the history: its domain on a line of its own (seven
+         columns left it no width at all), then its status, facts and date. */
+      .myscans-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+      .myscans-domain { flex: 1 1 calc(100% - 64px); }
+      .myscans-actions { order: 1; margin-left: auto; }
+      .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
+      .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
+      .ms-filter { flex: 1 1 100%; }
     }
 
     /* ===== PRINT =====
