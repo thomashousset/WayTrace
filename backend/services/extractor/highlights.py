@@ -319,7 +319,19 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             "Browse commits and contributor list. Same owner across domains ⇒ same operator",
         )
 
-    pgp_keys = results.get("pgp_keys", [])
+    # A published PRIVATE key block is a secret, not a lead: it used to be
+    # counted with the fingerprints as "PGP material reference(s)".
+    all_pgp = results.get("pgp_keys", [])
+    private_pgp = [k for k in all_pgp if k.get("armor") == "private"]
+    pgp_keys = [k for k in all_pgp if k.get("armor") != "private"]
+    if private_pgp:
+        _add(
+            "LEAK", "pgp_keys",
+            f"{len(private_pgp)} PGP private key block(s) published",
+            ", ".join(k.get("identifier", "") for k in private_pgp[:3]),
+            "The key must be considered compromised: revoke it. Mail and files encrypted to it can be read",
+            items=private_pgp,
+        )
     if pgp_keys:
         kinds = sorted({k.get("kind", "") for k in pgp_keys})
         _add(
@@ -327,6 +339,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(pgp_keys)} PGP material reference(s) ({', '.join(kinds)})",
             ", ".join(k.get("identifier", "") for k in pgp_keys[:3]),
             "Lookup fingerprint on keys.openpgp.org / keybase to map to identities",
+            items=pgp_keys,
         )
 
     # Third-party SaaS tenant ids: the account identifier is the operator

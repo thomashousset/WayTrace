@@ -12,6 +12,7 @@ To add a category:
 """
 from __future__ import annotations
 
+import hashlib
 import html as _html_unescape
 import json
 import re
@@ -43,12 +44,17 @@ from .patterns import (
     EMAIL_OBFUSCATED_AT_RE,
     EMAIL_OBFUSCATION_MARK_RE,
     EMAIL_RE,
+    PEM_PRIVATE_KEY_BEGIN_RE,
     PHONE_RE,
     SOCIAL_PATTERNS,
     TRACKER_PATTERNS,
 )
 from .adsense_extract import extract_adsense_ids
-from .connstring_extract import extract_connection_strings
+from .connstring_extract import (
+    _split_userinfo,
+    extract_connection_strings,
+    mask_connection_strings,
+)
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
 from .french_business_ids_extract import extract_french_business_ids
@@ -1089,7 +1095,56 @@ _GEMINI_CONTEXT_RE = re.compile(
 _GEMINI_CONTEXT_WINDOW = 200
 
 
+# A PEM block is a few kilobytes (an RSA-4096 key: 3.2 KB). Past this
+# distance the END line found belongs to another block.
+_PEM_MAX_BODY_CHARS = 16_000
+# What a block may hold besides base64: tags a CMS wrapped the lines in, and
+# the "\n" of a key carried in a JSON string (service-account files).
+_PEM_TAG_RE = re.compile(r"<[^<>]{0,200}>")
+_PEM_ESCAPED_NEWLINE_RE = re.compile(r"\\[nr]")
+_PEM_BASE64_RE = re.compile(r"[A-Za-z0-9+/=]+")
+
+
+def _pem_private_keys(text: str):
+    """``(label, fingerprint, encrypted)`` of each PEM private key in *text*.
+
+    A key is its BEGIN line, a base64 body and the END line of the same kind.
+    The header alone is not one (tutorials quote it), nor is a body of dots or
+    X's. The body is never returned: the fingerprint, 16 hex digits of the
+    SHA-256 of the base64 body, is enough to tell that the same key shows up
+    on another page or another site.
+
+    Linear on a page that repeats BEGIN lines: the END line of a kind is
+    searched once and remembered for the BEGIN lines that precede it.
+    """
+    next_end: dict[str, int] = {}
+    for begin in PEM_PRIVATE_KEY_BEGIN_RE.finditer(text):
+        label = begin.group(1)
+        marker = f"-----END {label}-----"
+        end = next_end.get(label, 0)
+        if end != -1 and end < begin.end():
+            end = next_end[label] = text.find(marker, begin.end())
+        if end == -1 or end - begin.end() > _PEM_MAX_BODY_CHARS:
+            continue
+        body = _PEM_ESCAPED_NEWLINE_RE.sub("\n", text[begin.end():end])
+        body = _PEM_TAG_RE.sub("\n", body)
+        # "Proc-Type: 4,ENCRYPTED" and "DEK-Info: ..." open an encrypted key.
+        lines = [line.strip() for line in body.splitlines()]
+        encrypted = label.startswith("ENCRYPTED") or any("ENCRYPTED" in line for line in lines if ":" in line)
+        compact = "".join("".join(line.split()) for line in lines if ":" not in line)
+        if len(compact) < 64 or len(set(compact)) < 16 or not _PEM_BASE64_RE.fullmatch(compact):
+            continue
+        yield label, hashlib.sha256(compact.encode("ascii")).hexdigest()[:16], encrypted
+
+
 def _cat_api_keys(ctx: ExtractionContext) -> None:
+    for label, fingerprint, encrypted in _pem_private_keys(ctx.raw_text):
+        value = f"{label} (sha256:{fingerprint})"
+        update_entity(
+            ctx.accum["api_keys"], value, ctx.month,
+            {"type": "PEM_Private_Key", "value": value, "tier": "secret",
+             "fingerprint": fingerprint, "encrypted": encrypted},
+        )
     for key_type, pattern in API_KEY_PATTERNS.items():
         context_re = _API_KEY_CONTEXT_REQUIRED.get(key_type)
         for match in pattern.finditer(ctx.raw_text):

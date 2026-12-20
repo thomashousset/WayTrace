@@ -426,6 +426,15 @@ STATUS_PAGE_PATTERNS = {
     ),
 }
 
+# First line of a PEM private key. The PGP armor ("BEGIN PGP PRIVATE KEY
+# BLOCK") is not one of these and stays with pgp_keys; PUBLIC KEY and
+# CERTIFICATE are not secrets. extract._pem_private_keys reads the block that
+# follows; this pattern is not in API_KEY_PATTERNS because the value kept is a
+# fingerprint of the block, never the match itself.
+PEM_PRIVATE_KEY_BEGIN_RE = re.compile(
+    r"-----BEGIN ((?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY)-----"
+)
+
 API_KEY_PATTERNS = {
     "AWS": AWS_KEY_RE,
     "Google_API": GOOGLE_API_RE,
