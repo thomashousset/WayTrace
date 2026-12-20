@@ -193,6 +193,18 @@ def test_the_other_finished_scans_cover_the_empty_and_failed_states(seeded):
     assert scan("missing")[0] == 404
 
 
+def test_a_second_scan_of_the_domain_can_be_compared(seeded):
+    # The comparison screens set the rich report against a later, lighter
+    # scan of the same domain, and the inventory tab has a scan without one.
+    server, _ = seeded
+    status, listing = server.request("GET", f"/api/s/{server.ids['report']}/comparable")
+    assert status == 200 and [s["url_id"] for s in listing["scans"]] == [server.ids["report2"]]
+    status, both = server.request("GET", f"/api/s/{server.ids['report']}/compare?with={server.ids['report2']}")
+    assert status == 200 and both["before"]["url_id"] == server.ids["report"]
+    status, none = server.request("GET", f"/api/s/{server.ids['nourls']}")
+    assert status == 200 and none["meta"]["urls"] == {"available": False, "reason": "no_index"}
+
+
 def test_a_scan_is_in_progress_and_two_wait(seeded):
     server, _ = seeded
     status, running = server.request("GET", f"/api/s/{server.ids['running']}")

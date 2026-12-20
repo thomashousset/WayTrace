@@ -698,7 +698,7 @@ class CaptureServer:
             raise RuntimeError(f"could not complete the first-run setup (HTTP {status})")
 
     def _scan(self, domain: str, *, cap: int | None = None, ends: str | None = "completed",
-              timeout: float = 180) -> str:
+              timeout: float = 180, force: bool = False) -> str:
         """Submit a scan through the API and wait for it to end as ``ends``
         says (completed, failed), or return at once when ``ends`` is None."""
         if self.spaced:
@@ -707,6 +707,10 @@ class CaptureServer:
         body: dict = {"domain": domain}
         if cap:
             body["config"] = {"cap": cap}
+        if force:
+            # A second scan of a domain already scanned: without it the
+            # server hands back the first one (the "already scanned" rule).
+            body["force"] = True
         status, answer = self.request("POST", "/api/scan", body)
         if status != 200 or not isinstance(answer, dict):
             raise RuntimeError(f"could not submit the scan of {domain}: HTTP {status} {answer}")
@@ -735,10 +739,33 @@ class CaptureServer:
             results={},
         )
 
+    async def _save_without_inventory(self, url_id: str) -> None:
+        """A finished scan that has no URL inventory, as one handed its
+        captures by a server that held no index of the domain: what the
+        inventory tab says then is photographed from it."""
+        from db import save_job
+        now = datetime.now(timezone.utc)
+        await save_job(
+            url_id=url_id, domain="quiet-lane.example", client_ip="127.0.0.1",
+            created_at=now - timedelta(minutes=30), expires_at=now + timedelta(days=14),
+            completed_at=now - timedelta(minutes=29), status="completed",
+            meta={"domain": "quiet-lane.example", "snapshots_analyzed": 12, "pages_scraped": 12,
+                  "total_findings": 2, "date_first_seen": "2016-02", "date_last_seen": "2021-09",
+                  "urls": {"available": False, "reason": "no_index"}},
+            results={"emails": [{"value": "hello@quiet-lane.example", "first_seen": "2016-02",
+                                 "last_seen": "2021-09", "occurrences": 9}],
+                     "subdomains": [{"value": "www.quiet-lane.example", "first_seen": "2016-02",
+                                     "last_seen": "2021-09", "occurrences": 12}],
+                     "highlights": []},
+        )
+
     def _enter_seeded(self) -> None:
         self.ids["report"] = self._scan(synthetic.DOMAIN, cap=self.rich_cap)
         if not self.rich_cap:
             self._check_rich_report()
+        # A second, lighter scan of the same domain, later: what the report's
+        # "Compare with…" lists and what the comparison screen sets side by side.
+        self.ids["report2"] = self._scan(synthetic.DOMAIN, cap=120, force=True)
         self.ids["sparse"] = self._scan(synthetic.SPARSE_DOMAIN)
         self.ids["nopage"] = self._scan(synthetic.NO_PAGE_DOMAIN)
         self.ids["failed"] = self._scan(synthetic.TIMEOUT_DOMAIN, ends="failed")
@@ -747,6 +774,8 @@ class CaptureServer:
         self.ids["expired"] = store_module.generate_url_id()
         self._call(self._save_expired(self.ids["expired"]))
         self.ids["missing"] = "this-scan-does-not-exist"
+        self.ids["nourls"] = store_module.generate_url_id()
+        self._call(self._save_without_inventory(self.ids["nourls"]))
 
     def _check_rich_report(self) -> None:
         """The rich report is only useful while the extractors still find
