@@ -213,11 +213,14 @@ async def panel(tmp_path, monkeypatch):
 async def test_the_settings_panel_cannot_widen_the_check(panel):
     # The audit's persistence step: one write to cors_origins, and every later
     # request from that name is at home. The list both checks use is the one
-    # read at boot, so a value written through the API changes nothing here.
+    # read at boot, and the panel no longer takes the setting at all: it used
+    # to save a value that was never applied.
+    before = settings.cors_origins
     async with AsyncClient(transport=ASGITransport(app=app),
                            base_url="http://localhost:8000") as c:
         r = await c.put("/api/config", json={"cors_origins": "https://attacker-rebind.example"})
-        assert r.status_code == 200
+        assert r.status_code == 400
+    assert settings.cors_origins == before
     assert (await _get("attacker-rebind.example")).status_code == 400
 
 

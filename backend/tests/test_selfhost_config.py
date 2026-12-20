@@ -189,6 +189,66 @@ async def test_retention_zero_is_accepted_and_infinite(client):
     assert flat["scan_retention_days"]["infinite_at"] == 0
 
 
+# --- settings the panel cannot apply are not offered ---------------------------
+# main.py builds the application at import, before the stored overrides are
+# loaded, and reads these three right there. The panel listed them: the value
+# was saved, flagged "restart required", and never applied, by a restart or
+# otherwise.
+
+_ENV_ONLY = {
+    "cors_origins": "https://other.example",
+    "expose_api_docs": True,
+    "max_request_body_bytes": 5_000_000,
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key, value", sorted(_ENV_ONLY.items()))
+async def test_settings_read_at_import_are_not_in_the_panel(client, key, value):
+    assert key not in runtime_config.TUNABLES
+    flat = {s["key"] for g in (await client.get("/api/config")).json()["groups"]
+            for s in g["settings"]}
+    assert key not in flat
+    before = getattr(settings, key)
+    r = await client.put("/api/config", json={key: value})
+    assert r.status_code == 400
+    assert getattr(settings, key) == before
+    assert key not in json.loads(await dbmod.get_app_state("cfg_overrides") or "{}")
+
+
+@pytest.mark.parametrize("key, value", sorted(_ENV_ONLY.items()))
+def test_they_are_still_set_through_the_environment(monkeypatch, key, value):
+    from config import Settings
+    monkeypatch.setenv(key.upper(), "1" if value is True else str(value))
+    assert getattr(Settings(_env_file=None), key) == value
+
+
+@pytest.mark.asyncio
+async def test_a_value_saved_for_them_by_an_older_version_is_dropped_at_boot():
+    # The other overrides of the same blob still apply.
+    stored = dict(_ENV_ONLY, max_concurrent_scrapes=9)
+    await dbmod.set_app_state("cfg_overrides", json.dumps(stored))
+    before = {k: getattr(settings, k) for k in _ENV_ONLY}
+    await runtime_config.load_overrides()
+    assert settings.max_concurrent_scrapes == 9
+    assert {k: getattr(settings, k) for k in _ENV_ONLY} == before
+    assert runtime_config.overrides() == {"max_concurrent_scrapes": 9}
+
+
+@pytest.mark.asyncio
+async def test_the_snapshot_ceiling_can_be_set_to_no_ceiling(client):
+    # 0 means no ceiling. The panel now says so, with the same "unlimited"
+    # control as the retention: before, 0 was one number among others.
+    d = (await client.get("/api/config")).json()
+    flat = {s["key"]: s for g in d["groups"] for s in g["settings"]}
+    assert flat["hosted_snapshot_ceiling"]["infinite_at"] == 0
+    r = await client.put("/api/config", json={"hosted_snapshot_ceiling": 0})
+    assert r.status_code == 200
+    assert settings.hosted_snapshot_ceiling == 0
+    status = (await client.get("/api/service-status")).json()
+    assert status["service"]["snapshot_ceiling"] == 0
+
+
 # --- a settings change never lifts a pause archive.org asked for ---------------
 # Saving the starting rate or the burst, or resetting them, rebuilds the rate
 # governor, which used to forget the pause in progress with it.
