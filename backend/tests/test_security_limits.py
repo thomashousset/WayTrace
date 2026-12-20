@@ -162,6 +162,53 @@ async def test_chunked_body_under_the_cap_is_still_read():
     assert r.json()["detail"][0]["loc"] == ["body", "domain"]
 
 
+# --- the per-IP cap cannot be talked around -----------------------------------
+# The audit's reproduction: eight scans from one connection, each with a new
+# X-Real-IP, all accepted under a cap of two.
+
+
+@pytest_asyncio.fixture
+async def scan_queue(tmp_path, monkeypatch):
+    import db as dbmod
+    import routers.scan as scan_mod
+    from store import store
+
+    await dbmod.init_db(str(tmp_path / "t.db"))
+    await store._reset_for_tests()
+    monkeypatch.setattr(settings, "max_active_per_ip", 2)
+    monkeypatch.setattr(settings, "max_active_total", 50)
+    monkeypatch.setattr(settings, "max_queue_total", 100)
+    monkeypatch.setattr(settings, "trust_cloudflare", False)
+
+    async def _no_scan(job_id):          # nothing leaves the process
+        return None
+
+    monkeypatch.setattr(scan_mod, "run_scan", _no_scan)
+    yield
+    await store._reset_for_tests()
+    dbmod._db_path = None
+
+
+async def _scan_statuses(n: int) -> list[int]:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        return [(await c.post("/api/scan", json={"domain": f"site{i}.example.com"},
+                              headers={"X-Real-IP": f"203.0.113.{i + 1}"})).status_code
+                for i in range(n)]
+
+
+@pytest.mark.asyncio
+async def test_rotating_x_real_ip_does_not_dodge_the_per_ip_cap(scan_queue, monkeypatch):
+    monkeypatch.setattr(settings, "trust_proxy_headers", False)
+    assert await _scan_statuses(5) == [200, 200, 429, 429, 429]
+
+
+@pytest.mark.asyncio
+async def test_behind_a_declared_proxy_each_visitor_has_its_own_cap(scan_queue, monkeypatch):
+    monkeypatch.setattr(settings, "trust_proxy_headers", True)
+    assert await _scan_statuses(5) == [200] * 5
+
+
 # --- preflight rate limit (hosted build only; ratelimit.py is server-only) ---
 
 
