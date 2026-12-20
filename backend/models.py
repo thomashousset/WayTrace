@@ -133,6 +133,11 @@ class ScanConfig(BaseModel):
     # interactive picker applies this client-side too; this covers the fallback
     # crawl path (huge domains where preflight is skipped).
     exclude_keywords: list[str] | None = None
+    # Which archive the scan reads: the Wayback Machine (the default, and the
+    # only choice the scan routes accept unless COMMONCRAWL_ENABLED is set),
+    # Common Crawl alone, or both merged into one report (services/sources.py).
+    # Kept here so it travels with the job through the queue and a restart.
+    source: Literal["wayback", "commoncrawl", "both"] = "wayback"
 
     @field_validator("exclude_keywords")
     @classmethod
@@ -187,6 +192,10 @@ class PreflightResponse(BaseModel):
     suggested_config: ScanConfig
     path_groups: list[PathGroup] = []
     subdomain_groups: list[SubdomainGroup] = []
+    # What each archive holds for the domain, when the preflight was asked
+    # for another source than the Wayback Machine alone; None otherwise.
+    # {"wayback": {...}, "commoncrawl": {...}}: see docs/API.md.
+    sources: dict[str, Any] | None = None
 
 
 class JobCreate(BaseModel):

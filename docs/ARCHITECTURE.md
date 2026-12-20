@@ -176,6 +176,74 @@ Every instance sends a stable, identifiable User-Agent
 (`services/identity.py`) with a link to this project and an optional operator
 contact.
 
+## Common Crawl, a second archive (off by default)
+
+With `COMMONCRAWL_ENABLED` set, a scan may read Common Crawl instead of the
+Wayback Machine, or both (`config.source`: `"wayback"`, the default,
+`"commoncrawl"` or `"both"`). Off, none of the modules below runs, a request
+naming another source is refused with `422 commoncrawl_disabled`, and a
+Wayback scan sends archive.org exactly what it sent before (tested with the
+real scraper).
+
+| Module | Role |
+|---|---|
+| `services/commoncrawl.py` | The capture index, one pywb CDX index per crawl on `index.commoncrawl.org`. The newest crawl of each year in the scan's dates (`CC_MAX_CRAWLS`), a page count then `CC_MAX_PAGES_PER_CRAWL` pages spread over each crawl, read in rounds in an order spread over the years. Every page read is kept on disk, crawl by crawl, beside the Wayback indexes (no expiry for a closed crawl, a day for the newest; the same purge, size bound and "forget this domain"). |
+| `services/cc_fetch.py` | One `Range` request per capture on `data.commoncrawl.org`, a 206 with the exact range or nothing read, the body read to its last byte, the record checked against the index row (target URI and date), the page decoded as a Wayback one. |
+| `services/warc.py` | Reads one WARC record: bounded decompression, `X-Crawler-` headers restored, a body de-chunked or decompressed only when it really is, and `truncated` set when the end of the record is missing (`record`, `size`, `crawler`). Revisit and non-HTML records are told apart. |
+| `services/cc_politeness.py` | Common Crawl's own rate governors and circuit breakers, one pair per host, apart from archive.org's. |
+| `services/sources.py` | The choice of source, the selection across archives and the merge of their findings. |
+
+**Politeness.** The index server is a small shared machine: it takes one
+connection at a time from this process, all scans and previews together, at
+`CC_INDEX_RATE_PER_MINUTE` (20) up to `CC_INDEX_RATE_MAX` (30). Records go
+`CC_DATA_CONCURRENCY` (2) at a time at `CC_DATA_RATE_PER_MINUTE` (60) up to
+`CC_DATA_RATE_MAX` (120). A 503 ("SlowDown"), 429, 502 or 504 halves the rate
+of its host and pauses it, for `Retry-After` (at most ten minutes) or for ten
+seconds doubled at each retry. The breakers have archive.org's thresholds and
+their own state: a Common Crawl pause never holds an archive.org request, and
+an archive.org block never holds a Common Crawl one. Every scan has a budget,
+`CC_REQUEST_BUDGET` (400 requests, index and records, retries included), and
+downloads at most `CC_MAX_PAGES_PER_SCAN` (300) records chosen year by year.
+The User-Agent is the archive.org one. Common Crawl's answers are not written
+to the archive.org incident log, so `meta.archive` and `/api/diagnostics`
+keep describing archive.org alone; `/api/diagnostics` has a `commoncrawl`
+block of its own.
+
+**What is trusted.** The hosts allowed are `index.commoncrawl.org` and
+`data.commoncrawl.org`, https, default port (`net_guard.is_commoncrawl_url`),
+checked on the first address of each request and on every redirect. The
+crawl list's per-crawl address (`cdx-api`) is ignored: the index address is
+built from the crawl id once the id has matched `CC-MAIN-YYYY-WW`. A file
+name must look like a crawl file, a URL must be on the scanned domain, a page
+count and every answer are size-bounded, and an empty crawl list is never
+kept.
+
+**One report from two archives.** Both indexes are read at once. A Common
+Crawl capture of an address and a month the Wayback selection already holds
+is dropped before download (the Wayback one has a replay link), so a capture
+is counted once. The pages of each archive go to an accumulator of their own
+and are merged value by value: `first_seen` the earlier, `last_seen` the
+later, `occurrences` the sum, the link that of the earliest capture, and
+`sources` says what each archive saw. A value is only called `removed` on the
+Wayback Machine's evidence: a Common Crawl capture can show a value still
+there, never that it went. A Common Crawl report alone makes no such claim.
+The favicon hashing asks the Wayback Machine only for the icons a Wayback
+page carried, as a Wayback scan does; the page search covers the Wayback
+pages only (a hit opens a replay). When one index fails the other makes the
+report, and `meta.sources_failed` says which.
+
+**Preview.** `POST /api/scan/preflight` with another source reads Common
+Crawl's index for `CC_PREFLIGHT_DEADLINE_SECONDS` (45) at most, one reading
+per client address at a time, one per domain however many ask, and returns
+what each archive holds (`sources`). What it read is kept, and the scan reads
+the rest.
+
+Not verified from here, since no request is made to write or test this code:
+the formats are those the fork the modules come from observed on
+CC-MAIN-2026-39, the older crawls' habits (decoded bodies under unprefixed
+transport headers) are general knowledge, and so are the limits Common Crawl
+asks clients to keep.
+
 ## State and Persistence
 
 - `store.py` keeps an in-memory index of live jobs for cheap progress polling,
@@ -190,7 +258,8 @@ contact.
   generated server-side.
 - Scans expire after `SCAN_RETENTION_DAYS` (14 by default, 0 keeps them
   forever). Within that window, re-submitting the same domain returns the
-  existing scan unless `force` is set.
+  existing scan unless `force` is set, provided it read the same archive
+  (`jobs.source`, NULL for a Wayback scan).
 
 ## Frontend
 
