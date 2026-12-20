@@ -21,6 +21,17 @@ CDX_URL = "https://web.archive.org/cdx/search/cdx"
 # whatever pages were indexed so far.
 _LEGACY_CDX_DEADLINE_SECONDS = 240
 
+# Statuses that are archive.org's answer about the domain rather than a failure
+# of the request. The Wayback Machine answers 403 for the domains it does not
+# serve (x.com, reddit.com and twitter.com in production, and only those).
+_REFUSAL_STATUSES = frozenset({403, 451})
+
+
+class CdxRefused(RuntimeError):
+    """archive.org refused the capture index for this domain. Asking again
+    gets the same answer, so callers neither retry nor fall back."""
+
+
 def _default_cache_dir() -> Path:
     """Where the CDX cache lives.
 
@@ -446,6 +457,17 @@ async def fetch_cdx_snapshots(
                 # archive.org. The breaker's behaviour is deliberately left
                 # untouched here: this lot observes, it does not yet correct.
                 await _record_index_failure(exc, domain, _attempt_start, endpoint="cdx")
+                if (isinstance(exc, aiohttp.ClientResponseError)
+                        and exc.status in _REFUSAL_STATUSES):
+                    # The same answer every time, so no retry here and no
+                    # fallback query from the caller. It still went to the
+                    # breaker and the incident log above, like any failure:
+                    # should a 403 ever mean this server is blocked, five of
+                    # them still pause every scan.
+                    raise CdxRefused(
+                        f"archive.org refuses the capture index for {domain} "
+                        f"(HTTP {exc.status})"
+                    ) from exc
                 if archive_health.is_open():
                     # archive.org is unhealthy; bail out instead of hammering.
                     break

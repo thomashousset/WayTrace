@@ -39,12 +39,29 @@ _MAX_HTML_BYTES = 10 * 1024 * 1024
 _THROTTLE_ERRORS = (
     aiohttp.ClientConnectorError,
     aiohttp.ClientOSError,
+    # How aiohttp raises a reset since 3.10: a ConnectionResetError that is
+    # not a ClientOSError. Missing here, a scan archive.org kept resetting
+    # never backed off and never stopped asking (uqload.vc, 2026-12-01).
+    aiohttp.ClientConnectionResetError,
     aiohttp.ServerDisconnectedError,
     aiohttp.ServerConnectionError,
     aiohttp.ServerTimeoutError,
     aiohttp.ClientPayloadError,
     asyncio.TimeoutError,
 )
+
+
+# A scan stops asking for pages once archive.org has cut the connection on at
+# least _CUTS_TO_GIVE_UP of its requests, and on at least _CUTS_PER_PAGE_TO_GIVE_UP
+# requests for every page it downloaded. In production archive.org reset 312
+# requests over 19 minutes for the 85 pages of one domain, for 7 pages in the
+# end. A failed page goes back to the end of the queue, so every page makes its
+# first try before any makes its second, and a rule on a page's own retries
+# would only fire at the very end. The ratio keeps a healthy scan going: its
+# cuts come at the end, on the retries of a few failing pages, or mid-scan
+# against hundreds of pages already downloaded.
+_CUTS_TO_GIVE_UP = 10
+_CUTS_PER_PAGE_TO_GIVE_UP = 10
 
 
 def _is_connection_refused(exc: BaseException) -> bool:
@@ -87,6 +104,19 @@ def reset_global_semaphore() -> None:
     In-flight scans keep the old one until their next acquisition."""
     global _global_sem
     _global_sem = None
+
+
+def _spread_order(n: int) -> list[int]:
+    """Indexes 0..n-1 in the order their downloads start.
+
+    The selection is sorted by date and the downloads used to start in that
+    order, so a scrape cut short by its budget always lost the most recent
+    pages: in production, reports that stopped in 2008 for an archive that
+    runs to 2026. In bit-reversed order every prefix is spread over the whole
+    selection, so a cut thins every period a little instead.
+    """
+    bits = max(1, (n - 1).bit_length())
+    return sorted(range(n), key=lambda i: int(format(i, f"0{bits}b")[::-1], 2))
 
 
 def _parse_retry_after(value: str | None) -> float | None:
@@ -198,6 +228,25 @@ async def scrape_snapshots(
     # Per-outcome tally so the final log explains exactly why pages failed
     # (connection-throttled vs 404 vs 5xx vs timeout), instead of a bare count.
     outcomes: Counter = Counter()
+    # Requests whose connection archive.org cut, pages downloaded, and whether
+    # the scan stopped asking (see _CUTS_TO_GIVE_UP). Per scan: another scan
+    # running at the same time keeps its own count.
+    _cuts = {"cut": 0, "ok": 0, "given_up": False}
+
+    def _abandoned(snap: dict) -> dict:
+        return {"timestamp": snap["timestamp"], "url": snap["url"],
+                "html": None, "error": "abandoned"}
+
+    def _count_cut() -> None:
+        _cuts["cut"] += 1
+        if (not _cuts["given_up"] and _cuts["cut"] >= _CUTS_TO_GIVE_UP
+                and _cuts["cut"] >= _CUTS_PER_PAGE_TO_GIVE_UP * _cuts["ok"]):
+            _cuts["given_up"] = True
+            logger.warning(
+                "archive.org cut the connection on {} requests of job {} for {} pages "
+                "downloaded: not asking for the pages left",
+                _cuts["cut"], job_id, _cuts["ok"],
+            )
 
     async def _respect_global_pause() -> None:
         loop = asyncio.get_running_loop()
@@ -232,6 +281,9 @@ async def scrape_snapshots(
         result = None
 
         for attempt in range(1 + settings.scrape_max_retries):
+            if _cuts["given_up"]:
+                result = _abandoned(snap)
+                break
             # Any back-off that is longer than the post-request jitter happens
             # outside the semaphore so blocked workers don't hold their slot.
             await _respect_global_pause()
@@ -271,6 +323,10 @@ async def scrape_snapshots(
                         "timestamp": snap["timestamp"], "url": snap["url"],
                         "html": None, "error": "blocked",
                     }
+                    break
+                # Same for a scan that stopped asking while this page waited.
+                if _cuts["given_up"]:
+                    result = _abandoned(snap)
                     break
                 _attempt_start = time.monotonic()
                 try:
@@ -357,6 +413,7 @@ async def scrape_snapshots(
                             # and feeds the adaptive rate governor (creep up).
                             archive_health.record_success()
                             archive_rate.report_success()
+                            _cuts["ok"] += 1
                             # Gradually recover delays on success
                             if _delay_state["min"] > settings.scrape_delay_min:
                                 _delay_state["min"] = max(
@@ -370,11 +427,12 @@ async def scrape_snapshots(
                             break
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     is_throttle = isinstance(exc, _THROTTLE_ERRORS)
+                    kind = archive_events.classify_exception(exc)
                     # A refusal and a mid-flight drop are counted apart: only the
                     # first says this IP is being rejected, and it is the number
                     # a rollback decision reads.
                     await archive_events.record(
-                        archive_events.classify_exception(exc), endpoint="replay",
+                        kind, endpoint="replay",
                         elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
                         rate_at_event=archive_rate.current_rate_per_minute(),
                     )
@@ -407,6 +465,8 @@ async def scrape_snapshots(
                         _rate_limit_hits["count"] += 1
                         _delay_state["min"] = min(_delay_state["min"] * 2, 2.0)
                         _delay_state["max"] = min(_delay_state["max"] * 2, 4.0)
+                        if kind == "conn_reset":
+                            _count_cut()
                     if attempt >= settings.scrape_max_retries:
                         result = {
                             "timestamp": snap["timestamp"], "url": snap["url"],
@@ -416,6 +476,9 @@ async def scrape_snapshots(
                     wait = (8 * (attempt + 1)) if is_throttle else (3 * (attempt + 1))
 
             # Slot released. do the back-off outside so others can progress.
+            # No back-off for a retry that will not be sent.
+            if result is None and _cuts["given_up"]:
+                result = _abandoned(snap)
             if result is not None:
                 break
             await _wait_outside_semaphore(wait)
@@ -459,7 +522,11 @@ async def scrape_snapshots(
         deadline = budget_deadline if deadline is None else min(deadline, budget_deadline)
 
     async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers) as session:
-        tasks = [asyncio.ensure_future(fetch_one(session, snap)) for snap in snapshots]
+        # Started in spread order (pages queue at the semaphore in the order
+        # their tasks start), kept in snapshot order for _collect.
+        tasks: list = [None] * total
+        for i in _spread_order(total):
+            tasks[i] = asyncio.ensure_future(fetch_one(session, snapshots[i]))
         try:
             results = await _collect(tasks, deadline, stats, budget, job_id)
         except asyncio.CancelledError:

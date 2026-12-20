@@ -7,7 +7,9 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from loguru import logger
@@ -148,6 +150,17 @@ class _BodySizeLimitMiddleware:
                         return
                     break
         await self.app(scope, receive, send)
+
+
+
+@app.exception_handler(RequestValidationError)
+async def _log_refused_request(request: Request, exc: RequestValidationError):
+    # A refused request used to leave no trace: someone could fail to start a
+    # scan four times and the log showed nothing. The path and the refused
+    # fields are logged, never the submitted values.
+    fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) or "body" for e in exc.errors()})
+    logger.info(f"[api] 422 on {request.method} {request.url.path}: {', '.join(fields)}")
+    return await request_validation_exception_handler(request, exc)
 
 
 app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)

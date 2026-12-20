@@ -1,5 +1,38 @@
 # Changelog
 
+## v2.4.1
+
+**A scan cut short keeps its most recent years.** Downloads started in date
+order, so when a scan reached its time budget the pages left behind were
+always the latest ones: a report could stop in 2008 for an archive that runs
+to 2026, while its header showed the full range. They now start in an order
+spread over the whole period, so a cut thins every year a little instead.
+A finding's source link points at the earliest capture that carried it.
+
+**A domain archive.org refuses is named as such.** The Wayback Machine
+refuses some domains outright (x.com, reddit.com, twitter.com). That answer
+was retried, then reported as a temporary archive.org problem; it is now
+asked once, and the scope page says that trying again will not change it.
+When the archive index does not answer, the scope page no longer shows the
+raw error.
+
+**Internationalised domains are accepted, and a refused input is
+explained.** `café.fr` or `пример.рф` are converted to the punycode form
+the archive indexes. A domain the server would refuse is explained on the
+home page before scanning instead of ending in "Scan failed". `idna` is now
+listed in `requirements.txt`; it was already installed through aiohttp.
+
+**A scan stops asking for pages archive.org keeps cutting off.** On some
+domains archive.org drops the connection on nearly every page, and each page
+was tried four times anyway: 312 failed requests over 19 minutes for one
+85-page report. The scan now stops after ten cut connections when they are at
+least ten times as many as the pages downloaded. The report counts the pages
+it gave up on apart from archive gaps.
+
+Also: the French legal page is rewritten in plain French, on one column, and
+changing page twice in quick succession no longer shows "Something went
+wrong".
+
 ## v2.4.0
 
 This release also carries the 2.2 series, which was never published on its

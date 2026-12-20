@@ -131,6 +131,7 @@ def resolve_presence(accum: dict) -> None:
         for entry in (accum.get(cat) or {}).values():
             if not isinstance(entry, dict):
                 continue
+            entry.pop("_source_ts", None)
             seen = entry.pop("_seen_on", None)
             untracked = entry.pop("_untracked", False)
             if not seen or untracked:
@@ -775,6 +776,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         f"https://web.archive.org/web/{page['timestamp']}/{page['url']}"
     )
     pid = page_seq.setdefault(src_url, len(page_seq) + 1)
+    ts = page["timestamp"]
     for cat in ALL_CATEGORIES:
         cat_dict = accum[cat]
         before = counts_before.get(cat, 0)
@@ -785,6 +787,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             if isinstance(entry, dict) and "source_url" not in entry:
                 entry["source_url"] = src_url
                 entry["source_page_id"] = pid
+                entry["_source_ts"] = ts
+    # Pages arrive in download order, which is not date order: an earlier
+    # capture read later takes the provenance over, so the link matches the
+    # first_seen it sits next to.
+    if processed:
+        for entry in touched:
+            if ts < entry.get("_source_ts", ts):
+                entry["source_url"] = src_url
+                entry["source_page_id"] = pid
+                entry["_source_ts"] = ts
     return bool(processed)
 
 

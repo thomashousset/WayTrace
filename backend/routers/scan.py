@@ -25,7 +25,7 @@ from models import (
     SnapshotDetail,
     SubdomainGroup,
 )
-from services.cdx import CDX_DILUTION_FACTOR, fetch_cdx_snapshots
+from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, fetch_cdx_snapshots
 from services import archive_health
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -106,6 +106,10 @@ _FAILURE_SIGNATURES: tuple[tuple[str, str, str], ...] = (
     ("archive_paused", "cooling down",
      "Scanning is paused so this server does not get blocked by archive.org. "
      "Try again in a few minutes."),
+    # A 403 on the index: the Wayback Machine does not serve this domain.
+    ("cdx_refused", "refuses the capture index",
+     "Archive.org refuses access to the archives of this domain. Trying again "
+     "will not change that."),
     ("cdx_malformed", "malformed json",
      "Archive.org returned a snapshot index for this domain that we could not "
      "read."),
@@ -315,6 +319,38 @@ def _scrape_deadline(start: float) -> float:
     return time.monotonic() + left
 
 
+async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
+    """The capture index for a domain, as the preflight and the scan read it.
+
+    collapse=timestamp:6 keeps path diversity (one capture per URL+month).
+    The killer was an over-large limit: at server_limit=15000 even a mega
+    domain (lemonde.fr ~ tens of millions of captures) answers in ~15-25s
+    AND stays diverse (thousands of distinct paths). limit=20000 tipped it
+    over the deadline. Fallback to collapse=urlkey (one per URL) if the
+    month-collapse ever stalls; both keep diversity. A refusal (CdxRefused)
+    is archive.org's answer about the domain, so it skips the fallback.
+    """
+    try:
+        # use_cache: a recent CDX result (preflight or scan, < 6h) is reused
+        # instead of re-querying archive.org. Big lever against throttling on
+        # repeat lookups; the TTL keeps it fresh enough for a preview.
+        return await fetch_cdx_snapshots(
+            domain, max_snapshots=15_000,
+            server_limit=int(15_000 * CDX_DILUTION_FACTOR),
+            deadline_seconds=55, request_timeout=45, retries=2,
+            collapse="timestamp:6", use_cache=True,
+        )
+    except CdxRefused:
+        raise
+    except RuntimeError:
+        return await fetch_cdx_snapshots(
+            domain, max_snapshots=12_000,
+            server_limit=int(12_000 * CDX_DILUTION_FACTOR),
+            deadline_seconds=35, request_timeout=30, retries=1,
+            collapse="urlkey", use_cache=cache_fallback,
+        )
+
+
 async def _scan_pipeline(
     job_id: str, domain: str, start: float,
     config: ScanConfig | None = None,
@@ -349,20 +385,7 @@ async def _scan_pipeline(
             await store.update_job(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
-            try:
-                cdx_result = await fetch_cdx_snapshots(
-                    domain, max_snapshots=15_000,
-                    server_limit=int(15_000 * CDX_DILUTION_FACTOR),
-                    deadline_seconds=55, request_timeout=45, retries=2,
-                    collapse="timestamp:6",
-                )
-            except RuntimeError:
-                cdx_result = await fetch_cdx_snapshots(
-                    domain, max_snapshots=12_000,
-                    server_limit=int(12_000 * CDX_DILUTION_FACTOR),
-                    deadline_seconds=35, request_timeout=30, retries=1,
-                    collapse="urlkey",
-                )
+            cdx_result = await _fetch_index(domain, cache_fallback=True)
 
             # Phase 2: Filtering
             await store.update_job(
@@ -485,6 +508,10 @@ async def _scan_pipeline(
         # (hard block), as opposed to genuine archive gaps. Surfaced so the UI
         # can explain an empty scan honestly instead of blaming "archive gaps".
         pages_blocked = sum(1 for p in pages if p.get("error") == "blocked")
+        # Pages the scan stopped asking for because archive.org cut the
+        # connection on nearly every request (scraper._CUTS_TO_GIVE_UP). Not a
+        # block of this server and not archive gaps, so counted apart.
+        pages_abandoned = sum(1 for p in pages if p.get("error") == "abandoned")
 
         # Finalize: subdomains from the CDX URLs (cheap), then convert the
         # accumulator to sorted result lists off the event loop.
@@ -549,6 +576,7 @@ async def _scan_pipeline(
             "pages_scraped": pages_scraped,
             "pages_failed": pages_failed,
             "pages_blocked": pages_blocked,
+            "pages_abandoned": pages_abandoned,
             "pages_deduped": pages_deduped,
             "pages_attempted": pages_attempted,
             # How many pages the content search covers, and whether the cap
@@ -695,39 +723,17 @@ async def scan_preflight(body: JobCreate, request: Request):
             detail={"error": "archive_paused", "message": archive_health.status()["message"],
                     "retry_after": archive_health.seconds_remaining()},
         )
-    # collapse=timestamp:6 keeps path diversity (one capture per URL+month).
-    # The killer was an over-large limit: at server_limit=15000 even a mega
-    # domain (lemonde.fr ~ tens of millions of captures) answers in ~15-25s
-    # AND stays diverse (thousands of distinct paths). limit=20000 tipped it
-    # over the deadline. Fallback to collapse=urlkey (one per URL) if the
-    # month-collapse ever stalls; both keep diversity.
+    # The urlkey fallback is not cached: a scan launched next must not inherit
+    # the thinner sample.
     try:
-        try:
-            # use_cache: a recent CDX result (preflight or scan, < 6h) is reused
-            # instead of re-querying archive.org. Big lever against throttling on
-            # repeat lookups; the TTL keeps it fresh enough for a preview.
-            cdx_result = await fetch_cdx_snapshots(
-                body.domain, max_snapshots=15_000,
-                server_limit=int(15_000 * CDX_DILUTION_FACTOR),
-                deadline_seconds=55, request_timeout=45, retries=2,
-                collapse="timestamp:6", use_cache=True,
-            )
-        except RuntimeError:
-            cdx_result = await fetch_cdx_snapshots(
-                body.domain, max_snapshots=12_000,
-                server_limit=int(12_000 * CDX_DILUTION_FACTOR),
-                deadline_seconds=35, request_timeout=30, retries=1,
-                collapse="urlkey", use_cache=False,
-            )
+        cdx_result = await _fetch_index(body.domain, cache_fallback=False)
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=(
-                f"Archive.org didn't respond in time: {exc}. "
-                "Try the scan directly (the full crawl has its own retry "
-                "budget) or wait a minute and refresh."
-            ),
-        )
+        # The code and its sentence, as a failed scan records them. The raw
+        # exception used to be the message, archive URL included, followed by
+        # advice to launch the scan, which sends the same request with the
+        # same budget.
+        code, message = classify_failure(exc)
+        raise HTTPException(status_code=502, detail={"error": code, "message": message})
 
     # Building the response (grouping up to 15k snapshots + thousands of Pydantic
     # models) is pure CPU; run it off the event loop so a cache-primed flood of

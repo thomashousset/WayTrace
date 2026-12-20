@@ -579,6 +579,8 @@ const I18N_EN = {
       "Archive.org's snapshot index for this domain did not answer within the time we allow. This is not about the size of the site, that index varies in speed from one hour to the next. Try again a little later.",
     'err.cdx_error':
       "Archive.org refused the snapshot index request. That is temporary on their side, try again in a few minutes.",
+    'err.cdx_refused':
+      "Archive.org refuses access to the archives of this domain. Trying again will not change that.",
     'err.scan_timeout':
       "The scan ran past the time limit and was stopped.",
     'err.unexpected':
@@ -649,6 +651,8 @@ const I18N_EN = {
   'guide.archive': 'Enter the domain you are looking for directly.',
   'guide.handle': 'WayTrace scans a domain name, for example example.com.',
   'guide.handle_h': 'That looks like a name or a username.',
+  'guide.bad_h': '{d} is not a valid domain name.',
+  'guide.ip_h': 'IP addresses are not supported.',
   'guide.scan_d': 'Scan {d} instead',
   'guide.webmail': 'No site of its own to scan.',
   'guide.email': 'WayTrace scans a website, not a mailbox.',
@@ -731,6 +735,8 @@ const I18N = {
     'guide.archive': 'Saisissez directement le domaine recherché.',
     'guide.handle': 'WayTrace analyse un nom de domaine, par exemple example.com.',
     'guide.handle_h': 'On dirait un nom ou un pseudo.',
+    'guide.bad_h': "{d} n'est pas un nom de domaine valide.",
+    'guide.ip_h': 'Les adresses IP ne sont pas prises en charge.',
     'guide.scan_d': 'Analyser {d} à la place',
     'guide.webmail': 'Pas de site propre à analyser.',
     'guide.email': 'WayTrace analyse un site, pas une boîte mail.',
@@ -788,6 +794,9 @@ const I18N = {
       "La vitesse de cet index varie au fil de la journée, donc le remède habituel est simplement de réessayer un peu plus tard.",
     'Try reading the index again': "Réessayer de lire l'index",
     'or launch the scan anyway, below': 'ou lancer quand même le scan, ci-dessous',
+    'Archive.org refuses access to this domain': "Archive.org refuse l'accès à ce domaine",
+    'Its archives cannot be read, so there is nothing to scan. Trying again will not change that.':
+      "Ses archives ne sont pas consultables, il n'y a donc rien à analyser. Réessayer n'y changera rien.",
     // --- toasts / confirms / errors that were hardcoded in JS ---
     'Copy failed': 'Échec de la copie',
     'Copy failed. URL: ': 'Échec de la copie. URL : ',
@@ -1001,33 +1010,32 @@ const I18N = {
     'home.historybtn': 'Historique des scans',
     // Legal page
     'scope.terms': "En lan\u00e7ant un scan, vous acceptez les <a href=\"#/legal\">conditions d'utilisation</a>, y compris ce qui est conserv\u00e9 au sujet du scan.",
-    'legal.title': 'Mentions légales, licence et usage acceptable',
-    'legal.updated': 'Dernière mise à jour 2026-10 · WayTrace',
-    'legal.note': "WayTrace est un outil de reconnaissance OSINT. Il lit uniquement ce que l'Internet Archive (Wayback Machine) a <strong>déjà</strong> archivé publiquement. Il n'effectue <strong>aucun scan actif, sondage ou connexion</strong> sur un site cible, n'envoie aucun trafic vers la cible, et n'ajoute rien qui n'était pas déjà public. Cette page est rédigée en langage clair par souci de transparence ; elle ne constitue pas un avis juridique.",
-    'legal.accept': "<strong>En accédant à WayTrace ou en l'utilisant, vous acceptez les présentes conditions ainsi que les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>, qui régissent les données source.</strong> Si vous n'êtes pas d'accord, n'utilisez pas WayTrace.",
-    'legal.h1': '1. Ce que fait WayTrace',
-    'legal.p1': "WayTrace reconstruit l'histoire publique d'un domaine à partir des snapshots stockés par <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">archive.org</a>. Il récupère un échantillon représentatif de ces pages archivées et en extrait des signaux (technologies, endpoints, liens, identifiants, etc.) avec les dates où ils ont été vus. Toutes les données source étaient déjà publiques et archivées par un tiers avant tout scan. WayTrace est indépendant et non affilié à l'Internet Archive.",
-    'legal.h2': '2. Usage autorisé',
-    'legal.p2': 'WayTrace est destiné à des usages licites uniquement, notamment :',
-    'legal.p2.li1': "l'éducation et l'apprentissage du renseignement en sources ouvertes ;",
-    'legal.p2.li2': 'la recherche en sécurité autorisée et la sécurité défensive (vos propres actifs, ou avec autorisation) ;',
-    'legal.p2.li3': "le journalisme, l'enquête et la recherche anti-fraude / menace que vous êtes en droit de mener ;",
-    'legal.p2.li4': 'la recherche historique et académique sur le web public.',
-    'legal.h3': '3. Usage interdit',
-    'legal.p3': "Vous ne devez <strong>pas</strong> utiliser WayTrace pour :",
-    'legal.p3.li1': 'traquer, harceler, intimider, divulguer (doxxing) ou mettre en danger une personne ;',
-    'legal.p3.li2': "tenter un accès non autorisé, un abus d'identifiants, ou contourner une authentification ;",
-    'legal.p3.li3': 'violer les lois sur la vie privée, la protection des données ou le piratage dans toute juridiction applicable ;',
-    'legal.p3.li4': "mener une surveillance ou un profilage portant atteinte aux droits d'autrui ;",
-    'legal.p3.li5': 'toute autre activité illégale ou abusive.',
-    'legal.p3b': "Tout accès utilisé pour faciliter ce qui précède peut être bloqué, et les abus peuvent être signalés aux autorités compétentes.",
-    'legal.h4': '4. Votre responsabilité',
-    'legal.p4': "Vous seul décidez quoi analyser et quoi faire des résultats, et <strong>vous en portez l'entière responsabilité.</strong> Vous devez respecter la loi de l\u00e0 o\u00f9 vous \u00eates, et celle du lieu o\u00f9 se trouve le sujet de votre recherche. Lorsque les résultats contiennent des données personnelles, <strong>vous</strong> agissez en tant que responsable du traitement pour tout traitement ultérieur. WayTrace ne fait que révéler des données qu'un tiers avait déjà rendues publiques ; cela ne rend pas leur usage licite entre vos mains.",
+    'legal.title': "Mentions légales et conditions d'utilisation",
+    'legal.updated': 'Mise à jour : novembre 2026',
+    'legal.note': "WayTrace est un outil de recherche en sources ouvertes (OSINT). Il lit uniquement des pages déjà archivées publiquement par l'<a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Internet Archive</a> et n'envoie aucune requête au site analysé. En utilisant WayTrace, vous acceptez les présentes conditions ainsi que les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Cette page ne constitue pas un conseil juridique.",
+    'legal.h1': '1. Le service',
+    'legal.p1': "WayTrace reconstitue l'historique public d'un domaine à partir des captures conservées par archive.org et en extrait des informations (technologies, adresses, liens, identifiants) avec leurs dates d'apparition. WayTrace est un projet indépendant, sans lien avec l'Internet Archive.",
+    'legal.h2': '2. Usages autorisés',
+    'legal.p2': 'WayTrace doit être utilisé dans un cadre légal, par exemple pour :',
+    'legal.p2.li1': "l'apprentissage et l'enseignement de l'OSINT ;",
+    'legal.p2.li2': 'la recherche en sécurité sur vos propres systèmes, ou avec autorisation ;',
+    'legal.p2.li3': 'le journalisme et les enquêtes que vous êtes en droit de mener ;',
+    'legal.p2.li4': 'la recherche historique ou universitaire sur le web.',
+    'legal.h3': '3. Usages interdits',
+    'legal.p3': "Il est interdit d'utiliser WayTrace pour :",
+    'legal.p3.li1': 'traquer, harceler, menacer ou exposer une personne ;',
+    'legal.p3.li2': 'accéder sans autorisation à un système ou contourner une authentification ;',
+    'legal.p3.li3': 'enfreindre la réglementation sur la vie privée, la protection des données ou la sécurité informatique ;',
+    'legal.p3.li4': 'surveiller ou profiler une personne en violation de ses droits ;',
+    'legal.p3.li5': 'toute autre activité illégale.',
+    'legal.p3b': "En cas d'abus, l'accès peut être bloqué et les faits signalés aux autorités compétentes.",
+    'legal.h4': "4. Responsabilité de l'utilisateur",
+    'legal.p4': "Vous choisissez les domaines analysés et l'usage que vous faites des résultats, sous votre seule responsabilité. Vous devez respecter le droit applicable, y compris celui du pays concerné par vos recherches. Si les résultats contiennent des données personnelles, vous êtes responsable de leur traitement ultérieur.",
     'legal.h5': '5. Données personnelles (RGPD)',
-    'legal.p5': "Les pages archivées peuvent contenir des données personnelles (par exemple des adresses e-mail ou des noms). Il n'existe pas d'exemption générale pour les données personnelles publiquement disponibles au titre du RGPD. WayTrace minimise l'exposition par conception : il ne traite que des données déjà archivées publiquement, n'effectue aucun enrichissement au-delà de ces pages, conserve les scans terminés pour une durée limitée sur le service hébergé, et s'appuie sur l'<strong>intérêt légitime</strong> (recherche en sécurité et transparence du web), mis en balance avec les droits des personnes concernées. Les personnes concernées peuvent demander le retrait d'un scan (voir Contact).",
-    'legal.h6': '6. Ce que cette instance conserve, et pourquoi',
-    'legal.p6': "Ce qui est conserv\u00e9 n'a pas partout la m\u00eame dur\u00e9e de vie. Une partie vit sur ce serveur. Une partie ne quitte jamais votre navigateur.",
-    'legal.p6b': "<strong>Les r\u00e9sultats.</strong> Supprim\u00e9s de cette instance au terme de la dur\u00e9e de conservation indiqu\u00e9e sur la page du scan. Les r\u00e9sultats, et le contenu des pages archiv\u00e9es qui les sous-tend, disparaissent d\u00e9finitivement et le lien du scan cesse de fonctionner.",
+    'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que des données déjà archivées publiquement, sans les enrichir, et ne conserve les scans que pour une durée limitée. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan (voir Contact).",
+    'legal.h6': '6. Données conservées',
+    'legal.p6': 'Selon les cas, les données sont conservées sur ce serveur ou uniquement dans votre navigateur :',
+    'legal.p6b': '<strong>Résultats des scans :</strong> supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
     // Ces libelles servent aussi a la version auto-hebergee: ils doivent rester
     // hors des blocs serveur, sinon build_public.py les emporte et l interface
     // locale repasse en anglais.
@@ -1044,6 +1052,8 @@ const I18N = {
       "L'index des snapshots d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
     'err.cdx_error':
       "Archive.org a refusé la requête vers l'index des snapshots. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+    'err.cdx_refused':
+      "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':
       "Le scan a dépassé la durée maximale autorisée et a été arrêté.",
     'err.unexpected':
@@ -1090,8 +1100,7 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser':
-      "<strong>Ce qui reste dans votre navigateur.</strong> Votre thème, votre langue et, le temps qu'un scan se prépare, le domaine que vous avez saisi. Ils vous appartiennent, ils n'atteignent jamais le serveur, et vider les données du navigateur les efface.",
+    'legal.p6browser': "<strong>Dans votre navigateur :</strong> le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'Offline copy.': 'Copie hors ligne.',
@@ -1162,22 +1171,12 @@ const I18N = {
     'Re-run': 'Relancer',
     'Link copied': 'Lien copi\u00e9',
     'legal.contents': 'Sommaire',
-    'legal.print': 'Imprimer',
-    'legal.tldr.title': 'En bref',
-    'legal.tldr.1': "Il lit <strong>uniquement ce qu'archive.org a d\u00e9j\u00e0 archiv\u00e9</strong>, et ne contacte jamais le domaine analys\u00e9.",
-    'legal.tldr.2': "Votre rapport est <strong>priv\u00e9</strong>. Le partager, c'est confier le lien \u00e0 quelqu'un.",
-    'legal.tldr.3': "Les r\u00e9sultats sont <strong>supprim\u00e9s au terme de la dur\u00e9e de conservation</strong>. La trace du scan, elle, est conserv\u00e9e.",
-    'legal.tldr.4': "\u00c0 usage de recherche, de journalisme et de s\u00e9curit\u00e9 autoris\u00e9e. <strong>Pas contre des personnes.</strong>",
-    'legal.tldr.5': "Rien de tout cela ne vous convient ? <strong>Faites tourner votre propre copie</strong>, rien ne quitte votre machine.",
-    'legal.outro': "Vous pr\u00e9f\u00e9reriez que rien de tout cela ne vous concerne ?",
-    'legal.outro.btn': 'Faites tourner votre propre copie',
-    'legal.h7': "7. Données source et Internet Archive",
-    'legal.p7': "Chaque snapshot provient de l'Internet Archive. WayTrace n'héberge ni ne contrôle ces données, et leur disponibilité, leur exactitude et leur exhaustivité échappent à son contrôle ; les résultats peuvent être partiels ou périmés (lacunes d'archive). Votre usage des données archivées est également régi par les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>, que vous acceptez en utilisant WayTrace : n'inondez pas de requêtes et ne cherchez pas à contourner les limites. Pour faire retirer une page de l'archive elle-même, contactez directement l'Internet Archive.",
+    'legal.h7': '7. Données sources',
+    'legal.p7': "Toutes les captures proviennent de l'Internet Archive. WayTrace ne les héberge pas et ne garantit ni leur disponibilité, ni leur exactitude, ni leur exhaustivité : les résultats peuvent être incomplets. L'utilisation de ces données est également soumise aux <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Pour faire retirer une page de l'archive, contactez directement l'Internet Archive.",
     'legal.h8': '8. Licence',
-    'legal.p8': "WayTrace est open source sous <strong>licence MIT</strong>. Vous pouvez l'auto-héberger ; la version auto-hébergée n'a pas de plafond de snapshots et peut analyser un domaine en intégralité. Le logiciel est fourni <strong>« EN L'ÉTAT », sans aucune garantie</strong>, expresse ou implicite ; voir le fichier LICENSE du dépôt.",
-    'legal.h9': '9. Non-responsabilité et limitation de responsabilité',
-    'legal.p9': "WayTrace est fourni comme une aide à la recherche, <strong>« en l'état » et « selon disponibilité », sans aucune garantie.</strong> Dans toute la mesure permise par la loi, l'auteur et l'opérateur déclinent toute responsabilité pour tout dommage direct, indirect, accessoire ou consécutif résultant de l'usage, du mésusage ou de la confiance accordée à l'outil ou à ses résultats, ainsi que pour le contenu des pages archivées. <strong>Vous utilisez WayTrace à vos propres risques.</strong>",
-    'legal.back': 'Retour à WayTrace',
+    'legal.p8': "WayTrace est un logiciel libre sous <strong>licence MIT</strong>. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
+    'legal.h9': '9. Limitation de responsabilité',
+    'legal.p9': "WayTrace est fourni comme outil d'aide à la recherche, « en l'état » et sans garantie. Dans les limites permises par la loi, l'auteur et l'exploitant déclinent toute responsabilité pour les dommages liés à l'utilisation de l'outil ou de ses résultats, ainsi que pour le contenu des pages archivées.",
     // --- Scope / scan journey (static labels) ---
     'Subdomains': 'Sous-domaines',
     'filter subdomains…': 'filtrer les sous-domaines…',
@@ -2110,12 +2109,35 @@ function _platformKind(d) {
   return null;
 }
 
+// The host part of whatever was typed or pasted, in the form the server
+// checks: scheme, path, port and www. dropped, and an internationalised name
+// (café.fr) turned into punycode by the browser's own URL parser.
+function _scanHost(input) {
+  let h = String(input || '').trim().toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+    .split('/')[0].split('?')[0].split('#')[0].split(':')[0]
+    .replace(/^www\./, '').replace(/\.+$/, '');
+  if (h && !/^[\x00-\x7f]*$/.test(h)) {
+    try { h = new URL('http://' + h).hostname.replace(/^www\./, ''); } catch (_) {}
+  }
+  return h;
+}
+
+// The rule of models.DOMAIN_RE. A name the server would refuse is explained
+// here, before the sign-in wall and the preflight, instead of surfacing after
+// both as an archive.org failure.
+const _DOMAIN_OK = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+function _domainProblem(h) {
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return 'ip';
+  return h.length > 255 || !_DOMAIN_OK.test(h) ? 'bad' : '';
+}
+
 // Something that is not a website to scan (an address, a name, a platform),
 // typed into either search box from any page: the explanation lives on the
 // home page, so the visitor is taken there and it is shown. True when handled.
 function _guideFromAnywhere(raw) {
   if (_homeGuideAck === raw) return false;
-  if (!(raw.includes('@') || !raw.includes('.') || /\s/.test(raw) || _platformKind(raw))) return false;
+  if (!(raw.includes('@') || !raw.includes('.') || /\s/.test(raw) || _domainProblem(raw) || _platformKind(raw))) return false;
   if (document.getElementById('view-home')?.classList.contains('active')) return homeGuide(raw);
   location.hash = '#/';
   setTimeout(() => {
@@ -2146,6 +2168,8 @@ function homeGuide(raw) {
   if (!raw.includes('.') || /\s/.test(raw)) {
     return say(`<b>${esc(t('guide.handle_h'))}</b> ${esc(t('guide.handle'))}`);
   }
+  const bad = _domainProblem(raw);
+  if (bad) return say(`<b>${esc(t('guide.' + bad + '_h').replace('{d}', raw))}</b> ${esc(t('guide.handle'))}`);
   const kind = _platformKind(raw);
   if (kind && _homeGuideAck !== raw) {
     return say(`<b>${esc(t('guide.' + kind + '_h').replace('{d}', raw))}</b> ${esc(t('guide.' + kind).replace(/\{d\}/g, raw))} `
@@ -2164,10 +2188,8 @@ function homeGuideUse(d) {
 function homeGuideAnyway(d) { _homeGuideAck = d; homeGuideUse(d); }
 
 function startAdvancedScan() {
-  const raw = (document.querySelector('.home-search-input')?.value
-            || document.getElementById('domain-input')?.value
-            || '').trim().toLowerCase()
-    .replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+  const raw = _scanHost(document.querySelector('.home-search-input')?.value
+            || document.getElementById('domain-input')?.value);
   if (!raw) {
     showToast(t('Type a domain first.'));
     document.querySelector('.home-search-input')?.focus();
@@ -2333,6 +2355,16 @@ function _apiErrorText(detail, fallback) {
     if (txt !== key) return txt;
   }
   if (typeof detail === 'string') return _sentenceText(detail);
+  // FastAPI's 422 is a list of refused fields. Read it, or a refused domain
+  // reads as "try again in a moment", which no retry will fix.
+  if (Array.isArray(detail)) {
+    const it = detail.find(e => e && e.msg) || {};
+    if ((it.loc || []).includes('domain')) {
+      if (/IP address/.test(it.msg)) return t('guide.ip_h');
+      return t('guide.bad_h').replace('{d}', String(it.input || '').trim() || '?');
+    }
+    if (it.msg) return String(it.msg).replace(/^Value error, /, '');
+  }
   return (detail && detail.message) || fallback || t('api.unexpected');
 }
 
@@ -2419,41 +2451,41 @@ function showVersionMark(version) {
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
   { v: '2.4', date: '2026-11', fr: [
-      "Rapport : un résultat n'est marqué « Retiré » que si sa page a été archivée à nouveau sans lui.",
-      "Si archive.org demande de ralentir, le scan patiente puis repart tout seul.",
       "Un scan se lance en un clic avec les réglages recommandés, et la durée estimée est donnée sous forme de fourchette.",
+      "Si archive.org demande de ralentir, le scan patiente puis repart tout seul.",
       "Le filtre du rapport cherche dans toutes les catégories.",
-      "Liens sortants : nouvelle vue regroupée par domaine.",
-      "Si vous saisissez un e-mail, un pseudo ou un site comme gmail.com, WayTrace explique ce qu'il peut analyser.",
-      "Les catégories chat, marketing, paiement, applications et CDN affichent maintenant leur valeur.",
-      "Rapport : menu Exporter et date de conservation affichée.",
       "Mes scans : export, lien et « Réessayer » sur chaque ligne.",
+      "Rapport : menu Exporter et date de conservation affichée.",
+      "Si vous saisissez un e-mail, un pseudo ou un site comme gmail.com, WayTrace explique ce qu'il peut analyser.",
+      "Liens sortants : nouvelle vue regroupée par domaine.",
+      "Les catégories chat, marketing, paiement, applications et CDN affichent maintenant leur valeur.",
+      "Rapport : les onglets indiquent si un résultat est encore présent ou s'il a été retiré du site.",
       "Un seul bouton « Votre avis » pour proposer une idée ou signaler un bug.",
       "Nouvelle page Nouveautés.",
     ], en: [
-      "Report: a finding is marked \"Removed\" only when its page was archived again without it.",
-      "When archive.org asks to slow down, the scan waits and resumes by itself.",
       "A scan starts in one click with the recommended settings, and the estimated duration is shown as a range.",
+      "When archive.org asks to slow down, the scan waits and resumes by itself.",
       "The report filter searches every category.",
-      "Outgoing links: new view grouped by domain.",
-      "If you type an email, a handle or a site like gmail.com, WayTrace explains what it can scan.",
-      "The chat, marketing, payment, app and CDN categories now show their value.",
-      "Report: Export menu and retention date shown.",
       "My scans: export, link and Try again on every row.",
+      "Report: Export menu and retention date shown.",
+      "If you type an email, a handle or a site like gmail.com, WayTrace explains what it can scan.",
+      "Outgoing links: new view grouped by domain.",
+      "The chat, marketing, payment, app and CDN categories now show their value.",
+      "Report: the tabs show whether a finding is still present or was removed from the site.",
       "A single Feedback button to suggest an idea or report a bug.",
       "New changelog page.",
     ] },
   { v: '2.2', date: '2026-10', fr: [
-      "Annuler un scan arrête vraiment son téléchargement, et un scan supprimé ne réapparaît plus.",
       "Un scan qui atteint sa limite de temps conserve les pages déjà récupérées.",
-      "La recherche dans les pages archivées couvre toute la période et indique quand elle est partielle.",
       "Extraction plus précise : moins de faux résultats, et des résultats retrouvés (sous-domaines, IP internes, Joomla, Drupal).",
+      "Annuler un scan arrête vraiment son téléchargement, et un scan supprimé ne réapparaît plus.",
+      "La recherche dans les pages archivées couvre toute la période et indique quand elle est partielle.",
       "Sécurité renforcée, notamment sur l'affichage des pages archivées.",
     ], en: [
-      "Cancelling a scan really stops its download, and a deleted scan no longer reappears.",
       "A scan that reaches its time limit keeps the pages already fetched.",
-      "Search in the archived pages covers the whole period and says when it is partial.",
       "More accurate extraction: fewer false findings, and recovered ones (subdomains, internal IPs, Joomla, Drupal).",
+      "Cancelling a scan really stops its download, and a deleted scan no longer reappears.",
+      "Search in the archived pages covers the whole period and says when it is partial.",
       "Security hardening, notably in how archived pages are displayed.",
     ] },
   { v: '2.1', date: '2026-10', fr: [
@@ -2727,7 +2759,7 @@ function renderPublicScan(job) {
         <h2>${status === 'cancelled' ? t('Scan cancelled') : t('Scan failed')}</h2>
         <p>${esc(_failureText(why, job.step))}</p>
         <div class="pub-error-acts">
-          <a href="#/scope/${encodeURIComponent(job.domain || '')}" class="btn btn-accent">${t('Try again')}</a>
+          ${why === 'cdx_refused' ? '' : `<a href="#/scope/${encodeURIComponent(job.domain || '')}" class="btn btn-accent">${t('Try again')}</a>`}
           <a href="#/" class="btn">${t('Back to homepage')}</a>
         </div>
       </div>
@@ -3102,12 +3134,16 @@ function _go(hash) {
   // Reduced motion keeps the cross-fade and drops the travel: fading is not
   // motion, and an abrupt swap is not an accommodation.
   document.documentElement.classList.toggle('vt-calm', !_motionOk());
-  document.startViewTransition(async () => {
+  const vt = document.startViewTransition(async () => {
     navigate(hash);
     // Budgeted: past this the old page would sit frozen, which is worse than
     // losing the effect, so it gives up and lets the plain fade happen.
     if (/^#\/s\//.test(hash)) await _waitForEl('#res-domain', el => el.textContent.trim(), 700);
   });
+  // A second route before this one finished skips its animation, and the
+  // browser rejects `ready` with an AbortError: the page still changed, so it
+  // is not an error. Anything else still reaches the global handler.
+  vt.ready.catch(e => { if (e?.name !== 'AbortError') throw e; });
 }
 window.addEventListener('hashchange', () => _go(location.hash));
 
@@ -3200,10 +3236,7 @@ async function startScan() {
   // The navbar / home scan button routes through the interactive preflight
   // (subdomain + timeline picker) so every scan can be tuned before launch.
   // Accept whatever people paste from the address bar: keep only the host.
-  const raw = ($('domain-input')?.value || '').trim().toLowerCase()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
-    .split('/')[0].split('?')[0].split('#')[0].split(':')[0]
-    .replace(/^www\./, '');
+  const raw = _scanHost($('domain-input')?.value);
   if (!raw) { showToast(t('Type a domain first.')); return; }
   if (_guideFromAnywhere(raw)) return;
   location.hash = '#/scope/' + encodeURIComponent(raw);
@@ -3306,6 +3339,9 @@ function _scopeSelectedCategories() {
 }
 
 async function loadScope(domain) {
+  // A deep link or a stored domain can carry a name the server refuses.
+  domain = _scanHost(domain);
+  if (_domainProblem(domain) && _guideFromAnywhere(domain)) return;
   scopeDomain = domain;
   scopeSubdomains = [];
   scopeCheckedSubs = new Set();
@@ -3338,10 +3374,29 @@ async function loadScope(domain) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({domain})
     });
+    if (resp.status === 422) {
+      // The server refused the domain itself: archive.org was never asked,
+      // so the archive fallback below would blame the wrong party.
+      const d = await resp.json().catch(() => ({}));
+      const msg = _apiErrorText(d.detail);
+      location.hash = '#/';
+      setTimeout(() => {
+        const inp = document.querySelector('.home-search-input');
+        if (inp) inp.value = domain;
+        const g = document.getElementById('home-guide');
+        if (g) { g.innerHTML = `<b>${esc(msg)}</b> ${esc(t('guide.handle'))}`; g.hidden = false; }
+      }, 60);
+      return;
+    }
     if (!resp.ok) {
-      const detail = await resp.json().catch(() => ({}))
-        .then(d => _apiErrorText(d.detail, resp.statusText));
-      showFallbackScopeUI(domain, detail);
+      const d = await resp.json().catch(() => ({}));
+      const code = (d.detail && d.detail.error) || '';
+      // The Wayback Machine does not serve this domain (x.com, reddit.com):
+      // nothing to scan, and no retry changes that.
+      if (code === 'cdx_refused') { showScopeEmpty(true); return; }
+      // An index failure is exactly what the fallback text explains, so its
+      // own sentence would only repeat it.
+      showFallbackScopeUI(domain, /^cdx_/.test(code) ? '' : _apiErrorText(d.detail));
       return;
     }
     const data = await resp.json();
@@ -3405,12 +3460,17 @@ function _applyScopePrefill() {
 // text and returned, so the infinite CSS spinner kept turning and the user was
 // dead-ended with no way out. Kill the spinner, hide the tuner, and show a clear
 // empty state with a one-click way back to a new scan.
-function showScopeEmpty() {
+function showScopeEmpty(refused) {
   $('scope-loading').style.display = 'none';
   $('scope-adv').style.display = 'none';
   { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   const sub = $('scope-sub'); if (sub) sub.textContent = '';
-  const el = $('scope-empty'); if (el) el.hidden = false;
+  const el = $('scope-empty');
+  if (!el) return;
+  // Same dead end when archive.org refuses the domain, with its own words.
+  el.querySelector('.scope-empty-none').hidden = !!refused;
+  el.querySelector('.scope-empty-refused').hidden = !refused;
+  el.hidden = false;
 }
 
 function showFallbackScopeUI(domain, detailMsg) {
@@ -3441,12 +3501,11 @@ function showFallbackScopeUI(domain, detailMsg) {
   if ($('scope-estimate')) $('scope-estimate').style.display = 'none';
   // The guided intro describes the 1/2/3 cards, which are hidden in fallback.
   { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
-  const fbReason = LANG === 'fr' ? 'raison inconnue' : 'unknown reason';
   $('scope-sub').innerHTML =
     '<b>' + t('We could not read the archive index for this domain.') + '</b> '
     + t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.')
     + ' ' + t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')
-    + '<br><span style="color:var(--text-dim)">' + esc(String(detailMsg || fbReason)) + '</span>';
+    + (detailMsg ? '<br><span style="color:var(--text-dim)">' + esc(String(detailMsg)) + '</span>' : '');
 
   // Retry first, launch anyway second. The retry replays the preflight, which
   // is one request, against a scan that costs thousands and holds the queue.
@@ -4214,7 +4273,10 @@ function renderResultsHeader(info) {
     // Pages archive.org refused (IP block) are NOT archive gaps - separate them
     // so the sentence stays honest and a block gets its own clear warning.
     const blocked = m.pages_blocked || 0;
-    const gaps = Math.max(0, failed - blocked);
+    // Pages the scan stopped asking for because archive.org cut the
+    // connection on nearly every request: not archive gaps either.
+    const abandoned = m.pages_abandoned || 0;
+    const gaps = Math.max(0, failed - blocked - abandoned);
     const range = (m.date_first_seen && m.date_last_seen)
       ? `${m.date_first_seen} → ${m.date_last_seen}` : '';
     // Calm, non-redundant sentence: the headline counts already live in the
@@ -4228,6 +4290,7 @@ function renderResultsHeader(info) {
         + (gaps ? `, <b>${n(gaps)}</b> n'étaient plus disponibles côté archive (lacunes d'archive)` : '')
         + (dedup ? `, <b>${n(dedup)}</b> doublons ignorés` : '')
         + (blocked ? `, <b>${n(blocked)}</b> pages non récupérées (archive.org limitait le débit)` : '')
+        + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} abandonnée${abandoned > 1 ? 's' : ''} (archive.org coupait la connexion)` : '')
         + `${range ? `, couvrant ${esc(range)}` : ''}.`
       : `Of ${found ? `<b>${n(found)}</b> archived snapshot${found > 1 ? 's' : ''}` : 'the archived snapshots'}, `
         + (scr == null ? 'the pages were retrieved and analysed'
@@ -4235,6 +4298,7 @@ function renderResultsHeader(info) {
         + (gaps ? `, <b>${n(gaps)}</b> were no longer available from the archive (archive gaps)` : '')
         + (dedup ? `, <b>${n(dedup)}</b> duplicates skipped` : '')
         + (blocked ? `, <b>${n(blocked)}</b> pages archive.org rate-limited this run` : '')
+        + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} skipped (archive.org kept dropping the connection)` : '')
         + `${range ? `, spanning ${esc(range)}` : ''}.`;
     /* Coverage. "snapshots analysed" was the SELECTED count, so a run that hit
        the download budget read as complete while covering a fraction of its own

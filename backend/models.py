@@ -6,11 +6,13 @@ from typing import Any
 
 from typing import Literal
 
+import idna
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 DOMAIN_RE = re.compile(
     r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+"
-    r"[a-zA-Z]{2,}$"
+    # A letters-only extension, or a punycode one (.xn--p1ai is .рф).
+    r"(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9\-]{1,59})$"
 )
 
 IP_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
@@ -30,6 +32,13 @@ def _normalize_domain(v: str) -> str:
     v = v.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
     v = v.rsplit("@", 1)[-1].split(":", 1)[0]
     v = v.removeprefix("www.").rstrip(".")
+    # An internationalised name (café.fr, пример.рф) is archived under its
+    # punycode form, which is what the archive index is queried with.
+    if not v.isascii():
+        try:
+            v = idna.encode(v, uts46=True).decode("ascii")
+        except (idna.IDNAError, UnicodeError):
+            raise ValueError(f"Invalid domain format: {v}") from None
     if IP_RE.match(v):
         raise ValueError("IP addresses are not supported, use a domain name")
     if not DOMAIN_RE.match(v):
