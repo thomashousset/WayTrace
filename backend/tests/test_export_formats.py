@@ -55,7 +55,7 @@ def test_every_finding_line_has_the_same_keys():
     assert len(keys) == 1
     assert next(iter(keys)) == ("record", "domain", "category", "level", "value", "first_seen", "last_seen",
                                 "occurrences", "presence", "source_url", "source_captured_at",
-                                "source_page_id", "attrs")
+                                "source_page_id", "sources", "attrs")
     email, endpoint, phone = findings
     assert email["source_captured_at"] == "2010-01-05T12:00:00Z" and email["attrs"] == {}
     assert endpoint["value"] == "/admin" and endpoint["source_url"] is None
@@ -173,3 +173,34 @@ def test_the_catalogue_levels_are_those_of_the_highlight_rules():
     assert rules, "no _add(level, category) call found: highlights.py changed shape"
     for name in ALL_CATEGORIES:
         assert ef.CATEGORY_INFO[name]["level"] == rules.get(name, "BACKGROUND"), name
+
+
+def test_the_archives_of_a_finding_are_a_field_of_their_own():
+    """On a scan that read Common Crawl, what each archive saw of a value is
+    a field of the line, not one of its attrs; null on a Wayback-only scan."""
+    seen = {"wayback": {"first_seen": "2012-01", "last_seen": "2014-03", "occurrences": 2},
+            "commoncrawl": {"first_seen": "2013-05", "last_seen": "2013-05", "occurrences": 1}}
+    cc = ("https://index.commoncrawl.org/CC-MAIN-2013-20-index?url=http%3A%2F%2Fexample.com%2F"
+          "&output=json&from=20130517093000&to=20130517093000")
+    report = _report({
+        "emails": [{"value": "a@example.com", "first_seen": "2012-01", "last_seen": "2014-03", "occurrences": 3,
+                    "sources": seen, "source_url": cc, "source_page_id": 1}],
+        "endpoints": [{"path": "/admin", "first_seen": "2011-02", "last_seen": "2011-02", "occurrences": 1}],
+        "highlights": [],
+    })
+    _, email, endpoint = _jsonl(report)
+    assert email["sources"] == seen and "sources" not in email["attrs"]
+    assert email["source_captured_at"] == "2013-05-17T09:30:00Z"
+    assert endpoint["sources"] is None
+
+
+@pytest.mark.parametrize("url,instant", [
+    ("https://web.archive.org/web/20100105120000/http://example.com/", "2010-01-05T12:00:00Z"),
+    ("https://index.commoncrawl.org/CC-MAIN-2019-04-index?url=x&output=json&from=20190117000102&to=20190117000102",
+     "2019-01-17T00:01:02Z"),
+    ("https://index.commoncrawl.org/CC-MAIN-2019-04-index?url=x&from=2019", None),
+    ("https://example.com/?from=20190117000102", None),
+    (None, None),
+])
+def test_capture_time_reads_both_archives(url, instant):
+    assert ef.capture_time(url) == instant

@@ -51,9 +51,12 @@ LIMITS = (
 # Fields every finding of every category may carry, taken out of `attrs` and
 # put on the line itself.
 _ENVELOPE_FIELDS = ("first_seen", "last_seen", "occurrences", "presence",
-                    "source_url", "source_page_id")
+                    "source_url", "source_page_id", "sources")
 
 _CAPTURE_TS_RE = re.compile(r"/web/([0-9]{14})")
+# A Common Crawl capture is linked by the index lookup that returns it, its
+# instant in the from= parameter (sources.py, the source_url of a finding).
+_CC_CAPTURE_TS_RE = re.compile(r"^https?://index\.commoncrawl\.org/[^?#]*\?(?:[^#]*&)?from=([0-9]{14})(?:[&#]|$)")
 _MONTH_RE = re.compile(r"^[0-9]{4}-[0-9]{2}")
 
 
@@ -192,8 +195,12 @@ def presence_of(item: dict, last_month: str | None) -> str:
 
 
 def capture_time(source_url) -> str | None:
-    """ISO 8601 instant of the capture a Wayback address points at."""
-    m = _CAPTURE_TS_RE.search(source_url or "") if isinstance(source_url, str) else None
+    """ISO 8601 instant of the capture a provenance link points at: a
+    Wayback address (/web/<timestamp>/) or a Common Crawl index lookup
+    (from=<timestamp>)."""
+    if not isinstance(source_url, str):
+        return None
+    m = _CAPTURE_TS_RE.search(source_url) or _CC_CAPTURE_TS_RE.search(source_url)
     if not m:
         return None
     ts = m.group(1)
@@ -268,6 +275,9 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 "source_url": source_url,
                 "source_captured_at": capture_time(source_url),
                 "source_page_id": item.get("source_page_id"),
+                # What each archive saw of the value, on a scan that read
+                # Common Crawl too; null on a Wayback-only scan.
+                "sources": item.get("sources") if isinstance(item.get("sources"), dict) else None,
                 "attrs": attrs,
             }
 
