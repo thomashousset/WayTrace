@@ -3697,11 +3697,11 @@ function _updateScopeCatSummary() {
 
 function toggleScopeCats() {
   const body = $('scope-cats');
-  const caret = $('scope-cats-caret');
   const head = $('scope-cats-head');
   if (!body) return;
   const open = body.hidden;
   body.hidden = !open;
+  // The chevron of the heading turns with this attribute (styles.css).
   if (head) head.setAttribute('aria-expanded', String(open));
 }
 
