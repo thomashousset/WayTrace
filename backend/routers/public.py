@@ -27,10 +27,12 @@ from db import (
     get_job_head,
     get_job_raw,
     get_scan_urls,
+    list_domain_scans,
     search_scan_pages,
     list_recent_scans,
 )
-from services import url_inventory
+from services import scan_compare, url_inventory
+from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
 
@@ -638,3 +640,105 @@ async def scan_urls_txt(
     """One archived URL per line, for another tool: the address's latest form."""
     filters = _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort)
     return await _urls_export(url_id, "urls.txt", "text/plain; charset=utf-8", _urls_txt, filters)
+
+
+# --- comparing two scans of a domain (services/scan_compare.py) --------------
+
+async def _comparable_head(url_id: str, which: str) -> dict:
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found" if which == "this"
+                            else "The scan to compare with was not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired" if which == "this"
+                            else "The scan to compare with has expired")
+    return head
+
+
+async def _compared_side(head: dict) -> dict:
+    """A completed scan as scan_compare.compare reads it."""
+    raw = await get_job_raw(head["url_id"])
+    blob = await get_scan_urls(head["url_id"])
+
+    def _read() -> dict:
+        inventory = None
+        if blob is not None:
+            try:
+                inventory = url_inventory.unpack(blob)
+            except Exception:
+                inventory = None
+        return {"url_id": head["url_id"], "created_at": head.get("created_at"),
+                "completed_at": head.get("completed_at"), "meta": head.get("meta") or {},
+                "results": _parsed(raw or {}) or {}, "inventory": inventory}
+    return await asyncio.to_thread(_read)
+
+
+@router.get("/s/{url_id}/compare")
+async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
+                        category: str | None = None, limit: int = 50):
+    """What appeared, disappeared and changed between two completed scans of
+    one domain, by category of findings and in the URL inventory, the older
+    scan being `before`. Holding both url_ids is what it takes: each one is
+    the capability to read its own scan, and the comparison shows nothing
+    that reading both would not. See services/scan_compare.py for what the
+    `absence` of each value says, and does not say."""
+    if other == url_id:
+        raise HTTPException(status_code=422, detail={
+            "error": "same_scan", "message": "A scan compared with itself shows no change."})
+    if category is not None and category != "urls" and category not in ALL_CATEGORIES:
+        raise HTTPException(status_code=422, detail={
+            "error": "invalid_filter", "field": "category",
+            "message": "category is a category of findings, or urls"})
+    first = await _comparable_head(url_id, "this")
+    second = await _comparable_head(other, "with")
+    for head in (first, second):
+        if head.get("status") != "completed":
+            raise HTTPException(status_code=409, detail={
+                "error": "not_completed", "url_id": head["url_id"],
+                "message": "Only completed scans can be compared."})
+    if (first.get("domain") or "").lower() != (second.get("domain") or "").lower():
+        raise HTTPException(status_code=422, detail={
+            "error": "different_domains",
+            "message": "Only two scans of the same domain can be compared."})
+    before, after = sorted((first, second), key=lambda h: (h.get("created_at") or "", h["url_id"]))
+    limit = max(1, min(int(limit), 1000))
+    side_b, side_a = await _compared_side(before), await _compared_side(after)
+    out = await asyncio.to_thread(scan_compare.compare, side_b, side_a, limit=limit, only=category)
+    out["domain"] = first.get("domain")
+    return out
+
+
+@router.get("/s/{url_id}/comparable")
+async def comparable_scans(url_id: str, limit: int = 20):
+    """The other completed scans of this scan's domain that whoever asks may
+    compare it with, newest first.
+
+    The same scans the "already scanned" guardrail would hand them, never
+    more: scoped to the asker's own scans (find_recent_scan_for_domain's
+    rule), the anonymous owner on this build, which has no accounts. A scan
+    that is not the asker's lists nothing, rather than telling them which
+    other scans of that domain exist."""
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+    owner_id = None
+    if head.get("user_id") != owner_id:
+        return {"url_id": url_id, "domain": head.get("domain"), "scans": []}
+    limit = max(1, min(int(limit), 50))
+    rows = await list_domain_scans(head.get("domain"), owner_id, limit=limit + 1)
+    scans = []
+    for row in rows:
+        if row["url_id"] == url_id:
+            continue
+        meta = row.get("meta") or {}
+        urls = meta.get("urls") or {}
+        scans.append({
+            "url_id": row["url_id"], "created_at": row["created_at"], "completed_at": row["completed_at"],
+            "pages_scraped": meta.get("pages_scraped"), "snapshots_analyzed": meta.get("snapshots_analyzed"),
+            "date_first_seen": meta.get("date_first_seen"), "date_last_seen": meta.get("date_last_seen"),
+            "total_findings": meta.get("total_findings"),
+            "has_urls": row["has_urls"], "addresses": urls.get("addresses"),
+        })
+    return {"url_id": url_id, "domain": head.get("domain"), "scans": scans[:limit]}

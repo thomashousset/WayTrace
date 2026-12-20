@@ -1,0 +1,222 @@
+"""Comparing two scans of one domain: what appeared, what disappeared, what
+changed, and, for every value one scan lacks, what can be said about why.
+
+Two scans did not read the same pages. A value missing from the later scan
+is "deleted" only in the reader's head; the comparison tells apart a page the
+other scan never read again from a page it read again later without the
+value, and says when it cannot tell.
+"""
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+
+import db
+from services import scan_compare, url_inventory
+from store import store
+
+D = "cmp.example"
+NOW = datetime.now(timezone.utc)
+
+
+def _src(ts, path):
+    return f"https://web.archive.org/web/{ts}/https://www.{D}{path}"
+
+
+def _email(value, first, last, ts, path, occurrences=1, **extra):
+    return {"value": value, "first_seen": first, "last_seen": last, "occurrences": occurrences,
+            "source_url": _src(ts, path), **extra}
+
+
+def _row(ts, path, status="200"):
+    return {"timestamp": ts, "url": f"https://www.{D}{path}", "status": status,
+            "mimetype": "text/html", "digest": "A" + ts}
+
+
+def _page(ts, path):
+    return {"url": f"https://www.{D}{path}", "timestamp": ts, "html": ""}
+
+
+BEFORE_RESULTS = {"emails": [
+    _email("a@cmp.example", "2019-03", "2019-03", "20190301000000", "/team"),
+    _email("b@cmp.example", "2019-01", "2020-01", "20190101000000", "/contact", occurrences=2),
+    _email("gone@cmp.example", "2018-02", "2018-02", "20180201000000", "/old"),
+], "subdomains": [{"value": "www.cmp.example", "first_seen": "2018-01", "last_seen": "2020-01",
+                   "occurrences": 3}]}
+AFTER_RESULTS = {"emails": [
+    _email("b@cmp.example", "2019-01", "2024-05", "20190101000000", "/contact", occurrences=5),
+    _email("new@cmp.example", "2025-03", "2025-03", "20250301000000", "/press"),
+    _email("c@cmp.example", "2015-01", "2016-06", "20150101000000", "/about"),
+], "subdomains": [{"value": "www.cmp.example", "first_seen": "2018-01", "last_seen": "2020-01",
+                   "occurrences": 3}]}
+
+BEFORE_ROWS = [_row("20150201000000", "/about"), _row("20180201000000", "/old"),
+               _row("20190101000000", "/contact"), _row("20190301000000", "/team"),
+               _row("20241201000000", "/team")]
+AFTER_ROWS = [_row("20150201000000", "/about"), _row("20190101000000", "/contact"),
+              _row("20190301000000", "/team"), _row("20241201000000", "/team"),
+              _row("20250201000000", "/team", "404"), _row("20250301000000", "/press")]
+BEFORE_PAGES = [_page("20150201000000", "/about"), _page("20180201000000", "/old"),
+                _page("20190101000000", "/contact"), _page("20190301000000", "/team")]
+AFTER_PAGES = [_page("20190101000000", "/contact"), _page("20241201000000", "/team"),
+               _page("20250301000000", "/press")]
+
+
+async def _save(url_id, created, results, rows=None, pages=None, *, domain=D, status="completed",
+                user_id=None, expires=NOW + timedelta(days=1), meta=None):
+    await db.save_job(url_id=url_id, domain=domain, client_ip=None, created_at=created, expires_at=expires,
+                      status=status, meta={"domain": domain, "pages_scraped": len(pages or []),
+                                           "date_last_seen": "2024-12", **(meta or {})},
+                      results=results, user_id=user_id)
+    if rows is not None:
+        inv = url_inventory.build(domain, rows, 1000)
+        url_inventory.attach_pages(inv, pages or [])
+        await db.save_scan_urls(url_id, 1, url_inventory.pack(inv))
+
+
+@pytest_asyncio.fixture
+async def client(tmp_path):
+    from main import app
+    await store._reset_for_tests()
+    await db.init_db(str(tmp_path / "wt.db"))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    await store._reset_for_tests()
+    db._db_path = None
+
+
+async def _pair():
+    await _save("older", NOW - timedelta(days=10), BEFORE_RESULTS, BEFORE_ROWS, BEFORE_PAGES)
+    await _save("newer", NOW - timedelta(days=1), AFTER_RESULTS, AFTER_ROWS, AFTER_PAGES)
+
+
+@pytest.mark.asyncio
+async def test_what_appeared_disappeared_and_changed_and_why(client):
+    await _pair()
+    # Asked from the newer report: the older scan is still `before`.
+    r = await client.get("/api/s/newer/compare", params={"with": "older"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["before"]["url_id"] == "older" and body["after"]["url_id"] == "newer"
+    emails = body["findings"]["categories"]["emails"]
+    assert emails["totals"]["appeared"] == 2 and emails["totals"]["disappeared"] == 2
+    assert emails["totals"]["changed"] == 1 and emails["totals"]["unchanged"] == 0
+    why = {i["value"]: i["absence"] for i in emails["appeared"] + emails["disappeared"]}
+    # Archived after the older scan's index: it could not have been found.
+    assert why["new@cmp.example"] == "newer_than_scan"
+    # The older scan read /about, but only before this value's last sighting.
+    assert why["c@cmp.example"] == "reread_before"
+    # The newer scan read /team again, later, and did not find it there.
+    assert why["a@cmp.example"] == "reread_after"
+    # The newer scan never read /old: its absence says nothing.
+    assert why["gone@cmp.example"] == "not_reread"
+    change = emails["changed"][0]
+    assert change["value"] == "b@cmp.example"
+    assert change["changes"] == {"last_seen": ["2020-01", "2024-05"], "occurrences": [2, 5]}
+    # Unchanged categories are counted, not listed.
+    assert body["findings"]["categories"]["subdomains"]["totals"]["unchanged"] == 1
+    totals = body["findings"]["totals"]
+    assert totals["absence"]["disappeared"]["not_reread"] == 1
+    assert totals["absence"]["appeared"]["newer_than_scan"] == 1
+    # How far the two scans read the same pages.
+    assert body["coverage"] == {"known": True, "read_by_both": 2, "read_only_before": 2,
+                                "read_only_after": 1}
+
+
+@pytest.mark.asyncio
+async def test_the_url_inventories_are_compared_too(client):
+    await _pair()
+    urls = (await client.get("/api/s/older/compare", params={"with": "newer"})).json()["urls"]
+    assert urls["available"] is True
+    assert urls["transitions"] == {"live->removed": 1}
+    changed = {c["address"]: c["changes"] for c in urls["changed"]}
+    assert changed[f"{D}/team"]["state"] == ["live", "removed"]
+    assert [(a["address"], a["absence"]) for a in urls["appeared"]] == [(f"{D}/press", "newer_than_scan")]
+    assert [(a["address"], a["absence"]) for a in urls["disappeared"]] == [(f"{D}/old", "not_listed")]
+    assert urls["totals"]["unchanged"] == 2
+    assert urls["index"]["before"]["index_last"] == "2024-12" and urls["index"]["after"]["index_last"] == "2025-03"
+
+
+@pytest.mark.asyncio
+async def test_scans_without_a_record_of_their_reading_say_they_cannot_tell(client):
+    # Two scans from before the inventory: no record of the pages they read.
+    await _save("old1", NOW - timedelta(days=10), BEFORE_RESULTS)
+    await _save("old2", NOW - timedelta(days=1), AFTER_RESULTS)
+    body = (await client.get("/api/s/old1/compare", params={"with": "old2"})).json()
+    emails = body["findings"]["categories"]["emails"]
+    why = {i["value"]: i["absence"] for i in emails["appeared"] + emails["disappeared"]}
+    assert why["gone@cmp.example"] == "unknown" and why["a@cmp.example"] == "unknown"
+    # Still known without the record: archived after the older scan's last month.
+    assert why["new@cmp.example"] == "newer_than_scan"
+    assert body["urls"] == {"available": False, "missing": "both"}
+    assert body["coverage"] == {"known": False}
+    assert body["before"]["reads_recorded"] is False
+
+
+@pytest.mark.asyncio
+async def test_one_category_and_a_short_list(client):
+    await _pair()
+    body = (await client.get("/api/s/older/compare",
+                             params={"with": "newer", "category": "emails", "limit": 1})).json()
+    assert list(body["findings"]["categories"]) == ["emails"] and "urls" not in body
+    emails = body["findings"]["categories"]["emails"]
+    assert len(emails["appeared"]) == 1 and emails["totals"]["appeared"] == 2 and emails["truncated"]
+    only_urls = (await client.get("/api/s/older/compare", params={"with": "newer", "category": "urls"})).json()
+    assert "findings" not in only_urls and only_urls["urls"]["available"]
+
+
+@pytest.mark.asyncio
+async def test_what_cannot_be_compared_is_refused(client):
+    await _pair()
+    await _save("elsewhere", NOW, BEFORE_RESULTS, domain="other.example")
+    await _save("running", NOW, {}, status="running")
+    await _save("expired", NOW - timedelta(days=30), {}, expires=NOW - timedelta(days=1))
+
+    async def status_of(a, b, **params):
+        r = await client.get(f"/api/s/{a}/compare", params={"with": b, **params})
+        return r.status_code, r.json().get("detail")
+    code, detail = await status_of("older", "elsewhere")
+    assert code == 422 and detail["error"] == "different_domains"
+    code, detail = await status_of("older", "running")
+    assert code == 409 and detail == {"error": "not_completed", "url_id": "running",
+                                      "message": "Only completed scans can be compared."}
+    assert (await status_of("older", "older"))[0] == 422
+    assert (await status_of("older", "nope"))[0] == 404
+    assert (await status_of("nope", "older"))[0] == 404
+    assert (await status_of("older", "expired"))[0] == 410
+    assert (await status_of("older", "newer", category="nothing"))[0] == 422
+    r = await client.get("/api/s/older/compare")
+    assert r.status_code == 422                                # `with` is required
+    r = await client.get("/api/s/older/compare", params={"with": "newer"})
+    assert r.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.asyncio
+async def test_the_comparable_scans_are_the_ones_the_guardrail_would_give(client):
+    await _pair()
+    await _save("elsewhere", NOW, {}, domain="other.example")
+    await _save("failed", NOW, {}, status="failed")
+    await _save("expired", NOW - timedelta(days=30), {}, expires=NOW - timedelta(days=1))
+    await _save("someone-elses", NOW, {}, user_id=7)
+    body = (await client.get("/api/s/newer/comparable")).json()
+    assert body["domain"] == D
+    assert [s["url_id"] for s in body["scans"]] == ["older"]
+    assert body["scans"][0]["has_urls"] is True and body["scans"][0]["pages_scraped"] == 4
+    # A scan owned by an account lists nothing to whoever is not that account.
+    owned = (await client.get("/api/s/someone-elses/comparable")).json()
+    assert owned["scans"] == []
+    assert (await client.get("/api/s/nope/comparable")).status_code == 404
+    assert (await client.get("/api/s/expired/comparable")).status_code == 410
+
+
+def test_the_absence_of_a_value_without_a_source_page_is_unknown():
+    other = {"inventory": {"pages": {}, "summary": {"index_last": "2024-12"}}, "meta": {}}
+    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01"}, other,
+                                 later_side=False) == "unknown"
+    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01",
+                                  "source_url": "not a capture"}, other, later_side=False) == "unknown"
