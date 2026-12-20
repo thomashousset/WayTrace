@@ -1111,7 +1111,7 @@ def _configure_logging(verbosity: int) -> None:
 
 _DESCRIPTION = """\
 WayTrace reads what the Wayback Machine kept of a domain and dates what it
-published: e-mail addresses, subdomains, keys, trackers, people... 48
+published: e-mail addresses, subdomains, keys, trackers, people... {count}
 categories, each finding with the month it first appeared, the month it was
 last seen, and the archived page it came from. Nothing is sent to the domain
 itself.
@@ -1175,7 +1175,11 @@ server.
 def _parser() -> argparse.ArgumentParser:
     from config import APP_VERSION
     from services.export_formats import SCHEMA_VERSION
+    from services.extractor import registry
 
+    # Counted from the registry, which the export already loads: the help
+    # said 48 when the report had 70.
+    count = len(registry.names())
     formatter = argparse.RawDescriptionHelpFormatter
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-v", "--verbose", action="count", default=0,
@@ -1205,7 +1209,8 @@ def _parser() -> argparse.ArgumentParser:
                        help="skip capture URLs containing TEXT, e.g. blog (repeatable)")
 
     p = argparse.ArgumentParser(
-        prog="python -m waytrace", description=_DESCRIPTION, epilog=_EPILOG, formatter_class=formatter)
+        prog="python -m waytrace", description=_DESCRIPTION.format(count=count), epilog=_EPILOG,
+        formatter_class=formatter)
     p.add_argument("--version", action="version", version=f"WayTrace {APP_VERSION} (report schema {SCHEMA_VERSION})")
     sub = p.add_subparsers(dest="command", metavar="command")
 
@@ -1265,7 +1270,7 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--format", choices=("text", "json"), default="text")
 
     c = sub.add_parser("categories", formatter_class=formatter,
-                       help="the 48 categories, with their level and description",
+                       help=f"the {count} categories, with their level and description",
                        description="The extraction categories. The level is the highest one the report "
                                    "can give a finding of the category: LEAK, PIVOT, CONTEXT, or "
                                    "BACKGROUND for a category that is never highlighted.",
