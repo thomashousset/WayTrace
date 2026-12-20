@@ -3698,6 +3698,27 @@ function showVersionMark(version) {
 // User-facing release notes, newest first. `hosted` notes concern the hosted
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
+  { v: '3.0', date: '2026-12', fr: [
+      "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des résultats groupés par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
+      "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
+      "22 nouveaux types de résultats, 70 en tout : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
+      "Inventaire daté de chaque adresse archivée, avec la preuve de ce qui a été supprimé, et comparaison de deux scans d'un même domaine.",
+      "Les pages archivées sont lues en entier et dans leur encodage, et une pause demandée par archive.org arrête toutes les requêtes, même après un redémarrage.",
+      "Moins de fausses fuites, et des fuites jusqu'ici invisibles : clés privées, identifiants de base de données, sauvegardes.",
+      "Ligne de commande (python -m waytrace scan) et export JSON Lines.",
+      "Common Crawl en seconde archive, désactivé par défaut.",
+      "Une instance locale ne peut plus être pilotée depuis une page web, et l'export HTML s'ouvre hors ligne sans contacter personne.",
+    ], en: [
+      "A new interface: a report that opens on a summary, findings grouped by level, a sortable table and a timeline, in French down to the highlights.",
+      "Choosing a scan: three depths in pages and minutes, Standard by default.",
+      "22 new kinds of findings, 70 in all: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
+      "A dated inventory of every archived address, with the proof of what was removed, and two scans of a domain compared.",
+      "Archived pages are read in full and in their own encoding, and a pause asked by archive.org stops every request, even after a restart.",
+      "Fewer false leaks, and leaks nothing used to catch: private keys, database credentials, backups.",
+      "A command line (python -m waytrace scan) and a JSON Lines export.",
+      "Common Crawl as a second archive, off by default.",
+      "A web page can no longer drive a local instance, and the HTML export opens offline without contacting anyone.",
+    ] },
   { v: '2.4', date: '2026-11', fr: [
       "Un scan se lance en un clic avec les réglages recommandés, et la durée estimée est donnée sous forme de fourchette.",
       "Si archive.org demande de ralentir, le scan patiente puis repart tout seul.",
