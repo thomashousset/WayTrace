@@ -301,6 +301,36 @@ def strip_wayback_artifacts(html: str) -> str:
     return html
 
 
+# Past this many attributes a tag is not removed whole (see remove_nodes). No
+# real tag comes near it.
+_MAX_ATTRIBUTES_TO_REMOVE = 256
+
+
+def remove_nodes(nodes) -> None:
+    """``node.decompose()`` on each node, without its worst case.
+
+    The HTML engine frees the attributes of a removed node one at a time and
+    rescans the list each time: quadratic. A tag left open, like
+    ``<script src="/_static/<script src="/_static/...``, swallows the rest of
+    the page as its attributes: 17 000 of them take 0.4 s to remove, 90 000
+    (a 2 MB page) half a minute. Such a node is emptied instead: its children
+    go, which is what the callers want gone, and the bare tag stays.
+    """
+    emptied: set[int] = set()   # nodes already removed as someone's child
+
+    def remove(node) -> None:
+        if len(node.attrs) <= _MAX_ATTRIBUTES_TO_REMOVE:
+            node.decompose()
+            return
+        for child in list(node.iter(include_text=True)):
+            emptied.add(child.mem_id)
+            remove(child)
+
+    for node in nodes:
+        if node.mem_id not in emptied:
+            remove(node)
+
+
 _URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
 _URL_STOP_RE = re.compile(r"[\s\"'<>]")
 
