@@ -60,7 +60,12 @@ _HEADER_HOSTING_SIGNATURES: list[tuple[str, re.Pattern[str], str, str]] = [
     # cache-<2-4 letter airport code>(-|<digit>)<rest>, e.g.
     # cache-iad-kcgs7200103-IAD or cache-fra19156-FRA.
     ("x-served-by", re.compile(r"\bcache-[a-z]{2,4}(?:[-\d])", re.I), "Fastly", "header:x-served-by"),
-    ("x-cache", re.compile(r"\b(?:HIT|MISS)\b", re.I), "Fastly", "header:x-cache"),
+    # "x-cache: HIT" used to mean Fastly. CloudFront, Varnish, Squid, Akamai
+    # and Azure CDN all send it; "Hit from cloudfront" was attributed to
+    # Fastly. Only what names its sender counts.
+    ("x-amz-cf-id", re.compile(r"."), "AWS CloudFront", "header:x-amz-cf-id"),
+    ("x-cache", re.compile(r"\bcloudfront\b", re.I), "AWS CloudFront", "header:x-cache"),
+    ("via", re.compile(r"\bcloudfront\b", re.I), "AWS CloudFront", "header:via"),
     ("x-fastly-request-id", re.compile(r"."), "Fastly", "header:x-fastly-request-id"),
     # OpenResty (nginx fork) commonly sits in front of Lua-extended apps.
     ("server", re.compile(r"\bopenresty\b", re.I), "OpenResty", "header:server"),
