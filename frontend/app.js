@@ -216,21 +216,40 @@ applyThemeLabel();
    A theme is {preset, mode, custom?}. Preset seeds hold only a background HSL
    and an accent hex per mode; every other color (surfaces, borders, accent
    ramp) is derived so any seed yields a coherent UI. The computed variables
-   are cached in localStorage (wt_theme_vars) so the boot script can restore
-   them before first paint. */
+   are cached in localStorage (wt_theme_vars_v2) so the boot script can
+   restore them before first paint. */
 
+// Every token a theme writes. The three coloured tiers, the "present" state
+// and the status colours are not here on purpose: they mean the same thing
+// under every theme. The neutral tier and the two neutral states follow the
+// text ramp, which is what they are made of.
 const THEME_MANAGED_VARS = [
-  '--bg', '--surface', '--surface2', '--surface3', '--border', '--border-hover',
-  '--accent', '--accent-dim', '--accent-soft', '--accent-glow', '--accent-glow2',
-  '--orange', '--orange-dim', '--pivot', '--pivot-soft',
-  '--text', '--text-dim', '--text-faint', '--text-bright',
+  '--bg', '--surface', '--surface2', '--surface3',
+  '--border-subtle', '--border', '--border-hover', '--border-strong',
+  '--text', '--text-dim', '--text-faint', '--text-bright', '--text-disabled',
+  '--accent', '--accent-fill', '--accent-fill-hover', '--accent-fill-active', '--accent-fg',
+  '--accent-soft', '--accent-line', '--focus', '--accent-text', '--accent-dim',
+  '--tier-background', '--tier-background-soft', '--state-absent', '--state-removed',
 ];
+
+// The default theme, Graphite, is the stylesheet itself: with no preference
+// stored, no variable is written and styles.css applies as it is. The values
+// here repeat a few of its tokens, to draw its card on the themes page and to
+// give every other theme a text ramp to start from. A test keeps them equal
+// to the stylesheet's.
+const THEME_DEFAULT = {
+  name: 'Graphite',
+  dark: {'--bg': '#0D0E11', '--surface2': '#1D1F23', '--accent-fill': '#F68C36',
+         '--text': '#EDEEF1', '--text-dim': '#B7BBC1', '--text-faint': '#9499A0'},
+  light: {'--bg': '#F8F8FA', '--surface2': '#F0F2F4', '--accent-fill': '#F58028',
+          '--text': '#15181E', '--text-dim': '#464B52', '--text-faint': '#5F646B'},
+};
 
 // Seeds: d/l = dark/light, bg = [h,s,l], ac = accent hex, x = extra overrides.
 // Several themes retint the text ramp too, so switching really changes the
 // whole mood of the app, not just the accent. Names stay accent-free.
 const THEME_PRESETS = [
-  {id: 'truffe',   name: 'Truffe',   d: {bg: [24, 12, 7.5],  ac: '#E87A48'}, l: {bg: [220, 12, 95.5], ac: '#C7541F', x: {'--pivot': '#33566B', '--pivot-soft': '#D8E2EA'}}},
+  {id: 'truffe',   name: 'Truffe',   d: {bg: [24, 12, 7.5],  ac: '#E87A48', x: {'--text': '#F0EBDE', '--text-dim': '#B8B1A0', '--text-faint': '#9E978A', '--text-bright': '#FFFDF6'}}, l: {bg: [220, 12, 95.5], ac: '#C7541F', x: {'--text': '#1B1A17', '--text-dim': '#5A564C', '--text-faint': '#655F4F', '--text-bright': '#0E0D0B'}}},
   {id: 'encre',    name: 'Encre',    d: {bg: [222, 18, 8],   ac: '#5B9DF0'}, l: {bg: [220, 24, 94.5], ac: '#2360C0'}},
   {id: 'fjord',    name: 'Fjord',    d: {bg: [220, 16, 13],  ac: '#88C0D0', x: {'--text': '#E5E9F0', '--text-dim': '#AEB6C3', '--text-faint': '#939CAB', '--text-bright': '#ECEFF4'}}, l: {bg: [219, 28, 95],  ac: '#46698E'}},
   {id: 'retro',    name: 'Retro',    d: {bg: [0, 0, 13],     ac: '#FE8019', x: {'--text': '#EBDBB2', '--text-dim': '#BDAE93', '--text-faint': '#A89984', '--text-bright': '#FBF1C7'}}, l: {bg: [48, 70, 89],   ac: '#AF3A03', x: {'--text': '#3C3836', '--text-dim': '#665C54', '--text-faint': '#7C6F64', '--text-bright': '#282828'}}},
@@ -278,39 +297,94 @@ function _hexRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+function _lum(hex) {
+  const c = _hexRgb(hex).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function _contrast(a, b) {
+  const la = _lum(a), lb = _lum(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+// The colour itself when it already reaches `ratio` on every one of
+// `grounds`; otherwise the nearest shade of it that does, lighter on a dark
+// ground and darker on a light one. This is what keeps a preset, or a palette
+// built with the two pickers, from shipping text that cannot be read: 17 of
+// the 40 faces did.
+function _legible(hex, grounds, ratio) {
+  const up = _lum(grounds[0]) < 0.18;
+  let [h, s, l] = _hexHsl(hex), out = hex;
+  while (l > 0 && l < 100 && grounds.some(g => _contrast(out, g) < ratio)) {
+    l += up ? 1 : -1;
+    out = _hslHex(h, s, l);
+  }
+  return out;
+}
+
+// Borders are set by their contrast with the ground, not by a fixed step of
+// lightness, so they weigh the same from a pale theme to a black one, and
+// none of them is a surface colour any more. The strongest outlines the
+// fields and reaches 3:1.
 function _darkRamp(bg) {
-  const [h, s, l] = bg;
+  const [h, s, l] = bg, n = Math.min(s + 3.5, 28);
+  const g = [_hslHex(h, s, l), _hslHex(h, s + 1, l + 2.5)];
+  const line = r => _legible(_hslHex(h, n, l), g, r);
   return {
-    '--bg': _hslHex(h, s, l), '--surface': _hslHex(h, s + 1, l + 2.5),
+    '--bg': g[0], '--surface': g[1],
     '--surface2': _hslHex(h, s + 2, l + 6), '--surface3': _hslHex(h, s + 3.5, l + 10),
-    '--border': _hslHex(h, s + 3.5, l + 10), '--border-hover': _hslHex(h, s + 8, l + 20),
+    '--border-subtle': line(1.17), '--border': line(1.43), '--border-hover': line(2.2),
+    '--border-strong': line(3.2), '--text-disabled': line(3.2),
   };
 }
 function _lightRamp(bg) {
-  const [h, s, l] = bg;
+  const [h, s, l] = bg, n = Math.min(s + 6, 28);
+  const g = [_hslHex(h, s, l), _hslHex(h, s, Math.min(l + 2.5, 97))];
+  const line = r => _legible(_hslHex(h, n, l), g, r);
   return {
-    '--bg': _hslHex(h, s, l), '--surface': _hslHex(h, s, Math.min(l + 2.5, 97)),
+    '--bg': g[0], '--surface': g[1],
     '--surface2': _hslHex(h, s + 6, l - 5.5), '--surface3': _hslHex(h, s + 8, l - 12),
-    '--border': _hslHex(h, s + 6, l - 14), '--border-hover': _hslHex(h, s + 4, l - 28),
+    '--border-subtle': line(1.19), '--border': line(1.42), '--border-hover': line(2.17),
+    '--border-strong': line(3.5), '--text-disabled': line(2.9),
   };
 }
-function _accentVars(ac, mode) {
-  const [h, s, l] = _hexHsl(ac);
-  const [r, g, b] = _hexRgb(ac);
-  if (mode === 'dark') {
-    return {
-      '--accent': ac, '--accent-dim': _hslHex(h, s, l - 9),
-      '--accent-soft': _hslHex(h, 30, 17),
-      '--accent-glow': `rgba(${r},${g},${b},.06)`, '--accent-glow2': `rgba(${r},${g},${b},.14)`,
-      '--orange': ac, '--orange-dim': `rgba(${r},${g},${b},.14)`,
-    };
-  }
+// One accent is picked per face and two are needed. The fill of the main
+// button is the colour as picked, with whichever of ink and white reads best
+// on it. Set as text, as a line or as the focus ring, the same colour has to
+// read on every surface and on its own tint, so that one is adjusted.
+const _INK = '#14110E';
+function _accentVars(ac, mode, grounds) {
+  const dark = mode === 'dark';
+  const [h, s] = _hexHsl(ac), bgL = _hexHsl(grounds[0])[2];
+  const fg = _contrast('#FFFFFF', ac) > _contrast(_INK, ac) ? '#FFFFFF' : _INK;
+  const fill = _legible(ac, [fg], 4.5);
+  const [fh, fs, fl] = _hexHsl(fill);
+  const soft = dark ? _hslHex(h, Math.min(s, 54), bgL + 8) : _hslHex(h, s, bgL - 5);
+  const text = _legible(ac, grounds.concat(soft), 4.5);
+  const [th, ts, tl] = _hexHsl(text);
   return {
-    '--accent': ac, '--accent-dim': _hslHex(h, s, Math.max(l - 8, 20)),
-    '--accent-soft': _hslHex(h, 55, 88),
-    '--accent-glow': `rgba(${r},${g},${b},.06)`, '--accent-glow2': `rgba(${r},${g},${b},.12)`,
-    '--orange': ac, '--orange-dim': `rgba(${r},${g},${b},.10)`,
+    '--accent': text, '--focus': text,
+    '--accent-fill': fill, '--accent-fg': fg,
+    '--accent-fill-hover': _legible(_hslHex(fh, fs, fl + (dark ? 5 : -5)), [fg], 4.5),
+    '--accent-fill-active': _legible(_hslHex(fh, fs, fl + (dark ? -6 : -10)), [fg], 4.5),
+    '--accent-soft': soft,
+    '--accent-line': dark ? _hslHex(h, Math.min(s, 66), bgL + 22) : _hslHex(h, Math.min(s, 78), bgL - 25),
+    // Markup from before the redesign fills a button with --accent itself.
+    '--accent-text': _contrast('#FFFFFF', text) > _contrast(_INK, text) ? '#FFFFFF' : _INK,
+    '--accent-dim': _hslHex(th, ts, tl - 8),
   };
+}
+// One face of a theme: its surfaces and borders, a text ramp (the default
+// one unless the preset brings its own) held to 4.5:1, and its accent.
+function _themeFace(mode, bg, ac, x) {
+  const v = mode === 'dark' ? _darkRamp(bg) : _lightRamp(bg);
+  const grounds = [v['--bg'], v['--surface'], v['--surface2']];
+  const d = THEME_DEFAULT[mode];
+  const own = Object.assign({'--text': d['--text'], '--text-dim': d['--text-dim'],
+    '--text-faint': d['--text-faint'], '--text-bright': d['--text']}, x || {});
+  for (const k in own) v[k] = k.indexOf('--text') === 0 ? _legible(own[k], grounds, 4.5) : own[k];
+  v['--tier-background'] = v['--state-absent'] = v['--text-faint'];
+  v['--tier-background-soft'] = v['--surface3'];
+  v['--state-removed'] = v['--text'];
+  return Object.assign(v, _accentVars(ac, mode, grounds));
 }
 
 // -> {dark: {...}, light: {...}} or null when the pref is empty/unknown.
@@ -320,15 +394,15 @@ function computeThemeVars(pref) {
     const c = pref.custom;
     if (!c.darkBg || !c.darkAccent || !c.lightBg || !c.lightAccent) return null;
     return {
-      dark: Object.assign(_darkRamp(_hexHsl(c.darkBg)), _accentVars(c.darkAccent, 'dark')),
-      light: Object.assign(_lightRamp(_hexHsl(c.lightBg)), _accentVars(c.lightAccent, 'light')),
+      dark: _themeFace('dark', _hexHsl(c.darkBg), c.darkAccent),
+      light: _themeFace('light', _hexHsl(c.lightBg), c.lightAccent),
     };
   }
   const p = THEME_PRESETS.find(x => x.id === pref.preset);
   if (!p) return null;
   return {
-    dark: Object.assign(_darkRamp(p.d.bg), _accentVars(p.d.ac, 'dark'), p.d.x || {}),
-    light: Object.assign(_lightRamp(p.l.bg), _accentVars(p.l.ac, 'light'), p.l.x || {}),
+    dark: _themeFace('dark', p.d.bg, p.d.ac, p.d.x),
+    light: _themeFace('light', p.l.bg, p.l.ac, p.l.x),
   };
 }
 
@@ -343,11 +417,20 @@ function applyThemeVars() {
   // default theme injected by the server (self-host) applies transiently so it
   // survives light/dark toggles without ever becoming a persisted user choice.
   let pref = currentThemePref();
+  const saved = !!pref;
   if (!pref) {
     const d = (typeof window.__WT_DEFAULTS__ === 'object' && window.__WT_DEFAULTS__) || null;
     if (d && d.theme) pref = {preset: d.theme};
   }
   const vars = computeThemeVars(pref);
+  // What the boot script restores before first paint is rewritten on every
+  // load, from the preference and not from an earlier copy of itself: the
+  // copy a previous version left (wt_theme_vars) holds another set of tokens
+  // and would paint half the page in the old palette.
+  try {
+    localStorage.removeItem('wt_theme_vars');
+    if (saved && vars) localStorage.setItem('wt_theme_vars_v2', JSON.stringify(vars));
+  } catch (_) {}
   if (vars) {
     const mode = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     const set = vars[mode];
@@ -382,11 +465,11 @@ function setThemePref(pref, opts) {
     if (pref) {
       localStorage.setItem('wt_theme_pref', JSON.stringify(pref));
       const vars = computeThemeVars(pref);
-      if (vars) localStorage.setItem('wt_theme_vars', JSON.stringify(vars));
-      else localStorage.removeItem('wt_theme_vars');
+      if (vars) localStorage.setItem('wt_theme_vars_v2', JSON.stringify(vars));
+      else localStorage.removeItem('wt_theme_vars_v2');
     } else {
       localStorage.removeItem('wt_theme_pref');
-      localStorage.removeItem('wt_theme_vars');
+      localStorage.removeItem('wt_theme_vars_v2');
     }
   } catch (_) {}
   applyThemeVars();
@@ -479,11 +562,19 @@ function _themeSeedHexes(p) {
   };
 }
 
+// The choices of the two theme grids: the default first, under an empty id
+// (it is the absence of a preset, and the server knows it as ""), then the
+// presets.
+function _themeChoices() {
+  return [{id: '', name: THEME_DEFAULT.name, v: THEME_DEFAULT}]
+    .concat(THEME_PRESETS.map(p => ({id: p.id, name: p.name, v: computeThemeVars({preset: p.id})})));
+}
+
 function _markActiveThemeCard() {
   const grid = $('themes-grid');
   if (!grid) return;
   const pref = currentThemePref();
-  const active = pref ? (pref.preset || '') : 'truffe';
+  const active = pref ? (pref.preset || '') : '';
   grid.querySelectorAll('.theme-card').forEach(c =>
     c.classList.toggle('active', c.dataset.theme === active));
   const cc = $('theme-custom-card');
@@ -493,18 +584,17 @@ function _markActiveThemeCard() {
 function renderThemesPage() {
   const grid = $('themes-grid');
   if (!grid) return;
-  grid.innerHTML = THEME_PRESETS.map(p => {
-    const v = computeThemeVars({preset: p.id});
-    const d = v.dark, l = v.light;
+  grid.innerHTML = _themeChoices().map(p => {
+    const d = p.v.dark, l = p.v.light;
     return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="pickThemePreset('${p.id}')">
       <span class="theme-prev">
         <span class="theme-prev-half" style="background:${d['--bg']}">
           <span class="theme-prev-bar" style="background:${d['--surface2']}"></span>
-          <span class="theme-prev-dot" style="background:${d['--accent']}"></span>
+          <span class="theme-prev-dot" style="background:${d['--accent-fill']}"></span>
         </span>
         <span class="theme-prev-half" style="background:${l['--bg']}">
           <span class="theme-prev-bar" style="background:${l['--surface2']}"></span>
-          <span class="theme-prev-dot" style="background:${l['--accent']}"></span>
+          <span class="theme-prev-dot" style="background:${l['--accent-fill']}"></span>
         </span>
       </span>
       <span class="theme-card-name">${p.name}</span>
@@ -515,6 +605,7 @@ function renderThemesPage() {
 }
 
 function pickThemePreset(id) {
+  if (!id) { resetThemePref(); return; }
   const mode = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
   setThemePref({preset: id, mode});
   _fillCustomInputsFromCurrent();
@@ -525,8 +616,12 @@ function _fillCustomInputsFromCurrent() {
   let seeds;
   if (pref && pref.preset === 'custom' && pref.custom) seeds = pref.custom;
   else {
-    const p = THEME_PRESETS.find(x => x.id === ((pref && pref.preset) || 'truffe')) || THEME_PRESETS[0];
-    seeds = _themeSeedHexes(p);
+    const p = THEME_PRESETS.find(x => x.id === (pref && pref.preset));
+    const d = THEME_DEFAULT;
+    seeds = p ? _themeSeedHexes(p) : {
+      darkBg: d.dark['--bg'], darkAccent: d.dark['--accent-fill'],
+      lightBg: d.light['--bg'], lightAccent: d.light['--accent-fill'],
+    };
   }
   [['cust-dark-bg', 'darkBg'], ['cust-dark-ac', 'darkAccent'],
    ['cust-light-bg', 'lightBg'], ['cust-light-ac', 'lightAccent']].forEach(([id, k]) => {
@@ -2023,13 +2118,12 @@ async function renderSetupWizard() {
 function _setupRenderThemes() {
   const grid = $('setup-themes');
   if (!grid) return;
-  grid.innerHTML = THEME_PRESETS.map(p => {
-    const v = computeThemeVars({preset: p.id});
-    const d = v.dark, l = v.light;
+  grid.innerHTML = _themeChoices().map(p => {
+    const d = p.v.dark, l = p.v.light;
     return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="setupPickTheme('${p.id}')">
       <span class="theme-prev">
-        <span class="theme-prev-half" style="background:${d['--bg']}"><span class="theme-prev-bar" style="background:${d['--surface2']}"></span><span class="theme-prev-dot" style="background:${d['--accent']}"></span></span>
-        <span class="theme-prev-half" style="background:${l['--bg']}"><span class="theme-prev-bar" style="background:${l['--surface2']}"></span><span class="theme-prev-dot" style="background:${l['--accent']}"></span></span>
+        <span class="theme-prev-half" style="background:${d['--bg']}"><span class="theme-prev-bar" style="background:${d['--surface2']}"></span><span class="theme-prev-dot" style="background:${d['--accent-fill']}"></span></span>
+        <span class="theme-prev-half" style="background:${l['--bg']}"><span class="theme-prev-bar" style="background:${l['--surface2']}"></span><span class="theme-prev-dot" style="background:${l['--accent-fill']}"></span></span>
       </span>
       <span class="theme-card-name">${p.name}</span>
     </button>`;
@@ -2127,6 +2221,9 @@ async function setupSave() {
   if (_setupState.theme) {
     const mode = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     setThemePref({preset: _setupState.theme, mode}, {localOnly: true});
+  } else if (currentThemePref()) {
+    // The default theme was picked over one this browser had saved.
+    setThemePref(null, {localOnly: true});
   }
   if (name) setInstanceName(name);
   await _setupCompleteAndGoHome();

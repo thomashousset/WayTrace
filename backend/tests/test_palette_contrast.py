@@ -81,6 +81,100 @@ def test_no_rule_hardcodes_white_on_the_accent_fill():
     )
 
 
+# ---------------------------------------------------------------------------
+# The tokens of the redesign. Every pair below is one the interface actually
+# puts together: a label on its fill, a tint under its own colour, a line
+# around a field.
+# ---------------------------------------------------------------------------
+
+BOTH = [(DARK, "dark"), (LIGHT, "light")]
+
+
+def _check(palette, name, pairs, minimum):
+    failures = []
+    for fg, bg in pairs:
+        assert fg in palette and bg in palette, f"{name}: {fg} or {bg} is not a hex token of the block"
+        r = contrast(palette[fg], palette[bg])
+        if r < minimum:
+            failures.append(f"{name}: {fg} ({palette[fg]}) on {bg} ({palette[bg]}) = {r:.2f}")
+    assert not failures, f"below {minimum}:\n  " + "\n  ".join(failures)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_the_label_of_the_main_button_is_readable_in_its_three_states(palette, name):
+    """The fill and the text accent are two tokens since the light face: the
+    button keeps a vivid amber there, which white could not be read on."""
+    _check(palette, name, [("--accent-fg", "--accent-fill"), ("--accent-fg", "--accent-fill-hover"),
+                           ("--accent-fg", "--accent-fill-active")], AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_the_accent_reads_on_its_own_tint(palette, name):
+    _check(palette, name, [("--accent", "--accent-soft")], AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_text_stays_readable_on_the_pressed_surface(palette, name):
+    """--surface3 carries the active option of a segmented control, a neutral
+    tag and the toast: text on it is not an accident."""
+    _check(palette, name, [(fg, "--surface3") for fg in ("--text", "--text-dim", "--text-faint")], AA_NORMAL)
+
+
+TIERS = ("leak", "pivot", "context", "background")
+STATUSES = ("ok", "warn", "danger", "info")
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_each_tier_reads_as_text_and_on_its_tint(palette, name):
+    pairs = [(f"--tier-{t}", bg) for t in TIERS for bg in SURFACES]
+    pairs += [(f"--tier-{t}", f"--tier-{t}-soft") for t in TIERS]
+    _check(palette, name, pairs, AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_each_presence_state_reads_as_text_and_on_its_tint(palette, name):
+    pairs = [(s, bg) for s in ("--state-present", "--state-absent", "--state-removed") for bg in SURFACES]
+    pairs.append(("--state-present", "--state-present-soft"))
+    _check(palette, name, pairs, AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_each_status_reads_as_text_on_its_tint_and_under_body_text(palette, name):
+    """A status colour is set as text (a failed scan), as a tag on its tint,
+    and its tint is the ground of a callout whose text is --text."""
+    pairs = [(f"--{s}", bg) for s in STATUSES for bg in SURFACES]
+    pairs += [(f"--{s}", f"--{s}-soft") for s in STATUSES]
+    pairs += [("--text", f"--{s}-soft") for s in STATUSES]
+    _check(palette, name, pairs, AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_the_outline_of_a_field_and_the_focus_ring_reach_three_to_one(palette, name):
+    """WCAG 1.4.11: what tells a field from the page around it is its border,
+    so that border needs 3:1 against the grounds a field is drawn on. The
+    focus ring is the same kind of object."""
+    pairs = [("--border-strong", "--bg"), ("--border-strong", "--surface")]
+    pairs += [("--focus", bg) for bg in SURFACES]
+    _check(palette, name, pairs, AA_LARGE)
+
+
+def test_the_default_theme_card_repeats_the_stylesheet():
+    """app.js draws the card of the default theme, and seeds the text ramp of
+    every preset, from a copy of a few tokens. The palette used to be defined
+    twice that way and the two copies had drifted apart."""
+    js = (CSS.parent / "app.js").read_text(encoding="utf-8")
+    block = js[js.index("const THEME_DEFAULT = {"):]
+    block = block[:block.index("\n};")]
+    for face, palette in (("dark", DARK), ("light", LIGHT)):
+        part = block[block.index(face + ":"):]
+        part = part[:part.index("}")]
+        copied = dict(re.findall(r"'(--[a-z0-9-]+)':\s*'(#[0-9A-Fa-f]{6})'", part))
+        assert len(copied) >= 6, f"{face}: could not read the copy in app.js"
+        for token, value in copied.items():
+            assert palette[token].upper() == value.upper(), (
+                f"{face}: {token} is {value} in app.js and {palette[token]} in styles.css")
+
+
 @pytest.mark.parametrize("palette,name", [(DARK, "dark"), (LIGHT, "light")])
 def test_the_toast_label_is_readable_on_the_toast(palette, name):
     """The toast is a pill filled with --text. Its label was a fixed cream,

@@ -1,92 +1,156 @@
     /* No @import here: the fonts are local files declared in index.html (#wt-fonts). This sheet is embedded as it is in the offline export, so it must name no file. */
 
+    /* Tokens. The two colour blocks stay first, at this indentation and in
+       six-digit hex: the tests read them as text to measure contrast, and
+       app.js (THEME_DEFAULT) repeats a few of them to draw the card of the
+       default theme. Nothing below these blocks states a colour, a text size,
+       a radius, a shadow or a duration of its own. */
     :root {
-      /* Deep truffle-brown dark default. Sans-only. Hierarchy via weight/size/caps, never serif. */
-      --bg: #151311;
-      --surface: #1D1916;
-      --surface2: #27211E;
-      --surface3: #342B26;
-      --border: #342B26;
-      --border-hover: #544338;
-      --text: #F0EBDE;
-      --text-dim: #B8B1A0;
-      --text-faint: #9E978A;
-      --text-bright: #FFFDF6;
-      --accent: #E87A48;
-      --accent-dim: #CC5C2A;
-      --accent-soft: #3A2A1F;
-      --accent-text: #1B1A17;
-      --accent-glow: rgba(232,122,72,.06);
-      --accent-glow2: rgba(232,122,72,.14);
-      --pivot: #89A6B4;
-      --pivot-soft: #253642;
+      /* Graphite, dark face: the default. Neutrals share one cool hue; the
+         amber is kept for the main action, the selection and the focus. */
+      --bg: #0D0E11;
+      --surface: #141619;
+      --surface2: #1D1F23;
+      --surface3: #272A2F;
+      --border-subtle: #222428;
+      --border: #303338;
+      --border-hover: #4C5057;
+      --border-strong: #656970;
+      --text: #EDEEF1;
+      --text-bright: #EDEEF1;
+      --text-dim: #B7BBC1;
+      --text-faint: #9499A0;
+      --text-disabled: #656970;
 
-      --red: #E87060;       --red-dim: rgba(232,112,96,.14);
-      --orange: #E87A48;    --orange-dim: rgba(232,122,72,.14);
-      --yellow: #D4A332;    --yellow-dim: rgba(212,163,50,.14);
-      --green: #86B078;     --green-dim: rgba(134,176,120,.14);
-      --purple: #A895D1;    --purple-dim: rgba(168,149,209,.14);
-      --ok: var(--green);   --warn: var(--yellow);
+      --accent: #F68C36;
+      --accent-fill: #F68C36;
+      --accent-fill-hover: #FFA04E;
+      --accent-fill-active: #E37725;
+      --accent-fg: #190C04;
+      --accent-text: #190C04;
+      --accent-dim: #E37725;
+      --accent-soft: #392111;
+      --accent-line: #754118;
+      --focus: #F68C36;
 
-      /* Type scale. Twenty-nine sizes were in use, 293 of them between 10 and
-         14px: seven steps inside four pixels, which the eye reads as one size
-         and no hierarchy. Seven steps that are actually tellable apart. */
-      --fs-2xs: 10px;     /* mono micro-labels */
-      --fs-xs: 11.5px;    /* meta, counts, timestamps */
-      --fs-sm: 13px;      /* secondary UI text */
-      --fs-base: 14px;    /* body */
-      --fs-md: 16px;      /* emphasis, section titles */
-      --fs-lg: 20px;      /* sub-headings */
-      --fs-xl: 26px;      /* page titles */
+      /* The four tiers of a finding and the three states of its presence.
+         They keep these values under every theme: a tier is read by its
+         shape and its word first, the tint only backs them up. */
+      --tier-leak: #FF6367;        --tier-leak-soft: #401A1A;
+      --tier-pivot: #B995F6;       --tier-pivot-soft: #2F2243;
+      --tier-context: #6EBDF3;     --tier-context-soft: #132D3E;
+      --tier-background: #9499A0;  --tier-background-soft: #272A2F;
 
-      --radius-sm: 4px;
-      --radius: 6px;
-      --radius-lg: 10px;
-      --radius-xl: 14px;
-      --shadow-xs: 0 1px 2px rgba(0,0,0,.25);
-      --shadow-sm: 0 1px 0 rgba(0,0,0,.3);
-      --shadow-md: 0 2px 8px rgba(0,0,0,.35);
-      --shadow-lg: 0 20px 48px rgba(0,0,0,.5);
+      --state-present: #59D38C;    --state-present-soft: #102F1D;
+      --state-absent: #9499A0;
+      --state-removed: #EDEEF1;
 
-      --ease-out: cubic-bezier(.16,1,.3,1);
+      --green: #59D38C;
+      --ok: #59D38C;       --ok-soft: #102F1D;
+      --warn: #EDC23E;     --warn-soft: #342908;
+      --danger: #FF6367;   --danger-soft: #401A1A;
+      --info: #6EBDF3;     --info-soft: #132D3E;
+      --scrim: rgb(0 0 0 / .6);
 
-      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Fira Code', monospace;
+      --shadow-pop: 0 8px 24px -6px rgb(0 0 0 / .55);
+      --shadow-modal: 0 24px 64px -12px rgb(0 0 0 / .7);
     }
 
-    /* Light mode: cool porcelain white, deliberate contrast with the warm dark. */
+    /* Graphite, light face. The filled button keeps the vivid amber of the
+       dark face, with a dark label; amber set as text or as a line needs a
+       darker one to stay readable on white, hence two tokens. */
     [data-theme="light"] {
-      --bg: #F2F3F5;
-      --surface: #F6F7F8;
-      --surface2: #E1E4EA;
-      --surface3: #CDD2DD;
-      --border: #C7CDD8;
-      --border-hover: #9FA8B9;
-      --text: #1B1A17;
-      --text-dim: #5A564C;
-      --text-faint: #655F4F;
-      --text-bright: #0E0D0B;
-      --accent: #A8471A;
-      --accent-dim: #8C3A15;
-      --accent-soft: #F4DDCB;
+      --bg: #F8F8FA;
+      --surface: #FFFFFF;
+      --surface2: #F0F2F4;
+      --surface3: #E4E6EA;
+      --border-subtle: #E3E5E8;
+      --border: #D0D3D7;
+      --border-hover: #A7ABB1;
+      --border-strong: #7C8088;
+      --text: #15181E;
+      --text-bright: #15181E;
+      --text-dim: #464B52;
+      --text-faint: #5F646B;
+      --text-disabled: #8F9298;
+
+      --accent: #AA3F00;
+      --accent-fill: #F58028;
+      --accent-fill-hover: #E56F17;
+      --accent-fill-active: #D2600C;
+      --accent-fg: #190C04;
       --accent-text: #FFFFFF;
-      --accent-glow: rgba(168,71,26,.07);
-      --accent-glow2: rgba(168,71,26,.14);
-      --pivot: #33566B;
-      --pivot-soft: #D8E2EA;
+      --accent-dim: #913100;
+      --accent-soft: #FFEAD8;
+      --accent-line: #F0AD7F;
+      --focus: #AA3F00;
 
-      --red: #B63B28;       --red-dim: rgba(182,59,40,.10);
-      --orange: #C7541F;    --orange-dim: rgba(199,84,31,.10);
-      --yellow: #9A7210;    --yellow-dim: rgba(154,114,16,.10);
-      --green: #4E6644;     --green-dim: rgba(78,102,68,.12);
-      --purple: #6F5B9C;    --purple-dim: rgba(111,91,156,.10);
-      --ok: var(--green);   --warn: var(--yellow);
+      --tier-leak: #BB061E;        --tier-leak-soft: #FFE7E5;
+      --tier-pivot: #6E34B3;       --tier-pivot-soft: #F1EAFF;
+      --tier-context: #005CA5;     --tier-context-soft: #E0F1FE;
+      --tier-background: #5F646B;  --tier-background-soft: #E4E6EA;
 
-      --shadow-xs: 0 1px 2px rgba(27,26,23,.04);
-      --shadow-sm: 0 1px 0 rgba(27,26,23,.04);
-      --shadow-md: 0 2px 8px rgba(27,26,23,.06);
-      --shadow-lg: 0 12px 32px rgba(27,26,23,.10);
+      --state-present: #006C35;    --state-present-soft: #DAF7E3;
+      --state-absent: #5F646B;
+      --state-removed: #15181E;
+
+      --green: #006C35;
+      --ok: #006C35;       --ok-soft: #DAF7E3;
+      --warn: #815800;     --warn-soft: #FBEEC9;
+      --danger: #BB061E;   --danger-soft: #FFE7E5;
+      --info: #005CA5;     --info-soft: #E0F1FE;
+      --scrim: rgb(21 24 30 / .4);
+
+      --shadow-pop: 0 8px 24px -6px rgb(21 24 30 / .16);
+      --shadow-modal: 0 24px 64px -12px rgb(21 24 30 / .22);
     }
+
+    :root {
+      /* Type. Inter for the interface, JetBrains Mono for what was extracted
+         from a page (values, dates, counts in a column) and nothing else. */
+      --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+      --fs-2xs: .6875rem;  --fs-xs: .75rem;   --fs-sm: .8125rem;  --fs-base: .875rem;
+      --fs-md: 1rem;       --fs-lg: 1.25rem;  --fs-xl: 1.75rem;   --fs-2xl: 2.25rem;
+      --fs-domain: 1.5rem;
+      --fw-regular: 400;   --fw-medium: 500;  --fw-semibold: 600;
+      --lh-tight: 1.2;     --lh-snug: 1.4;    --lh-body: 1.55;
+      --ls-tight: -.015em; --ls-normal: 0;    --ls-caps: .06em;
+
+      /* Space on a 4px base, control heights, page measures. */
+      --sp-0-5: 2px; --sp-1: 4px;  --sp-1-5: 6px; --sp-2: 8px;   --sp-3: 12px;  --sp-4: 16px; --sp-5: 20px;
+      --sp-6: 24px;  --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px; --sp-24: 96px;
+      --h-sm: 28px;  --h-md: 32px; --h-lg: 40px;  --h-nav: 48px;
+      --w-prose: 68ch; --w-form: 760px; --w-app: 1440px; --w-report: 1856px; --w-rail: 248px; --w-detail: 400px;
+      --gutter: 16px;
+
+      --radius-sm: 4px; --radius: 6px; --radius-lg: 10px; --radius-full: 999px;
+      --dur-1: 100ms; --dur-2: 160ms; --dur-3: 240ms;
+      --dur-spin: 900ms; --dur-pulse: 1600ms;
+      --ease-out: cubic-bezier(.16, 1, .3, 1);
+      --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+      --z-sticky: 10; --z-nav: 100; --z-pop: 200; --z-drawer: 300; --z-modal: 400; --z-toast: 500; --z-skip: 600;
+
+      /* Names from before the redesign, pointing at their successor. They
+         stay for markup this file does not know about, with --text-bright,
+         --accent-text and --accent-dim in the colour blocks above (the label
+         and the pressed shade of a button filled with --accent). To be
+         removed once nothing asks for them. */
+      --accent-glow: var(--accent-soft);   --accent-glow2: var(--accent-soft);
+      --orange: var(--accent);             --orange-dim: var(--accent-soft);
+      --red: var(--danger);                --red-dim: var(--danger-soft);
+      --yellow: var(--warn);               --yellow-dim: var(--warn-soft);
+      --green-dim: var(--ok-soft);
+      --purple: var(--tier-pivot);         --purple-dim: var(--tier-pivot-soft);
+      --pivot: var(--tier-context);        --pivot-soft: var(--tier-context-soft);
+      --radius-xl: var(--radius-lg);
+      --shadow-xs: none; --shadow-sm: none;
+      --shadow-md: var(--shadow-pop);      --shadow-lg: var(--shadow-modal);
+      --navh: var(--h-nav);
+    }
+    @media (min-width: 640px)  { :root { --gutter: 24px; } }
+    @media (min-width: 1440px) { :root { --gutter: 32px; } }
+    @media (pointer: coarse)   { :root { --h-sm: 36px; --h-md: 44px; --h-lg: 48px; } }
 
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -175,17 +239,13 @@
     body {
       font-family: var(--font);
       background-color: var(--bg);
-      /* Subtle paper texture. single radial grain, tuned for dark default. */
-      background-image:
-        radial-gradient(1px 1px at 12px 12px, rgba(255,255,255,.022) 1px, transparent 0);
-      background-size: 24px 24px;
       color: var(--text);
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       line-height: 1.55;
       font-size: var(--fs-base);
-      font-feature-settings: 'ss01' on, 'cv11' on;
+      font-synthesis: none;
       /* Belt-and-braces: prevent any rogue child from blowing horizontal scroll.
          `clip`, not `hidden`: hidden on both html and body makes the body its
          own scroll container, and a scroll container that never scrolls kills
@@ -194,10 +254,6 @@
       overflow-x: clip;
     }
     html { overflow-x: clip; max-width: 100vw; }
-    [data-theme="light"] body {
-      background-image:
-        radial-gradient(1px 1px at 12px 12px, rgba(27,26,23,.022) 1px, transparent 0);
-    }
     /* Prose links (inline, in paragraphs). quiet until hover. */
     a {
       color: var(--accent); text-decoration: none;
@@ -389,9 +445,6 @@
     .view.active { display: block; }
 
     /* ===== HOME ===== */
-    /* Height of the navbar, so the home view can fill exactly what is left of
-       the screen. Declared here rather than guessed at the call site. */
-    :root { --navh: 56px; }
     #view-home.active {
       min-height: calc(100dvh - var(--navh));
       display: flex; flex-direction: column;
@@ -2173,13 +2226,27 @@
       :root, [data-theme="light"], [data-theme="dark"] {
         --bg: #FFFFFF !important;  --surface: #FFFFFF !important;  --surface2: #FFFFFF !important;
         --surface3: #F0F0F0 !important;
-        --border: #B8B8B8 !important;  --border-hover: #8C8C8C !important;
+        --border-subtle: #D9D9D9 !important;  --border: #B8B8B8 !important;
+        --border-hover: #8C8C8C !important;  --border-strong: #6E6E6E !important;
         --text: #141414 !important;  --text-dim: #333333 !important;  --text-faint: #4A4A4A !important;
-        --text-bright: #000000 !important;
-        --accent: #A8471A !important;  --accent-dim: #7E3312 !important;  --accent-text: #FFFFFF !important;
-        --accent-soft: #F0DACB !important;  --accent-glow: transparent !important;
-        --accent-glow2: transparent !important;
-        --shadow-xs: none !important; --shadow-sm: none !important; --shadow-md: none !important; --shadow-lg: none !important;
+        --text-bright: #000000 !important;  --text-disabled: #6E6E6E !important;
+        --accent: #8A3300 !important;  --accent-fill: #8A3300 !important;
+        --accent-fill-hover: #8A3300 !important;  --accent-fill-active: #8A3300 !important;
+        --accent-fg: #FFFFFF !important;  --accent-text: #FFFFFF !important;  --accent-dim: #6B2700 !important;
+        --accent-soft: #FFFFFF !important;  --accent-line: #B8B8B8 !important;  --focus: #8A3300 !important;
+        /* Tiers, states and statuses are not written by the themes page, but
+           the dark face sets them light: on paper they take the ink values. */
+        --tier-leak: #A30018 !important;        --tier-leak-soft: #FFFFFF !important;
+        --tier-pivot: #5B2A99 !important;       --tier-pivot-soft: #FFFFFF !important;
+        --tier-context: #004E8C !important;     --tier-context-soft: #FFFFFF !important;
+        --tier-background: #4A4A4A !important;  --tier-background-soft: #FFFFFF !important;
+        --state-present: #005C2D !important;    --state-present-soft: #FFFFFF !important;
+        --state-absent: #4A4A4A !important;     --state-removed: #000000 !important;
+        --green: #005C2D !important;  --ok: #005C2D !important;  --ok-soft: #FFFFFF !important;
+        --warn: #6B4900 !important;   --warn-soft: #FFFFFF !important;
+        --danger: #A30018 !important; --danger-soft: #FFFFFF !important;
+        --info: #004E8C !important;   --info-soft: #FFFFFF !important;
+        --shadow-pop: none !important; --shadow-modal: none !important;
       }
       @page { margin: 14mm; }
       body { background: #fff; }
