@@ -3,7 +3,7 @@
 **English** · [Français](README.fr.md)
 
 Reconstruct what a domain published, and then deleted, from the pages the
-Wayback Machine kept. 55 categories of findings, each dated with the month it
+Wayback Machine kept. 70 categories of findings, each dated with the month it
 first appeared and the month it was last seen.
 
 **No API key. No traffic to the target.** Every byte comes from archive.org.
@@ -165,21 +165,27 @@ has the rest.
 
 ## What it extracts
 
-55 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
+70 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
 
 | | |
 |---|---|
-| **Identity** (7) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` |
-| **Infrastructure** (8) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` |
+| **Identity** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
+| **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
 | **Leaks** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
-| **Stack and SaaS** (10) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` |
-| **Tracking** (4) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` |
+| **Stack and SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
+| **Tracking** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
 | **Org signals** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Channels and shares** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Content** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
 The exact list is `ALL_CATEGORIES` in
-[`backend/services/extractor/finalize.py`](backend/services/extractor/finalize.py).
+[`backend/services/extractor/finalize.py`](backend/services/extractor/finalize.py),
+declared in the category registry
+([`backend/services/extractor/registry.py`](backend/services/extractor/registry.py)).
+`usernames`, `messaging_handles` and `bank_details` collect personal data:
+they stay empty unless the instance sets `PERSONAL_DATA_CATEGORIES=1`. The
+password of a login written in a URL is masked in every category.
 
 Findings are ranked into four tiers: **LEAK** for exposure the owner did not
 mean to publish, **PIVOT** for a lead worth chasing, **CONTEXT** for
@@ -205,7 +211,7 @@ read without it. A value that was simply not seen again carries no such claim.
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     55 category modules, regex plus selectolax DOM parsing
+4. extractor/     70 category modules, regex plus selectolax DOM parsing
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. No JavaScript framework and no build
@@ -256,6 +262,7 @@ Everything lives in `.env`. The ones worth knowing:
 | `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser. It used to default to `http://localhost:5173,http://localhost:3000` |
 | `COMMONCRAWL_ENABLED` | false | Offer Common Crawl as a second archive (see above). Its own settings start with `CC_` |
 | `DATABASE_URL` | unset | SQLite path. Unset, it lands at `waytrace.db` in the repository root |
+| `PERSONAL_DATA_CATEGORIES` | `0` | `1` runs the categories that collect personal data (`usernames`, `messaging_handles`, `bank_details`). Off, a scan leaves them empty |
 
 Full list in [`.env.example`](.env.example), one line per setting.
 

@@ -26,6 +26,7 @@ from selectolax.parser import HTMLParser
 
 from . import guards, prefilter
 from .helpers import (
+    first_group,
     canonicalize_phone_key,
     bucket_key,
     is_email_excluded,
@@ -1087,7 +1088,8 @@ def _is_placeholder_id(tid: str) -> bool:
 def _cat_analytics_trackers(ctx: ExtractionContext) -> None:
     for tracker_type, pattern in TRACKER_PATTERNS.items():
         for match in pattern.finditer(ctx.raw_text):
-            tid = match.group(1) if match.lastindex else match.group()
+            # A pattern with several forms puts the id in the group of its form.
+            tid = first_group(match)
             if _is_placeholder_id(tid):
                 continue
             key = f"{tracker_type}:{tid}"
@@ -1430,14 +1432,54 @@ def _pem_private_keys(text: str):
         yield label, hashlib.sha256(compact.encode("ascii")).hexdigest()[:16], encrypted
 
 
+# The kind of a PEM private key, from its BEGIN line.
+_PEM_KINDS = {"RSA PRIVATE KEY": "rsa", "EC PRIVATE KEY": "ec", "DSA PRIVATE KEY": "dsa",
+              "OPENSSH PRIVATE KEY": "openssh", "PRIVATE KEY": "pkcs8", "ENCRYPTED PRIVATE KEY": "pkcs8_encrypted"}
+# The account a Google service-account key file names, next to its key: it
+# ties the key to a project (audit 05, CAT-01).
+_SERVICE_ACCOUNT_RE = re.compile(
+    r"[\"']client_email[\"']\s{0,3}:\s{0,3}[\"']([a-z0-9][a-z0-9\-]{2,40}@[a-z0-9\-]{4,40}\.iam\.gserviceaccount\.com)[\"']")
+_SERVICE_ACCOUNT_WINDOW = 4000
+# A PuTTY key file: its algorithm, then "Private-Lines: N" and N lines of
+# base64. The private part is fingerprinted, never kept.
+_PUTTY_RE = re.compile(r"PuTTY-User-Key-File-[23]:\s{1,3}((?:ssh|ecdsa)-[a-z0-9\-]{3,40})")
+_PUTTY_PRIVATE_RE = re.compile(r"Private-Lines:\s{0,3}(\d{1,3})")
+_PUTTY_MAX_DISTANCE = 8000
+
+
+def _putty_private_keys(text: str):
+    """``(algorithm, fingerprint)`` of each PuTTY private key file in *text*."""
+    for m in _PUTTY_RE.finditer(text):
+        lines = _PUTTY_PRIVATE_RE.search(text, m.end(), m.end() + _PUTTY_MAX_DISTANCE)
+        if lines is None:
+            continue
+        body = _PEM_TAG_RE.sub("\n", _PEM_ESCAPED_NEWLINE_RE.sub("\n", text[lines.end():lines.end() + 6000]))
+        wanted = int(lines.group(1))
+        rows = [row.strip() for row in body.splitlines() if row.strip()][:wanted]
+        compact = "".join(rows)
+        if (len(rows) < wanted or len(compact) < 40 or len(set(compact)) < 16
+                or not _PEM_BASE64_RE.fullmatch(compact)):
+            continue
+        yield m.group(1), hashlib.sha256(compact.encode("ascii")).hexdigest()[:16]
+
+
 def _cat_api_keys(ctx: ExtractionContext) -> None:
-    for label, fingerprint, encrypted in _pem_private_keys(ctx.raw_text):
+    text = ctx.raw_text
+    for label, fingerprint, encrypted in _pem_private_keys(text):
         value = f"{label} (sha256:{fingerprint})"
-        update_entity(
-            ctx.accum["api_keys"], value, ctx.month,
-            {"type": "PEM_Private_Key", "value": value, "tier": "secret",
-             "fingerprint": fingerprint, "encrypted": encrypted},
-        )
+        info = {"type": "PEM_Private_Key", "value": value, "tier": "secret",
+                "fingerprint": fingerprint, "encrypted": encrypted, "kind": _PEM_KINDS.get(label, "pkcs8")}
+        at = text.find(f"-----BEGIN {label}-----")
+        account = _SERVICE_ACCOUNT_RE.search(
+            text, max(0, at - _SERVICE_ACCOUNT_WINDOW), at + _SERVICE_ACCOUNT_WINDOW) if at != -1 else None
+        if account:
+            info["service_account"] = account.group(1)
+        update_entity(ctx.accum["api_keys"], value, ctx.month, info)
+    for algorithm, fingerprint in _putty_private_keys(text):
+        value = f"PuTTY {algorithm} private key (sha256:{fingerprint})"
+        update_entity(ctx.accum["api_keys"], value, ctx.month,
+                      {"type": "PuTTY_Private_Key", "value": value, "tier": "secret",
+                       "fingerprint": fingerprint, "kind": "putty"})
     for key_type, pattern in API_KEY_PATTERNS.items():
         context_re = _API_KEY_CONTEXT_REQUIRED.get(key_type)
         for match in pattern.finditer(ctx.raw_text):

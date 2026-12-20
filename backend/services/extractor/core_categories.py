@@ -171,8 +171,8 @@ CORE: tuple[CategorySpec, ...] = (
         name="analytics_trackers", level="PIVOT", group="analytics",
         label={"en": "Analytics & trackers", "fr": "Analytics & traqueurs"},
         description={
-            "en": "Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...). The same ID across sites means the same operator.",
-            "fr": "ID analytics, pub et mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...). Un même ID sur plusieurs sites = même opérateur.",
+            "en": "Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). The same ID across sites means the same operator.",
+            "fr": "ID analytics, pub et mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) et pixels publicitaires (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). Un même ID sur plusieurs sites = même opérateur.",
         },
         fields=(("type", ""), ("id", KEY)),
         value=lambda item: item.get("id") or item.get("value"),

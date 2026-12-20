@@ -116,5 +116,5 @@ def test_a_report_s_highlights_carry_a_known_key_and_its_params():
 
 def test_the_keys_are_documented():
     doc = (Path(__file__).resolve().parents[2] / "docs" / "SCHEMA.md").read_text(encoding="utf-8")
-    documented = set(re.findall(r"^\| `([a-z_.]+)` \| [A-Z]+ \|", doc, re.MULTILINE))
+    documented = set(re.findall(r"^\| `([a-z0-9_.]+)` \| [A-Z]+ \|", doc, re.MULTILINE))
     assert documented == set(ALL_KEYS)

@@ -27,7 +27,7 @@ from services.extractor import core_categories, registry  # noqa: E402
 from services.extractor.extract import CATEGORY_EXTRACTORS, _RUN_ORDER  # noqa: E402
 from services.extractor.finalize import ALL_CATEGORIES  # noqa: E402
 from services.extractor.item_values import item_value  # noqa: E402
-from services.extractor.registry import KEY, LEGACY, LEVELS, REGISTRY, Rule  # noqa: E402
+from services.extractor.registry import KEY, LEVELS, REGISTRY, Rule  # noqa: E402
 
 SPECS = list(REGISTRY.values())
 NEW = [s for s in SPECS if not s.legacy_rules]
@@ -107,12 +107,16 @@ def test_a_new_category_has_its_tests(spec):
     assert (_TESTS / f"test_{spec.name}_extract.py").exists()
 
 
-@pytest.mark.parametrize("spec", [s for s in SPECS if s.triggers], ids=[s.name for s in SPECS if s.triggers])
-def test_the_triggers_let_the_contract_page_through(spec):
+def test_the_triggers_let_the_contract_page_through():
+    """A category with triggers skips a page that holds none of them: its
+    own contract page must hold one. (No category declares triggers yet:
+    their patterns are gated one by one by the pre-filter.)"""
     from tests.test_category_contract import CONTRACT
-    page = CONTRACT[spec.name][0]
-    html = (page[0] if isinstance(page, tuple) else page).lower()
-    assert any(t in html for t in spec.triggers), spec.triggers
+    for spec in SPECS:
+        if spec.triggers:
+            page = CONTRACT[spec.name][0]
+            html = (page[0] if isinstance(page, tuple) else page).lower()
+            assert any(t in html for t in spec.triggers), (spec.name, spec.triggers)
 
 
 # ---------------------------------------------------------------------------

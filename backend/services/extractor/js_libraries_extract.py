@@ -43,7 +43,7 @@ _FILENAME_RE = re.compile(
     re.IGNORECASE)
 _QUERY_RE = re.compile(
     r"/(jquery(?:-migrate)?|bootstrap|angular|vue|react|lodash|moment|modernizr|swfobject|underscore|backbone)"
-    r"(?:\.min|\.slim|\.bundle){0,3}\.js\?(?:[^&#]{0,100}&(?:amp;|#038;)?){0,10}v(?:er(?:sion)?)?=(\d{1,3}\.\d{1,4}(?:\.\d{1,4}){0,2})\b",
+    r"(?:\.min|\.slim|\.bundle){0,3}\.js\?(?:[^&#;]{0,100}&(?:amp;|#038;)?){0,10}v(?:er(?:sion)?)?=(\d{1,3}\.\d{1,4}(?:\.\d{1,4}){0,2})\b",
     re.IGNORECASE)
 _BANNERS = (
     (re.compile(r"/\*!?\s{0,3}jQuery (?:JavaScript Library )?v(\d{1,2}\.\d{1,3}(?:\.\d{1,3})?)"), "jquery"),

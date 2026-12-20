@@ -21,7 +21,7 @@ def _frontend_categories() -> set[str]:
     src = APP_JS.read_text(encoding="utf-8")
     start = src.index("const CAT_DESCRIPTIONS")
     end = src.index("\n};", start)
-    return set(re.findall(r"^  ([a-z_]+):", src[start:end], re.MULTILINE))
+    return set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[start:end], re.MULTILINE))
 
 
 def test_every_registered_extractor_is_a_declared_category():
@@ -66,7 +66,7 @@ def test_every_category_has_an_explicit_label():
 
     def keys_of(name: str) -> set[str]:
         start = src.index("const " + name)
-        return set(re.findall(r"^  ([a-z_]+):", src[start:src.index("\n};", start)], re.MULTILINE))
+        return set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[start:src.index("\n};", start)], re.MULTILINE))
 
     missing = keys_of("CAT_DESCRIPTIONS") - keys_of("CAT_LABELS")
     assert not missing, (
@@ -90,7 +90,7 @@ def test_report_reads_every_category_value_the_server_reads():
     start = src.index("function _v2ItemValue")
     report = set(re.findall(r"case '([a-z_]+)'", src[start:src.index("\n}\n", start)]))
     terms_start = src.index("const CAT_VALUE_TERMS")
-    terms = set(re.findall(r"^  ([a-z_]+):", src[terms_start:src.index("\n};", terms_start)], re.MULTILINE))
+    terms = set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[terms_start:src.index("\n};", terms_start)], re.MULTILINE))
     plain_value = {"addresses", "api_keys", "connection_strings", "emails", "subdomains", "cloud_buckets",
                    "french_business_ids"}
     older = {n for n, s in REGISTRY.items() if callable(s.value)}

@@ -42,6 +42,14 @@ from services.extractor import patterns  # noqa: E402
 from services.extractor import payment_processors_extract as payment  # noqa: E402
 from services.extractor import support_chat_extract as support_chat  # noqa: E402
 from services.extractor import verification_extract as verification  # noqa: E402
+from services.extractor import affiliate_ids_extract as affiliate  # noqa: E402
+from services.extractor import baas_configs_extract as baas  # noqa: E402
+from services.extractor import cloud_resource_ids_extract as cloud_ids  # noqa: E402
+from services.extractor import invite_links_extract as invites  # noqa: E402
+from services.extractor import messaging_handles_extract as messaging  # noqa: E402
+from services.extractor import microsoft365_tenants_extract as m365  # noqa: E402
+from services.extractor import paste_and_file_hosting_extract as pastes  # noqa: E402
+from services.extractor import shared_documents_extract as shared  # noqa: E402
 from tests.extractor_patterns import unwrap  # noqa: E402
 from tests.fake_secrets import BASE62, BASE64URL, HEX, UPPER_ALNUM, token  # noqa: E402
 
@@ -87,6 +95,15 @@ TABLES = {
     "payment": _dict_of_lists(payment._VENDOR_PATTERNS),
     "cdn_accounts": _dict_of_one(cdn._ACCOUNT_PATTERNS),
     "captcha": _grouped(captcha._PROVIDER_SCRIPT_PATTERNS, lambda r: r[1], lambda r: r[0]),
+    # The vendor tables of the categories added with the registry.
+    "m365": _dict_of_lists(m365.TABLE),
+    "baas": _dict_of_lists(baas.TABLE),
+    "cloud": _dict_of_lists(cloud_ids.TABLE),
+    "affiliate": _dict_of_lists(affiliate.TABLE),
+    "invite": _dict_of_lists(invites.TABLE),
+    "messaging": _dict_of_lists(messaging.TABLE),
+    "shared": _dict_of_lists(shared.TABLE),
+    "paste": _dict_of_lists(pastes.TABLE),
 }
 
 
@@ -123,6 +140,14 @@ HOW = {
     "payment": ("payment_processors", "processor", lambda t: t),
     "cdn_accounts": ("cdn_accounts", "vendor", _pre),
     "captcha": ("captcha_providers", "provider", _script),
+    "m365": ("microsoft365_tenants", "kind", _pre),
+    "baas": ("baas_configs", "service", lambda t: f"<script>{t}</script>"),
+    "cloud": ("cloud_resource_ids", "service", _pre),
+    "affiliate": ("affiliate_ids", "network", _pre),
+    "invite": ("invite_links", "platform", _pre),
+    "messaging": ("messaging_handles", "platform", _link),
+    "shared": ("shared_documents", "service", _pre),
+    "paste": ("paste_and_file_hosting", "service", _pre),
 }
 
 
@@ -178,6 +203,105 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Doppler"): ["dp.pt." + token(43, BASE62, "doppler")],
     ("api_keys", "NewRelic"): ["NRAK-" + token(27, UPPER_ALNUM, "newrelic")],
     ("api_keys", "Airtable"): ["pat" + token(14, BASE62, "air") + "." + token(64, HEX, "air")],
+    # --- the categories added with the registry ----------------------------
+    ("m365", "onmicrosoft"): ["admin@acme.onmicrosoft.com"],
+    ("m365", "sharepoint"): ["https://acmecorp.sharepoint.com/sites/hr"],
+    ("m365", "tenant_id"): ["https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/oauth2/authorize",
+                            "tenantId: '72f988bf-86f1-41af-91ab-2d7cd011db47'",
+                            "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%22Tid%22%3a%2272f988bf-86f1-41af-91ab-2d7cd011db47%22%7d"],
+    ("m365", "tenant_domain"): ["https://login.microsoftonline.com/acme.fr/saml2"],
+    ("m365", "b2c"): ["https://acme.b2clogin.com/x"],
+    ("m365", "bookings"): ["https://outlook.office365.com/owa/calendar/RDV@acme.fr/bookings/"],
+    ("baas", "firebase_project"): ['authDomain: "acme-prod-1a2b3.firebaseapp.com"', '"https://acme-prod-1a2b3.firebaseio.com"',
+                                   "https://firebasestorage.googleapis.com/v0/b/acme-prod.appspot.com/o/x.png"],
+    ("baas", "firebase_app_id"): ['appId: "1:123456789012:web:abcdef1234567890abcdef"'],
+    ("baas", "firebase_sender"): ['messagingSenderId: "123456789012"', '"gcm_sender_id": "123456789012"'],
+    ("baas", "supabase"): ["https://abcdefghijklmnopqrst.supabase.co"],
+    ("baas", "parse"): ["Parse.initialize('aBcDeFgHiJkLmNoPqRsT1234')"],
+    ("baas", "cognito_identity_pool"): ['"eu-west-1:12345678-aaaa-bbbb-cccc-1234567890ab"'],
+    ("baas", "cognito_user_pool"): ['"eu-west-1_AbCdEfGhI"'],
+    ("baas", "algolia"): ["algoliasearch('ABCD123456', '0123456789abcdef0123456789abcdef')"],
+    ("baas", "pusher"): ["new Pusher('0123456789abcdef0123', {})"],
+    ("baas", "pubnub"): ["pub-c-12345678-aaaa-bbbb-cccc-1234567890ab"],
+    ("baas", "onesignal"): ["OneSignal.init({appId: '12345678-aaaa-bbbb-cccc-1234567890ab'})"],
+    ("cloud", "aws_account"): ["arn:aws:sns:eu-west-1:123456789012:alerts", "123456789012.dkr.ecr.eu-west-1.amazonaws.com/app",
+                               "https://sqs.eu-west-1.amazonaws.com/123456789012/queue"],
+    ("cloud", "aws_apigateway"): ["https://a1b2c3d4e5.execute-api.eu-west-3.amazonaws.com/prod"],
+    ("cloud", "aws_appsync"): ["https://abcdefghijklmnopqrstuvwxyz.appsync-api.eu-west-1.amazonaws.com/graphql"],
+    ("cloud", "aws_lambda_url"): ["https://abcdefghijklmnopqrstuvwxyz012345.lambda-url.eu-west-1.on.aws/"],
+    ("cloud", "aws_cloudfront"): ["https://d1a2b3c4d5e6f7.cloudfront.net/x.png"],
+    ("cloud", "aws_elb"): ["acme-web-1234567890.eu-west-1.elb.amazonaws.com"],
+    ("cloud", "azure_app"): ["https://acme-api-prod.azurewebsites.net/v1"],
+    ("cloud", "azure_service"): ["acme-db.database.windows.net"],
+    ("cloud", "gcp_function"): ["https://europe-west1-acme-prod-123.cloudfunctions.net/sendMail"],
+    ("cloud", "gcp_run"): ["https://acme-api-abcdefghij-ew.a.run.app"],
+    ("cloud", "gcp_appspot"): ["https://acme-prod.appspot.com/"],
+    ("cloud", "heroku_app"): ["https://acme-staging.herokuapp.com/"],
+    ("cloud", "cloudflare_worker"): ["https://edge-proxy.acme.workers.dev/"],
+    ("cloud", "dev_tunnel"): ["https://f3a9-81-2-3-4.ngrok.io/hook"],
+    ("affiliate", "amazon"): ["https://www.amazon.fr/dp/B08N5WRWNW?tag=monblog0c-21",
+                              "https://ws-eu.amazon-adsystem.com/widgets/q?tracking_id=monblog0c-21",
+                              "amazon_ad_tag = 'monblog0c-21'"],
+    ("affiliate", "awin"): ["https://www.awin1.com/cread.php?awinmid=1234&awinaffid=567890"],
+    ("affiliate", "cj"): ["http://www.anrdoezrs.net/click-7654321-10987654"],
+    ("affiliate", "rakuten"): ["https://click.linksynergy.com/deeplink?id=AbCdEfGh1*2&mid=1"],
+    ("affiliate", "shareasale"): ["https://www.shareasale.com/r.cfm?b=1&u=123456&m=2"],
+    ("affiliate", "impact"): ["https://acme.pxf.io/c/123456/654321/7890"],
+    ("affiliate", "clickbank"): ["https://affil1.vendor1.hop.clickbank.net"],
+    ("affiliate", "tradedoubler"): ["https://clk.tradedoubler.com/click?p=1&a=1234567&g=2"],
+    ("affiliate", "booking"): ["https://www.booking.com/hotel/fr/x.html?aid=1234567"],
+    ("affiliate", "ebay"): ["https://www.ebay.fr/itm/1?campid=5337123456"],
+    ("affiliate", "skimlinks"): ["https://s.skimresources.com/js/12345X1234567.skimlinks.js"],
+    ("affiliate", "effiliation"): ["https://track.effiliation.com/servlet/effi.redir?id_compteur=12345678"],
+    ("affiliate", "envato"): ["https://themeforest.net/item/x/123?ref=acmedesign"],
+    ("invite", "slack"): ["https://join.slack.com/t/acme-community/shared_invite/zt-1abcde-XyZ123abcDEF456ghiJKL"],
+    ("invite", "telegram_private"): ["https://t.me/joinchat/AAAAAEabcdefGHIJKLmnop"],
+    ("invite", "whatsapp_group"): ["https://chat.whatsapp.com/Abc123Def456Ghi789Jkl0"],
+    ("invite", "teams"): ["https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%22Tid%22%3a%2272f988bf-86f1-41af-91ab-2d7cd011db47%22%7d"],
+    ("invite", "zoom"): ["https://acme.zoom.us/j/91234567890?pwd=QWxhZGRpbjpPcGVuU2VzYW1l"],
+    ("invite", "google_meet"): ["https://meet.google.com/abc-defg-hij"],
+    ("invite", "webex"): ["https://acme.webex.com/meet/jdupont"],
+    ("invite", "signal_group"): ["https://signal.group/#" + token(44, BASE64URL, "signal")],
+    ("invite", "matrix"): ["https://matrix.to/#/#acme:matrix.org"],
+    ("invite", "facebook_group"): ["https://www.facebook.com/groups/acmeusers"],
+    ("invite", "discord_server"): ["https://discord.com/widget?id=123456789012345678"],
+    ("messaging", "whatsapp"): ["https://wa.me/33612345678"],
+    ("messaging", "skype"): ["skype:jean.dupont75?call"],
+    ("messaging", "viber"): ["viber://chat?number=%2B33612345678"],
+    ("messaging", "line"): ["https://line.me/ti/p/@acmeshop"],
+    ("messaging", "qq"): ["http://wpa.qq.com/msgrd?v=3&uin=123456789", "tencent://message/?uin=123456789"],
+    ("messaging", "threema"): ["https://threema.id/ABCD1234"],
+    ("messaging", "xmpp"): ["xmpp:admin@jabber.acme.fr"],
+    ("messaging", "icq"): ["http://www.icq.com/people/123456789", "http://wwp.icq.com/scripts/online.dll?icq=123456789"],
+    ("messaging", "aim"): ["aim:goim?screenname=acmesupport"],
+    ("messaging", "yahoo_im"): ["ymsgr:sendim?acme_sales", "http://opi.yahoo.com/online?u=acme_sales"],
+    ("messaging", "msn"): ["msnim:chat?contact=sales@acme.fr"],
+    ("messaging", "sip"): ["sip:accueil@voip.acme.fr"],
+    ("messaging", "messenger"): ["https://m.me/acmeshop"],
+    ("shared", "google_docs"): ["https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"],
+    ("shared", "google_drive"): ["https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345"],
+    ("shared", "google_sheets_legacy"): ["https://spreadsheets.google.com/ccc?key=0AbCdEfGhIjKlMnOpQrStUvWx"],
+    ("shared", "sharepoint"): ["https://acme.sharepoint.com/sites/hr"],
+    ("shared", "onedrive"): ["https://1drv.ms/x/s!AbCdEfGhIjKlMn", "https://onedrive.live.com/redir?resid=ABCDEF1234567890!123"],
+    ("shared", "dropbox"): ["https://www.dropbox.com/s/abcdefghijklmno/plan.pdf", "http://dl.dropbox.com/u/1234567/file.pdf"],
+    ("shared", "box"): ["https://app.box.com/s/abcdefghijklmnopqrst"],
+    ("shared", "notion"): ["https://www.notion.so/acme/Roadmap-0123456789abcdef0123456789abcdef"],
+    ("shared", "trello"): ["https://trello.com/b/AbCd1234/roadmap"],
+    ("shared", "airtable"): ["https://airtable.com/shrAbCdEfGhIjKlMn"],
+    ("shared", "miro"): ["https://miro.com/app/board/o9J_kAbCdEf=/"],
+    ("shared", "figma"): ["https://www.figma.com/file/AbCdEfGhIjKlMnOpQrStUv/Design"],
+    ("shared", "loom"): ["https://www.loom.com/share/0123456789abcdef0123456789abcdef"],
+    ("shared", "powerbi"): ["https://app.powerbi.com/view?r=eyJrIjoiYWJjZGVmIiwidCI6IjEyMzQ1Njc4In0%3D"],
+    ("paste", "pastebin"): ["https://pastebin.com/Ab12Cd34"],
+    ("paste", "gist"): ["https://gist.github.com/jdoe/0123456789abcdef0123456789abcdef"],
+    ("paste", "jsfiddle"): ["https://jsfiddle.net/jdoe/abc123de/"],
+    ("paste", "codepen"): ["https://codepen.io/jdoe/pen/AbCdEf"],
+    ("paste", "mega"): ["https://mega.nz/#!AbCdEfGh!ijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY"],
+    ("paste", "wetransfer"): ["https://we.tl/t-AbCdEf1234",
+                              "https://wetransfer.com/downloads/0123456789abcdef0123456789abcdef01234567/abc"],
+    ("paste", "mediafire"): ["https://www.mediafire.com/file/abcdefghijklm/doc.pdf"],
+    ("paste", "free_fr"): ["http://dl.free.fr/abcDEF1234"],
+    ("paste", "nextcloud"): ["https://cloud.acme.fr/s/AbCdEfGhIjKlMnO", "https://files.acme.fr/index.php/s/AbCdEfGhIjKlMnO"],
     # --- trackers ---------------------------------------------------------
     ("trackers", "GA_Universal"): ["ga('create','UA-7654321-2','auto');"],
     ("trackers", "GA4"): ["gtag('config','G-7KXQ2PLM3Z');"],
@@ -187,6 +311,21 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("trackers", "Hotjar"): ["window._hjSettings={hjid:3456781,hjsv:6};"],
     ("trackers", "Mixpanel"): ["mixpanel.init('" + token(32, HEX, "mixpanel") + "');"],
     ("trackers", "Yandex_Metrica"): ["ym(56123478, 'init', {});"],
+    ("trackers", "TikTok_Pixel"): ["ttq.load('C4ABCDEFGHIJKLMNOPQR');"],
+    ("trackers", "LinkedIn_Insight"): ['_linkedin_partner_id = "1234567";'],
+    ("trackers", "Twitter_Pixel"): ["twq('init','o1abc');"],
+    ("trackers", "Pinterest_Tag"): ["pintrk('load', '2612345678901');"],
+    ("trackers", "Bing_UET"): ['(function(w,d,t,r,u){var o={ti:"5123456"};})(window,document,"script","//bat.bing.com/bat.js","uetq");'],
+    ("trackers", "Criteo"): ["window.criteo_q.push({ event: 'setAccount', account: 54321 });"],
+    ("trackers", "Snap_Pixel"): ["snaptr('init', '12345678-aaaa-bbbb-cccc-1234567890ab', {});"],
+    ("trackers", "Reddit_Pixel"): ["rdt('init','t2_abcd1234');"],
+    ("trackers", "Quora_Pixel"): ["qp('init', '0123456789abcdef0123456789abcdef');"],
+    ("trackers", "Clarity"): ["var s = 'https://www.clarity.ms/tag/abcdefghij';"],
+    ("trackers", "Floodlight"): ["var u = 'https://ad.doubleclick.net/x;https://1234567.fls.doubleclick.net/activityi;src=1234567;type=x';"],
+    ("trackers", "Taboola_Pixel"): ["var u = '//cdn.taboola.com/libtrc/unip/1234567/tfa.js';"],
+    ("trackers", "AdRoll"): ['adroll_adv_id = "ABCDEFGHIJKLMNOPQRSTUV";'],
+    ("trackers", "TradeDesk"): ["var u = 'https://insight.adsrvr.org/track/pxl/?adv=abc1234&ct=0';"],
+    ("trackers", "VK_Pixel"): ["VK.Retargeting.Init('VK-RTRG-123456-AbCdE');"],
     # --- social -----------------------------------------------------------
     ("social", "twitter"): ["https://twitter.com/AcmeFR"],
     ("social", "x"): ["https://x.com/acmefr"],
@@ -402,6 +541,14 @@ IDS = [f"{t}:{n}:{i}" for t, n, i, _ in SIGNALS]
 
 def _example(table: str, name: str, i: int) -> str:
     return EXAMPLES[(table, name)][i]
+
+
+@pytest.fixture(autouse=True)
+def _personal_data_categories_on(monkeypatch):
+    """messaging_handles is a personal-data category: its table is tested
+    with it on."""
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", True)
 
 
 def _found(table: str, html: str) -> set[str]:

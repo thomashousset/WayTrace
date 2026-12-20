@@ -2,6 +2,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
@@ -139,3 +141,50 @@ def test_ignores_hex_string_without_mixpanel_context():
 def test_ignores_number_without_ym_context():
     html = "<p>The counter reads 12345678 today.</p>"
     assert not any(it["type"] == "Yandex_Metrica" for it in _run(html))
+
+
+# ---------------------------------------------------------------------------
+# Advertising pixels (audit 05, CAT-11: a family of this category)
+# ---------------------------------------------------------------------------
+
+def _tracker_ids(html: str) -> set[str]:
+    from services.extractor import extract_all
+    results = extract_all([{"url": "https://www.example.fr/", "timestamp": "20200101000000",
+                            "html": f"<html><body>{html}</body></html>"}], "example.fr")
+    return {f"{t['type']}:{t['id']}" for t in results["analytics_trackers"]}
+
+
+def test_four_pixels_in_one_script():
+    assert _tracker_ids("<script>ttq.load('C4ABCDEFGHIJKLMNOPQR');_linkedin_partner_id = \"1234567\";"
+                        "twq('init','o1abc');pintrk('load', '2612345678901');</script>") == {
+        "TikTok_Pixel:C4ABCDEFGHIJKLMNOPQR", "LinkedIn_Insight:1234567", "Twitter_Pixel:o1abc",
+        "Pinterest_Tag:2612345678901"}
+
+
+def test_bing_uet_in_its_official_snippet():
+    assert _tracker_ids('<script>(function(w,d,t,r,u){var f,n,i;w[u]=w[u]||[],f=function(){var o={ti:"5123456"};},'
+                        'n=d.createElement(t),n.src=r})(window,document,"script","//bat.bing.com/bat.js","uetq");'
+                        '</script>') == {"Bing_UET:5123456"}
+
+
+def test_the_meta_noscript_image_and_clarity_by_its_script_url():
+    assert _tracker_ids('<noscript><img src="https://www.facebook.com/tr?id=123456789012345&amp;ev=PageView&amp;noscript=1"/>'
+                        '</noscript><script src="https://www.clarity.ms/tag/abcdefghij"></script>') == {
+        "Meta_Pixel:123456789012345", "Clarity:abcdefghij"}
+
+
+def test_snap_and_criteo():
+    assert _tracker_ids("<script>snaptr('init', '12345678-aaaa-bbbb-cccc-1234567890ab', {});"
+                        "window.criteo_q.push({ event: 'setAccount', account: 54321 });</script>") == {
+        "Snap_Pixel:12345678-aaaa-bbbb-cccc-1234567890ab", "Criteo:54321"}
+
+
+@pytest.mark.parametrize("html", [
+    "<script>ttq.load(pixelId); twq('track','PageView'); var ti = 5;</script>",
+    "<p>facebook.com/tr is blocked; clarity.ms/tag/ is the path</p>",
+    "<script>pintrk('load', pinId);</script>",
+    "<p>We use LinkedIn Insight and the TikTok pixel.</p>",
+    "<script>var o = {ti: '5123456'};</script>",
+])
+def test_a_pixel_without_its_literal_id_is_nothing(html):
+    assert _tracker_ids(html) == set()
