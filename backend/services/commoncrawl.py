@@ -205,7 +205,8 @@ def select_crawls(crawls: list[dict], *, date_from: str | None = None,
     return chosen
 
 
-async def crawl_list(session, *, deadline: float, budget: polite.RequestBudget | None) -> list[dict]:
+async def crawl_list(session, *, deadline: float, budget: polite.RequestBudget | None,
+                     wait_if_paused: bool = False) -> list[dict]:
     """Common Crawl's crawls, from the cache when it is less than a day old.
     A stale copy stands in when the index cannot be asked; an empty or
     unreadable list is never kept."""
@@ -227,7 +228,8 @@ async def crawl_list(session, *, deadline: float, budget: polite.RequestBudget |
             raise polite.CcError(f"crawl list unreadable: {exc}", "cc_malformed") from exc
     try:
         crawls = await polite.request(session, polite.INDEX, f"{INDEX_ORIGIN}/collinfo.json",
-                                      read=_read, deadline=deadline, budget=budget)
+                                      read=_read, deadline=deadline, budget=budget,
+                                      wait_if_paused=wait_if_paused)
         if not crawls:
             raise polite.CcError("crawl list empty", "cc_malformed")
     except polite.CcError:
@@ -429,7 +431,7 @@ def session(**kwargs) -> aiohttp.ClientSession:
 async def read_index(
     domain: str, *, date_from: str | None = None, date_to: str | None = None,
     deadline_seconds: float | None = None, budget: polite.RequestBudget | None = None,
-    max_snapshots: int = _MAX_SNAPSHOTS, on_progress=None,
+    max_snapshots: int = _MAX_SNAPSHOTS, on_progress=None, wait_if_paused: bool = False,
 ) -> dict:
     """The captures Common Crawl holds for *domain* and its subdomains.
 
@@ -439,6 +441,10 @@ async def read_index(
     per crawl chosen, one ``{url, timestamp}`` per host and month seen in any
     row (for the subdomains), whether part of the plan was left unread, why
     the reading stopped early if it did, and the requests it sent.
+
+    `wait_if_paused` (a scan) waits out a pause of the index breaker, within
+    the deadline; without it (a preflight, which a browser is waiting on)
+    the reading stops at the pause with what the cache holds.
 
     Crawls are read in rounds, every crawl's page count and first page before
     any second page, and in an order spread over the years, so a deadline, a
@@ -458,7 +464,8 @@ async def read_index(
     query = f"*.{domain}"
     stopped: str | None = None
     async with session(headers=headers) as http:
-        crawls = await crawl_list(http, deadline=deadline, budget=budget)
+        crawls = await crawl_list(http, deadline=deadline, budget=budget,
+                                  wait_if_paused=wait_if_paused)
         chosen = select_crawls(crawls, date_from=date_from, date_to=date_to)
         newest = crawls[0]["id"] if crawls else None
         states: list[_Crawl] = []
@@ -481,7 +488,8 @@ async def read_index(
             try:
                 return await polite.request(http, polite.INDEX, index_url(st.crawl["id"]),
                                             read=_read, deadline=deadline, budget=budget,
-                                            params={"url": query, "output": "json", **params})
+                                            params={"url": query, "output": "json", **params},
+                                            wait_if_paused=wait_if_paused)
             except polite.CcHttpError as exc:
                 if exc.status == 404 and b"No Captures found" in exc.body:
                     raise _NoCaptures() from exc
