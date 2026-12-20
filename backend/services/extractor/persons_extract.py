@@ -11,7 +11,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import jsonld_text, update_entity
 
 
 _PERSON_EXCLUDE = {
@@ -159,7 +159,8 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
             isinstance(atype, list) and "Person" in atype
         )
         if is_person:
-            name = (data.get("name") or "").strip()
+            # "name" may be a list of spellings, a language-tagged value...
+            name = jsonld_text(data.get("name"))
             if name and _is_valid_person(name, domain):
                 update_entity(
                     accum["persons"], name.lower(), month,
@@ -224,6 +225,11 @@ def extract_persons(
     for node in tree.css('script[type="application/ld+json"]'):
         try:
             data = json.loads(node.text())
-            _walk_jsonld_authors(data, month, accum, domain=domain)
         except (json.JSONDecodeError, TypeError):
+            continue
+        # One block that cannot be read must not cost the blocks after it,
+        # nor the persons the rest of the page named.
+        try:
+            _walk_jsonld_authors(data, month, accum, domain=domain)
+        except Exception:  # noqa: BLE001 - a third party wrote the block
             continue
