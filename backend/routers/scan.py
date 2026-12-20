@@ -359,6 +359,17 @@ def _extract_deadline(start: float) -> float:
     return time.monotonic() + left
 
 
+def _index_retries(most: int) -> int:
+    """Retries of one index query: ARCHIVE_RETRY_COUNT, and never more than
+    `most`, which is what the query's deadline has room for.
+
+    The setting used to be read nowhere on this path: both queries below
+    carried their own number, so 0 still retried twice. It now lowers the
+    count (0 asks once and gives up) and cannot raise it: a higher value sends
+    exactly what the defaults send."""
+    return max(0, min(most, settings.archive_retry_count))
+
+
 async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
     """The capture index for a domain, as the preflight and the scan read it.
 
@@ -377,7 +388,7 @@ async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
         return await fetch_cdx_snapshots(
             domain, max_snapshots=15_000,
             server_limit=int(15_000 * CDX_DILUTION_FACTOR),
-            deadline_seconds=55, request_timeout=45, retries=2,
+            deadline_seconds=55, request_timeout=45, retries=_index_retries(2),
             collapse="timestamp:6", use_cache=True,
         )
     except CdxRefused:
@@ -386,7 +397,7 @@ async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
         return await fetch_cdx_snapshots(
             domain, max_snapshots=12_000,
             server_limit=int(12_000 * CDX_DILUTION_FACTOR),
-            deadline_seconds=35, request_timeout=30, retries=1,
+            deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
             collapse="urlkey", use_cache=cache_fallback,
         )
 
