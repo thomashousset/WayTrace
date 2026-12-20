@@ -59,10 +59,9 @@ needs_node = pytest.mark.skipif(not _node(), reason="no node binary (set WT_NODE
 
 def _page(body: str, **opts) -> dict:
     """Run `body` against app.js loaded on the fake page; it ends with
-    console.log(JSON.stringify(...)) of what the test reads."""
-    # The exit: a page left alone keeps polling, and Node would wait for it.
+    page.done((...)) of what the test reads."""
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, "
-              f"{json.dumps(opts)});\n" + body + "\nprocess.exit(0);")
+              f"{json.dumps(opts)});\n" + body)
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
@@ -97,7 +96,7 @@ out.first = said('res-meta').slice(1); out.scope = page.run('_r2ScopeCats().leng
 // Then a report without personal data, after one with.
 page.run('renderV2InLegacyView(__a)');
 out.after = said('res-meta').slice(1); out.scope2 = page.run('_r2ScopeCats().length');
-console.log(JSON.stringify(out));
+page.done((out));
 """ % (json.dumps(plain), json.dumps(personal))
     out = _page(body)
     assert out["first"] == ["3", str(out["scope"])]
@@ -116,7 +115,7 @@ for (const h of ['#/s/%E0%A4%A', '#/compare/%E0%A4%A/x', '#/scope/%ZZ']) {
   catch (e) { out[h] = String(e && e.message); }
 }
 page.run(`navigate('#/s/abc%20def')`); out.good = page.run('publicScanUrlId');
-console.log(JSON.stringify(out));
+page.done((out));
 """
     out = _page(body)
     assert out == {"#/s/%E0%A4%A": True, "#/compare/%E0%A4%A/x": True, "#/scope/%ZZ": True, "good": "abc def"}
@@ -133,7 +132,7 @@ const html = page.run(`_r2Cut(${JSON.stringify(v)}, 40)`);
 const title = /title="([^"]*)"/.exec(html)[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 page.run(`report2State.filter = ${JSON.stringify('$&x$$')}`);
 const tok = page.run(`report2RenderTokens(); document.getElementById('r2-tokens').innerHTML`);
-console.log(JSON.stringify({ title, tok }));
+page.done(({ title, tok }));
 """ % json.dumps(v)
     out = _page(body)
     assert out["title"] == "Full value: " + v
@@ -234,7 +233,7 @@ page.win.__other = %s;
 page.run('renderV2InLegacyView(__other); report2SetView("urls")');
 out.none = page.el('r2-main').innerHTML;
 out.fetched = page.fetched;
-console.log(JSON.stringify(out));
+page.done((out));
 """ % json.dumps(without)
     out = _page(body, preload=with_list)
     assert out["fetched"] == []           # nothing at all: the file's policy would refuse it anyway
