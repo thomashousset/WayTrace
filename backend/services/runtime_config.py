@@ -79,7 +79,7 @@ TUNABLES: dict[str, Tunable] = {
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_min": Tunable(
         "archive", "int", "Floor the adaptive rate never drops below.",
-        recommended=60, min=1, max=600, unit="req/min",
+        recommended=20, min=1, max=600, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_max": Tunable(
         "archive", "int", "Ceiling the adaptive rate may probe up to.",
