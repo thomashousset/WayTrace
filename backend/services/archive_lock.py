@@ -74,9 +74,11 @@ def _release_all() -> None:
         _handles.clear()
         return
     for handle in reversed(_handles):
+        if handle.writable():
+            with contextlib.suppress(OSError):
+                handle.seek(0)
+                handle.truncate()
         with contextlib.suppress(OSError):
-            handle.seek(0)
-            handle.truncate()
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         with contextlib.suppress(OSError):
             handle.close()
@@ -94,9 +96,17 @@ async def _acquire(wait_seconds: float | None, on_wait: Callable[[str | None, st
         for path in lock_paths():
             try:
                 handle = open(path, "a+")
+            except PermissionError:
+                # Another user's lock file (the host's user and the
+                # container's on a shared /data, two accounts on a server):
+                # it was skipped, and with it the only lock the two had in
+                # common, the other one being named after each user. A lock
+                # can be taken on a file open for reading.
+                try:
+                    handle = open(path, "r")
+                except OSError:
+                    continue
             except OSError:
-                # Not ours to open (another user's lock file): the other lock
-                # still makes this user's processes take turns.
                 continue
             told = False
             while True:
@@ -113,10 +123,11 @@ async def _acquire(wait_seconds: float | None, on_wait: Callable[[str | None, st
                         on_wait(holder, str(path))
                         told = True
                     await asyncio.sleep(1.0)
-            handle.seek(0)
-            handle.truncate()
-            handle.write(str(os.getpid()))
-            handle.flush()
+            if handle.writable():
+                handle.seek(0)
+                handle.truncate()
+                handle.write(str(os.getpid()))
+                handle.flush()
             _handles.append(handle)
     except BaseException:
         _release_all()
