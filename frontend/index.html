@@ -190,7 +190,9 @@
 <div id="view-home" class="view">
   <div class="home-hero">
     <div class="home-title-wrap">
-      <h1 class="home-title">Way<span>Trace</span></h1>
+      <!-- The promise in one sentence (UX audit 02, priority 9). The name is
+           in the bar above; the version stays one click from what is new. -->
+      <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
       <!-- The version, tilted like a title-screen splash. Hover or tap opens
            what is new in it; the changelog page holds the rest. -->
       <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
@@ -200,8 +202,7 @@
         <div class="home-ver-pop" id="home-ver-pop" role="region" aria-label="What's new" data-i18n-aria="ver.pop"></div>
       </div>
     </div>
-    <p class="home-tagline" data-i18n-html="home.tagline">The internet <span class="dotmark">never forgets.</span></p>
-    <p class="home-sub" data-i18n-html="home.sub">OSINT tool for researchers and professionals. Reveal what a domain has exposed over time (emails, subdomains, tech, leaks) from the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> archive.</p>
+    <p class="home-sub" data-i18n-html="home.sub2">Rebuilt from the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> has already archived.</p>
     <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
@@ -211,9 +212,35 @@
     <!-- Written by homeGuide when the input is not a website: an email address,
          a username, or a platform shared by millions. Stays empty otherwise. -->
     <p class="home-guide" id="home-guide" role="status" aria-live="polite" hidden></p>
-    <p class="home-hint" data-i18n-html="home.hint">
-      Press <kbd>Enter</kbd> to choose subdomains, dates and density before launching.
-    </p>
+    <!-- What WayTrace does and does not do, said once under the field. The old
+         hint announced a difference between Enter and the button that no
+         longer exists (UX-07). -->
+    <ul class="home-facts">
+      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="home.f.archive">Reads archive.org only</span></li>
+      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="home.f.target">No request reaches the domain itself</span></li>
+      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="home.f.scope">You choose what to read before anything starts</span></li>
+    </ul>
+
+    <!-- What a report looks like, with the report's own pieces, before anyone
+         runs anything (UX-08). The rows are an illustration; the link opens
+         the real sample report when the instance keeps one. -->
+    <section class="home-sec home-sample" aria-labelledby="home-sample-h">
+      <div class="home-sec-h">
+        <h2 class="ov" id="home-sample-h" data-i18n="home.sample.h">What a report looks like</h2>
+        <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+      </div>
+      <div class="card home-sample-rows" id="home-sample-rows"></div>
+    </section>
+
+    <!-- The scans of this instance, running ones included, to go back to one
+         (UX-72). Self-hosted only: the hosted build refuses the route. -->
+    <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
+      <div class="home-sec-h">
+        <h2 class="ov" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
+        <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+      </div>
+      <div class="card home-scan-list" id="home-scan-list"></div>
+    </section>
   </div>
 
 

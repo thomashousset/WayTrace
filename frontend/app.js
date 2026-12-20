@@ -1006,6 +1006,16 @@ const I18N_EN = {
   'run.arc.p': "The scan waits about {d}, then goes on by itself. Nothing read so far is lost.",
   'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
   'run.q.cancel': "Cancel this scan",
+  // Home: the promise, what it does, the preview, the scans.
+  'home.promise': "What a domain published, then removed.",
+  'home.sub2': "Rebuilt from the pages the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> has already archived.",
+  'home.f.archive': "Reads archive.org only",
+  'home.f.target': "No request reaches the domain itself",
+  'home.f.scope': "You choose what to read before anything starts",
+  'home.sample.h': "What a report looks like",
+  'home.sample.open': "Open the sample report",
+  'home.scans.h': "Your scans",
+  'home.ago': "{a} ago",
 };
 
 const I18N = {
@@ -1978,6 +1988,16 @@ const I18N = {
     'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.q.cancel': "Annuler ce scan",
+    // Home: the promise, what it does, the preview, the scans.
+    'home.promise': "Ce qu'un domaine a publié, puis retiré.",
+    'home.sub2': "Reconstitué à partir des pages que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a déjà archivées.",
+    'home.f.archive': "Ne lit qu'archive.org",
+    'home.f.target': "Aucune requête n'atteint le domaine lui-même",
+    'home.f.scope': "Vous choisissez quoi lire avant tout lancement",
+    'home.sample.h': "À quoi ressemble un rapport",
+    'home.sample.open': "Ouvrir le rapport d'exemple",
+    'home.scans.h': "Vos scans",
+    'home.ago': "il y a {a}",
   },
 };
 
@@ -2020,6 +2040,7 @@ function applyI18n() {
   // On a touch screen there is no Enter key to press.
   const _hh = document.querySelector('.home-hint');
   if (_hh && window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches) _hh.innerHTML = t('home.hint_touch');
+  if (document.getElementById('view-home')?.classList.contains('active')) { _homeExtrasAt = 0; renderHomeExtras(); }
   const _hv = document.getElementById('home-ver');
   if (_hv && !_hv.hidden) _renderVerPop((_hv.querySelector('.home-ver-n').textContent || '').replace(/^v/, ''));
 }
@@ -2720,6 +2741,7 @@ function navigate(hash) {
     // behind it.
     if (!document.querySelector('.auth-overlay:not([hidden]), [role="dialog"][aria-modal="true"]:not([hidden]) .auth-card')) focusDomainField();
     checkServiceStatus();   // refresh the status strip on every return home
+    renderHomeExtras();
   } else if (view === 'scan-public' && parts[1]) {
     const newUrlId = decodeURIComponent(parts[1]);
     publicScanUrlId = newUrlId;
@@ -3845,6 +3867,70 @@ function lastScanAge(iso) {
   if (diff < 3600) return t('{n} min ago').replace('{n}', Math.floor(diff / 60));
   if (diff < 86400) return t('{n}h ago').replace('{n}', Math.floor(diff / 3600));
   return t('{n}d ago').replace('{n}', Math.floor(diff / 86400));
+}
+
+/* ---- Home: a report preview and the scans to go back to ----
+   The preview is drawn with the report's own pieces (tier, value, trace,
+   state) from four illustrative rows, so it reads the same as what a scan
+   gives; the link beside it opens the instance's real sample report when
+   /api/example-scan names one. The scans come from /api/local-scans, which
+   the hosted build refuses: the block then stays hidden. */
+const HOME_SAMPLE = [
+  { tier: 'LEAK', v: '10.12.0.4', a: 70, b: 81, first: '2019-03', last: '2021-08', st: 'removed' },
+  { tier: 'PIVOT', v: 'shop.acme-industries.example', a: 24, b: 100, first: '2009-05', last: '2025-11', st: 'live' },
+  { tier: 'PIVOT', v: 'vpn.acme-industries.example', a: 33, b: 57, first: '2011-04', last: '2016-09', st: 'gone' },
+  { tier: 'CONTEXT', v: 'Cloudflare', a: 13, b: 70, first: '2006-11', last: '2019-03', st: 'removed' },
+];
+function _homeSampleHTML() {
+  const head = `<div class="home-srow home-shead" aria-hidden="true"><span>${esc(t('rp.tok.tier'))}</span><span>${esc(t('rp.col.value'))}</span>`
+    + `<span class="home-saxis"><i>2004</i><i>2015</i><i>2025</i></span><span>${esc(t('rp.col.first'))} → ${esc(t('rp.col.last'))}</span><span>${esc(t('rp.col.state'))}</span></div>`;
+  return head + HOME_SAMPLE.map(r => {
+    const s = R2_STATE[r.st];
+    return `<div class="home-srow">${_r2TierTag(r.tier)}<code class="home-sval">${esc(r.v)}</code>`
+      + `<span class="trace is-${s.cls}" style="--a:${r.a}%;--b:${r.b}%" aria-hidden="true"><span class="trace-in"><span class="trace-bar"></span><span class="trace-a"></span><span class="trace-b"></span><span class="trace-dot"></span></span></span>`
+      + `<span class="home-sdates mono">${r.first} → ${r.last}</span>`
+      + `<span class="tag tag-${s.cls}"><span class="glyph" aria-hidden="true"></span>${esc(t(s.label))}</span></div>`;
+  }).join('');
+}
+function _homeScanRow(s) {
+  const at = s.completed_at || s.created_at || '';
+  const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
+  const ago = (Date.now() - when.getTime()) / 1000;
+  const st = { running: ['st-running', 'Running'], queued: ['st-queued', 'In queue'], completed: ['st-completed', 'rp.complete'],
+    failed: ['st-failed', 'Failed'], cancelled: ['', 'Cancelled'] }[s.status] || ['', s.status || ''];
+  return `<a class="home-scan" href="#/s/${encodeURIComponent(s.url_id)}">`
+    + `<span class="home-scan-d mono">${esc(s.domain || '')}</span>`
+    + `<span class="home-scan-w">${isFinite(ago) && ago >= 0 ? esc(t('home.ago').replace('{a}', _r2Ago(ago))) : ''}</span>`
+    + `<span class="tag ${st[0]}">${st[0] ? '<span class="dot"></span>' : ''}${esc(t(st[1]))}</span>`
+    + icon('chevron-right', 'ic-sm home-scan-go') + `</a>`;
+}
+let _homeExtrasAt = 0;
+async function renderHomeExtras() {
+  const rows = $('home-sample-rows');
+  if (rows) rows.innerHTML = _homeSampleHTML();
+  // Once a minute at most: home is reached often, the answers change slowly.
+  if (Date.now() - _homeExtrasAt < 60000) return;
+  _homeExtrasAt = Date.now();
+  try {
+    const r = await fetch(API + '/api/example-scan');
+    const link = $('home-sample-link');
+    if (r.ok && link) {
+      const d = await r.json();
+      if (d && d.url_id) { link.href = '#/s/' + encodeURIComponent(d.url_id); link.hidden = false; }
+    }
+  } catch (_) {}
+  try {
+    const r = await fetch(API + '/api/local-scans?limit=5');
+    const box = $('home-scans'), list = $('home-scan-list');
+    if (!r.ok || !box || !list) return;
+    const d = await r.json();
+    const scans = d.scans || [];
+    // Running and queued first: those are the ones to go back to.
+    const live = (x) => (x.status === 'running' || x.status === 'queued') ? 0 : 1;
+    scans.sort((a, b) => live(a) - live(b));
+    list.innerHTML = scans.map(_homeScanRow).join('');
+    box.hidden = !scans.length;
+  } catch (_) {}
 }
 
 function renderHomeStatus(svc, arc) {
