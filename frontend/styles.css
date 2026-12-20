@@ -1141,17 +1141,35 @@
       gap: var(--sp-3); max-width: var(--w-form); padding: var(--sp-5);
     }
     .pub-state-card > * { grid-column: 1 / -1; }
-    .pub-run-live > .pub-phases { grid-row: 1; }
-    .pub-run-live > .pub-run-spinner { grid-column: 1; grid-row: 2; }
-    .pub-run-live > .pub-run-step { grid-column: 2; grid-row: 2; }
     .pub-state-label { font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
     .pub-state-num { font: var(--fw-semibold) var(--fs-2xl)/1 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
     .pub-state-num .total { font-weight: var(--fw-regular); color: var(--text-faint); }
     .pub-state-eta { font-size: var(--fs-base); color: var(--text-dim); }
     .pub-state-card > .btn { margin-top: var(--sp-2); }
-    .pub-run-step { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-    .pub-run-step:empty, .pub-run-pct:empty, .pub-run-eta:empty, .pub-live:empty { display: none; }
-    .pub-run-pct { font: var(--fw-semibold) var(--fs-xl)/1.1 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    /* A running scan: the steps and their one figure on the left, the findings
+       as they come on the right, grouped by tier like the rail of the report. */
+    .pub-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); }
+    .pub-run { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; max-width: 1200px; }
+    .pub-run-card { min-width: 0; padding: var(--sp-2) var(--sp-5) var(--sp-5); }
+    .pub-arc { margin-top: var(--sp-3); }
+    .steps { margin: 0; padding: 0; list-style: none; }
+    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+    .step-mark { display: grid; place-items: center; width: 24px; height: 20px; color: var(--text-faint); font: var(--fw-regular) var(--fs-xs)/1 var(--mono); }
+    .step-mark > .ic { display: none; }
+    .step.done .step-mark { color: var(--ok); }
+    .step.done .step-mark > .ic { display: block; }
+    .step.done .step-n, .step.now .step-n { display: none; }
+    .step-body { min-width: 0; }
+    .step-name { display: block; font-weight: var(--fw-medium); line-height: 20px; color: var(--text-faint); }
+    .step.done .step-name, .step.now .step-name { color: var(--text); }
+    .pub-run-card > .pub-run-spinner, .pub-run-card > .step-live { display: none; }
+    .step-mark .pub-run-spinner { width: 16px; height: 16px; }
+    .step-live { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+    .step-count { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .pub-run-step { font-size: var(--fs-sm); color: var(--text-dim); }
+    .pub-run-step b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.2; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .pub-run-step:empty, .pub-run-pct:empty, .pub-run-eta:empty { display: none; }
+    .pub-run-pct { font: var(--fw-regular) var(--fs-sm)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .pub-run-bar { position: relative; width: 100%; }
     .pub-run-bar-fill { transition: width .7s var(--ease-out); }
     /* Indeterminate (setup phase / queue): a slim segment sweeps across, so we
@@ -1164,28 +1182,25 @@
       0%   { transform: translateX(-115%); }
       100% { transform: translateX(315%); }
     }
-    .pub-run-eta { font-size: var(--fs-sm); color: var(--text-faint); font-variant-numeric: tabular-nums; }
-    /* Stop a running scan: one quiet button, then the question in its place. */
-    .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+    .pub-run-eta { font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+    /* Stop a running scan: one button, then the question in its place. */
+    .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-5); }
     .pub-stop-q { flex: 0 0 100%; font-size: var(--fs-sm); color: var(--text); }
-    /* The four steps of a scan: done, current (the one dot that moves), to come. */
-    .pub-phases { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-5); }
-    .pub-phase { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); transition: color var(--dur-2); }
-    .pub-phase .d { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--border-strong); transition: background-color var(--dur-2); }
-    .pub-phase.done { color: var(--text-dim); }
-    .pub-phase.done .d { background: var(--ok); }
-    .pub-phase.now { color: var(--text); }
-    .pub-phase.now .d { background: var(--accent); animation: wt-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
-    /* Findings extracted so far. */
-    .pub-live { width: 100%; margin-top: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--border-subtle); }
-    .pub-live-head { margin-bottom: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .pub-live-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
-    .pub-live-chip {
-      display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 22px; padding: 0 var(--sp-2);
-      border-radius: var(--radius-sm); background: var(--surface3); color: var(--text-dim); font-size: var(--fs-xs);
+    .pub-run-note { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
+    /* Findings so far. */
+    .pub-live-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); }
+    .pub-live-head b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .pub-live-head span { font-size: var(--fs-sm); color: var(--text-faint); }
+    .live-group { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); padding: var(--sp-1) 0; }
+    .live-group .ov { color: var(--text-dim); }
+    .live-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 28px; padding-left: 18px; font-size: var(--fs-sm); color: var(--text-dim); }
+    .live-row b { font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .live-row.is-new, .live-row.is-new b { color: var(--text); }
+    .pub-live-empty { padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
+    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
+    @media (max-width: 1023px) {
+      .pub-run { grid-template-columns: minmax(0, 1fr); }
     }
-    .pub-live-chip b { font: var(--fw-medium) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; }
-    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
     /* Wayback wordmark. The SVG ships in its own colours; on the dark face
        it is flattened to white, on light it keeps them. */
     .wb-logo { height: 20px; vertical-align: middle; filter: brightness(0) invert(.85); }
