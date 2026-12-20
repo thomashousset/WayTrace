@@ -313,7 +313,14 @@ def _prefix_cases() -> list[Case]:
             "connstring._mask_password",
             lambda t: password_old.sub(r"\1:****@", t), connstring._mask_password,
             # CONNSTRING_RE never lets more than 300 characters through.
-            ["://", "user", ":", "pw", "@", "/", "host", "a"],
+            # Built from whole, well-formed URLs only. The mask is no longer
+            # the old one on purpose: it ends the userinfo at the last "@" of
+            # the authority (a password may hold one) and masks credentials
+            # passed as parameters. Loose "@" and ":" tokens produced exactly
+            # the strings on which the two must differ; those are covered,
+            # with the expected result, by test_credentials_do_not_leak.
+            ["postgres://app:s3cr3tpw@db.internal:5432/prod", "redis://:onlypw@cache:6379", "mysql://u@h/db",
+             "amqp://svc:pw9@mq.internal/vhost", " ", "x", "/db2", "\n"],
             examples=["postgres://app:s3cr3tpw@db.internal:5432/prod", "redis://:onlypw@cache:6379", "mysql://u@h/db"],
             on_corpus=False,
         ),

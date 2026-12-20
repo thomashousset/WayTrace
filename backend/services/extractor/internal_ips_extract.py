@@ -147,6 +147,32 @@ def _in_svg_geometry(html: str, pos: int, end: int, spans) -> bool:
                 or _PATH_BEFORE.search(html, max(0, pos - 9), pos - 1))
 
 
+_RUN_BREAKS = " \t\r\n\"'<>`"
+
+
+def _mask_userinfo_before(before: str) -> str:
+    """The text that precedes an address, minus the password of the URL the
+    address is the host of.
+
+    ``mysql://root:secret@10.0.0.5/prod`` is shown masked by
+    connection_strings; the same characters sat in clear in the context kept
+    here. The context window may have cut the scheme off, so the whole
+    ``user:password`` run goes when no ``://`` is left to tell the user name
+    from the password.
+    """
+    if not before.endswith("@"):
+        return before
+    start = max(before.rfind(c) for c in _RUN_BREAKS) + 1
+    run = before[start:-1]
+    scheme = run.find("://")
+    if scheme == -1:
+        return before[:start] + "****@"
+    user, colon, _password = run[scheme + 3:].partition(":")
+    if not colon:
+        return before
+    return f"{before[:start]}{run[:scheme + 3]}{user}:****@"
+
+
 def extract_internal_ips(html: str) -> list[dict]:
     seen: set[str] = set()
     results: list[dict] = []
@@ -178,7 +204,7 @@ def extract_internal_ips(html: str) -> list[dict]:
 
         ctx_start = max(0, match.start() - _CONTEXT_RADIUS)
         ctx_end = min(len(html), match.end() + _CONTEXT_RADIUS)
-        context = html[ctx_start:ctx_end]
+        context = _mask_userinfo_before(html[ctx_start:match.start()]) + html[match.start():ctx_end]
 
         results.append({"ip": ip, "context": context})
 

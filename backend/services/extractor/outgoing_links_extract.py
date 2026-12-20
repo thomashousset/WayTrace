@@ -69,6 +69,9 @@ def _extract_hostname(url: str) -> str | None:
     try:
         after_scheme = url.split("://", 1)[1]
         host = after_scheme.split("/")[0].split("?")[0].split("#")[0].lower()
+        # Drop the user:password@ part first: the port split below read
+        # https://deploy:pw@staging.acme.fr/ as the host "deploy".
+        host = host.rpartition("@")[2]
         # Strip port if present
         host = host.split(":")[0]
         return host if host else None
