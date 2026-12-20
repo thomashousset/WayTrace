@@ -82,7 +82,8 @@ window.addEventListener('unhandledrejection', (e) => _reportClientError(e.reason
 // reason, at the moment the person acts, which is where that belongs.
 let _statusNetFailStreak = 0;
 let _lastSvc = null;          // last /api/service-status service object
-let _lastArc = null;          // and its archive object, to redraw the status line on a language switch
+let _lastArc = null;
+let _lastCc = null;           // Common Crawl's state, when the instance offers it          // and its archive object, to redraw the status line on a language switch
 let _setupRedirected = false; // one-shot guard for the first-run wizard gate
 async function checkServiceStatus() {
   const el = $('archive-banner');
@@ -110,6 +111,8 @@ async function checkServiceStatus() {
   const arc = (d && d.archive) || {};
   _lastSvc = svc;
   _lastArc = arc;
+  _lastCc = (d && d.commoncrawl) || null;
+  _ccSync();
   // First-run gate (self-host only): a fresh instance with the config panel on
   // and setup not yet completed lands the operator in the wizard once. The
   // guard makes this a one-shot so a later manual navigation never bounces.
@@ -1170,6 +1173,56 @@ const I18N_EN = {
   'cmp.err.expired': "One of the two scans has expired.",
   'cmp.err.error': "The comparison could not be read.",
   'cmp.back': "Back to the report",
+  // Common Crawl, a second archive.
+  'cc.intro': "WayTrace reads only what the archives already hold for this domain: the Wayback Machine's captures and Common Crawl's crawls.",
+  'cc.src.h': "Archive",
+  'cc.src.wayback': "Wayback Machine",
+  'cc.src.commoncrawl': "Common Crawl",
+  'cc.src.both': "Both",
+  'cc.srcs.h': "What each archive holds",
+  'cc.f.pages': "Pages",
+  'cc.f.paths': "Addresses",
+  'cc.f.hosts': "Hosts",
+  'cc.f.span': "Period",
+  'cc.crawls': "{n} crawls read",
+  'cc.crawl': "Crawl",
+  'cc.read': "Index pages read",
+  'cc.read_v': "{a} of {b}",
+  'cc.usable': "Usable captures",
+  'cc.partial': "Part of Common Crawl's index was left unread ({r}). The scan reads the rest.",
+  'cc.stopped.cc_deadline': "time allowed for the reading",
+  'cc.stopped.cc_budget': "request budget of the scan",
+  'cc.stopped.commoncrawl_paused': "Common Crawl asked for a pause",
+  'cc.stopped.blocked': "Common Crawl refused this server",
+  'cc.mode.h': "Common Crawl captures are chosen by the server",
+  'cc.mode.p': "With another archive than the Wayback Machine, no list of captures is sent: the scan picks those of each archive at the standard depth. Words left out and categories still apply.",
+  'cc.sum.p': "Up to {n} archived pages to choose from; the server picks them.",
+  'cc.by_archive': "Seen by each archive",
+  'cc.record': "Common Crawl record",
+  'cc.record.open': "Open the Common Crawl record (an index lookup: Common Crawl has no page replay)",
+  'cc.d.read': "Archives read",
+  'cc.d.pages': "Common Crawl pages read",
+  'cc.d.failed': "Common Crawl pages not read",
+  'cc.d.dups': "Common Crawl captures left out as already in the Wayback selection",
+  'cc.d.requests': "Requests to Common Crawl",
+  'cc.d.budget': "Request budget",
+  'cc.d.nobudget': "none",
+  'cc.d.spent': "reached",
+  'cc.d.partial': "Common Crawl's index read in part",
+  'cc.failed': "{a} could not be read ({why}); the report comes from the other archive.",
+  'cc.search': "The text search does not cover the Common Crawl pages of this scan.",
+  'cc.run.paused_h': "Common Crawl asked for a pause",
+  'cc.run.paused': "A scan reading it waits about {d}, then goes on by itself.",
+  'cc.run.paused0': "A scan reading it waits, then goes on by itself.",
+  'cc.run.slow_h': "Common Crawl answers slowly",
+  'cc.run.slow': "A scan reading it takes longer.",
+  'api.commoncrawl_disabled': "Common Crawl is switched off on this instance: a scan reads the Wayback Machine.",
+  'api.selection_unsupported': "A list of chosen captures only works with the Wayback Machine.",
+  'err.commoncrawl_paused': "Common Crawl asked this server to slow down and its requests were paused. Try again a little later.",
+  'err.commoncrawl_blocked': "Common Crawl refused this server's connections.",
+  'err.commoncrawl_unreachable': "Common Crawl's index answered with an error, or not in time.",
+  'err.commoncrawl_disabled': "This scan asked for Common Crawl, which was switched off on this instance before it ran.",
+  'legal.p7cc': "When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">Common Crawl's terms of use</a>.",
 };
 
 const I18N = {
@@ -2306,6 +2359,68 @@ const I18N = {
     'cmp.err.expired': "L'un des deux scans a expiré.",
     'cmp.err.error': "La comparaison n'a pas pu être lue.",
     'cmp.back': "Retour au rapport",
+    // Common Crawl, a second archive, and its settings.
+    'cc.intro': "WayTrace ne lit que ce que les archives conservent déjà pour ce domaine : les captures de la Wayback Machine et les collectes de Common Crawl.",
+    'cc.src.h': "Archive",
+    'cc.src.wayback': "Wayback Machine",
+    'cc.src.commoncrawl': "Common Crawl",
+    'cc.src.both': "Les deux",
+    'cc.srcs.h': "Ce que chaque archive contient",
+    'cc.f.pages': "Pages",
+    'cc.f.paths': "Adresses",
+    'cc.f.hosts': "Hôtes",
+    'cc.f.span': "Période",
+    'cc.crawls': "{n} collectes lues",
+    'cc.crawl': "Collecte",
+    'cc.read': "Pages d'index lues",
+    'cc.read_v': "{a} sur {b}",
+    'cc.usable': "Captures utilisables",
+    'cc.partial': "Une partie de l'index de Common Crawl n'a pas été lue ({r}). Le scan lit le reste.",
+    'cc.stopped.cc_deadline': "temps alloué à la lecture",
+    'cc.stopped.cc_budget': "budget de requêtes du scan",
+    'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
+    'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
+    'cc.mode.h': "Les captures Common Crawl sont choisies par le serveur",
+    'cc.mode.p': "Avec une autre archive que la Wayback Machine, aucune liste de captures n'est envoyée : le scan choisit celles de chaque archive à la profondeur standard. Les mots écartés et les catégories s'appliquent toujours.",
+    'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
+    'cc.by_archive': "Vu par chaque archive",
+    'cc.record': "enregistrement Common Crawl",
+    'cc.record.open': "Ouvrir l'enregistrement Common Crawl (une recherche dans l'index : Common Crawl ne rejoue pas les pages)",
+    'cc.d.read': "Archives lues",
+    'cc.d.pages': "Pages Common Crawl lues",
+    'cc.d.failed': "Pages Common Crawl non lues",
+    'cc.d.dups': "Captures Common Crawl écartées, déjà dans la sélection Wayback",
+    'cc.d.requests': "Requêtes à Common Crawl",
+    'cc.d.budget': "Budget de requêtes",
+    'cc.d.nobudget': "aucun",
+    'cc.d.spent': "atteint",
+    'cc.d.partial': "Index de Common Crawl lu en partie",
+    'cc.failed': "{a} n'a pas pu être lu ({why}) ; le rapport vient de l'autre archive.",
+    'cc.search': "La recherche plein texte ne couvre pas les pages Common Crawl de ce scan.",
+    'cc.run.paused_h': "Common Crawl a demandé une pause",
+    'cc.run.paused': "Un scan qui la lit attend environ {d}, puis reprend tout seul.",
+    'cc.run.paused0': "Un scan qui la lit attend, puis reprend tout seul.",
+    'cc.run.slow_h': "Common Crawl répond lentement",
+    'cc.run.slow': "Un scan qui la lit prend plus de temps.",
+    'api.commoncrawl_disabled': "Common Crawl est désactivé sur cette instance : un scan lit la Wayback Machine.",
+    'api.selection_unsupported': "Une liste de captures choisies ne fonctionne qu'avec la Wayback Machine.",
+    'err.commoncrawl_paused': "Common Crawl a demandé à ce serveur de ralentir et ses requêtes ont été suspendues. Réessayez un peu plus tard.",
+    'err.commoncrawl_blocked': "Common Crawl a refusé les connexions de ce serveur.",
+    'err.commoncrawl_unreachable': "L'index de Common Crawl a répondu par une erreur, ou trop tard.",
+    'err.commoncrawl_disabled': "Ce scan demandait Common Crawl, désactivé sur cette instance avant son lancement.",
+    'legal.p7cc': "Quand cette instance propose Common Crawl, un scan peut aussi lire les pages que ses collectes publiques ont conservées : WayTrace lit l'index de Common Crawl et les enregistrements conservés, et n'envoie toujours aucune requête au site analysé. Ces données relèvent des <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de Common Crawl</a>.",
+    "Common Crawl: starting request rate towards its index server.": "Common Crawl : débit de départ vers son serveur d'index.",
+    "Common Crawl: ceiling of the index request rate.": "Common Crawl : plafond du débit vers l'index.",
+    "Common Crawl: starting rate of record downloads.": "Common Crawl : débit de départ des téléchargements d'enregistrements.",
+    "Common Crawl: ceiling of the record download rate.": "Common Crawl : plafond du débit des téléchargements d'enregistrements.",
+    "Common Crawl: simultaneous record downloads, all scans combined.": "Common Crawl : téléchargements d'enregistrements simultanés, tous scans confondus.",
+    "Common Crawl: requests one scan may send, index and records. 0 removes the bound.": "Common Crawl : requêtes qu'un scan peut envoyer, index et enregistrements. 0 retire la limite.",
+    "Common Crawl: records downloaded per scan, chosen year by year.": "Common Crawl : enregistrements téléchargés par scan, choisis année par année.",
+    "Common Crawl: crawls read per scan, the newest of each year.": "Common Crawl : collectes lues par scan, la plus récente de chaque année.",
+    "Common Crawl: index pages read per crawl (about 3000 captures each).": "Common Crawl : pages d'index lues par collecte (environ 3000 captures chacune).",
+    "Common Crawl: longest index reading for the scope page; the scan reads the rest.": "Common Crawl : plus longue lecture de l'index pour la page de cadrage ; le scan lit le reste.",
+    "Common Crawl: longest index reading within a scan.": "Common Crawl : plus longue lecture de l'index pendant un scan.",
+    "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.": "Proposer Common Crawl comme seconde archive qu'un scan peut lire, seule ou avec la Wayback Machine. Désactivé, rien n'est jamais demandé à Common Crawl.",
   },
 };
 
@@ -3791,6 +3906,7 @@ function renderPublicScan(job) {
             <h2 class="sr-only" id="pub-run-h">${esc(t('run.progress'))}</h2>
             <p class="sr-only pub-run-sr" aria-live="polite"></p>
             <div class="callout callout-warn pub-arc" role="status" hidden></div>
+            <div class="callout callout-warn pub-cc" role="status" hidden></div>
             <ol class="steps pub-phases">${_phasesHTML()}</ol>
             <div class="pub-run-spinner" aria-hidden="true"></div>
             <div class="step-live">
@@ -3818,6 +3934,18 @@ function renderPublicScan(job) {
     const etaEl  = live.querySelector('.pub-run-eta');
     _updatePhases(live, phaseIdx, job.timings);
     if (stepHTML) stepEl.innerHTML = stepHTML; else stepEl.textContent = stepTxt;
+    // Common Crawl, when the instance offers it: its own state, apart from
+    // archive.org's. A scan that reads it waits a pause out.
+    const ccEl = live.querySelector('.pub-cc');
+    if (ccEl) {
+      const st = _ccOn() && _lastCc ? _lastCc.state : 'ok';
+      ccEl.hidden = !st || st === 'ok';
+      if (!ccEl.hidden) {
+        const left = Math.max(0, parseInt(_lastCc.cooldown_remaining, 10) || 0);
+        ccEl.innerHTML = icon('clock') + `<div class="callout-body"><span class="callout-title">${esc(t(st === 'paused' ? 'cc.run.paused_h' : 'cc.run.slow_h'))}</span>`
+          + esc(st === 'paused' && left ? t('cc.run.paused').replace('{d}', _r2Dur(left)) : t(st === 'paused' ? 'cc.run.paused0' : 'cc.run.slow')) + `</div>`;
+      }
+    }
     // archive.org asked every client to slow down: the scan waits, then goes
     // on by itself. Said by the scan itself (job.archive_pause), else by the
     // service status the page polls.
@@ -4597,10 +4725,111 @@ function _scopeSelectedCategories() {
   return unchanged ? null : sel;
 }
 
+/* ---- Common Crawl, a second archive, off unless the instance turns it on ----
+   Everything below stays out of sight while /api/service-status does not
+   list "commoncrawl" in service.sources. Common Crawl keeps crawls, not
+   replays: a scan reads its index and the stored records, and asks nothing
+   of the site itself. */
+function _ccOn() { return !!(_lastSvc && Array.isArray(_lastSvc.sources) && _lastSvc.sources.includes('commoncrawl')); }
+function _ccSync() {
+  const on = _ccOn();
+  const legal = document.getElementById('legal-cc');
+  if (legal) legal.hidden = !on;
+  const src = document.getElementById('scope-src');
+  if (src && !on) src.hidden = true;
+}
+const SCOPE_SOURCES = ['wayback', 'commoncrawl', 'both'];
+let scopeSource = 'wayback';
+let _scopeSrcDomain = null;
+let _scopeSources = null;
+function _renderScopeSource() {
+  const box = document.getElementById('scope-src');
+  if (!box) return;
+  if (!_ccOn() || scopeFallback) { box.hidden = true; return; }
+  box.innerHTML = `<span class="ov" id="scope-src-h">${esc(t('cc.src.h'))}</span>`
+    + `<div class="seg" role="radiogroup" aria-labelledby="scope-src-h">`
+    + SCOPE_SOURCES.map(s => `<button type="button" class="seg-opt${s === scopeSource ? ' active' : ''}" role="radio" aria-checked="${s === scopeSource}"`
+      + ` data-src="${s}" onclick="scopeSetSource(${jsArg(s)})">${esc(t('cc.src.' + s))}</button>`).join('')
+    + `</div>`;
+  box.hidden = false;
+}
+// Another archive asks the index again: the preflight answers for the source
+// chosen, and the page is drawn from that answer.
+function scopeSetSource(s) {
+  if (!SCOPE_SOURCES.includes(s) || s === scopeSource || !_ccOn()) return;
+  scopeSource = s;
+  loadScope(scopeDomain);
+}
+// What each archive holds, side by side, and how far Common Crawl's index
+// was read. A reading cut short is a note, never a failure.
+function _ccStoppedText(code) {
+  const v = t('cc.stopped.' + code);
+  return v === 'cc.stopped.' + code ? String(code || '') : v;
+}
+function _scopeSourcesHTML(src) {
+  if (!src) return '';
+  const wb = src.wayback || {}, cc = src.commoncrawl || {};
+  const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '';
+  const facts = (o) => `<dl class="r2-facts">`
+    + `<div><dt>${esc(t('cc.f.pages'))}</dt><dd>${nfmt(o.html_snapshots || 0)}</dd></div>`
+    + `<div><dt>${esc(t('cc.f.paths'))}</dt><dd>${nfmt(o.unique_paths || 0)}</dd></div>`
+    + `<div><dt>${esc(t('cc.f.hosts'))}</dt><dd>${nfmt(o.hosts || 0)}</dd></div>`
+    + (span(o.date_range) ? `<div><dt>${esc(t('cc.f.span'))}</dt><dd>${esc(span(o.date_range))}</dd></div>` : '')
+    + `</dl>`;
+  const crawls = Array.isArray(cc.crawls) ? cc.crawls : [];
+  const ccBody = cc.available === false
+    ? `<p class="u-note">${esc(_failureText(cc.error))}</p>`
+    : facts(cc)
+      + (crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
+        + `<table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
+        + `<th scope="col" class="t-num">${esc(t('cc.read'))}</th><th scope="col" class="t-num">${esc(t('cc.usable'))}</th><th scope="col"></th></tr></thead><tbody>`
+        + crawls.map(c => `<tr><td class="mono">${esc(c.id || '')}</td><td class="mono">${esc((c.from || '') + ' → ' + (c.to || ''))}</td>`
+          + `<td class="t-num">${esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0)))}</td>`
+          + `<td class="t-num">${nfmt(c.usable || 0)}</td><td>${c.error ? `<span class="tag tag-warn">${esc(_ccStoppedText(c.error))}</span>` : ''}</td></tr>`).join('')
+        + `</tbody></table></details>` : '')
+      + (cc.partial ? `<p class="u-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '');
+  return `<section class="src-cards" aria-labelledby="scope-srcs-h"><h2 class="ov" id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2>`
+    + `<div class="src-grid"><div class="card src-card"><b class="src-name">${esc(t('cc.src.wayback'))}</b>${facts(wb)}</div>`
+    + `<div class="card src-card"><b class="src-name">${esc(t('cc.src.commoncrawl'))}</b>${ccBody}</div></div></section>`;
+}
+// A source other than the Wayback Machine has no selection of captures here:
+// the server picks those of each archive. The settings that make one are
+// put away, and the summary says what will be read.
+function _scopeSourceMode() {
+  const other = scopeSource !== 'wayback';
+  ['scope-depth', 'scope-set-period', 'scope-card-subs', 'scope-card-paths'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e && other) e.style.display = 'none';
+  });
+  // The opening sentence names the archives this scan reads.
+  const intro = document.querySelector('.scope-intro'), introCc = document.getElementById('scope-intro-cc');
+  if (intro && introCc) { intro.hidden = other; introCc.hidden = !other; }
+  const note = document.getElementById('scope-src-note');
+  if (note) {
+    note.hidden = !other;
+    if (other) note.innerHTML = icon('info') + `<div class="callout-body"><span class="callout-title">${esc(t('cc.mode.h'))}</span>${esc(t('cc.mode.p'))}</div>`;
+  }
+  const panel = document.getElementById('scope-sources');
+  if (panel) { panel.innerHTML = _scopeSourcesHTML(_scopeSources); panel.hidden = !_scopeSources; }
+}
+function _scopeOtherSummary(what) {
+  const src = _scopeSources || {};
+  const n = scopeSource === 'commoncrawl' ? ((src.commoncrawl || {}).html_snapshots || 0)
+    : ((src.wayback || {}).html_snapshots || 0) + ((src.commoncrawl || {}).html_snapshots || 0);
+  const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '';
+  return `<p class="sum-big"><b class="scope-est-n">${esc(t('cc.src.' + scopeSource))}</b></p>`
+    + `<p class="sum-warn">${esc(t('cc.sum.p').replace('{n}', nfmt(n)))}</p>`
+    + `<dl class="sum-facts">${fact(t('scope.sum.depth'), t('scope.depth.standard'))}${fact(t('scope.set.left'), what.paths)}${fact(t('scope.cats.title'), what.cats)}</dl>`
+    + `<p class="sum-compact">${esc(t('cc.src.' + scopeSource))}</p>`;
+}
+
 async function loadScope(domain) {
   // A deep link or a stored domain can carry a name the server refuses.
   domain = _scanHost(domain);
   if (_domainProblem(domain) && _guideFromAnywhere(domain)) return;
+  if (_scopeSrcDomain !== domain || !_ccOn()) scopeSource = 'wayback';
+  _scopeSrcDomain = domain;
+  _scopeSources = null;
   scopeDomain = domain;
   scopeSubdomains = [];
   scopeCheckedSubs = new Set();
@@ -4617,7 +4846,8 @@ async function loadScope(domain) {
   $('scope-launch-btn').disabled = false;
   $('scope-launch-btn').classList.remove('is-blocked');
   $('scope-sub').textContent = '';
-  { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = ''; }
+  { const intro = document.querySelector('.scope-intro'); if (intro) { intro.style.display = ''; intro.hidden = false; } }
+  { const ic = $('scope-intro-cc'); if (ic) ic.hidden = true; }
   { const fb = $('scope-fallback-actions'); if (fb) { fb.hidden = true; fb.innerHTML = ''; } }
   // A fallback page hid what needs the index; a retry that reads it shows
   // those again.
@@ -4625,6 +4855,8 @@ async function loadScope(domain) {
   { const o = $('scope-output'); if (o) o.classList.remove('is-fallback'); }
   { const p = $('scope-prev'); if (p) { p.hidden = true; p.innerHTML = ''; } }
   { const c = $('scope-depth-cards'); if (c) c.innerHTML = ''; }
+  { const p = $('scope-sources'); if (p) { p.hidden = true; p.innerHTML = ''; } }
+  { const n = $('scope-src-note'); if (n) n.hidden = true; }
   _scopeHeadArgs = null;
   $('scope-loading').style.display = '';
   $('scope-loading').textContent = t('Querying archive.org for subdomains...');
@@ -4634,10 +4866,11 @@ async function loadScope(domain) {
   renderScopeChips();
 
   try {
+    const asked = scopeSource;
     const resp = await fetch(API + '/api/scan/preflight', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({domain})
+      body: JSON.stringify(asked !== 'wayback' ? {domain, config: {source: asked}} : {domain})
     });
     // The answer can take close to a minute. If the reader has opened another
     // domain meanwhile, this one must not be drawn under its name: the launch
@@ -4647,6 +4880,15 @@ async function loadScope(domain) {
       // The server refused the domain itself: archive.org was never asked,
       // so the archive fallback below would blame the wrong party.
       const d = await resp.json().catch(() => ({}));
+      // Or the other archive was switched off meanwhile: back to the Wayback
+      // Machine, with the reason.
+      const why = d.detail && d.detail.error;
+      if (why === 'commoncrawl_disabled' || why === 'selection_unsupported') {
+        scopeSource = 'wayback';
+        showError('error-scope', _apiErrorText(d.detail));
+        loadScope(domain);
+        return;
+      }
       const msg = _apiErrorText(d.detail);
       location.hash = '#/';
       setTimeout(() => {
@@ -4669,6 +4911,7 @@ async function loadScope(domain) {
       return;
     }
     const data = await resp.json();
+    _scopeSources = data.sources || null;
     const subs = data.subdomain_groups || [];
     scopeSubdomains = subs;
     _scopePathGroups = data.path_groups || [];
@@ -4700,6 +4943,8 @@ async function loadScope(domain) {
     _applyBestDensity();
     _initScopeCats();
     _scopePrevious(domain);
+    _renderScopeSource();
+    _scopeSourceMode();
   } catch (e) {
     if (scopeDomain === domain) showFallbackScopeUI(domain, e.message);
   }
@@ -5511,6 +5756,15 @@ function updateScopeEstimate() {
   const st = _scopeStats();
   const what = _scopeWhat(st);
   if (scopeFallback) return;
+  if (scopeSource !== 'wayback') {
+    const nothing = _scopeCatState && _scopeCatState.set.size === 0 ? t('scope.need_cat') : '';
+    el.style.display = '';
+    el.innerHTML = nothing ? `<p class="sum-warn lvl-capped"><strong>${esc(nothing)}</strong></p>` : _scopeOtherSummary(what);
+    const lb = $('scope-launch-btn');
+    if (lb) { lb.disabled = !!nothing; lb.classList.toggle('is-blocked', !!nothing); }
+    const cn = $('scope-cap-note'); if (cn) { cn.hidden = true; cn.innerHTML = ''; }
+    return;
+  }
   _renderScopeDepths(st);
   const n = _scopeAssembleSelected().length;
   const etaTxt = _scopeEta(n);
@@ -5615,7 +5869,7 @@ function updateScopeEstimate() {
 async function launchScopedScan() {
   // Belt and braces: the button is disabled while the selection overflows, but
   // a stale click or a keyboard activation must not slip a sampled scan through.
-  if (!scopeFallback && _scopeRawCount() > _scopeCap) {
+  if (!scopeFallback && scopeSource === 'wayback' && _scopeRawCount() > _scopeCap) {
     showToast(t('too many for one scan'));
     updateScopeEstimate();
     return;
@@ -5627,7 +5881,10 @@ async function launchScopedScan() {
   try {
     // Assemble the explicit snapshot list from the picker. In fallback mode
     // (no preflight data) it is empty and the backend crawls on its own.
-    const selected = scopeFallback ? [] : _scopeAssembleSelected();
+    // Another archive than the Wayback Machine: the server picks the
+    // captures of each one, and a list of them would be refused.
+    const other = scopeSource !== 'wayback' && _ccOn();
+    const selected = (scopeFallback || other) ? [] : _scopeAssembleSelected();
     const body = { domain: scopeDomain };
     // "Scan more" (or an explicit re-scan) bypasses the already-scanned guardrail.
     if (_forceRescan) { body.force = true; _forceRescan = false; }
@@ -5640,6 +5897,7 @@ async function launchScopedScan() {
       if (scopeExcludeKeywords.length) cfg.exclude_keywords = scopeExcludeKeywords;
       if (scopeMonthFrom) cfg.date_from = scopeMonthFrom;
       if (scopeMonthTo) cfg.date_to = scopeMonthTo;
+      if (other) cfg.source = scopeSource;
       if (Object.keys(cfg).length) body.config = cfg;
     }
 
@@ -5819,8 +6077,13 @@ function _r2ScanDetails(m, explain) {
   }
   if (m.scan_duration_seconds != null) rows.push([t('rp.d.total'), _r2Dur(m.scan_duration_seconds)]);
   if (m.pages_indexed != null) rows.push([t('rp.d.indexed'), nfmt(m.pages_indexed) + (m.search_partial ? ' ' + t('rp.d.indexed_partial') : '')]);
+  // Common Crawl, kept apart from the archive.org figures above.
+  rows.push(..._r2CcDetails(m));
+  const failed = _r2SourcesFailed(m);
   return `<details class="r2-scandetails"><summary>${esc(t('rp.details'))}</summary>`
     + `<div class="rm-explain">${explain}</div>`
+    + (failed ? `<p class="rm-explain">${esc(failed)}</p>` : '')
+    + (m.commoncrawl && m.commoncrawl.searchable === false ? `<p class="rm-explain">${esc(t('cc.search'))}</p>` : '')
     + (rows.length ? `<dl class="r2-facts">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '')
     + (total ? `<p class="meta">${esc(t('rp.d.note'))}</p>` : '')
     + `</details>`;
@@ -6362,6 +6625,7 @@ function renderReport2(info, findings, job) {
   const idx = new Map();
   findings.forEach((f, i) => idx.set(f, i));
   _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx, highlights, openIdx: null, multi: false };
+  _r2.cc = _r2CcScan(info && info.scanMeta);
   _r2Bounds();
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
@@ -6698,6 +6962,65 @@ function report2Sort(col) {
 }
 
 // The archive date of the capture a value was read on, "YYYY-MM-DD".
+/* ---- Common Crawl in a report ----
+   A scan that read Common Crawl says, value by value, which archive saw it
+   (finding.sources): a small W or CC beside the value, the detail by archive
+   in the panel. Its provenance link is then an index lookup, not a replay:
+   Common Crawl has no page to open, it answers with the record's place. */
+const CC_RECORD_RE = /^https:\/\/index\.commoncrawl\.org\//;
+function _r2IsCcRecord(u) { return CC_RECORD_RE.test(String(u || '')); }
+function _r2CcScan(m) {
+  m = m || (_r2.info && _r2.info.scanMeta) || {};
+  return (Array.isArray(m.sources) && m.sources.includes('commoncrawl')) || m.source === 'commoncrawl' || m.source === 'both';
+}
+const CC_ARCHIVES = [['wayback', 'W', 'cc.src.wayback'], ['commoncrawl', 'CC', 'cc.src.commoncrawl']];
+function _r2SrcBadges(f) {
+  if (!_r2.cc) return '';
+  const by = (f.metadata && f.metadata.sources) || {};
+  return CC_ARCHIVES.filter(([k]) => by[k]).map(([k, abbr, label]) => {
+    const s = by[k];
+    const said = `${t(label)}: ${s.first_seen || '…'} → ${s.last_seen || '…'}, ${nfmt(s.occurrences || 0)} ${t('occ.')}`;
+    return `<span class="src-b src-b-${k}" title="${escAttr(said)}" aria-label="${escAttr(said)}">${abbr}</span>`;
+  }).join('');
+}
+function _r2SrcDetail(f) {
+  if (!_r2.cc) return '';
+  const by = (f.metadata && f.metadata.sources) || {};
+  const rows = CC_ARCHIVES.filter(([k]) => by[k]).map(([k, abbr, label]) => {
+    const s = by[k];
+    return `<div><dt><span class="src-b src-b-${k}" aria-hidden="true">${abbr}</span> ${esc(t(label))}</dt>`
+      + `<dd>${esc((s.first_seen || '…') + ' → ' + (s.last_seen || '…'))} · ${nfmt(s.occurrences || 0)} ${esc(t('occ.'))}</dd></div>`;
+  }).join('');
+  return rows ? `<div class="fd-section-label fd-srcs">${esc(t('cc.by_archive'))}</div><dl class="r2-facts fd-facts">${rows}</dl>` : '';
+}
+// The scan details of a scan that read Common Crawl.
+function _r2CcDetails(m) {
+  const cc = (m && m.commoncrawl) || null;
+  if (!cc) return [];
+  const rows = [];
+  if (Array.isArray(m.sources)) rows.push([t('cc.d.read'), m.sources.map(s => t('cc.src.' + s)).join(', ')]);
+  if (cc.pages_scraped != null) rows.push([t('cc.d.pages'), nfmt(cc.pages_scraped) + (cc.selected != null ? ' / ' + nfmt(cc.selected) : '')]);
+  if (cc.pages_failed) {
+    const why = Object.entries(cc.failures || {}).map(([k, v]) => k + ' ' + nfmt(v)).join(', ');
+    rows.push([t('cc.d.failed'), nfmt(cc.pages_failed) + (why ? ' (' + why + ')' : '')]);
+  }
+  if (cc.dropped_as_duplicate) rows.push([t('cc.d.dups'), nfmt(cc.dropped_as_duplicate)]);
+  const req = cc.requests || {};
+  if (Object.keys(req).length) rows.push([t('cc.d.requests'), Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ')]);
+  if (cc.request_budget != null) rows.push([t('cc.d.budget'), (cc.request_budget ? nfmt(cc.request_budget) : t('cc.d.nobudget')) + (cc.budget_exhausted ? ' · ' + t('cc.d.spent') : '')]);
+  if (cc.partial) rows.push([t('cc.d.partial'), _ccStoppedText(cc.stopped)]);
+  return rows;
+}
+// An archive of a scan of both that could not be read, and what made the report.
+function _r2SourcesFailed(m) {
+  const f = (m && m.sources_failed) || {};
+  return Object.entries(f).map(([k, code]) => t('cc.failed').replace('{a}', t('cc.src.' + k)).replace('{why}', _failureText(code))).join(' ');
+}
+function _ccSearchNote() {
+  const m = (_r2.info && _r2.info.scanMeta) || {};
+  return m.commoncrawl && m.commoncrawl.searchable === false ? `<div class="ps-note">${esc(t('cc.search'))}</div>` : '';
+}
+
 function _r2SrcDate(f) {
   const u = f.metadata && f.metadata.source_url;
   const m = u && /\/web\/(\d{4})(\d{2})(\d{2})/.exec(u);
@@ -7595,14 +7918,14 @@ function _r2Rows(list) {
     const srcDate = _r2SrcDate(f);
     const row = `<tr class="r2-row${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}"${_fa != null && _fb != null ? ` data-first="${_fa}" data-last="${_fb}"` : ''}>`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.one'))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(f.value)}</span>${_r2Chip(f)}${chip}</div></td>`
+      + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(f.value)}</span>${_r2Chip(f)}${chip}${_r2SrcBadges(f)}</div></td>`
       + (multi ? `<td class="c-cat"><span class="lvl tier-${_r2Tier(f.category).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>` : '')
       + `<td class="c-state">${_r2StateTag(f)}</td>`
       + `<td class="c-trace">${_r2Trace(f)}</td>`
       + `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`
       + `<td class="c-last t-date">${live ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(f.last_seen)}</span>` : esc(f.last_seen || '·')}</td>`
       + `<td class="c-occ t-num">${nfmt(f.occurrences || 1)}</td>`
-      + `<td class="c-src">${src ? `<a class="src-link" href="${escAttr(src)}" target="_blank" rel="noopener" title="${escAttr(t('rp.src.open'))}">${esc(srcDate || t('rp.src.page'))}${icon('external', 'ic-sm')}</a>` : '<span class="dim">·</span>'}</td>`
+      + `<td class="c-src">${src ? `<a class="src-link" href="${escAttr(src)}" target="_blank" rel="noopener" title="${escAttr(t(_r2IsCcRecord(src) ? 'cc.record.open' : 'rp.src.open'))}">${esc(_r2IsCcRecord(src) ? t('cc.record') : (srcDate || t('rp.src.page')))}${icon('external', 'ic-sm')}</a>` : '<span class="dim">·</span>'}</td>`
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + f.value)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + `<button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}" title="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td>`
       + `</tr>`;
@@ -8648,6 +8971,7 @@ function renderFindingDrawer(finding) {
         ${fact(t('occ.'), nfmt(finding.occurrences || 1))}
         ${fact(t('rp.fd.capture'), srcDate ? esc(srcDate) : '')}
       </dl>
+      ${_r2SrcDetail(finding)}
     </div>
   `;
 
@@ -8660,7 +8984,7 @@ function renderFindingDrawer(finding) {
       <div class="fd-link-row">
         <a href="${escAttr(sourceUrl)}" target="_blank" rel="noopener">${esc(sourceUrl)}</a>
       </div>
-      <a class="btn btn-sm" href="${escAttr(sourceUrl)}" target="_blank" rel="noopener">${icon('external', 'ic-sm')} ${esc(t('rp.fd.open'))}</a>
+      <a class="btn btn-sm" href="${escAttr(sourceUrl)}" target="_blank" rel="noopener">${icon('external', 'ic-sm')} ${esc(t(_r2IsCcRecord(sourceUrl) ? 'cc.record.open' : 'rp.fd.open'))}</a>
     `;
   }
 
@@ -9075,7 +9399,7 @@ async function runPageSearch() {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId) + '/search?q=' + encodeURIComponent(q));
     if (!r.ok) { box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`; return; }
     const d = await r.json();
-    const cover = _pageSearchCoverage(d);
+    const cover = _pageSearchCoverage(d) + _ccSearchNote();
     if (!d.results || !d.results.length) {
       box.innerHTML = `<div class="ps-note">${esc(t('No pages matched.'))}</div>` + cover;
       return;
