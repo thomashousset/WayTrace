@@ -83,7 +83,9 @@ def test_compare_with_is_hidden_when_there_is_nothing_to_compare():
 def test_the_comparison_has_its_own_address():
     assert "'compare'" in APP[APP.index("const valid = new Set(["):APP.index("const valid = new Set([") + 300]
     assert 'id="view-compare"' in INDEX
-    assert "loadCompare(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]))" in APP
+    # Both ids decoded once, a broken escape making the address an unknown one.
+    assert "loadCompare(ids[1], ids[2])" in APP
+    assert "try { ids = parts.map(p => decodeURIComponent(p)); } catch (_) { view = 'notfound'; }" in APP
 
 
 def test_an_absence_is_written_in_words_never_as_a_deletion():
