@@ -42,6 +42,7 @@ from .patterns import (
     API_KEY_PATTERNS,
     CF_EMAIL_RE,
     CLOUD_BUCKET_PATTERNS,
+    EMAIL_ESCAPED_AT_RE,
     EMAIL_JS_CONCAT_RE,
     EMAIL_OBFUSCATED_AT_RE,
     EMAIL_OBFUSCATION_MARK_RE,
@@ -482,9 +483,18 @@ def _cat_emails(ctx: ExtractionContext) -> None:
             _emit(m.group())
     # 3: Cloudflare
     for m in CF_EMAIL_RE.finditer(ctx.raw_text):
-        decoded = _decode_cloudflare_email(m.group(1))
+        decoded = _decode_cloudflare_email(m.group(1) or m.group(2))
         if decoded:
             _emit(decoded)
+    # 3b: an "@" written as %40, \u0040 or \x40 (mailto links, JSON). The
+    # escapes are decoded on a copy and only the addresses that hold such an
+    # escape are taken from it.
+    if EMAIL_ESCAPED_AT_RE.search(ctx.raw_text):
+        decoded_text = EMAIL_ESCAPED_AT_RE.sub("@", ctx.raw_text)
+        decoded_text = re.sub(r"%2[eE]|\\u002[eE]|\\x2[eE]", ".", decoded_text)
+        for m in _whole_emails(decoded_text):
+            if m.group() not in ctx.raw_text and not _in_url_userinfo(decoded_text, m.start(), m.group()):
+                _emit(m.group())
     # 4: [at]/[dot] textual obfuscation. scan visible_text only to reduce
     # FPs on raw HTML attributes. Additionally require the reassembled
     # TLD to be in a short public-suffix list so English prose like

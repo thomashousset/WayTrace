@@ -17,7 +17,13 @@ EMAIL_RE = re.compile(
 
 # Cloudflare email protection: the email is XOR'd with the first byte of
 # the hex blob. Seen everywhere WP/Drupal + Cloudflare are combined.
-CF_EMAIL_RE = re.compile(r'data-cfemail\s*=\s*"([0-9a-fA-F]{8,})"')
+# Also with single quotes, and the link form Cloudflare writes into the href.
+CF_EMAIL_RE = re.compile(
+    r"""data-cfemail\s*=\s*["']([0-9a-fA-F]{8,})["']|/cdn-cgi/l/email-protection#([0-9a-fA-F]{8,})"""
+)
+# An "@" or a "." written as an escape: mailto:jean%40example.fr,
+# {"email": "jean\u0040example.fr"}, "jean\x40example.fr".
+EMAIL_ESCAPED_AT_RE = re.compile(r"%40|\\u0040|\\x40", re.IGNORECASE)
 
 # Textual obfuscation: foo [at] bar [dot] com, name(at)x(dot)y, etc.
 # Kept strict so prose like "click [at] the [dot] below" is only recognised
