@@ -118,11 +118,17 @@ class Settings(BaseSettings):
     expose_api_docs: bool = False
 
     # Only trust CF-Connecting-IP / X-Forwarded-For for the client IP when
-    # Cloudflare actually sits in front. Off by default: a reverse proxy that
-    # overwrites X-Real-IP with the real remote host already prevents a direct
-    # client from forging its IP to dodge the per-IP caps. Set
-    # TRUST_CLOUDFLARE=1 only if Cloudflare fronts the app.
+    # Cloudflare actually sits in front. Off by default: a direct client could
+    # otherwise forge its IP to dodge the per-IP caps. Set TRUST_CLOUDFLARE=1
+    # only if Cloudflare fronts the app (it implies TRUST_PROXY_HEADERS).
     trust_cloudflare: bool = False
+    # X-Real-IP / X-Forwarded-For are whatever the sender typed unless a reverse
+    # proxy you control overwrites them, and the per-IP scan cap counts against
+    # the address they carry. Off by default, so an instance reached directly
+    # only ever believes the TCP peer. Set TRUST_PROXY_HEADERS=1 when a reverse
+    # proxy (nginx, Caddy, Traefik) sits in front and sets one of them;
+    # otherwise every visitor shares the proxy's address and the cap with it.
+    trust_proxy_headers: bool = False
 
     # Reject request bodies larger than this (bytes) before reading them, so an
     # unauthenticated POST can't OOM the single worker. The largest legitimate
