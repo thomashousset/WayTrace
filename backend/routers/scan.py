@@ -335,6 +335,7 @@ async def run_scan(
     # _persist_and_finish re-insert the row delete_scan just hard-deleted).
     if job.get("status") == "cancelled":
         logger.info("Job {} was cancelled before start; skipping", job_ref(job_id))
+        await _drop_cancelled_row(job_id, job)
         await store.finish_job(job_id)
         return
     if config is None:
@@ -351,6 +352,7 @@ async def run_scan(
     # frees the slot must begin with no await in between.
     if not await store.mark_running(job_id, asyncio.current_task()):
         logger.info("Job {} was cancelled before start; skipping", job_ref(job_id))
+        await _drop_cancelled_row(job_id, job)
         await store.finish_job(job_id)
         return
     probe = _probes[job_id] = _ScanProbe()
@@ -409,6 +411,18 @@ async def run_scan(
         except Exception as exc:      # a summary must never cost the save below
             logger.debug("scan summary skipped: {}", exc)
         await _persist_and_finish(job_id, start)
+
+
+async def _drop_cancelled_row(job_id: str, job: dict) -> None:
+    """The queued row of a job cancelled before it started. Freeing its slot
+    alone left the row, and the next start of the server restored it and ran
+    the whole scan that had been cancelled (store.restore_pending_jobs).
+    delete_scan removes it itself; a command-line scan relies on this."""
+    try:
+        from db import delete_job as _delete_job
+        await _delete_job(job["url_id"])
+    except Exception:
+        logger.exception("Could not drop cancelled job row {}", job_ref(job_id))
 
 
 # Seconds waited before each try at saving a finished scan (the first is
