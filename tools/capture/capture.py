@@ -136,6 +136,8 @@ SCREENS = (
            expect="#r2-main .r2-catblock .r2-row", note="A category of more than 450 rows."),
     Screen("36-report-show-more", "/s/{report}?cat=assets", scroll=".r2-more@520", expect=".r2-more .r2-morebtn",
            note="End of the first 200 rows of that category: the show-more bar."),
+    Screen("73-report-outgoing-domains", "/s/{report}?cat=outgoing_links&out=domains", scroll="#r2-main@76",
+           expect="#r2-main .r2-domtable .r2-domrow", note="Outgoing links grouped by site, opened from its line of the rail."),
     Screen("37-report-filter", "/s/{report}?q=staging", scroll="#r2-summary@76", expect="#r2-main .r2-row",
            note="Text filter with matches."),
     Screen("38-report-filter-no-match", "/s/{report}?q=zzz-no-such-value", scroll="#r2-summary@76",

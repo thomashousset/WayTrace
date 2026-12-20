@@ -757,9 +757,8 @@ const I18N_EN = {
   'fd.title': 'Finding',
   'out.mode': 'Show outgoing links',
   'out.links': 'Links',
-  'out.links_col': 'links',
-  'out.domains': 'Domains',
-  'out.domain': 'domain',
+  'out.domains': 'Unique domains',
+  'out.domain_col': 'Domain',
   'out.n_link': '1 link',
   'out.n_links': '{n} links',
   'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Star it on GitHub</a>',
@@ -1275,9 +1274,8 @@ const I18N = {
     'fd.title': 'Résultat',
     'out.mode': 'Afficher les liens sortants',
     'out.links': 'Liens',
-    'out.links_col': 'liens',
-    'out.domains': 'Domaines',
-    'out.domain': 'domaine',
+    'out.domains': 'Domaines uniques',
+    'out.domain_col': 'Domaine',
     'out.n_link': '1 lien',
     'out.n_links': '{n} liens',
     'star.ask': 'Vous aimez WayTrace ? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Mettez une étoile sur GitHub</a>',
@@ -3740,6 +3738,7 @@ const CHANGELOG_NOTES = [
       "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
       "22 nouveaux types de résultats, 70 en tout : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
       "Inventaire daté de chaque adresse archivée, avec la preuve de ce qui a été supprimé, et comparaison de deux scans d'un même domaine.",
+      "Liens sortants : les domaines uniques ont leur ligne dans la liste des catégories, et « copier la colonne » copie les domaines.",
       "Les pages archivées sont lues en entier et dans leur encodage, et une pause demandée par archive.org arrête toutes les requêtes, même après un redémarrage.",
       "Moins de fausses fuites, et des fuites jusqu'ici invisibles : clés privées, identifiants de base de données, sauvegardes.",
       "Ligne de commande (python -m waytrace scan) et export JSON Lines.",
@@ -3750,6 +3749,7 @@ const CHANGELOG_NOTES = [
       "Choosing a scan: three depths in pages and minutes, Standard by default.",
       "22 new kinds of findings, 70 in all: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
       "A dated inventory of every archived address, with the proof of what was removed, and two scans of a domain compared.",
+      "Outgoing links: unique domains have their own line in the list of categories, and \u201ccopy column\u201d copies the domains.",
       "Archived pages are read in full and in their own encoding, and a pause asked by archive.org stops every request, even after a restart.",
       "Fewer false leaks, and leaks nothing used to catch: private keys, database credentials, backups.",
       "A command line (python -m waytrace scan) and a JSON Lines export.",
@@ -7053,26 +7053,52 @@ function _r2OutDomains(list) {
   for (const f of list) {
     const h = _r2OutHost(f);
     if (!h) continue;
-    const g = by.get(h) || { host: h, links: 0, occ: 0, first: null, last: null };
+    const g = by.get(h) || { host: h, links: 0, occ: 0, removed: 0, first: null, last: null };
     g.links += 1; g.occ += Number(f.occurrences) || 1;
+    if (_r2IsRemoved(f)) g.removed += 1;
     if (f.first_seen && (!g.first || f.first_seen < g.first)) g.first = f.first_seen;
     if (f.last_seen && (!g.last || f.last_seen > g.last)) g.last = f.last_seen;
     by.set(h, g);
   }
   return [...by.values()].sort((a, b) => b.links - a.links || b.occ - a.occ || a.host.localeCompare(b.host));
 }
+// One line per site, in the table of every other list: drawn with the old
+// grid of the 2.x report, the view lost its columns when the table changed.
+// A site is removed only when every link to it is; its span runs from its
+// first link to its last.
 function _r2DomainRows(list) {
   const groups = _r2OutDomains(list);
-  return `<div class="r2-colhead"><span>${t('out.domain')}</span><span class="r">${t('occ.')}</span><span>${t('seen')}</span><span class="r r2-srch">${t('out.links_col')}</span></div>`
-    + groups.map(g => `<div class="r2-row">
-        <span class="r2-val"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>
-          <span class="r2-val-text">${esc(g.host)}</span></span>
-        <span class="r2-occ"><b>${nfmt(g.occ)}</b></span>
-        <span class="r2-span">${esc(g.first || '?')} <span class="r2-arw">→</span> <span class="r2-end">${esc(g.last || '?')}</span></span>
-        <span class="r2-src"><button type="button" class="btn-link r2-outlinks" data-host="${escAttr(g.host)}" onclick="report2OutShow(this.dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></span>
-      </div>`).join('');
+  const head = `<thead><tr>`
+    + `<th scope="col" class="c-val">${esc(t('out.domain_col'))}</th>`
+    + `<th scope="col" class="c-state">${esc(t('rp.col.state'))}</th>`
+    + `<th scope="col" class="c-trace"><span class="th-lbl">${esc(t('rp.col.trace'))}</span>${_r2Axis()}</th>`
+    + `<th scope="col" class="c-first">${esc(t('rp.col.first'))}</th>`
+    + `<th scope="col" class="c-last">${esc(t('rp.col.last'))}</th>`
+    + `<th scope="col" class="c-occ t-right">${esc(t('rp.col.occ'))}</th>`
+    + `<th scope="col" class="c-links">${esc(t('out.links'))}</th>`
+    + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th>`
+    + `</tr></thead>`;
+  const rows = groups.map(g => {
+    const f = { first_seen: g.first, last_seen: g.last, metadata: { presence: g.removed === g.links ? 'removed' : null } };
+    const live = _r2IsLive(f);
+    return `<tr class="r2-row r2-domrow" data-host="${escAttr(g.host)}">`
+      + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(g.host)}</span></div></td>`
+      + `<td class="c-state">${_r2StateTag(f)}</td>`
+      + `<td class="c-trace">${_r2Trace(f)}</td>`
+      + `<td class="c-first t-date">${esc(g.first || '·')}</td>`
+      + `<td class="c-last t-date">${live ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(g.last)}</span>` : esc(g.last || '·')}</td>`
+      + `<td class="c-occ t-num">${nfmt(g.occ)}</td>`
+      + `<td class="c-links"><button type="button" class="btn-link r2-outlinks" onclick="report2OutShow(this.closest('tr').dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></td>`
+      + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button></td>`
+      + `</tr>`;
+  }).join('');
+  return `<div class="dt-wrap"><table class="dt findings is-onecat r2-domtable">${head}<tbody>${rows}</tbody></table></div>`;
 }
-function report2OutByDomain(on) { report2State.outByDomain = !!on; report2State.rows = {}; report2RenderMain(); }
+function report2OutByDomain(on) {
+  report2State.outByDomain = !!on; report2State.rows = {};
+  report2RenderMain(); report2RenderRail();
+  _r2SyncUrl(true);
+}
 // From a domain back to its links: the per-link view, filtered on that host.
 function report2OutShow(host) {
   report2State.outByDomain = false;
@@ -7239,12 +7265,16 @@ function report2SetView(v) {
 // A category that this scan can show: one with findings, one that was
 // searched and came back empty, or the flat list of everything.
 function _r2CatOk(c) { return !!c && (c === '__all__' || _r2.byCat.has(c) || REPORT2_SCOPE.includes(c)); }
-function report2OpenCat(c, fromRail) {
+function report2OpenCat(c, fromRail, outDomains) {
   // While the filter holds text, the rail counts the matches of each category,
   // which invites a click on one of them. That click used to empty the filter.
   // It now narrows the search to the category; a second click, or "All
   // findings", widens it again.
-  if (_r2Query()) report2State.filterCat = (c === '__all__' || report2State.filterCat === c) ? null : c;
+  // The domain view of outgoing links is a place of its own in the rail: a
+  // click on it narrows the search to the category, never widens it again.
+  const toDomains = !!outDomains && c === 'outgoing_links';
+  if (_r2Query()) report2State.filterCat = toDomains ? c : ((c === '__all__' || report2State.filterCat === c) ? null : c);
+  if (c === 'outgoing_links') report2State.outByDomain = toDomains;
   if (c !== '__all__' || !_r2Query()) report2State.openCat = c;
   if (c !== '__all__') report2State.tier = null;
   report2State.pick = null;
@@ -7293,6 +7323,7 @@ function _r2UrlQuery() {
   if (s.view === 'activity') p.set('view', 'activity');
   if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
+  if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
   if (s.tier && s.openCat === '__all__') p.set('tier', s.tier);
   if (_r2Query()) p.set('q', s.filter.trim());
   if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
@@ -7330,6 +7361,7 @@ function _r2ReadUrlState(query) {
   s.view = p.get('view') === 'urls' ? 'urls' : (p.get('view') === 'activity' ? 'activity' : 'cats');
   s.urls = _urlsReadParams(p);
   s.openCat = name(p.get('cat'));
+  s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
   s.tier = TIERS.includes(p.get('tier')) ? p.get('tier') : null;
   s.filter = (p.get('q') || '').slice(0, 200);
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
@@ -7960,12 +7992,22 @@ function report2RenderRail() {
     const k = atLevel(c);
     // While the filter holds text it searches every category, so a click
     // narrows it to one; the line of the category it is narrowed to is on.
-    const on = _r2Query() ? s.filterCat === c : s.openCat === c;
+    const here = _r2Query() ? s.filterCat === c : s.openCat === c;
+    const outSub = c === 'outgoing_links';
+    const on = here && !(outSub && s.outByDomain);
     const rm = removedIn(c);
     return `<div class="r2-rlink${on ? ' on' : ''}${filtering && !n ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">`
       + `<span class="r2-rname">${esc(catLabel(c))}</span>`
       + (rm ? `<span class="r2-rmn" title="${escAttr(t('rp.rail.removed').replace('{n}', rm))}"><i aria-hidden="true"></i>${rm}</span>` : '')
-      + `<span class="r2-c">${k < n ? `<b title="${escAttr(t('rp.rail.at').replace('{k}', nfmt(k)).replace('{n}', nfmt(n)).replace('{l}', _r2Tier(c)))}">${nfmt(k)}</b> / ` : ''}${nfmt(n)}</span></div>`;
+      + `<span class="r2-c">${k < n ? `<b title="${escAttr(t('rp.rail.at').replace('{k}', nfmt(k)).replace('{n}', nfmt(n)).replace('{l}', _r2Tier(c)))}">${nfmt(k)}</b> / ` : ''}${nfmt(n)}</span></div>`
+      + (outSub ? outDomainsLink(c, here && s.outByDomain) : '');
+  };
+  // Outgoing links grouped by site, named in the rail under its category: a
+  // toggle inside the category was not found by the people who asked for it.
+  const outDomainsLink = (c, on) => {
+    const d = _r2OutDomains(filtering ? _r2CatList(c) : (_r2.byCat.get(c) || [])).length;
+    return `<div class="r2-rlink r2-rsub${on ? ' on' : ''}${filtering && !d ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}:domains"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true, true)" onkeydown="report2KeyActivate(event)">`
+      + `<span class="r2-rname">${esc(t('out.domains'))}</span><span class="r2-c">${nfmt(d)}</span></div>`;
   };
   const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
@@ -9006,6 +9048,7 @@ document.addEventListener('click', (ev) => {
   if (!row || ev.target.closest('button, a, input, label')) return;
   const sel = window.getSelection && window.getSelection();
   if (sel && String(sel).length) return;
+  if (row.dataset.host) { report2OutShow(row.dataset.host); return; }
   report2OpenRow(row);
 });
 
@@ -9204,9 +9247,11 @@ function report2Copy(ev) {
 }
 function report2CopyCol(cat, ev) {
   // Copy exactly what's shown: honour the presence, period and text filters.
-  const list = cat === '__list__' ? _r2List().rows : _r2CatList(cat);
+  let values = (cat === '__list__' ? _r2List().rows : _r2CatList(cat)).map(f => f.value);
+  if (cat === 'outgoing_links' && report2State.outByDomain) values = _r2OutDomains(_r2CatList(cat)).map(g => g.host);
+  const list = values;
   const btn = ev && ev.currentTarget;
-  copyText(list.map(f => f.value).join('\n'), null)
+  copyText(values.join('\n'), null)
     .then((ok) => {
       if (!ok) { showToast(t('Copy failed')); return; }
       showToast(t('Copied') + ' ' + list.length + ' ' + t('values'));
@@ -9308,6 +9353,7 @@ function renderV2InLegacyView(job) {
   report2State.filter = '';
   report2State.filterCat = null;
   report2State.showEmpty = false;
+  report2State.outByDomain = false;
   report2State.presence = 'all';
   report2State.period = null;
   report2State.sort = { col: 'occ', dir: 'desc' };
