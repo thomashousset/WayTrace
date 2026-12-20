@@ -132,6 +132,7 @@ META_EXTRACTION = {
 
 META_TIMINGS = {
     "queued_seconds": F(NUM, required=False),
+    "turn_wait_seconds": F(NUM, required=False),
     "index_seconds": F(NUM, required=False),
     "download_seconds": F(NUM, required=False),
     "extraction_seconds": F(NUM, required=False),

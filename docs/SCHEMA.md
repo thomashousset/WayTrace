@@ -116,7 +116,7 @@ timings are measurements, not promises.
 | `index_stale` | boolean | True when that index was an earlier answer, past its six hours, used because archive.org did not answer. |
 | `date_first_seen` | string or null | Month of the earliest page selected, `YYYY-MM`. |
 | `date_last_seen` | string or null | Month of the latest page selected, `YYYY-MM`. |
-| `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. |
+| `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. A wait for another WayTrace process of this machine is not part of it (`timings.turn_wait_seconds`). |
 | `total_findings` | integer | Findings in `results`, highlights excluded. |
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
@@ -185,6 +185,7 @@ A value last seen on such a page is not proof that it was removed.
 | Field | Type | Meaning |
 |---|---|---|
 | `queued_seconds` | number | Waiting in the queue before the scan started. |
+| `turn_wait_seconds` | number | Only when the scan waited for another WayTrace process of this machine (a command-line scan) to finish with archive.org. Not counted in the scan's time limit nor in `scan_duration_seconds`. |
 | `index_seconds` | number | Reading the capture index. Absent with selected captures. |
 | `download_seconds` | number | The download, pauses included. |
 | `extraction_seconds` | number | Reading the pages. It overlaps the download: the two do not add up. |
