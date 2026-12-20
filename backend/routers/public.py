@@ -6,13 +6,15 @@ view a scan.
 """
 from __future__ import annotations
 
+import asyncio
 import csv
+import gzip
 import io
 import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from config import settings
 from db import (
@@ -20,7 +22,8 @@ from db import (
     delete_job,
     domain_has_jobs,
     find_public_demo_scan,
-    get_job_by_url_id,
+    get_job_head,
+    get_job_raw,
     search_scan_pages,
     list_recent_scans,
 )
@@ -125,15 +128,45 @@ async def get_scan_public(url_id: str, request: Request):
         payload["owned"] = live.get("user_id") is not None
         payload["can_publish"] = _owner_ok(live, user)
         return payload
-    persisted = await get_job_by_url_id(url_id)
+    persisted = await get_job_raw(url_id)
     if persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
-    payload = _public_view(persisted)
-    payload["owned"] = persisted.get("user_id") is not None
-    payload["can_publish"] = _owner_ok(persisted, user)
-    return payload
+    extra = {"owned": persisted.get("user_id") is not None,
+             "can_publish": _owner_ok(persisted, user)}
+    # The body is put together in a thread, around the results as they are
+    # stored. They used to be parsed out of the row, walked by the framework
+    # and serialised again on the event loop, 158 ms for a 6 MB report during
+    # which nothing else was answered, then compressed there too.
+    use_gzip = "gzip" in request.headers.get("accept-encoding", "").lower()
+    body, compressed = await asyncio.to_thread(_stored_scan_body, persisted, extra, use_gzip)
+    headers = {"Vary": "Accept-Encoding"}
+    if compressed:
+        headers["Content-Encoding"] = "gzip"
+    return Response(body, media_type="application/json", headers=headers)
+
+
+# Under this size a body is sent as it is, like the compression middleware does.
+_GZIP_MIN_BYTES = 1024
+
+
+def _stored_scan_body(job: dict, extra: dict, use_gzip: bool) -> tuple[bytes, bool]:
+    """The JSON answer for a stored scan, and whether it is gzip-compressed.
+
+    Same fields in the same order as _public_view followed by `extra`, with
+    `job["results"]` (the stored JSON text, see db.get_job_raw) placed in it
+    untouched. Runs in a thread."""
+    head = {k: job.get(k) for k in _PUBLIC_FIELDS if k != "results" and k in job}
+    head["meta"] = _public_meta(head.get("meta"))
+    opening = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    closing = json.dumps(extra, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    parts = [opening[:-1], b',"results":', job.get("results") or b"null"]
+    parts.append(b"," + closing[1:] if extra else b"}")
+    body = b"".join(parts)
+    if use_gzip and len(body) >= _GZIP_MIN_BYTES:
+        return gzip.compress(body, 6, mtime=0), True
+    return body, False
 
 
 def _owner_ok(job: dict | None, user: dict | None) -> bool:
@@ -151,7 +184,7 @@ async def delete_scan(url_id: str, request: Request):
     persisted row so it disappears from the scan history."""
     user = None
     live = await store.get_job_by_url_id(url_id)
-    persisted = await get_job_by_url_id(url_id)
+    persisted = await get_job_head(url_id)
     if live is None and persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if not _owner_ok(live or persisted, user):
@@ -188,7 +221,8 @@ async def search_scan(url_id: str, q: str = "", limit: int = 50):
     Returns matching snapshots (url + timestamp) with a highlighted excerpt,
     ranked by relevance. The url_id is the capability token, same as viewing.
     """
-    persisted = await get_job_by_url_id(url_id)
+    # Only the head of the scan: this runs on every keystroke.
+    persisted = await get_job_head(url_id)
     if persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
@@ -230,24 +264,40 @@ async def get_example_scan():
 
 
 @router.get("/local-scans")
-async def local_scans(limit: int = 50):
+async def local_scans(limit: int = 50, before: str | None = None, q: str | None = None):
     """SOLO / self-hosted 'My scans': every scan this instance has run.
     Disabled on the hosted build, which scopes scans per account, so it can
-    never expose other users' private scans."""
-    return {"scans": await list_recent_scans(limit=limit)}
+    never expose other users' private scans.
+
+    Newest first, `limit` at a time (100 at most). `next_before` is what to
+    pass as `before` for the following page, null on the last one. `q` keeps
+    the scans whose domain contains that text."""
+    limit = max(1, min(limit, 100))
+    cursor_at, _, cursor_id = (before or "").strip().partition(",")
+    scans = await list_recent_scans(
+        limit=limit, before=cursor_at or None, before_id=cursor_id or None,
+        domain=(q or "").strip().lower() or None)
+    more = len(scans) == limit
+    return {"scans": scans,
+            "next_before": f"{scans[-1]['created_at']},{scans[-1]['url_id']}" if more else None}
 
 
 @router.get("/s/{url_id}/export.html")
 async def export_scan_html(url_id: str):
     """Standalone HTML snapshot of a scan, downloadable for offline viewing."""
-    persisted = await get_job_by_url_id(url_id)
+    persisted = await get_job_raw(url_id)
     if persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
-    # The export is a file people hand over, so it gets the same view as the
-    # share link and not the whole row.
-    html = build_standalone_html(_public_view(persisted))
+
+    def _build() -> str:
+        # The export is a file people hand over, so it gets the same view as
+        # the share link and not the whole row.
+        return build_standalone_html(_public_view({**persisted, "results": _parsed(persisted)}))
+    # In a thread: reading the results and laying the page out took the event
+    # loop a few hundred milliseconds on a large report.
+    html = await asyncio.to_thread(_build)
     safe_domain = "".join(
         c if c.isalnum() or c in "-_." else "_"
         for c in (persisted.get("domain") or "scan")
@@ -277,6 +327,11 @@ def _csv_safe(value) -> str:
     return "'" + text if text[:1] in _FORMULA_LEAD else text
 
 
+def _parsed(raw_job: dict):
+    """The results of a scan read with db.get_job_raw, as Python objects."""
+    return json.loads(raw_job["results"]) if raw_job.get("results") else None
+
+
 def _export_name(persisted: dict, ext: str) -> str:
     safe = "".join(c if c.isalnum() or c in "-_." else "_"
                    for c in (persisted.get("domain") or "scan"))
@@ -287,25 +342,51 @@ def _export_name(persisted: dict, ext: str) -> str:
 @router.get("/s/{url_id}/export.json")
 async def export_scan_json(url_id: str):
     """Machine-readable export: the full findings tree as JSON."""
-    persisted = await get_job_by_url_id(url_id)
+    persisted = await get_job_raw(url_id)
     if persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
-    payload = {
+    head = {
         "tool": "WayTrace",
         "domain": persisted.get("domain"),
         "url_id": url_id,
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "completed_at": persisted.get("completed_at"),
         "meta": _public_meta(persisted.get("meta")),
-        "results": persisted.get("results") or {},
     }
-    body = json.dumps(payload, ensure_ascii=False, indent=2)
-    return Response(
-        content=body, media_type="application/json; charset=utf-8",
+    # Sent as it is produced, one category at a time, from a thread (a plain
+    # generator is iterated in the thread pool). The whole document used to be
+    # built in one piece on the event loop: 77 ms for a 6 MB report, 251 ms
+    # for 18 MB, and several copies of it in memory.
+    return StreamingResponse(
+        _json_export(head, persisted.get("results")),
+        media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "json")}"'},
     )
+
+
+def _json_export(head: dict, results_raw: bytes | None):
+    """The JSON export, piece by piece: exactly the text
+    json.dumps({**head, "results": results}, ensure_ascii=False, indent=2)
+    gives, without ever holding all of it."""
+    results = (json.loads(results_raw) if results_raw else None) or {}
+    opening = json.dumps(head, ensure_ascii=False, indent=2)
+    yield opening[:-2] + ',\n  "results": '
+    if not isinstance(results, dict) or not results:
+        yield json.dumps(results, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    else:
+        separator = "{"
+        for category, items in results.items():
+            block = json.dumps(items, ensure_ascii=False, indent=2).replace("\n", "\n    ")
+            yield f"{separator}\n    {json.dumps(category, ensure_ascii=False)}: {block}"
+            separator = ","
+        yield "\n  }"
+    yield "\n}"
+
+
+# Rows written between two pieces of the CSV export.
+_CSV_ROWS_PER_PIECE = 2000
 
 
 @router.get("/s/{url_id}/export.csv")
@@ -314,17 +395,26 @@ async def export_scan_csv(url_id: str):
 
     Provenance-first (matches the neutral report): each row carries the archived
     source page rather than a severity verdict."""
-    # Imported here to avoid a circular import at module load.
-    from services.extractor.item_values import item_value as _item_value
-    persisted = await get_job_by_url_id(url_id)
+    persisted = await get_job_raw(url_id)
     if persisted is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
-    results = persisted.get("results") or {}
+    # Streamed from a thread, like the JSON export.
+    return StreamingResponse(
+        _csv_export(persisted.get("results")), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "csv")}"'},
+    )
+
+
+def _csv_export(results_raw: bytes | None):
+    # Imported here to avoid a circular import at module load.
+    from services.extractor.item_values import item_value as _item_value
+    results = (json.loads(results_raw) if results_raw else None) or {}
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source"])
+    written = 0
     for cat in sorted(results):
         items = results[cat]
         if not isinstance(items, list):
@@ -341,7 +431,9 @@ async def export_scan_csv(url_id: str):
                 item.get("occurrences", 1),
                 item.get("source_url", ""),
             )])
-    return Response(
-        content=output.getvalue(), media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "csv")}"'},
-    )
+            written += 1
+            if written % _CSV_ROWS_PER_PIECE == 0:
+                yield output.getvalue()
+                output.seek(0)
+                output.truncate(0)
+    yield output.getvalue()
