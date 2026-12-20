@@ -7,7 +7,7 @@
   <meta name="description" content="OSINT recon tool. Reconstruct a domain's public history from what the Wayback Machine has already archived. Educational, professional, and defensive use only.">
   <!-- The default palette's ground. app.js keeps it in step with the
        mode and the themes page from there on. -->
-  <meta name="theme-color" content="#151311">
+  <meta name="theme-color" content="#0D0E11">
   <meta name="color-scheme" content="dark light">
 
   <!-- Fonts are served by this instance, from /fonts/, and by nobody else:
@@ -62,7 +62,7 @@
   <!--WT_DEFAULTS-->
   <script>
     // Apply the persisted theme synchronously, before paint, so the user
-    // never sees a dark-to-light flash on reload. Default stays warm-dark.
+    // never sees a dark-to-light flash on reload. Default stays dark.
     // Precedence: a saved localStorage choice > the instance default injected
     // above as window.__WT_DEFAULTS__ (self-host) > the hardcoded dark default.
     try {
@@ -71,7 +71,9 @@
       var d = (typeof window.__WT_DEFAULTS__ === 'object' && window.__WT_DEFAULTS__) || null;
       if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
       // Custom palette (precomputed by the themes page): restore before paint too.
-      var tv = JSON.parse(localStorage.getItem('wt_theme_vars') || 'null');
+      // The key changed with the token set: the copy an earlier version
+      // left holds half of today's variables and is ignored.
+      var tv = JSON.parse(localStorage.getItem('wt_theme_vars_v2') || 'null');
       if (tv) {
         var set = (t === 'light' ? tv.light : tv.dark) || {};
         for (var k in set) document.documentElement.style.setProperty(k, set[k]);

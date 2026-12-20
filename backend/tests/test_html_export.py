@@ -165,7 +165,8 @@ def test_export_inlines_the_stylesheet_and_the_script():
     js = (_FRONTEND_PATH.parent / "app.js").read_text(encoding="utf-8")
     # A distinctive line from each file, not the whole body: enough to prove
     # the content travelled, cheap enough not to diff 500 KB.
-    assert css.splitlines()[52].strip() in html      # the --font token
+    font_token = next(l.strip() for l in css.splitlines() if l.strip().startswith("--font:"))
+    assert font_token in html
     assert "__WAYTRACE_PRELOAD__" in js and js.count("function") > 50
     assert "window.__WAYTRACE_PRELOAD__" in html
     assert "</style>" in html and "<script>" in html
