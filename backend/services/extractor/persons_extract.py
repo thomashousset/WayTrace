@@ -70,7 +70,11 @@ def _reads_as_label_or_org(name: str) -> bool:
 # name in front is the finding. Kept whole, as before, when every part
 # reads as a name ("Jean Dupont, Marie Durand") or the front is a single
 # word ("Dupont, Jean").
-_ROLE_SEPARATOR_RE = re.compile(r"\s+[-–—|·]\s+|\s*,\s+")
+#
+# The whitespace before the separator is taken from where it starts
+# ("(?<!\s)"), not from each of its characters: an author tag holding a long
+# run of spaces was read once per space (6 s for 32 KB).
+_ROLE_SEPARATOR_RE = re.compile(r"(?<!\s)\s+[-–—|·]\s+|(?:(?<!\s)\s+)?,\s+")
 
 
 def _name_before_role(text: str, domain: str) -> str:

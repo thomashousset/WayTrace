@@ -111,7 +111,10 @@ _SVG_COMMANDS = set("MmLlHhVvCcSsQqTtAaZz")
 _PCT_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
 # Path data around the match: a number or another command after it, or a
 # number before the command letter.
-_PATH_AFTER = re.compile(r"[\s,]*(?:[-\d.]|[MmLlHhVvCcSsQqTtAaZz][\s,]*[-\d.])")
+# Only ever matched over the 8 characters after an address, hence the {0,8}:
+# written with "*", the pattern is quadratic on a run of spaces if someone
+# later runs it over more.
+_PATH_AFTER = re.compile(r"[\s,]{0,8}(?:[-\d.]|[MmLlHhVvCcSsQqTtAaZz][\s,]{0,8}[-\d.])")
 _PATH_BEFORE = re.compile(r"[\d.][\s,]*$")
 
 

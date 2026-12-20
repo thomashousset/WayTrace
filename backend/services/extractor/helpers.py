@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from contextvars import ContextVar
 
-from .patterns import EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_RE, WAYBACK_SCRIPT_RE, WAYBACK_DIV_RE
+from .patterns import EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_BEGIN, WAYBACK_TOOLBAR_END, WAYBACK_SCRIPT_OPEN_RE, WAYBACK_SCRIPT_SRC_RE, WAYBACK_SCRIPT_CLOSE_RE, WAYBACK_DIV_OPEN_RE, WAYBACK_DIV_CLOSE_RE
 
 
 def ts_to_month(timestamp: str) -> str:
@@ -160,12 +160,171 @@ def phone_display(canonical_key: str, raw: str) -> str:
     return canonical_key
 
 
+class _NextHit:
+    """``next(x)``: the first hit at or after ``x``, -1 when there is none.
+
+    It remembers the last stretch it found empty, so a stretch is scanned
+    once however many times it is asked about: the removal below asks for
+    "the next quote after here" from many places that share the same answer.
+    ``find(start, limit)`` returns the first hit that begins in
+    ``[start, limit)``, or -1.
+    """
+
+    __slots__ = ("_find", "_size", "_lo", "_hi", "_hit")
+
+    def __init__(self, find, size: int) -> None:
+        self._find = find
+        self._size = size
+        self._lo, self._hi, self._hit = 1, 0, -1   # nothing known yet
+
+    def __call__(self, x: int) -> int:
+        if self._lo <= x <= self._hi:
+            return self._hit
+        if x < self._lo <= self._hi:
+            # Only [x, lo) is unknown: past lo the answer is already held.
+            hit = self._find(x, self._lo)
+            if hit != -1:
+                return hit
+            self._lo = x
+            return self._hit
+        hit = self._find(x, self._size)
+        self._lo, self._hi, self._hit = x, (hit if hit != -1 else self._size), hit
+        return hit
+
+
+def _strip_wayback_toolbar(html: str) -> str:
+    begin = html.find(WAYBACK_TOOLBAR_BEGIN)
+    kept: list[str] = []
+    pos = 0
+    while begin != -1:
+        end = html.find(WAYBACK_TOOLBAR_END, begin + len(WAYBACK_TOOLBAR_BEGIN))
+        if end == -1:
+            # No end marker left: no later begin marker is closed either.
+            break
+        kept.append(html[pos:begin])
+        pos = end + len(WAYBACK_TOOLBAR_END)
+        begin = html.find(WAYBACK_TOOLBAR_BEGIN, pos)
+    if not kept:
+        return html
+    kept.append(html[pos:])
+    return "".join(kept)
+
+
+def _strip_wayback_scripts(html: str) -> str:
+    """Remove ``<script ... src="/_static/...">...</script>``, any case.
+
+    Same removals as the regex this replaces,
+    ``<script[^>]+src="/_static/[^"]*"[^>]*>.*?</script>``, including which
+    ``src=`` it settled on when a tag carried several, but in one pass: the
+    regex took 1 s on a 16 KB page repeating the start of that tag, 8 s on
+    32 KB, and ran on every page before anything else.
+    """
+    # '="/_' is the part of src="/_static/ that has no letter case: absent,
+    # no tag can match, and most pages stop here.
+    if '="/_' not in html:
+        return html
+    size = len(html)
+    next_gt = _NextHit(lambda a, b: html.find(">", a, b), size)
+    next_quote = _NextHit(lambda a, b: html.find('"', a, b), size)
+
+    def _find_close(a: int, b: int) -> int:
+        # A closing tag that begins before b may end up to 8 characters later.
+        m = WAYBACK_SCRIPT_CLOSE_RE.search(html, a, min(size, b + 8))
+        return m.start() if m else -1
+
+    next_close = _NextHit(_find_close, size)
+    kept: list[str] = []
+    pos = scan = 0
+    while True:
+        opening = WAYBACK_SCRIPT_OPEN_RE.search(html, scan)
+        if opening is None:
+            break
+        start = opening.start()
+        tag_end = next_gt(opening.end())
+        if tag_end == -1:
+            # This tag never ends, and neither does any later one.
+            break
+        end = -1
+        # Each src="/_static/ of the tag, the last one first, as the greedy
+        # regex tried them; at least one character must separate it from
+        # "<script".
+        sources = [m.end() for m in WAYBACK_SCRIPT_SRC_RE.finditer(html, opening.end() + 1, tag_end)]
+        for src in reversed(sources):
+            quote = next_quote(src)
+            if quote == -1:
+                continue
+            gt = tag_end if quote < tag_end else next_gt(quote + 1)
+            if gt == -1:
+                continue
+            close = next_close(gt + 1)
+            if close == -1:
+                continue
+            end = close + len("</script>")
+            break
+        if end == -1:
+            # A later "<script" inside this same tag has fewer src= to try and
+            # the same text after them: it fails too.
+            scan = tag_end + 1
+            continue
+        kept.append(html[pos:start])
+        pos = scan = end
+    if not kept:
+        return html
+    kept.append(html[pos:])
+    return "".join(kept)
+
+
+def _strip_wayback_div(html: str) -> str:
+    kept: list[str] = []
+    pos = 0
+    opening = WAYBACK_DIV_OPEN_RE.search(html)
+    while opening is not None:
+        gt = html.find(">", opening.end())
+        close = WAYBACK_DIV_CLOSE_RE.search(html, gt + 1) if gt != -1 else None
+        if close is None:
+            # Nothing closes this div, so nothing closes a later one.
+            break
+        kept.append(html[pos:opening.start()])
+        pos = close.end()
+        opening = WAYBACK_DIV_OPEN_RE.search(html, pos)
+    if not kept:
+        return html
+    kept.append(html[pos:])
+    return "".join(kept)
+
+
 def strip_wayback_artifacts(html: str) -> str:
     """Remove Wayback Machine injected toolbar, scripts, and divs."""
-    html = WAYBACK_TOOLBAR_RE.sub("", html)
-    html = WAYBACK_SCRIPT_RE.sub("", html)
-    html = WAYBACK_DIV_RE.sub("", html)
+    html = _strip_wayback_toolbar(html)
+    html = _strip_wayback_scripts(html)
+    html = _strip_wayback_div(html)
     return html
+
+
+_URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
+_URL_STOP_RE = re.compile(r"[\s\"'<>]")
+
+
+def url_runs(text: str):
+    """Yield ``(start, scheme_end, end)`` for the first http(s) URL of each run
+    of characters a URL can be written with (no whitespace, quote or angle
+    bracket). ``end`` is where the run stops.
+
+    For patterns of the shape "a URL that contains X": the URL is the whole
+    run from its first scheme, and if that one does not contain X, no URL
+    nested further in the same run does. Trying each nested "http://" in turn,
+    as a plain regex does, rescans the run once per scheme: quadratic on a
+    page that repeats "https://" without a space.
+    """
+    pos = 0
+    while True:
+        scheme = _URL_SCHEME_RE.search(text, pos)
+        if scheme is None:
+            return
+        stop = _URL_STOP_RE.search(text, scheme.end())
+        end = stop.start() if stop else len(text)
+        yield scheme.start(), scheme.end(), end
+        pos = end
 
 
 def is_wayback_comment(text: str) -> bool:
@@ -182,9 +341,15 @@ _BUCKET_SHAPES = (
     # taken up to the LAST ".s3" of the host: acme.s3-backup is a bucket of
     # its own, not acme. Region pieces carry no inner hyphen, so they cannot
     # split a run two ways.
-    (re.compile(r"^(?P<b>[a-z0-9][a-z0-9.\-]*)\.s3(?:[.\-][a-z0-9]+)*\.amazonaws\.com(?:[/:?#]|$)"), "s3"),
-    # s3[.-region].amazonaws.com/<bucket>/...
-    (re.compile(r"^s3(?:[.\-][a-z0-9\-]+)*\.amazonaws\.com/(?P<b>[a-z0-9._\-]+)"), "s3"),
+    # The name is capped at a full DNS name (253): the value is a whole URL,
+    # as long as its path, and each ".s3" of an unbounded name was a place to
+    # retry the rest from (quadratic).
+    (re.compile(r"^(?P<b>[a-z0-9][a-z0-9.\-]{0,252})\.s3(?:[.\-][a-z0-9]+)*\.amazonaws\.com(?:[/:?#]|$)"), "s3"),
+    # s3[.-region].amazonaws.com/<bucket>/...  Only a dot separates two
+    # region pieces here; a hyphen belongs to the piece. With both accepted as
+    # separator AND inside the piece, a run of hyphens split every possible
+    # way: "s3" plus 60 hyphens froze the worker for hours.
+    (re.compile(r"^s3(?:[.\-][a-z0-9\-]+(?:\.[a-z0-9\-]+)*)?\.amazonaws\.com/(?P<b>[a-z0-9._\-]+)"), "s3"),
     (re.compile(r"^storage\.googleapis\.com/(?P<b>[a-z0-9._\-]+)"), "gcs"),
     # <account>.blob.core.windows.net[/<container>]
     (re.compile(r"^(?P<b>[a-z0-9]+\.blob\.core\.windows\.net(?:/[a-z0-9\-$]+)?)"), "azure"),

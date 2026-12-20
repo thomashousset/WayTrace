@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from .patterns import LABEL_EDGE
+
 # Word-boundary anchored patterns so partial substring matches ("fake-vercel"
 # masquerading as Vercel, or "mycloudflarelike" sneaking through) are
 # rejected. Keeping naked-keyword matches (cloudflare, netlify) so obvious
@@ -16,7 +18,7 @@ _HOSTING_SIGNALS: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bAmazonS3\b|\.amazonaws\.com\b", re.I), "AWS S3", "meta/link"),
     (re.compile(r"\.execute-api\.[a-z0-9-]+\.amazonaws\.com\b|\.lambda-url\.[a-z0-9-]+\.on\.aws\b", re.I), "AWS Lambda", "url"),
     (re.compile(r"\bs\d+\.wp\.com\b|\bwordpress\.com\b", re.I), "WordPress.com", "link"),
-    (re.compile(r"\bcdn\.shopify\.com\b|\b[a-z0-9-]+\.myshopify\.com\b|\bShopify\.(?:theme|shop|routes|Checkout|analytics)\b", re.I), "Shopify", "link/script"),
+    (re.compile(r"\bcdn\.shopify\.com\b|" + LABEL_EDGE + r"[a-z0-9-]+\.myshopify\.com\b|\bShopify\.(?:theme|shop|routes|Checkout|analytics)\b", re.I), "Shopify", "link/script"),
     (re.compile(r"\bsquarespace(?:\.com|-cdn)\b", re.I), "Squarespace", "link/script"),
     (re.compile(r"\bwix\.com\b|\bwixstatic\.com\b", re.I), "Wix", "link/script"),
     (re.compile(r"\bwpengine\.com\b", re.I), "WP Engine", "link"),
@@ -27,7 +29,7 @@ _HOSTING_SIGNALS: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bweb\.app\b", re.I), "Firebase Hosting", "url"),
     (re.compile(r"\bazurewebsites\.net\b|\bazure\.com\b", re.I), "Azure", "meta/link"),
     (re.compile(r"\bgoogleusercontent\.com\b|\bappspot\.com\b", re.I), "Google Cloud", "link"),
-    (re.compile(r"\b[a-z0-9-]+\.run\.app\b", re.I), "Google Cloud Run", "url"),
+    (re.compile(LABEL_EDGE + r"[a-z0-9-]+\.run\.app\b", re.I), "Google Cloud Run", "url"),
     (re.compile(r"\brender\.com\b", re.I), "Render", "meta"),
     (re.compile(r"\bfly\.(?:io|dev)\b", re.I), "Fly.io", "meta"),
     (re.compile(r"\bondigitalocean\.app\b", re.I), "DigitalOcean App Platform", "url"),

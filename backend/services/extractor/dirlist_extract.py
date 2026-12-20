@@ -4,16 +4,19 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+# A tag is read up to the next tag of the same name at most ("(?!<a)"): an
+# unclosed "<a" or "<th" repeated was otherwise read to the end of the page
+# from each occurrence.
 DIRLIST_PATTERNS = [
     (re.compile(r"<h1>\s*Index of\s+/", re.IGNORECASE), "apache"),
     (re.compile(r"<title>\s*Index of\s+/", re.IGNORECASE), "apache"),
     (re.compile(r"Directory listing for\s+/", re.IGNORECASE), "python"),
-    (re.compile(r'<a[^>]*>\s*Parent Directory\s*</a>', re.IGNORECASE), "generic"),
+    (re.compile(r'<a(?:(?!<a)[^>])*>\s*Parent Directory\s*</a>', re.IGNORECASE), "generic"),
 ]
 
 SECONDARY_PATTERNS = [
-    re.compile(r"<th[^>]*>\s*Name\s*</th>\s*<th[^>]*>\s*Last modified", re.IGNORECASE),
-    re.compile(r"<th[^>]*>\s*Name</a>\s*</th>", re.IGNORECASE),
+    re.compile(r"<th(?:(?!<th)[^>])*>\s*Name\s*</th>\s*<th[^>]*>\s*Last modified", re.IGNORECASE),
+    re.compile(r"<th(?:(?!<th)[^>])*>\s*Name</a>\s*</th>", re.IGNORECASE),
 ]
 
 

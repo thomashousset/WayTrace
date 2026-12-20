@@ -11,12 +11,13 @@ from __future__ import annotations
 import re
 
 from .helpers import update_entity
+from .patterns import LABEL_EDGE, LABEL_EDGE_ALNUM
 
 
 _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
     "shopify": [
         re.compile(r"cdn\.shopify\.com", re.IGNORECASE),
-        re.compile(r"\b[a-z0-9-]+\.myshopify\.com\b", re.IGNORECASE),
+        re.compile(LABEL_EDGE + r"[a-z0-9-]+\.myshopify\.com\b", re.IGNORECASE),
     ],
     "paypal": [
         re.compile(r"paypal\.com/cgi-bin/webscr", re.IGNORECASE),
@@ -51,7 +52,7 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
     # myshopify handle.
     "shopify": re.compile(
         r"cdn\.shopify\.com/s/files/1/(\d+)/(\d+)/"
-        r"|\b([a-z0-9][a-z0-9-]*)\.myshopify\.com\b",
+        r"|" + LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.myshopify\.com\b",
         re.IGNORECASE,
     ),
     # PayPal hosted-button id (10-17 uppercase alnum). Tolerate the
@@ -60,19 +61,21 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
         r"hosted_button_id[\"'\s:=]*(?:value\s*=\s*)?[\"']?([A-Z0-9]{10,17})\b"
     ),
     # Paddle vendor id (numeric).
-    "paddle": re.compile(r"Paddle\.Setup\(\s*\{[^}]*\bvendor\s*:\s*(\d{3,})"),
+    # The options are read up to the next "Paddle.Setup(" at most: repeated
+    # with no "}", it was read to the end of the page from each occurrence.
+    "paddle": re.compile(r"Paddle\.Setup\(\s*\{(?:(?!Paddle\.Setup\()[^}])*\bvendor\s*:\s*(\d{3,})"),
     # Gumroad creator subdomain or product slug.
     "gumroad": re.compile(
-        r"\b([a-z0-9][a-z0-9-]*)\.gumroad\.com\b"
+        LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.gumroad\.com\b"
         r"|gumroad\.com/l/([a-zA-Z0-9_-]+)",
         re.IGNORECASE,
     ),
     # Snipcart public API key on the store div.
     "snipcart": re.compile(r"data-api-key=[\"']([A-Za-z0-9=_-]{20,})[\"']"),
     # Lemon Squeezy store subdomain.
-    "lemonsqueezy": re.compile(r"\b([a-z0-9][a-z0-9-]*)\.lemonsqueezy\.com\b", re.IGNORECASE),
+    "lemonsqueezy": re.compile(LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.lemonsqueezy\.com\b", re.IGNORECASE),
     # Chargebee site name.
-    "chargebee": re.compile(r"\b([a-z0-9][a-z0-9-]*)\.chargebee\.com\b", re.IGNORECASE),
+    "chargebee": re.compile(LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.chargebee\.com\b", re.IGNORECASE),
     # Square application id.
     "square": re.compile(r"\b(sq0idp-[A-Za-z0-9_-]{22})\b"),
 }

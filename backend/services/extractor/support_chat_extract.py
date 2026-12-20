@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from .helpers import update_entity
+from .patterns import LABEL_EDGE_ALNUM
 
 
 # vendor -> list of detection regexes (a distinctive host or global marker).
@@ -38,7 +39,7 @@ _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
     "zendesk": [
         re.compile(r"static\.zdassets\.com", re.IGNORECASE),
         re.compile(r"ekr\.zdassets\.com", re.IGNORECASE),
-        re.compile(r"\b[a-z0-9][a-z0-9-]*\.zendesk\.com\b", re.IGNORECASE),
+        re.compile(LABEL_EDGE_ALNUM + r"[a-z0-9][a-z0-9-]*\.zendesk\.com\b", re.IGNORECASE),
     ],
     "livechat": [
         re.compile(r"cdn\.livechatinc\.com", re.IGNORECASE),
@@ -84,7 +85,7 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
     # Zendesk web-widget key (UUID) or the tenant subdomain.
     "zendesk": re.compile(
         r"zdassets\.com/ekr/snippet\.js\?key=([0-9a-f-]{36})"
-        r"|\b([a-z0-9][a-z0-9-]*)\.zendesk\.com\b",
+        r"|" + LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.zendesk\.com\b",
         re.IGNORECASE,
     ),
     # LiveChat numeric license id.

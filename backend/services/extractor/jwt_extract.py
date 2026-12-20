@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
 
 from .patterns import JWT_RE
 
@@ -53,6 +54,28 @@ def _decode_jwt_part(part: str) -> dict | None:
         return None
 
 
+_B64URL_RUN_RE = re.compile(r"[a-zA-Z0-9_-]*")
+
+
+def jwt_matches(text: str):
+    """What ``JWT_RE.finditer(text)`` yields, in linear time.
+
+    JWT_RE alone reads a base64 run to its end from each "eyJ" in it: 5 s for
+    128 KB of "eyJ" repeated. A token's first part runs to the end of its
+    base64 run, so when no token starts at one "eyJ", none starts at a later
+    "eyJ" of the same run: the pattern is tried once per run.
+    """
+    pos = text.find("eyJ")
+    while pos != -1:
+        match = JWT_RE.match(text, pos)
+        if match is not None:
+            yield match
+            pos = match.end()
+        else:
+            pos = _B64URL_RUN_RE.match(text, pos).end()
+        pos = text.find("eyJ", pos)
+
+
 def extract_jwts(html: str, page_url: str, timestamp: str) -> list[dict]:
     results: list[dict] = []
     seen_tokens: set[str] = set()
@@ -98,10 +121,10 @@ def extract_jwts(html: str, page_url: str, timestamp: str) -> list[dict]:
             "timestamp": timestamp,
         })
 
-    for match in JWT_RE.finditer(page_url):
+    for match in jwt_matches(page_url):
         _process(match.group(0), "url")
     if html:
-        for match in JWT_RE.finditer(html):
+        for match in jwt_matches(html):
             _process(match.group(0), "html")
 
     return results

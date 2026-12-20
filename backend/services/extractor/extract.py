@@ -464,7 +464,7 @@ _PHONE_REJECT_PATTERNS = [
     re.compile(r"^\d+\.\d+\.\d+"),                      # version numbers
     re.compile(r"^\d{7,}$"),                            # long bare digit sequences
     re.compile(r"^\d+px"),                              # CSS pixel values
-    re.compile(r"\d+\.\d{3,}"),                         # GPS decimal degrees
+    re.compile(r"(?<!\d)\d+\.\d{3,}"),                  # GPS decimal degrees
     re.compile(r"\d[\s,]*000"),                         # salary/price ranges
     re.compile(r"^20\d{2}[-/]\d{3,}$"),                # year-prefixed IDs
 ]
@@ -1129,9 +1129,25 @@ _COMMENT_NOISE_SUBSTRINGS = (
 )
 
 
+def _iter_html_comments(raw: str):
+    """The text of each ``<!-- ... -->``, as ``<!--(.*?)-->`` found them.
+
+    Two ``str.find`` instead of the regex: on a page that opens comments and
+    never closes them, the regex read to the end of the page from each "<!--"
+    (4.5 s for 64 KB). Without a "-->" left, no later comment can close either.
+    """
+    start = raw.find("<!--")
+    while start != -1:
+        end = raw.find("-->", start + 4)
+        if end == -1:
+            return
+        yield raw[start + 4:end]
+        start = raw.find("<!--", end + 3)
+
+
 def _cat_html_comments(ctx: ExtractionContext) -> None:
-    for match in re.finditer(r'<!--(.*?)-->', ctx.raw_text, re.DOTALL):
-        comment = match.group(1).strip()
+    for body in _iter_html_comments(ctx.raw_text):
+        comment = body.strip()
         if len(comment) < 10 or len(comment) > 500:
             continue
         lower = comment.lower()

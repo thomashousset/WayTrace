@@ -22,7 +22,11 @@ CF_EMAIL_RE = re.compile(r'data-cfemail\s*=\s*"([0-9a-fA-F]{8,})"')
 # Textual obfuscation: foo [at] bar [dot] com, name(at)x(dot)y, etc.
 # Kept strict so prose like "click [at] the [dot] below" is only recognised
 # as an email when the reassembled string re-matches EMAIL_RE.
+# The lookbehind lets a match start only where a run of local-part characters
+# starts. Without it a long run with no "[at]" after it (a hex dump, a minified
+# SVG path) was read again from each of its characters: quadratic.
 EMAIL_OBFUSCATED_AT_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])"
     r"([A-Za-z0-9._%+\-]{2,})\s*[\[\(\{]\s*(?:at|@)\s*[\]\)\}]\s*"
     r"([A-Za-z0-9.\-]+?)\s*[\[\(\{]\s*(?:dot|\.)\s*[\]\)\}]\s*"
     r"([A-Za-z]{2,})",
@@ -72,7 +76,9 @@ TRACKER_PATTERNS = {
     "GA4": re.compile(r"\bG-[A-Z0-9]{10}\b"),
     "GTM": re.compile(r"GTM-[A-Z0-9]{5,8}"),
     "Google_Ads": re.compile(r"AW-\d{9,12}"),
-    "Meta_Pixel": re.compile(r"fbq\([^)]*[\"'](\d{14,16})[\"']"),
+    # The arguments are read up to the next "fbq(" at most: "fbq(" repeated
+    # with no ")" used to be rescanned to the end of the page from each one.
+    "Meta_Pixel": re.compile(r"fbq\((?:(?!fbq\()[^)])*[\"'](\d{14,16})[\"']"),
     # Hotjar site IDs are 5-8 digits in practice; the looser `{5,10}` bound
     # let arbitrary numeric runs through and conflicted with analytics_ids.
     "Hotjar": re.compile(r"hjid[:\s]*[\"']?(\d{5,8})[\"']?"),
@@ -113,6 +119,21 @@ SOCIAL_PATTERNS = {
     ),
 }
 
+# --- Left edge of a hostname label -----------------------------------------
+#
+# "\b[a-z0-9-]+\.vendor\.com" is quadratic on "a-a-a-...": every hyphen is a
+# word boundary, so the label is read to its end from each of them. These two
+# fragments replace that leading \b. They let a match start only where the run
+# of label characters starts, then step to the place \b would have picked:
+# the run's first word boundary. Same matches, each run read at most twice.
+#
+# LABEL_EDGE goes before "[a-z0-9-]+", LABEL_EDGE_ALNUM before
+# "[a-z0-9][a-z0-9-]*" (a label that must open on a letter or digit). The match
+# may now begin on the skipped characters, so read the label from a group, or
+# only test for a match; do not use group(0).
+LABEL_EDGE = r"(?<![a-z0-9\-])(?:-++|[a-z0-9]++)??\b"
+LABEL_EDGE_ALNUM = r"(?<![a-z0-9\-])(?:-++|[a-z0-9]++-++)??\b"
+
 # --- Cloud Buckets ---
 
 # S3 in two shapes, both anchored on amazonaws.com so a stray ".s3-" label on
@@ -130,8 +151,11 @@ S3_RE = re.compile(
     re.IGNORECASE,
 )
 GCS_RE = re.compile(r"storage\.googleapis\.com/[a-z0-9._\-]+", re.IGNORECASE)
-AZURE_RE = re.compile(r"[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
-DO_SPACES_RE = re.compile(r"[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
+# Both start on the first character of the host (the lookbehind), not on each
+# of its characters in turn: a long run of letters and digits with no bucket
+# host at its end was otherwise rescanned from every position.
+AZURE_RE = re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
+DO_SPACES_RE = re.compile(r"(?<![a-z0-9.\-])[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
 
 CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE)
 
@@ -487,7 +511,9 @@ SCRIPT_TECH_PATTERNS = {
     "Next.js": re.compile(r"_next/static|__next", re.IGNORECASE),
     "Nuxt": re.compile(r"_nuxt/", re.IGNORECASE),
     "Remix": re.compile(r"/build/_shared/|__remixContext", re.IGNORECASE),
-    "Gatsby": re.compile(r"/page-data/[^\"']+/page-data\.json|gatsby-chunk", re.IGNORECASE),
+    # The page path stops at the next "/page-data/": the attribute this reads
+    # can be long, and the prefix repeated was rescanned from each occurrence.
+    "Gatsby": re.compile(r"/page-data/(?:(?!/page-data/)[^\"'])+/page-data\.json|gatsby-chunk", re.IGNORECASE),
     "Astro": re.compile(r"/_astro/|astro-island", re.IGNORECASE),
     # UI kits
     "Bootstrap": re.compile(r"bootstrap(?:\.min)?\.(?:js|css)", re.IGNORECASE),
@@ -546,19 +572,19 @@ TECH_COMMENT_RE = re.compile(
 )
 
 # --- Wayback artifact patterns ---
+#
+# What the Wayback Machine injects into a replayed page. The three removals
+# used to be one regex each; the script one was cubic on a page repeating
+# '<script src="/_static/', and it ran on every page before anything else.
+# helpers.strip_wayback_artifacts now walks the page once with these.
 
-WAYBACK_TOOLBAR_RE = re.compile(
-    r"<!-- BEGIN WAYBACK TOOLBAR INSERT -->.*?<!-- END WAYBACK TOOLBAR INSERT -->",
-    re.DOTALL,
-)
-WAYBACK_SCRIPT_RE = re.compile(
-    r'<script[^>]+src="/_static/[^"]*"[^>]*>.*?</script>',
-    re.DOTALL | re.IGNORECASE,
-)
-WAYBACK_DIV_RE = re.compile(
-    r'<div\s+id="wm-ipp-base"[^>]*>.*?</div>\s*</div>\s*</div>',
-    re.DOTALL | re.IGNORECASE,
-)
+WAYBACK_TOOLBAR_BEGIN = "<!-- BEGIN WAYBACK TOOLBAR INSERT -->"
+WAYBACK_TOOLBAR_END = "<!-- END WAYBACK TOOLBAR INSERT -->"
+WAYBACK_SCRIPT_OPEN_RE = re.compile(r"<script", re.IGNORECASE)
+WAYBACK_SCRIPT_SRC_RE = re.compile(r'src="/_static/', re.IGNORECASE)
+WAYBACK_SCRIPT_CLOSE_RE = re.compile(r"</script>", re.IGNORECASE)
+WAYBACK_DIV_OPEN_RE = re.compile(r'<div\s+id="wm-ipp-base"', re.IGNORECASE)
+WAYBACK_DIV_CLOSE_RE = re.compile(r"</div>\s*</div>\s*</div>", re.IGNORECASE)
 
 # --- CMS class indicators ---
 
@@ -569,6 +595,9 @@ CMS_CLASS_INDICATORS = {
     "joomla": "Joomla",
 }
 
+# Do not run this with finditer/search on a whole page: "eyJ" repeated in one
+# long base64 run is rescanned from each occurrence (quadratic). Use
+# jwt_extract.jwt_matches, which tries it once per run.
 JWT_RE = re.compile(
     r"eyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}"
 )

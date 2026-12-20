@@ -13,12 +13,34 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import update_entity, url_runs
 
-_PGP_BLOCK_RE = re.compile(
-    r"-----BEGIN PGP (PUBLIC|PRIVATE) KEY BLOCK-----(.*?)-----END PGP \1 KEY BLOCK-----",
-    re.DOTALL,
-)
+_PGP_BEGIN_RE = re.compile(r"-----BEGIN PGP (PUBLIC|PRIVATE) KEY BLOCK-----")
+
+
+def _pgp_blocks(text: str):
+    """``(kind, body)`` of each armored block, from its BEGIN line to the first
+    END line of the same kind.
+
+    One regex did this (BEGIN, ``(.*?)``, END with a back-reference); on BEGIN
+    lines repeated without an END it read to the end of the page from each
+    one. Once a kind has no END left, its later BEGIN lines are skipped.
+    """
+    unclosed: set[str] = set()
+    begin = _PGP_BEGIN_RE.search(text)
+    while begin is not None:
+        kind = begin.group(1)
+        end = -1
+        if kind not in unclosed:
+            marker = f"-----END PGP {kind} KEY BLOCK-----"
+            end = text.find(marker, begin.end())
+            if end == -1:
+                unclosed.add(kind)
+        if end == -1:
+            begin = _PGP_BEGIN_RE.search(text, begin.start() + 1)
+            continue
+        yield kind, text[begin.end():end]
+        begin = _PGP_BEGIN_RE.search(text, end + len(marker))
 
 # A fingerprint is 40 hex: as one run, or grouped 10x4 / 5x8 with any run of
 # whitespace between groups (covers the double-space gpg prints in the middle).
@@ -34,15 +56,29 @@ _FP_GROUPED8_RE = re.compile(
 # Key IDs: long (64-bit, 16 hex) and short (32-bit, 8 hex). Gated by context.
 _KEYID_RE = re.compile(r"0x([A-Fa-f0-9]{16}|[A-Fa-f0-9]{8})(?![A-Fa-f0-9])")
 
-# Keyserver references: known hosts, or any /pks/lookup endpoint.
-_KEYSERVER_RE = re.compile(
+# Keyserver references: known hosts, or any /pks/lookup endpoint. Two small
+# patterns and _keyserver_urls() instead of one regex: its second branch,
+# https?://[^\s\"'<>]*/pks/lookup[^\s\"'<>]*, read a run of nested URLs to
+# its end from each "https://" in it (5.6 s for 128 KB).
+_KEYSERVER_HOST_RE = re.compile(
     r"https?://(?:[a-z0-9.\-]*\.)?"
     r"(?:keys\.openpgp\.org|pgp\.mit\.edu|keyserver\.ubuntu\.com|keys\.gnupg\.net|"
-    r"pgp\.surf(?:net)?\.nl|sks-keyservers\.net|pgpkeys\.eu|keys\.mailvelope\.com)"
-    r"[^\s\"'<>]*"
-    r"|https?://[^\s\"'<>]*/pks/lookup[^\s\"'<>]*",
+    r"pgp\.surf(?:net)?\.nl|sks-keyservers\.net|pgpkeys\.eu|keys\.mailvelope\.com)",
     re.IGNORECASE,
 )
+_PKS_LOOKUP_RE = re.compile(r"/pks/lookup", re.IGNORECASE)
+
+
+def _keyserver_urls(text: str):
+    """One URL per run of URL characters, up to the end of the run: its first
+    URL when a /pks/lookup follows, else the first one on a known keyserver."""
+    for start, scheme_end, end in url_runs(text):
+        if _PKS_LOOKUP_RE.search(text, scheme_end, end):
+            yield text[start:end]
+            continue
+        host = _KEYSERVER_HOST_RE.search(text, start, end)
+        if host is not None:
+            yield text[host.start():end]
 
 _KEYBASE_RE = re.compile(r"keybase\.io/([a-z0-9_]{2,40})", re.IGNORECASE)
 
@@ -94,9 +130,9 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
     store = accum["pgp_keys"]
 
     # 1. Armored key blocks (public + private).
-    for m in _PGP_BLOCK_RE.finditer(raw_text):
-        armor = m.group(1).lower()  # "public" / "private"
-        compact = re.sub(r"\s+", "", m.group(2))
+    for kind, body in _pgp_blocks(raw_text):
+        armor = kind.lower()  # "public" / "private"
+        compact = re.sub(r"\s+", "", body)
         if len(compact) < 20:
             continue
         identifier = compact[:16]
@@ -157,8 +193,8 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
         )
 
     # 4. Keyserver references.
-    for m in _KEYSERVER_RE.finditer(raw_text):
-        url = m.group(0).rstrip(".,);\"'")
+    for found in _keyserver_urls(raw_text):
+        url = found.rstrip(".,);\"'")
         update_entity(
             store, f"keyserver:{url.lower()}", month,
             {"kind": "keyserver", "identifier": url, "pivot_url": url},

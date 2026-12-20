@@ -16,13 +16,19 @@ from selectolax.parser import HTMLParser
 from .helpers import update_entity
 
 
+# In both link patterns the path is read up to the next store host at most
+# ("(?!host)"): the host repeated with no id after it was otherwise read to
+# the end of the page from each occurrence. The id found is the same; the
+# match starts at the last host before it.
+_APPLE_HOST = r"(?:apps|itunes)\.apple\.com/"
+_PLAY_HOST = r"play\.google\.com/store/apps/details\?"
 # App Store numeric id from an apps.apple.com / itunes link.
 _APPLE_LINK_RE = re.compile(
-    r"(?:apps|itunes)\.apple\.com/[^\s\"']*?/id(\d{6,12})\b", re.IGNORECASE
+    _APPLE_HOST + r"(?:(?!" + _APPLE_HOST + r")[^\s\"'])*?/id(\d{6,12})\b", re.IGNORECASE
 )
 # Play Store package id from a store link.
 _PLAY_LINK_RE = re.compile(
-    r"play\.google\.com/store/apps/details\?[^\"'\s]*?\bid=([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+)"
+    _PLAY_HOST + r"(?:(?!" + _PLAY_HOST + r")[^\"'\s])*?\bid=([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+)"
 )
 # apple-itunes-app smart banner: content="app-id=284882215".
 _ITUNES_META_RE = re.compile(r"app-id=(\d{6,12})", re.IGNORECASE)
