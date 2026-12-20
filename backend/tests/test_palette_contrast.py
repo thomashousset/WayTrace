@@ -158,6 +158,18 @@ def test_the_outline_of_a_field_and_the_focus_ring_reach_three_to_one(palette, n
     _check(palette, name, pairs, AA_LARGE)
 
 
+def _rule(selector: str) -> str:
+    src = CSS.read_text(encoding="utf-8")
+    start = src.index(selector)
+    return src[start:src.index("}", start)]
+
+
+def test_fields_are_outlined_with_the_token_that_reaches_three_to_one():
+    """The measure above is worth nothing if the field uses another border."""
+    body = _rule("\n    .input")
+    assert "border: 1px solid var(--border-strong)" in body
+
+
 def test_the_default_theme_card_repeats_the_stylesheet():
     """app.js draws the card of the default theme, and seeds the text ramp of
     every preset, from a copy of a few tokens. The palette used to be defined
