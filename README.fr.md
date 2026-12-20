@@ -69,9 +69,16 @@ uvicorn main:app --reload     # http://localhost:8000
 Rechargement à chaud avec Docker : `docker compose -f docker-compose.dev.yml up`.
 
 Hébergé sur [waytrace.org](https://waytrace.org) si vous préférez ne rien
-installer. La version auto-hébergée n'a pas de comptes, pas de plafond de
-captures par scan, et une page Réglages qui expose toutes les options de scan
-et d'archive.org.
+installer. La version auto-hébergée n'a pas de comptes, un plafond de captures
+par scan que vous réglez ou retirez vous-même, et une page Réglages pour les
+options de scan et d'archive.org.
+
+Elle n'a pas de mot de passe non plus. Lancée comme ci-dessus, elle n'est
+joignable que sur `127.0.0.1`, et ne répond qu'à `localhost` et aux adresses
+IP. La joindre par un nom, derrière un proxy inverse ou depuis une autre
+origine demande une ligne de `.env` à chaque fois, voir
+[Mise à niveau](#mise-à-niveau) et
+[SECURITY.md](SECURITY.md#running-your-own-instance).
 
 ## Utilisation
 
@@ -140,8 +147,10 @@ simplement plus revue n'emporte pas cette affirmation.
 1. cdx.py         demander à l'index CDX d'archive.org quelles captures HTML existent
 2. filters.py     noter les chemins par valeur OSINT, répartir la sélection sur les
                   années, écarter les captures dont l'empreinte est déjà prise
-3. scraper.py     télécharger les pages retenues, concurrence plafonnée, avec un
-                  régulateur AIMD qui lève le pied quand archive.org le demande
+3. scraper.py     télécharger en entier les pages retenues, sur des connexions
+                  réutilisées, concurrence plafonnée, sous un régulateur AIMD qui
+                  ralentit et met toutes les requêtes en pause quand archive.org
+                  le demande
 4. extractor/     48 modules de catégorie, expressions régulières et analyse DOM selectolax
 ```
 
@@ -157,12 +166,73 @@ Tout est dans `.env`. Celles qui comptent :
 |---|---|---|
 | `MAX_CONCURRENT_SCRAPES` | `4` | Plafond de requêtes vers archive.org par scan |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Plafond du processus, partagé par tous les scans |
+| `ARCHIVE_RATE_MIN` | `20` | Plancher du débit adaptatif, en requêtes par minute. Il valait `60`, ce qui ne laissait presque rien à réduire après un refus |
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Plafond de captures par scan. `0` le désactive, ce qui est le bon réglage en auto-hébergé |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Durée maximale d'un scan |
 | `SCAN_RETENTION_DAYS` | `14` | Durée de conservation d'un scan terminé |
+| `ALLOWED_HOSTS` | vide | Noms d'hôte auxquels l'instance répond, en plus de localhost et des adresses IP. `*.example.org` couvre les sous-domaines, `*` désactive la vérification |
+| `TRUST_PROXY_HEADERS` | `0` | `1` quand un proxy inverse que vous maîtrisez pose `X-Real-IP` ou `X-Forwarded-For`. À `0`, ces en-têtes sont ignorés |
+| `CORS_ORIGINS` | vide | Autres origines autorisées à appeler l'API depuis un navigateur. La valeur par défaut était `http://localhost:5173,http://localhost:3000` |
 | `DATABASE_URL` | non défini | Chemin SQLite. Non défini, la base se crée à la racine du dépôt |
 
-Liste complète dans [`.env.example`](.env.example).
+Liste complète dans [`.env.example`](.env.example), une ligne par réglage.
+
+La page Réglages (`#/config`) modifie la plupart d'entre eux pendant que le
+serveur tourne et conserve le changement d'un redémarrage à l'autre. Trois
+sont lus une seule fois, au démarrage du serveur, et ne se règlent que dans
+`.env` : `CORS_ORIGINS`, `EXPOSE_API_DOCS` et `MAX_REQUEST_BODY_BYTES`. La
+page Réglages les proposait, et une valeur enregistrée là n'était jamais
+appliquée.
+
+## Mise à niveau
+
+En venant de la 2.4.1 ou d'une version antérieure : une instance ouverte sur
+`http://localhost:8000`, ou sur une adresse IP, fonctionne comme avant. Trois
+autres installations demandent chacune une ligne dans `.env`, puis un
+redémarrage. Les messages ci-dessous sont ceux du serveur, en anglais.
+
+**Vous joignez l'instance par un nom** (`waytrace.lan`, un domaine à vous).
+Posez `ALLOWED_HOSTS=waytrace.lan`. D'ici là, toute requête vers ce nom reçoit
+un `400`, en texte brut :
+
+```
+Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". If that is the address you reach it at (reverse proxy, custom domain), set ALLOWED_HOSTS=waytrace.lan in .env and restart.
+```
+
+**Un proxy inverse est placé devant.** Posez `TRUST_PROXY_HEADERS=1`, et
+`ALLOWED_HOSTS` au nom que vous tapez dans le navigateur. Sans le premier,
+rien n'échoue tout de suite : `X-Real-IP` et `X-Forwarded-For` sont ignorés,
+donc chaque visiteur compte pour l'adresse du proxy, et dès que
+`MAX_ACTIVE_PER_IP` scans (2) sont en cours, le suivant, d'où qu'il vienne,
+reçoit un `429` :
+
+```json
+{"detail": {"error": "per_ip_limit", "limit": 2, "message": "You already have the maximum number of scans in flight from this connection."}}
+```
+
+Le journal dit pourquoi, une fois, au premier scan soumis à travers le proxy :
+
+```
+A request carries X-Real-IP / X-Forwarded-For but TRUST_PROXY_HEADERS is off, so the header is ignored. If a reverse proxy you control sets it, set TRUST_PROXY_HEADERS=1: until then every visitor shares the proxy's address and the per-IP scan cap with it.
+```
+
+**L'interface est servie depuis une autre origine que l'API** (votre propre
+interface, un serveur de développement sur un autre port). Posez
+`CORS_ORIGINS=http://localhost:5173`, avec l'origine de cette page. D'ici là,
+le navigateur refuse de remettre à la page les réponses de l'API, et une
+requête qui modifie quelque chose (`POST`, `PUT`, `DELETE`) reçoit un `403` :
+
+```json
+{"detail": {"error": "cross_origin", "message": "Cross-origin request refused. If the page you are on is this instance's own address, add its host name to ALLOWED_HOSTS. For any other address that may call the API (another site, a non-standard port), add its origin to CORS_ORIGINS."}}
+```
+
+`curl` et les scripts ne sont pas concernés : une requête sans en-tête
+`Origin` ni `Sec-Fetch-Site` ne vient pas d'une page web.
+
+Un `.env` copié d'un ancien `.env.example` contient encore
+`ARCHIVE_RATE_MIN=60`. Il continue de fonctionner, avec un plancher de
+40 requêtes par minute (la moitié du plafond) au lieu de 20 : passez la ligne
+à `20` pour avoir la nouvelle valeur par défaut.
 
 ## Tests
 

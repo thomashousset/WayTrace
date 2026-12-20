@@ -68,8 +68,15 @@ uvicorn main:app --reload     # http://localhost:8000
 Hot reload in Docker: `docker compose -f docker-compose.dev.yml up`.
 
 Hosted at [waytrace.org](https://waytrace.org) if you would rather not install
-anything. The self-hosted build has no accounts, no per-scan snapshot ceiling,
-and a Settings page for every scan and archive.org option.
+anything. The self-hosted build has no accounts, a per-scan snapshot ceiling
+that is yours to set or remove, and a Settings page for the scan and
+archive.org options.
+
+It has no password either. Started as shown above, it is reachable on
+`127.0.0.1` only, and it answers to `localhost` and IP addresses only.
+Reaching it by a name, through a reverse proxy or from another origin takes
+one line of `.env` each, see [Upgrading](#upgrading) and
+[SECURITY.md](SECURITY.md#running-your-own-instance).
 
 ## Usage
 
@@ -134,8 +141,9 @@ read without it. A value that was simply not seen again carries no such claim.
 1. cdx.py         ask archive.org's CDX index which HTML captures exist
 2. filters.py     score paths by OSINT value, spread the pick across years,
                   drop captures whose digest is identical to one already taken
-3. scraper.py     fetch the chosen pages, concurrency-capped, with an AIMD
-                  governor that backs off when archive.org asks it to
+3. scraper.py     fetch the chosen pages whole, on reused connections,
+                  concurrency-capped, under an AIMD governor that slows down
+                  and pauses every request when archive.org asks it to
 4. extractor/     48 category modules, regex plus selectolax DOM parsing
 ```
 
@@ -151,12 +159,70 @@ Everything lives in `.env`. The ones worth knowing:
 |---|---|---|
 | `MAX_CONCURRENT_SCRAPES` | `4` | Per-scan request cap against archive.org |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Process-wide ceiling shared by every running scan |
+| `ARCHIVE_RATE_MIN` | `20` | Floor of the adaptive request rate, in requests per minute. It was `60`, which left a refusal almost nothing to cut |
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it, which is what you want self-hosted |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
+| `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
+| `TRUST_PROXY_HEADERS` | `0` | `1` when a reverse proxy you control sets `X-Real-IP` or `X-Forwarded-For`. At `0` those headers are ignored |
+| `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser. It used to default to `http://localhost:5173,http://localhost:3000` |
 | `DATABASE_URL` | unset | SQLite path. Unset, it lands at `waytrace.db` in the repository root |
 
-Full list in [`.env.example`](.env.example).
+Full list in [`.env.example`](.env.example), one line per setting.
+
+The Settings page (`#/config`) changes most of them while the server runs and
+keeps the change across restarts. Three are read once, when the server starts,
+and are set in `.env` only: `CORS_ORIGINS`, `EXPOSE_API_DOCS` and
+`MAX_REQUEST_BODY_BYTES`. The Settings page used to list them, and a value
+saved there was never applied.
+
+## Upgrading
+
+Coming from 2.4.1 or earlier: an instance opened at `http://localhost:8000`,
+or at an IP address, works as before. Three other setups each need a line in
+`.env`, then a restart.
+
+**You reach the instance by a name** (`waytrace.lan`, a domain of yours). Set
+`ALLOWED_HOSTS=waytrace.lan`. Until then every request to that name is
+answered `400`, in plain text:
+
+```
+Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". If that is the address you reach it at (reverse proxy, custom domain), set ALLOWED_HOSTS=waytrace.lan in .env and restart.
+```
+
+**A reverse proxy sits in front.** Set `TRUST_PROXY_HEADERS=1`, and
+`ALLOWED_HOSTS` to the name you browse to. Without the first, nothing fails at
+once: `X-Real-IP` and `X-Forwarded-For` are ignored, so every visitor counts
+as the proxy's own address, and once `MAX_ACTIVE_PER_IP` scans (2) are in
+flight the next one, whoever sends it, is answered `429`:
+
+```json
+{"detail": {"error": "per_ip_limit", "limit": 2, "message": "You already have the maximum number of scans in flight from this connection."}}
+```
+
+The log says why, once, at the first scan submitted through the proxy:
+
+```
+A request carries X-Real-IP / X-Forwarded-For but TRUST_PROXY_HEADERS is off, so the header is ignored. If a reverse proxy you control sets it, set TRUST_PROXY_HEADERS=1: until then every visitor shares the proxy's address and the per-IP scan cap with it.
+```
+
+**The interface is served from another origin than the API** (your own
+frontend, a development server on another port). Set
+`CORS_ORIGINS=http://localhost:5173`, with the origin of that page. Until then
+the browser refuses to hand the API's answers to the page, and a request that
+changes something (`POST`, `PUT`, `DELETE`) is answered `403`:
+
+```json
+{"detail": {"error": "cross_origin", "message": "Cross-origin request refused. If the page you are on is this instance's own address, add its host name to ALLOWED_HOSTS. For any other address that may call the API (another site, a non-standard port), add its origin to CORS_ORIGINS."}}
+```
+
+`curl` and scripts are not affected: a request with neither an `Origin` nor a
+`Sec-Fetch-Site` header does not come from a web page.
+
+A `.env` copied from an older `.env.example` still carries
+`ARCHIVE_RATE_MIN=60`. It keeps working, with a floor of 40 requests per
+minute (half the ceiling) instead of 20: change the line to `20` to get the
+new default.
 
 ## Tests
 
