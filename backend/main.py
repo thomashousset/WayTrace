@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import ipaddress
 import json
+import mimetypes
 import re
 import sys
 from contextlib import asynccontextmanager
@@ -479,6 +480,9 @@ class _GZipExceptStreamMiddleware(GZipMiddleware):
 app.add_middleware(_GZipExceptStreamMiddleware, minimum_size=1024, compresslevel=6)
 
 _STATIC_CACHE = "public, max-age=2592000"  # 30 days for icons/manifest
+# The font files only ever change with a release, under a new name if the
+# design does: a year, and no revalidation on reload.
+_FONT_CACHE = "public, max-age=31536000, immutable"
 
 
 @app.middleware("http")
@@ -487,6 +491,8 @@ async def static_asset_cache(request, call_next):
     path = request.url.path
     if path.startswith("/icons/") or path in ("/favicon.ico", "/manifest.webmanifest"):
         response.headers.setdefault("Cache-Control", _STATIC_CACHE)
+    elif path.startswith("/fonts/"):
+        response.headers.setdefault("Cache-Control", _FONT_CACHE)
     return response
 
 
@@ -496,13 +502,15 @@ async def static_asset_cache(request, call_next):
 # inline styles and inline event handlers. Even with it, the CSP blocks
 # external script origins, restricts XHR to same-origin, and kills framing.
 # Favicon thumbnails load from web.archive.org + Google's favicon service.
+# Fonts are served from /fonts/, so neither style-src nor font-src names a
+# third-party host any more.
 _TS = ""
 _CSP = (
     "default-src 'self'; "
     f"script-src 'self' 'unsafe-inline' {_TS}; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: https:; "
-    "font-src 'self' data: https://fonts.gstatic.com; "
+    "font-src 'self' data:; "
     "connect-src 'self'; "
     f"frame-src 'self' {_TS}; "
     "object-src 'none'; "
@@ -544,6 +552,13 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 from fastapi.staticfiles import StaticFiles as _StaticFiles
 if (FRONTEND_DIR / "icons").is_dir():
     app.mount("/icons", _StaticFiles(directory=str(FRONTEND_DIR / "icons")), name="icons")
+# Inter and JetBrains Mono, shipped with the app so no page load reaches a
+# font CDN (see _FONT_CACHE for how long a browser keeps them). Python 3.12
+# has no MIME type for woff2: unregistered, the files go out as
+# application/octet-stream and the gzip middleware recompresses them for nothing.
+mimetypes.add_type("font/woff2", ".woff2")
+if (FRONTEND_DIR / "fonts").is_dir():
+    app.mount("/fonts", _StaticFiles(directory=str(FRONTEND_DIR / "fonts")), name="fonts")
 
 
 @app.get("/favicon.ico", include_in_schema=False)
