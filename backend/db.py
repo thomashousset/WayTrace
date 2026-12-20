@@ -191,6 +191,22 @@ MIGRATIONS: list[tuple[int, str]] = [
     (24, """
         ALTER TABLE jobs ADD COLUMN source TEXT;
     """),
+    # The favicons a scan downloaded to hash them (services/favicon_hash.py),
+    # kept so the report shows them from this server: the page used to load
+    # each one from web.archive.org, and every reader of a report told
+    # archive.org who they were and which domain they were looking at. A
+    # few rows per scan, 16 at most, each a raster image checked by its first
+    # bytes; the finding names its row by "image". Deleted with its scan
+    # (delete_job) and swept with the expired ones (delete_expired_jobs).
+    (25, """
+        CREATE TABLE IF NOT EXISTS scan_favicons (
+            url_id       TEXT NOT NULL,
+            n            INTEGER NOT NULL,
+            content_type TEXT NOT NULL,
+            data         BLOB NOT NULL,
+            PRIMARY KEY (url_id, n)
+        );
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -205,7 +221,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -714,6 +730,7 @@ async def delete_job(url_id: str) -> bool:
         cur = await db.execute("DELETE FROM jobs WHERE url_id = ?", (url_id,))
         await _delete_scan_pages(db, url_id)
         await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
+        await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
         await db.commit()
         return cur.rowcount > 0
     finally:
@@ -756,6 +773,44 @@ async def get_scan_urls(url_id: str) -> bytes | None:
         cur = await db.execute("SELECT data FROM scan_urls WHERE url_id = ?", (url_id,))
         row = await cur.fetchone()
         return bytes(row[0]) if row and row[0] is not None else None
+    finally:
+        await db.close()
+
+
+async def save_scan_favicons(url_id: str, icons: list[tuple[int, str, bytes]]) -> None:
+    """Store the favicons of a scan, [(n, content type, bytes)], in place of
+    any it had (a scan run again after a restart writes them again)."""
+    db = await get_db()
+    try:
+        await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
+        await db.executemany(
+            "INSERT INTO scan_favicons (url_id, n, content_type, data) VALUES (?, ?, ?, ?)",
+            [(url_id, int(n), str(kind), bytes(data)) for n, kind, data in icons])
+        await db.commit()
+    finally:
+        await db.close()
+
+
+async def get_scan_favicon(url_id: str, n: int) -> tuple[str, bytes] | None:
+    """One stored favicon of a scan: (content type, bytes), or None."""
+    db = await get_db()
+    try:
+        cur = await db.execute(
+            "SELECT content_type, data FROM scan_favicons WHERE url_id = ? AND n = ?", (url_id, int(n)))
+        row = await cur.fetchone()
+        return (str(row[0]), bytes(row[1])) if row and row[1] is not None else None
+    finally:
+        await db.close()
+
+
+async def get_scan_favicons(url_id: str) -> dict[int, tuple[str, bytes]]:
+    """Every stored favicon of a scan, by number: what the HTML export embeds."""
+    db = await get_db()
+    try:
+        cur = await db.execute(
+            "SELECT n, content_type, data FROM scan_favicons WHERE url_id = ? ORDER BY n", (url_id,))
+        return {int(n): (str(kind), bytes(data)) for n, kind, data in await cur.fetchall()
+                if data is not None}
     finally:
         await db.close()
 
@@ -1057,6 +1112,8 @@ async def delete_expired_jobs() -> int:
         # The URL inventories of the scans that are gone, the same way. Both
         # columns are primary keys: this is an anti-join on two indexes.
         await db.execute("DELETE FROM scan_urls WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And their favicons: url_id leads the primary key of both tables.
+        await db.execute("DELETE FROM scan_favicons WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:

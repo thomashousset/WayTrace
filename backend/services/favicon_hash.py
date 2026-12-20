@@ -14,11 +14,22 @@ scan), so it is hard-gated:
   * every fetch is best-effort: any error just leaves that favicon un-hashed.
 
 It must never block or fail a scan.
+
+The bytes it downloads are also what the report shows. The page used to load
+each icon from web.archive.org itself, so every reader of a report, the
+person a link was sent to included, handed archive.org their address, the
+domain investigated and the instance's origin, without having asked for
+anything. A scan that hashes inside ``keeping(kept)`` now leaves the raster
+icons it read in ``kept``; the scan stores them with its results and the
+instance serves them (GET /api/s/{url_id}/favicons/{n}). Not one request more
+goes to archive.org: these are the bytes just hashed.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
+import contextvars
 import hashlib
 import re
 import time
@@ -42,6 +53,92 @@ _MAX_FAVICONS = 16
 _FETCH_TIMEOUT = 15
 
 _TS_RE = re.compile(r"/web/(\d+)")
+
+# What a scan keeps of the icons it hashed, to show them from this server.
+# An icon over the first bound is shown as a placeholder; past the other two
+# a scan keeps no more (one row of 16 icons at most, half a megabyte).
+_KEEP_MAX_BYTES = 128 * 1024
+_KEEP_MAX_ICONS = _MAX_FAVICONS
+_KEEP_MAX_TOTAL = 512 * 1024
+# The types an icon is kept and served as, told by its first bytes, never by
+# the Content-Type archive.org answered or the extension of its address. No
+# SVG: a document that can carry script is not served as it is, and turning
+# it into pixels would take a dependency. Anything else is not kept.
+IMAGE_TYPES = ("image/png", "image/gif", "image/jpeg", "image/webp", "image/x-icon")
+
+
+def image_type(data: bytes) -> str | None:
+    """The type of a raster icon from its signature, or None."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    # An ICO directory: reserved 0, type 1 (2 is a cursor), at least one image.
+    if len(data) >= 6 and data[:4] == b"\x00\x00\x01\x00" and int.from_bytes(data[4:6], "little") >= 1:
+        return "image/x-icon"
+    return None
+
+
+# The list the hashing of this scan leaves its icons in, when it is asked to
+# (keeping). A context variable rather than an argument: the tasks that fetch
+# the icons inherit it, and every double of hash_favicons keeps its signature.
+_KEPT: contextvars.ContextVar[list | None] = contextvars.ContextVar("favicon_kept", default=None)
+
+
+@contextlib.contextmanager
+def keeping(kept: list):
+    """Inside this block, hash_favicons appends (item, type, bytes) to
+    ``kept`` for each raster icon it hashed and that is small enough."""
+    token = _KEPT.set(kept)
+    try:
+        yield kept
+    finally:
+        _KEPT.reset(token)
+
+
+def keep_icon(item: dict, data: bytes) -> bool:
+    """Offer the bytes of an icon just hashed to the scan that asked for them,
+    if any. Only an image this server can serve as it is is taken."""
+    kept = _KEPT.get()
+    if kept is None or not data or len(data) > _KEEP_MAX_BYTES:
+        return False
+    kind = image_type(data)
+    if kind is None:
+        return False
+    kept.append((item, kind, bytes(data)))
+    return True
+
+
+def numbered_icons(kept: list) -> tuple[list[tuple[dict, int]], list[tuple[int, str, bytes]]]:
+    """Number the icons kept by a scan: ([(item, n)], [(n, type, bytes)]).
+
+    The same image under two addresses is stored once. Oldest first, then by
+    address, so the numbers do not depend on which download ended first. The
+    bounds of a scan apply here: past them an icon gets no number, and its
+    finding shows a placeholder."""
+    order = sorted(kept, key=lambda k: (str(k[0].get("first_seen") or ""), str(k[0].get("url") or "")))
+    by_digest: dict[str, int] = {}
+    marks: list[tuple[dict, int]] = []
+    rows: list[tuple[int, str, bytes]] = []
+    total = 0
+    for item, kind, data in order:
+        if kind not in IMAGE_TYPES or len(data) > _KEEP_MAX_BYTES:
+            continue
+        digest = hashlib.sha256(data).hexdigest()
+        n = by_digest.get(digest)
+        if n is None:
+            if len(rows) >= _KEEP_MAX_ICONS or total + len(data) > _KEEP_MAX_TOTAL:
+                continue
+            n = len(rows)
+            by_digest[digest] = n
+            rows.append((n, kind, data))
+            total += len(data)
+        marks.append((item, n))
+    return marks, rows
 
 
 def _mmh3_x86_32(data: bytes, seed: int = 0) -> int:
@@ -134,7 +231,8 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
     """Attach md5 + sha256 to favicon items in place. Returns count hashed.
 
     Best-effort and breaker-gated: returns 0 immediately when the archive.org
-    breaker is open, and silently skips any favicon that errors."""
+    breaker is open, and silently skips any favicon that errors. Inside
+    keeping(), the icons hashed are also left for the scan to store."""
     if not favicons:
         return 0
     if archive_health.is_open():
@@ -233,6 +331,8 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
             item["sha256"] = hashlib.sha256(data).hexdigest()
             # Shodan pivot: http.favicon.hash:<this value>
             item["shodan"] = shodan_favicon_hash(data)
+            # The same bytes, for the report to show (see keeping).
+            keep_icon(item, data)
             archive_health.record_success()
             hashed += 1
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:

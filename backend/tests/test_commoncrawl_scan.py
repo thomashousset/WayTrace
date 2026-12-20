@@ -478,7 +478,8 @@ async def test_a_base_at_version_23_gets_the_column_and_keeps_its_scans(tmp_path
     version = (await (await conn.execute("PRAGMA user_version")).fetchone())[0]
     cols = {r[1] for r in await (await conn.execute("PRAGMA table_info(jobs)")).fetchall()}
     await conn.close()
-    assert version == 24 and "source" in cols
+    # Up to the latest migration (25 added the kept favicons).
+    assert version == db.MIGRATIONS[-1][0] >= 24 and "source" in cols
     # The scan from before reads as a Wayback one, and is reused as such.
     assert (await db.find_recent_scan_for_domain(DOMAIN, None))["url_id"] == "old"
     await db.save_job(url_id="new", domain=DOMAIN, client_ip=None, created_at=now,

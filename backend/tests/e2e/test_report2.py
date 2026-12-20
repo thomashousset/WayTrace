@@ -430,10 +430,14 @@ def test_favicon_source_url_with_quote_does_not_inject(live_server, page):
     ]
     _open_with(page, live_server, findings)
     page.locator("#r2-vbtn-activity").click()
-    img = page.locator("#r2-main img.r2-favimg")
-    assert img.count() == 1
-    # The onerror handler must be the benign built-in, not the injected one.
-    assert "window.__xss" not in (img.first.get_attribute("onerror") or "")
+    # The scan kept no copy of this icon: no image is loaded (the page never
+    # asks archive.org for one), the tile is the placeholder and a link to
+    # the archived icon, built on the icon's own address.
+    assert page.locator("#r2-main img.r2-favimg").count() == 0
+    tile = page.locator("#r2-main a.r2-favico")
+    assert tile.count() == 1
+    assert tile.first.get_attribute("href") == "https://web.archive.org/web/20230101000000im_/https://x/favicon.ico"
+    assert tile.first.get_attribute("onerror") is None
     # And nothing executed.
     assert page.evaluate("() => window.__xss") in (None, 0)
 

@@ -93,9 +93,11 @@ Three independent things, none of which relies on the machine being offline:
    only route out is a proxy on loopback that refuses everything and records
    what was asked for. A page that asks for an outside address fails the run
    by name; what Firefox asks for on its own account (add-on and update
-   checks) is refused the same way and listed in the summary. Favicon
-   thumbnails, which the report loads from the archive, are served from a
-   local copy under `/__capture__/`.
+   checks) is refused the same way and listed in the summary. The report
+   loads no image from another host: its favicons are the copies the scan
+   kept, served by the instance. The synthetic archive answers the icon of
+   the WordPress years as an SVG document, which a scan never keeps, so the
+   pictures also show the placeholder of an icon without a copy.
 
 Firefox keeps its own process sandbox. `--no-browser-sandbox` switches it off
 for a container in which it cannot start; the pages it loads all come from

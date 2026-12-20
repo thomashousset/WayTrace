@@ -19,10 +19,13 @@ stylesheet the @import rules and any @font-face that points at a file.
 The fonts are not embedded. The page's own font rules sit in index.html,
 switched off, and the page only switches them on when it carries no preload:
 an exported report is set in the system fonts named after them in the same
-stacks. An archived favicon falls back to its placeholder.
+stacks. The favicons the scan kept are embedded as data: images (the page
+reads them from `favicon_images` in the preload); one it did not keep shows
+its placeholder.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 from pathlib import Path
@@ -121,10 +124,28 @@ def _read_sibling(path: Path, name: str) -> str | None:
         return None
 
 
-def build_standalone_html(job: dict, *, frontend_path: Path | None = None) -> str:
-    """Return a complete, self-contained HTML page with the scan data inlined."""
+def _favicon_images(favicons: dict | None) -> dict[str, str]:
+    """The kept favicons of a scan, {n: (type, bytes)}, as data: URLs by
+    number. Only the raster types the instance itself serves."""
+    from services.favicon_hash import IMAGE_TYPES, image_type
+    out = {}
+    for n, (kind, data) in sorted((favicons or {}).items()):
+        if kind in IMAGE_TYPES and image_type(data) == kind:
+            out[str(int(n))] = f"data:{kind};base64,{base64.b64encode(data).decode('ascii')}"
+    return out
+
+
+def build_standalone_html(job: dict, *, frontend_path: Path | None = None,
+                          favicons: dict | None = None) -> str:
+    """Return a complete, self-contained HTML page with the scan data inlined.
+
+    ``favicons`` are the icons kept with the scan (db.get_scan_favicons),
+    embedded so the file shows them without asking anyone for anything."""
     path = frontend_path or _FRONTEND_PATH
     html = path.read_text(encoding="utf-8")
+    images = _favicon_images(favicons)
+    if images:
+        job = {**job, "favicon_images": images}
 
     # Before anything is inlined, so only the page's own markup is searched.
     html = _PRELOAD_LINK_RE.sub("", _REMOTE_LINK_RE.sub("", html))

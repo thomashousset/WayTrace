@@ -442,6 +442,15 @@ collect personal data: `usernames`, `bank_details`, `messaging_handles`. A scan 
 without the setting lists them with no finding.
 <!-- END GENERATED: categories -->
 
+A favicon whose icon the scan kept also carries `image`, an integer: the
+number this instance serves the icon under, `GET /api/s/{url_id}/favicons/{n}`
+(see [API.md](API.md)), so a report shows it without the reader's browser
+asking web.archive.org for anything. The scan keeps the icons it downloads to
+hash them, without a request more: PNG, GIF, JPEG, WebP and ICO, told by
+their first bytes, 128 KB each at most, 16 icons and 512 KB a scan. An SVG
+icon is hashed and never kept. A favicon without `image` has no copy; the
+number means something only to the instance that ran the scan.
+
 ## JSON Lines
 
 One JSON object per line, UTF-8, each line ending with `\n`; a line break

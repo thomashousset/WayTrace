@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, unquote
+from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -60,6 +60,10 @@ HOLD_SECONDS = 30.0
 
 _GIF = (b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,"
         b"\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")
+
+# The icon a synthetic site serves as an SVG document (see hash_favicons).
+_SVG_ICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+             b'<rect width="32" height="32" fill="#c82828"/></svg>')
 
 _FRAME_PAGE = b"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>capture frame</title>
@@ -285,31 +289,27 @@ def _make_doubles(stall_at: int):
     async def hash_favicons(favicons, domain) -> int:
         """Favicon hashing, from the bytes the synthetic archive holds.
 
-        The report builds the address of a favicon thumbnail from the
-        finding's source_url, on web.archive.org. Pointing that field at this
-        server's own copy of the archive (same path, under /__capture__/) is
-        what keeps the page from asking archive.org for an image."""
+        The icons are kept as the real hashing keeps them
+        (favicon_hash.keep_icon): the report shows them from the instance,
+        which never makes the page ask archive.org for an image. The icon of
+        the WordPress years is answered here as an SVG document, as some
+        sites serve theirs: hashed like any other and never kept, so the
+        pictures also show the placeholder an icon gets when the scan kept
+        no copy of it."""
         hashed = 0
         newest = sorted(favicons, key=lambda f: f.get("first_seen") or "", reverse=True)
         limit = getattr(favicon_hash, "_MAX_FAVICONS", 16)
-        for item in favicons:
-            # In a scan of both archives the hashing is handed copies, each
-            # pointing at its finding under "_of": that one is rewritten too,
-            # or the report would ask archive.org for the thumbnail.
-            for target in (item, item.get("_of")):
-                if not isinstance(target, dict):
-                    continue
-                source = target.get("source_url") or ""
-                if source.startswith("https://web.archive.org/"):
-                    target["source_url"] = PREFIX + source[len("https://"):]
         for item in newest[:limit]:
             stamp = _WAYBACK_TS_RE.search(item.get("source_url") or "")
             data = synthetic.icon(item.get("url") or "", stamp.group(1) if stamp else "")
             if not data:
                 continue
+            if "/wp-content/" in (item.get("url") or ""):
+                data = _SVG_ICON
             item["md5"] = hashlib.md5(data).hexdigest()
             item["sha256"] = hashlib.sha256(data).hexdigest()
             item["shodan"] = favicon_hash.shodan_favicon_hash(data)
+            favicon_hash.keep_icon(item, data)
             hashed += 1
         return hashed
 
@@ -357,7 +357,6 @@ def _make_cc_doubles():
 
 _HEAD_RE = re.compile(rb"<head[^>]*>", re.IGNORECASE)
 _DRIVER_TAG = b'<script src="' + PREFIX.encode() + b'driver.js"></script>'
-_MIRROR_RE = re.compile(r"^web\.archive\.org/web/(\d+)[a-z_]*/(.+)$")
 
 
 class _Wrapped:
@@ -425,13 +424,7 @@ class _Wrapped:
             self.owner._holds.setdefault(shot, asyncio.Event()).set()
             await self._reply(send, 200, b"{}", "application/json")
         else:
-            mirrored = _MIRROR_RE.match(unquote(rest))
-            data = synthetic.icon(mirrored.group(2), mirrored.group(1)) if mirrored else None
-            if data:
-                await self._reply(send, 200, data, "image/png")
-            else:
-                # As the real archive would for a page asked for as an image.
-                await self._reply(send, 404, b"not an image in the synthetic archive\n", "text/plain")
+            await self._reply(send, 404, b"not a capture-server path\n", "text/plain")
 
     async def _page(self, scope, receive, send, framed: bool) -> None:
         # Ask for the page uncompressed and unconditionally, so it can be edited.

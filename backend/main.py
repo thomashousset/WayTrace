@@ -524,7 +524,9 @@ async def static_asset_cache(request, call_next):
 # 'unsafe-inline' is required: the single-file frontend uses inline <script>,
 # inline styles and inline event handlers. Even with it, the CSP blocks
 # external script origins, restricts XHR to same-origin, and kills framing.
-# Favicon thumbnails load from web.archive.org + Google's favicon service.
+# Images come from this instance only: the favicons of a report are the
+# copies its scan kept (/api/s/{url_id}/favicons/{n}), where they used to be
+# loaded from web.archive.org by every reader's browser, unasked.
 # Fonts are served from /fonts/, so neither style-src nor font-src names a
 # third-party host any more.
 _TS = ""
@@ -532,7 +534,7 @@ _CSP = (
     "default-src 'self'; "
     f"script-src 'self' 'unsafe-inline' {_TS}; "
     "style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: https:; "
+    "img-src 'self' data:; "
     "font-src 'self' data:; "
     "connect-src 'self'; "
     f"frame-src 'self' {_TS}; "

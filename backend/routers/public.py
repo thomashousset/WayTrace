@@ -27,6 +27,8 @@ from db import (
     get_db,
     get_job_head,
     get_job_raw,
+    get_scan_favicon,
+    get_scan_favicons,
     get_scan_urls,
     list_domain_scans,
     search_scan_pages,
@@ -34,6 +36,7 @@ from db import (
 )
 from services import scan_compare, url_inventory
 from services.export_formats import iter_jsonl, make_report
+from services.favicon_hash import IMAGE_TYPES, image_type
 from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
@@ -366,10 +369,15 @@ async def export_scan_html(url_id: str):
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
 
+    # The favicons kept with the scan travel inside the file, as data: images:
+    # an exported report reaches for nothing.
+    icons = await get_scan_favicons(url_id)
+
     def _build() -> str:
         # The export is a file people hand over, so it gets the same view as
         # the share link and not the whole row.
-        return build_standalone_html(_public_view({**persisted, "results": _parsed(persisted)}))
+        return build_standalone_html(_public_view({**persisted, "results": _parsed(persisted)}),
+                                     favicons=icons)
     # In a thread: reading the results and laying the page out took the event
     # loop a few hundred milliseconds on a large report.
     html = await asyncio.to_thread(_build)
@@ -384,6 +392,30 @@ async def export_scan_html(url_id: str):
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/s/{url_id}/favicons/{n}")
+async def scan_favicon(url_id: str, n: int):
+    """A favicon the scan downloaded to hash it, served by this instance so a
+    report never has the reader's browser ask web.archive.org for it (their
+    address, the domain and this instance's origin went with each request).
+    `n` is the finding's "image". Same access as the report: the url_id; the
+    headers of every /api/s/ answer (no-store, noindex, no-referrer) come from
+    main.security_headers."""
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+    icon = await get_scan_favicon(url_id, n) if 0 <= n < 10_000 else None
+    # The type is told again by the bytes, not taken from the row: whatever
+    # wrote it, nothing but one of these images leaves under an image type.
+    if icon is None or icon[0] not in IMAGE_TYPES or image_type(icon[1]) != icon[0]:
+        raise HTTPException(status_code=404, detail="Favicon not kept")
+    return Response(content=icon[1], media_type=icon[0], headers={
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": f'inline; filename="favicon-{n}"',
+    })
 
 
 # Excel, LibreOffice and Sheets all treat a cell opening with one of these as

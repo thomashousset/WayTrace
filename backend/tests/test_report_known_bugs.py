@@ -19,13 +19,16 @@ def _fn(name: str) -> str:
 
 
 def test_a_favicon_is_asked_for_at_the_address_of_the_icon():
-    src = _fn("_r2FavSrc")
+    # The page no longer loads the archived icon (the instance serves the copy
+    # its scan kept, _r2FavSrc); the link a reader may open still names the
+    # icon, not the page that carried it.
+    src = _fn("_r2FavArchived")
     assert "m.url" in src and "im_/" in src
     assert "new URL(" in src                       # a relative icon address, resolved on its page
-    for user in ("report2Favicons", "_r2SetHeaderFavicon"):
-        body = _fn(user)
-        assert "_r2FavSrc(" in body
-        assert "source_url.replace(" not in body
+    assert "_r2FavSrc(" in _fn("_r2SetHeaderFavicon") and "_r2FavTile(" in _fn("report2Favicons")
+    assert "_r2FavSrc(" in _fn("_r2FavTile") and "_r2FavArchived(" in _fn("_r2FavTile")
+    for user in ("report2Favicons", "_r2SetHeaderFavicon", "_r2FavTile"):
+        assert "source_url.replace(" not in _fn(user)
 
 
 def test_favicons_are_shown_oldest_first():
