@@ -3,23 +3,51 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from typing import Any
+from urllib.parse import unquote
 
 from typing import Literal
 
 import idna
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# These patterns end on \Z and are applied with fullmatch, and their digits
+# are written [0-9]. "$" also matches just before a trailing newline, and "\d"
+# takes any Unicode digit: "20200101000000\n" and fourteen full-width digits
+# both passed as a timestamp, and "example.com\n" as a domain.
 DOMAIN_RE = re.compile(
     r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+"
     # A letters-only extension, or a punycode one (.xn--p1ai is .рф).
-    r"(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9\-]{1,59})$"
+    r"(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9\-]{1,59})\Z"
 )
 
-IP_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+IP_RE = re.compile(r"^[0-9]{1,3}(?:\.[0-9]{1,3}){3}\Z")
 
-TIMESTAMP_RE = re.compile(r"^\d{14}$")
-WAYBACK_URL_RE = re.compile(r"^https?://[^\s]{3,2048}$")
-DATE_MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+TIMESTAMP_RE = re.compile(r"^[0-9]{14}\Z")
+WAYBACK_URL_RE = re.compile(r"^https?://[^\s]{3,2048}\Z")
+DATE_MONTH_RE = re.compile(r"^[0-9]{4}-[0-9]{2}\Z")
+
+
+def _has_dot_dot_segment(url: str) -> bool:
+    """True when a path segment of `url` is "..", plain or percent-encoded.
+
+    A snapshot URL is appended to https://web.archive.org/web/<timestamp>/ and
+    the HTTP client resolves dot segments over the whole path before sending:
+    enough of them and the request goes to another archive.org endpoint than
+    the capture. The scraper refuses such a page when its turn comes
+    (escapes_archived_site); a request that lists one is refused here, before
+    anything is queued. Stricter than the scraper on purpose: a ".." that
+    stays inside the site is not requested as written either, so nothing
+    worth scanning is lost. The query string is left alone, the client does
+    not resolve it."""
+    head = re.split(r"[?#]", url, maxsplit=1)[0]
+    for _ in range(4):
+        decoded = unquote(head)
+        if decoded == head:
+            break
+        head = decoded
+    else:
+        return True   # still encoded after four rounds: not written by accident
+    return ".." in re.split(r"[/\\]", head)
 
 
 def _normalize_domain(v: str) -> str:
@@ -39,9 +67,9 @@ def _normalize_domain(v: str) -> str:
             v = idna.encode(v, uts46=True).decode("ascii")
         except (idna.IDNAError, UnicodeError):
             raise ValueError(f"Invalid domain format: {v}") from None
-    if IP_RE.match(v):
+    if IP_RE.fullmatch(v):
         raise ValueError("IP addresses are not supported, use a domain name")
-    if not DOMAIN_RE.match(v):
+    if not DOMAIN_RE.fullmatch(v):
         raise ValueError(f"Invalid domain format: {v}")
     return v
 
@@ -55,7 +83,7 @@ class SnapshotRef(BaseModel):
     @field_validator("timestamp")
     @classmethod
     def _ts_format(cls, v: str) -> str:
-        if not TIMESTAMP_RE.match(v):
+        if not TIMESTAMP_RE.fullmatch(v):
             raise ValueError("timestamp must be 14 digits (YYYYMMDDhhmmss)")
         return v
 
@@ -65,8 +93,10 @@ class SnapshotRef(BaseModel):
         # The scraper embeds this URL into a Wayback fetch; requiring a
         # plain http(s) scheme blocks the obvious SSRF-adjacent attempts
         # (javascript:, data:, file:, ftp: that the user could try).
-        if not WAYBACK_URL_RE.match(v):
+        if not WAYBACK_URL_RE.fullmatch(v):
             raise ValueError("url must be a plain http(s) URL")
+        if _has_dot_dot_segment(v):
+            raise ValueError("url must not contain a '..' path segment")
         return v
 
 
@@ -123,7 +153,7 @@ class ScanConfig(BaseModel):
     def _date_month(cls, v: str | None) -> str | None:
         if v is None:
             return v
-        if not DATE_MONTH_RE.match(v):
+        if not DATE_MONTH_RE.fullmatch(v):
             raise ValueError("date must be YYYY-MM")
         return v
 
