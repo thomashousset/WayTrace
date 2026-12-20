@@ -16,13 +16,15 @@ Client (Browser / curl)
 │  ├── scan.py       preflight, scan, jobs     │
 │  ├── health.py     health, stats, status     │
 │  ├── public.py     /s/{url_id}, search,      │
-│  │                 exports, local scans      │
+│  │                 exports, URL inventory,   │
+│  │                 comparison, local scans   │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
 │  ├── store.py   in-memory job index + queue  │
 │  └── db.py      SQLite (jobs, findings,      │
-│                 page FTS, app_state KV)      │
+│                 page FTS, URL inventories,   │
+│                 app_state KV)                │
 ├──────────────────────────────────────────────┤
 │  Scan Pipeline (run_scan)                    │
 │  ┌────────────────────────────────┐          │
@@ -45,7 +47,8 @@ archive.org (CDX API + Wayback Machine)
    URL in the fallback query sent when that one fails), paginated via
    resumeKey, and its answer is cached on disk for six hours. The rows
    that are not a `text/html` capture answered `200` are dropped on our side
-   (`filters.is_usable_capture`).
+   (`filters.is_usable_capture`), after every row, those included, has been
+   counted into the URL inventory (see [URL inventory](#url-inventory)).
 2. **Smart filter** (`services/filters.py`): score each path by OSINT value,
    apply the depth preset and date range, and select a diverse,
    year-proportional set of snapshots within the cap budget.
@@ -60,6 +63,44 @@ archive.org (CDX API + Wayback Machine)
 
 Steps 3 and 4 overlap: each page is handed to the extraction as it arrives,
 so findings start appearing while pages are still coming in.
+
+## URL inventory
+
+`services/url_inventory.py` turns the rows of the capture index into one line
+per address: first and last capture, number of captures, MIME types, the
+statuses over time, distinct digests, the kind of file, a flag on obviously
+sensitive names, and a state (`live`, `removed`, `gone_quiet`, `never_ok`;
+the rule is in the module and in [API.md](API.md#url-inventory)). It sends
+nothing: the rows are the ones the index request brings anyway.
+
+- **Where it is built.** In `services/cdx.py`, while the index is read: each
+  page of rows, once parsed, is handed to a `url_inventory.Builder` (in a
+  thread) before the usable captures are picked out, the resume pages too.
+  The builder does not keep the rows: each one becomes 18 bytes in four flat
+  arrays, and each address an entry keyed by a hash of its normalised form.
+  When the index has been read, each address's captures are sorted, its
+  state decided, the `URL_INVENTORY_MAX` (25 000) addresses that matter most
+  kept, and the result written straight into a compressed stream. Measured
+  on a 37 500-row index: 4.5 MB while it is read, 7.4 MB at the peak, about
+  0.7 s of CPU, 0.33 MB kept; on 500 000 rows, 34 MB, 44 MB and 0.4 MB.
+- **Where it is kept.** Beside the cached index, in a file of its own
+  (`<domain>~inventory.json.gz`), so the preflight, which reads the index on
+  every look at the scope page, never loads it. A scan that was handed its
+  captures by the scope page does not read the index, and takes the
+  inventory from there; none is asked for when there is none. The file goes
+  with its index: same age bound, same size bound, deleted when the last
+  scan of the domain is.
+- **Where it is stored.** At the end of the scan the pages it downloaded are
+  marked on it (downloaded, and read in full), and it is stored compressed,
+  one row per scan, in the `scan_urls` table: written once, read whole by
+  the listing, the exports and the comparison, 15 to 35 bytes an address
+  on the synthetic indexes measured.
+  `meta.urls` carries its totals. It is deleted with the scan, and swept
+  with the expired ones.
+- **Comparing two scans** (`services/scan_compare.py`) reads both stored
+  inventories: the record of the pages each scan read is what tells "this
+  page was not read again" from "this page was read again without the
+  value".
 
 ## Downloading the pages
 
@@ -140,8 +181,9 @@ contact.
 - `store.py` keeps an in-memory index of live jobs for cheap progress polling,
   plus the scan queue (one scan runs at a time by default; the rest wait).
 - `db.py` persists everything in SQLite: finished scans and their findings,
-  full-text search over the scraped pages, and an `app_state` key/value table
-  (instance settings, runtime config overrides).
+  full-text search over the scraped pages, the URL inventory of each scan
+  (`scan_urls`), and an `app_state` key/value table (instance settings,
+  runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.
 - A finished scan is addressed by its `url_id`, a 24-char random token

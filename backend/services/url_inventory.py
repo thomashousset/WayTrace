@@ -807,7 +807,7 @@ def attach_pages(inventory: dict, pages: list[dict]) -> dict:
     inventory["pages"] = seen
     summary = inventory.setdefault("summary", _empty_summary())
     summary["downloaded"] = sum(1 for e in inventory.get("entries") or () if e[0] in seen)
-    summary["pages_read"] = len(seen)
+    summary["downloaded_total"] = len(seen)
     return inventory
 
 
