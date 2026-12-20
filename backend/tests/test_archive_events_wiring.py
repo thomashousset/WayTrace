@@ -32,6 +32,7 @@ from yarl import URL
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services import archive_events, cdx, identity, scraper  # noqa: E402
+from tests.fake_archive import ChunkedBody  # noqa: E402
 
 # aiohttp's exceptions format themselves from these, so building them with None
 # makes str(exc) raise inside aiohttp and hides the behaviour under test. They
@@ -115,8 +116,7 @@ def _reponse(status, headers=None, body=b"[]"):
     else:
         resp.raise_for_status = MagicMock(return_value=None)
     resp.read = AsyncMock(return_value=body)
-    resp.content = MagicMock()
-    resp.content.read = AsyncMock(return_value=body)
+    resp.content = ChunkedBody(body)
     resp.__aenter__ = AsyncMock(return_value=resp)
     resp.__aexit__ = AsyncMock(return_value=False)
     return resp

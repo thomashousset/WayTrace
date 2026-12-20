@@ -18,6 +18,7 @@ import pytest
 
 from config import settings
 from services import scraper
+from tests.fake_archive import ChunkedBody
 
 
 @pytest.fixture
@@ -51,9 +52,12 @@ def test_spread_order_starts_at_both_ends_of_the_period():
     assert max(first_tenth) > 2900
 
 
-class _FakeContent:
-    async def read(self, *a):
-        return b"<html></html>"
+class _FakeContent(ChunkedBody):
+    """The page body, delivered in several reads as a connection does."""
+    body = b"<html></html>"
+
+    def __init__(self):
+        super().__init__(self.body, piece=5)
 
 
 class _FakeResp:
