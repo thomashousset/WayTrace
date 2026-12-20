@@ -217,6 +217,7 @@ JSONL_FINDING = {
     "source_url": F((STR, NULL)),
     "source_captured_at": F((STR, NULL)),
     "source_page_id": F((INT, NULL)),
+    "sources": F((OBJ, NULL)),
     "attrs": F(OBJ),
 }
 

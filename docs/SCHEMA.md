@@ -231,7 +231,7 @@ any category; the category adds its own ([Categories](#categories)).
 | `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". Only the Wayback Machine's captures prove it: in a scan that read Common Crawl, a Common Crawl capture can keep a value from being called removed, never make it so. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that page within the scan: two findings with the same number come from the same capture. |
-| `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is in `attrs`. |
+| `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
 Findings are sorted by `occurrences`, most frequent first.
 
@@ -450,7 +450,7 @@ ISO 8601.
 |---|---|---|
 | `record` | string | `"finding"`. |
 | `domain` | string | The domain scanned, on every line so a line stands alone. |
-| `category` | string | One of the 48 [categories](#categories). |
+| `category` | string | One of the [categories](#categories). |
 | `level` | string | `LEAK`, `PIVOT`, `CONTEXT` or `BACKGROUND`: the level the report page gives this finding (below). |
 | `value` | string | The canonical value, read from the field the [category table](#categories) names. |
 | `first_seen` | string or null | `YYYY-MM`. |
@@ -458,8 +458,9 @@ ISO 8601.
 | `occurrences` | integer | Captures carrying the value. |
 | `presence` | string | `in_last_capture`, `removed`, `not_seen_again` or `unknown` (below). |
 | `source_url` | string or null | The archived capture the value was first read on. |
-| `source_captured_at` | string or null | The instant of that capture, from its address: the date to the second, where `first_seen` gives the month. |
+| `source_captured_at` | string or null | The instant of that capture, from its address (the timestamp of a Wayback address, the `from=` of a Common Crawl index lookup): the date to the second, where `first_seen` gives the month. |
 | `source_page_id` | integer or null | Number of that page within the scan. |
+| `sources` | object or null | On a scan that read Common Crawl too, what each archive saw of the value: `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, as in the JSON report. Null on a scan of the Wayback Machine only. |
 | `attrs` | object | Every other field of the finding as stored, except a field whose content is exactly `value`. Its keys are those of the category table: `{"source": "html"}` for a subdomain, `{"type": "SendGrid", "tier": "secret"}` for a key. |
 
 `level` follows the rule of the report page: a highlight that lists values
