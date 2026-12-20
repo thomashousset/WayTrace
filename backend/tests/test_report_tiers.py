@@ -22,8 +22,11 @@ def _fn(name: str) -> str:
 
 
 def test_no_copy_of_the_rules_is_written_in_the_page():
+    # The level comes from the registry (CAT_META, generated from it), and a
+    # category it does not name from the report's highlights.
     assert "const CAT_TIER" not in APP
-    assert "_r2CatTier[c] || 'BACKGROUND'" in _fn("_r2Tier")
+    tier = _fn("_r2Tier")
+    assert "CAT_META[c] && CAT_META[c].level" in tier and "_r2CatTier[c] || 'BACKGROUND'" in tier
 
 
 def test_the_tiers_are_read_from_the_highlights_of_the_report():
@@ -45,7 +48,7 @@ def test_the_tiers_are_known_before_the_categories_are_sorted_by_them():
 
 def test_the_merged_category_is_neither_listed_nor_counted():
     body = _fn("renderReport2")
-    assert "!MERGED_AWAY_CATS.has(c)" in body and "_r2ScopeCats()" in body
+    assert "!MERGED_AWAY_CATS.has(c)" in body and "_r2ScopeCats(byCat)" in body
     assert "REPORT2_SCOPE.length" not in APP
 
 
@@ -61,9 +64,11 @@ def test_a_running_scan_does_not_guess_levels():
     assert "_r2Tier(" not in _fn("_liveFindingsHTML")
 
 
-def test_highlights_in_another_language_are_not_shown_in_english():
+def test_highlights_are_written_from_their_key():
     card = _fn("_r2HighlightsCard")
-    assert "en && h.detail" in card and "en && h.pivot_tip" in card
-    assert "_r2HighlightTitle(h, cat, vals)" in card
-    title = _fn("_r2HighlightTitle")
-    assert "LANG === 'en'" in title and "rp.hl.title" in title
+    assert "_r2HlText(h, 'title')" in card and "_r2HlText(h, 'tip')" in card
+    # The detail is a few values: shown in every language.
+    assert "(h.detail ? " in card
+    text = _fn("_r2HlText")
+    # An unknown key, or a scan from before keys, keeps the server's English.
+    assert "if (LANG === 'en' || !h.key) return english;" in text and "if (tpl === k) return english;" in text

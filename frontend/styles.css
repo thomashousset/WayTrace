@@ -1446,6 +1446,10 @@
     .u-count:empty { display: none; }
     .u-tablewrap { overflow-x: auto; }
     .u-dt { width: 100%; }
+    /* Not sticky here: a header held under the query bar landed in the
+       middle of an opened proof and hid it. The inventory's columns are few
+       and named once. */
+    .dt.u-dt thead th { position: static; }
     .u-dt td { vertical-align: top; }
     .u-dt .u-state { width: 170px; }
     .u-dt .u-period { width: 200px; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
