@@ -43,7 +43,10 @@ def F(types, required=True, enum=None):
 
 TRUNCATION_REASONS = ("scrape_budget", "incomplete", "extract_budget")
 FAILURE_CODES = ("archive_paused", "cdx_refused", "cdx_timeout", "cdx_error", "cdx_malformed",
-                 "scan_timeout", "restart_loop", "unexpected")
+                 "scan_timeout", "restart_loop", "unexpected",
+                 # A scan of Common Crawl alone (routers/scan._CC_FAILURES).
+                 "commoncrawl_paused", "commoncrawl_blocked", "commoncrawl_unreachable",
+                 "commoncrawl_disabled")
 
 REPORT = {
     "tool": F(STR, enum={"WayTrace"}),
@@ -85,6 +88,33 @@ META = {
     "timings": F(OBJ),
     "archive": F(OBJ),
     "urls": F(OBJ),
+    # Only on a scan that read Common Crawl (services/sources.py).
+    "source": F(STR, required=False, enum={"commoncrawl", "both"}),
+    "sources": F(LIST, required=False),
+    "sources_failed": F(OBJ, required=False),
+    "commoncrawl": F(OBJ, required=False),
+}
+
+META_COMMONCRAWL = {
+    "available": F(BOOL),
+    "error": F((STR, NULL)),
+    "html_snapshots": F(INT),
+    "unique_paths": F(INT),
+    "hosts": F(INT),
+    "date_range": F(OBJ),
+    "crawls": F(LIST),
+    "partial": F(BOOL),
+    "stopped": F((STR, NULL)),
+    "selected": F(INT),
+    "dropped_as_duplicate": F(INT),
+    "pages_scraped": F(INT),
+    "pages_failed": F(INT),
+    "pages_truncated": F(INT),
+    "failures": F(OBJ),
+    "requests": F(OBJ),
+    "request_budget": F((INT, NULL)),
+    "budget_exhausted": F(BOOL),
+    "searchable": F(BOOL),
 }
 
 # The meta of a completed scan whose index held no usable page.
@@ -133,6 +163,8 @@ FINDING = {
     "presence": F(STR, required=False, enum={"removed"}),
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
+    # Only on a scan that read Common Crawl: what each archive saw.
+    "sources": F(OBJ, required=False),
 }
 
 HIGHLIGHT = {
@@ -325,6 +357,7 @@ def _named(rows) -> set[str]:
     ("meta.extraction", META_EXTRACTION),
     ("meta.timings", META_TIMINGS),
     ("meta.archive", META_ARCHIVE),
+    ("meta.commoncrawl", META_COMMONCRAWL),
     ("meta of a failed scan", META_FAILED),
     ("Fields of every finding", FINDING),
     ("highlights", HIGHLIGHT),

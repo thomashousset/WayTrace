@@ -181,6 +181,16 @@ MIGRATIONS: list[tuple[int, str]] = [
             data       BLOB NOT NULL
         );
     """),
+    # The archive a scan read: "wayback", "commoncrawl" or "both"
+    # (services/sources.py). NULL on the scans saved before it existed, which
+    # all read the Wayback Machine. The reuse guardrail matches on it: a
+    # Common Crawl scan is not handed back to someone asking for a Wayback
+    # one, nor the reverse. The fork that brought Common Crawl numbered this
+    # change 14, a number this tree had long used: on a base already past it
+    # the column was never created and every finished scan failed to save.
+    (24, """
+        ALTER TABLE jobs ADD COLUMN source TEXT;
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -195,7 +205,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -390,15 +400,17 @@ async def save_job(
     results: dict | None,
     completed_at: datetime | None = None,
     user_id: int | None = None,
+    source: str | None = None,
 ) -> None:
-    """Insert or update a job row, preserving is_published/published_at on update."""
+    """Insert or update a job row, preserving is_published/published_at on update.
+    `source` is the archive the scan read (None keeps what the row holds)."""
     db = await get_db()
     try:
         await db.execute(
             """INSERT INTO jobs
                  (url_id, domain, client_ip, status, created_at, expires_at,
-                  completed_at, is_published, published_at, meta, results, user_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?)
+                  completed_at, is_published, published_at, meta, results, user_id, source)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?)
                ON CONFLICT(url_id) DO UPDATE SET
                  domain = excluded.domain,
                  client_ip = excluded.client_ip,
@@ -408,14 +420,15 @@ async def save_job(
                  completed_at = excluded.completed_at,
                  meta = excluded.meta,
                  results = excluded.results,
-                 user_id = COALESCE(excluded.user_id, jobs.user_id)
+                 user_id = COALESCE(excluded.user_id, jobs.user_id),
+                 source = COALESCE(excluded.source, jobs.source)
                """,
             (
                 url_id, domain, client_ip, status,
                 _iso(created_at), _iso(expires_at), _iso(completed_at),
                 _json.dumps(meta) if meta is not None else None,
                 _json.dumps(results) if results is not None else None,
-                user_id,
+                user_id, source,
             ),
         )
         await db.commit()
@@ -916,8 +929,11 @@ async def list_recent_scans(limit: int = 50, before: str | None = None,
         await db.close()
 
 
-async def find_recent_scan_for_domain(domain: str, owner_id: int | None) -> dict | None:
-    """The OWNER's most recent completed, non-expired scan of this domain.
+async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
+                                      source: str = "wayback") -> dict | None:
+    """The OWNER's most recent completed, non-expired scan of this domain,
+    from the same archive (`source`, see services/sources.py; a row saved
+    before the column existed read the Wayback Machine).
 
     Guardrail against re-scanning a domain we already have, which would hammer
     archive.org for data we hold. It is scoped to a single owner, always, and
@@ -946,6 +962,8 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None) -> dict
         else:
             sql += " AND user_id = ?"
             params.append(owner_id)
+        sql += " AND COALESCE(source, 'wayback') = ?"
+        params.append(source or "wayback")
         sql += " ORDER BY created_at DESC LIMIT 1"
         cur = await db.execute(sql, params)
         row = await cur.fetchone()
