@@ -13,7 +13,7 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate, identity
+from services import archive_events, archive_health, archive_rate, identity, url_inventory
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
 # Retry-After is read and bounded here exactly as it is for a page.
@@ -142,6 +142,29 @@ def _load_cache_sync(domain: str, ttl: int | None = None,
     return data
 
 
+def _inventory_path(domain: str, collapse: str | None = _PRIMARY_COLLAPSE) -> Path:
+    """The URL inventory built from that index (services/url_inventory.py),
+    beside it in a file of its own: the preflight reads the index on every
+    look at the scope page and has no use for the inventory, which a scan
+    reads once. Named after the index file, so forgetting a domain and the
+    purge find it the same way."""
+    main = _cache_path(domain, collapse)
+    return main.with_name(main.name[:-len(".json.gz")] + "~inventory.json.gz")
+
+
+def _write_atomically(path: Path, write) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    try:
+        write(tmp)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
 def _save_cache_sync(domain: str, result: dict,
                      collapse: str | None = _PRIMARY_COLLAPSE) -> None:
     path = _cache_path(domain, collapse)
@@ -149,10 +172,31 @@ def _save_cache_sync(domain: str, result: dict,
     # domain used to write the same file at the same time, and a reader could
     # open it half written.
     tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    packed = result.get("urls_packed")
+    index = {k: v for k, v in result.items() if k != "urls_packed"}
     try:
         _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        side = _inventory_path(domain, collapse)
+        try:
+            if packed:
+                # Already compressed JSON: written as it is. First, so that
+                # an index file never stands next to the inventory of an
+                # older one.
+                def _write_side(target: Path) -> None:
+                    target.write_bytes(packed)
+                _write_atomically(side, _write_side)
+            else:
+                side.unlink(missing_ok=True)
+        except Exception as exc:
+            # The index is what saves requests: it is written whatever
+            # happens to its inventory.
+            logger.warning("URL inventory cache write failed: {}", exc)
+            try:
+                side.unlink(missing_ok=True)
+            except OSError:
+                pass
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
-            json.dump({**result, "cached_at": time.time(), "collapse": collapse}, f)
+            json.dump({**index, "cached_at": time.time(), "collapse": collapse}, f)
         os.replace(tmp, path)
         logger.info("CDX cached for {} ({} snapshots)", domain, result.get("total_found", 0))
     except Exception as exc:
@@ -294,6 +338,30 @@ def _stale_cache_sync(domain: str) -> dict | None:
         if age <= cache_max_age_seconds():
             return {**data, "stale": age > _CACHE_TTL_SECONDS}
     return None
+
+
+def _cached_inventory_sync(domain: str, collapse: str | None = None) -> tuple[bytes, float] | None:
+    shapes = (collapse,) if collapse is not None else (_PRIMARY_COLLAPSE, "urlkey")
+    for shape in shapes:
+        side = _inventory_path(domain, shape)
+        try:
+            age = time.time() - side.stat().st_mtime
+            if age > cache_max_age_seconds():
+                continue
+            return side.read_bytes(), age
+        except OSError:
+            continue
+    return None
+
+
+async def cached_inventory(domain: str, collapse: str | None = None) -> tuple[bytes, float] | None:
+    """The URL inventory kept beside the cached index of a domain, compressed
+    as url_inventory.pack writes it, and its age in seconds; None when there
+    is none. With `collapse`, only the one built from that query shape;
+    without, the usual shape first. Sends nothing: it is how a scan that was
+    handed its captures, and so never reads the index, still gets the
+    inventory of the index the scope page read."""
+    return await asyncio.to_thread(_cached_inventory_sync, domain, collapse)
 
 
 async def cached_index(domain: str) -> dict | None:
@@ -552,15 +620,18 @@ def parse_cdx_rows(data: list) -> list[dict]:
     for entry in data:
         if not isinstance(entry, list) or len(entry) < 5:
             continue
-        rows.append(
-            {
-                "timestamp": entry[0],
-                "url": entry[1],
-                "status": entry[2],
-                "mimetype": entry[3],
-                "digest": entry[4],
-            }
-        )
+        row = {
+            "timestamp": entry[0],
+            "url": entry[1],
+            "status": entry[2],
+            "mimetype": entry[3],
+            "digest": entry[4],
+        }
+        if len(entry) > 5:
+            # The capture's size, should the query ever ask for it (it does
+            # not: see build_cdx_params). Read by the URL inventory only.
+            row["length"] = entry[5]
+        rows.append(row)
     return rows
 
 
@@ -707,6 +778,34 @@ async def fetch_cdx_snapshots(
             flight[0].cancel()
 
 
+def _inventory_cap() -> int:
+    """URL_INVENTORY_MAX, the addresses an inventory keeps; 0 builds none."""
+    try:
+        return max(0, int(getattr(settings, "url_inventory_max", 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _feed_inventory(inventory: url_inventory.Builder | None, rows: list[dict]) -> None:
+    """Hand one page of parsed rows to the inventory, off the event loop. It
+    never costs the index: a failure there only loses the inventory."""
+    if inventory is None or not rows:
+        return
+    try:
+        await asyncio.to_thread(inventory.add_rows, rows)
+    except Exception as exc:
+        logger.warning("URL inventory: rows not counted: {!r}", exc)
+
+
+async def _finish_inventory(inventory: url_inventory.Builder, collapse: str | None) -> bytes | None:
+    try:
+        return await asyncio.to_thread(
+            inventory.finish_packed, _inventory_cap(), url_inventory.sampling_of(collapse))
+    except Exception as exc:
+        logger.warning("URL inventory not built: {!r}", exc)
+        return None
+
+
 async def _fetch_cdx_live(
     domain: str,
     *,
@@ -733,6 +832,11 @@ async def _fetch_cdx_live(
     full_attempt = min(float(request_timeout), float(deadline_seconds))
     least_attempt = full_attempt * _MIN_ATTEMPT_SHARE
     attempts_sent = 0
+    # The URL inventory, built from every row as it is parsed (see
+    # services/url_inventory.py). Built here because these rows are the only
+    # ones: the cache keeps the usable captures, and the scan the pages it
+    # chose. None when URL_INVENTORY_MAX is 0.
+    inventory = url_inventory.Builder(domain) if _inventory_cap() > 0 else None
 
     # Circuit breaker: if archive.org is already in cooldown, fail fast instead
     # of adding load to a host that is struggling (protects the server IP).
@@ -934,6 +1038,8 @@ async def _fetch_cdx_live(
                 logger.info("No archived snapshots found for {}", domain)
                 archive_health.record_success()
                 result = {"snapshots": [], "total_found": 0}
+                if inventory is not None:
+                    result["urls_packed"] = await _finish_inventory(inventory, collapse)
                 if use_cache:
                     # Kept for an hour (_EMPTY_CACHE_TTL_SECONDS): it was not
                     # kept at all, so a domain with nothing archived cost a
@@ -948,6 +1054,7 @@ async def _fetch_cdx_live(
             # to return, and so max_snapshots keeps counting usable captures.
             raw_rows = parse_cdx_rows(data)
             all_snapshots = [s for s in raw_rows if is_usable_capture(s)]
+            await _feed_inventory(inventory, raw_rows)
 
             if resume_key:
                 logger.info(
@@ -959,6 +1066,7 @@ async def _fetch_cdx_live(
                     deadline=deadline,
                     remaining=max(0, max_snapshots - len(all_snapshots)),
                     collapse=collapse, server_limit=server_limit,
+                    inventory=inventory,
                 )
                 all_snapshots.extend(extra)
 
@@ -969,6 +1077,8 @@ async def _fetch_cdx_live(
             archive_health.record_latency(_request_seconds)
             archive_health.record_success()
             result = {"snapshots": all_snapshots, "total_found": len(all_snapshots)}
+            if inventory is not None:
+                result["urls_packed"] = await _finish_inventory(inventory, collapse)
             if use_cache:
                 await _save_cache(domain, result, collapse)
             return result
@@ -998,6 +1108,7 @@ async def _fetch_cdx_resume(
     remaining: int | None = None,
     collapse: str | None = "timestamp:6",
     server_limit: int | None = None,
+    inventory: url_inventory.Builder | None = None,
 ) -> list[dict]:
     """Fetch remaining CDX pages, bounded by ``deadline`` and ``remaining``.
 
@@ -1127,6 +1238,7 @@ async def _fetch_cdx_resume(
         snapshots = [s for s in raw_rows if is_usable_capture(s)]
         if not raw_rows:
             break
+        await _feed_inventory(inventory, raw_rows)
 
         all_extra.extend(snapshots)
         logger.info(

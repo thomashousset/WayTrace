@@ -356,8 +356,64 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
         rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}/old/page-{i}.php",
                      "status": "404" if i % 2 else "301", "mimetype": "text/html",
                      "digest": hashlib.sha1(f"gone{i}".encode()).hexdigest()[:32].upper()})
+    rows.extend(_acme_inventory_rows())
     rows.sort(key=lambda r: (r["timestamp"], r["url"]))
     return tuple(rows), known
+
+
+def _acme_inventory_rows() -> list[dict]:
+    """What the URL inventory of the main site is made of beyond its pages:
+    pages that went away with a capture to show it, files nobody linked to,
+    and old forms of an address that only redirect to the one that answers.
+    None of these rows is an HTML page answered 200, so none of them changes
+    what a scan downloads or what the report finds: only the inventory."""
+    www = f"www.{DOMAIN}"
+    out: list[dict] = []
+
+    def row(year: int, month: int, url: str, status: str, mime: str) -> None:
+        out.append({"timestamp": _stamp(year, month, url + status), "url": url, "status": status,
+                    "mimetype": mime,
+                    "digest": hashlib.sha1(f"{url}{year}{month}{status}".encode()).hexdigest()[:32].upper()})
+
+    def scheme(year: int) -> str:
+        return "https" if year >= 2017 else "http"
+
+    # Pages of the site that the archive came back to and did not find: each
+    # one's last capture answered 200 is in _acme_pages, these come after.
+    for path, captures, status in (
+            ("/backoffice/", ((2012, 2), (2013, 5)), "404"),
+            ("/phpinfo.php", ((2010, 1),), "404"),
+            ("/debug.php", ((2013, 3),), "410"),
+            ("/downloads", ((2025, 3),), "404"),
+            ("/backup/", ((2012, 6),), "404")):
+        for year, month in captures:
+            row(year, month, f"{scheme(year)}://{www}{path}", status, "text/html")
+    # The newsletter page now redirects, from the very URL that answered 200.
+    row(2024, 2, f"https://{www}/newsletter", "301", "text/html")
+    # The old http:// links of pages that are still there: they redirect to
+    # the https:// form, which answers. Not a removal.
+    for path in ("/contact", "/about", "/team", "/careers", "/products"):
+        for year in (2019, 2022, 2025):
+            row(year, 3, f"http://{www}{path}", "301", "text/html")
+    # The staging host started asking for a password: proves nothing.
+    row(2021, 11, f"https://staging.{DOMAIN}/", "401", "text/html")
+    # Files whose name alone says they should not have been public.
+    row(2011, 3, f"http://{www}/backup/acme-site-2011.sql.gz", "200", "application/gzip")
+    row(2012, 2, f"http://{www}/old/wp-config.php.bak", "200", "text/plain")
+    row(2013, 1, f"http://{www}/old/wp-config.php.bak", "404", "text/html")
+    row(2020, 2, f"https://{www}/.git/config", "200", "text/plain")
+    row(2020, 9, f"https://{www}/.git/config", "404", "text/html")
+    row(2019, 5, f"https://{www}/.env", "404", "text/html")
+    row(2016, 6, f"http://{www}/exports/clients-2016.xlsx", "200",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    row(2014, 7, f"http://{www}/logs/error.log", "200", "text/plain")
+    # Documents, one of them withdrawn.
+    for year, month in ((2015, 2), (2015, 9), (2016, 8)):
+        row(year, month, f"http://{www}/docs/tarifs-2015.pdf", "200", "application/pdf")
+    row(2017, 4, f"https://{www}/docs/tarifs-2015.pdf", "404", "text/html")
+    row(2018, 10, f"https://{www}/press/kit-presse-2018.zip", "200", "application/zip")
+    row(2023, 5, f"https://docs.{DOMAIN}/openapi.json", "200", "application/json")
+    return out
 
 
 def _simple_index(domain: str, stamps: list[str], mime: str = "text/html") -> list[dict]:

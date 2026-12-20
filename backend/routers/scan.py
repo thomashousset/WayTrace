@@ -14,7 +14,7 @@ from loguru import logger
 
 from config import settings
 from db import save_job as _save_job_to_db
-from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages
+from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_urls
 from selectolax.parser import HTMLParser
 from models import (
     DateRange,
@@ -28,7 +28,8 @@ from models import (
     SubdomainGroup,
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
-from services import archive_events, archive_health, archive_lock, archive_rate
+from services.cdx import cached_inventory
+from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -561,6 +562,77 @@ async def _fetch_index(domain: str) -> dict:
             return held
 
 
+def _inventory_cap() -> int:
+    try:
+        return max(0, int(settings.url_inventory_max or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _inventory_of_index(domain: str, cdx_result: dict) -> tuple[bytes | None, str | None, int | None]:
+    """The URL inventory of the index this scan read: (compressed inventory,
+    why there is none, its age in seconds). Never a request.
+
+    Read live, the index answer carries it. Served from the cache, it is the
+    file kept beside it, and an index cached before inventories existed has
+    none ("old_index"). An answer that is neither (one from a stand-in for
+    archive.org, such as the offline capture tool) is all the index the scan
+    has, and the inventory is built from its rows."""
+    if _inventory_cap() <= 0:
+        return None, "disabled", None
+    packed = cdx_result.get("urls_packed")
+    if packed:
+        return packed, None, _index_age(cdx_result)
+    if cdx_result.get("cached_at"):
+        held = await cached_inventory(domain, cdx_result.get("collapse", "timestamp:6"))
+        if held is not None:
+            return held[0], None, int(held[1])
+        return None, "old_index", None
+    try:
+        packed = await asyncio.to_thread(
+            url_inventory.build_packed, domain, cdx_result.get("snapshots") or [], _inventory_cap())
+        return packed, None, None
+    except Exception as exc:
+        logger.warning("URL inventory not built: {!r}", exc)
+        return None, "error", None
+
+
+async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None, int | None]:
+    """The URL inventory for a scan handed its captures: the one kept beside
+    the index the scope page read, from this server's cache. Nothing is asked
+    of archive.org to get one ("no_index" when there is none)."""
+    if _inventory_cap() <= 0:
+        return None, "disabled", None
+    held = await cached_inventory(domain)
+    if held is None:
+        return None, "no_index", None
+    return held[0], None, int(held[1])
+
+
+async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
+                          age: int | None, pages: list[dict]) -> dict:
+    """Store the scan's URL inventory, with what the scan did with each
+    address, and return what its meta says about it (meta.urls). Best effort:
+    an inventory that cannot be kept never costs the scan."""
+    if packed is None:
+        return {"available": False, "reason": missing or "no_index"}
+    try:
+        live = await store.get_job(job_id)
+        url_id = live.get("url_id") if live else None
+        if not url_id:
+            return {"available": False, "reason": "error"}
+
+        def _attach() -> tuple[dict, bytes]:
+            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages)
+            return inventory["summary"], url_inventory.pack(inventory)
+        summary, data = await asyncio.to_thread(_attach)
+        await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
+        return {"available": True, "index_age_seconds": age, **summary}
+    except Exception as exc:
+        logger.warning("URL inventory not kept for job {}: {!r}", job_ref(job_id), exc)
+        return {"available": False, "reason": "error"}
+
+
 def _index_age(cdx_result: dict) -> int | None:
     """Seconds since this index was read from archive.org, None when it has
     just been (no cache involved)."""
@@ -589,11 +661,15 @@ async def _scan_pipeline(
         # reader chose the captures (the scope page says how old its list is).
         index_age = None
         index_stale = False
+        # The URL inventory (services/url_inventory.py), compressed, from the
+        # index rows the scan already holds; or why there is none.
+        inventory, inventory_missing, inventory_age = None, None, None
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
                 job_id, step="Using selected snapshots...", progress=10
             )
+            inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
             total_found = len(snap_list)
             selected = snap_list
@@ -613,6 +689,7 @@ async def _scan_pipeline(
             probe.phase("index_seconds", time.monotonic() - _index_started)
             index_age = _index_age(cdx_result)
             index_stale = bool(cdx_result.get("stale"))
+            inventory, inventory_missing, inventory_age = await _inventory_of_index(domain, cdx_result)
 
             # Phase 2: Filtering
             await store.update_job(
@@ -641,6 +718,10 @@ async def _scan_pipeline(
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
                         "archive": probe.archive(),
+                        # No page to read, but the index still lists what
+                        # the domain served: documents, files, dead links.
+                        "urls": await _keep_inventory(
+                            job_id, inventory, inventory_missing, inventory_age, []),
                     },
                     results=empty_results,
                 )
@@ -824,6 +905,8 @@ async def _scan_pipeline(
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
+        urls_meta = await _keep_inventory(job_id, inventory, inventory_missing, inventory_age, pages)
+        inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
 
@@ -918,6 +1001,10 @@ async def _scan_pipeline(
             "index_stale": index_stale,
             "date_first_seen": date_first,
             "date_last_seen": date_last,
+            # The URL inventory: totals by state and kind, per year, and how
+            # it was built (see services/url_inventory.py); the addresses are
+            # listed by /api/s/{url_id}/urls.
+            "urls": urls_meta,
             "scan_duration_seconds": duration,
             # How many entities the scan actually produced. db.admin_recent_jobs
             # already read meta["total_findings"], but nothing ever wrote it, so
