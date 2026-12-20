@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
+import re
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -202,6 +206,144 @@ class _BodySizeLimitMiddleware:
             await _send_plain(send, 413, payload, b"application/json")
 
 
+# --- Which requests are ours -------------------------------------------------
+#
+# The instance has no accounts: on a self-hosted install, reaching the API is
+# all it takes to read every scan and rewrite the configuration. Two checks
+# keep "reaching it" from being something a web page can do on the operator's
+# behalf.
+#
+# 1. Host. With DNS rebinding, a page served from evil.example re-points that
+#    name at 127.0.0.1 and becomes "same origin" as this server: the browser
+#    lets it read everything. Such a request still carries Host: evil.example,
+#    so answering only to our own names closes it.
+# 2. Origin, on requests that change state. CORS stops a foreign page from
+#    READING a response, not from SENDING a POST, so a form on any site could
+#    restart the server or wipe the settings.
+#
+# localhost and literal IP addresses are always accepted as Host: rebinding
+# needs a name the attacker controls, and an address in the Host header means
+# the browser really connected to that address under that origin.
+_LOCAL_HOSTNAMES = frozenset({"localhost"})
+_PLAIN_HOSTNAME_RE = re.compile(r"[a-z0-9_.-]{1,253}")
+
+# Frozen at import, like the CORS middleware that receives the same list: what
+# the Settings panel later writes into settings.cors_origins must not widen
+# either check on a running server.
+_CORS_ORIGINS = settings.cors_origin_list
+
+
+def _hostname(netloc: str) -> str:
+    """Bare lowercase host of a Host header or URL authority: no port, no IPv6
+    brackets, no trailing dot. Empty when there is nothing usable."""
+    host = (netloc or "").strip().lower()
+    if not host or "@" in host or "/" in host:
+        return ""
+    if host.startswith("["):
+        host = host[1:].partition("]")[0]
+    elif host.count(":") == 1:
+        host = host.partition(":")[0]
+    return host.rstrip(".")
+
+
+def _is_ip_literal(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+@lru_cache(maxsize=16)
+def _parse_host_rules(allowed_hosts: str, cors_origins: tuple[str, ...]):
+    """(allow_any, declared names, declared "*." suffixes, hosts of the CORS
+    origins), parsed once per distinct configuration."""
+    allow_any = False
+    names: set[str] = set()
+    suffixes: list[str] = []
+    for entry in allowed_hosts.split(","):
+        entry = entry.strip().lower()
+        if entry == "*":
+            allow_any = True
+            continue
+        # Forgive a pasted URL or a port: only the host name is compared.
+        if "://" in entry:
+            entry = urlsplit(entry).netloc
+        if entry.startswith("*."):
+            suffix = _hostname(entry[2:])
+            if suffix:
+                suffixes.append("." + suffix)
+        elif _hostname(entry):
+            names.add(_hostname(entry))
+    cors_hosts = {_hostname(urlsplit(o).netloc) for o in cors_origins if "://" in o}
+    cors_hosts.discard("")
+    return allow_any, frozenset(names), tuple(suffixes), frozenset(cors_hosts)
+
+
+def _host_rules():
+    # public_base_url is a server-only setting (see serve_security_txt). Where
+    # it exists, the name in it is this instance's own by definition, so it is
+    # read as one more ALLOWED_HOSTS entry.
+    base_url = getattr(settings, "public_base_url", "") or ""
+    return _parse_host_rules(f"{settings.allowed_hosts},{base_url}", tuple(_CORS_ORIGINS))
+
+
+def _declared_host(host: str) -> bool:
+    """True for a name the operator listed in ALLOWED_HOSTS."""
+    _, names, suffixes, _ = _host_rules()
+    return host in names or any(host.endswith(s) for s in suffixes)
+
+
+def _host_allowed(host_header: str) -> bool:
+    allow_any, _, _, cors_hosts = _host_rules()
+    if allow_any:
+        return True
+    host = _hostname(host_header)
+    if not host:
+        return False
+    return (host in _LOCAL_HOSTNAMES or _is_ip_literal(host)
+            or host in cors_hosts or _declared_host(host))
+
+
+# One line per refused name, not one per request: a misconfigured proxy would
+# otherwise fill the log, and so would anyone who felt like it.
+_refused_hosts_logged: set[str] = set()
+
+
+class _HostGuardMiddleware:
+    """Answer only to the names this instance is known by (see above)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        raw = _scope_header(scope, b"host")
+        if _host_allowed(raw):
+            await self.app(scope, receive, send)
+            return
+        host = _hostname(raw)
+        if len(_refused_hosts_logged) < 32 and host not in _refused_hosts_logged:
+            _refused_hosts_logged.add(host)
+            logger.warning("Refused a request for Host {!r}: not a name this instance "
+                           "answers to. Set ALLOWED_HOSTS if it should be.", host[:253])
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        # The name is echoed only when it is a plain host name, so the hint can
+        # be copied as is; anything stranger gets a placeholder.
+        shown = host if _PLAIN_HOSTNAME_RE.fullmatch(host) else "your.domain"
+        named = f'"{shown}"' if shown == host else "the Host header it was sent"
+        body = (
+            f"Invalid Host header: this WayTrace instance does not answer to {named}. "
+            f"If that is the address you reach it at (reverse proxy, custom domain), "
+            f"set ALLOWED_HOSTS={shown} in .env and restart.\n"
+        ).encode("utf-8")
+        await _send_plain(send, 400, body, b"text/plain; charset=utf-8")
+
+
 
 @app.exception_handler(RequestValidationError)
 async def _log_refused_request(request: Request, exc: RequestValidationError):
@@ -217,7 +359,7 @@ app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=_CORS_ORIGINS,
     # No cookies, no session, no auth. leaving credentials disabled avoids
     # turning on a whole class of CORS attacks the moment someone later
     # adds a session.
@@ -273,6 +415,11 @@ async def security_headers(request, call_next):
     if path.startswith("/s/") or path.startswith("/api/s/"):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     return response
+
+
+# Outermost on purpose: added last, so it runs before everything above and a
+# request for a name that is not ours never reaches CORS, a route or a file.
+app.add_middleware(_HostGuardMiddleware)
 
 
 app.include_router(scan.router)
