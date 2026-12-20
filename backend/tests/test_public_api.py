@@ -40,6 +40,23 @@ async def reset_state(tmp_path, monkeypatch):
     _db._db_path = None
 
 
+@pytest.fixture(autouse=True)
+def dispatched_scans(monkeypatch):
+    """Stand in for the scan pipeline, as tests/test_api.py does.
+
+    Three tests here create a scan through POST /api/scan. Left in place,
+    run_scan started in a background task and set off towards web.archive.org
+    while the test was still running. They are about what the route returns,
+    so the stand-in records the job it is handed and does nothing else."""
+    dispatched: list[str] = []
+
+    async def _recorded_run_scan(job_id, config=None, selected_snapshots=None):
+        dispatched.append(job_id)
+
+    monkeypatch.setattr("routers.scan.run_scan", _recorded_run_scan)
+    return dispatched
+
+
 @pytest_asyncio.fixture
 async def client():
     transport = ASGITransport(app=app)
