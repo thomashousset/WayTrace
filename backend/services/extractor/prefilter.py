@@ -186,8 +186,17 @@ def _required(seq) -> list[str] | None:
         if spelt[start] is None or (start and spelt[start - 1] == {""}):
             continue
         run = {""}
-        for part in spelt[start:]:
+        for i, part in enumerate(spelt[start:], start):
             if part is None:
+                # What the first piece not spelt out is known to begin with
+                # still follows the run: the parser factors the common start
+                # out of an alternation ("glsa_x|glc_y" is "gl" then
+                # "sa_x|c_y"), and "gl" alone is too short to filter.
+                begun = _starts_one(*seq[i])
+                if begun and len(run) * len(begun) <= MAX_ALTERNATIVES:
+                    longer = {a + b for a in run for b in begun}
+                    if "" not in longer:
+                        candidates.append(sorted(longer))
                 break
             run = {a + b for a in run for b in part}
             if len(run) > MAX_ALTERNATIVES:
@@ -469,6 +478,27 @@ def _facts(text: str) -> _TextFacts:
     return facts
 
 
+def needles(literals) -> tuple[_Needle, ...]:
+    """The needles of a category's ``triggers`` (registry.py): literals in
+    lowercase, compared with the lowercased text."""
+    return tuple(_Needle(literal.lower(), True) for literal in literals)
+
+
+def may_hold(text: str, found: tuple[_Needle, ...]) -> bool:
+    """False only when none of the literals is in ``text``. True when the
+    gates are off, or the text too short to be worth the test, so switching
+    the pre-filter off runs every category as before."""
+    if not _enabled or len(text) < MIN_TEXT_CHARS:
+        return True
+    return _facts(text).may_hold(found)
+
+
+def lowered(text: str) -> str:
+    """``text`` in lowercase, computed once per page and shared with the
+    gates that already needed it."""
+    return _facts(text)._fold()
+
+
 def forget_texts() -> None:
     """Drop the texts this thread remembers. Called when a page is done, so a
     large page is not kept alive until the next one."""
@@ -632,6 +662,8 @@ def install(package) -> int:
         return obj
 
     for info in pkgutil.iter_modules(package.__path__):
+        if info.name == "__main__":
+            continue   # the command line of the package: no pattern, and runs once
         module = importlib.import_module(f"{package.__name__}.{info.name}")
         if module.__name__ == __name__:
             continue

@@ -245,7 +245,12 @@ def test_a_text_with_a_fold_trap_is_not_filtered_for_case_insensitive_patterns()
     (r"(?:foo-bar)+x", 0, ("foo-bar",)),
     (r"[a-z](?P<n>needle)\d", 0, ("needle",)),
     (r"a(?P<n>needle)b", 0, ("aneedleb",)),
-    (r"x(?>atomic)++y", 0, ("atomic",)),
+    # A repeat begins with what its content begins with: the literal before
+    # it runs on into it.
+    (r"x(?>atomic)++y", 0, ("xatomic",)),
+    # The parser factors "gl" out of these two branches; each branch's start
+    # is joined back to it (it used to give "gl", too short to filter).
+    (r"\bglsa_[A-Za-z0-9]{32}_[a-f0-9]{8}\b|\bglc_[A-Za-z0-9+/]{32,}={0,2}", 0, ("glc_", "glsa_")),
     # A lookaround is not part of the match.
     (r"(?<=before)after(?=ahead)", 0, ("after",)),
     # Verbose mode: the whitespace of the source is not a literal.
