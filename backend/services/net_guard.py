@@ -15,6 +15,7 @@ Two layers close the SSRF surface without breaking legitimate redirects:
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 from contextlib import asynccontextmanager
 from urllib.parse import urljoin, urlparse, urlunparse
@@ -23,6 +24,10 @@ import aiohttp
 
 _REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _ARCHIVE_HOSTS = ("web.archive.org", "archive.org")
+# How much of a redirect's body is read and dropped before the next hop is
+# asked for (see _drop_redirect_body). A longer body is not worth its
+# download: the connection is closed instead, as it was for every redirect.
+_REDIRECT_BODY_MAX_BYTES = 64 * 1024
 
 
 class BlockedAddressError(aiohttp.ClientConnectionError):
@@ -103,6 +108,31 @@ def guarded_connector(**kwargs) -> aiohttp.TCPConnector:
     return aiohttp.TCPConnector(resolver=GuardedResolver(), **kwargs)
 
 
+async def _drop_redirect_body(resp) -> None:
+    """Read a redirect's body to its end, so its connection can carry the hop.
+
+    aiohttp only returns a connection to the pool once the whole response has
+    arrived. A redirect was left as soon as its Location had been read: when
+    its body was still on the way the connection was closed, and the next
+    hop, to the same host, opened another one, a TCP and TLS handshake more
+    for a capture that already costs two requests.
+
+    Bounded: past _REDIRECT_BODY_MAX_BYTES, or if the transfer breaks, the
+    connection is closed and the hop is followed on a new one, as before."""
+    left = _REDIRECT_BODY_MAX_BYTES
+    try:
+        while True:
+            chunk = await resp.content.read(left + 1)
+            if not chunk:
+                return
+            left -= len(chunk)
+            if left < 0:
+                break
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        pass
+    resp.close()
+
+
 @asynccontextmanager
 async def guarded_wayback_get(session: aiohttp.ClientSession, url: str, *,
                               max_redirects: int = 5, **kwargs):
@@ -119,6 +149,7 @@ async def guarded_wayback_get(session: aiohttp.ClientSession, url: str, *,
                 if not is_archive_host(nxt):
                     raise BlockedAddressError(f"refused cross-host redirect to {nxt!r}")
                 current = _https_redirect_target(nxt)
+                await _drop_redirect_body(resp)
                 continue
             yield resp
             return
