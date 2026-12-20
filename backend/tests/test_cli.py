@@ -1,0 +1,552 @@
+"""The command line (backend/waytrace.py), end to end, on the synthetic archive.
+
+Every scan here runs the server's pipeline for real: the job store, run_scan,
+the selection, the extraction, the save. Only the three functions that reach
+archive.org are the synthetic archive's doubles (tests/cli_harness.py), or,
+where the download itself matters, the real scraper talks to a fake HTTP
+session. The network guard of conftest.py fails a test that tries to leave.
+"""
+import asyncio
+import json
+import re
+import signal
+import sqlite3
+import time
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from tests.cli_harness import child, install, run, synthetic_plan
+
+ACME = "acme-industries.example"
+
+
+@pytest.fixture
+def archive(monkeypatch, tmp_path):
+    synthetic, calls = install(monkeypatch, tmp_path)
+    yield synthetic, calls, tmp_path
+    from services import runtime_config
+    runtime_config.reset_state_for_tests()
+
+
+def _lines(data: bytes) -> list[dict]:
+    text = data.decode("utf-8")
+    assert text.endswith("\n")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def _rows(db_path, sql, *params):
+    con = sqlite3.connect(str(db_path))
+    try:
+        return con.execute(sql, params).fetchall()
+    finally:
+        con.close()
+
+
+# --- scan --------------------------------------------------------------------
+
+def test_scan_writes_json_lines_on_stdout_and_progress_on_stderr(archive):
+    _, _, tmp = archive
+    code, out, err = run("scan", ACME, "--cap", "40")
+    assert code == 0, err
+    records = _lines(out)
+    head, findings = records[0], records[1:]
+    assert head["record"] == "scan" and head["schema_version"] == 1
+    assert head["domain"] == ACME and head["status"] == "completed"
+    assert head["snapshots_selected"] == 40 and head["findings"] == len(findings) > 50
+    assert all(r["record"] == "finding" and r["domain"] == ACME for r in findings)
+    assert {"emails", "subdomains", "api_keys"} <= {r["category"] for r in findings}
+    # Progress and data never mix: no record on stderr, no progress on stdout.
+    assert "Done in" in err and '"record"' not in err
+    assert b"[0:" not in out and b"Done in" not in out
+    saved = _rows(tmp / "waytrace.db", "SELECT url_id, status FROM jobs")
+    assert saved == [(head["url_id"], "completed")]
+
+
+@pytest.mark.parametrize("name,check", [
+    ("report.json", lambda data: json.loads(data)["tool"] == "WayTrace"),
+    ("report.jsonl", lambda data: json.loads(data.splitlines()[0])["record"] == "scan"),
+    ("report.csv", lambda data: data.startswith(b"category,value,first_seen,last_seen,occurrences,source")),
+    ("report.html", lambda data: b"__WAYTRACE_PRELOAD__" in data and data.lstrip()[:15].lower().startswith(b"<!doctype")),
+])
+def test_the_format_follows_the_file_name(archive, name, check):
+    _, _, tmp = archive
+    target = tmp / name
+    code, out, err = run("scan", ACME, "--cap", "20", "-o", target)
+    assert code == 0, err
+    assert out == b""
+    assert check(target.read_bytes())
+    assert not list(tmp.glob(f".{name}.*.part")), "the partial file was left behind"
+
+
+def test_a_recent_scan_is_reused_unless_forced(archive):
+    _, calls, _ = archive
+    code, first, _ = run("scan", ACME, "--cap", "20", "-f", "json")
+    assert code == 0
+    sent = calls["index"]
+    code, again, err = run("scan", ACME, "--cap", "20", "-f", "json")
+    assert code == 0 and "Reusing the scan" in err and "--force" in err
+    assert calls["index"] == sent, "a reused scan asked archive.org for the index again"
+    assert json.loads(again)["url_id"] == json.loads(first)["url_id"]
+    code, forced, _ = run("scan", ACME, "--cap", "20", "-f", "json", "--force")
+    assert code == 0 and calls["index"] == sent + 1
+    assert json.loads(forced)["url_id"] != json.loads(first)["url_id"]
+
+
+def test_no_save_writes_nothing_to_the_database_and_keeps_the_instance_id(archive, monkeypatch):
+    _, _, tmp = archive
+    import db
+    from routers import scan
+    from services import identity
+    whole, agents = scan.scrape_snapshots, []
+
+    async def download(*args, **kwargs):
+        # What the real scraper puts in its User-Agent header.
+        agents.append(await identity.current_user_agent())
+        return await whole(*args, **kwargs)
+    monkeypatch.setattr(scan, "scrape_snapshots", download)
+
+    async def seed():
+        await db.init_db(str(tmp / "waytrace.db"))
+        await db.set_app_state("instance_id", "abcd1234")
+    asyncio.run(seed())
+    before = _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs")
+    identity.reset_state_for_tests()
+    code, out, err = run("scan", ACME, "--cap", "20", "--no-save", "-f", "json")
+    assert code == 0, err
+    report = json.loads(out)
+    assert report["url_id"] is None and report["results"]["emails"]
+    assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == before == [(0,)]
+    assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM archive_events") == [(0,)]
+    # archive.org sees the instance it knows, not a new one.
+    assert agents and "id:abcd1234" in agents[0]
+
+
+def test_no_save_on_a_machine_without_a_database_creates_none(archive):
+    _, _, tmp = archive
+    code, out, _ = run("scan", ACME, "--cap", "10", "--no-save")
+    assert code == 0 and _lines(out)[0]["url_id"] is None
+    assert not (tmp / "waytrace.db").exists()
+
+
+@pytest.mark.parametrize("domain,status,words", [
+    ("walled-garden.example", 4, "refuses access"),
+    ("slow-index.example", 5, "did not answer"),
+])
+def test_exit_status_when_archive_org_refuses_or_does_not_answer(archive, domain, status, words):
+    code, out, err = run("scan", domain)
+    assert code == status
+    assert out == b""
+    assert words in err
+
+
+@pytest.mark.parametrize("argv,words", [
+    (["scan", "not a domain"], "Invalid domain"),
+    (["scan", "192.0.2.1"], "IP addresses"),
+    (["scan", ACME, "--from", "2020/01"], "YYYY-MM"),
+    (["scan", ACME, "--from", "2021-01", "--to", "2020-01"], "ends before it starts"),
+    (["scan", ACME, "--category", "emails", "--category", "nope"], "unknown categories: nope"),
+    (["scan", ACME, "--include-subdomain", "shop.elsewhere.example"], "not acme-industries.example"),
+    (["scan", ACME, "-o", "/nonexistent-dir/report.jsonl"], "does not exist"),
+    (["scan", ACME, "--cap", "0"], "cap"),
+])
+def test_invalid_input_exits_2_before_anything_is_asked(archive, argv, words):
+    _, calls, tmp = archive
+    code, out, err = run(*argv)
+    assert code == 2, err
+    assert words in err
+    assert out == b"" and calls["index"] == 0
+    assert not (tmp / "waytrace.db").exists() or not _rows(tmp / "waytrace.db", "SELECT * FROM jobs")
+
+
+def test_a_usage_error_exits_2(archive):
+    with pytest.raises(SystemExit) as exc:
+        run("scan", ACME, "--depth", "deep")
+    assert exc.value.code == 2
+
+
+def test_a_partial_scan_is_written_and_exits_3(archive, monkeypatch):
+    synthetic, _, tmp = archive
+    from routers import scan
+    whole = scan.scrape_snapshots
+
+    async def short(snapshots, job_id, on_page=None, stats=None, deadline=None):
+        # The download stops at its budget halfway through the selection.
+        pages = await whole(snapshots[: len(snapshots) // 2], job_id, on_page=on_page, stats=stats)
+        stats["budget_exhausted"] = True
+        return pages
+    monkeypatch.setattr(scan, "scrape_snapshots", short)
+    code, out, err = run("scan", ACME, "--cap", "40", "-o", tmp / "partial.jsonl")
+    assert code == 3, err
+    head = _lines((tmp / "partial.jsonl").read_bytes())[0]
+    assert head["truncated"] is True and head["truncation_reason"] == "scrape_budget"
+    assert head["limits"][0] == "scrape_budget" and head["coverage"] == 0.5
+    assert "Partial report" in err
+
+
+def test_a_refusal_the_server_met_recently_holds_the_command_back(archive):
+    _, calls, tmp = archive
+    import db
+
+    async def seed():
+        await db.init_db(str(tmp / "waytrace.db"))
+        conn = await db.get_db()
+        at = (datetime.now(timezone.utc) - timedelta(minutes=3)).strftime("%Y-%m-%dT%H:%M:%S")
+        await conn.execute("INSERT INTO archive_events (occurred_at, endpoint, kind) VALUES (?, 'replay', 'conn_refused')", (at,))
+        await conn.commit()
+        await conn.close()
+    asyncio.run(seed())
+    code, out, err = run("scan", ACME, "--cap", "10")
+    assert code == 5 and out == b""
+    assert "refused a connection from this machine" in err and "Try again after" in err
+    assert calls["index"] == 0
+    code, _, err = run("preflight", ACME)
+    assert code == 5 and calls["index"] == 0
+
+
+def test_the_settings_saved_on_the_settings_page_apply(archive):
+    _, _, tmp = archive
+    import db
+    from config import settings
+
+    async def seed():
+        await db.init_db(str(tmp / "waytrace.db"))
+        await db.set_app_state("cfg_overrides", json.dumps({"archive_rate_per_minute": 30, "scrape_delay_min": 2.0}))
+    asyncio.run(seed())
+    assert settings.archive_rate_per_minute != 30
+    code, _, err = run("scan", ACME, "--cap", "10", "--no-save")
+    assert code == 0, err
+    assert settings.archive_rate_per_minute == 30 and settings.scrape_delay_min == 2.0
+
+
+def test_no_option_can_make_a_scan_faster():
+    """The rule of the command line: what governs the load on archive.org
+    (rate, concurrency, delays, retries, timeouts, ceilings) is a setting of
+    the instance, never an option. A new option must be added here, on
+    purpose."""
+    import waytrace
+    parser = waytrace._parser()
+    sub = next(a for a in parser._actions if a.dest == "command")
+    allowed = {
+        "scan": {"-h", "--help", "-v", "--verbose", "-q", "--quiet", "--no-progress", "--depth", "--from", "--to",
+                 "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword", "--category",
+                 "-o", "--output", "-f", "--format", "--force", "--no-save", "--keep-partial"},
+        "preflight": {"-h", "--help", "-v", "--verbose", "-q", "--quiet", "--no-progress", "--depth", "--from",
+                      "--to", "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword",
+                      "--format"},
+    }
+    for name, expected in allowed.items():
+        options = {o for a in sub.choices[name]._actions for o in a.option_strings}
+        assert options == expected, f"{name}: {sorted(options ^ expected)}"
+    assert "rate" not in json.dumps(sorted(allowed["scan"]))
+
+
+def test_one_scan_at_a_time_in_a_process(archive):
+    _, _, tmp = archive
+    import waytrace
+
+    async def scenario():
+        first = asyncio.create_task(waytrace.scan_domain("northwind-logistics.example"))
+        await asyncio.sleep(0.5)
+        with pytest.raises(RuntimeError, match="one scan or preflight at a time"):
+            await waytrace.scan_domain(ACME)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+    asyncio.run(scenario())
+    # Cancelled the way the interface cancels: nothing kept.
+    assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
+
+
+def test_two_processes_take_turns(archive):
+    """Each process has its own governor: two commands at once would add
+    their rates up. The second waits for the first, on a file lock."""
+    import waytrace
+    events: list = []
+
+    async def scenario():
+        order = []
+
+        async def holder():
+            async with waytrace._archive_turn(lambda e: None):
+                order.append("first in")
+                await asyncio.sleep(1.2)
+                order.append("first out")
+
+        async def waiter():
+            await asyncio.sleep(0.2)
+            async with waytrace._archive_turn(events.append):
+                order.append("second in")
+        await asyncio.gather(holder(), waiter())
+        return order
+    order = asyncio.run(scenario())
+    assert order == ["first in", "first out", "second in"]
+    assert events and events[0]["event"] == "waiting"
+
+
+def _archived_hosts(records) -> set:
+    """The hosts of the archived pages the findings were read on."""
+    from urllib.parse import urlparse
+    return {urlparse(re.sub(r"^https://web\.archive\.org/web/[0-9]+/", "", r["source_url"])).hostname
+            for r in records if r.get("source_url")}
+
+
+def test_include_subdomain_keeps_only_those_hosts(archive):
+    code, out, err = run("scan", ACME, "--include-subdomain", "blog.acme-industries.example", "--cap", "30")
+    assert code == 0, err
+    assert _archived_hosts(_lines(out)[1:]) == {"blog.acme-industries.example"}
+    code, out, err = run("scan", ACME, "--include-subdomain", "*.acme-industries.example",
+                         "--exclude-subdomain", "blog.acme-industries.example", "--cap", "30", "--force")
+    assert code == 0, err
+    hosts = _archived_hosts(_lines(out)[1:])
+    assert hosts and "blog.acme-industries.example" not in hosts
+    assert all(h.endswith(".acme-industries.example") for h in hosts)
+
+
+def test_a_host_filter_that_keeps_nothing_is_refused(archive):
+    code, out, err = run("scan", ACME, "--include-subdomain", "nowhere.acme-industries.example")
+    assert code == 2 and "no HTML capture" in err and out == b""
+
+
+# --- preflight ---------------------------------------------------------------
+
+def test_preflight_counts_the_pages_the_scan_then_downloads(archive):
+    code, out, err = run("preflight", ACME, "--depth", "quick", "--format", "json")
+    assert code == 0, err
+    found = json.loads(out)
+    assert found["domain"] == ACME and found["html_snapshots"] > 1000
+    assert found["date_range"] == {"first": "2004-03", "last": "2025-06"}
+    assert {"blog.acme-industries.example", "intranet.acme-industries.example"} <= {
+        g["subdomain"] for g in found["subdomains"]}
+    pages = found["scan"]["pages"]
+    assert found["scan"]["minutes_likely"] <= found["scan"]["minutes_at_most"]
+    code, out, _ = run("scan", ACME, "--depth", "quick", "--no-save")
+    assert code == 0 and _lines(out)[0]["snapshots_selected"] == pages
+    code, out, _ = run("preflight", ACME, "--include-subdomain", "blog.acme-industries.example")
+    text = out.decode()
+    assert code == 0 and "a scan would download" in text and "estimated duration" in text
+
+
+def test_preflight_downloads_nothing_but_the_index(archive, monkeypatch):
+    from routers import scan
+
+    async def no_download(*a, **k):
+        raise AssertionError("the preflight downloaded pages")
+    monkeypatch.setattr(scan, "scrape_snapshots", no_download)
+    code, _, err = run("preflight", ACME)
+    assert code == 0, err
+
+
+def test_preflight_of_a_refused_domain_exits_4(archive):
+    code, out, err = run("preflight", "walled-garden.example")
+    assert code == 4 and out == b"" and "refuses access" in err
+
+
+# --- export ------------------------------------------------------------------
+
+def test_export_converts_a_file_and_a_stored_scan_like_the_api(archive, monkeypatch):
+    _, _, tmp = archive
+    code, out, _ = run("scan", ACME, "--cap", "30", "-o", tmp / "acme.json")
+    assert code == 0
+    report = json.loads((tmp / "acme.json").read_text())
+
+    # From the file: the same JSON Lines as the scan would have written.
+    code, from_file, _ = run("export", tmp / "acme.json", "--format", "jsonl")
+    code2, from_scan, _ = run("scan", ACME, "--cap", "30", "--format", "jsonl")   # reused
+    assert code == code2 == 0
+    strip = lambda data: [{**r, "exported_at": None} for r in _lines(data)]  # noqa: E731
+    assert strip(from_file) == strip(from_scan)
+
+    # From the database, by id: what the API serves.
+    from starlette.testclient import TestClient
+    import main
+    client = TestClient(main.app)
+    for fmt in ("csv", "json"):
+        code, mine, err = run("export", report["url_id"], "--format", fmt)
+        assert code == 0, err
+        api = client.get(f"/api/s/{report['url_id']}/export.{fmt}")
+        assert api.status_code == 200
+        if fmt == "csv":
+            assert mine == api.content
+        else:
+            a, b = json.loads(mine), api.json()
+            a.pop("exported_at"), b.pop("exported_at")
+            assert a == b
+
+    # From stdin.
+    code, out, _ = run("export", "-", "--format", "csv", stdin=(tmp / "acme.json").read_bytes(),
+                       monkeypatch=monkeypatch)
+    assert code == 0 and out.startswith(b"category,value")
+
+
+@pytest.mark.parametrize("source,words", [
+    ("acme.jsonl", "JSON Lines"),
+    ("not-a-report.json", "not a WayTrace report"),
+    ("missing.json", "neither a file nor a scan id"),
+    ("AAAAAAAAAAAAAAAAAAAAAAAA", "no database"),
+])
+def test_export_refuses_what_it_cannot_read(archive, source, words):
+    _, _, tmp = archive
+    (tmp / "acme.jsonl").write_text('{"record":"scan"}\n{"record":"finding"}\n')
+    (tmp / "not-a-report.json").write_text('{"hello": 1}')
+    code, out, err = run("export", tmp / source if source.endswith((".json", ".jsonl")) else source)
+    assert code == 2 and out == b"" and words in err
+
+
+# --- list, categories, version -----------------------------------------------
+
+def test_list_shows_the_saved_scans(archive):
+    code, out, _ = run("list")
+    assert code == 0 and b"No scan" in out
+    assert run("scan", ACME, "--cap", "10")[0] == 0
+    assert run("scan", "walled-garden.example")[0] == 4
+    code, out, _ = run("list", "--format", "json")
+    rows = {r["domain"]: r for r in json.loads(out)}
+    assert {d: r["status"] for d, r in rows.items()} == {"walled-garden.example": "failed", ACME: "completed"}
+    assert rows["walled-garden.example"]["error"] == "cdx_refused" and rows[ACME]["findings"] > 0
+    code, out, _ = run("list", "--domain", "acme")
+    text = out.decode()
+    assert code == 0 and ACME in text and "walled-garden" not in text
+
+
+def test_categories_and_version():
+    from services.export_formats import LEVELS
+    from services.extractor import ALL_CATEGORIES
+    code, out, _ = run("categories", "--format", "json")
+    rows = json.loads(out)
+    assert code == 0 and [r["category"] for r in rows] == list(ALL_CATEGORIES)
+    assert all(r["level"] in LEVELS and r["description"] and r["label"] for r in rows)
+    code, out, _ = run("categories")
+    assert code == 0 and out.decode().startswith("LEAK (") and "api_keys" in out.decode()
+    code, out, _ = run("version", "--format", "json")
+    assert code == 0 and json.loads(out)["schema_version"] == 1
+    code, out, _ = run("version")
+    assert out.decode().startswith("WayTrace ")
+
+
+def test_no_command_prints_the_help(archive):
+    code, out, err = run()
+    assert code == 2 and "scan" in err and "exit status" in err
+
+
+# --- the library -------------------------------------------------------------
+
+def test_the_library_returns_the_report_and_reports_progress(archive):
+    import waytrace
+    events = []
+    report = waytrace.scan_domain_sync(ACME, cap=20, on_event=events.append)
+    assert report["tool"] == "WayTrace" and report["meta"]["snapshots_analyzed"] == 20
+    assert waytrace.report_outcome(report) == "complete"
+    kinds = {e["event"] for e in events}
+    assert {"started", "done"} <= kinds
+    lines = list(waytrace.jsonl_lines(report))
+    assert json.loads(lines[0])["findings"] == len(lines) - 1
+    with pytest.raises(waytrace.InvalidInput):
+        waytrace.scan_domain_sync("nope", cap=5)
+    with pytest.raises(waytrace.DomainRefused):
+        waytrace.scan_domain_sync("walled-garden.example")
+
+
+def test_a_stop_keeps_what_was_downloaded(archive, monkeypatch):
+    """The real scraper, against a fake session serving the synthetic pages.
+    Stopping cancels the downloads still pending, as the scraper does at its
+    own deadline; the scan then reads and saves what it has."""
+    synthetic, calls, tmp = archive
+    import waytrace
+    from config import settings
+    from routers import scan
+    from services import archive_rate, scraper
+    from tests.fake_archive import FakeArchive
+
+    for module in (scan, scraper):
+        monkeypatch.setattr(module, "scrape_snapshots", calls["real_scrape"])
+    monkeypatch.setattr(settings, "scrape_delay_min", 0.0)
+    monkeypatch.setattr(settings, "scrape_delay_max", 0.0)
+
+    async def no_wait():
+        return None
+    monkeypatch.setattr(archive_rate, "acquire", no_wait)
+    plan = synthetic_plan(synthetic)
+    stop: dict = {}
+
+    def stopping_plan(number, url):
+        if number == 6:
+            stop["event"].set()
+        return plan(number, url)
+    fake = FakeArchive(stopping_plan, latency=0.2).install(monkeypatch, scraper)
+
+    async def scenario():
+        stop["event"] = asyncio.Event()
+        return await waytrace.scan_domain(ACME, cap=60, stop=stop["event"])
+    report = asyncio.run(scenario())
+    meta = report["meta"]
+    assert meta["truncated"] is True and meta["truncation_reason"] == "incomplete"
+    assert 0 < meta["pages_attempted"] < 60
+    assert len(fake.sent) < 30, "the download went on after the stop"
+    assert waytrace.report_outcome(report) == "partial"
+    assert report["results"]["emails"]
+    assert _rows(tmp / "waytrace.db", "SELECT status FROM jobs") == [("completed",)]
+
+
+# --- signals, in a child process ---------------------------------------------
+
+def _wait_for(proc, text: str, timeout: float = 30) -> str:
+    seen = ""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        line = proc.stderr.readline()
+        if not line:
+            break
+        seen += line
+        if text in line:
+            return seen
+    raise AssertionError(f"never saw {text!r} on stderr: {seen}")
+
+
+@pytest.mark.slow
+def test_ctrl_c_cancels_the_scan_and_keeps_nothing(tmp_path):
+    proc = child(tmp_path, "scan", "northwind-logistics.example", "-o", tmp_path / "out.jsonl")
+    try:
+        _wait_for(proc, "Starting scan")
+        time.sleep(1.5)     # its download stalls at page 30, for ever
+        proc.send_signal(signal.SIGINT)
+        rest = proc.communicate(timeout=30)[1]
+    finally:
+        proc.kill()
+    assert proc.returncode == 130, rest
+    assert "nothing was kept" in rest
+    assert not (tmp_path / "out.jsonl").exists()
+    assert _rows(tmp_path / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
+
+
+@pytest.mark.slow
+def test_ctrl_c_with_keep_partial_writes_what_was_read(tmp_path):
+    proc = child(tmp_path, "scan", ACME, "--cap", "80", "--keep-partial", "-o", tmp_path / "out.jsonl",
+                 real_scraper=True)
+    try:
+        _wait_for(proc, "Starting scan")
+        time.sleep(4)
+        proc.send_signal(signal.SIGINT)
+        rest = proc.communicate(timeout=60)[1]
+    finally:
+        proc.kill()
+    assert proc.returncode == 130, rest
+    assert "Stopping the download" in rest and "Partial report written" in rest
+    head = _lines((tmp_path / "out.jsonl").read_bytes())[0]
+    assert head["truncated"] is True and head["truncation_reason"] == "incomplete"
+    assert 0 < head["pages_attempted"] < 80 and head["findings"] > 0
+    assert _rows(tmp_path / "waytrace.db", "SELECT status FROM jobs") == [("completed",)]
+
+
+@pytest.mark.slow
+def test_sigterm_cancels_and_exits_143(tmp_path):
+    proc = child(tmp_path, "scan", "northwind-logistics.example")
+    try:
+        _wait_for(proc, "Starting scan")
+        time.sleep(1)
+        proc.send_signal(signal.SIGTERM)
+        proc.communicate(timeout=30)
+    finally:
+        proc.kill()
+    assert proc.returncode == 143
+    assert (tmp_path / "stdout").read_bytes() == b""
