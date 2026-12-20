@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import time
 from collections import Counter
+from contextlib import asynccontextmanager
+from urllib.parse import unquote
 
 import aiohttp
 from loguru import logger
 
 from config import settings
 from services import archive_events, archive_health, archive_rate
-from services.net_guard import GuardedResolver, guarded_wayback_get
+from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get
 from store import store
 
 WAYBACK_URL = "https://web.archive.org/web/{timestamp}id_/{url}"
@@ -29,6 +32,12 @@ _BACKOFF_MIN_SECONDS = 2.0
 # does occasionally hold multi-megabyte pages, and selectolax on 50+ MB of HTML
 # burns RAM quickly. 10 MB covers 99.9% of real pages we care about.
 _MAX_HTML_BYTES = 10 * 1024 * 1024
+# How much of a body one read asks for. aiohttp returns what it has buffered,
+# at most this, so the size only bounds a single copy.
+_READ_CHUNK_BYTES = 64 * 1024
+# A body this small is read and dropped on a 404, so the connection goes back
+# to the pool instead of being closed with the answer half sent.
+_DRAIN_MAX_BYTES = 64 * 1024
 
 # archive.org throttles aggressive clients by dropping the TCP connection or
 # stalling, NOT only via HTTP 429. These connection-level failures are the real
@@ -62,6 +71,124 @@ _THROTTLE_ERRORS = (
 # against hundreds of pages already downloaded.
 _CUTS_TO_GIVE_UP = 10
 _CUTS_PER_PAGE_TO_GIVE_UP = 10
+
+
+async def read_body(content, cap: int) -> tuple[bytearray, bool, BaseException | None]:
+    """Read a response body to its end, or until it passes `cap` bytes.
+
+    Returns (body, capped, error). `content.read(n)` returns what is already
+    buffered, at most n bytes, not n bytes: called once, as this module did,
+    it kept the first network segment of each page (1 to 7 % of a 1.7 MB page
+    on a local server) and left the rest unread, which also made aiohttp close
+    the connection instead of reusing it, one TCP and TLS handshake per page.
+    Read to the end, the connection goes back to the pool.
+
+    `capped` is true when the body is longer than `cap`: it is cut there and
+    the rest is not downloaded. `error` is what broke the transfer off, if
+    anything did; the bytes received until then are returned with it, and the
+    caller decides whether they are worth keeping.
+    """
+    body = bytearray()
+    try:
+        while True:
+            chunk = await content.read(_READ_CHUNK_BYTES)
+            if not chunk:
+                return body, False, None
+            body += chunk
+            if len(body) > cap:
+                del body[cap:]
+                return body, True, None
+    except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+        return body, False, exc
+
+
+async def drain_body(content, cap: int = _DRAIN_MAX_BYTES) -> None:
+    """Read and drop a short body so its connection can be reused. Best
+    effort: a longer body, or one that fails, just closes the connection as
+    not reading it did."""
+    await read_body(content, cap)
+
+
+def escapes_archived_site(url: str) -> bool:
+    """True when the `..` segments of an archived URL climb above its own site.
+
+    The URL is appended to https://web.archive.org/web/<timestamp>/ and the
+    HTTP client resolves dot segments over the whole path before sending, so
+    "http://example.com/../../../save/x" was requested as
+    https://web.archive.org/save/x: a link in an archived page, or a snapshot
+    URL sent to the API, chose which archive.org endpoint this server called,
+    under its IP and its User-Agent. Percent-encoded segments count, at any
+    depth of encoding, since the client or archive.org decodes them. A `..`
+    that stays inside the site ("/css/../favicon.ico") is harmless and
+    accepted.
+    """
+    head = re.split(r"[?#]", url or "", maxsplit=1)[0]
+    for _ in range(4):
+        decoded = unquote(head)
+        if decoded == head:
+            break
+        head = decoded
+    else:
+        return True   # still encoded after four rounds: nobody writes that by accident
+    m = re.match(r"(?i)https?://([^/\\]*)(.*)$", head, re.S)
+    if not m:
+        return True
+    host, path = m.groups()
+    if not host.strip(".") or ".." in host:
+        return True
+    depth = 0
+    for segment in re.split(r"[/\\]", path):
+        if segment == "..":
+            depth -= 1
+            if depth < 0:
+                return True
+        elif segment not in ("", "."):
+            depth += 1
+    return False
+
+
+class RequestHeld(Exception):
+    """A redirect hop was not sent because the circuit breaker opened while
+    its chain was being followed. Not a network failure: the caller asks for
+    the page again once requests may go, or lets it go."""
+
+
+class _PacedHop:
+    def __init__(self, session, url: str, kwargs: dict):
+        self._session, self._url, self._kwargs = session, url, kwargs
+        self._request = None
+
+    async def __aenter__(self):
+        await archive_rate.acquire()
+        if archive_health.is_open():
+            raise RequestHeld(self._url)
+        self._request = self._session.get(self._url, **self._kwargs)
+        return await self._request.__aenter__()
+
+    async def __aexit__(self, *exc):
+        if self._request is None:
+            return False
+        return await self._request.__aexit__(*exc)
+
+
+class PacedRedirects:
+    """What guarded_wayback_get is given as the session.
+
+    A capture that redirects costs one request per hop, and only the first one
+    took a rate token: the others, up to five, left unpaced and went out
+    during a pause. Each hop after the first now waits for its own token,
+    which also waits out a pause, and is not sent while the breaker is open.
+    The first request is paced by the caller, as before."""
+
+    def __init__(self, session):
+        self._session = session
+        self._hops = 0
+
+    def get(self, url, **kwargs):
+        self._hops += 1
+        if self._hops == 1:
+            return self._session.get(url, **kwargs)
+        return _PacedHop(self._session, url, kwargs)
 
 
 def _is_connection_refused(exc: BaseException) -> bool:
@@ -194,10 +321,14 @@ async def scrape_snapshots(
     `on_page`, if given, is an async callback invoked with each page result as it
     completes (best-effort, wrapped so it can never affect scraping). It lets the
     caller start extraction WHILE pages are still downloading (overlap), for a
-    live-findings scan. It touches none of the anti-block logic below.
+    live-findings scan. It touches none of the anti-block logic below, with one
+    exception that only ever slows the scan down: while a call to it has not
+    returned, no new request is sent. A caller that falls behind holds the
+    download back that way instead of letting pages pile up in memory.
 
     `stats`, if given, is filled in with how the scrape ENDED: whether the
-    wall-clock budget cut it short and how many pages were dropped. The caller
+    wall-clock budget cut it short and how many pages were dropped, and with
+    what it sent: requests (redirect hops included) and connections opened. The caller
     needs this to tell the user that a report covers part of the selection,
     which it cannot infer reliably from the counts alone.
 
@@ -206,7 +337,8 @@ async def scrape_snapshots(
     timeout, so a long scan keeps what it fetched instead of being killed by
     that timeout with nothing saved. The earlier of the two wins."""
     if stats is not None:
-        stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots)})
+        stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots),
+                      "requests": 0, "connections": 0})
     semaphore = asyncio.Semaphore(settings.max_concurrent_scrapes)
     timeout = aiohttp.ClientTimeout(total=settings.archive_request_timeout)
     connector = aiohttp.TCPConnector(
@@ -224,7 +356,13 @@ async def scrape_snapshots(
     # so we don't keep hammering while one worker already backed off.
     _delay_state = {"min": settings.scrape_delay_min, "max": settings.scrape_delay_max}
     _rate_limit_hits = {"count": 0}
-    _pause_until = {"ts": 0.0}
+    # Set while no page is being handed to the caller. A caller that is not
+    # keeping up does not return from on_page, and no request is sent
+    # meanwhile: the download waits for the extraction instead of piling up
+    # pages in memory.
+    _handoff_idle = asyncio.Event()
+    _handoff_idle.set()
+    _handoffs = {"n": 0}
     # Per-outcome tally so the final log explains exactly why pages failed
     # (connection-throttled vs 404 vs 5xx vs timeout), instead of a bare count.
     outcomes: Counter = Counter()
@@ -249,17 +387,50 @@ async def scrape_snapshots(
             )
 
     async def _respect_global_pause() -> None:
-        loop = asyncio.get_running_loop()
-        now = loop.time()
-        remaining = _pause_until["ts"] - now
+        remaining = archive_rate.hold_remaining()
         if remaining > 0:
             await asyncio.sleep(remaining)
 
     def _set_global_pause(seconds: float) -> None:
-        loop = asyncio.get_running_loop()
-        target = loop.time() + seconds
-        if target > _pause_until["ts"]:
-            _pause_until["ts"] = target
+        # Kept by the rate governor, where every request takes its token: a
+        # pause kept here was seen once by each page, before it queued for a
+        # slot, and the pages already queued left during it.
+        archive_rate.hold(seconds)
+
+    async def _wait_for_go() -> None:
+        """Hold a page back, its scan slot taken, until a request may be sent:
+        no pause running, the breaker closed, the caller ready for a page.
+        Looked at again after every wait, since one may start during another.
+        Not when the scan is over for this page anyway: the caller's own
+        checks answer that at once."""
+        while not (_cuts["given_up"] or archive_health.is_hard_block()):
+            if archive_rate.hold_remaining() > 0:
+                await _respect_global_pause()
+            elif archive_health.is_open():
+                # Soft throttle (429/timeout): archive.org should recover
+                # soon. Wait the breaker out in short pauses, which also
+                # empties the token bucket so the scan does not come back in
+                # a burst.
+                _set_global_pause(max(1.0, min(archive_health.seconds_remaining(), 20)))
+            elif not _handoff_idle.is_set():
+                await _handoff_idle.wait()
+            else:
+                return
+
+    @asynccontextmanager
+    async def _page_slot():
+        """Per-scan slot first, then the process-wide budget: a single scan
+        is bounded to max_concurrent_scrapes while the aggregate across all
+        scans never exceeds archive_global_concurrency.
+
+        All page tasks are created up front and queue here. Between the two
+        slots each one waits for the go-ahead, so a pause or an open breaker
+        stops the pages that were already queued when it was decided, in
+        order and without taking one of the few process-wide slots."""
+        async with semaphore:
+            await _wait_for_go()
+            async with _get_global_sem():
+                yield
 
     async def _wait_outside_semaphore(wait: float) -> None:
         """Sleep for *wait* seconds with a small random jitter, with the
@@ -279,14 +450,19 @@ async def scrape_snapshots(
             timestamp=snap["timestamp"], url=snap["url"]
         )
         result = None
+        if escapes_archived_site(snap["url"]):
+            # Not a page of the scanned site: see escapes_archived_site.
+            result = {"timestamp": snap["timestamp"], "url": snap["url"],
+                      "html": None, "error": "bad_url"}
 
-        for attempt in range(1 + settings.scrape_max_retries):
+        # A while loop, not a for: a page held back before its request was
+        # sent (the breaker opened while it waited for its slot) has not used
+        # up a try.
+        attempt = 0
+        while result is None and attempt <= settings.scrape_max_retries:
             if _cuts["given_up"]:
                 result = _abandoned(snap)
                 break
-            # Any back-off that is longer than the post-request jitter happens
-            # outside the semaphore so blocked workers don't hold their slot.
-            await _respect_global_pause()
 
             # Hard IP block: the server is refused at the TCP level and will not
             # recover within this scan. Don't wait (that would burn 20s per
@@ -299,19 +475,12 @@ async def scrape_snapshots(
                 }
                 break
 
-            # Soft throttle (429/timeout): the breaker is open but archive.org
-            # should recover soon, so pause this worker briefly instead of firing
-            # doomed requests. Bounded so a stuck-open breaker can't hang forever;
-            # the caller's scrape budget cancels any stragglers.
-            _breaker_waits = 0
-            while archive_health.is_open() and not archive_health.is_hard_block() and _breaker_waits < 15:
-                await _wait_outside_semaphore(min(archive_health.seconds_remaining() or 10, 20))
-                _breaker_waits += 1
-
-            # Per-scan slot first, then the process-wide budget: a single scan
-            # is bounded to max_concurrent_scrapes while the aggregate across
-            # all scans never exceeds archive_global_concurrency.
-            async with semaphore, _get_global_sem():
+            # Pauses and the soft breaker are waited out inside _page_slot,
+            # by the pages at the head of the queue. They used to be looked at
+            # here, once, before the page queued: fifteen waits at most for
+            # the breaker, then the page left with the breaker still open (37
+            # requests in 30 s of open breaker in a simulation).
+            async with _page_slot():
                 # Re-check the hard block AFTER acquiring the slot. All page tasks
                 # are created up front; with low concurrency, hundreds of them can
                 # be queued here having passed the pre-semaphore check BEFORE the
@@ -328,12 +497,37 @@ async def scrape_snapshots(
                 if _cuts["given_up"]:
                     result = _abandoned(snap)
                     break
+                # The per-request delay, slot held. It used to be slept after
+                # the slot was released, by a task that had nothing left to
+                # send: the next page took the slot at once and the setting
+                # changed nothing (measured: same request rate at 0 s, 0.85 s
+                # and 3 s). Here it is the idle time of a connection between
+                # two requests, and its doubling on a 429 or a cut does slow
+                # the scan down.
+                await asyncio.sleep(
+                    random.uniform(_delay_state["min"], _delay_state["max"])
+                )
                 _attempt_start = time.monotonic()
                 try:
                     # Process-wide rate ceiling: spaces requests so a burst
                     # never exceeds archive.org's tolerance (IP-block guard).
+                    # Also waits out a pause decided since _wait_for_go.
                     await archive_rate.acquire()
-                    async with guarded_wayback_get(session, url) as resp:
+                    # The delay and the token took time. Nothing is awaited
+                    # between these checks and the request, so once a pause
+                    # or a stop is decided no new request leaves.
+                    if archive_health.is_hard_block():
+                        result = {
+                            "timestamp": snap["timestamp"], "url": snap["url"],
+                            "html": None, "error": "blocked",
+                        }
+                        break
+                    if _cuts["given_up"]:
+                        result = _abandoned(snap)
+                        break
+                    if archive_health.is_open():
+                        continue
+                    async with guarded_wayback_get(PacedRedirects(session), url) as resp:
                         status = resp.status
                         retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
                         _incident = archive_events.classify_status(status)
@@ -368,13 +562,23 @@ async def scrape_snapshots(
                             )
                             _delay_state["min"] = min(_delay_state["min"] * 2, 2.0)
                             _delay_state["max"] = min(_delay_state["max"] * 2, 4.0)
+                            # The pause starts now, not once this task has
+                            # left its slot, and the rate comes down as on a
+                            # refusal: a 429 used to leave it climbing.
+                            _set_global_pause(wait)
+                            archive_rate.report_refusal()
                         elif status in (404, 410):
+                            await drain_body(resp.content)
                             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_404"}
                             break
                         elif status == 503:
                             if retry_after is not None:
                                 wait = max(retry_after, _BACKOFF_MIN_SECONDS)
                                 wait = min(wait, _RETRY_AFTER_CAP_SECONDS)
+                                # Asked to wait: same as a 429, and on the
+                                # last try too, which used to pause nothing.
+                                _set_global_pause(wait)
+                                archive_rate.report_refusal()
                             else:
                                 wait = 3 * (attempt + 1)
                             archive_health.record_failure()
@@ -388,32 +592,62 @@ async def scrape_snapshots(
                                 break
                             wait = 3 * (attempt + 1)
                         elif status >= 400:
+                            await drain_body(resp.content)
                             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_4xx"}
                             break
                         else:
                             # Read with a cap so a pathological multi-MB page
                             # can't OOM the worker. If the response exceeds the
                             # cap we treat it as scraped but truncated.
-                            raw = await resp.content.read(_MAX_HTML_BYTES + 1)
-                            if len(raw) > _MAX_HTML_BYTES:
+                            raw, capped, cut = await read_body(resp.content, _MAX_HTML_BYTES)
+                            if cut is not None and not raw:
+                                # Nothing came: a failed request like another.
+                                raise cut
+                            if capped:
                                 logger.warning(
                                     "Page {} exceeded {} bytes cap. truncating",
                                     snap["url"], _MAX_HTML_BYTES,
                                 )
-                                raw = raw[:_MAX_HTML_BYTES]
+                            orig_headers = _orig_response_headers(resp.headers)
                             html = raw.decode("utf-8", errors="replace")
                             result = {
                                 "timestamp": snap["timestamp"],
                                 "url": snap["url"],
                                 "html": html,
-                                "response_headers": _orig_response_headers(resp.headers),
+                                "response_headers": orig_headers,
                             }
+                            if capped or cut is not None:
+                                # The page is kept, and marked: its end is missing.
+                                result["truncated"] = "size" if capped else "transfer"
+                            _cuts["ok"] += 1
+                            if cut is not None:
+                                # The transfer broke off with part of the body
+                                # received. What came is kept and the page is
+                                # not asked for again: before the body was
+                                # read to its end this went unseen, so a retry
+                                # here would be requests the scan never sent.
+                                kind = archive_events.classify_exception(cut)
+                                await archive_events.record(
+                                    kind, endpoint="replay",
+                                    elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
+                                    rate_at_event=archive_rate.current_rate_per_minute(),
+                                )
+                                logger.debug("Body of {} cut after {} bytes: {!r}", url, len(raw), cut)
+                                if kind != "timeout":
+                                    # archive.org dropped the connection: the
+                                    # same signal as a cut before the body. A
+                                    # body still arriving when our own timeout
+                                    # fell is a slow page, not a signal.
+                                    archive_health.record_failure()
+                                    _rate_limit_hits["count"] += 1
+                                    _set_global_pause(8)
+                                    _count_cut()
+                                break
                             # A clean response clears the failure streak so the
                             # breaker closes once archive.org is healthy again,
                             # and feeds the adaptive rate governor (creep up).
                             archive_health.record_success()
                             archive_rate.report_success()
-                            _cuts["ok"] += 1
                             # Gradually recover delays on success
                             if _delay_state["min"] > settings.scrape_delay_min:
                                 _delay_state["min"] = max(
@@ -425,6 +659,19 @@ async def scrape_snapshots(
                                     _delay_state["max"] * 0.95,
                                 )
                             break
+                except RequestHeld:
+                    # The breaker opened while a redirect was being followed:
+                    # back to the queue, this try not counted.
+                    continue
+                except BlockedAddressError as exc:
+                    # A redirect to another host, or too many of them: the
+                    # same answer on every try, so there is no other try.
+                    logger.debug("Scrape refused for {}: {}", url, exc)
+                    result = {
+                        "timestamp": snap["timestamp"], "url": snap["url"],
+                        "html": None, "error": "client",
+                    }
+                    break
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     is_throttle = isinstance(exc, _THROTTLE_ERRORS)
                     kind = archive_events.classify_exception(exc)
@@ -465,6 +712,9 @@ async def scrape_snapshots(
                         _rate_limit_hits["count"] += 1
                         _delay_state["min"] = min(_delay_state["min"] * 2, 2.0)
                         _delay_state["max"] = min(_delay_state["max"] * 2, 4.0)
+                        # Now, and on the last try too: the pause is for
+                        # every page, not only for this one's next try.
+                        _set_global_pause(8 * (attempt + 1))
                         if kind == "conn_reset":
                             _count_cut()
                     if attempt >= settings.scrape_max_retries:
@@ -481,14 +731,20 @@ async def scrape_snapshots(
                 result = _abandoned(snap)
             if result is not None:
                 break
+            if attempt >= settings.scrape_max_retries:
+                # A 429 on the last try. The pause it asked for is set for
+                # the other pages; this one has no next try to wait for, and
+                # used to sleep up to ten minutes before saying so.
+                break
             await _wait_outside_semaphore(wait)
+            attempt += 1
 
         if result is None:
             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "exhausted"}
 
         outcomes["ok" if result.get("html") is not None else result.get("error", "failed")] += 1
 
-        # Progress + delay after the slot is free.
+        # Progress after the slot is free.
         completed += 1
         if completed % update_every == 0 or completed == total:
             progress = 15 + int((completed / total) * 60)
@@ -496,17 +752,19 @@ async def scrape_snapshots(
                 job_id, progress=progress, step=f"Scraping page {completed}/{total}"
             )
 
-        await asyncio.sleep(
-            random.uniform(_delay_state["min"], _delay_state["max"])
-        )
-
         # Hand the finished page to the caller (overlapped extraction). Best-effort:
         # a failing callback must never break the scrape.
         if on_page is not None:
+            _handoffs["n"] += 1
+            _handoff_idle.clear()
             try:
                 await on_page(result)
             except Exception as exc:
                 logger.debug("on_page callback raised (ignored): {}", exc)
+            finally:
+                _handoffs["n"] -= 1
+                if not _handoffs["n"]:
+                    _handoff_idle.set()
 
         return result
 
@@ -521,7 +779,24 @@ async def scrape_snapshots(
         budget_deadline = time.monotonic() + budget
         deadline = budget_deadline if deadline is None else min(deadline, budget_deadline)
 
-    async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers) as session:
+    # What the scan really sent: every request, redirect hops included, and
+    # every connection opened. Before the bodies were read to their end no
+    # connection was reused, one handshake per page; this is where to see it.
+    trace = aiohttp.TraceConfig()
+
+    async def _count_request(_session, _ctx, _params) -> None:
+        if stats is not None:
+            stats["requests"] += 1
+
+    async def _count_connection(_session, _ctx, _params) -> None:
+        if stats is not None:
+            stats["connections"] += 1
+
+    trace.on_request_start.append(_count_request)
+    trace.on_connection_create_end.append(_count_connection)
+
+    async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers,
+                                     trace_configs=[trace]) as session:
         # Started in spread order (pages queue at the semaphore in the order
         # their tasks start), kept in snapshot order for _collect.
         tasks: list = [None] * total

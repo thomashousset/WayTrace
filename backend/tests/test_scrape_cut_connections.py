@@ -18,6 +18,7 @@ import os
 import random
 import sys
 from collections import Counter
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -27,13 +28,9 @@ import pytest_asyncio
 
 from config import settings
 from services import archive_events, scraper
+from tests.fake_archive import ChunkedBody
 
 _real_sleep = asyncio.sleep
-
-
-class _Content:
-    async def read(self, *a):
-        return b"<html><body>ok</body></html>"
 
 
 class _Resp:
@@ -41,7 +38,7 @@ class _Resp:
 
     def __init__(self):
         self.headers = {}
-        self.content = _Content()
+        self.content = ChunkedBody(b"<html><body>ok</body></html>")
 
 
 class _Request:
@@ -87,7 +84,12 @@ def archive(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
+    # No wait, but the clock moves: a back-off is waited out until it is
+    # over, so the time it asks for has to pass for the code under test.
+    clock = {"now": 1000.0}
+
     async def _no_wait(_s=0, *a, **k):
+        clock["now"] += _s
         await _real_sleep(0)
 
     async def _no_record(*a, **k):
@@ -104,7 +106,9 @@ def archive(monkeypatch):
     monkeypatch.setattr(settings, "scrape_budget_seconds", 0)
     monkeypatch.setattr(settings, "archive_rate_per_minute", 100000)
     monkeypatch.setattr(settings, "archive_rate_max", 100000)
-    from services import archive_rate
+    from services import archive_health, archive_rate
+    monkeypatch.setattr(archive_rate, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
+    monkeypatch.setattr(archive_health, "time", SimpleNamespace(time=lambda: clock["now"]))
     archive_rate.reset()
 
     def _install(cut, exc=aiohttp.ServerDisconnectedError):

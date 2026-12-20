@@ -36,11 +36,8 @@ async def test_a_timed_out_scan_keeps_its_pages(fresh_db, monkeypatch):
 
     html = '<html><body><a href="mailto:jean.dupont@ex.com">x</a></body></html>'
 
-    class _Content:
-        async def read(self, *a):
-            return html.encode()
     from tests import test_scrape_budget as tsb
-    monkeypatch.setattr(tsb._FakeContent, "read", _Content.read)
+    monkeypatch.setattr(tsb._FakeContent, "body", html.encode())
 
     selected = [{"timestamp": f"20{10 + i}0101000000", "url": f"http://ex.com/p{i}"} for i in range(4)]
     selected += [{"timestamp": "20200101000000", "url": f"http://slow/{i}"} for i in range(2)]
