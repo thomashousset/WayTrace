@@ -78,21 +78,21 @@ CATEGORY_INFO: dict[str, dict[str, str]] = {
         "URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes."},
     "assets": {"label": "Asset files", "level": "BACKGROUND", "description":
         "Static asset files (JS, CSS, images) referenced by the site."},
-    "social_profiles": {"label": "Social profiles", "level": "BACKGROUND", "description":
+    "social_profiles": {"label": "Social profiles", "level": "PIVOT", "description":
         "Linked social-media profiles."},
     "technologies": {"label": "Tech stack", "level": "PIVOT", "description":
         "Detected CMS, frameworks and libraries, and how the stack changed over time."},
     "persons": {"label": "Named persons", "level": "PIVOT", "description":
         "Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts."},
-    "phones": {"label": "Phone numbers", "level": "BACKGROUND", "description":
+    "phones": {"label": "Phone numbers", "level": "PIVOT", "description":
         "Phone numbers found across the archived pages."},
     "organizations": {"label": "Organizations", "level": "BACKGROUND", "description":
         "Organizations declared in JSON-LD / structured data."},
     "addresses": {"label": "Postal addresses", "level": "BACKGROUND", "description":
         "Postal addresses declared in JSON-LD / structured data."},
-    "linked_documents": {"label": "Linked documents (PDF, etc.)", "level": "BACKGROUND", "description":
+    "linked_documents": {"label": "Linked documents (PDF, etc.)", "level": "LEAK", "description":
         "Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info."},
-    "html_comments": {"label": "HTML comments", "level": "BACKGROUND", "description":
+    "html_comments": {"label": "HTML comments", "level": "LEAK", "description":
         "HTML comments in source. Often leak tooling, TODOs and internal notes."},
     "meta_info": {"label": "Meta tags", "level": "BACKGROUND", "description":
         "Meta tags: description, author, generator, robots and Open Graph."},
@@ -126,7 +126,7 @@ CATEGORY_INFO: dict[str, dict[str, str]] = {
         "Hosting, CDN and infra providers inferred from headers and assets."},
     "http_headers": {"label": "HTTP headers", "level": "BACKGROUND", "description":
         "Original HTTP response headers preserved by Wayback (Server, X-Powered-By, CSP, Set-Cookie names...)."},
-    "french_business_ids": {"label": "French business IDs", "level": "BACKGROUND", "description":
+    "french_business_ids": {"label": "French business IDs", "level": "PIVOT", "description":
         "French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity."},
     "analytics_ids": {"label": "Analytics IDs", "level": "BACKGROUND", "description":
         "Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation."},
@@ -138,11 +138,11 @@ CATEGORY_INFO: dict[str, dict[str, str]] = {
         "Referenced GitHub repos and users. Pivot to commits, contributors and the owning org."},
     "sitemaps_and_robots": {"label": "Sitemaps & robots", "level": "PIVOT", "description":
         "sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths."},
-    "pgp_keys": {"label": "PGP keys", "level": "PIVOT", "description":
+    "pgp_keys": {"label": "PGP keys", "level": "LEAK", "description":
         "PGP public keys, fingerprints, key IDs and keybase handles. Look them up on keyservers."},
     "bug_bounty_programs": {"label": "Bug bounty programs", "level": "BACKGROUND", "description":
         "Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts."},
-    "captcha_providers": {"label": "Captcha providers", "level": "BACKGROUND", "description":
+    "captcha_providers": {"label": "Captcha providers", "level": "PIVOT", "description":
         "CAPTCHA providers and site keys (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha)."},
     "status_pages": {"label": "Status pages", "level": "BACKGROUND", "description":
         "Hosted status pages (statuspage.io, instatus...). Reveal infra and incident history."},
