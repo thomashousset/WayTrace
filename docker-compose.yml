@@ -5,6 +5,8 @@ services:
     # a LAN should front it with a reverse proxy (nginx/caddy) that adds
     # auth. Exposing the scan endpoints publicly with no auth lets anyone
     # queue scans against archive.org under this host's IP (ban vector).
+    # Behind such a proxy, two lines in .env: ALLOWED_HOSTS=<the name you
+    # browse to> and TRUST_PROXY_HEADERS=1 (both explained in .env.example).
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
