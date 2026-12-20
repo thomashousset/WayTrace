@@ -1480,31 +1480,40 @@ class TestCryptoAddresses:
         out = self._addrs(html)
         assert out == []
 
-    def test_addr_inside_script_rejected(self):
+    # A checksummed address in a script, a style or an attribute is an
+    # address (EXT-42): a wrong checksum passes once in 2^32, so where the
+    # string sits says nothing. These three used to expect it dropped.
+    def test_addr_inside_script_found(self):
         html = (
             "<html><body><script>"
             "var addr='1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';"
             "</script></body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
 
-    def test_addr_inside_style_rejected(self):
+    def test_addr_inside_style_found(self):
         html = (
             "<html><body><style>"
             ".foo { content: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'; }"
             "</style></body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
 
-    def test_addr_inside_data_attr_rejected(self):
+    def test_addr_inside_data_attr_found(self):
         html = (
             '<html><body><div data-id="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa">x</div>'
             "</body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
+
+    def test_unchecksummed_eth_inside_script_rejected(self):
+        # No checksum to vouch for it: an all-lowercase 40-hex run in a
+        # script is a hash as often as an address.
+        html = "<script>var h='0x52908400098527886e0f7030069857d2e4169ee7';</script>"
+        assert self._addrs(html) == []
 
     def test_sol_without_keyword_rejected(self):
         addr = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
