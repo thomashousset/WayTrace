@@ -226,14 +226,14 @@ highlighted), as `python -m waytrace categories` lists them.
 | `analytics_trackers` | `id` | `type`, `id` | `pivot_url`, `platform` | PIVOT |
 | `endpoints` | `path` | `path` | | PIVOT |
 | `assets` | `path` | `path`, `type` | | BACKGROUND |
-| `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | BACKGROUND |
+| `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
 | `technologies` | `technology` | `technology`, `version` | | PIVOT |
 | `persons` | `name` | `name`, `context` | | PIVOT |
-| `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | BACKGROUND |
+| `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | BACKGROUND |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | BACKGROUND |
-| `linked_documents` | `url` | `url`, `extension` | | BACKGROUND |
-| `html_comments` | `comment`, first 200 characters | `comment` | | BACKGROUND |
+| `linked_documents` | `url` | `url`, `extension` | | LEAK |
+| `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | BACKGROUND |
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
@@ -250,15 +250,15 @@ highlighted), as `python -m waytrace categories` lists them.
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
 | `hosting` | `provider` | `provider`, `signal` | | CONTEXT |
 | `http_headers` | `type: value` | `type`, `header`, `value` | | BACKGROUND |
-| `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | BACKGROUND |
+| `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | PIVOT |
 | `analytics_ids` | `platform:id_value` | `platform`, `id_value`, `pivot_url` | | BACKGROUND |
 | `cookie_consent` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | | CONTEXT |
 | `rss_feeds` | `url` | `url`, `feed_type`, `title` | | CONTEXT |
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
 | `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
-| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | PIVOT |
+| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | LEAK |
 | `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | BACKGROUND |
-| `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | BACKGROUND |
+| `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
 | `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | BACKGROUND |
 | `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | BACKGROUND |
 | `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | BACKGROUND |
