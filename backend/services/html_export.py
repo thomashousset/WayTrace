@@ -10,12 +10,15 @@ then inject the scan data as a
 rendering directly from the inlined data.
 
 The result really is self-contained: open it from disk, offline, no server.
-The only thing that still wants the network is the webfont, which falls back
-to the system sans in the same stack.
+It also stays that way: the file carries its own Content-Security-Policy that
+allows the inlined script and styles and nothing else, so opening a report
+never tells a third party who is reading it. The webfont falls back to the
+system sans in the same stack, and an archived favicon to its placeholder.
 """
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from loguru import logger
@@ -28,13 +31,61 @@ _CSS_LINK = '<link rel="stylesheet" href="/styles.css">'
 _JS_TAG = '<script src="/app.js"></script>'
 
 
+# What an exported report may do once opened from disk: run the script and the
+# styles inlined in it, show data: images, and nothing more. No connection of
+# any kind (default-src 'none' covers fetch, images, fonts, frames), so a
+# report never phones home and a value that somehow slipped through the
+# escaping below has nowhere to send what it reads. frame-ancestors cannot be
+# set from a <meta>, the rest can.
+_EXPORT_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
+)
+_CSP_META = f'<meta http-equiv="Content-Security-Policy" content="{_EXPORT_CSP}">'
+
+# References that would make a browser reach for the network: a <link> to
+# another host (preconnect included), and a stylesheet @import. No @import can
+# resolve from a file on disk, so all of them go; the URL is matched as a
+# quoted string first because the font one has semicolons inside it.
+_CSS_IMPORT_RE = re.compile(
+    r"""@import\s+(?:url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"[^"]*"|'[^']*')[^;]*;""",
+    re.IGNORECASE)
+_REMOTE_LINK_RE = re.compile(
+    r"""[ \t]*<link\b[^>]*\bhref\s*=\s*['"]?(?:https?:)?//[^>]*>\n?""", re.IGNORECASE)
+# The same goes for files the page expects next to it on the server: a font
+# declared with a /fonts/ URL, or a <link rel="preload">, points at nothing
+# once the page is a single file, and each one is a failed request (and a
+# policy violation in the console) every time the report is opened. Text falls
+# back to the system fonts named in the same stack.
+_PRELOAD_LINK_RE = re.compile(
+    r"""[ \t]*<link\b[^>]*\brel\s*=\s*['"]?(?:preload|modulepreload|prefetch)\b[^>]*>\n?""",
+    re.IGNORECASE)
+_FONT_FACE_RE = re.compile(r"@font-face\s*\{[^}]*\}", re.IGNORECASE)
+_NON_DATA_URL_RE = re.compile(r"""url\(\s*['"]?(?!data:)""", re.IGNORECASE)
+
+
+def _standalone_css(css: str) -> str:
+    """The stylesheet without what only works with a server under it."""
+    css = _CSS_IMPORT_RE.sub("", css)
+    return _FONT_FACE_RE.sub(
+        lambda m: "" if _NON_DATA_URL_RE.search(m.group(0)) else m.group(0), css)
+
+
 def _safe_json(obj) -> str:
     """JSON encoding safe for inclusion in a <script> tag.
 
-    Escapes ``</`` sequences so a domain like ``</script><script>alert(1)//``
-    cannot break out of the script context.
+    Closing the element (``</script``) is only one of the ways out. ``<!--``
+    followed by ``<script`` puts the HTML parser in a state where the real
+    ``</script>`` no longer ends the block, so a single archived page title
+    containing ``<!--<script`` swallowed the whole document and the export
+    opened blank. Rather than chase sequences, no ``<``, ``>`` or ``&`` is left
+    in the data at all: as \\uXXXX escapes they mean the same to JavaScript and
+    nothing to the HTML parser. U+2028 and U+2029 are valid in JSON but end a
+    line in older JavaScript engines.
     """
-    return json.dumps(obj, default=str, ensure_ascii=False).replace("</", "<\\/")
+    return (json.dumps(obj, default=str, ensure_ascii=False)
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
 def _neutralise(text: str, tag: str) -> str:
@@ -44,8 +95,14 @@ def _neutralise(text: str, tag: str) -> str:
     element wherever it appears, string literal or not. Backslash-escaping the
     slash keeps both files valid where the sequence could legitimately occur
     (a JS string or regex, a CSS string) and inert where it could not.
+
+    In a script, ``<!--`` is neutralised too, for the reason given in
+    _safe_json; ``\\x3c`` reads as ``<`` in a JS string, template or regex.
     """
-    return text.replace(f"</{tag}", f"<\\/{tag}")
+    text = text.replace(f"</{tag}", f"<\\/{tag}")
+    if tag == "script":
+        text = text.replace("<!--", "\\x3c!--")
+    return text
 
 
 def _read_sibling(path: Path, name: str) -> str | None:
@@ -63,8 +120,12 @@ def build_standalone_html(job: dict, *, frontend_path: Path | None = None) -> st
     path = frontend_path or _FRONTEND_PATH
     html = path.read_text(encoding="utf-8")
 
+    # Before anything is inlined, so only the page's own markup is searched.
+    html = _PRELOAD_LINK_RE.sub("", _REMOTE_LINK_RE.sub("", html))
+
     css = _read_sibling(path, "styles.css")
     if css is not None and _CSS_LINK in html:
+        css = _standalone_css(css)
         html = html.replace(
             _CSS_LINK, f"<style>\n{_neutralise(css, 'style')}\n</style>", 1
         )
@@ -79,4 +140,11 @@ def build_standalone_html(job: dict, *, frontend_path: Path | None = None) -> st
         html = html.replace("</head>", f"{inline}</head>", 1)
     else:
         html = inline + html
+
+    # First thing in <head>: a policy only binds what the parser meets after it.
+    head = re.search(r"<head\b[^>]*>", html, re.IGNORECASE)
+    if head:
+        html = html[:head.end()] + _CSP_META + html[head.end():]
+    else:
+        html = _CSP_META + html
     return html
