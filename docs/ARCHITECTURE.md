@@ -139,7 +139,10 @@ nothing: the rows are the ones the index request brings anyway.
   Changing a setting does not lift a pause in progress.
 - **Giving up.** When archive.org refuses connections outright (two refusals
   open the breaker), the pages left are marked `blocked` and the scan ends
-  with what it has. When it cuts the connection on nearly every request (ten
+  with what it has. The capture index stops at the first refused connection
+  too, the rate halved and the refusal counted towards the block: no retry,
+  no fallback query, and an index kept from earlier is served if there is
+  one. Its resume pages stop as soon as the breaker opens. When it cuts the connection on nearly every request (ten
   cuts or more, and ten for each page downloaded), the scan stops asking and
   the pages left are marked `abandoned`.
 - **Bounded backlog.** Extraction can be slower than the download. The HTML
