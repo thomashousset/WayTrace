@@ -76,7 +76,18 @@ def extract_mobile_apps(
                 _emit(accum, "android", content, month)
 
     # --- plain store links anywhere in the markup ---
+    # An Apple link is an app only under /app/: the same id pattern names a
+    # developer page (all the apps of a publisher), an album, a podcast. A
+    # developer page was listed as an iOS app; it is kept as what it is.
     for m in _APPLE_LINK_RE.finditer(raw_text):
-        _emit(accum, "ios", m.group(1), month)
+        path = m.group(0).lower()
+        if "/app/" in path:
+            _emit(accum, "ios", m.group(1), month)
+        elif "/developer/" in path:
+            update_entity(
+                accum["mobile_apps"], f"ios-developer:{m.group(1)}", month,
+                {"store": "ios", "kind": "developer", "app_id": m.group(1),
+                 "pivot_url": f"https://apps.apple.com/developer/id{m.group(1)}"},
+            )
     for m in _PLAY_LINK_RE.finditer(raw_text):
         _emit(accum, "android", m.group(1), month)
