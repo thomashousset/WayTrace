@@ -547,6 +547,18 @@ async def delete_job(url_id: str) -> bool:
         await db.close()
 
 
+async def domain_has_jobs(domain: str) -> bool:
+    """True while at least one scan of this domain is stored, in any state."""
+    if not domain:
+        return False
+    db = await get_db()
+    try:
+        cur = await db.execute("SELECT 1 FROM jobs WHERE domain = ? LIMIT 1", (domain,))
+        return await cur.fetchone() is not None
+    finally:
+        await db.close()
+
+
 # Cap the text stored per page and the number of pages indexed per scan so the
 # full-text index stays bounded (visible text, not raw HTML). ~40 KB x 600 pages
 # is a few MB per scan, purged on the retention window.

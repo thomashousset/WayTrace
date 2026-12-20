@@ -162,6 +162,11 @@ class Settings(BaseSettings):
     # the CDX cache and destroyed the only record of why a scan failed.
     cdx_cache_dir: str = ""
     log_dir: str = ""
+    # Most disk space the cached capture indexes may take, in MB. Past it the
+    # oldest files are deleted by the hourly cleanup (0 = no size bound). Age
+    # is bounded separately: a cached index is kept as long as scans are, and
+    # never more than 14 days (services/cdx.py).
+    cdx_cache_max_mb: int = 200
 
     # CORS. Empty by default: the frontend is served by this same process, so
     # no other origin needs the API. The former default opened it to whatever
