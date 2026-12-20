@@ -1449,6 +1449,27 @@ def _get_assembly_sem() -> asyncio.Semaphore:
 _PREFLIGHT_TURN_WAIT_SECONDS = 10.0
 
 
+async def _preflight_index(domain: str) -> dict:
+    """The index a preflight shows. One held in the cache is served before
+    the turn is asked for: it costs archive.org nothing, and while another
+    WayTrace process of this machine had the turn (a command-line scan, up
+    to an hour) the scope page waited 10 s and answered 503 even for a
+    domain in the cache. When the turn stays busy, an earlier answer is
+    served if one is kept. Raises ArchiveBusy otherwise."""
+    from services import cdx
+    held = await cdx._load_cache(domain, ttl=cdx._CACHE_TTL_SECONDS)
+    if held is not None:
+        return held
+    try:
+        async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
+            return await _fetch_index(domain)
+    except archive_lock.ArchiveBusy:
+        held = await cached_index(domain)
+        if held is None:
+            raise
+        return held
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
 async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
@@ -1465,8 +1486,7 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
     try:
         # A preflight does not wait long for another WayTrace process on this
         # machine (a command-line scan) to give up its turn: it says so.
-        async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
-            cdx_result = await _fetch_index(body.domain)
+        cdx_result = await _preflight_index(body.domain)
     except archive_lock.ArchiveBusy:
         raise HTTPException(
             status_code=503,
@@ -1575,8 +1595,7 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
     try:
         if use_wb:
             try:
-                async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
-                    cdx_result = await _fetch_index(body.domain)
+                cdx_result = await _preflight_index(body.domain)
             except archive_lock.ArchiveBusy:
                 raise HTTPException(status_code=503, detail={
                     "error": "archive_busy_local",
