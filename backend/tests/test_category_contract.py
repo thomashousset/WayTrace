@@ -98,7 +98,53 @@ CONTRACT = {
                     '<a href="https://itunes.apple.com/fr/album/x/id1400000000">album</a>'),
     "cdn_accounts": ('<img src="https://res.cloudinary.com/acme-media/image/upload/x.jpg">',
                      '<a href="https://cloudinary.com/documentation">x</a>'),
+    # The categories added with the registry.
+    "source_code_leaks": ("<?php $db_pass = 'Tr0ub4dor'; mysql_connect('sql','root',$db_pass); ?>",
+                          "<pre>&lt;?php echo $x; ?&gt;</pre>"),
+    "url_credentials": ('<a href="https://deploy:S3cr3tPass@staging.other.org/">x</a>',
+                        '<a href="https://user:password@staging.other.org/">x</a>'),
+    "error_messages": ("<b>Warning</b>: mysql_connect(): Access denied for user 'acme'@'db1' in "
+                       "<b>/home/acme/public_html/db.php</b> on line <b>12</b>",
+                       "<p>Our store is back on line. No exception.</p>"),
+    "server_paths": ("<!-- /home/acmeweb/public_html/inc/db.php -->", '<a href="/home/about/team">x</a>'),
+    "sensitive_paths": ('<a href="/backup/site-2019.sql.gz">dump</a>', '<a href="/wp-config.php">x</a>'),
+    "cms_components": ('<script src="/wp-content/plugins/revslider/rs.js?ver=4.1.4"></script>',
+                       '<a href="/blog/best-wp-content-plugins/">x</a>'),
+    "js_libraries": ('<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.7.2/jquery.min.js"></script>',
+                     '<script src="/js/jquery.min.js"></script>'),
+    "external_resources": ('<script src="https://cdn.vendor.net/widget.js"></script>',
+                           '<script src="https://static.example.fr/a.js"></script>'),
+    "csp_sources": (("<p>x</p>", {"content-security-policy": "script-src 'self' https://cdn.vendor.io"}),
+                    ("<p>x</p>", {"content-security-policy": "script-src 'nonce-abc'"})),
+    "related_domains": ('<link rel="canonical" href="https://www.newbrand.io/page">',
+                        '<link rel="canonical" href="https://www.example.fr/page">'),
+    "microsoft365_tenants": ("<p>admin@acme.onmicrosoft.com</p>", "<p>login.microsoftonline.com/common/oauth2</p>"),
+    "baas_configs": ('<script>var c = {authDomain: "acme-prod-1a2b3.firebaseapp.com"};</script>',
+                     "<script>var c = {appId: 'my-app'};</script>"),
+    "cloud_resource_ids": ('<script src="https://d1a2b3c4d5e6f7.cloudfront.net/x.js"></script>',
+                           "<p>cloudfront.net is a CDN</p>"),
+    "affiliate_ids": ('<a href="https://www.amazon.fr/dp/B08N5WRWNW?tag=monblog0c-21">x</a>',
+                      '<a href="https://www.amazon.fr/dp/B08N5WRWNW?ref=tag-21">x</a>'),
+    "gravatar_hashes": ('<img src="https://secure.gravatar.com/avatar/205e460b479e2e5b48aec07710c08d50?s=96">',
+                        '<img src="https://gravatar.com/avatar/00000000000000000000000000000000">'),
+    "usernames": ('<a href="/author/jdupont/">Jean</a>', '<a href="/user/login">login</a>'),
+    "bank_details": ("<p>IBAN : FR76 3000 6000 0112 3456 7890 189</p>", "<p>FR76 3000 6000 0112 3456 7890 188</p>"),
+    "invite_links": ('<a href="https://chat.whatsapp.com/Abc123Def456Ghi789Jkl0">w</a>',
+                     '<a href="https://t.me/acme_official">channel</a>'),
+    "messaging_handles": ('<a href="skype:jean.dupont75?call">s</a>', "<p>skype: call us!</p>"),
+    "shared_documents": ('<a href="https://trello.com/b/AbCd1234/roadmap">t</a>', '<a href="https://trello.com/pricing">p</a>'),
+    "paste_and_file_hosting": ('<a href="https://pastebin.com/Ab12Cd34">p</a>', '<a href="https://pastebin.com/archive">a</a>'),
+    "darknet_addresses": ("<p>duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion</p>",
+                          "<p>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad.onion</p>"),
 }
+
+
+@pytest.fixture(autouse=True)
+def _personal_data_categories_on(monkeypatch):
+    """The contract is what a category finds; the setting that keeps the
+    personal-data ones off is tested on its own (test_category_registry)."""
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", True)
 
 
 def _scan(page) -> dict:

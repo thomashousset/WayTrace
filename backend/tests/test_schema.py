@@ -174,6 +174,8 @@ HIGHLIGHT = {
     "detail": F(STR),
     "pivot_tip": F(STR),
     "values": F(LIST, required=False),
+    "key": F(STR),
+    "params": F(OBJ),
 }
 
 JSONL_SCAN = {
@@ -215,6 +217,7 @@ JSONL_FINDING = {
     "source_url": F((STR, NULL)),
     "source_captured_at": F((STR, NULL)),
     "source_page_id": F((INT, NULL)),
+    "sources": F((OBJ, NULL)),
     "attrs": F(OBJ),
 }
 

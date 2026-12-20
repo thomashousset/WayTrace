@@ -93,12 +93,52 @@ TRACKER_PATTERNS = {
     "Google_Ads": re.compile(r"AW-\d{9,12}"),
     # The arguments are read up to the next "fbq(" at most: "fbq(" repeated
     # with no ")" used to be rescanned to the end of the page from each one.
-    "Meta_Pixel": re.compile(r"fbq\((?:(?!fbq\()[^)])*[\"'](\d{14,16})[\"']"),
+    # And the <noscript> image of the same pixel, its id after facebook.com/tr.
+    "Meta_Pixel": re.compile(r"fbq\((?:(?!fbq\()[^)])*[\"'](\d{14,16})[\"']"
+                             r"|facebook\.com/tr/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}id=(\d{14,17})\b"),
     # Hotjar site IDs are 5 to 9 digits; a longer run is something else, not
     # cut to its first digits.
     "Hotjar": re.compile(r"hjid[:=\s]*[\"']?(\d{5,9})(?!\d)"),
     "Mixpanel": re.compile(r"mixpanel\.init\([\"']([a-f0-9]{32})[\"']"),
     "Yandex_Metrica": re.compile(r"ym\((\d{7,10})\s*,"),
+    # Advertising and conversion pixels (audit 05, CAT-11: a family of this
+    # category rather than one of their own). Each needs the vendor's
+    # function name or host; an id passed as a variable is not read.
+    "TikTok_Pixel": re.compile(
+        r"ttq\.load\(\s{0,3}['\"]([A-Z0-9]{18,24})['\"]"
+        r"|analytics\.tiktok\.com/i18n/pixel/(?:events|sdk)\.js\?sdkid=([A-Z0-9]{18,24})"),
+    "LinkedIn_Insight": re.compile(
+        r"_linkedin_(?:data_)?partner_id\s{0,3}=\s{0,3}['\"]?(\d{4,9})"
+        r"|_linkedin_data_partner_ids\.push\(\s{0,3}['\"]?(\d{4,9})"
+        r"|(?:px|dc)\.ads\.linkedin\.com/collect/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}pid=(\d{4,9})"),
+    "Twitter_Pixel": re.compile(
+        r"twq\(\s{0,3}['\"](?:init|config)['\"]\s{0,3},\s{0,3}['\"]([a-z0-9]{5,10})['\"]"
+        r"|(?:analytics\.twitter\.com|t\.co)/i/adsct\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}txn_id=([a-z0-9]{5,10})"),
+    "Pinterest_Tag": re.compile(
+        r"pintrk\(\s{0,3}['\"]load['\"]\s{0,3},\s{0,3}['\"](\d{13})['\"]"
+        r"|ct\.pinterest\.com/v3/\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}tid=(\d{13})"),
+    "Bing_UET": re.compile(
+        r"bat\.bing\.com/action/0\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}ti=(\d{6,9})"
+        r"|bat\.bing\.com/bat\.js[^<]{0,800}?\bti\s{0,3}:\s{0,3}['\"](\d{6,9})['\"]"
+        r"|\bti\s{0,3}:\s{0,3}['\"](\d{6,9})['\"][^<]{0,800}?bat\.bing\.com/bat\.js"),
+    "Criteo": re.compile(
+        r"criteo_q\.push\([^)]{0,300}?account\s{0,3}:\s{0,3}['\"]?(\d{3,7})"
+        r"|\.criteo\.(?:net|com)/js/ld/ld\.js\?a=(\d{3,7})"),
+    "Snap_Pixel": re.compile(
+        r"snaptr\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})['\"]"),
+    "Reddit_Pixel": re.compile(r"rdt\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]((?:t2|a2)_[a-z0-9]{4,14})['\"]"),
+    "Quora_Pixel": re.compile(
+        r"qp\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]([0-9a-f]{32})['\"]|q\.quora\.com/_/ad/([0-9a-f]{32})/pixel"),
+    "Clarity": re.compile(
+        r"clarity\.ms/tag/([a-z0-9]{8,12})\b"
+        r"|[\"']clarity[\"']\s{0,3},\s{0,3}[\"']script[\"']\s{0,3},\s{0,3}[\"']([a-z0-9]{8,12})[\"']"),
+    "Floodlight": re.compile(
+        r"fls\.doubleclick\.net/activityi;src=(\d{5,10});"
+        r"|gtag\(\s{0,3}['\"]config['\"]\s{0,3},\s{0,3}['\"](DC-\d{6,10})['\"]"),
+    "Taboola_Pixel": re.compile(r"cdn\.taboola\.com/libtrc/unip/(\d{6,8})/tfa\.js"),
+    "AdRoll": re.compile(r"adroll_adv_id\s{0,3}=\s{0,3}['\"]([A-Z0-9]{22})['\"]"),
+    "TradeDesk": re.compile(r"insight\.adsrvr\.org/track/(?:pxl|up|evnt)/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}adv=([a-z0-9]{6,8})"),
+    "VK_Pixel": re.compile(r"\b(VK-RTRG-\d{4,8}-[A-Za-z0-9]{4,8})\b"),
 }
 
 # Every host is guarded with (?<![A-Za-z0-9]) so a look-alike domain glued to

@@ -3,7 +3,7 @@
 [English](README.md) · **Français**
 
 Reconstruire ce qu'un domaine a publié, puis effacé, à partir des pages que la
-Wayback Machine a conservées. 48 catégories de trouvailles, chacune datée du
+Wayback Machine a conservées. 70 catégories de trouvailles, chacune datée du
 mois où elle est apparue et du mois où elle a été vue pour la dernière fois.
 
 **Aucune clé d'API. Aucun trafic vers la cible.** Tout vient d'archive.org.
@@ -171,20 +171,28 @@ est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
 
 ## Ce qui est extrait
 
-48 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
+70 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
 
 | | |
 |---|---|
-| **Identité** (7) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` |
-| **Infrastructure** (8) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` |
+| **Identité** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
+| **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
+| **Fuites** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
-| **Technique et SaaS** (8) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` |
-| **Traceurs** (4) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` |
+| **Technique et SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
+| **Traceurs** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
 | **Signaux d'organisation** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Canaux et partages** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Contenu** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
 La liste exacte est `ALL_CATEGORIES` dans
-[`backend/services/extractor/finalize.py`](backend/services/extractor/finalize.py).
+[`backend/services/extractor/finalize.py`](backend/services/extractor/finalize.py),
+déclarée dans le registre des catégories
+([`backend/services/extractor/registry.py`](backend/services/extractor/registry.py)).
+`usernames`, `messaging_handles` et `bank_details` collectent des données
+personnelles : elles restent vides sauf si l'instance règle
+`PERSONAL_DATA_CATEGORIES=1`. Le mot de passe d'un identifiant écrit dans une
+URL est masqué dans toutes les catégories.
 
 Les trouvailles sont classées en quatre niveaux : **LEAK** pour une exposition
 que le propriétaire n'avait pas prévu de publier, **PIVOT** pour une piste à
@@ -213,7 +221,7 @@ simplement plus revue n'emporte pas cette affirmation.
                   réutilisées, concurrence plafonnée, sous un régulateur AIMD qui
                   ralentit et met toutes les requêtes en pause quand archive.org
                   le demande
-4. extractor/     48 modules de catégorie, expressions régulières et analyse DOM selectolax
+4. extractor/     70 modules de catégorie, expressions régulières et analyse DOM selectolax
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. Aucun cadriciel JavaScript et aucune
@@ -268,6 +276,7 @@ Tout est dans `.env`. Celles qui comptent :
 | `CORS_ORIGINS` | vide | Autres origines autorisées à appeler l'API depuis un navigateur. La valeur par défaut était `http://localhost:5173,http://localhost:3000` |
 | `COMMONCRAWL_ENABLED` | false | Propose Common Crawl comme seconde archive (voir plus haut). Ses réglages propres commencent par `CC_` |
 | `DATABASE_URL` | non défini | Chemin SQLite. Non défini, la base se crée à la racine du dépôt |
+| `PERSONAL_DATA_CATEGORIES` | `0` | `1` exécute les catégories qui collectent des données personnelles (`usernames`, `messaging_handles`, `bank_details`). Désactivé, un scan les laisse vides |
 
 Liste complète dans [`.env.example`](.env.example), une ligne par réglage.
 

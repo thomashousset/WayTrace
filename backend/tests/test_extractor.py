@@ -591,7 +591,10 @@ def test_extract_all_has_all_categories():
         "support_chat", "email_marketing", "payment_processors",
         "mobile_apps", "cdn_accounts",
     }
-    assert set(results.keys()) == expected_keys
+    # The 48 older categories, and those the registry added since.
+    from services.extractor.registry import REGISTRY
+    assert expected_keys <= set(results)
+    assert set(results.keys()) == expected_keys | set(REGISTRY)
 
 
 # ---------------------------------------------------------------------------
