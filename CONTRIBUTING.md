@@ -95,21 +95,43 @@ One logical change per commit.
 
 ## Adding a new extractor
 
-Each extraction category lives in its own module under `backend/services/extractor/`:
+A category is declared once, in the category registry
+(`backend/services/extractor/registry.py`); everything else is derived from
+it. To add one:
 
-1. Add the regex(es) to `patterns.py`.
-2. Create `<name>_extract.py` exposing `extract_<name>(...)` that writes
-   into the shared `accum` dict.
-3. Register it in `extract.py`'s `CATEGORY_EXTRACTORS` map.
-4. Append the category name to `ALL_CATEGORIES` in `finalize.py` (and to
-   `finalize_accum` if it needs post-processing).
-5. Add a row in `_item_value` / `_item_severity` in `routers/analyze.py`
-   so the finding is persisted.
-6. Write ≥5 positive and ≥5 false-positive tests under `backend/tests/`.
-7. Describe it in `CATEGORY_INFO` (`services/export_formats.py`) and in the category table of `docs/SCHEMA.md`; `tests/test_schema.py` fails until both match the code.
+1. Create `backend/services/extractor/<name>_extract.py`. It holds the
+   regexes (compiled at module level, so the literal pre-filter gates them
+   and `tests/test_extractor_linearity.py` checks them), the extractor, a
+   function of the page context that writes with `update_entity`, and ends
+   with `CATEGORY = CategorySpec(...)`: name, level, picker group, label and
+   description in English and French, the fields every finding has, where
+   its value is (`value` terms), its highlight rules (`rules`), optional
+   `triggers` (lowercase literals the page must hold for it to run) and
+   `personal=True` if it collects personal data (then it only runs when
+   `PERSONAL_DATA_CATEGORIES=1`). Model it on an existing one, for example
+   `source_code_leaks_extract.py`.
+2. Add the module name to `CATEGORY_MODULES` in `registry.py`: its place
+   there is its place in the report.
+3. From `backend/`, run `python -m services.extractor --write`. It writes
+   the category table of `docs/SCHEMA.md` and the category declarations of
+   `frontend/app.js` (labels, descriptions, French texts, picker groups,
+   levels, value terms). Never edit those generated blocks by hand.
+4. Write the tests: `backend/tests/test_<name>_extract.py` (at least five
+   pages that fill the category and five near misses), one entry in
+   `CONTRACT` of `tests/test_category_contract.py` (a page that fills it and
+   one that must not), and at least one decoy in `tests/extractor_decoys.py`
+   (append at the end). A vendor table gets one example and one near miss per
+   entry in `tests/test_extractor_tables.py`.
+5. Add its row to the "What it extracts" table of `README.md` and
+   `README.fr.md`, and correct the number of categories there.
+
+`tests/test_category_registry.py` fails while a category is declared by half
+(a missing French text, a value read from a field it never stores, a level
+its rules do not give, a module not listed, a generated file not written
+again, a missing contract page or decoy).
 
 Every extracted entity must include `first_seen`, `last_seen`, and
-`occurrences`.
+`occurrences` (`update_entity` sets them).
 
 ## Code style
 

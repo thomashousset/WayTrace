@@ -231,7 +231,7 @@ any category; the category adds its own ([Categories](#categories)).
 | `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". Only the Wayback Machine's captures prove it: in a scan that read Common Crawl, a Common Crawl capture can keep a value from being called removed, never make it so. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that page within the scan: two findings with the same number come from the same capture. |
-| `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is in `attrs`. |
+| `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
 Findings are sorted by `occurrences`, most frequent first.
 
@@ -247,10 +247,115 @@ Findings are sorted by `occurrences`, most frequent first.
 | `detail` | string | A few values, in English. |
 | `pivot_tip` | string | What to do with them, in English. |
 | `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
+| `key` | string | Which rule gave the highlight, the same in every report and from one version to the next (`<level>.<category>[.<what>]`), listed below: what an interface translates the highlight by. Absent from scans made before it existed. |
+| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared` or `removed`). Absent from older scans. |
+
+### Highlight keys
+
+<!-- BEGIN GENERATED: highlight keys (python -m services.extractor --write, from backend/) -->
+Every key a highlight can have, with the English template of its title: an
+interface writes the highlight in another language from its key and its
+`params`, each `{name}` of the template being the param of that name.
+
+| Key | Level | Title |
+|---|---|---|
+| `leak.api_keys.secret` | LEAK | {count} secret API key(s) exposed ({types}) |
+| `pivot.api_keys.public` | PIVOT | {count} public-by-design API key(s) ({types}) |
+| `pivot.api_keys.test` | PIVOT | {count} test-mode secret key(s) ({types}) |
+| `leak.cloud_buckets.sensitive` | LEAK | {count} sensitive cloud storage object(s) or signed URL(s) |
+| `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) referenced |
+| `leak.connection_strings.credentials` | LEAK | {count} connection string(s) with credentials ({types}) |
+| `leak.directory_listings` | LEAK | {count} directory listing(s) exposed in archive |
+| `leak.jwt_tokens.sensitive_claims` | LEAK | {count} JWT token(s) with sensitive claims |
+| `leak.internal_ips` | LEAK | {count} internal IP address(es) leaked |
+| `pivot.subdomains` | PIVOT | {count} subdomain(s) discovered |
+| `pivot.emails.named` | PIVOT | {count} named mailbox(es) @{domain} |
+| `pivot.emails.personal` | PIVOT | {count} personal mailbox(es) (consumer webmail) |
+| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
+| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
+| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) archived |
+| `pivot.analytics_trackers` | PIVOT | {count} analytics tracker ID(s) ({types}) |
+| `pivot.persons` | PIVOT | {count} named person(s) |
+| `pivot.technologies.changes` | PIVOT | {count} technology change(s) over time ({changes}) |
+| `pivot.jwt_tokens` | PIVOT | {count} JWT token(s) found (alg seen: {algs}) |
+| `pivot.favicons.changes` | PIVOT | {count} favicon change(s) detected |
+| `pivot.crypto_addresses` | PIVOT | {count} cryptocurrency address(es) ({types}) |
+| `pivot.verification_tags` | PIVOT | {count} domain verification tag(s) ({services}) |
+| `pivot.adsense_ids.publishers` | PIVOT | {count} Adsense publisher ID(s) |
+| `pivot.hidden_fields` | PIVOT | {count} hidden form field(s) |
+| `pivot.js_urls.routes` | PIVOT | {count} sensitive URL(s) in JavaScript |
+| `pivot.github_repos` | PIVOT | {count} GitHub repo(s) referenced |
+| `leak.pgp_keys.private` | LEAK | {count} PGP private key block(s) published |
+| `pivot.pgp_keys` | PIVOT | {count} PGP material reference(s) ({kinds}) |
+| `pivot.support_chat` | PIVOT | {count} chat/support widget tenant id(s) |
+| `pivot.email_marketing` | PIVOT | {count} marketing-account id(s) |
+| `pivot.payment_processors` | PIVOT | {count} merchant id(s) |
+| `pivot.cdn_accounts` | PIVOT | {count} media/content SaaS account id(s) |
+| `pivot.mobile_apps` | PIVOT | {count} linked mobile app(s) |
+| `pivot.sitemaps_and_robots.disclosures` | PIVOT | {count} disclosure file(s) ({kinds}) |
+| `pivot.phones` | PIVOT | {count} phone number(s) |
+| `pivot.french_business_ids` | PIVOT | {count} validated company identifier(s) (SIREN, SIRET, VAT, RCS) |
+| `pivot.organizations` | PIVOT | {count} organisation(s) declared in structured data |
+| `pivot.addresses` | PIVOT | {count} postal address(es) declared in structured data |
+| `pivot.auth_providers` | PIVOT | {count} identity provider tenant(s) |
+| `pivot.job_boards` | PIVOT | {count} job board account(s) |
+| `pivot.bug_bounty_programs` | PIVOT | {count} bug bounty or disclosure program(s) |
+| `pivot.captcha_providers.sitekeys` | PIVOT | {count} captcha site key(s) |
+| `pivot.social_profiles` | PIVOT | {count} social profile(s) |
+| `leak.html_comments.credentials` | LEAK | {count} HTML comment(s) holding a credential |
+| `pivot.html_comments.notes` | PIVOT | {count} developer comment(s) (TODO, debug, paths, queries) |
+| `leak.linked_documents.sensitive` | LEAK | {count} sensitive document(s) linked |
+| `context.emails.generic` | CONTEXT | {count} generic mailbox(es) @{domain} |
+| `context.linked_documents` | CONTEXT | {count} document(s) linked |
+| `context.status_pages` | CONTEXT | {count} status page(s) referenced |
+| `context.http_headers` | CONTEXT | {count} response header value(s) archived |
+| `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
+| `context.html_titles` | CONTEXT | {count} page title(s) |
+| `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
+| `context.hosting` | CONTEXT | Hosting signals: {providers} |
+| `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
+| `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
+| `context.sitemaps_and_robots` | CONTEXT | {count} sitemap/robots/humans file(s) ({kinds}) |
+| `background.outreach` | BACKGROUND | Public-web presence: {profiles} social profile(s) + {links} external link(s) |
+| `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
+| `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
+| `leak.url_credentials` | LEAK | {count} credential(s) written in URLs |
+| `leak.error_messages` | LEAK | {count} error message(s) shown by the site's own pages |
+| `context.error_messages.quoted` | CONTEXT | {count} error message(s) quoted in a page |
+| `leak.server_paths.accounts` | LEAK | {count} server path(s) naming an account |
+| `pivot.server_paths` | PIVOT | {count} server path(s) |
+| `leak.sensitive_paths` | LEAK | {count} link(s) to a secret or backup file (repository, .env, dump, key) |
+| `pivot.sensitive_paths` | PIVOT | {count} link(s) to a log, leftover or admin page |
+| `context.sensitive_paths` | CONTEXT | {count} link(s) to a manifest or version file |
+| `pivot.cms_components` | PIVOT | {count} CMS component(s) and version(s) |
+| `context.js_libraries` | CONTEXT | {count} JavaScript library version(s) |
+| `pivot.external_resources.scripts` | PIVOT | {count} third-party host(s) serving scripts |
+| `context.external_resources` | CONTEXT | {count} third-party host(s) serving styles, images or media |
+| `pivot.csp_sources` | PIVOT | {count} host(s) or report endpoint(s) allowed by the security policy |
+| `context.csp_sources` | CONTEXT | {count} keyword(s) and scheme(s) of the security policy |
+| `pivot.related_domains` | PIVOT | {count} other domain(s) the site declares as its own |
+| `context.related_domains.redirects` | CONTEXT | {count} domain(s) a script redirected to |
+| `pivot.microsoft365_tenants` | PIVOT | {count} Microsoft 365 tenant identifier(s) |
+| `pivot.baas_configs` | PIVOT | {count} backend-as-a-service project identifier(s) |
+| `leak.cloud_resource_ids` | LEAK | {count} AWS account number(s) or developer tunnel(s) |
+| `pivot.cloud_resource_ids` | PIVOT | {count} cloud resource identifier(s) |
+| `pivot.affiliate_ids` | PIVOT | {count} affiliate id(s) |
+| `pivot.gravatar_hashes.matched` | PIVOT | {count} avatar(s) of an address found by the scan |
+| `context.gravatar_hashes` | CONTEXT | {count} avatar hash(es) |
+| `pivot.usernames` | PIVOT | {count} account name(s) of the site |
+| `pivot.bank_details` | PIVOT | {count} bank account number(s) (IBAN, BIC) |
+| `pivot.invite_links` | PIVOT | {count} invitation link(s) to a workspace, a group or a meeting |
+| `pivot.messaging_handles` | PIVOT | {count} messaging account(s) |
+| `pivot.shared_documents` | PIVOT | {count} document(s) or workspace(s) shared by link |
+| `pivot.paste_and_file_hosting` | PIVOT | {count} paste(s) or file drop(s) linked |
+| `pivot.darknet_addresses.declared` | PIVOT | {count} onion service(s) the site declares as its own |
+| `pivot.darknet_addresses` | PIVOT | {count} darknet address(es) or content id(s) linked |
+<!-- END GENERATED: highlight keys -->
 
 ### Categories
 
-The 48 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+<!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
+The 70 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -265,32 +370,32 @@ highlighted), as `python -m waytrace categories` lists them.
 | `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`) | LEAK |
 | `cloud_buckets` | `value` | `value` | `bucket` | LEAK |
 | `analytics_trackers` | `id` | `type`, `id` | `pivot_url`, `platform` | PIVOT |
-| `endpoints` | `path` | `path` | | PIVOT |
-| `assets` | `path` | `path`, `type` | | BACKGROUND |
+| `endpoints` | `path` | `path` | | LEAK |
+| `assets` | `path` | `path`, `type` | | LEAK |
 | `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
 | `technologies` | `technology` | `technology`, `version` | | PIVOT |
 | `persons` | `name` | `name`, `context` | | PIVOT |
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
-| `organizations` | `name` | `name`, `type`, `url` | `logo` | BACKGROUND |
-| `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | BACKGROUND |
+| `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
+| `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
-| `html_titles` | `content`, first 200 characters | `property`, `content` | | BACKGROUND |
+| `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
 | `internal_ips` | `ip` | `ip`, `context` | | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
-| `iframe_sources` | `url` | `url`, `service`, `domain` | | BACKGROUND |
+| `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
 | `js_urls` | `url` | `url`, `context` | | PIVOT |
 | `connection_strings` | `value` | `type`, `value`, `has_credentials` | | LEAK |
 | `crypto_addresses` | `address` | `type`, `address`, `validated`, `validation_method` | | PIVOT |
 | `favicons` | `url` | `url`, `type`, `sizes` | `md5`, `sha256`, `shodan` (the 16 newest) | PIVOT |
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
 | `hosting` | `provider` | `provider`, `signal` | | CONTEXT |
-| `http_headers` | `type: value` | `type`, `header`, `value` | | BACKGROUND |
+| `http_headers` | `type: value` | `type`, `header`, `value` | | CONTEXT |
 | `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | PIVOT |
 | `analytics_ids` | `platform:id_value` | `platform`, `id_value`, `pivot_url` | | BACKGROUND |
 | `cookie_consent` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | | CONTEXT |
@@ -298,16 +403,43 @@ highlighted), as `python -m waytrace categories` lists them.
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
 | `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
 | `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | LEAK |
-| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | BACKGROUND |
+| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | PIVOT |
 | `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
-| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | BACKGROUND |
-| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | BACKGROUND |
-| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | BACKGROUND |
+| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | CONTEXT |
+| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | PIVOT |
+| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | PIVOT |
 | `support_chat` | `vendor:tenant_id`, else `vendor` | `vendor`, `tenant_id`, `pivot_url` | `label` | PIVOT |
 | `email_marketing` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | `label` | PIVOT |
 | `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label` | PIVOT |
 | `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | | PIVOT |
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
+| `source_code_leaks` | `value` | `value`, `language`, `snippet`, `has_credentials` | `included_files`, `datasource`, `ssi_directive`, `ssi_target` | LEAK |
+| `url_credentials` | `value` | `value`, `kind`, `scheme`, `user`, `host`, `param`, `secret_sha8` | | LEAK |
+| `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
+| `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
+| `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |
+| `cms_components` | `value` | `value`, `cms`, `kind`, `slug`, `version` | | PIVOT |
+| `js_libraries` | `value` | `value`, `library`, `version`, `source`, `host` | | CONTEXT |
+| `external_resources` | `value` | `value`, `kind`, `host`, `sample_url` | `sri`, `insecure`, `known_cdn` | PIVOT |
+| `csp_sources` | `value` | `value`, `directive`, `source`, `kind`, `mode`, `origin` | `report_vendor`, `report_account` | PIVOT |
+| `related_domains` | `value` | `value`, `relation`, `domain`, `strength` | `evidence_url` | PIVOT |
+| `microsoft365_tenants` | `value` | `value`, `kind` | `tenant_name`, `tenant_id` | PIVOT |
+| `baas_configs` | `value` | `value`, `service`, `resource_id` | `region` | PIVOT |
+| `cloud_resource_ids` | `value` | `value`, `provider`, `service`, `resource_id` | `region` | LEAK |
+| `affiliate_ids` | `value` | `value`, `network`, `affiliate_id` | `sample_url` | PIVOT |
+| `gravatar_hashes` | `value` | `value`, `algo`, `matched_email` | | PIVOT |
+| `usernames` | `value` | `value`, `source` | `file`, `revision`, `date` | PIVOT |
+| `bank_details` | `value` | `value`, `kind`, `country` | `bank_code` | PIVOT |
+| `invite_links` | `value` | `value`, `platform`, `code` | `workspace`, `tenant_id`, `has_password` | PIVOT |
+| `messaging_handles` | `value` | `value`, `platform`, `handle`, `kind` | | PIVOT |
+| `shared_documents` | `value` | `value`, `service`, `doc_id` | `doc_type`, `workspace_domain`, `tenant` | PIVOT |
+| `paste_and_file_hosting` | `value` | `value`, `service`, `id` | `has_key` | PIVOT |
+| `darknet_addresses` | `value` | `value`, `network`, `relation` | `validated` | PIVOT |
+
+Off unless the instance sets `PERSONAL_DATA_CATEGORIES=1`, because they
+collect personal data: `usernames`, `bank_details`, `messaging_handles`. A scan run
+without the setting lists them with no finding.
+<!-- END GENERATED: categories -->
 
 ## JSON Lines
 
@@ -358,7 +490,7 @@ ISO 8601.
 |---|---|---|
 | `record` | string | `"finding"`. |
 | `domain` | string | The domain scanned, on every line so a line stands alone. |
-| `category` | string | One of the 48 [categories](#categories). |
+| `category` | string | One of the [categories](#categories). |
 | `level` | string | `LEAK`, `PIVOT`, `CONTEXT` or `BACKGROUND`: the level the report page gives this finding (below). |
 | `value` | string | The canonical value, read from the field the [category table](#categories) names. |
 | `first_seen` | string or null | `YYYY-MM`. |
@@ -366,8 +498,9 @@ ISO 8601.
 | `occurrences` | integer | Captures carrying the value. |
 | `presence` | string | `in_last_capture`, `removed`, `not_seen_again` or `unknown` (below). |
 | `source_url` | string or null | The archived capture the value was first read on. |
-| `source_captured_at` | string or null | The instant of that capture, from its address: the date to the second, where `first_seen` gives the month. |
+| `source_captured_at` | string or null | The instant of that capture, from its address (the timestamp of a Wayback address, the `from=` of a Common Crawl index lookup): the date to the second, where `first_seen` gives the month. |
 | `source_page_id` | integer or null | Number of that page within the scan. |
+| `sources` | object or null | On a scan that read Common Crawl too, what each archive saw of the value: `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, as in the JSON report. Null on a scan of the Wayback Machine only. |
 | `attrs` | object | Every other field of the finding as stored, except a field whose content is exactly `value`. Its keys are those of the category table: `{"source": "html"}` for a subdomain, `{"type": "SendGrid", "tier": "secret"}` for a key. |
 
 `level` follows the rule of the report page: a highlight that lists values

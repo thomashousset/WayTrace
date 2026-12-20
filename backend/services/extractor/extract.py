@@ -1,14 +1,12 @@
 """Per-page extraction orchestrator.
 
-All categories are registered in ``CATEGORY_EXTRACTORS``. ``extract_page``
-builds a single ``ExtractionContext`` per call and dispatches to each
-registered extractor that is enabled.
+The categories are declared in the registry (registry.py), which gives
+``CATEGORY_EXTRACTORS`` and the order they run. ``extract_page`` builds a
+single ``ExtractionContext`` per call and dispatches to each extractor that
+is enabled.
 
-To add a category:
-  1. Write a function ``def _cat_foo(ctx: ExtractionContext) -> None``
-     (either inline here or in a sibling ``foo_extract.py`` module).
-  2. Register it in ``CATEGORY_EXTRACTORS`` below.
-  3. Ensure ``finalize.ALL_CATEGORIES`` and ``finalize_accum`` know about it.
+To add a category, see registry.py: one module ``<name>_extract.py`` with its
+extractor and its ``CATEGORY = CategorySpec(...)``, nothing to add here.
 """
 from __future__ import annotations
 
@@ -18,7 +16,7 @@ import html as _html_unescape
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Callable
 from urllib.parse import unquote, urlparse
@@ -28,6 +26,7 @@ from selectolax.parser import HTMLParser
 
 from . import guards, prefilter
 from .helpers import (
+    first_group,
     canonicalize_phone_key,
     bucket_key,
     is_email_excluded,
@@ -119,6 +118,9 @@ class ExtractionContext:
     # prefix has been stripped upstream). Lets subdomain mining on CSP /
     # CORS work even when http_headers hasn't been populated yet.
     response_headers: dict | None = None
+    # What several categories read of the page, computed once by the first
+    # that asks (helpers.page_links, prefilter.lowered): name -> value.
+    cache: dict = field(default_factory=dict)
 
 
 # Subdomain regex cache (per-domain, lazy). Bounded: one compiled pattern per
@@ -1086,7 +1088,8 @@ def _is_placeholder_id(tid: str) -> bool:
 def _cat_analytics_trackers(ctx: ExtractionContext) -> None:
     for tracker_type, pattern in TRACKER_PATTERNS.items():
         for match in pattern.finditer(ctx.raw_text):
-            tid = match.group(1) if match.lastindex else match.group()
+            # A pattern with several forms puts the id in the group of its form.
+            tid = first_group(match)
             if _is_placeholder_id(tid):
                 continue
             key = f"{tracker_type}:{tid}"
@@ -1429,14 +1432,54 @@ def _pem_private_keys(text: str):
         yield label, hashlib.sha256(compact.encode("ascii")).hexdigest()[:16], encrypted
 
 
+# The kind of a PEM private key, from its BEGIN line.
+_PEM_KINDS = {"RSA PRIVATE KEY": "rsa", "EC PRIVATE KEY": "ec", "DSA PRIVATE KEY": "dsa",
+              "OPENSSH PRIVATE KEY": "openssh", "PRIVATE KEY": "pkcs8", "ENCRYPTED PRIVATE KEY": "pkcs8_encrypted"}
+# The account a Google service-account key file names, next to its key: it
+# ties the key to a project (audit 05, CAT-01).
+_SERVICE_ACCOUNT_RE = re.compile(
+    r"[\"']client_email[\"']\s{0,3}:\s{0,3}[\"']([a-z0-9][a-z0-9\-]{2,40}@[a-z0-9\-]{4,40}\.iam\.gserviceaccount\.com)[\"']")
+_SERVICE_ACCOUNT_WINDOW = 4000
+# A PuTTY key file: its algorithm, then "Private-Lines: N" and N lines of
+# base64. The private part is fingerprinted, never kept.
+_PUTTY_RE = re.compile(r"PuTTY-User-Key-File-[23]:\s{1,3}((?:ssh|ecdsa)-[a-z0-9\-]{3,40})")
+_PUTTY_PRIVATE_RE = re.compile(r"Private-Lines:\s{0,3}(\d{1,3})")
+_PUTTY_MAX_DISTANCE = 8000
+
+
+def _putty_private_keys(text: str):
+    """``(algorithm, fingerprint)`` of each PuTTY private key file in *text*."""
+    for m in _PUTTY_RE.finditer(text):
+        lines = _PUTTY_PRIVATE_RE.search(text, m.end(), m.end() + _PUTTY_MAX_DISTANCE)
+        if lines is None:
+            continue
+        body = _PEM_TAG_RE.sub("\n", _PEM_ESCAPED_NEWLINE_RE.sub("\n", text[lines.end():lines.end() + 6000]))
+        wanted = int(lines.group(1))
+        rows = [row.strip() for row in body.splitlines() if row.strip()][:wanted]
+        compact = "".join(rows)
+        if (len(rows) < wanted or len(compact) < 40 or len(set(compact)) < 16
+                or not _PEM_BASE64_RE.fullmatch(compact)):
+            continue
+        yield m.group(1), hashlib.sha256(compact.encode("ascii")).hexdigest()[:16]
+
+
 def _cat_api_keys(ctx: ExtractionContext) -> None:
-    for label, fingerprint, encrypted in _pem_private_keys(ctx.raw_text):
+    text = ctx.raw_text
+    for label, fingerprint, encrypted in _pem_private_keys(text):
         value = f"{label} (sha256:{fingerprint})"
-        update_entity(
-            ctx.accum["api_keys"], value, ctx.month,
-            {"type": "PEM_Private_Key", "value": value, "tier": "secret",
-             "fingerprint": fingerprint, "encrypted": encrypted},
-        )
+        info = {"type": "PEM_Private_Key", "value": value, "tier": "secret",
+                "fingerprint": fingerprint, "encrypted": encrypted, "kind": _PEM_KINDS.get(label, "pkcs8")}
+        at = text.find(f"-----BEGIN {label}-----")
+        account = _SERVICE_ACCOUNT_RE.search(
+            text, max(0, at - _SERVICE_ACCOUNT_WINDOW), at + _SERVICE_ACCOUNT_WINDOW) if at != -1 else None
+        if account:
+            info["service_account"] = account.group(1)
+        update_entity(ctx.accum["api_keys"], value, ctx.month, info)
+    for algorithm, fingerprint in _putty_private_keys(text):
+        value = f"PuTTY {algorithm} private key (sha256:{fingerprint})"
+        update_entity(ctx.accum["api_keys"], value, ctx.month,
+                      {"type": "PuTTY_Private_Key", "value": value, "tier": "secret",
+                       "fingerprint": fingerprint, "kind": "putty"})
     for key_type, pattern in API_KEY_PATTERNS.items():
         context_re = _API_KEY_CONTEXT_REQUIRED.get(key_type)
         for match in pattern.finditer(ctx.raw_text):
@@ -1640,51 +1683,83 @@ def _cat_http_headers(ctx: ExtractionContext) -> None:
         )
 
 
-CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = {
-    "http_headers": _cat_http_headers,
-    "endpoints": _cat_endpoints,
-    "emails": _cat_emails,
-    "phones": _cat_phones,
-    "subdomains": _cat_subdomains,
-    "analytics_trackers": _cat_analytics_trackers,
-    "social_profiles": _cat_social_profiles,
-    "persons": _cat_persons,
-    "technologies": _cat_technologies,
-    "cloud_buckets": _cat_cloud_buckets,
-    "api_keys": _cat_api_keys,
-    "linked_documents": _cat_linked_documents,
-    "html_comments": _cat_html_comments,
-    "meta_info": _cat_meta_info,
-    "hidden_fields": _cat_hidden_fields,
-    "internal_ips": _cat_internal_ips,
-    "adsense_ids": _cat_adsense_ids,
-    "verification_tags": _cat_verification_tags,
-    "iframe_sources": _cat_iframe_sources,
-    "js_urls": _cat_js_urls,
-    "connection_strings": _cat_connection_strings,
-    "crypto_addresses": _cat_crypto_addresses,
-    "favicons": _cat_favicons,
-    "outgoing_links": _cat_outgoing_links,
-    "hosting": _cat_hosting,
-    "french_business_ids": _cat_french_business_ids,
-    "assets": lambda ctx: extract_assets(ctx.tree, ctx.month, ctx.accum),
-    "analytics_ids": lambda ctx: extract_analytics_ids(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "cookie_consent": lambda ctx: extract_cookie_consent(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "rss_feeds": lambda ctx: extract_rss_feeds(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum),
-    "github_repos": lambda ctx: extract_github_repos(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "sitemaps_and_robots": lambda ctx: extract_sitemaps(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum),
-    "pgp_keys": lambda ctx: extract_pgp_keys(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "bug_bounty_programs": lambda ctx: extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum),
-    "captcha_providers": lambda ctx: extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum),
-    "status_pages": lambda ctx: extract_status_pages(ctx.raw_text, ctx.month, ctx.accum),
-    "job_boards": lambda ctx: extract_job_boards(ctx.raw_text, ctx.month, ctx.accum),
-    "auth_providers": lambda ctx: extract_auth_providers(ctx.raw_text, ctx.month, ctx.accum),
-    "support_chat": lambda ctx: extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain),
-    "email_marketing": lambda ctx: extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum),
-    "payment_processors": lambda ctx: extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum),
-    "mobile_apps": lambda ctx: extract_mobile_apps(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "cdn_accounts": lambda ctx: extract_cdn_accounts(ctx.raw_text, ctx.month, ctx.accum),
-}
+# The extractors below write through a module of their own; these adapters
+# give each the context it reads. The registry (core_categories.py) names
+# every page extractor of the older categories as "extract:_cat_<category>".
+def _cat_assets(ctx: ExtractionContext) -> None:
+    extract_assets(ctx.tree, ctx.month, ctx.accum)
+
+
+def _cat_analytics_ids(ctx: ExtractionContext) -> None:
+    extract_analytics_ids(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_cookie_consent(ctx: ExtractionContext) -> None:
+    extract_cookie_consent(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_rss_feeds(ctx: ExtractionContext) -> None:
+    extract_rss_feeds(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum)
+
+
+def _cat_github_repos(ctx: ExtractionContext) -> None:
+    extract_github_repos(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_sitemaps_and_robots(ctx: ExtractionContext) -> None:
+    extract_sitemaps(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum)
+
+
+def _cat_pgp_keys(ctx: ExtractionContext) -> None:
+    extract_pgp_keys(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_bug_bounty_programs(ctx: ExtractionContext) -> None:
+    extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_captcha_providers(ctx: ExtractionContext) -> None:
+    extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_status_pages(ctx: ExtractionContext) -> None:
+    extract_status_pages(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_job_boards(ctx: ExtractionContext) -> None:
+    extract_job_boards(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_auth_providers(ctx: ExtractionContext) -> None:
+    extract_auth_providers(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_support_chat(ctx: ExtractionContext) -> None:
+    extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
+
+
+def _cat_email_marketing(ctx: ExtractionContext) -> None:
+    extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_payment_processors(ctx: ExtractionContext) -> None:
+    extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_mobile_apps(ctx: ExtractionContext) -> None:
+    extract_mobile_apps(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_cdn_accounts(ctx: ExtractionContext) -> None:
+    extract_cdn_accounts(ctx.raw_text, ctx.month, ctx.accum)
+
+
+# Last, once every function the registry names is defined: the registry
+# resolves "extract:_cat_..." against this module while it is being loaded.
+from . import registry as _registry  # noqa: E402
+
+# category -> page extractor, in the order they run (registry.dispatch_order).
+CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = _registry.extractors()
 
 
 # JSON-LD structured data fans out across multiple buckets (persons, phones,
@@ -1696,10 +1771,14 @@ _JSONLD_ONLY_CATEGORIES = ("organizations", "addresses")
 # The categories the report ranks as leaks run first: a page that spends its
 # time budget (guards.PAGE_TIME_BUDGET_SECONDS) has at least been read for
 # them. JWTs and directory listings, the other two, are read by process_page
-# whatever the time. The rest keeps the registry's order; none of these four
+# whatever the time. The rest keeps the registry's order; none of the leaks
 # shares a bucket with another extractor, so moving them changes no result.
-_LEAKS_FIRST = ("api_keys", "connection_strings", "cloud_buckets", "internal_ips")
+_LEAKS_FIRST = _registry.leaks_first()
 _RUN_ORDER = _LEAKS_FIRST + tuple(c for c in CATEGORY_EXTRACTORS if c not in _LEAKS_FIRST)
+# Literals a category needs in the page before its extractor runs (registry
+# ``triggers``): category -> needles of the pre-filter.
+_TRIGGERS = {name: prefilter.needles(spec.triggers)
+             for name, spec in _registry.REGISTRY.items() if spec.triggers}
 
 
 # ---------------------------------------------------------------------------
@@ -1748,13 +1827,21 @@ def _extract_page(
     # Without this, a NoneType in any single category lets extract_page_safe
     # discard EVERY category's findings for the page (lost emails, phones,
     # subdomains... all wiped by one stray .strip() on None).
+    off = _registry.switched_off()
     for cat in _RUN_ORDER:
         fn = CATEGORY_EXTRACTORS[cat]
         if categories is not None and cat not in categories:
             continue
+        # The personal-data categories, unless the instance turns them on.
+        if cat in off:
+            continue
         # Between two categories is the only place a page can be stopped.
         if guard.out_of_time():
             guard.skipped.append(cat)
+            continue
+        # A category whose literals are all absent has nothing to find.
+        needles = _TRIGGERS.get(cat)
+        if needles is not None and not prefilter.may_hold(ctx.raw_text, needles):
             continue
         try:
             fn(ctx)

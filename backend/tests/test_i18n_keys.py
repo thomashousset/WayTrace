@@ -140,7 +140,12 @@ def test_every_category_name_has_a_french_name():
     nobody had added them to it."""
     src = APP_JS.read_text(encoding="utf-8")
     start = src.index("const CAT_LABELS")
-    labels = re.findall(r"^  [a-z_]+: '((?:[^'\\]|\\.)*)'", src[start:src.index("\n};", start)], re.M)
-    fr = {k for k, _ in _PAIR.findall(_fr_block())}
+    labels = re.findall(r"^  [a-z][a-z0-9_]*: '((?:[^'\\]|\\.)*)'", src[start:src.index("\n};", start)], re.M)
+    # The category names and descriptions are added to the dictionary from
+    # the block the registry writes (CAT_I18N_FR, merged into I18N.fr).
+    gen = src.index("const CAT_I18N_FR")
+    fr = {k for k, _ in _PAIR.findall(_fr_block())} | {
+        k for k, _ in _PAIR.findall(src[gen:src.index("\n};", gen)])}
     missing = [lab for lab in labels if lab not in fr]
     assert not missing, missing
+    assert "Object.assign(I18N.fr, CAT_I18N_FR);" in src

@@ -7,33 +7,19 @@ from urllib.parse import urlparse
 
 from loguru import logger
 
-from . import guards, prefilter
+from . import guards, prefilter, registry
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
 from .dirlist_extract import detect_directory_listing
 from .helpers import TOUCHED, ts_to_month, update_entity
 from .patterns import SOCIAL_PATTERNS
+from .url_credentials_extract import mask_strings
 
-ALL_CATEGORIES = [
-    "emails", "subdomains", "api_keys", "cloud_buckets",
-    "analytics_trackers", "endpoints", "assets", "social_profiles",
-    "technologies", "persons", "phones",
-    "organizations", "addresses", "linked_documents",
-    "html_comments", "meta_info", "html_titles",
-    "jwt_tokens", "directory_listings",
-    "hidden_fields", "internal_ips", "adsense_ids",
-    "verification_tags", "iframe_sources", "js_urls",
-    "connection_strings",
-    "crypto_addresses", "favicons", "outgoing_links", "hosting",
-    "http_headers", "french_business_ids",
-    "analytics_ids", "cookie_consent", "rss_feeds",
-    "github_repos", "sitemaps_and_robots", "pgp_keys",
-    "bug_bounty_programs", "captcha_providers", "status_pages",
-    "job_boards", "auth_providers",
-    "support_chat", "email_marketing", "payment_processors",
-    "mobile_apps", "cdn_accounts",
-]
+# Every category, in the order of the report (registry.py declares them).
+ALL_CATEGORIES = registry.names()
+# The categories that mask the passwords they show themselves.
+_MASK_THEIR_OWN = frozenset({"url_credentials", "connection_strings"})
 
 
 def extract_page_safe(
@@ -178,6 +164,10 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
     """
     resolve_presence(accum)
     _reconcile_social_outgoing(accum)
+    # What a category computes from the whole scan (registry ``post``).
+    for spec in registry.REGISTRY.values():
+        if spec.post is not None:
+            spec.post(accum)
 
     def _sort_list(items: list[dict]) -> list[dict]:
         return sorted(items, key=lambda x: x["occurrences"], reverse=True)
@@ -187,439 +177,20 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
             return []
         return _sort_list(items)
 
+    # The declared fields of each category first, with their defaults, then
+    # whatever else its extractor stored (registry.CategorySpec.finalize), in
+    # the order stored reports have their categories in.
     result = {
-        "emails": _cat("emails",
-            [{"value": e.pop("value", k), **e} for k, e in accum["emails"].items()]
-        ),
-        "subdomains": _cat("subdomains",
-            [{"value": e.pop("value", k), **e} for k, e in accum["subdomains"].items()]
-        ),
-        "api_keys": _cat("api_keys",
-            [
-                {"type": e.pop("type", ""), "value": e.pop("value", k), **e}
-                for k, e in accum["api_keys"].items()
-            ]
-        ),
-        "cloud_buckets": _cat("cloud_buckets",
-            [{"value": e.pop("value", k), **e} for k, e in accum["cloud_buckets"].items()]
-        ),
-        "analytics_trackers": _cat("analytics_trackers",
-            [
-                {"type": e.pop("type", ""), "id": e.pop("id", k), **e}
-                for k, e in accum["analytics_trackers"].items()
-            ]
-        ),
-        "endpoints": _cat("endpoints",
-            [{"path": e.pop("path", k), **e} for k, e in accum["endpoints"].items()]
-        ),
-        "social_profiles": _cat("social_profiles",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "handle": e.pop("handle", ""),
-                    "url": e.pop("url", ""),
-                    **e,
-                }
-                for k, e in accum["social_profiles"].items()
-            ]
-        ),
-        "technologies": _cat("technologies",
-            [
-                {
-                    "technology": e.pop("technology", k),
-                    "version": e.pop("version", None),
-                    **e,
-                }
-                for k, e in accum["technologies"].items()
-            ]
-        ),
-        "persons": _cat("persons",
-            [
-                {"name": e.pop("name", k), "context": e.pop("context", ""), **e}
-                for k, e in accum["persons"].items()
-            ]
-        ),
-        "phones": _cat("phones",
-            [
-                {"raw": e.pop("raw", ""), "normalized": e.pop("normalized", k), **e}
-                for k, e in accum["phones"].items()
-            ]
-        ),
-        "jwt_tokens": _cat("jwt_tokens",
-            [
-                {
-                    "token": e.pop("token", k),
-                    "claims": e.pop("claims", {}),
-                    "sensitive_claims": e.pop("sensitive_claims", []),
-                    "source": e.pop("source", ""),
-                    **e,
-                }
-                for k, e in accum["jwt_tokens"].items()
-            ]
-        ),
-        "directory_listings": _cat("directory_listings",
-            [
-                {
-                    "path": e.pop("path", k),
-                    "server_type": e.pop("server_type", ""),
-                    "url": e.pop("url", ""),
-                    **e,
-                }
-                for k, e in accum["directory_listings"].items()
-            ]
-        ),
-        "organizations": _cat("organizations",
-            [
-                {
-                    "name": e.pop("name", k),
-                    "type": e.pop("type", ""),
-                    "url": e.pop("url", ""),
-                    **e,
-                }
-                for k, e in accum.get("organizations", {}).items()
-            ]
-        ),
-        "addresses": _cat("addresses",
-            [
-                {
-                    "value": k,
-                    "street": e.pop("street", ""),
-                    "city": e.pop("city", ""),
-                    "postal_code": e.pop("postal_code", ""),
-                    "country": e.pop("country", ""),
-                    **e,
-                }
-                for k, e in accum.get("addresses", {}).items()
-            ]
-        ),
-        "linked_documents": _cat("linked_documents",
-            [
-                {"url": e.pop("url", k), "extension": e.pop("extension", ""), **e}
-                for k, e in accum.get("linked_documents", {}).items()
-            ]
-        ),
-        "html_comments": _cat("html_comments",
-            [
-                {"comment": e.pop("comment", k), **e}
-                for k, e in accum.get("html_comments", {}).items()
-            ]
-        ),
-        "meta_info": _cat("meta_info",
-            [
-                {"property": e.pop("property", ""), "content": e.pop("content", k), **e}
-                for k, e in accum.get("meta_info", {}).items()
-            ]
-        ),
-        "html_titles": _cat("html_titles",
-            [
-                {"property": e.pop("property", "title"), "content": e.pop("content", k), **e}
-                for k, e in accum.get("html_titles", {}).items()
-            ]
-        ),
-        "hidden_fields": _cat("hidden_fields",
-            [
-                {
-                    "name": e.pop("name", ""),
-                    "value": e.pop("value", k),
-                    "form_action": e.pop("form_action", ""),
-                    **e,
-                }
-                for k, e in accum.get("hidden_fields", {}).items()
-            ]
-        ),
-        "internal_ips": _cat("internal_ips",
-            [
-                {"ip": e.pop("ip", k), "context": e.pop("context", ""), **e}
-                for k, e in accum.get("internal_ips", {}).items()
-            ]
-        ),
-        "adsense_ids": _cat("adsense_ids",
-            [
-                {"type": e.pop("type", ""), "id": e.pop("id", k), **e}
-                for k, e in accum.get("adsense_ids", {}).items()
-            ]
-        ),
-        "verification_tags": _cat("verification_tags",
-            [
-                {
-                    "service": e.pop("service", ""),
-                    "verification_id": e.pop("verification_id", k),
-                    **e,
-                }
-                for k, e in accum.get("verification_tags", {}).items()
-            ]
-        ),
-        "iframe_sources": _cat("iframe_sources",
-            [
-                {
-                    "url": e.pop("url", k),
-                    "service": e.pop("service", ""),
-                    "domain": e.pop("domain", ""),
-                    **e,
-                }
-                for k, e in accum.get("iframe_sources", {}).items()
-            ]
-        ),
-        "js_urls": _cat("js_urls",
-            [
-                {"url": e.pop("url", k), "context": e.pop("context", ""), **e}
-                for k, e in accum.get("js_urls", {}).items()
-            ]
-        ),
-        "connection_strings": _cat("connection_strings",
-            [
-                {
-                    "type": e.pop("type", ""),
-                    "value": e.pop("value", k),
-                    "has_credentials": e.pop("has_credentials", False),
-                    **e,
-                }
-                for k, e in accum.get("connection_strings", {}).items()
-            ]
-        ),
-        "crypto_addresses": _cat("crypto_addresses",
-            [
-                {
-                    "type": e.pop("type", ""),
-                    "address": e.pop("address", k),
-                    "validated": e.pop("validated", False),
-                    "validation_method": e.pop("validation_method", ""),
-                    **e,
-                }
-                for k, e in accum.get("crypto_addresses", {}).items()
-            ]
-        ),
-        "favicons": _cat("favicons",
-            [
-                {
-                    "url": e.pop("url", k),
-                    "type": e.pop("type", ""),
-                    "sizes": e.pop("sizes", None),
-                    **e,
-                }
-                for k, e in accum.get("favicons", {}).items()
-            ]
-        ),
-        "outgoing_links": _cat("outgoing_links",
-            [
-                {
-                    "url": e.pop("url", k),
-                    "domain": e.pop("domain", ""),
-                    "category": e.pop("category", ""),
-                    "service": e.pop("service", ""),
-                    **e,
-                }
-                for k, e in accum.get("outgoing_links", {}).items()
-            ]
-        ),
-        "hosting": _cat("hosting",
-            [
-                {"provider": e.pop("provider", k), "signal": e.pop("signal", ""), **e}
-                for k, e in accum.get("hosting", {}).items()
-            ]
-        ),
-        "http_headers": _cat("http_headers",
-            [
-                {
-                    "type": e.pop("type", ""),
-                    "header": e.pop("header", ""),
-                    "value": e.pop("value", k),
-                    **e,
-                }
-                for k, e in accum.get("http_headers", {}).items()
-            ]
-        ),
-        "french_business_ids": _cat("french_business_ids",
-            [
-                {
-                    "type": e.pop("type", ""),
-                    "value": e.pop("value", k),
-                    "raw": e.pop("raw", ""),
-                    "validated": e.pop("validated", False),
-                    **e,
-                }
-                for k, e in accum.get("french_business_ids", {}).items()
-            ]
-        ),
-        "assets": _cat("assets",
-            [
-                {"path": e.pop("path", k), "type": e.pop("type", ""), **e}
-                for k, e in accum.get("assets", {}).items()
-            ]
-        ),
-        "analytics_ids": _cat("analytics_ids",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "id_value": e.pop("id_value", k),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("analytics_ids", {}).items()
-            ]
-        ),
-        "cookie_consent": _cat("cookie_consent",
-            [
-                {
-                    "platform": e.pop("platform", k),
-                    "account_id": e.pop("account_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("cookie_consent", {}).items()
-            ]
-        ),
-        "rss_feeds": _cat("rss_feeds",
-            [
-                {
-                    "url": e.pop("url", k),
-                    "feed_type": e.pop("feed_type", ""),
-                    "title": e.pop("title", ""),
-                    **e,
-                }
-                for k, e in accum.get("rss_feeds", {}).items()
-            ]
-        ),
-        "github_repos": _cat("github_repos",
-            [
-                {
-                    "owner": e.pop("owner", ""),
-                    "repo": e.pop("repo", ""),
-                    "raw_url": e.pop("raw_url", ""),
-                    "pivot_url": e.pop("pivot_url", k),
-                    **e,
-                }
-                for k, e in accum.get("github_repos", {}).items()
-            ]
-        ),
-        "sitemaps_and_robots": _cat("sitemaps_and_robots",
-            [
-                {"url": e.pop("url", k), "kind": e.pop("kind", ""), **e}
-                for k, e in accum.get("sitemaps_and_robots", {}).items()
-            ]
-        ),
-        "pgp_keys": _cat("pgp_keys",
-            [
-                {
-                    "kind": e.pop("kind", ""),
-                    "identifier": e.pop("identifier", k),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("pgp_keys", {}).items()
-            ]
-        ),
-        "bug_bounty_programs": _cat("bug_bounty_programs",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "handle": e.pop("handle", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("bug_bounty_programs", {}).items()
-            ]
-        ),
-        "captcha_providers": _cat("captcha_providers",
-            [
-                {
-                    "provider": e.pop("provider", ""),
-                    "sitekey": e.pop("sitekey", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("captcha_providers", {}).items()
-            ]
-        ),
-        "status_pages": _cat("status_pages",
-            [
-                {
-                    "provider": e.pop("provider", ""),
-                    "slug": e.pop("slug", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("status_pages", {}).items()
-            ]
-        ),
-        "job_boards": _cat("job_boards",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "slug": e.pop("slug", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("job_boards", {}).items()
-            ]
-        ),
-        "auth_providers": _cat("auth_providers",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "tenant": e.pop("tenant", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("auth_providers", {}).items()
-            ]
-        ),
-        "support_chat": _cat("support_chat",
-            [
-                {
-                    "vendor": e.pop("vendor", ""),
-                    "tenant_id": e.pop("tenant_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("support_chat", {}).items()
-            ]
-        ),
-        "email_marketing": _cat("email_marketing",
-            [
-                {
-                    "platform": e.pop("platform", ""),
-                    "account_id": e.pop("account_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("email_marketing", {}).items()
-            ]
-        ),
-        "payment_processors": _cat("payment_processors",
-            [
-                {
-                    "processor": e.pop("processor", ""),
-                    "merchant_id": e.pop("merchant_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("payment_processors", {}).items()
-            ]
-        ),
-        "mobile_apps": _cat("mobile_apps",
-            [
-                {
-                    "store": e.pop("store", ""),
-                    "app_id": e.pop("app_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("mobile_apps", {}).items()
-            ]
-        ),
-        "cdn_accounts": _cat("cdn_accounts",
-            [
-                {
-                    "vendor": e.pop("vendor", ""),
-                    "account_id": e.pop("account_id", ""),
-                    "pivot_url": e.pop("pivot_url", ""),
-                    **e,
-                }
-                for k, e in accum.get("cdn_accounts", {}).items()
-            ]
-        ),
+        name: _cat(name, registry.REGISTRY[name].finalize(accum.get(name) or {}))
+        for name in registry.result_order()
     }
+    # The password of a login written in a URL is masked wherever the URL
+    # shows up (an outgoing link, a script URL, a comment, a hidden field),
+    # as url_credentials and connection_strings show it themselves.
+    for name, items in result.items():
+        if name not in _MASK_THEIR_OWN:
+            for item in items:
+                mask_strings(item)
 
     return result
 

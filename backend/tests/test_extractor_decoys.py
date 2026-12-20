@@ -24,6 +24,13 @@ DOMAIN = "example.fr"
 _KNOWN_KEYS = {"html", "headers", "forbid", "no_leak", "no_highlight", "why", "ref"}
 
 
+@pytest.fixture(autouse=True)
+def _personal_data_categories_on(monkeypatch):
+    """Decoys are run against every category, the personal-data ones too."""
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", True)
+
+
 def _strings(item: dict) -> set[str]:
     return {str(v) for v in item.values() if isinstance(v, (str, int))}
 

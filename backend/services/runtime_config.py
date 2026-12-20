@@ -67,6 +67,14 @@ def _all_categories() -> tuple[str, ...]:
     return tuple(ALL_CATEGORIES)
 
 
+def _personal_setting_text() -> str:
+    # The registry declares the categories it turns on, and this text with
+    # them, in English and French (the French goes to the settings page with
+    # the category names).
+    from services.extractor.registry import PERSONAL_SETTING_TEXT
+    return PERSONAL_SETTING_TEXT["en"]
+
+
 TUNABLES: dict[str, Tunable] = {
     # --- instance & identity (self-host personalization) -------------------
     "instance_name": Tunable(
@@ -80,6 +88,8 @@ TUNABLES: dict[str, Tunable] = {
     "default_categories": Tunable(
         "instance", "multichoice", "Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.",
         recommended=(), choices=_all_categories()),
+    "personal_data_categories": Tunable(
+        "instance", "bool", _personal_setting_text(), recommended=False),
     # --- archive.org politeness -------------------------------------------
     "archive_rate_per_minute": Tunable(
         "archive", "int", "Starting request rate of the adaptive governor.",

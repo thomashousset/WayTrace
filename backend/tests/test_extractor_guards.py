@@ -192,10 +192,15 @@ def test_the_budget_grows_with_the_page_up_to_the_size_limit(clock):
 
 
 def test_leak_categories_run_first_and_nothing_is_left_out():
+    # The four older leak categories, then those of the registry marked
+    # run_first, then the rest in dispatch order.
     assert extract._RUN_ORDER[:4] == ("api_keys", "connection_strings", "cloud_buckets", "internal_ips")
+    from services.extractor.registry import REGISTRY
+    newer = tuple(n for n, s in REGISTRY.items() if s.run_first)
+    assert newer and extract._LEAKS_FIRST == extract._RUN_ORDER[:4] + newer
     assert sorted(extract._RUN_ORDER) == sorted(extract.CATEGORY_EXTRACTORS)
     rest = [c for c in extract.CATEGORY_EXTRACTORS if c not in extract._LEAKS_FIRST]
-    assert list(extract._RUN_ORDER[4:]) == rest
+    assert list(extract._RUN_ORDER[len(extract._LEAKS_FIRST):]) == rest
 
 
 def test_running_the_leaks_first_changes_no_result(monkeypatch):
@@ -246,7 +251,10 @@ def test_past_the_budget_the_remaining_categories_are_skipped_and_named(monkeypa
     assert len(accum["jwt_tokens"]) == 1
     cut = page["extraction"]
     assert cut["partial"] is True and cut["truncated"] is False and cut["dropped_values"] == {}
-    assert cut["skipped_categories"] == list(extract._RUN_ORDER[4:]) + ["organizations", "addresses"]
+    # The personal-data categories are off here: not run, so not skipped.
+    from services.extractor.registry import switched_off
+    off = switched_off()
+    assert cut["skipped_categories"] == [c for c in extract._RUN_ORDER[4:] if c not in off] + ["organizations", "addresses"]
 
 
 def test_within_the_budget_nothing_is_skipped(monkeypatch, clock):

@@ -38,7 +38,7 @@ def unwrap(obj):
 def _module_names() -> list[str]:
     # patterns first: a pattern defined there and imported elsewhere is named
     # after the module that defines it.
-    names = sorted(info.name for info in pkgutil.iter_modules(_pkg.__path__))
+    names = sorted(info.name for info in pkgutil.iter_modules(_pkg.__path__) if info.name != "__main__")
     return sorted(names, key=lambda name: name != "patterns")
 
 
