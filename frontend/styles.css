@@ -598,7 +598,7 @@
     .pub-flash.show { opacity: 1; }
 
     /* Card: a bordered panel. Structure comes from borders, not from shadows. */
-    .card, .scope-adv, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
+    .card, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     }
 
@@ -782,15 +782,12 @@
       /* Held in the upper third rather than on the midline. */
       padding: clamp(var(--sp-8), 16vh, 180px) 0 var(--sp-8);
     }
-    .home-title { font-size: var(--fs-2xl); line-height: var(--lh-tight); letter-spacing: var(--ls-tight); }
-    .home-title span { color: var(--accent); }
+    .home-title { font-size: var(--fs-2xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: var(--ls-tight); color: var(--text); text-wrap: balance; }
 
-    /* The version, next to the wordmark. It is a button: hover (or a tap)
-       opens what is new in it. It used to be tilted and to breathe in a loop,
-       in the accent: nothing loops here but a running scan, and the accent
-       is kept for the main action. Still, upright, in the site's sans. */
-    .home-title-wrap { position: relative; display: inline-block; }
-    .home-ver { position: absolute; left: calc(100% + var(--sp-3)); bottom: var(--sp-1-5); z-index: 1; font-size: var(--fs-sm); }
+    /* The version, above the promise. It is a button: hover (or a tap) opens
+       what is new in it. Still, upright, in the site's sans. */
+    .home-title-wrap { position: relative; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: var(--sp-2); }
+    .home-ver { position: relative; z-index: 1; font-size: var(--fs-sm); }
     .home-ver-btn { display: inline-flex; align-items: baseline; gap: var(--sp-1-5); padding: var(--sp-0-5) var(--sp-1); border: 0; border-radius: var(--radius-sm); background: none;
       font: inherit; font-weight: var(--fw-medium); color: var(--text-dim); white-space: nowrap;
       transition: color var(--dur-1); }
@@ -808,13 +805,10 @@
       text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .home-ver-pop .hv-all:hover { text-decoration-color: var(--accent); }
     @media (max-width: 639px) {
-      .home-ver { position: static; display: block; margin-top: var(--sp-1); }
       .home-ver-pop { width: min(330px, calc(100vw - 32px)); }
+      .home-title { font-size: var(--fs-xl); }
     }
 
-    .home-tagline { font-size: var(--fs-lg); font-weight: var(--fw-medium); line-height: 1.3; color: var(--text-dim); }
-    /* The second half of the claim is set brighter, not in the accent. */
-    .dotmark { color: var(--text); }
     .home-sub { font-size: var(--fs-md); line-height: var(--lh-body); color: var(--text-dim); max-width: 62ch; }
 
     /* The search field of the home page: the widest field of the interface,
@@ -841,6 +835,42 @@
     .home-guide { width: 100%; }
     .home-guide-btn { margin: var(--sp-2) var(--sp-2) 0 0; }
     .home-hint { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
+    .home-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-5); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text-dim); }
+    .home-facts li { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
+    .home-facts .ic { color: var(--text-faint); }
+
+    /* A report preview, then the scans of this instance. */
+    .home-sec { width: 100%; margin-top: var(--sp-8); }
+    .home-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+    .home-sec-link { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
+    .home-sec-link:hover { color: var(--text); }
+    .home-sample-rows { padding: var(--sp-1) var(--sp-4); }
+    .home-srow { display: grid; grid-template-columns: 88px minmax(0, 1fr) 120px 136px 112px; align-items: center; gap: var(--sp-3); min-height: 40px; font-size: var(--fs-sm); }
+    .home-srow + .home-srow { border-top: 1px solid var(--border-subtle); }
+    .home-shead { min-height: 32px; font-size: var(--fs-xs); color: var(--text-faint); }
+    .home-saxis { display: flex; justify-content: space-between; font: var(--fw-regular) var(--fs-2xs)/1 var(--mono); }
+    .home-saxis i { font-style: normal; }
+    .home-sval { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
+    .home-sdates { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .home-srow > .tag { justify-self: start; }
+    .home-scan-list { overflow: hidden; }
+    .home-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 16px; align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-4); color: var(--text); transition: background-color var(--dur-1); }
+    .home-scan + .home-scan { border-top: 1px solid var(--border-subtle); }
+    .home-scan:hover { background: var(--surface2); }
+    .home-scan-d { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+    .home-scan-w { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
+    .home-scan-go { color: var(--text-faint); }
+    @media (max-width: 639px) {
+      .home-srow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tier val" "trace dates"; gap: var(--sp-1-5) var(--sp-2); padding: 10px 0; }
+      .home-srow > .tag-tier { grid-area: tier; }
+      .home-sval { grid-area: val; }
+      .home-srow > .trace { grid-area: trace; }
+      .home-sdates { grid-area: dates; justify-self: end; }
+      .home-srow > .tag:not(.tag-tier), .home-shead { display: none; }
+      .home-shead + .home-srow { border-top: 0; }
+      .home-scan { grid-template-columns: minmax(0, 1fr) auto 16px; }
+      .home-scan-w { grid-column: 1; grid-row: 2; }
+    }
 
     /* Status dot of the service (and of a setting's risk): colour and, next to
        it, always a word. It no longer breathes. */
@@ -884,6 +914,8 @@
     /* ===== SCOPE PICKER ===== */
     .scope-domain { margin-bottom: var(--sp-1-5); }
     .scope-sub { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); margin-bottom: var(--sp-5); }
+    .scope-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+    .scope-meta b { font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; color: var(--text); }
     /* Waiting out an archive.org pause: calm, a countdown and a bar, and the
        way out. Not an error: nothing went wrong on the reader's side. */
     .scope-wait { margin: var(--sp-3) 0 var(--sp-5); }
@@ -903,17 +935,73 @@
     .scope-loading { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-6) 0; font-size: var(--fs-sm); color: var(--text-dim); }
     .scope-empty-btn { margin-top: var(--sp-3); }
 
-    /* The settings of a scan: one card, a section per setting. */
-    .scope-intro { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
-    .scope-card { padding: var(--sp-4) var(--sp-5); }
-    .scope-card + .scope-card, .scope-custom + .scope-card { border-top: 1px solid var(--border-subtle); }
+    /* The settings of a scan, beside its summary and its button. The summary
+       stays in view while the settings scroll; under 1024 px it is a bar at
+       the bottom of the window. */
+    .scope-page > .scope-adv { max-width: none; }
+    .scope { display: grid; grid-template-columns: minmax(0, var(--w-form)) 320px; gap: var(--sp-6) var(--sp-8); align-items: start; }
+    .scope-main { display: grid; gap: var(--sp-6); min-width: 0; }
+    .scope-intro { font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
     .scope-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
     .scope-card-title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
-    .scope-card-meta { margin-left: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
+    .scope-card-meta { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
     .scope-card-tools { display: flex; gap: var(--sp-2); align-items: center; }
     .scope-card-tools .scope-filter { width: 200px; }
     .scope-filter { min-width: 0; }
-    .scope-custom { display: contents; }
+    .scope-field-label { display: block; margin-bottom: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
+
+    /* How deep: three cards, one choice. The chosen one has the accent all
+       round, a stronger ground and the filled radio: no band on one side and
+       no glow (the owner's rule). */
+    .depth { margin: 0; padding: 0; border: 0; min-width: 0; }
+    .depth legend { padding: 0; margin-bottom: var(--sp-2); }
+    .depth-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+    .depth-card {
+      position: relative; display: grid; align-content: start; gap: var(--sp-0-5); padding: 14px 44px var(--sp-4) var(--sp-4);
+      border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); cursor: pointer;
+      transition: border-color var(--dur-1), background-color var(--dur-1);
+    }
+    .depth-card:hover { border-color: var(--border-hover); }
+    .depth-card:has(:checked) { border-color: var(--accent); background: var(--surface2); }
+    .depth-card:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .depth-card input { position: absolute; top: 14px; right: 14px; margin: 0; }
+    .depth-card input:focus-visible { outline: none; }
+    .depth-name { font-size: var(--fs-md); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
+    .depth-pages { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .depth-pages b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.3; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .depth-time { font-size: var(--fs-sm); color: var(--text); }
+    .depth-desc { margin-top: var(--sp-2); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
+    .depth-tag { justify-self: start; margin-top: var(--sp-3); }
+    /* Over the ceiling: cannot be picked, and the line under the count says why. */
+    .depth-card.is-over { cursor: not-allowed; }
+    .depth-card.is-over:not(:has(:checked)) .depth-name, .depth-card.is-over:not(:has(:checked)) .depth-pages b { color: var(--text-faint); }
+    .depth-card.is-over .depth-time { color: var(--warn); }
+
+    /* What will be analysed: a line per setting with its value, the setting
+       folded under it. A thin neutral rule between two lines. */
+    .scope-what-h { display: flex; align-items: baseline; gap: var(--sp-1) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+    .scope-what-sub { font-size: var(--fs-xs); color: var(--text-faint); }
+    .scope-custom-toggle { margin-left: auto; }
+    .sets { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    .set + .set { border-top: 1px solid var(--border-subtle); }
+    .set-sum {
+      display: grid; grid-template-columns: 16px 132px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+      min-height: 44px; padding: var(--sp-1-5) var(--sp-4); list-style: none; cursor: pointer; user-select: none;
+      font-size: var(--fs-sm); transition: background-color var(--dur-1);
+    }
+    .set-sum::-webkit-details-marker { display: none; }
+    .set-sum:hover { background: var(--surface2); }
+    .set-sum:focus-visible { outline-offset: -2px; }
+    .set:first-child > .set-sum { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .set:last-child:not([open]) > .set-sum:not([aria-expanded="true"]) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+    .set-chev { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
+    .set[open] > .set-sum .set-chev, .set-sum[aria-expanded="true"] .set-chev { transform: rotate(90deg); }
+    .set-name { font-weight: var(--fw-medium); color: var(--text); }
+    .set-val { min-width: 0; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .set-edit { font-size: var(--fs-xs); color: var(--text-faint); }
+    .set[open] > .set-sum .set-edit, .set-sum[aria-expanded="true"] .set-edit { visibility: hidden; }
+    .set-body { display: grid; gap: var(--sp-4); min-width: 0; padding: var(--sp-2) var(--sp-4) var(--sp-5) calc(var(--sp-4) + 28px); }
+    .scope-cats-body { padding: var(--sp-2) var(--sp-4) var(--sp-5) calc(var(--sp-4) + 28px); }
 
     /* Subdomains. Unticked is the exception worth seeing, so that is what
        changes: the text goes faint, the box stays readable. */
@@ -933,6 +1021,10 @@
          left it no width at all. */
       .scope-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 var(--sp-3); }
       .scope-item-name { grid-column: 2 / -1; }
+      /* Count and dates on the second line, under the name: auto-placed, the
+         count fell into the 16 px column of the box and ran over the dates. */
+      .scope-item-count { grid-column: 2; grid-row: 2; }
+      .scope-item-range { grid-column: 3; grid-row: 2; }
       .scope-card-tools { flex-wrap: wrap; width: 100%; }
       .scope-card-tools .scope-filter { flex: 1 1 160px; width: auto; }
       .scope-bar:nth-child(even) .scope-bar-yr { display: none; }
@@ -952,27 +1044,20 @@
     .scope-path.excluded .scope-path-name, .scope-path.excluded .scope-path-pct { color: var(--text-faint); }
     .scope-path.excluded .scope-path-bar > i { background: var(--border-hover); }
 
-    /* Period: archived pages per year. The chosen range is brighter, and
-       underlined in the accent since it is a selection. */
+    /* Period: archived pages per year. The chosen range is brighter; no
+       coloured band under it (the owner's rule against one-sided bands). */
     .scope-tl-hint { font-size: var(--fs-xs); color: var(--text-faint); }
     .scope-tl-bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; padding-bottom: 18px; }
     .scope-bar {
       position: relative; flex: 1 1 0; min-width: 0; height: 100%;
       display: flex; flex-direction: column; justify-content: flex-end;
-      padding: 0; border: 0; border-bottom: 2px solid transparent; background: none;
+      padding: 0; border: 0; background: none;
     }
     .scope-bar-fill { display: block; width: 100%; height: var(--h, 2%); min-height: 1px; border-radius: 2px 2px 0 0; background: var(--surface3); transition: background-color var(--dur-1); }
     .scope-bar:hover .scope-bar-fill { background: var(--border-hover); }
-    .scope-bar.in-range { border-bottom-color: var(--accent); }
     .scope-bar.in-range .scope-bar-fill { background: var(--text-dim); }
     .scope-bar-yr { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--mono); color: var(--text-faint); }
     .scope-bar.in-range .scope-bar-yr { color: var(--text-dim); }
-    .scope-tl-controls { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-2); }
-    .scope-tl-density-label { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .scope-tl-controls input[type="range"] { width: 140px; }
-    .scope-tl-density-val { min-width: 56px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-    .scope-density-hint { font-size: var(--fs-xs); color: var(--text-faint); }
-    .scope-tl-reset { margin-left: auto; }
 
     /* Exact dates: a month of days in a popover. */
     .scal-wrap { position: relative; }
@@ -1005,39 +1090,74 @@
       .mrp-pop { position: fixed; left: 50%; top: auto; bottom: 12px; transform: translateX(-50%); width: 340px; }
     }
 
-    /* Categories: folded behind its heading. */
-    .scope-cats-head { cursor: pointer; user-select: none; margin-bottom: 0; align-items: center; }
-    .scope-cats-caret { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
-    .scope-cats-head[aria-expanded="true"] .scope-cats-caret { transform: rotate(90deg); }
-    .scope-cats-body:not([hidden]) { margin-top: var(--sp-3); }
-
     /* Exclusions: a word typed becomes a token with a cross. */
     .scope-excl-row { display: flex; gap: var(--sp-2); }
     .scope-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); margin-top: var(--sp-3); }
     .scope-chips:empty { display: none; }
     .scope-excl-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-faint); }
 
-    /* What the scan will read, then the launch bar: the count, the way to the
-       settings above, and the one filled button of the page. */
-    .scope-estimate { font-size: var(--fs-sm); color: var(--text-dim); }
-    .scope-est-line { display: block; font-size: var(--fs-md); color: var(--text-dim); }
-    .scope-est-n, .scope-est-t { font: var(--fw-semibold) var(--fs-lg)/1.3 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
-    .scope-est-sep { margin: 0 var(--sp-1); color: var(--text-faint); }
-    .scope-est-sub { display: block; margin-top: var(--sp-1); font-size: var(--fs-sm); color: var(--text-faint); }
-    /* Coverage: a dot whose meaning is always written out in the line under it. */
+    /* The summary of the scan: the count, when it ends and starts, what it
+       reads, then the one filled button of the page. */
+    .scope-output { position: sticky; top: calc(var(--h-nav) + var(--sp-6)); display: grid; gap: var(--sp-3); padding: var(--sp-5); }
+    .scope-output.is-fallback .scope-sum-h { display: none; }
+    .scope-estimate { display: grid; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .sum-big { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text-dim); }
+    .sum-big b { font-size: var(--fs-2xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+    .sum-big b.lvl-capped, .sum-compact .lvl-capped, .sum-compact.lvl-capped { color: var(--warn); }
+    .sum-time { font-size: var(--fs-base); color: var(--text); }
+    .sum-queue { color: var(--text-dim); }
+    .sum-warn { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
+    .sum-warn strong { font-weight: var(--fw-semibold); color: var(--text); }
+    .sum-facts { display: grid; gap: var(--sp-1-5); margin: var(--sp-1) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+    .sum-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .sum-facts dt { flex: none; color: var(--text-faint); }
+    .sum-facts dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; color: var(--text); }
+    .sum-compact { display: none; }
+    /* Coverage: a dot whose meaning is always written out beside it. */
     .scope-est-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); margin-right: var(--sp-2); vertical-align: 1px; }
     .scope-est-dot.lvl-good { background: var(--ok); }
     .scope-est-dot.lvl-thin, .scope-est-dot.lvl-capped { background: var(--warn); }
-    .scope-cap-note { margin-top: var(--sp-3); }
     .scope-cap-note a { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .scope-cap-note a:hover { text-decoration-color: var(--accent); }
     .scope-fit-btn { margin: var(--sp-1) 0 0 var(--sp-1); }
-    .scope-launchbar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-4); }
-    .scope-launchbar .scope-launch { margin-left: auto; }
     /* Notice under the launch button. Deliberately quiet: it states a term,
        it does not ask for a decision, so it must not compete with the button. */
-    .scope-terms { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); max-width: 46ch; }
+    .scope-terms { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
     .scope-terms a { color: var(--text-dim); }
+    .scope-terms-narrow { display: none; }
+
+    @media (max-width: 1023px) {
+      .scope { grid-template-columns: minmax(0, 1fr); }
+      /* A bar at the bottom of the window: the count, the duration and the
+         button on one line, the terms under them (UX-24). */
+      .scope-output {
+        position: sticky; top: auto; bottom: 0; z-index: var(--z-sticky);
+        grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-3);
+        margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter);
+        border-width: 1px 0 0; border-radius: 0;
+      }
+      .scope-sum-h, .scope-estimate > :not(.sum-compact) { display: none; }
+      .scope-estimate { display: block; grid-column: 1; grid-row: 1; }
+      .scope-launch { grid-column: 2; grid-row: 1; width: auto; }
+      .sum-compact { display: block; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
+      .sum-compact b { font-size: var(--fs-md); color: var(--text); }
+      .scope-cap-note { grid-column: 1 / -1; }
+      .scope-cap-note:not(.is-capped) { display: none; }
+      .scope-output .scope-terms { display: none; }
+      .scope-terms-narrow { display: block; max-width: 60ch; }
+    }
+    @media (max-width: 639px) {
+      .depth-cards { grid-template-columns: minmax(0, 1fr); }
+      .depth-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); padding-right: 44px; }
+      .depth-name, .depth-time { grid-column: 1; }
+      .depth-pages { margin-top: 0; grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; }
+      .depth-desc, .depth-tag { grid-column: 1 / -1; }
+      .set-sum { grid-template-columns: 16px auto minmax(0, 1fr); }
+      .set-val { text-align: right; }
+      .set-edit { display: none; }
+      .set-body, .scope-cats-body { padding-left: var(--sp-4); }
+      .scope-output { padding-block: var(--sp-2); }
+    }
 
     /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH ===== */
     .pub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3) var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-6); }
@@ -1051,17 +1171,35 @@
       gap: var(--sp-3); max-width: var(--w-form); padding: var(--sp-5);
     }
     .pub-state-card > * { grid-column: 1 / -1; }
-    .pub-run-live > .pub-phases { grid-row: 1; }
-    .pub-run-live > .pub-run-spinner { grid-column: 1; grid-row: 2; }
-    .pub-run-live > .pub-run-step { grid-column: 2; grid-row: 2; }
     .pub-state-label { font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
     .pub-state-num { font: var(--fw-semibold) var(--fs-2xl)/1 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
     .pub-state-num .total { font-weight: var(--fw-regular); color: var(--text-faint); }
     .pub-state-eta { font-size: var(--fs-base); color: var(--text-dim); }
     .pub-state-card > .btn { margin-top: var(--sp-2); }
-    .pub-run-step { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-    .pub-run-step:empty, .pub-run-pct:empty, .pub-run-eta:empty, .pub-live:empty { display: none; }
-    .pub-run-pct { font: var(--fw-semibold) var(--fs-xl)/1.1 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    /* A running scan: the steps and their one figure on the left, the findings
+       as they come on the right, grouped by tier like the rail of the report. */
+    .pub-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); }
+    .pub-run { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; max-width: 1200px; }
+    .pub-run-card { min-width: 0; padding: var(--sp-2) var(--sp-5) var(--sp-5); }
+    .pub-arc { margin-top: var(--sp-3); }
+    .steps { margin: 0; padding: 0; list-style: none; }
+    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+    .step-mark { display: grid; place-items: center; width: 24px; height: 20px; color: var(--text-faint); font: var(--fw-regular) var(--fs-xs)/1 var(--mono); }
+    .step-mark > .ic { display: none; }
+    .step.done .step-mark { color: var(--ok); }
+    .step.done .step-mark > .ic { display: block; }
+    .step.done .step-n, .step.now .step-n { display: none; }
+    .step-body { min-width: 0; }
+    .step-name { display: block; font-weight: var(--fw-medium); line-height: 20px; color: var(--text-faint); }
+    .step.done .step-name, .step.now .step-name { color: var(--text); }
+    .pub-run-card > .pub-run-spinner, .pub-run-card > .step-live { display: none; }
+    .step-mark .pub-run-spinner { width: 16px; height: 16px; }
+    .step-live { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+    .step-count { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .pub-run-step { font-size: var(--fs-sm); color: var(--text-dim); }
+    .pub-run-step b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.2; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .pub-run-step:empty, .pub-run-pct:empty, .pub-run-eta:empty { display: none; }
+    .pub-run-pct { font: var(--fw-regular) var(--fs-sm)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .pub-run-bar { position: relative; width: 100%; }
     .pub-run-bar-fill { transition: width .7s var(--ease-out); }
     /* Indeterminate (setup phase / queue): a slim segment sweeps across, so we
@@ -1074,28 +1212,24 @@
       0%   { transform: translateX(-115%); }
       100% { transform: translateX(315%); }
     }
-    .pub-run-eta { font-size: var(--fs-sm); color: var(--text-faint); font-variant-numeric: tabular-nums; }
-    /* Stop a running scan: one quiet button, then the question in its place. */
-    .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+    .pub-run-eta { font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+    /* Stop a running scan: one button, then the question in its place. */
+    .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-5); }
     .pub-stop-q { flex: 0 0 100%; font-size: var(--fs-sm); color: var(--text); }
-    /* The four steps of a scan: done, current (the one dot that moves), to come. */
-    .pub-phases { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-5); }
-    .pub-phase { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); transition: color var(--dur-2); }
-    .pub-phase .d { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--border-strong); transition: background-color var(--dur-2); }
-    .pub-phase.done { color: var(--text-dim); }
-    .pub-phase.done .d { background: var(--ok); }
-    .pub-phase.now { color: var(--text); }
-    .pub-phase.now .d { background: var(--accent); animation: wt-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
-    /* Findings extracted so far. */
-    .pub-live { width: 100%; margin-top: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--border-subtle); }
-    .pub-live-head { margin-bottom: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .pub-live-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
-    .pub-live-chip {
-      display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 22px; padding: 0 var(--sp-2);
-      border-radius: var(--radius-sm); background: var(--surface3); color: var(--text-dim); font-size: var(--fs-xs);
+    .pub-run-note { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
+    /* Findings so far. */
+    .pub-live-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); }
+    .pub-live-head b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .pub-live-head span { font-size: var(--fs-sm); color: var(--text-faint); }
+    .live-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 28px; font-size: var(--fs-sm); color: var(--text-dim); }
+    .live-row + .live-row { border-top: 1px solid var(--border-subtle); }
+    .live-row b { font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .live-row.is-new, .live-row.is-new b { color: var(--text); }
+    .pub-live-empty { padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
+    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
+    @media (max-width: 1023px) {
+      .pub-run { grid-template-columns: minmax(0, 1fr); }
     }
-    .pub-live-chip b { font: var(--fw-medium) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; }
-    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
     /* Wayback wordmark. The SVG ships in its own colours; on the dark face
        it is flattened to white, on light it keeps them. */
     .wb-logo { height: 20px; vertical-align: middle; filter: brightness(0) invert(.85); }
@@ -1118,12 +1252,13 @@
     .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); margin-bottom: var(--sp-5); }
     .results-domain-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
     .results-domain { display: flex; align-items: center; gap: var(--sp-3); }
+    .rp-id { min-width: 0; }
+    .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
     .res-fav { width: 24px; height: 24px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
     .results-meta { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
     .rm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); }
-    .rm-stat { white-space: nowrap; }
-    .rm-num { margin-right: var(--sp-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; color: var(--text); }
+    .rm-line b { font-weight: var(--fw-medium); color: var(--text); font-variant-numeric: tabular-nums; }
     .rm-range { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .rm-explain { margin-top: var(--sp-2); max-width: 90ch; line-height: var(--lh-body); }
     .rm-explain b { font-weight: var(--fw-medium); color: var(--text-dim); }
@@ -1231,11 +1366,20 @@
     .myscans-note > div { margin-top: var(--sp-2); }
     .myscans-list { display: flex; flex-direction: column; overflow: hidden; }
     .myscans-row {
-      display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
+      position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
       align-items: center; gap: var(--sp-2) var(--sp-4);
       min-height: 44px; padding: var(--sp-2) var(--sp-4); cursor: pointer;
       transition: background-color var(--dur-1);
     }
+    /* The domain is the row's link, stretched over the whole row; the delete
+       control sits above it. */
+    .myscans-domain::after { content: ""; position: absolute; inset: 0; }
+    .myscans-domain:focus-visible { outline: none; }
+    .myscans-row:has(.myscans-domain:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .myscans-actions { position: relative; z-index: 1; }
+    .ms-controls-q { border-bottom: 0; }
+    .ms-more { display: flex; justify-content: center; margin-top: var(--sp-4); }
+    .ms-more:empty { display: none; }
     .myscans-row + .myscans-row { border-top: 1px solid var(--border-subtle); }
     .myscans-row:hover { background: var(--surface2); }
     .myscans-domain { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1293,6 +1437,13 @@
     .fd-hash-k { min-width: 52px; font-size: var(--fs-xs); color: var(--text-faint); }
     .fd-hash-v { padding: 2px var(--sp-1-5); border-radius: var(--radius-sm); background: var(--surface2); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; user-select: all; }
     .fd-hash-pivot { white-space: nowrap; font-family: var(--font); }
+    .fd-hero-row { display: flex; align-items: flex-start; gap: var(--sp-2); }
+    .fd-hero-row .fd-hero-value { flex: 1; min-width: 0; }
+    .fd-trace { margin-top: var(--sp-3); }
+    .fd-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .r2-facts.fd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--sp-3); }
+    .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-faint); }
+    .fd-link-row + .btn { margin: var(--sp-1) 0 var(--sp-5); }
 
     /* A copy control outside the report rows (markup this file does not render). */
     .row-copy-btn { padding: var(--sp-1) var(--sp-2); margin-left: var(--sp-1-5); border: 0; border-radius: var(--radius); background: none; color: var(--text-faint); line-height: 1; vertical-align: middle; transition: color var(--dur-1), background-color var(--dur-1); }
@@ -1313,24 +1464,6 @@
     .notfound-sub { margin-bottom: var(--sp-5); }
     .notfound-acts { justify-content: flex-start; }
     .notfound-note { max-width: 46ch; margin-top: var(--sp-8); color: var(--text-dim); }
-
-    /* ===== PERIOD SCRUBBER ===== */
-    .scrub:empty { display: none; }
-    .scrub { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--border); container-type: inline-size; }
-    .scrub-head { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-2); }
-    .scrub-when { min-width: 9ch; font: var(--fw-medium) var(--fs-md)/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-    .scrub-count { font-size: var(--fs-sm); color: var(--text-faint); }
-    .scrub-count b { font: var(--fw-medium) var(--fs-sm)/1 var(--mono); font-variant-numeric: tabular-nums; }
-    .scrub-reset { margin-left: auto; }
-    .scrub-range { width: 100%; cursor: ew-resize; }
-    .scrub-ends { display: flex; justify-content: space-between; margin-top: var(--sp-1); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--mono); color: var(--text-faint); }
-    /* Dimmed, never removed: watching a value fade at the month it vanished is
-       the point, and dropping rows would make the list jump under the cursor. */
-    .r2-row.scrub-out { opacity: .17; filter: saturate(.2); }
-    /* Nothing in that category for the period or the filter: faint, not
-       disabled, since it can still be opened (--text-disabled is under AA). */
-    .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-faint); }
-    .r2-cwas { font-style: normal; color: var(--text-faint); }
 
     /* ===== VIEW TRANSITIONS =====
        A view fades into the next one: opacity only, no translation, since
@@ -1357,23 +1490,95 @@
     .legal-page li { margin: var(--sp-1) 0; }
 
     /* ===================================================================
-       REPORT: two views (categories, activity) over one rail and one list
+       REPORT: a summary, one query bar, a rail by tier, one table or the
+       timeline of the same rows, and the detail of a finding.
        =================================================================== */
-    #report2 { margin-top: var(--sp-4); }
-    .r2-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--border); }
-    .r2-searches { display: flex; flex: 1; flex-wrap: wrap; gap: var(--sp-3); min-width: 260px; }
-    .r2-search { display: flex; flex-direction: column; flex: 1; min-width: 200px; }
-    /* Not a button among the export actions: a quiet line that names the key,
-       where someone already looks when wondering how to go faster. */
-    .r2-kbhint { display: inline-flex; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); font-size: var(--fs-xs); }
-    .r2-kbhint:hover { color: var(--text-dim); }
+    #report2 { margin-top: var(--sp-5); }
 
-    /* Summary strip + presence filter */
-    #r2-summary:empty { display: none; }
-    #r2-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--sp-4); border-bottom: 1px solid var(--border); }
-    .r2-sum-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); padding: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--text-faint); }
-    .r2-sum-stat b { font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
-    #r2-summary .wt-tabs { margin-bottom: -1px; }
+    /* The summary band: coverage, highlights, presence. Folded on request,
+       and the choice is kept. */
+    .r2-ov { margin-top: var(--sp-5); }
+    .r2-ov-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: var(--h-sm); }
+    .r2-ov-toggle .ic { transition: transform var(--dur-2) var(--ease-out); }
+    .r2-ov:not(.is-open) .r2-ov-toggle .ic { transform: rotate(-90deg); }
+    .r2-ov-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-3); margin-top: var(--sp-1-5); }
+    .r2-card { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+    .r2-card > h3 { font-size: var(--fs-sm); line-height: var(--lh-snug); }
+    .r2-card > h3 small { margin-left: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
+    .r2-cov-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+    .r2-cov-line b { font-weight: var(--fw-medium); color: var(--text); }
+    .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    /* Bars per year. A year at zero is hatched: the dashed pattern is kept
+       for the one empty area of a chart. */
+    .r2-bars { display: flex; align-items: flex-end; gap: 2px; height: 40px; border-bottom: 1px solid var(--border); }
+    .r2-bars i { flex: 1 1 0; min-width: 2px; height: var(--h); border-radius: 2px 2px 0 0; background: var(--text-faint); }
+    .r2-bars i.is-gap { height: 100%; border-radius: 0; background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 5px); }
+    .r2-bars-up i:not(.is-gap) { background: var(--text-dim); }
+    .r2-bars-down i:not(.is-gap) { background: none; box-shadow: inset 0 0 0 1.5px var(--state-removed); }
+    .r2-bars-axis { display: flex; justify-content: space-between; gap: var(--sp-2); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--mono); color: var(--text-faint); }
+    .r2-bars-axis span:nth-child(2) { font-family: var(--font); }
+    .r2-hls { display: grid; }
+    .r2-hl { border-bottom: 1px solid var(--border-subtle); }
+    .r2-hl:last-child { border-bottom: 0; }
+    .r2-hl > summary {
+      display: grid; grid-template-columns: 10px minmax(0, 1fr) 14px; align-items: center; gap: var(--sp-2);
+      min-height: 32px; padding: var(--sp-1) var(--sp-1-5); border-radius: var(--radius); list-style: none; cursor: pointer;
+      font-size: var(--fs-sm); color: var(--text); transition: background-color var(--dur-1);
+    }
+    .r2-hl > summary::-webkit-details-marker { display: none; }
+    .r2-hl > summary:hover { background: var(--surface2); }
+    .r2-hl > summary:focus-visible { outline-offset: -2px; }
+    .r2-hl-chev { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
+    .r2-hl[open] .r2-hl-chev { transform: rotate(90deg); }
+    .r2-hl[open] > summary { background: var(--surface2); }
+    .r2-hl-b { display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-2) var(--sp-1-5) var(--sp-3) calc(var(--sp-1-5) + 18px); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
+    .r2-hl-tip b { font-weight: var(--fw-medium); color: var(--text); }
+    .r2-hl-vals { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+    .r2-hl-vals code { padding: 1px var(--sp-1-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; }
+    .presbar { display: flex; gap: 2px; height: 6px; }
+    .presbar i { height: 100%; min-width: 3px; border-radius: 1px; }
+    .presbar .p-removed { background: var(--state-removed); }
+    .presbar .p-present { background: var(--state-present); }
+    .presbar .p-undet { background: var(--border-strong); }
+    .r2-prow {
+      display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2);
+      width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-1-5); border: 0; border-radius: var(--radius);
+      background: none; color: var(--text); font-size: var(--fs-sm); text-align: left; transition: background-color var(--dur-1);
+    }
+    .r2-prow:hover:not(:disabled) { background: var(--surface2); }
+    .r2-prow:disabled { color: var(--text-faint); cursor: default; }
+    .r2-prow small { font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-prow:focus-visible { outline-offset: -2px; }
+
+    /* The three states of a value, by their shape: a disc (present), a ring
+       (removed), a dashed stub (undetermined). */
+    .glyph-present { background: var(--state-present); }
+    .glyph-removed { border: 1.5px solid var(--state-removed); }
+    .glyph-undet { width: 10px; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 6px, var(--state-absent) 6px 9px, transparent 9px); }
+
+    /* The query bar: sticky under the navigation, so the filters stay in
+       view over a long table. */
+    .rp-query { position: sticky; top: var(--h-nav); z-index: calc(var(--z-sticky) + 2); background: var(--bg); border-block: 1px solid var(--border); }
+    .rq-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+    .rq-row1 { padding: var(--sp-2) 0 var(--sp-1); }
+    .rq-filter { flex: 1 1 320px; min-width: 0; max-width: 640px; }
+    .rq-pages { flex: 0 1 300px; min-width: 0; }
+    .rq-filter .field, .rq-pages .field { width: 100%; }
+    .rq-row1 .r2-kbhint { margin-left: auto; }
+    .rq-cat { display: none; }
+    .rq-row2 { justify-content: space-between; gap: var(--sp-4); margin-bottom: -1px; }
+    #r2-summary .wt-tabs { gap: var(--sp-1) var(--sp-5); }
+    .wt-tab .glyph { margin-right: var(--sp-0-5); }
+    .r2-sum-stats { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
+    .rq-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); }
+    .token { cursor: pointer; }
+    .token-k { font-weight: var(--fw-regular); color: var(--text-faint); }
+    .token:hover { background: var(--border); }
+    .r2-period-pop { right: auto; left: 0; display: grid; gap: var(--sp-3); min-width: 260px; padding: var(--sp-3); }
+    .r2-period-h { font-size: var(--fs-sm); color: var(--text-dim); }
+    .r2-period-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+    .r2-period-row .label { margin: 0; }
+    .r2-period-row select { margin-top: var(--sp-1); }
 
     /* "Seen on the same page": a small control after the value, and the panel
        it opens under the row. */
@@ -1384,10 +1589,11 @@
     }
     .r2-cooc-chip:hover, button.r2-cooc-more:hover { background: var(--surface2); color: var(--text); }
     .r2-cooc-chip.on { background: var(--surface3); border-color: var(--border-strong); color: var(--text); }
+    .r2-cooc-row > td { padding: 0 var(--sp-2) var(--sp-2) 44px; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg, var(--bg)); }
     .r2-cooc-panel {
-      margin: 0 var(--sp-2) var(--sp-2); padding: var(--sp-2) var(--sp-3);
-      border: 1px solid var(--border-subtle); border-left: 2px solid var(--text-faint); border-radius: 0 var(--radius) var(--radius) 0;
-      background: var(--bg); animation: r2-fadein var(--dur-2) var(--ease-out);
+      padding: var(--sp-2) var(--sp-3);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface); animation: r2-fadein var(--dur-2) var(--ease-out);
     }
     .r2-cooc-head { margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
     .r2-cooc-head a, .r2-txt a { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
@@ -1397,202 +1603,329 @@
     .r2-cooc-val { padding: 0 var(--sp-1-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font: var(--fw-regular) var(--fs-xs)/1.5 var(--mono); color: var(--text); }
     .r2-cooc-more { font-size: var(--fs-2xs); color: var(--text-faint); }
 
-    /* The rail and the list. A tablet held upright keeps the two columns,
-       with a narrower rail (it fell to one column at exactly its width); a
-       phone stacks them. */
+    /* The rail and the table. A tablet held upright keeps the two columns,
+       with a narrower rail; a phone gets the rail as a sheet. */
     .r2-body { display: grid; grid-template-columns: var(--w-rail) minmax(0, 1fr); gap: 0; }
     @media (max-width: 1023px) { .r2-body { --w-rail: 200px; } }
     .r2-rail {
-      position: sticky; top: calc(var(--h-nav) + var(--sp-4)); align-self: start;
-      max-height: calc(100vh - var(--h-nav) - var(--sp-6)); overflow: auto; scrollbar-width: thin;
-      padding: var(--sp-3) var(--sp-2) var(--sp-5) 0; border-right: 1px solid var(--border-subtle);
+      position: sticky; top: calc(var(--h-nav) + var(--q-h, 92px)); align-self: start;
+      max-height: calc(100vh - var(--h-nav) - var(--q-h, 92px)); overflow: auto; scrollbar-width: thin;
+      padding: var(--sp-3) var(--sp-2) var(--sp-8) 0; border-right: 1px solid var(--border-subtle);
     }
-    .r2-rt, .r2-rt2 { display: flex; justify-content: space-between; padding: 0 var(--sp-2) var(--sp-2) var(--sp-3); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); }
-    .r2-rt2 { margin-top: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--border-subtle); }
-    /* A line of the rail. The open category is marked by its ground and by a
-       2px rule in the accent, not by an orange box; a count is a count, and
-       stays grey. */
-    .r2-rlink, .r2-rall, .r2-nav, .r2-chk, .r2-emptytoggle {
+    .r2-sheet-h { display: none; }
+    /* A line of the rail. The open one is told by a stronger ground, its name
+       in full text colour and weight, and its count in the accent: no bar on
+       its edge. */
+    .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle {
       display: flex; align-items: center; gap: var(--sp-2); min-height: 30px; padding: 0 var(--sp-2) 0 var(--sp-3);
       border-radius: var(--radius); font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer;
       transition: background-color var(--dur-1), color var(--dur-1);
     }
-    .r2-rlink:hover, .r2-rall:hover, .r2-nav:hover, .r2-chk:hover, .r2-emptytoggle:hover { background: var(--surface); color: var(--text); }
-    .r2-rlink.on, .r2-rall.on { background: var(--surface2); color: var(--text); font-weight: var(--fw-medium); box-shadow: inset 2px 0 0 var(--accent); }
+    .r2-rlink:hover, .r2-rall:hover, .r2-rgh:hover, .r2-emptytoggle:hover { background: var(--surface); color: var(--text); }
+    .r2-rlink.on, .r2-rall.on, .r2-rgh.on { background: var(--surface3); color: var(--text); font-weight: var(--fw-medium); }
+    .r2-rlink.on .r2-c, .r2-rall.on .r2-c, .r2-rgh.on .r2-rgn { color: var(--accent); }
+    .r2-rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .r2-c { margin-left: auto; font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-rlink.on .r2-c { color: var(--text-dim); }
+    .r2-rmn { display: inline-flex; align-items: center; gap: 3px; font: var(--fw-regular) var(--fs-2xs)/1 var(--mono); color: var(--text-faint); }
+    .r2-rmn i { width: 6px; height: 6px; border: 1.5px solid var(--state-removed); border-radius: var(--radius-full); }
+    .r2-rmn + .r2-c { margin-left: var(--sp-1); }
     .r2-rlink.zero { color: var(--text-faint); }
-    .r2-rall, .r2-nav { color: var(--text); font-weight: var(--fw-medium); }
-    .r2-rall { margin-top: var(--sp-1); }
-    .r2-nav .ic, .r2-emptytoggle .ic { color: var(--text-faint); }
-    .r2-emptytoggle { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-chk.on { color: var(--text); }
-    .r2-chk .r2-pv { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .r2-pivsearch { padding: var(--sp-1) var(--sp-2) var(--sp-2) var(--sp-3); }
-    .r2-pivsearch .input { height: var(--h-sm); }
-    .r2-pivnote { padding: var(--sp-2) var(--sp-3) var(--sp-1); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
-
+    .r2-rall { color: var(--text); font-weight: var(--fw-medium); }
+    .r2-rgroup { margin-top: var(--sp-3); }
+    .r2-rgh { min-height: 26px; color: var(--text-faint); }
+    .r2-rgh .ov { color: var(--tier); }
+    .r2-rgh .shape { width: 8px; height: 8px; }
+    .r2-rgn { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-faint); white-space: nowrap; }
+    .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-emptytoggle .ic { color: var(--text-faint); }
+    /* Nothing in that category for the period or the filter: faint, not
+       disabled, since it can still be opened (--text-disabled is under AA). */
+    .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-faint); }
     .r2-main { padding: var(--sp-4) 0 var(--sp-6) var(--sp-6); min-width: 0; }
-    @media (max-width: 639px) {
-      .r2-body { grid-template-columns: minmax(0, 1fr); }
-      .r2-rail { position: static; border-right: 0; border-bottom: 1px solid var(--border-subtle); max-height: none; padding-right: 0; }
-      .r2-main { padding: var(--sp-4) 0; }
-    }
     /* Controls inside a list draw the focus ring inwards. */
-    .r2-rlink:focus-visible, .r2-chk:focus-visible, .r2-rall:focus-visible, .r2-nav:focus-visible,
+    .r2-rlink:focus-visible, .r2-rall:focus-visible, .r2-rgh:focus-visible,
     .r2-emptytoggle:focus-visible, .r2-cooc-chip:focus-visible,
-    .wt-tab:focus-visible, .ms-tab:focus-visible, .myscans-row:focus-visible {
+    .wt-tab:focus-visible, .ms-tab:focus-visible, .myscans-row:focus-visible, .th-sort:focus-visible {
       outline-offset: -2px;
     }
 
-    /* A category: its name, its count, what it is, then its values. */
+    /* A list: its name, its count, what it is, then its table. */
     .r2-catblock { margin-bottom: var(--sp-6); }
     .r2-dhead { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-1); }
-    .r2-dhead .r2-name { font-size: var(--fs-md); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
+    .r2-dhead .r2-name { font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--text); }
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-sm)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .r2-dhead .lvl .shape { width: 10px; height: 10px; }
+    .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-xs); color: var(--text-faint); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterbtn, .r2-outlinks, .r2-feedmore { font-size: var(--fs-xs); }
-    .r2-copycol { margin-left: auto; }
     .r2-copycol.copied { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
     /* The freshly rendered panel fades in (a category opened, a view changed). */
-    .r2-anim > .r2-catblock, .r2-anim > .r2-composer, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
+    .r2-anim > .r2-catblock, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
     @keyframes r2-fadein { from { opacity: 0; } }
     /* Whole-scan empty state */
     .r2-noresults { justify-items: center; text-align: center; padding: var(--sp-12) var(--sp-4); }
+    .r2-noresults > .ic { color: var(--text-faint); }
     .r2-outmode { margin: var(--sp-2) 0 var(--sp-1); }
     .r2-ddesc { margin-bottom: var(--sp-3); max-width: 90ch; font-size: var(--fs-sm); color: var(--text-faint); }
-    /* A category with nothing in it: one faint line, no dashed frame. */
-    .r2-emptystate { padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text-faint); }
+    /* A list with nothing in it: one faint line, no dashed frame. */
+    .r2-emptystate { padding: var(--sp-3) var(--sp-2); border-block: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text-faint); }
 
-    .r2-colhead { display: grid; grid-template-columns: 1fr 62px 168px 62px; gap: var(--sp-3); padding: var(--sp-1-5) var(--sp-2); border-bottom: 1px solid var(--border); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); }
-    .r2-colhead .r { text-align: right; }
-    /* One transition for the row, hover and scrubber together: the fade of a
-       value leaving the period was declared, then overwritten further down by
-       the hover rule, and happened at once. */
-    .r2-row {
-      display: grid; grid-template-columns: 1fr 62px 168px 62px; gap: var(--sp-3); align-items: start;
-      min-height: 36px; padding: var(--sp-2); border-bottom: 1px solid var(--border-subtle);
-      transition: background-color var(--dur-1), opacity var(--dur-2), filter var(--dur-2);
+    /* The table of findings. Lines of 36px at least, a hairline between
+       them, the head sticky under the query bar. A selected line takes the
+       pressed ground; the line whose detail is open, the stronger one. */
+    .dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
+    .dt thead th {
+      position: sticky; top: calc(var(--h-nav) + var(--q-h, 92px)); z-index: var(--z-sticky);
+      height: 36px; padding: 0 var(--sp-2) var(--sp-1-5); vertical-align: bottom; text-align: left; white-space: nowrap;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      font: var(--fw-medium) var(--fs-xs)/var(--lh-snug) var(--font); color: var(--text-faint);
     }
-    .r2-row:hover { background: var(--surface); }
-    /* The value shows in full: it wraps instead of truncating, so nothing is
-       lost and the whole of it can be selected. What qualifies it (kind,
-       issuer, same-page count) follows, and wraps under it when it is long. */
+    .dt tbody tr { --row-bg: var(--bg); }
+    .dt tbody td {
+      height: 36px; padding: var(--sp-1-5) var(--sp-2); vertical-align: middle; text-align: left;
+      background: var(--row-bg); border-bottom: 1px solid var(--border-subtle);
+      transition: background-color var(--dur-1);
+    }
+    .dt tbody tr.r2-row:hover { --row-bg: var(--surface); cursor: pointer; }
+    .dt tbody tr.is-selected { --row-bg: var(--surface2); }
+    .dt tbody tr.is-open { --row-bg: var(--surface3); }
+    .dt .t-date, .dt .t-num { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
+    .dt .t-num, .dt th.t-right { text-align: right; }
+    .th-sort {
+      position: relative; display: inline-flex; align-items: center; gap: var(--sp-1);
+      height: 22px; margin: 0 -6px -3px; padding: 0 6px; border: 0; border-radius: var(--radius-sm);
+      background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+      transition: background-color var(--dur-1), color var(--dur-1);
+    }
+    .th-sort:hover { background: var(--surface2); color: var(--text); }
+    .th-sort .ic { width: 12px; height: 12px; visibility: hidden; }
+    .th-sort:hover .ic { visibility: visible; color: var(--text-faint); }
+    th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color: var(--text); }
+    th[aria-sort="ascending"] .th-sort .ic, th[aria-sort="descending"] .th-sort .ic { visibility: visible; color: var(--text); }
+    th[aria-sort="descending"] .th-sort .ic { transform: rotate(180deg); }
+    .th-lbl { display: block; margin-bottom: var(--sp-0-5); }
+    .dt .c-sel { width: 36px; padding-right: 0; line-height: 0; }
+    .dt .c-cat { width: 150px; }
+    .dt .c-state { width: 128px; }
+    .dt .c-trace { width: 168px; }
+    .dt thead .c-trace { height: 46px; }
+    .dt .c-first, .dt .c-last { width: 80px; }
+    .dt .c-occ { width: 60px; }
+    .dt .c-src { width: 108px; }
+    .dt .c-copy { width: 64px; padding-left: 0; text-align: right; white-space: nowrap; }
+    .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
+    /* The value is what the reader came for: in full, wrapped rather than
+       cut, selectable for copy-paste. What qualifies it follows, and wraps
+       under it when it is long. */
     .r2-val { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
     .r2-val-text { min-width: 0; font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
-    /* Copy: always visible, and readable at rest (it sat at 1.8:1). */
-    .r2-copy {
-      order: 9; display: inline-flex; align-items: center; justify-content: center; flex: none;
-      width: 24px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm);
-      background: none; color: var(--text-faint); font-size: var(--fs-xs); line-height: 1;
+    .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-dim); }
+    .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .src-link { display: inline-flex; align-items: center; gap: var(--sp-1); font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .src-link .ic { width: 12px; height: 12px; color: var(--text-faint); }
+    /* Copy and open: always visible, and readable at rest (copy sat at 1.8:1). */
+    .r2-copy, .r2-open {
+      display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle;
+      width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm);
+      background: none; color: var(--text-faint); line-height: 1;
       transition: color var(--dur-1), background-color var(--dur-1);
     }
-    .r2-copy:hover { background: var(--surface3); color: var(--text); }
+    .r2-copy:hover, .r2-open:hover { background: var(--surface3); color: var(--text); }
     .r2-copy.copied { background: var(--ok-soft); color: var(--ok); }
-    /* Touch has no hover: the copy control must be a real tap target. */
-    @media (hover: none) {
-      .r2-copy { width: 32px; height: 28px; }
-      .r2-cooc-chip { min-height: 28px; }
-    }
+    .r2-row.is-open .r2-open { background: var(--border); color: var(--text); }
     /* Factual, so neither takes an alarm colour: one says the extractor found
        a secret-tier prefix, the other a public-by-design one. */
     .r2-chip-secret { color: var(--text); }
     .r2-chip-public { color: var(--text-faint); }
-    .r2-occ { text-align: right; font: var(--fw-regular) var(--fs-xs)/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .r2-occ b { font-weight: var(--fw-regular); }
-
-    /* Narrow screens: the value goes on its own line and occ/seen/source flow
-       below as a compact meta row, so the fixed columns never crush the value. Declared after the base rule it
-       overrides: it used to sit before it and never applied. */
-    @media (max-width: 639px) {
-      .r2-colhead { display: none; }
-      /* A wrapping flex row, not a one-column grid: grid items are always
-         blocks, so "display: inline" on them did nothing and each finding
-         took four lines (value, count, dates, source). */
-      .r2-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 10px 8px; }
-      .r2-row > .r2-val { flex: 0 0 100%; }
-      .r2-row .r2-occ, .r2-row .r2-span, .r2-row .r2-src { text-align: left; }
-      .r2-row .r2-occ::before { content: "×"; color: var(--text-faint); }
-      .r2-row > .r2-occ, .r2-row > .r2-span, .r2-row > .r2-src { font-size: var(--fs-xs); }
-      .r2-row .r2-rm { display: inline-flex; margin: 0 0 0 8px; }
-    }
-    .r2-span { font: var(--fw-regular) var(--fs-xs)/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .r2-arw { color: var(--text-faint); }
     /* Still there at the last capture: the one date that takes a colour. */
     .r2-now { color: var(--state-present); }
-    /* "removed": a word in an outline, not a colour, so it reads the same in print. */
-    .r2-rm {
-      display: flex; align-items: center; width: max-content; height: 18px; margin-top: var(--sp-0-5); padding: 0 5px;
-      border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--border-strong);
-      font: var(--fw-semibold) var(--fs-2xs)/1 var(--font); color: var(--state-removed);
-    }
-    .r2-feedmore { display: block; margin-bottom: var(--sp-2); }
-    .r2-src { text-align: right; font-size: var(--fs-xs); line-height: 1.6; }
+    .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
+
+    /* The trace: when a value was seen, on the axis of the whole scan. A
+       hairline for the span of the scan, a bar from first to last sight, a
+       disc where it started, and how it ended: a disc (present), a ring
+       (removed), a dashed stub (undetermined). Readable in black and white. */
+    .trace { position: relative; display: block; height: 16px; min-width: 56px; --a: 0%; --b: 100%; }
+    .trace-in { position: absolute; inset: 0 5px; }
+    .trace-in::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--border-subtle); }
+    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 6px; height: 4px; border-radius: 2px; background: var(--text-faint); transition: background-color var(--dur-1); }
+    .trace-a { position: absolute; z-index: 2; left: var(--a); top: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: var(--radius-full); background: var(--text-dim); }
+    .trace-b { position: absolute; z-index: 2; left: var(--b); top: 4px; width: 8px; height: 8px; margin-left: -4px; border-radius: var(--radius-full); }
+    .trace.is-present .trace-b { background: var(--state-present); }
+    .trace.is-removed .trace-b { background: var(--row-bg, var(--bg)); border: 1.5px solid var(--state-removed); }
+    .trace.is-undet .trace-bar { border-radius: 2px 0 0 2px; }
+    .trace.is-undet .trace-b { top: 7px; width: 13px; height: 2px; margin-left: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 5px); }
+    .trace.is-single .trace-bar, .trace.is-single .trace-a { display: none; }
+    .trace.is-single.is-undet .trace-b { margin-left: 5px; }
+    .trace.is-single.is-undet .trace-dot { display: block; }
+    .trace-dot { display: none; position: absolute; z-index: 2; left: var(--b); top: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: var(--radius-full); background: var(--text-dim); }
+    tr:hover .trace-bar, .is-open .trace-bar { background: var(--text); }
+    .trace-lg { height: 24px; }
+    .trace-lg .trace-bar { top: 9px; height: 6px; border-radius: 3px; }
+    .trace-lg .trace-a { top: 8px; width: 8px; height: 8px; margin-left: -4px; }
+    .trace-lg .trace-b { top: 7px; width: 10px; height: 10px; margin-left: -5px; }
+    .trace-lg.is-undet .trace-bar { border-radius: 3px 0 0 3px; }
+    .trace-lg.is-undet .trace-b { top: 11px; width: 18px; height: 2px; margin-left: 3px; }
+    /* An axis under or over a trace: years at their real abscissa. */
+    .axis { position: relative; display: block; height: 14px; }
+    .axis-in { position: absolute; inset: 0 5px; }
+    .axis i { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/14px var(--mono); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .axis i.ax-l { transform: none; }
+    .axis i.ax-r { transform: translateX(-100%); }
+
     /* The bar under a capped list: a count, then "show more" and "show all". */
     .r2-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-more-row > td { padding: 0; border-bottom: 0; }
     .r2-more-lanes { padding-left: 0; padding-right: 0; }
     .r2-morebtn:disabled { cursor: progress; }
 
-    /* Activity: when each value was visible. A lane is a neutral bar from its
-       first date to its last; a pivot takes the tint of its tier; a value that
-       was removed ends on a ring. No amber: nothing here is selected. */
-    .r2-act, .r2-composer { margin-top: var(--sp-5); overflow: hidden; }
-    .r2-ah, .r2-ch { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-ah .ic, .r2-ch .ic { color: var(--text-faint); }
-    .r2-ch .r2-hint { margin-left: auto; font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-tl { padding: var(--sp-3) var(--sp-4) var(--sp-2); }
-    .r2-years { display: flex; justify-content: space-between; margin: 0 0 var(--sp-2) 158px; font: var(--fw-regular) var(--fs-2xs)/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-lane { display: grid; grid-template-columns: 150px 1fr; gap: var(--sp-2); align-items: center; height: 28px; }
-    .r2-lbl { display: flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* A lane is a category, named in the interface's face, or a value, which is data. */
-    .r2-act .r2-lbl, .r2-lbl:has(.r2-pvtag) { font-family: var(--mono); }
-    .r2-pvtag { height: 16px; padding: 0 var(--sp-1); background: var(--tier-pivot-soft); color: var(--tier-pivot); font-family: var(--font); }
-    .r2-track { position: relative; height: 100%; border-left: 1px solid var(--border); }
-    .r2-track::before, .r2-track::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-subtle); }
-    .r2-track::before { left: 33.3%; }
-    .r2-track::after { left: 66.6%; }
-    .r2-bar { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--text-faint); }
-    .r2-bar.pivot { background: var(--tier-pivot); }
-    .r2-bar.faded { opacity: .5; }
-    .r2-capa, .r2-capz { position: absolute; top: 50%; z-index: 2; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: var(--radius-full); }
-    .r2-capa { background: var(--text-dim); }
-    .r2-capa.pivot { background: var(--tier-pivot); }
-    .r2-capz, .r2-evleg .down, .r2-ev.down .r2-mk { background: var(--surface); border: 1.5px solid var(--state-removed); }
-    .r2-gone { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, transparent, transparent 3px, var(--surface3) 3px, var(--surface3) 4px); }
-    @media (max-width: 639px) {
-      .r2-lane { grid-template-columns: 96px 1fr; }
-      .r2-years { margin-left: 104px; }
+    /* The selection bar, at the foot of the window while values are ticked. */
+    .selbar {
+      position: sticky; bottom: var(--sp-4); z-index: calc(var(--z-sticky) + 1);
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); width: max-content; max-width: 100%; margin: var(--sp-4) auto 0;
+      padding: var(--sp-1-5) var(--sp-1-5) var(--sp-1-5) var(--sp-3); border: 1px solid var(--border-hover); border-radius: var(--radius-lg);
+      background: var(--surface2); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); color: var(--text);
     }
+    .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
+    .selbar-n b { font-variant-numeric: tabular-nums; }
 
-    /* What appeared and what was removed, by date. */
-    .r2-evleg { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--border-subtle); font-size: var(--fs-xs); color: var(--text-faint); }
+    /* The timeline. */
+    .r2-tl .r2-dhead { margin-bottom: var(--sp-1); }
+    .r2-tlsec { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+    .r2-tlsec > h3 { margin-bottom: var(--sp-1); }
+    .r2-tlrow { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: end; gap: var(--sp-3); }
+    .r2-tlrow + .r2-tlrow { margin-top: var(--sp-1); }
+    .r2-tlrow-h { display: grid; gap: var(--sp-0-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
+    .r2-tlrow-h small { font-weight: var(--fw-regular); color: var(--text-faint); }
+    .r2-tlaxis { align-items: center; }
+    .r2-years { position: relative; display: block; height: 14px; }
+    .r2-years i { position: absolute; left: var(--x); transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/14px var(--mono); font-style: normal; color: var(--text-faint); }
+    .r2-lanes, .r2-follow { display: grid; }
+    .r2-lane { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: 28px; border-bottom: 1px solid var(--border-subtle); }
+    .r2-lane:last-child { border-bottom: 0; }
+    .r2-lbl { min-width: 0; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .r2-lbl .r2-c { margin-left: var(--sp-1-5); }
+    .r2-track { position: relative; display: block; height: 100%; min-height: 16px; }
+    .r2-density i { position: absolute; top: 6px; bottom: 6px; border-radius: 2px; background: var(--text-dim); opacity: var(--o); }
+    .r2-evleg { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--text-faint); }
     .r2-evleg span { display: flex; align-items: center; gap: var(--sp-1-5); }
     .r2-evleg i, .r2-mk { width: 8px; height: 8px; border-radius: var(--radius-full); }
     .r2-evleg .up, .r2-ev.up .r2-mk { background: var(--text-dim); }
-    .r2-evleg .pv { background: var(--tier-pivot); }
-    .r2-feed { padding: var(--sp-1) var(--sp-4) var(--sp-3); }
-    .r2-ev { display: grid; grid-template-columns: 72px 14px 1fr; gap: var(--sp-3); align-items: start; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
-    .r2-ev:last-child { border-bottom: 0; }
+    .r2-evleg .down, .r2-ev.down .r2-mk { background: var(--surface); border: 1.5px solid var(--state-removed); }
+    .r2-ev { display: grid; grid-template-columns: 72px 14px minmax(0, 1fr); gap: var(--sp-3); align-items: start; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+    .r2-ev:last-of-type { border-bottom: 0; }
     .r2-when { text-align: right; font: var(--fw-regular) var(--fs-xs)/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-mk { margin: 6px auto 0; }
     .r2-txt { font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-txt .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    .r2-verb { color: var(--text); }
     .r2-txt .r2-sub { font-size: var(--fs-xs); color: var(--text-faint); }
     .r2-txt a { font-size: var(--fs-xs); }
+    .r2-feedmore { justify-self: start; }
 
-    /* The favicons the site had, in order. */
-    .r2-favstrip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border-subtle); }
-    .r2-favlbl { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
+    /* The favicons the site had, oldest first. */
+    .r2-favrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
     .r2-favera { display: flex; align-items: center; gap: var(--sp-2); }
     .r2-favico { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); }
     .r2-favimg { width: 100%; height: 100%; object-fit: contain; image-rendering: -webkit-optimize-contrast; }
-    .r2-favph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--text-faint); font-size: var(--fs-sm); }
+    .r2-favph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--text-faint); }
     .r2-favm { font: var(--fw-regular) var(--fs-2xs)/1.4 var(--mono); color: var(--text-faint); }
     .r2-favm b { display: block; font-weight: var(--fw-regular); color: var(--text-dim); }
     .r2-favarr { color: var(--text-faint); }
     .r2-favmore { flex: none; }
-    .r2-empty-compose { padding: var(--sp-5) var(--sp-4); font-size: var(--fs-sm); color: var(--text-faint); }
+
+    /* Scan details, folded under the header. */
+    .r2-scandetails { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
+    .r2-scandetails > summary { display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; border-radius: var(--radius-sm); color: var(--text-dim); }
+    .r2-scandetails > summary:hover { color: var(--text); }
+    .r2-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2) var(--sp-5); margin-top: var(--sp-3); max-width: 960px; }
+    .r2-facts dt { font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-facts dd { font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--mono); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+    .r2-scandetails .meta { margin-top: var(--sp-2); font-size: var(--fs-xs); }
+
+    /* Under 1600px the Source column goes; under 1200px a finding takes two
+       lines (its value, then its state, trace and dates), the table's head is
+       left to screen readers. The columns asked for do not fit a narrower
+       line. */
+    @media (max-width: 1599px) {
+      .dt .c-src { display: none; }
+      .dt .c-trace { width: 140px; }
+    }
+    @media (max-width: 1199px) {
+      .findings, .findings > tbody { display: block; }
+      .findings > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      /* A wrapping line rather than a grid: grid tracks sized to their
+         content let a long value push the row past the screen. The value
+         and its two buttons take the first line, the box sits in the
+         margin, state, trace and dates follow on the second. */
+      .findings > tbody > tr.r2-row {
+        position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2);
+        padding: var(--sp-2) var(--sp-2) var(--sp-2) 36px;
+        background: var(--row-bg); border-bottom: 1px solid var(--border-subtle);
+      }
+      /* Stronger than the column widths of the table (.dt .c-state…). */
+      .findings > tbody > tr.r2-row > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; min-width: 0; }
+      .findings .c-sel { position: absolute; left: var(--sp-2); top: 12px; }
+      .findings .c-val { order: 1; flex: 1 1 calc(100% - 72px); }
+      .findings .c-copy { order: 2; margin: -4px -4px 0 auto; align-self: flex-start; }
+      .findings .c-cat { order: 3; }
+      .findings .c-state { order: 4; }
+      .findings .c-trace { order: 5; flex: 1 1 56px; }
+      .findings .c-first { order: 6; }
+      .findings .c-last { order: 7; }
+      .findings .c-last::before { content: "\2192\00a0"; color: var(--text-faint); }
+      .findings .c-occ { order: 8; text-align: right; }
+      .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
+      .findings > tbody > tr.r2-row > td.c-src { display: none; }
+      .findings .lvl-w { max-width: 132px; }
+      .findings > tbody > tr.r2-cooc-row, .findings > tbody > tr.r2-more-row { display: block; }
+      .findings > tbody > tr.r2-cooc-row > td, .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
+      .r2-ov-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .r2-ov-body > .r2-hl-card { grid-row: 1; grid-column: 1 / -1; }
+    }
+    /* From 1760px the detail of a finding is a column beside the table, not
+       a drawer over it: the page leaves it the room. */
+    @media (min-width: 1760px) {
+      body.fd-open #view-results .results-page { padding-right: calc(var(--w-detail) + var(--sp-6)); }
+      body.fd-open .fd-backdrop.open { opacity: 0; pointer-events: none; }
+      .fd-drawer { top: var(--h-nav); width: var(--w-detail); }
+    }
+
+    /* A phone: the query bar is not sticky (its rows would take the screen),
+       the rail is a sheet opened from it, a finding takes two lines. */
+    @media (max-width: 639px) {
+      .rp-query { position: static; }
+      .rq-cat { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: space-between; }
+      .rq-cat > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+      .r2-views .seg-lbl { display: none; }
+      .rq-filter, .rq-pages { flex: 1 1 100%; max-width: none; }
+      .rq-row1 .r2-kbhint { display: none; }
+      .r2-sum-stats { display: none; }
+      .r2-body { grid-template-columns: minmax(0, 1fr); }
+      .r2-rail {
+        display: none; position: fixed; inset: 0; z-index: var(--z-drawer); max-height: none;
+        padding: 0 var(--sp-4) var(--sp-8); border-right: 0; background: var(--bg);
+      }
+      .r2-rail.is-open { display: block; }
+      .r2-sheet-h {
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+        height: 52px; margin-bottom: var(--sp-2); background: var(--bg); border-bottom: 1px solid var(--border);
+      }
+      .r2-sheet-h h2 { font-size: var(--fs-md); }
+      .r2-rlink, .r2-rall, .r2-rgh { min-height: 44px; font-size: var(--fs-base); }
+      .r2-main { padding: var(--sp-4) 0; }
+      .r2-ov-body { grid-template-columns: minmax(0, 1fr); }
+      .r2-ov-body > .r2-hl-card { grid-column: auto; }
+      .findings > tbody > tr.r2-row > td.c-cat, .findings > tbody > tr.r2-row > td.c-occ { display: none; }
+      /* Two lines, not three: the second holds the state, the trace and
+         both dates in 320px. */
+      .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
+      .findings .trace { min-width: 36px; }
+      .r2-dtools { margin-left: 0; }
+      .r2-tlrow, .r2-lane { grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-2); }
+      .r2-tlrow-h small { display: none; }
+      .selbar { width: auto; }
+    }
 
     /* ===== Themes page (Appearance) ===== */
     .themes-sub { margin-bottom: var(--sp-5); }
@@ -1603,8 +1936,10 @@
       text-align: left; transition: border-color var(--dur-1);
     }
     .theme-card:hover { border-color: var(--border-hover); }
-    /* The theme in use: a 2px outline in the accent. Its name keeps its colour. */
-    .theme-card.active, .themes-custom.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    /* The theme in use: its border in the accent, a stronger ground and a
+       heavier name, so it reads without the colour too. */
+    .theme-card.active, .themes-custom.active { border-color: var(--accent); background: var(--surface2); }
+    .theme-card.active .theme-card-name { font-weight: var(--fw-semibold); }
     /* Both faces of a theme: its ground, a line of surface, its button. */
     .theme-prev { display: flex; height: 52px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
     .theme-prev-half { position: relative; flex: 1; }
@@ -1619,7 +1954,7 @@
     .themes-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 
     /* Self-host configuration panel */
-    .config-group { margin-top: var(--sp-4); }
+    .config-group { margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
     .config-group > .scope-card-title { font-size: var(--fs-md); }
     .config-rows { display: flex; flex-direction: column; }
     .config-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-subtle); }
@@ -1709,7 +2044,7 @@
       /* A scan of the history: its domain on a line of its own (seven
          columns left it no width at all), then its status, facts and date. */
       .myscans-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
-      .myscans-domain { flex: 1 1 calc(100% - 64px); }
+      .myscans-domain { flex: 1 1 calc(100% - 64px); white-space: normal; overflow-wrap: anywhere; }
       .myscans-actions { order: 1; margin-left: auto; }
       .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
       .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
@@ -1762,12 +2097,12 @@
       body { background: #fff; }
 
       /* Controls print as ink and do nothing on paper. */
-      .navbar, .results-actions, .r2-searches, .r2-kbhint,
-      .wt-tabs, .r2-copycol, .r2-copy, .r2-rall, .r2-emptytoggle,
-      .v2-expires-badge, .toast, .kb-overlay, .r2-nav,
-      .exp-drawer, .fd-drawer,
-      .r2-rt2:has(+ .r2-nav),
-      #report2 *:has(> .r2-vbtn) { display: none !important; }
+      .navbar, .results-actions, .rp-query, .r2-kbhint, .r2-ov-toggle,
+      .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
+      .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more { display: none !important; }
+      /* The summary prints open, whatever the screen had. */
+      .r2-hl-b { display: grid !important; }
 
       /* Paper has no viewport to scroll or stick to. And the two-column
          master-detail only works next to a mouse: on a sheet the second
@@ -1779,10 +2114,13 @@
       }
       .r2-body { display: block !important; }
       .r2-rail { width: auto !important; margin-bottom: 18px; }
-      .r2-row, .r2-catblock, .r2-tl, .r2-cooc-grp, .r2-lane { break-inside: avoid; }
-      h1, h2, h3, .r2-ch { break-after: avoid; }
+      .r2-row, .r2-card, .r2-tlsec, .r2-cooc-grp, .r2-lane { break-inside: avoid; }
+      .dt thead th { position: static !important; }
+      h1, h2, h3, .r2-dhead { break-after: avoid; }
 
-      /* The bars carry the dates and nothing else in that block does, so they
+      /* The traces carry the dates, the shapes the tiers and the states: they
          are worth the ink a browser otherwise strips from a print. */
-      .r2-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .trace, .shape, .glyph, .r2-bars, .presbar, .tag {
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
     }
