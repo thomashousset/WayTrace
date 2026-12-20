@@ -258,9 +258,9 @@ def escapes_archived_site(url: str) -> bool:
 
 
 class RequestHeld(Exception):
-    """A redirect hop was not sent because the circuit breaker opened while
-    its chain was being followed. Not a network failure: the caller asks for
-    the page again once requests may go, or lets it go."""
+    """A redirect hop was not sent because archive.org started refusing this
+    server while its chain was being followed. Not a network failure: the
+    caller reports the page as blocked, or lets it go."""
 
 
 class _PacedHop:
@@ -269,9 +269,15 @@ class _PacedHop:
         self._request = None
 
     async def __aenter__(self):
-        await archive_rate.acquire()
-        if archive_health.is_open():
-            raise RequestHeld(self._url)
+        while True:
+            await archive_rate.acquire()
+            if archive_health.is_hard_block():
+                raise RequestHeld(self._url)
+            if not archive_health.is_open():
+                break
+            # The breaker opened between two hops. Waited out here: giving
+            # the chain up would mean asking for its first hop again later.
+            await asyncio.sleep(max(1.0, min(archive_health.seconds_remaining(), 20)))
         self._request = self._session.get(self._url, **self._kwargs)
         return await self._request.__aenter__()
 
@@ -287,8 +293,8 @@ class PacedRedirects:
     A capture that redirects costs one request per hop, and only the first one
     took a rate token: the others, up to five, left unpaced and went out
     during a pause. Each hop after the first now waits for its own token,
-    which also waits out a pause, and is not sent while the breaker is open.
-    The first request is paced by the caller, as before."""
+    which also waits out a pause, and for the breaker to close if it opened
+    meanwhile. The first request is paced by the caller, as before."""
 
     def __init__(self, session):
         self._session = session
@@ -774,8 +780,9 @@ async def scrape_snapshots(
                                 )
                             break
                 except RequestHeld:
-                    # The breaker opened while a redirect was being followed:
-                    # back to the queue, this try not counted.
+                    # archive.org started refusing this server while a
+                    # redirect was being followed: back to the top of the
+                    # loop, which reports the page as blocked.
                     continue
                 except BlockedAddressError as exc:
                     # A redirect to another host, or too many of them: the
