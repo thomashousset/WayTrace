@@ -1,0 +1,41 @@
+# Tool configuration only. WayTrace is not packaged: there is no [project]
+# table on purpose, the dependencies live in backend/requirements*.txt, and
+# nothing in this file changes how the application is installed or started.
+
+[tool.pytest.ini_options]
+# `pytest` from the repository root and `pytest tests` from backend/ both work.
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+# "strict" is the plugin's default, written down because it matters here: the
+# suite mixes @pytest.mark.asyncio and @pytest.mark.anyio tests, and "auto"
+# would hand the anyio ones to pytest-asyncio as well.
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+# -ra lists every skipped test with its reason. The two strict flags turn a
+# misspelt marker or option name into an error instead of a silent no-op.
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "slow: takes more than a second",
+    "e2e: drives a real browser, opt-in with WT_E2E=1",
+    "frontend_text: reads the frontend sources as text, to be rewritten with the interface",
+]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# Deliberately narrow. Only rules whose findings are bugs on any reading of the
+# code, and which the tree passes today without a single edit:
+#   E9        syntax errors
+#   F50, F52  format strings that do not match their arguments
+#   F60       a dictionary key written twice (the last one wins, silently)
+#   F62, F63  unpacking and comparisons that cannot mean what they say
+#             (`is` against a literal, an assert on a tuple)
+#   F7        statements outside the construct they need (return, break, yield)
+#   F82       undefined names
+#   F9        `raise NotImplemented`
+# The rest of pyflakes is not clean yet (unused imports F401, redefinitions
+# F811, unused variables F841) and no formatter is enforced: nothing here
+# reformats a file. Widen the list one family at a time, each together with
+# the fixes it needs.
+select = ["E9", "F50", "F52", "F60", "F62", "F63", "F7", "F82", "F9"]
