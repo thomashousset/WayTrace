@@ -120,14 +120,46 @@ timings are measurements, not promises.
 | `total_findings` | integer | Findings in `results`, highlights excluded. |
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
-| `urls` | object | Summary of the URL inventory built from the capture index: counts by state and kind, years, what was kept. Its fields, and the inventory itself (`/api/s/{url_id}/urls`), are described in [docs/API.md](API.md). |
+| `urls` | object | Summary of the URL inventory built from the capture index: counts by state and kind, years, what was kept. Its fields, and the inventory itself (`/api/s/{url_id}/urls`), are described in [docs/API.md](API.md). Built from the Wayback index only: a scan of Common Crawl alone has `{"available": false, "reason": "commoncrawl"}`. |
+| `source` | string | Only on a scan that read Common Crawl: the source asked for, `commoncrawl` or `both`. Absent means `wayback`. |
+| `sources` | list of strings | Only on a scan that read Common Crawl: the archives the report was made from, `wayback` and/or `commoncrawl`. Absent means `["wayback"]`. |
+| `sources_failed` | object | Only when an archive of a scan of both could not be read and the other made the report: `{"wayback": "cdx_timeout"}`, with the [failure code](#enumerations) of the archive that failed. |
+| `commoncrawl` | object | Only on a scan that read Common Crawl: below. |
+
+On a scan of both archives the counts above (`total_snapshots_found`,
+`snapshots_analyzed`, `pages_*`, the dates) cover both, except
+`pages_blocked`, `pages_abandoned`, `requests_sent`, `connections_opened`,
+`archive` and `urls`, which stay archive.org's.
 
 A completed scan whose index held no usable page has these fields only in
 its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
 `pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
 `truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
-`scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
-is empty.
+`scan_duration_seconds`, `timings`, `archive` and `urls`, and, if it read
+Common Crawl, `source`, `sources`, `sources_failed` and `commoncrawl`. Every
+list of its results is empty.
+
+### meta.commoncrawl
+
+Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
+`config.source` `commoncrawl` or `both`).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `available` | boolean | False when Common Crawl's index could not be read at all (`error` says why). |
+| `error` | string or null | `commoncrawl_paused`, `commoncrawl_blocked`, `commoncrawl_unreachable` or `commoncrawl_disabled` ([failure codes](#enumerations)). |
+| `html_snapshots`, `unique_paths`, `hosts` | integer | What the part of the index read holds: usable captures, distinct addresses, hosts. |
+| `date_range` | object | `first` and `last` month of those captures, `YYYY-MM`. |
+| `crawls` | list | One object per crawl read: `id` (`CC-MAIN-YYYY-WW`), `from`, `to`, `pages_total` (index pages the crawl has for the domain), `pages_planned`, `pages_read`, `rows`, `usable`, `complete`, `error`. |
+| `partial` | boolean | True when part of the index plan was left unread. |
+| `stopped` | string or null | Why the reading or the download stopped early: `cc_deadline`, `cc_budget`, `commoncrawl_paused`, `blocked`. |
+| `selected` | integer | Common Crawl captures selected for download. |
+| `dropped_as_duplicate` | integer | Common Crawl captures of an address and a month the Wayback selection already held, not downloaded, so that a capture counts once. |
+| `pages_scraped`, `pages_failed`, `pages_truncated` | integer | Common Crawl's share of the page counts above. |
+| `failures` | object | Pages not read, by code: `revisit`, `not_html`, `warc_mismatch`, `warc_parse`, `range_ignored`, `http_404`, `http_4xx`, `http_503`, `http_5xx`, `conn`, `blocked`, `bad_url`. |
+| `requests` | object | Requests sent to Common Crawl, retries included: `index`, `data`. |
+| `request_budget`, `budget_exhausted` | integer, boolean | The per-scan bound (`CC_REQUEST_BUDGET`, 0 = none) and whether it was reached. |
+| `searchable` | boolean | Whether the full-text search covers the Common Crawl pages: true for a scan of Common Crawl alone, false for a scan of both (a hit there opens a Wayback replay). |
 
 ### meta.extraction
 
@@ -189,9 +221,10 @@ any category; the category adds its own ([Categories](#categories)).
 | `first_seen` | string | Month of the earliest capture carrying the value, `YYYY-MM`. |
 | `last_seen` | string | Month of the latest capture carrying the value, `YYYY-MM`. |
 | `occurrences` | integer | Captures carrying the value (once per capture). |
-| `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". |
-| `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). |
+| `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". Only the Wayback Machine's captures prove it: in a scan that read Common Crawl, a Common Crawl capture can keep a value from being called removed, never make it so. |
+| `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that page within the scan: two findings with the same number come from the same capture. |
+| `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is in `attrs`. |
 
 Findings are sorted by `occurrences`, most frequent first.
 
@@ -390,6 +423,10 @@ scan is deleted.
 | `cdx_malformed` | The index answer could not be read. |
 | `scan_timeout` | The scan passed `SCAN_TIMEOUT_SECONDS`. |
 | `restart_loop` | The scan was started several times without ever finishing, and given up. |
+| `commoncrawl_paused` | A scan of Common Crawl alone: Common Crawl asked this machine to slow down and its requests were paused. |
+| `commoncrawl_blocked` | A scan of Common Crawl alone: Common Crawl refused this machine's connections. |
+| `commoncrawl_unreachable` | A scan of Common Crawl alone: its index answered with an error, or not in time. |
+| `commoncrawl_disabled` | A scan that asked for Common Crawl on an instance where it was switched off before the scan ran. |
 | `unexpected` | Anything else. |
 
 ## Exit status of the command line
