@@ -240,6 +240,28 @@ async def purge_cache() -> dict:
     return await asyncio.to_thread(purge_cache_sync)
 
 
+def _cache_stats_sync() -> dict:
+    files = [p for p in _cache_files() if p.name.endswith(".json.gz")]
+    size = 0
+    for p in files:
+        try:
+            size += p.stat().st_size
+        except OSError:
+            pass
+    return {"files": len(files), "bytes": size}
+
+
+async def cache_stats() -> dict:
+    """Counts only, for /api/diagnostics: files and bytes on disk, queries
+    not asked again for now, and index requests in flight."""
+    now = time.monotonic()
+    return {**await asyncio.to_thread(_cache_stats_sync),
+            "max_bytes": max(0, int(settings.cdx_cache_max_mb)) * 1024 * 1024,
+            "max_age_seconds": cache_max_age_seconds(),
+            "not_asked_again": sum(1 for until, _k, _r in _unanswered.values() if until > now),
+            "in_flight": len(_inflight)}
+
+
 def _forget_domain_sync(domain: str) -> int:
     safe = domain.replace("/", "_").replace(":", "_")
     removed = 0
@@ -295,8 +317,6 @@ _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
 # (domain, collapse, limit, max) -> [task, callers waiting on it]: one request
 # in flight per index, however many callers want it at the same moment.
 _inflight: dict[tuple, list] = {}
-# Index requests sent since the process started, for diagnosis.
-_requests_sent: dict[str, int] = {"cdx": 0, "cdx_resume": 0}
 
 
 def _remember_unanswered(domain: str, collapse: str | None, kind: str, reason: str) -> None:
@@ -329,7 +349,6 @@ def _raise_if_unanswered(domain: str, collapse: str | None) -> None:
 def reset_state_for_tests() -> None:
     _unanswered.clear()
     _inflight.clear()
-    _requests_sent.update({"cdx": 0, "cdx_resume": 0})
 
 
 def _attempt_timeout(deadline: float, request_timeout: int, now: float | None = None) -> float:
@@ -777,7 +796,7 @@ async def _fetch_cdx_live(
                         break
                     _request_start = time.monotonic()
                     attempts_sent += 1
-                    _requests_sent["cdx"] += 1
+                    archive_events.note_request("cdx")
                     async with session.get(
                         CDX_URL, params=params, allow_redirects=False,
                         timeout=aiohttp.ClientTimeout(total=attempt_timeout),
@@ -1032,7 +1051,7 @@ async def _fetch_cdx_resume(
                     if left <= 0:
                         break
                     kwargs["timeout"] = aiohttp.ClientTimeout(total=left)
-                _requests_sent["cdx_resume"] += 1
+                archive_events.note_request("cdx_resume")
                 async with session.get(CDX_URL, params=params,
                                        allow_redirects=False, **kwargs) as resp:
                     # Counted under their own endpoint: a resume page is not

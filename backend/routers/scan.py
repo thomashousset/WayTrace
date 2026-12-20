@@ -27,7 +27,7 @@ from models import (
     SubdomainGroup,
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
-from services import archive_health
+from services import archive_events, archive_health, archive_rate
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -171,6 +171,96 @@ def _failure_meta(domain: str, code: str, exc: BaseException, start: float) -> d
     }
 
 
+class _ScanProbe:
+    """What a scan cost archive.org and where its time went.
+
+    The one thing this project must never do is get its address blocked, and
+    after a block the questions are always the same: how many requests had
+    left, at what rate, what archive.org had answered before it stopped
+    answering, and how long each part of the scan took. None of it was
+    recorded: the request count went into a log line of the scraper, the
+    incidents into a table, the rest nowhere.
+
+    The archive.org figures are the difference between two readings of the
+    process-wide tallies (archive_events.totals). With one scan running at a
+    time, the default, they are that scan's own; with several, each one's
+    summary also counts what the others sent meanwhile.
+    """
+
+    def __init__(self) -> None:
+        self._before = archive_events.totals()
+        self.phases: dict[str, float] = {}
+
+    def phase(self, name: str, seconds: float) -> None:
+        self.phases[name] = round(self.phases.get(name, 0.0) + max(0.0, seconds), 1)
+
+    def timings(self) -> dict:
+        return dict(self.phases)
+
+    def archive(self, scrape_stats: dict | None = None) -> dict:
+        seen = archive_events.since(self._before)
+        requests = dict(seen["requests"])
+        if scrape_stats and scrape_stats.get("requests") is not None:
+            # The pages: counted by the scraper itself, redirect hops and
+            # retries included.
+            requests["replay"] = scrape_stats["requests"]
+        download = self.phases.get("download_seconds") or 0.0
+        pages = requests.get("replay") or 0
+        return {
+            "requests": requests,
+            "incidents": seen["incidents"],
+            "refusals": seen["refusals"],
+            "pauses": seen["pauses"],
+            "paused_seconds": seen["paused_seconds"],
+            # Requests per minute over the download, pauses included: what
+            # archive.org saw, to set against the ceiling.
+            "rate_avg_per_minute": round(pages / download * 60.0, 1) if download >= 1 else None,
+            "rate_end_per_minute": archive_rate.current_rate_per_minute(),
+        }
+
+
+# The probe of each scan in progress, by job id. Not an argument of
+# _scan_pipeline: that function is called through run_scan only, and replaced
+# in tests by doubles that take the five arguments it has always had.
+_probes: dict[str, _ScanProbe] = {}
+
+
+def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | None) -> None:
+    """One line per finished scan, whatever its outcome, and the same figures
+    kept for /api/diagnostics. No domain and no id: see store.job_ref."""
+    meta = (live or {}).get("meta") or {}
+    archive = meta.get("archive") or probe.archive()
+    timings = meta.get("timings") or probe.timings()
+    summary = {
+        "job": job_ref(job_id),
+        "status": status,
+        "error": meta.get("error"),
+        "ended_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "pages_selected": meta.get("snapshots_analyzed"),
+        "pages_scraped": meta.get("pages_scraped"),
+        "pages_failed": meta.get("pages_failed"),
+        "connections_opened": meta.get("connections_opened"),
+        "duration_seconds": meta.get("scan_duration_seconds"),
+        "archive": archive,
+        "timings": timings,
+    }
+    archive_events.remember_scan(summary)
+
+    def _pairs(values: dict) -> str:
+        return " ".join(f"{k}={v}" for k, v in values.items()) or "none"
+    logger.info(
+        "Scan summary for job {}: status={}{} pages={}/{} failed={} | archive.org: requests [{}] "
+        "connections={} incidents [{}] rate cuts={} pauses={} ({}s) rate avg={}/min end={}/min | "
+        "time [{}] total={}s",
+        summary["job"], status, f" ({summary['error']})" if summary["error"] else "",
+        summary["pages_scraped"], summary["pages_selected"], summary["pages_failed"],
+        _pairs(archive["requests"]), summary["connections_opened"], _pairs(archive["incidents"]),
+        archive["refusals"], archive["pauses"], archive["paused_seconds"],
+        archive["rate_avg_per_minute"], archive["rate_end_per_minute"],
+        _pairs(timings), summary["duration_seconds"],
+    )
+
+
 async def run_scan(
     job_id: str,
     config: ScanConfig | None = None,
@@ -205,6 +295,10 @@ async def run_scan(
         logger.info("Job {} was cancelled before start; skipping", job_ref(job_id))
         await store.finish_job(job_id)
         return
+    probe = _probes[job_id] = _ScanProbe()
+    created = job.get("created_at")
+    if isinstance(created, datetime):
+        probe.phase("queued_seconds", (datetime.now(timezone.utc) - created).total_seconds())
     try:
         # Mirror the transition to the persisted row (restart-proof queue): a
         # restart re-enqueues 'running' rows from zero. Best-effort only.
@@ -240,6 +334,12 @@ async def run_scan(
             meta=_failure_meta(domain, code, exc, start),
         )
     finally:
+        _probes.pop(job_id, None)
+        try:
+            ended = await store.get_job(job_id)
+            _log_scan_summary(job_id, (ended or {}).get("status") or "gone", probe, ended)
+        except Exception as exc:      # a summary must never cost the save below
+            logger.debug("scan summary skipped: {}", exc)
         await _persist_and_finish(job_id, start)
 
 
@@ -454,6 +554,7 @@ async def _scan_pipeline(
 ) -> None:
     empty_results = {cat: [] for cat in ALL_CATEGORIES}
     categories = resolve_categories(config)
+    probe = _probes.get(job_id) or _ScanProbe()
 
     try:
         pages_deduped = 0
@@ -486,7 +587,9 @@ async def _scan_pipeline(
             await store.update_job(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
+            _index_started = time.monotonic()
             cdx_result = await _fetch_index(domain)
+            probe.phase("index_seconds", time.monotonic() - _index_started)
             index_age = _index_age(cdx_result)
             index_stale = bool(cdx_result.get("stale"))
 
@@ -515,6 +618,8 @@ async def _scan_pipeline(
                         "date_first_seen": None,
                         "date_last_seen": None,
                         "scan_duration_seconds": round(time.time() - start, 1),
+                        "timings": probe.timings(),
+                        "archive": probe.archive(),
                     },
                     results=empty_results,
                 )
@@ -562,6 +667,7 @@ async def _scan_pipeline(
             await _q.put(p)
 
         scrape_stats: dict = {}
+        _download_started = time.monotonic()
         scrape_task = asyncio.ensure_future(
             scrape_snapshots(selected, job_id, on_page=_on_page, stats=scrape_stats,
                              deadline=_scrape_deadline(start))
@@ -631,6 +737,7 @@ async def _scan_pipeline(
             while True:
                 item = await _q.get()
                 if item is _DONE:
+                    probe.phase("download_seconds", time.monotonic() - _download_started)
                     break
                 if item.get("html") is not None:
                     batch.append(item)
@@ -650,6 +757,10 @@ async def _scan_pipeline(
                     pass
 
         pages = scrape_task.result()   # full list (incl. failed pages) for meta/FTS
+        # Time spent reading pages, in the extraction thread: it overlaps the
+        # download, so the two do not add up to the scan's duration.
+        probe.phase("extraction_seconds", _pace["seconds"])
+        _finalize_started = time.monotonic()
 
         pages_scraped = sum(1 for p in pages if p["html"] is not None)
         pages_failed = len(pages) - pages_scraped
@@ -692,6 +803,8 @@ async def _scan_pipeline(
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
+        probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
+        _search_index_started = time.monotonic()
 
         # Index the visible text of each scraped page for full-text search
         # (search the archived CONTENT, not just the pivots). Best-effort and
@@ -718,6 +831,7 @@ async def _scan_pipeline(
                 search_partial = capped
         except Exception as exc:
             logger.debug("page-text indexing skipped for job {}: {}", job_ref(job_id), exc)
+        probe.phase("search_index_seconds", time.monotonic() - _search_index_started)
 
         # Coverage. `snapshots_analyzed` has always been the SELECTED count, not
         # the fetched one, so a scan that stopped at the wall-clock budget looked
@@ -793,6 +907,10 @@ async def _scan_pipeline(
                 len(v) for k, v in results.items()
                 if k in ALL_CATEGORIES and isinstance(v, list)
             ),
+            # Where the time went, in seconds per phase, and what the scan
+            # cost archive.org: see _ScanProbe.
+            "timings": probe.timings(),
+            "archive": probe.archive(scrape_stats),
         }
 
         await store.update_job(

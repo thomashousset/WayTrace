@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
-from services import archive_health, archive_rate, maintenance
+from services import archive_events, archive_health, archive_rate, maintenance
 from store import store
 
 router = APIRouter(prefix="/api", tags=["health"])
@@ -37,6 +37,45 @@ async def archive_status():
     """Public archive.org health (ok / slow / paused) so the UI can warn users.
     Includes the live adaptive request rate so it can be watched auto-tuning."""
     return {**archive_health.status(), "rate_per_minute": archive_rate.current_rate_per_minute()}
+
+
+@router.get("/diagnostics")
+async def diagnostics():
+    """What to read after archive.org has slowed this server down or blocked
+    it: the rate in force, the state of the breaker, what was sent and what
+    came back wrong since the process started and over the last day, and the
+    summary of the last scans.
+
+    For whoever runs the instance: answered only where the Settings page is
+    (CONFIG_PANEL_ENABLED), 404 otherwise. It names no domain and no scan."""
+    if not settings.config_panel_enabled:
+        raise HTTPException(status_code=404)
+    from services import cdx
+    day = await archive_events.counts(hours=24)
+    counted = archive_events.totals()
+    return {
+        "uptime_seconds": round(time.monotonic() - _start_time, 1),
+        "rate": {
+            "per_minute": archive_rate.current_rate_per_minute(),
+            "start": settings.archive_rate_per_minute,
+            "min": settings.archive_rate_min,
+            "max": settings.archive_rate_max,
+            "pause_remaining": round(archive_rate.hold_remaining(), 1),
+            "refusals": counted["refusals"],
+            "pauses": counted["pauses"],
+            "paused_seconds": counted["paused_seconds"],
+        },
+        "breaker": archive_health.snapshot(),
+        "requests": counted["requests"],
+        "incidents": {
+            "since_start": counted["incidents"],
+            "last_24h": {f"{endpoint}/{kind}": n for (endpoint, kind), n in sorted(day.items())},
+            "last": archive_events.last_incident(),
+        },
+        "queue": {"active": len(store.active), "waiting": len(store.waiting)},
+        "index_cache": await cdx.cache_stats(),
+        "last_scans": archive_events.recent_scans(),
+    }
 
 
 # Longest snapshot list a scan request may carry: the bound declared on
