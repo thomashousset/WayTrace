@@ -51,9 +51,35 @@ _V_DOT_CONTEXT = re.compile(r"\bv\.\s*$", re.IGNORECASE)
 
 def _in_version_context(html: str, match_start: int) -> bool:
     look = html[max(0, match_start - _VERSION_LOOKBEHIND):match_start]
-    if _VERSION_CONTEXT.search(look):
+    if _VERSION_CONTEXT.search(look) or _NOT_AN_ADDRESS_BEFORE.search(look):
         return True
     return html.startswith("10.", match_start) and bool(_V_DOT_CONTEXT.search(look))
+
+
+# Four numbers that are not an address, read from what surrounds them. Each
+# of these ranked as "internal IP address(es) leaked":
+#   - a product token of a user agent: Chrome/127.0.0.0 (the reduced Chrome
+#     string, on every page that logs its visitors' browser), Safari/10.1.2.3;
+#   - an operating system version: Mac OS X 10.15.7.1, Android 10.0.0.1;
+#   - the number of a clause: Article 10.1.2.3, § 10.2.1.4, chapitre 10.1.1.2.
+_NOT_AN_ADDRESS_BEFORE = re.compile(
+    r"(?:\b[A-Za-z][A-Za-z0-9]{0,20}/"
+    r"|\b(?:os\s?x|mac\s?os|macos|android|ios|iphone\s+os|cpu\s+os|chrome|chromium|firefox|safari)\s*"
+    r"|\b(?:article|art\.|chapitre|chapter|section|paragraphe?|clause|annexe?|appendix|alin[ée]a|figure|fig\.)\s*"
+    r"|§\s*)$",
+    re.IGNORECASE,
+)
+# A unit or a file extension right after: margin:10.5.2.1px, 10.50.20.30 cm,
+# photo_192.168.1.1.jpg.
+_NOT_AN_ADDRESS_AFTER = re.compile(
+    r"(?:px|r?em|pt|vh|vw|deg|%|\s?(?:cm|mm|km|kg|€))(?![A-Za-z])"
+    r"|\.(?:jpe?g|png|gif|webp|svg|ico|bmp|avif|js|css|pdf|html?|php|zip|mp[34])\b",
+    re.IGNORECASE,
+)
+
+
+def _not_an_address_after(html: str, match_end: int) -> bool:
+    return _NOT_AN_ADDRESS_AFTER.match(html, match_end, match_end + 12) is not None
 
 
 # A CIDR suffix glued directly to the IP ("10.0.0.0/8") turns the match
@@ -195,7 +221,12 @@ def extract_internal_ips(html: str) -> list[dict]:
         if _in_documentation_context(html, match.start(), match.end()):
             continue
 
-        if _in_version_context(html, match.start()):
+        if _in_version_context(html, match.start()) or _not_an_address_after(html, match.end()):
+            continue
+
+        # 127.0.0.0 names the loopback network, never a host: in a page it is
+        # the version Chrome reports ("Chrome/127.0.0.0").
+        if ip == "127.0.0.0":
             continue
 
         if ip in seen:
