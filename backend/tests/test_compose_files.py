@@ -83,4 +83,8 @@ def test_every_path_the_app_writes_to_is_under_the_database_directory(tmp_path, 
     monkeypatch.setattr(settings, "cdx_cache_dir", "")
     assert main._log_file_path().parent.parent == tmp_path
     assert cdx._default_cache_dir().parent == tmp_path
+    # The suite points both at a scratch directory through the environment
+    # (conftest.py); what is checked here is the default a container gets.
+    monkeypatch.delenv("LOG_DIR", raising=False)
+    monkeypatch.delenv("CDX_CACHE_DIR", raising=False)
     assert Settings(_env_file=None).log_dir == "" and Settings(_env_file=None).cdx_cache_dir == ""
