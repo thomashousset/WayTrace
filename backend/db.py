@@ -132,6 +132,8 @@ MIGRATIONS: list[tuple[int, str]] = [
     (18, """
         ALTER TABLE jobs ADD COLUMN start_attempts INTEGER NOT NULL DEFAULT 0;
     """),
+    # Numbered 21 and 22: 19 and 20 are not used by this build, and a number
+    # must mean the same change on every database that carries it.
     # Indexes for the lookups the application really makes on jobs, written
     # against the queries below and not against the columns:
     #   idx_jobs_domain   find_recent_scan_for_domain, find_public_demo_scan,
@@ -140,7 +142,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     #   idx_jobs_job_id   get_job_by_job_id. job_id is stored after the results
     #                     blob in each row, so without an index that lookup read
     #                     every scan of the base in full.
-    (19, """
+    (21, """
         CREATE INDEX IF NOT EXISTS idx_jobs_domain ON jobs(domain, status, user_id, created_at);
         CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at);
         CREATE INDEX IF NOT EXISTS idx_jobs_job_id ON jobs(job_id);
@@ -151,7 +153,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     # scan are inserted in one transaction, so they hold one run of rowids:
     # with that run written down, each of the three touches its own pages
     # only. The INSERT fills the table in for the scans already indexed.
-    (20, """
+    (22, """
         CREATE TABLE IF NOT EXISTS scan_pages_range (
             url_id      TEXT PRIMARY KEY,
             first_rowid INTEGER NOT NULL,
@@ -175,7 +177,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 19, 20}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
