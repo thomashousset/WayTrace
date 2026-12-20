@@ -1174,6 +1174,11 @@ async def _scan_pipeline(
         favicons = results.get("favicons") or []
         if cc is not None:
             favicons = scan_sources.wayback_favicons(favicons) if use_wb else []
+        # Stopped from the command line (--keep-partial, Ctrl-C): the person
+        # asked for the requests to end, and up to sixteen icons, with their
+        # redirects, used to be asked for after that.
+        if ((await store.get_job(job_id)) or {}).get("stop_requested"):
+            favicon_seconds = 0
         try:
             if favicon_seconds > 0 and (cc is None or favicons):
                 await asyncio.wait_for(

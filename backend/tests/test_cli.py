@@ -694,6 +694,12 @@ def test_a_stop_keeps_what_was_downloaded(archive, monkeypatch):
             stop["event"].set()
         return plan(number, url)
     fake = FakeArchive(stopping_plan, latency=0.2).install(monkeypatch, scraper)
+    icons = []
+
+    async def no_icon_after_a_stop(favicons, domain):
+        icons.append(len(favicons))
+        return 0
+    monkeypatch.setattr(scan, "hash_favicons", no_icon_after_a_stop)
 
     events = []
 
@@ -703,6 +709,8 @@ def test_a_stop_keeps_what_was_downloaded(archive, monkeypatch):
     report = asyncio.run(scenario())
     kinds = [e["event"] for e in events]
     assert "stopping" in kinds and "stop_unavailable" not in kinds
+    # The person asked for the requests to end: no favicon is asked for.
+    assert icons == []
     meta = report["meta"]
     assert meta["truncated"] is True and meta["truncation_reason"] == "incomplete"
     assert 0 < meta["pages_attempted"] < 60
