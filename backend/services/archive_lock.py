@@ -51,7 +51,11 @@ def lock_paths() -> list[Path]:
     if folder.is_dir() and os.access(folder, os.W_OK):
         paths.append(folder / ".waytrace-archive.lock")
     uid = os.getuid() if hasattr(os, "getuid") else "user"
-    paths.append(Path(tempfile.gettempdir()) / f"waytrace-archive-{uid}.lock")
+    # WAYTRACE_LOCK_DIR moves the second lock (the test suite points it at its
+    # own scratch directory, so that two suites run side by side do not wait
+    # for each other).
+    folder = os.environ.get("WAYTRACE_LOCK_DIR") or tempfile.gettempdir()
+    paths.append(Path(folder) / f"waytrace-archive-{uid}.lock")
     unique: list[Path] = []
     for p in paths:
         if p.resolve() not in [u.resolve() for u in unique]:

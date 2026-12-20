@@ -174,6 +174,45 @@ class Settings(BaseSettings):
     # stored inventory weighs a few tens of bytes per address, compressed.
     url_inventory_max: int = 25_000
 
+    # Common Crawl, a second archive a scan may read instead of, or as well
+    # as, the Wayback Machine (services/commoncrawl.py, cc_fetch.py). Off by
+    # default: off, nothing of it runs, the scan request refuses it, and not a
+    # request leaves for Common Crawl. Its public index server is a small
+    # shared machine that answers 503 when pushed, so everything below is set
+    # low, with its own governors and breakers: what Common Crawl answers
+    # never slows archive.org down, and the reverse. Rates are requests per
+    # minute; each governor starts at *_rate_per_minute, may creep up to
+    # *_rate_max, and halves on a 503, a 429 or a refusal.
+    commoncrawl_enabled: bool = False
+    # The capture index (index.commoncrawl.org): one connection at a time,
+    # always, whatever is set here.
+    cc_index_rate_per_minute: int = 20
+    cc_index_rate_max: int = 30
+    # The records (data.commoncrawl.org), one byte-range request each.
+    cc_data_rate_per_minute: int = 60
+    cc_data_rate_max: int = 120
+    cc_data_concurrency: int = 2
+    cc_request_timeout: int = 30
+    cc_max_retries: int = 2
+    # Crawls read per scan (the newest of each year in the scan's dates,
+    # spread evenly past this many), and index pages per crawl (one page is
+    # some 3000 captures, read spread over the crawl's pages).
+    cc_max_crawls: int = 16
+    cc_max_pages_per_crawl: int = 2
+    # Records downloaded per scan, chosen year by year like the Wayback pages,
+    # and every request a scan may send to Common Crawl, index and records,
+    # retries included. Past the budget the scan stops asking and says so.
+    cc_max_pages_per_scan: int = 300
+    cc_request_budget: int = 400
+    # How long the index may take: in a scan, and in a preflight, which
+    # answers a waiting browser and reads the rest of the index later (what
+    # it read is kept, crawl by crawl, and the scan starts from there).
+    cc_index_deadline_seconds: int = 300
+    cc_preflight_deadline_seconds: int = 45
+    # A record larger than this, compressed, is not asked for. Common Crawl
+    # cuts the payloads it stores at about a megabyte (general knowledge).
+    cc_max_record_bytes: int = 5 * 1024 * 1024
+
     # CORS. Empty by default: the frontend is served by this same process, so
     # no other origin needs the API. The former default opened it to whatever
     # happened to run on localhost:5173 and localhost:3000 on the same machine.
@@ -211,6 +250,22 @@ class Settings(BaseSettings):
     def _timeout_bounds(cls, v: int) -> int:
         if v < 5 or v > 120:
             raise ValueError("archive_request_timeout must be between 5 and 120")
+        return v
+
+    @field_validator("cc_index_rate_per_minute", "cc_index_rate_max",
+                     "cc_data_rate_per_minute", "cc_data_rate_max")
+    @classmethod
+    def _cc_rate_bounds(cls, v: int) -> int:
+        # A rate of 0 would never hand out a token: refused, not slept on.
+        if v < 1 or v > 600:
+            raise ValueError("Common Crawl rates must be between 1 and 600 per minute")
+        return v
+
+    @field_validator("cc_data_concurrency")
+    @classmethod
+    def _cc_concurrency_bounds(cls, v: int) -> int:
+        if v < 1 or v > 8:
+            raise ValueError("cc_data_concurrency must be between 1 and 8")
         return v
 
     @property
