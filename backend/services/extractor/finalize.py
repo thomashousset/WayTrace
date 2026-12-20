@@ -757,14 +757,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             dirlist = detect_directory_listing(html, page["url"], page["timestamp"])
             if dirlist:
                 month = ts_to_month(page["timestamp"])
-                update_entity(
-                    accum["directory_listings"], dirlist["path"], month,
-                    {
-                        "path": dirlist["path"],
-                        "server_type": dirlist["server_type"],
-                        "url": dirlist["url"],
-                    },
-                )
+                info = {
+                    "path": dirlist["path"],
+                    "server_type": dirlist["server_type"],
+                    "url": dirlist["url"],
+                    # The names the listing showed, which are the finding.
+                    "entries": dirlist["entries"],
+                }
+                if dirlist.get("sensitive_entries"):
+                    info["sensitive_entries"] = dirlist["sensitive_entries"]
+                update_entity(accum["directory_listings"], dirlist["path"], month, info)
     finally:
         guards.end_page(guard_token)
         TOUCHED.reset(ctx)

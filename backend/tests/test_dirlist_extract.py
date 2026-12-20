@@ -20,9 +20,14 @@ def test_detects_nginx_listing():
 
 
 def test_detects_parent_directory():
-    html = '<html><body><a href="../">Parent Directory</a><br>file1.txt</body></html>'
+    # A "Parent Directory" link alone is no longer a listing (an article can
+    # hold one): it takes the listing's columns and entries with it.
+    html = ('<html><body><table><tr><th>Name</th><th>Last modified</th></tr>'
+            '<tr><td><a href="../">Parent Directory</a></td></tr>'
+            '<tr><td><a href="file1.txt">file1.txt</a></td></tr></table></body></html>')
     result = detect_directory_listing(html, "http://example.com/data/", "20200101120000")
     assert result is not None
+    assert result["entries"] == ["file1.txt"]
 
 
 def test_detects_directory_listing_for():
@@ -44,6 +49,11 @@ def test_no_false_positive_on_blog():
 
 
 def test_detects_last_modified_table():
-    html = '<html><body><table><tr><th>Name</th><th>Last modified</th><th>Size</th></tr></table></body></html>'
+    # The columns alone are a download table anywhere: with the parent link
+    # and entries they are a listing.
+    html = ('<html><body><table><tr><th>Name</th><th>Last modified</th><th>Size</th></tr>'
+            '<tr><td><a href="/">Parent Directory</a></td></tr>'
+            '<tr><td><a href="a.zip">a.zip</a></td><td><a href="b.zip">b.zip</a></td></tr></table></body></html>')
     result = detect_directory_listing(html, "http://example.com/files/", "20200101120000")
     assert result is not None
+    assert result["server_type"] == "unknown"
