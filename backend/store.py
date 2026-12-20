@@ -99,6 +99,11 @@ class JobStore:
                 "updated_at": now,
                 "meta": None,
                 "results": None,
+                # Findings counted so far, per category, while the scan runs.
+                # Declared here because update_job only writes the keys a job
+                # already has: undeclared, every count the pipeline published
+                # was dropped and the running-scan screen never showed one.
+                "live_counts": None,
                 "config": config,
                 "selected_snapshots": selected_snapshots,
                 "publish_on_complete": publish_on_complete,
@@ -220,6 +225,7 @@ class JobStore:
                 "updated_at": datetime.now(timezone.utc),
                 "meta": None,
                 "results": None,
+                "live_counts": None,
                 "config": config,
                 "selected_snapshots": selected,
                 "publish_on_complete": bool(row.get("publish_on_complete")),
