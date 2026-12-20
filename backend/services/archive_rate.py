@@ -43,6 +43,9 @@ class _AdaptiveRate:
         self._rate = settings.archive_rate_per_minute / 60.0
         self._last_refusal = 0.0
         self._last_increase = time.monotonic()
+        # True from a refusal until the rate has climbed back to its start:
+        # a settings change must not undo what archive.org asked for.
+        self._slowed = False
 
     def rate_per_sec(self) -> float:
         # The ceiling bounds the rate at every read, not only on the way up:
@@ -77,6 +80,8 @@ class _AdaptiveRate:
             ):
                 self._rate = min(hi, self._rate + settings.archive_rate_step / 60.0)
                 self._last_increase = now
+            if self._slowed and self._rate >= min(settings.archive_rate_per_minute / 60.0, hi):
+                self._slowed = False
 
     def report_refusal(self) -> None:
         """archive.org refused a connection or asked us to slow down
@@ -87,15 +92,42 @@ class _AdaptiveRate:
         with self._lock:
             self._last_refusal = now
             self._last_increase = now
+            self._slowed = True
             # From the rate in force: a start above the ceiling is not what
             # the bucket was running at.
             self._rate = max(lo, min(self._rate, hi) * settings.archive_rate_decrease_factor)
+
+    def reconfigure(self, paused: bool) -> None:
+        """Take a changed starting rate without forgetting a slow-down.
+
+        Nothing slowed the rate down: the new start applies whole. A refusal
+        lowered it and it has not climbed back: the lower of the two is kept.
+        A pause is in progress (`paused`): whatever asked for it counts as a
+        refusal of the new start, so the rate that follows the pause is at
+        most the start cut by the factor, and never above the rate in force."""
+        now = time.monotonic()
+        lo, hi = self._bounds()
+        start = settings.archive_rate_per_minute / 60.0
+        with self._lock:
+            in_force = min(self._rate, hi)
+            if paused:
+                self._last_refusal = now
+                self._last_increase = now
+                self._slowed = True
+                self._rate = min(in_force, max(
+                    lo, min(start, hi) * settings.archive_rate_decrease_factor))
+            elif self._slowed:
+                self._rate = min(in_force, start)
+            else:
+                self._rate = start
+                self._last_increase = now
 
     def reset(self) -> None:
         with self._lock:
             self._rate = settings.archive_rate_per_minute / 60.0
             self._last_refusal = 0.0
             self._last_increase = time.monotonic()
+            self._slowed = False
 
 
 _controller = _AdaptiveRate()
@@ -139,6 +171,12 @@ class TokenBucket:
                     wait = (1.0 - self._tokens) / rate
             await asyncio.sleep(wait)
 
+    def resize(self, capacity: float) -> None:
+        """A new burst allowance, on the same bucket. The tokens it holds are
+        kept, down to the new capacity: a change of setting hands out none."""
+        self._capacity = max(capacity, 1.0)
+        self._tokens = min(self._tokens, self._capacity)
+
 
 _bucket: TokenBucket | None = None
 
@@ -147,6 +185,10 @@ def _get_bucket() -> TokenBucket:
     global _bucket
     if _bucket is None:
         _bucket = TokenBucket(capacity=settings.archive_rate_burst)
+        if hold_remaining() > 0:
+            # First asked for during a pause: empty, as hold() leaves a
+            # bucket, or its whole burst would leave when the pause ends.
+            _bucket._tokens = 0.0
     return _bucket
 
 
@@ -210,9 +252,26 @@ def current_rate_per_minute() -> float:
     return round(_controller.rate_per_sec() * 60.0, 1)
 
 
+def reconfigure() -> None:
+    """The starting rate or the burst changed (Settings page, or a reset of
+    the settings): apply them to the governor as it stands.
+
+    Not reset(), which this used to be: a pause archive.org asked for is not
+    a setting, and neither is the slow-down that came with it. The pause goes
+    on to its end. The rate keeps what a refusal took from it (see
+    _AdaptiveRate.reconfigure). The bucket keeps the tokens it has, none
+    added, and stays the same object: rebuilt, the requests already waiting
+    drew from the old bucket and the next ones from the new, and two left
+    together where a pause ends one request at a time."""
+    _controller.reconfigure(paused=hold_remaining() > 0)
+    if _bucket is not None:
+        _bucket.resize(settings.archive_rate_burst)
+
+
 def reset() -> None:
-    """Reset the bucket + controller to the configured start. Used by tests and
-    safe to call after a settings change."""
+    """Forget everything and start again from the configured values: rate,
+    bucket, and a pause in progress with them. For tests. A settings change
+    goes through reconfigure()."""
     global _bucket, _hold_until
     _bucket = None
     _hold_until = 0.0

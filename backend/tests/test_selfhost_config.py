@@ -250,8 +250,8 @@ async def test_the_snapshot_ceiling_can_be_set_to_no_ceiling(client):
 
 
 # --- a settings change never lifts a pause archive.org asked for ---------------
-# Saving the starting rate or the burst, or resetting them, rebuilds the rate
-# governor, which used to forget the pause in progress with it.
+# Saving the starting rate or the burst, or resetting them, used to rebuild the
+# rate governor, which forgot the pause in progress with it.
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("change", [
@@ -266,7 +266,8 @@ async def test_a_settings_change_keeps_a_pause_in_progress(client, change):
     r = await change(client)
     assert r.status_code == 200
     assert 299 < archive_rate.hold_remaining() <= 300
-    # No burst at the end of the pause: the new bucket starts empty too.
+    # No burst at the end of the pause: a bucket first used during it starts
+    # empty too.
     assert archive_rate._get_bucket()._tokens == 0.0
 
 

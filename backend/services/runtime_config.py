@@ -3,9 +3,9 @@
 Overrides live in app_state under one JSON blob (``cfg_overrides``), are
 re-applied at boot (load_overrides, called from the lifespan), and take effect
 hot via setattr on the settings singleton. Two archive.org knobs are frozen at
-boot into live objects and get a re-init hook instead (rate governor reset,
-global semaphore rebuild); a setting read once when the server starts is
-flagged ``restart``.
+boot into live objects and get a re-init hook instead (rate governor
+reconfigured in place, global semaphore rebuild); a setting read once when
+the server starts is flagged ``restart``.
 
 Not every setting can be offered here. main.py builds the application while it
 is being imported, before the stored overrides are loaded, and three settings
@@ -246,21 +246,9 @@ def coerce(key: str, value) -> object:
 def _run_hooks(hooks: set[str]) -> None:
     if "rate_reset" in hooks:
         from services import archive_rate
-        # reset() rebuilds the governor from the settings, and forgets with it
-        # a pause in progress: after saving the starting rate or the burst,
-        # or resetting the settings, in the middle of a Retry-After, whatever
-        # asked for a token next (another scan, an index request, a favicon)
-        # left at once, on a full bucket and at the full starting rate. A
-        # pause archive.org asked for is not a setting. It is put back for
-        # the time it had left, on a bucket that exists so that hold() empties
-        # it, and the refusal behind it is reported again so the rate that
-        # follows the pause is the reduced one.
-        held = archive_rate.hold_remaining()
-        archive_rate.reset()
-        if held > 0:
-            archive_rate._get_bucket()
-            archive_rate.hold(held)
-            archive_rate.report_refusal()
+        # Not a rebuild: a pause in progress, the slow-down behind it and the
+        # state of the bucket are archive.org's doing, not settings.
+        archive_rate.reconfigure()
     if "sem_reset" in hooks:
         from services import scraper
         scraper.reset_global_semaphore()

@@ -1,10 +1,11 @@
 """Changing a setting does not lift a pause archive.org asked for.
 
 Saving the starting rate or the burst from the Settings page, or resetting
-them, rebuilds the rate governor. The governor also keeps the pause in
+them, used to rebuild the rate governor. The governor also keeps the pause in
 progress (Retry-After, or our own back-off), and it was rebuilt without it:
 whatever asked for a token after that left at once, in the middle of the wait
 archive.org had asked for, with a full bucket and at the full starting rate.
+The settings are now applied to the governor as it stands.
 
 Simulated on a clock the test owns (see fake_archive): a scan is paused by a
 429 with Retry-After: 60, the settings are reset ten seconds in, and a second
@@ -70,13 +71,13 @@ def test_the_pause_does_not_end_in_a_burst_after_a_settings_change(monkeypatch):
         monkeypatch, lambda: runtime_config._run_hooks({"rate_reset"}))
     after = [when for when, _u in archive.sent if when > decided][:6]
     interval = 60.0 / 37.5
-    # A rebuilt bucket starts full: these six requests left together. The
-    # bucket is now handed over empty. The requests that were already waiting
-    # for a token still draw from the bucket they were waiting on, so two may
-    # leave together where a pause normally ends one request at a time; that
-    # belongs to archive_rate.reset(), which replaces the bucket.
-    assert after[-1] - after[0] >= 4 * interval * 0.99, after
-    assert max(sum(1 for w in after if w == when) for when in after) <= 2
+    # A rebuilt bucket started full: these six requests left together. Then
+    # it was handed over empty, but it was still another bucket: the requests
+    # already waiting drew from the old one and the second scan from the new,
+    # and two left together. The governor is now reconfigured in place, on
+    # one bucket: the pause ends one request at a time, an interval apart.
+    gaps = [b - a for a, b in zip(after, after[1:])]
+    assert min(gaps) >= interval * 0.99, after
 
 
 def test_the_other_hooks_leave_the_governor_alone(monkeypatch):
