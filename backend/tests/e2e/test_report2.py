@@ -217,9 +217,10 @@ def test_copy_click_shows_a_confirmation_animation(live_server, page):
     page.locator(".r2-rlink", has_text="Emails").first.click()
     btn = page.locator("#r2-main .r2-row .r2-copy").first
     btn.click()
-    # In-place confirmation: the button gets the .copied class and shows a check.
+    # In-place confirmation: the button gets the .copied class and shows a check
+    # (the check of the icon set since the redesign, no longer a character).
     page.wait_for_selector("#r2-main .r2-copy.copied", timeout=2000)
-    assert "✓" in btn.inner_text()
+    assert btn.locator('use[href="#i-check"]').count() == 1
     # And the value actually reached the clipboard.
     clip = page.evaluate("() => navigator.clipboard.readText()")
     assert "@oteria.fr" in clip

@@ -175,8 +175,12 @@ function showError(elId, msg) {
    icon alone can be read as "you are here" or as "click for this". The icon
    states the mode you are in and the label states what the click does, so
    neither has to be guessed. */
-const _MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
-const _SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>';
+// An icon of the sprite that opens index.html: icon('copy'), icon('x', 'ic-sm').
+function icon(name, cls) {
+  return '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
+const _MOON = icon('moon');
+const _SUN = icon('sun');
 
 function applyThemeLabel() {
   const btn = $('mode-btn');
@@ -1789,7 +1793,7 @@ function _cfgRow(s) {
     + `<small class="config-err" role="alert" hidden></small>`;
   const restartBadge = s.restart ? `<span class="badge config-badge">${esc(t('restart required'))}</span>` : '';
   const resetBtn = `<button class="btn btn-sm config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
-  const saveBtn = `<button class="btn btn-sm btn-accent config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`;
+  const saveBtn = `<button class="btn btn-sm btn-primary config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`;
   return `
     <div class="config-row${s.type === 'multichoice' ? ' config-row-block' : ''}" data-key="${s.key}">
       <div class="config-info">
@@ -2039,7 +2043,7 @@ function _cfgRenderRestartBar() {
   bar.hidden = !_cfgRestartPending;
   bar.innerHTML = _cfgRestartPending
     ? `<span>${esc(t('Some changed settings need a restart to take effect.'))}</span>`
-      + `<button class="btn btn-sm btn-accent" type="button" id="config-restart-btn">${esc(t('Restart now'))}</button>`
+      + `<button class="btn btn-sm btn-primary" type="button" id="config-restart-btn">${esc(t('Restart now'))}</button>`
     : '';
   const btn = $('config-restart-btn');
   if (btn) btn.addEventListener('click', _cfgRestartNow);
@@ -2463,7 +2467,7 @@ function homeGuide(raw) {
   const g = document.getElementById('home-guide');
   if (!g) return false;
   const say = (html) => { g.innerHTML = html; g.hidden = false; return true; };
-  const go = (d, label) => `<button type="button" class="home-guide-btn" onclick="homeGuideUse(${jsArg(d)})">${esc(label)}</button>`;
+  const go = (d, label) => `<button type="button" class="btn btn-sm home-guide-btn" onclick="homeGuideUse(${jsArg(d)})">${esc(label)}</button>`;
   if (raw.includes('@')) {
     const dom = raw.split('@').pop().replace(/[^a-z0-9.-]/g, '');
     const own = dom.includes('.') && !_platformKind(dom);
@@ -2478,7 +2482,7 @@ function homeGuide(raw) {
   const kind = _platformKind(raw);
   if (kind && _homeGuideAck !== raw) {
     return say(`<b>${esc(t('guide.' + kind + '_h').replace('{d}', raw))}</b> ${esc(t('guide.' + kind).replace(/\{d\}/g, raw))} `
-      + `<button type="button" class="home-guide-link" onclick="homeGuideAnyway(${jsArg(raw)})">${esc(t('guide.anyway'))}</button>`);
+      + `<button type="button" class="btn-link home-guide-link" onclick="homeGuideAnyway(${jsArg(raw)})">${esc(t('guide.anyway'))}</button>`);
   }
   return false;
 }
@@ -2854,7 +2858,7 @@ function renderChangelogPage() {
       <div class="cl-side"><h2>v${esc(n.v)}</h2><span class="cl-date">${esc(n.date)}</span>
         ${i === 0 ? `<span class="cl-now">${esc(t('ver.current'))}</span>` : ''}</div>
       <div><ul class="cl-notes" id="cl-notes-${i}">${notes.map(li).join('')}</ul>
-        ${more > 0 ? `<button type="button" class="cl-more" aria-expanded="false" aria-controls="cl-notes-${i}" data-n="${more}" onclick="clToggle(this)">${esc(t('ver.see_more').replace('{n}', more))}</button>` : ''}</div>
+        ${more > 0 ? `<button type="button" class="btn btn-ghost btn-sm cl-more" aria-expanded="false" aria-controls="cl-notes-${i}" data-n="${more}" onclick="clToggle(this)">${esc(t('ver.see_more').replace('{n}', more))}</button>` : ''}</div>
     </section>`;
   }).join('');
 }
@@ -2943,7 +2947,7 @@ function renderPublicScan(job) {
         <div class="pub-state-num">${pos}<span class="total"> / ${total}</span></div>
         <div class="pub-state-eta">${eta ? esc(t('Estimated wait:')) + ' ' + esc(formatEta(eta)) : esc(t('Starting shortly…'))}</div>
         <div class="pub-run-bar indeterminate"><div class="pub-run-bar-fill"></div></div>
-        <button class="btn" style="margin-top: 28px;" onclick="cancelPublicScan()">${esc(t('Cancel my spot'))}</button>
+        <button class="btn" onclick="cancelPublicScan()">${esc(t('Cancel my spot'))}</button>
         ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
       </div>
       ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
@@ -3072,7 +3076,7 @@ function renderPublicScan(job) {
         <h2>${status === 'cancelled' ? t('Scan cancelled') : t('Scan failed')}</h2>
         <p>${esc(_failureText(why, job.step))}</p>
         <div class="pub-error-acts">
-          ${why === 'cdx_refused' ? '' : `<a href="#/scope/${encodeURIComponent(job.domain || '')}" class="btn btn-accent">${t('Try again')}</a>`}
+          ${why === 'cdx_refused' ? '' : `<a href="#/scope/${encodeURIComponent(job.domain || '')}" class="btn btn-primary">${t('Try again')}</a>`}
           <a href="#/" class="btn">${t('Back to homepage')}</a>
         </div>
       </div>
@@ -3284,7 +3288,7 @@ function renderPublicScanNotFound() {
       ${_PUB_ERROR_ICON}
       <h2>${esc(t('Scan not found'))}</h2>
       <p>${esc(t('The URL is incorrect or the scan has already expired.'))}</p>
-      <a href="#/" class="btn btn-accent">${esc(t('Back to homepage'))}</a>
+      <a href="#/" class="btn btn-primary">${esc(t('Back to homepage'))}</a>
     </div>
   `;
 }
@@ -3298,7 +3302,7 @@ function renderPublicScanExpired() {
       ${_PUB_EXPIRED_ICON}
       <h2>${esc(t('This scan has expired'))}</h2>
       <p>${esc(t('A finished scan is kept for a limited time, then deleted with everything it contained. If you downloaded the HTML report, you can still open it.'))}</p>
-      <a href="#/" class="btn btn-accent">${esc(t('Run a new scan'))}</a>
+      <a href="#/" class="btn btn-primary">${esc(t('Run a new scan'))}</a>
     </div>
   `;
 }
@@ -3322,7 +3326,7 @@ function _stopScanHTML(asking) {
     return `<button type="button" class="btn btn-ghost pub-stop-btn" onclick="askStopScan(true)">${esc(t('scan.stop'))}</button>`;
   }
   return `<span class="pub-stop-q">${esc(t('scan.stop_q'))}</span>`
-    + `<button type="button" class="btn btn-accent pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
+    + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
     + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t('scan.stop_no'))}</button>`;
 }
 function askStopScan(asking) {
@@ -3675,8 +3679,6 @@ async function _initScopeCats() {
   _scopeCatState = {choices, seedSet, set: new Set(seedSet)};
   const body = $('scope-cats');
   if (body) { body.hidden = true; }
-  const caret = $('scope-cats-caret');
-  if (caret) caret.textContent = '+';
   const head = $('scope-cats-head');
   if (head) head.setAttribute('aria-expanded', 'false');
   renderCatPicker(body, _scopeCatState.set, choices, _updateScopeCatSummary);
@@ -3701,7 +3703,6 @@ function toggleScopeCats() {
   if (!body) return;
   const open = body.hidden;
   body.hidden = !open;
-  if (caret) caret.textContent = open ? '-' : '+';
   if (head) head.setAttribute('aria-expanded', String(open));
 }
 
@@ -3899,7 +3900,7 @@ function showFallbackScopeUI(domain, detailMsg) {
   const actions = $('scope-fallback-actions');
   if (actions) {
     actions.innerHTML =
-      '<button type="button" class="btn btn-accent" id="scope-retry-preflight">'
+      '<button type="button" class="btn" id="scope-retry-preflight">'
       + esc(t('Try reading the index again')) + '</button>'
       + '<span class="scope-fb-hint">' + esc(t('or launch the scan anyway, below')) + '</span>';
     actions.hidden = false;
@@ -4063,7 +4064,7 @@ function renderScopeChips() {
   const el = $('scope-excl-chips');
   if (!el) return;
   el.innerHTML = scopeExcludeKeywords.map(k =>
-    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="remove" onclick="removeScopeKeyword(${jsArg(k)})">&times;</button></span>`
+    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="remove" onclick="removeScopeKeyword(${jsArg(k)})">${icon('x')}</button></span>`
   ).join('');
 }
 function renderScopePresets() {
@@ -4071,7 +4072,7 @@ function renderScopePresets() {
   if (!el) return;
   const avail = SCOPE_EXCL_PRESETS.filter(p => !scopeExcludeKeywords.includes(p));
   el.innerHTML = avail.length
-    ? 'Common: ' + avail.map(p => `<button type="button" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
+    ? 'Common: ' + avail.map(p => `<button type="button" class="btn btn-ghost btn-sm" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
     : '';
 }
 
@@ -4396,16 +4397,16 @@ function scalRender() {
     : (t('all archived days') || 'all archived days');
   pop.innerHTML = `
     <div class="mrp-cal-head">
-      <button type="button" onclick="scalNudgeMonth(-1)" aria-label="Previous month">&#8249;</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(-1)" aria-label="Previous month">${icon('chevron-left')}</button>
       <span class="mrp-cal-year">${t(monthNames[scalViewM]) || monthNames[scalViewM]} ${scalViewY}</span>
-      <button type="button" onclick="scalNudgeMonth(1)" aria-label="Next month">&#8250;</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(1)" aria-label="Next month">${icon('chevron-right')}</button>
     </div>
     <div class="scal-wdrow">${wd}</div>
     <div class="scal-daygrid" onmouseleave="scalHoverDay(null)">${cells}</div>
     <div class="scal-legend"><i></i> ${t('snapshots per day')} · <span style="color:var(--text-dim)">${sel}</span></div>
     <div class="mrp-manual">
-      <button type="button" class="mrp-set" onclick="scalResetRange()">${t('Full range')}</button>
-      <button type="button" class="mrp-set" style="margin-left:auto" onclick="scalClose()">${t('Done') || 'Done'}</button>
+      <button type="button" class="btn btn-sm mrp-set" onclick="scalResetRange()">${t('Full range')}</button>
+      <button type="button" class="btn btn-sm mrp-set" style="margin-left:auto" onclick="scalClose()">${t('Done') || 'Done'}</button>
     </div>`;
 }
 
@@ -4537,7 +4538,7 @@ function updateScopeEstimate() {
     note.classList.toggle('is-capped', over);
     const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
     const best = _bestFittingDensity();
-    const fitBtn = `<button type="button" class="scope-fit-btn" onclick="_applyBestDensity()">`
+    const fitBtn = `<button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">`
       + `${esc(t('Fit it for me'))}</button>`;
     // Somebody running their own instance was told to "run WayTrace locally".
     // They are told what their instance does and where to change it instead.
@@ -5210,8 +5211,8 @@ function _r2Feed(findings, cap) {
   if (!pick.length) return '';
   const hidden = ev.length - pick.length;
   const toggle = hidden > 0
-    ? `<button class="r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', hidden))}</button>`
-    : (report2State.feedAll && ev.length > (cap || 8) ? `<button class="r2-feedmore" onclick="report2FeedAll(false)">${esc(t('Show fewer events'))}</button>` : '');
+    ? `<button class="btn-link r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', hidden))}</button>`
+    : (report2State.feedAll && ev.length > (cap || 8) ? `<button class="btn-link r2-feedmore" onclick="report2FeedAll(false)">${esc(t('Show fewer events'))}</button>` : '');
   const rows = pick.map(e => {
     const when = (e.kind === 'up' ? e.f.first_seen : e.f.last_seen) || '';
     const verb = e.kind === 'up' ? t('appeared') : t('removed');
@@ -5260,11 +5261,11 @@ function _r2DomainRows(list) {
   const groups = _r2OutDomains(list);
   return `<div class="r2-colhead"><span>${t('out.domain')}</span><span class="r">${t('occ.')}</span><span>${t('seen')}</span><span class="r r2-srch">${t('out.links_col')}</span></div>`
     + groups.map(g => `<div class="r2-row">
-        <span class="r2-val"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">⧉</button>
+        <span class="r2-val"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>
           <span class="r2-val-text">${esc(g.host)}</span></span>
         <span class="r2-occ"><b>${g.occ}</b></span>
         <span class="r2-span">${esc(g.first || '?')} <span class="r2-arw">→</span> <span class="r2-end">${esc(g.last || '?')}</span></span>
-        <span class="r2-src"><button type="button" class="r2-outlinks" data-host="${escAttr(g.host)}" onclick="report2OutShow(this.dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></span>
+        <span class="r2-src"><button type="button" class="btn-link r2-outlinks" data-host="${escAttr(g.host)}" onclick="report2OutShow(this.dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></span>
       </div>`).join('');
 }
 function report2OutByDomain(on) { report2State.outByDomain = !!on; report2State.rows = {}; report2RenderMain(); }
@@ -5587,7 +5588,7 @@ function renderScrubber() {
       <span class="scrub-count" aria-live="polite">${isAll
         ? esc(t('every finding in this report'))
         : `<b>${alive}</b> ${esc(t('of the report\'s'))} ${all} ${esc(t('findings were live then'))}`}</span>
-      <button class="scrub-reset" type="button" onclick="setScrub(null)">${esc(t('All time'))}</button>
+      <button class="btn btn-sm scrub-reset" type="button" onclick="setScrub(null)">${esc(t('All time'))}</button>
     </div>
     <input class="scrub-range" type="range" min="${lo}" max="${hi}" step="1" value="${at}"
            aria-label="${escAttr(t('Point in time'))}" aria-valuetext="${escAttr(isAll ? t('All time') : _scrubLabel(at))}" oninput="setScrub(this.value)">
@@ -5657,7 +5658,7 @@ function report2RenderRail() {
     const pq = (report2State.pivotFilter || '').toLowerCase();
     const pivots = pq ? allPivots.filter(p => String(p.label).toLowerCase().includes(pq)) : allPivots;
     const pivotBody = allPivots.length
-      ? (`<div class="r2-pivsearch"><input id="r2-pivfilter" type="text" autocomplete="off" spellcheck="false"
+      ? (`<div class="r2-pivsearch"><input id="r2-pivfilter" class="input" type="text" autocomplete="off" spellcheck="false"
             placeholder="${esc(t('Search pivots…'))}" value="${escAttr(report2State.pivotFilter || '')}"
             oninput="report2PivotFilter(this.value)"></div>`
          + (pivots.length
@@ -5667,7 +5668,7 @@ function report2RenderRail() {
                 // attribute (escAttr) and read it in the handler, never inside the
                 // onclick JS string, so a value with a quote can't inject a handler.
                 return `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-chk pv${on ? ' on' : ''}" data-pivot-key="${escAttr(p.key)}" onclick="report2TogglePivot(this.dataset.pivotKey)">
-                  <span class="r2-box">${on ? '✓' : ''}</span><span class="r2-pv" title="${escAttr(p.label)}">${esc(String(p.label))}</span></div>`;
+                  <span class="r2-box"></span><span class="r2-pv" title="${escAttr(p.label)}">${esc(String(p.label))}</span></div>`;
               }).join('')
             : `<div class="r2-pivnote">${t('No pivot matches.')}</div>`))
       : `<div class="r2-pivnote">${t('Tick a category above to pick pivots from its values.')}</div>`;
@@ -5676,13 +5677,13 @@ function report2RenderRail() {
       _r2.found.map(c => {
         const on = report2State.checkedCats.has(c);
         return `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-chk${on ? ' on' : ''}" onclick="report2ToggleCat('${c}')">
-          <span class="r2-box">${on ? '✓' : ''}</span><span>${esc(catLabel(c))}</span>
+          <span class="r2-box"></span><span>${esc(catLabel(c))}</span>
           <span class="r2-c">${_r2.byCat.get(c).length}</span></div>`;
       }).join('') +
       `<div class="r2-rt2">${t('Pivots from ticked categories')}</div>` +
       pivotBody +
       `<div class="r2-rt2">${t('Views')}</div>
-       <div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-nav" onclick="report2SetView('cats')"><span class="i">▤</span> ${t('Categories')}</div>`;
+       <div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-nav" onclick="report2SetView('cats')">${icon('table')} ${t('Categories')}</div>`;
     return;
   }
   // Categories view rail
@@ -5711,11 +5712,11 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-rt"><span>${t('Found')}</span><span>${_r2.found.length}</span></div>` +
     _r2.found.map(link).join('') +
-    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-rall${(_r2Query() ? !report2State.filterCat : report2State.openCat === '__all__') ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="i">▦</span> ${t('Show all')}</div>` +
-    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" onclick="report2ToggleEmpty()"><span>${report2State.showEmpty ? '▾' : '▸'}</span> ${_r2.empty.length} ${t('empty categories (searched)')}</div>` +
+    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-rall${(_r2Query() ? !report2State.filterCat : report2State.openCat === '__all__') ? ' on' : ''}" onclick="report2OpenCat('__all__', true)">${t('Show all')}</div>` +
+    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" onclick="report2ToggleEmpty()">${icon(report2State.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` +
     (report2State.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '') +
     `<div class="r2-rt2">${t('Views')}</div>
-     <div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-nav" onclick="report2SetView('activity')"><span class="i">▚</span> ${t('Activity')}</div>`;
+     <div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-nav" onclick="report2SetView('activity')">${icon('gantt')} ${t('Activity')}</div>`;
 }
 
 function report2RenderMain() {
@@ -5749,8 +5750,8 @@ function report2RenderMain() {
     const said = (only ? t('filter.in').replace('{c}', catLabel(only)) : t('filter.all'))
       .replace('{n}', n).replace('{q}', report2State.filter.trim());
     const line = `<p class="r2-filterall" role="status"><span>${esc(said)}</span>`
-      + (only ? ` <button type="button" class="r2-filterbtn" onclick="report2OpenCat('__all__', true)">${esc(t('filter.widen'))}</button>` : '')
-      + ` <button type="button" class="r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`;
+      + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2OpenCat('__all__', true)">${esc(t('filter.widen'))}</button>` : '')
+      + ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`;
     main.innerHTML = line + (hits.length
       ? hits.map(c => report2CatBlock(c, false)).join('')
       : `<div class="r2-emptystate">${t('nothing matches the filter')}</div>`);
@@ -5795,7 +5796,7 @@ function _r2Rows(list, bare) {
       const _fa = _r2Month(f.first_seen), _fb = _r2Month(f.last_seen);
       const row = `<div class="r2-row" data-i="${_r2.idx.get(f)}"${_fa != null && _fb != null ? ` data-first="${_fa}" data-last="${_fb}"` : ''}>
         <span class="r2-val">
-          <button class="r2-copy" title="${escAttr(t('Copy') + ': ' + f.value)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">⧉</button>
+          <button class="r2-copy" title="${escAttr(t('Copy') + ': ' + f.value)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>
           <span class="r2-val-text" title="${escAttr(f.value)}">${esc(f.value)}</span>${_r2Chip(f)}${chip}
         </span>
         <span class="r2-occ"><b>${f.occurrences || 1}</b></span>
@@ -5883,7 +5884,7 @@ function _r2MoreHTML(kind, cat, shown, total) {
   if (shown >= total) return '';
   const page = kind === 'lanes' ? R2_LANES : R2_PAGE;
   const left = total - shown;
-  const btn = (step, label) => `<button type="button" class="r2-morebtn" data-step="${step}" onclick="report2ShowMore(this)">${esc(label)}</button>`;
+  const btn = (step, label) => `<button type="button" class="btn btn-sm r2-morebtn" data-step="${step}" onclick="report2ShowMore(this)">${esc(label)}</button>`;
   return `<div class="r2-more${kind === 'lanes' ? ' r2-more-lanes' : ''}" data-kind="${kind}" data-cat="${escAttr(cat)}" data-shown="${shown}">`
     + `<span class="r2-more-n" role="status">${esc(_r2MoreText(shown, total))}</span>`
     + (left > page ? btn(page, t('more.next').replace('{n}', page)) : '')
@@ -5959,7 +5960,7 @@ function report2CatBlock(cat, withActivity, isEmpty) {
   const note = _r2ShownNote(shown, list.length, total.length);
   const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const head = `<div class="r2-dhead"><span class="r2-name">${esc(catLabel(cat))}</span><span class="r2-cnt">${total.length}</span>${filtered}
-    <span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-copycol" onclick="report2CopyCol('${cat}', event)">${t('copy column')}</span></div>
+    <span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-sm r2-copycol" onclick="report2CopyCol('${cat}', event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span></div>
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
       <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
@@ -5992,7 +5993,7 @@ function report2CatActivity(cat, list) {
   const lanes = list.slice(0, nLanes).map(f => _r2Lane(f.value, f.first_seen, f.last_seen, { faded: !_r2IsLive(f), removed: _r2IsRemoved(f) })).join('');
   if (!lanes.trim()) return '';
   return `<div class="r2-act">
-    <div class="r2-ah"><span class="i">▚</span> ${t('Activity of')} <b>${esc(catLabel(cat))}</b> · ${t('when each value was visible')}</div>
+    <div class="r2-ah">${icon('gantt')} ${t('Activity of')} <b>${esc(catLabel(cat))}</b> · ${t('when each value was visible')}</div>
     <div class="r2-tl"><div class="r2-years">${_r2Years()}</div>${lanes}${_r2MoreHTML('lanes', cat, nLanes, list.length)}</div>
     ${_r2Feed(list, 6)}
   </div>`;
@@ -6027,7 +6028,7 @@ function report2ActivityHTML() {
   const nCat = report2State.checkedCats.size, nPv = report2State.checkedPivots.size;
   if (!lanes.length) {
     return `<div class="r2-composer">
-      <div class="r2-ch"><span class="i">▚</span> <b>${t('Composed activity')}</b></div>
+      <div class="r2-ch">${icon('gantt')} <b>${t('Composed activity')}</b></div>
       <div class="r2-empty-compose">${t('Tick categories or pivots on the left to build a timeline.')}</div>
     </div>`;
   }
@@ -6043,7 +6044,7 @@ function report2ActivityHTML() {
   });
   const laneHTML = lanes.map(l => _r2Lane(l.label, l.first, l.last, { pivot: l.pivot, removed: l.removed })).join('');
   return `<div class="r2-composer">
-    <div class="r2-ch"><span class="i">▚</span> <b>${t('Composed activity')}</b> · ${nCat} ${t('categories')} + ${nPv} ${t('pivots')}<span class="r2-hint">${t('untick to remove a lane')}</span></div>
+    <div class="r2-ch">${icon('gantt')} <b>${t('Composed activity')}</b> · ${nCat} ${t('categories')} + ${nPv} ${t('pivots')}<span class="r2-hint">${t('untick to remove a lane')}</span></div>
     <div class="r2-tl"><div class="r2-years">${_r2Years()}</div>${laneHTML}</div>
     <div class="r2-evleg"><span><i class="up"></i> ${t('category')}</span><span><i class="pv"></i> ${t('pivot')}</span><span><i class="down"></i> ${t('removed')}</span></div>
     ${report2Favicons()}
@@ -6068,14 +6069,14 @@ function report2Favicons() {
     const hash = (m.md5 || m.sha256 || '').slice(0, 8);
     const span = [f.first_seen, f.last_seen].filter(Boolean).join(' → ');
     const img = src
-      ? `<img class="r2-favimg" src="${escAttr(src)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">◆</span>`
-      : `<span class="r2-favph">◆</span>`;
+      ? `<img class="r2-favimg" src="${escAttr(src)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">${icon('globe')}</span>`
+      : `<span class="r2-favph">${icon('globe')}</span>`;
     return `<div class="r2-favera"><div class="r2-favico">${img}</div>
       <span class="r2-favm"><b>${esc(span || '·')}</b>${hash ? esc(hash) : ''}</span></div>`;
   }).join('<span class="r2-favarr">→</span>');
   const rest = report2State.favAll ? 0 : favs.length - 6;
   return `<div class="r2-favstrip"><span class="r2-favlbl">${t('Favicon over time')}</span>${cells}`
-    + (rest > 0 ? `<button type="button" class="r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
+    + (rest > 0 ? `<button type="button" class="btn btn-sm r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
     + `</div>`;
 }
 function report2FavAll() { report2State.favAll = true; report2RenderMain(); }
@@ -6094,9 +6095,9 @@ function report2Copy(ev) {
     // green check and pulses, then reverts.
     if (btn && btn.classList) {
       btn.classList.add('copied');
-      const prev = btn.textContent;
-      btn.textContent = '✓';
-      setTimeout(() => { btn.classList.remove('copied'); btn.textContent = prev; }, 1100);
+      const prev = btn.innerHTML;
+      btn.innerHTML = icon('check', 'ic-sm');
+      setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = prev; }, 1100);
     }
   }).catch(() => {});
 }
@@ -6109,9 +6110,9 @@ function report2CopyCol(cat, ev) {
       if (!ok) { showToast(t('Copy failed')); return; }
       showToast(t('Copied') + ' ' + list.length + ' ' + t('values'));
       if (btn) {
-        const prev = btn.textContent;
-        btn.classList.add('copied'); btn.textContent = '✓ ' + list.length;
-        setTimeout(() => { btn.classList.remove('copied'); btn.textContent = prev; }, 1100);
+        const prev = btn.innerHTML;
+        btn.classList.add('copied'); btn.innerHTML = icon('check', 'ic-sm') + ' ' + list.length;
+        setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = prev; }, 1100);
       }
     }).catch(() => {});
 }
@@ -6175,7 +6176,7 @@ function renderV2InLegacyView(job) {
     // is for: three bare acronyms in a row read as equal and unexplained.
     actions.innerHTML = `
       <details class="wt-menu" id="v2-export-menu">
-        <summary class="btn btn-accent" id="v2-download-btn">${t('Export')} <span class="wt-menu-caret" aria-hidden="true">▾</span></summary>
+        <summary class="btn" id="v2-download-btn">${icon('download')} ${t('Export')} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
         <div class="wt-menu-pop" role="menu">
           <a role="menuitem" href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
           <a role="menuitem" href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
@@ -6183,7 +6184,7 @@ function renderV2InLegacyView(job) {
         </div>
       </details>
       ${job.can_publish === false ? '' :
-        `<button class="btn" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${t('Scan more')}</button>`}
+        `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${icon('plus')} ${t('Scan more')}</button>`}
       ${shareBtn}
       ${expires}
     `;
@@ -6890,7 +6891,7 @@ function _myScansRow(s) {
   return `
     <div class="myscans-row" onclick="markTravelling(this.querySelector('.myscans-domain'),'wt-domain');location.hash='#/s/${uid}'">
       <span class="myscans-domain">${esc(s.domain)}</span>
-      <span class="myscans-status st-${esc(s.status)}">${esc(t(s.status))}</span>
+      <span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>
       ${sharedBadge}
       <span class="ms-facts">${facts}</span>
       <span class="myscans-meta">
@@ -6922,13 +6923,13 @@ async function renderMyScans() {
   if (!items.length) {
     host.innerHTML = '<div class="myscans-note ms-empty"><b>' + esc(t('No scans yet.')) + '</b>'
       + '<p>' + esc(t('ms.empty')) + '</p>'
-      + '<div><button class="btn btn-accent" onclick="location.hash=\'#/\';setTimeout(()=>document.querySelector(\'.home-search-input\')?.focus(),50)">' + t('Run a scan') + '</button></div></div>';
+      + '<div><button class="btn" onclick="location.hash=\'#/\';setTimeout(()=>document.querySelector(\'.home-search-input\')?.focus(),50)">' + t('Run a scan') + '</button></div></div>';
     return;
   }
   host.innerHTML = '<div class="myscans-list">' + items.map(s => `
     <div class="myscans-row" onclick="location.hash='#/s/${encodeURIComponent(s.url_id)}'">
       <span class="myscans-domain">${esc(s.domain)}</span>
-      <span class="myscans-status st-${esc(s.status)}">${esc(t(s.status))}</span>
+      <span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>
       <span class="myscans-meta">
         <span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>
         ${fmtScanDuration(s.created_at, s.completed_at) ? `<span class="myscans-dur">${esc(t('took'))} ${esc(fmtScanDuration(s.created_at, s.completed_at))}</span>` : ''}
@@ -6942,8 +6943,8 @@ async function renderMyScans() {
 // (in place, no native dialog), and only the deliberate second click removes it.
 function _scanActionsCell(uid, label) {
   return `<span class="myscans-actions" data-uid="${escAttr(uid)}" data-label="${escAttr(label)}">`
-    + `<button class="myscans-del" title="${escAttr(label)}" aria-label="${escAttr(label)}"`
-    + ` onclick="askDeleteMyScan(this, event)">&times;</button></span>`;
+    + `<button class="btn btn-ghost btn-icon btn-sm myscans-del" title="${escAttr(label)}" aria-label="${escAttr(label)}"`
+    + ` onclick="askDeleteMyScan(this, event)">${icon('trash', 'ic-sm')}</button></span>`;
 }
 
 function askDeleteMyScan(btn, ev) {
@@ -6953,8 +6954,8 @@ function askDeleteMyScan(btn, ev) {
   box.classList.add('confirming');
   box.innerHTML =
     `<span class="myscans-confirm-q">${esc(t('Delete?'))}</span>`
-    + `<button class="myscans-del-yes" type="button" onclick="confirmDeleteMyScan(this, event)">${esc(t('Delete'))}</button>`
-    + `<button class="myscans-del-no" type="button" onclick="cancelDeleteMyScan(this, event)">${esc(t('Keep'))}</button>`;
+    + `<button class="btn btn-danger btn-sm myscans-del-yes" type="button" onclick="confirmDeleteMyScan(this, event)">${esc(t('Delete'))}</button>`
+    + `<button class="btn btn-ghost btn-sm myscans-del-no" type="button" onclick="cancelDeleteMyScan(this, event)">${esc(t('Keep'))}</button>`;
 }
 
 function cancelDeleteMyScan(btn, ev) {
@@ -6962,8 +6963,8 @@ function cancelDeleteMyScan(btn, ev) {
   const box = btn.closest('.myscans-actions');
   if (!box) return;
   box.classList.remove('confirming');
-  box.innerHTML = `<button class="myscans-del" title="${escAttr(box.dataset.label || '')}"`
-    + ` aria-label="${escAttr(box.dataset.label || '')}" onclick="askDeleteMyScan(this, event)">&times;</button>`;
+  box.innerHTML = `<button class="btn btn-ghost btn-icon btn-sm myscans-del" title="${escAttr(box.dataset.label || '')}"`
+    + ` aria-label="${escAttr(box.dataset.label || '')}" onclick="askDeleteMyScan(this, event)">${icon('trash', 'ic-sm')}</button>`;
 }
 
 // Delete a scan the current visitor owns (the url_id is the capability). Only
