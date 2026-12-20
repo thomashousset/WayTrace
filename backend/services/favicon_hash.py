@@ -21,12 +21,13 @@ import asyncio
 import base64
 import hashlib
 import re
+import time
 
 import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_health, archive_rate
+from services import archive_events, archive_health, archive_rate
 from services.net_guard import GuardedResolver, guarded_wayback_get
 from services import identity
 from services.scraper import (
@@ -159,25 +160,62 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
     timeout = aiohttp.ClientTimeout(total=_FETCH_TIMEOUT)
     headers = {"User-Agent": await identity.current_user_agent()}
     hashed = 0
+    # Set at the first sign that archive.org wants less from this server: a
+    # 429, a 503 that asks for a pause, a refused connection. The icons left
+    # are not asked for. They used to be, 10 of 15 inside the 120 s a
+    # Retry-After had asked for: this was the one path to archive.org that
+    # set no pause, cut no rate and took a refusal for a soft failure.
+    stopped = {"now": False}
+    tasks: list[asyncio.Task] = []
+
+    def _stop() -> None:
+        # The icons waiting for a slot or a token would otherwise wait the
+        # pause out before seeing they are not wanted, holding the end of
+        # the scan for as long.
+        stopped["now"] = True
+        current = asyncio.current_task()
+        for task in tasks:
+            if task is not current and not task.done():
+                task.cancel()
 
     async def _one(session: aiohttp.ClientSession, item: dict, url: str) -> None:
         nonlocal hashed
-        if archive_health.is_open():
+        if stopped["now"] or archive_health.is_open():
             return
+        _attempt_start = time.monotonic()
         try:
             async with _get_global_sem():
                 await archive_rate.acquire()
                 # The breaker may have opened while this one waited its turn.
-                if archive_health.is_open():
+                if stopped["now"] or archive_health.is_open():
                     return
+                # Counted with the scan's requests (meta.archive), as every
+                # other request to archive.org is.
+                archive_events.note_request("favicon")
                 # The icon is asked for at the date of the page that linked
                 # it, so archive.org nearly always answers with a redirect to
                 # the capture it has: PacedRedirects gives that second request
                 # its own rate token.
                 async with guarded_wayback_get(PacedRedirects(session), url) as resp:
                     if resp.status != 200:
+                        incident = archive_events.classify_status(resp.status)
+                        if incident is not None:
+                            await archive_events.record(
+                                incident, endpoint="favicon", http_status=resp.status,
+                                retry_after_raw=resp.headers.get("Retry-After"),
+                                elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
+                                rate_at_event=archive_rate.current_rate_per_minute())
                         if resp.status in (429, 503):
                             archive_health.record_failure()
+                            from services.cdx import _asked_pause
+                            asked = _asked_pause(resp.headers)
+                            if resp.status == 429 or asked is not None:
+                                # As for a page or the index: the rate comes
+                                # down and every request waits, the icons
+                                # left stop here.
+                                archive_rate.report_refusal()
+                                archive_rate.hold(max(30.0, asked or 0.0) if resp.status == 429 else asked)
+                                _stop()
                         return
                     # To the end of the body: one read returned the first
                     # network segment, and an icon that came in several gave
@@ -197,14 +235,31 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
             item["shodan"] = shodan_favicon_hash(data)
             archive_health.record_success()
             hashed += 1
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            archive_health.record_failure()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            kind = archive_events.classify_exception(exc)
+            await archive_events.record(
+                kind, endpoint="favicon",
+                elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
+                rate_at_event=archive_rate.current_rate_per_minute())
+            if kind == "conn_refused":
+                # A block, as for a page: not a soft failure.
+                archive_rate.report_refusal()
+                archive_health.record_hard_block()
+                _stop()
+            else:
+                archive_health.record_failure()
         except Exception as exc:  # never let favicon hashing break a scan
             logger.debug("favicon hash error for {}: {}", url, exc)
 
     connector = aiohttp.TCPConnector(resolver=GuardedResolver(), limit=settings.archive_global_concurrency)
     async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers) as session:
-        await asyncio.gather(*[_one(session, it, u) for it, u in targets])
+        tasks.extend(asyncio.ensure_future(_one(session, it, u)) for it, u in targets)
+        try:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            raise
 
     if hashed:
         logger.info("Hashed {}/{} favicons for {}", hashed, len(targets), domain)
