@@ -25,8 +25,12 @@ from __future__ import annotations
 import math
 import os
 import re
+import signal
+import statistics
 import sys
+import threading
 import time
+from contextlib import contextmanager
 from collections import deque
 
 import pytest
@@ -42,7 +46,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import jwt_extract
 from services.extractor.extract import _get_subdomain_re
-from tests.extractor_patterns import all_patterns, dynamic_pattern_sites, name_uses
+from tests.extractor_patterns import all_patterns, dynamic_pattern_sites, name_uses, unwrap
 
 # Patterns compiled at call time from a non-literal string: one sample each.
 DYNAMIC_SAMPLES = {
@@ -69,8 +73,16 @@ _MAX_SIZE = 32_000
 # 2.6 asks for a closer look and 2.83 (exponent 1.5) fails.
 _SUSPECT_RATIO = 2.6
 _FAIL_EXPONENT = 1.5
-# A single run this long is measured well enough without repeating it.
-_BEYOND_NOISE = 0.2
+# The same suspicion over a step of four in size: 4 is linear, 16 quadratic.
+_SUSPECT_STEP = 8.0
+# Past this, a doubling is confirmed at the same size rather than one size up;
+# and past _HOPELESS it is not confirmed at all: nothing linear takes two
+# seconds over a few kilobytes.
+_SLOW = 0.02
+_HOPELESS = 2.0
+# One pattern is probed in well under a second. An exponential one would not
+# come back from its first text: past this many seconds the test gives up.
+_WATCHDOG_SECONDS = 30
 # A repeat allowed this many times or more behaves like an unbounded one at
 # the sizes measured here.
 _LONG_REPEAT = 32
@@ -175,7 +187,7 @@ def hostile_texts(pattern: re.Pattern) -> list[tuple[str, str]]:
     """``(head, unit)`` pairs: ``head`` once, then ``unit`` repeated, is the
     worst text this pattern is likely to meet."""
     variants = _variants(pattern)
-    has_long_repeat = any(long for pieces in variants for _text, long, _chars in pieces)
+    has_long_repeat = any(long for pieces in variants for _t, long, _c in pieces)
     families = [("", unit) for unit in (_GENERIC_UNITS if has_long_repeat else _FEW_GENERIC_UNITS)]
     for pieces in variants:
         prefix = ""
@@ -219,43 +231,92 @@ def growth_exponent(scan, head: str, unit: str) -> tuple[float, int, float]:
 
     1.0 means linear, or too fast at every size for a worse growth to matter.
     """
-    size = 500
+    size, previous = 500, None
     while True:
         elapsed = _run(scan, _text(head, unit, size))
         if elapsed >= _MEASURABLE:
             break
         if size >= _MAX_SIZE:
             return 1.0, size, elapsed
-        size *= 4
-    t1, t2 = elapsed, _run(scan, _text(head, unit, 2 * size))
-    if t2 / t1 < _SUSPECT_RATIO or t2 >= _BEYOND_NOISE:
+        size, previous = size * 4, elapsed
+    t1 = elapsed
+    if size >= _MAX_SIZE and t1 / previous < _SUSPECT_STEP:
+        # Only now measurable, so fast, and the last step of four cost about
+        # four times more: no need for a larger text.
+        return math.log2(t1 / previous) / 2, size, t1
+    t2 = _run(scan, _text(head, unit, 2 * size))
+    if t2 >= _HOPELESS:
         return math.log2(t2 / t1), size, t1
-    # Looks super-linear. Measure again over two doublings, the sizes
-    # interleaved so a slowdown of the machine hits all of them alike, and
-    # keep the best time of each: one unlucky run cannot fail the test. The
-    # verdict is the last doubling, where a repeat with a large bound has
-    # stopped looking unbounded.
-    texts = [_text(head, unit, size * k) for k in (1, 2, 4)]
-    best = [math.inf] * 3
-    for _ in range(5 if t2 < 0.01 else 3 if t2 < 0.05 else 2):
-        for i, text in enumerate(texts):
-            best[i] = min(best[i], _run(scan, text))
-    return math.log2(best[2] / best[1]), 2 * size, best[1]
+    # Two readings of the growth: this doubling, and the step of four that
+    # led here. One change of speed of the machine between two runs can hide
+    # a quadratic pattern from one of them, not from both.
+    if t2 / t1 < _SUSPECT_RATIO and (previous is None or t1 / previous < _SUSPECT_STEP):
+        return math.log2(t2 / t1), size, t1
+    # Looks super-linear, or the machine changed speed between the two runs
+    # (another process on the core, a move to a slower core). Measure the
+    # doubling again, several times, each time the two sizes back to back, and
+    # keep the median ratio: a change of speed can spoil the one pair it falls
+    # into, not most of them.
+    #
+    # And a pattern fails only if the growth holds one size up, then one more.
+    # Real quadratic time is quadratic at every size. What is not: a repeat
+    # with a large bound, which looks unbounded below it, and a backtracking
+    # stack outgrowing a processor cache, which costs one bad doubling,
+    # mostly on a busy machine.
+    if t2 < _SLOW:
+        size *= 2
+    worst = math.inf
+    for _ in range(3):
+        small, big = _text(head, unit, size), _text(head, unit, 2 * size)
+        ratios, t_small, t_big = [], math.inf, 0.0
+        for _ in range(3 if t2 >= _SLOW else 7 if t2 < 0.005 else 5):
+            a, b = _run(scan, small), _run(scan, big)
+            ratios.append(b / a)
+            t_small, t_big = min(t_small, a), max(t_big, b)
+        worst = min(worst, statistics.median(ratios))
+        if worst < 2 ** _FAIL_EXPONENT or t_big >= _SLOW:
+            break
+        size, t2 = 2 * size, t_big
+    return math.log2(worst), size, t_small
 
 
-_PATTERNS = all_patterns() + [(name, make()) for name, make in sorted(DYNAMIC_SAMPLES.items())]
+@contextmanager
+def _watchdog(name: str):
+    """Fail instead of hanging. The regex engine polls for signals while it
+    matches, so an alarm does interrupt it (main thread, Unix; elsewhere the
+    block simply runs unguarded)."""
+    if not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def give_up(_signum, _frame):
+        raise AssertionError(f"{name} did not finish in {_WATCHDOG_SECONDS} s: exponential time?")
+
+    previous = signal.signal(signal.SIGALRM, give_up)
+    signal.setitimer(signal.ITIMER_REAL, _WATCHDOG_SECONDS)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+# unwrap: the regex itself is measured, not the literal pre-filter that may
+# stand in front of it and would skip most hostile texts.
+_PATTERNS = all_patterns() + [(name, unwrap(make())) for name, make in sorted(DYNAMIC_SAMPLES.items())]
 
 
 @pytest.mark.parametrize("name,pattern", _PATTERNS, ids=[name for name, _ in _PATTERNS])
 def test_pattern_is_linear_on_hostile_text(name, pattern):
     scan = DRIVEN[name][2] if name in DRIVEN else pattern.finditer
-    for head, unit in hostile_texts(pattern):
-        exponent, size, seconds = growth_exponent(scan, head, unit)
-        # Stop at the first offender: the next texts would be as slow.
-        assert exponent < _FAIL_EXPONENT, (
-            f"{name} grows as n^{exponent:.2f} on {head[:40]!r} + {unit[:40]!r} repeated "
-            f"({seconds * 1000:.1f} ms at {size} characters): {pattern.pattern[:120]!r}"
-        )
+    with _watchdog(name):
+        for head, unit in hostile_texts(pattern):
+            exponent, size, seconds = growth_exponent(scan, head, unit)
+            # Stop at the first offender: the next texts would be as slow.
+            assert exponent < _FAIL_EXPONENT, (
+                f"{name} grows as n^{exponent:.2f} on {head[:40]!r} + {unit[:40]!r} repeated "
+                f"({seconds * 1000:.1f} ms at {size} characters): {pattern.pattern[:120]!r}"
+            )
 
 
 def test_every_pattern_built_at_call_time_has_a_sample():
@@ -274,16 +335,28 @@ def test_the_discovery_sees_the_package():
 def test_the_probe_catches_a_quadratic_pattern():
     """The measurement itself: a known quadratic shape must be reported, a
     linear one must not."""
-    def worst(pattern):
-        return max(growth_exponent(pattern.finditer, *text)[0] for text in hostile_texts(pattern))
+    def flagged(pattern):
+        return any(growth_exponent(pattern.finditer, *text)[0] >= _FAIL_EXPONENT
+                   for text in hostile_texts(pattern))
 
     # A class run rescanned from each of its positions.
-    assert worst(re.compile(r"[a-z0-9]+\.blob\.core\.windows\.net")) >= _FAIL_EXPONENT
-    assert worst(re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net")) < _FAIL_EXPONENT
+    assert flagged(re.compile(r"[a-z0-9]+\.blob\.core\.windows\.net"))
+    assert not flagged(re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net"))
     # A prefix that opens a scan to a terminator that never comes.
-    assert worst(re.compile(r"<!--(.*?)-->", re.DOTALL)) >= _FAIL_EXPONENT
+    assert flagged(re.compile(r"<!--(.*?)-->", re.DOTALL))
     # One anchored attempt that splits a single run every possible way.
-    assert worst(re.compile(r"^a[a ]*?(?:\s+\d+)?$")) >= _FAIL_EXPONENT
+    assert flagged(re.compile(r"^a[a ]*?(?:\s+\d+)?$"))
+
+
+def test_the_watchdog_stops_an_exponential_pattern(monkeypatch):
+    """Separator and body both accept the hyphen: 2^n ways to read a run."""
+    monkeypatch.setattr(sys.modules[__name__], "_WATCHDOG_SECONDS", 0.5)
+    exponential = re.compile(r"^s3(?:[.\-][a-z0-9\-]+)*\.amazonaws\.com/")
+    if not hasattr(signal, "setitimer"):
+        pytest.skip("no interval timer on this platform")
+    with pytest.raises(AssertionError, match="exponential"):
+        with _watchdog("sample"):
+            exponential.match("s3" + "-" * 80)
 
 
 def test_driven_patterns_are_only_used_by_their_driver():
