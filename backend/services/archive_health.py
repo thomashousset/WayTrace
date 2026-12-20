@@ -22,9 +22,12 @@ _COOLDOWN = 180           # seconds the breaker stays open after a soft trip
 # in flight and half of them failing it almost never reached five in a row: the
 # scan went on at full rate against a service answering 503 every other time,
 # each failure retried. This second rule looks at the last answers, good and
-# bad together, and trips when too many of them failed.
+# bad together, and trips when half of them failed. Half, not less: one
+# answer in ten failing is ordinary archive.org weather, and at a lower bar
+# the pauses would outlast the scan on an ordinary bad day (at a 10 % failure
+# rate, 6 in 20 comes up about every 300 requests; 10 in 20 practically never).
 _RECENT_OUTCOMES = 20     # answers looked at, the most recent ones
-_RECENT_FAIL_THRESHOLD = 6    # this many failed among them (30 %) trips it
+_RECENT_FAIL_THRESHOLD = 10   # this many failed among them (half) trips it
 
 # A "hard block" is a TCP-level connection REFUSAL - the signature of archive.org
 # firewalling our IP, not mere throttling. It needs a very different response: a
@@ -155,6 +158,16 @@ def record_success() -> None:
         if now >= _open_until:
             _open_until = 0.0
             _tripped_hard = False
+
+
+def record_response() -> None:
+    """An answer that is neither a failure nor the clean page record_success()
+    stands for: a 404, archive.org working and saying it has no capture. It
+    counts among the recent answers, so a scan of a site full of missing
+    captures does not see its few failures as half of everything, and it
+    leaves the failure streak as it is."""
+    with _lock:
+        _note_outcome(time.time(), False)
 
 
 def record_latency(seconds: float) -> None:
