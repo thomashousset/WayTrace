@@ -693,6 +693,12 @@ const I18N_EN = {
   'filter.in': '{n} results for “{q}” in {c}',
   'filter.widen': 'Search every category',
   'filter.clear': 'Clear the filter',
+  'scan.stop': 'Stop this scan',
+  'scan.stop_q': 'Stop and delete what was fetched?',
+  'scan.stop_yes': 'Stop and delete',
+  'scan.stop_no': 'Keep scanning',
+  'scan.stopped': 'Scan stopped.',
+  'scan.stop_failed': 'The scan could not be stopped. Try again.',
   'scope.need_sub': 'Tick at least one subdomain.',
   'scope.need_cat': 'Tick at least one category.',
   'cap.self_over': 'This selection asks for {raw} snapshots, above the {cap} this instance scans per scan. Lower the density, narrow the date range, or untick subdomains. {d} density fits.',
@@ -1457,6 +1463,12 @@ const I18N = {
     'filter.in': '{n} résultats pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
+    'scan.stop': 'Arrêter ce scan',
+    'scan.stop_q': 'Arrêter et supprimer ce qui a été récupéré ?',
+    'scan.stop_yes': 'Arrêter et supprimer',
+    'scan.stop_no': 'Continuer le scan',
+    'scan.stopped': 'Scan arrêté.',
+    'scan.stop_failed': "Le scan n'a pas pu être arrêté. Réessayez.",
     'scope.need_sub': 'Cochez au moins un sous-domaine.',
     'scope.need_cat': 'Cochez au moins une catégorie.',
     'cap.self_over': 'Cette sélection demande {raw} snapshots, au-dessus des {cap} que cette instance analyse par scan. Baissez la densité, resserrez la plage de dates, ou décochez des sous-domaines. La densité {d} passe.',
@@ -2741,25 +2753,28 @@ function renderPublicScan(job) {
     meta.textContent = t('Scanning');
     // Percentage from REAL work: pages scraped X/N (the scrape phase is nearly
     // all the wall-clock time). No arbitrary phase floor. Kept monotonic.
+    // One figure per phase, and it is the one the sentence above it states:
+    // the page used to read "Scraped 132 / 400 archived pages" over a large
+    // "24%", the page count squeezed into the first 74% of an overall bar.
+    // Where the scan is overall is said by the row of phases.
     const phaseIdx = _scanPhaseIndex(job.step);
     const now = Date.now();
     let stepTxt, pctTxt = '', etaTxt = '', fillPct = null, liveHTML = '';   // fillPct null => indeterminate
     if (phaseIdx === 3) {
-      // Extraction phase: findings stream in live via job.live_counts, and the
-      // bar is determinate from the backend's 75->96% progress. Check this BEFORE
-      // the "X/N" match because the step reads "Extracting X/N" too.
-      const p = Math.max(0, Math.min(99, Math.round(job.progress || 75)));
+      // Extraction phase: findings stream in live via job.live_counts. The
+      // server has no measure of how far this last pass is, only a fixed
+      // "94", which followed "100%" of the pages and read as going backwards:
+      // no figure here, and a bar that says "working" rather than "how much".
+      // Check this BEFORE the "X/N" match because the step reads "Extracting X/N" too.
       stepTxt = t('Extracting & cross-referencing…');
-      pctTxt = p + '%';
-      fillPct = p;
       _runStats = null;   // the page-rate ETA no longer applies
     } else {
       const m = (job.step || '').match(/(\d+)\s*\/\s*(\d+)/);
       if (m) {
         const done = +m[1], total = Math.max(+m[2], 1);
-        let p = Math.round((done / total) * 74);           // 0 -> 74%, real pages (extraction takes 75->96)
+        let p = Math.round((done / total) * 100);          // the share of the pages, as the sentence says it
         if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: done, lastTime: now };
-        p = Math.min(74, Math.max(_runStats.pct, p));      // never regress
+        p = Math.min(100, Math.max(_runStats.pct, p));     // never regress
         _runStats.pct = p;
         // Observed page rate (EMA) -> honest ETA.
         const dt = (now - _runStats.lastTime) / 1000;
@@ -2796,6 +2811,7 @@ function renderPublicScan(job) {
           <div class="pub-run-pct"></div>
           <div class="pub-run-bar"><div class="pub-run-bar-fill"></div></div>
           <div class="pub-run-eta"></div>
+          <div class="pub-run-stop">${_stopScanHTML(false)}</div>
           <div class="pub-live"></div>
           <div class="pub-run-wb"><span>${esc(t('Pages read from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
           ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
@@ -3090,6 +3106,50 @@ async function cancelPublicScan() {
   if (!publicScanUrlId) return;
   if (!confirm(t('Cancel this scan?'))) return;
   await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId), {method: 'DELETE'});
+  location.hash = '#/';
+}
+
+/* A running scan had no way to be stopped from its own page: the only way out
+   was the history, and a cross there that does not say it cancels. The server
+   has known how to stop a download for a while (DELETE /api/s/{id} cancels
+   the scan, frees its slot and deletes what it had fetched), so this is that
+   call behind a button. The question is asked in place, like the deletion of
+   a row in My scans: a scan is minutes of someone's time and of archive.org's,
+   one stray click must not throw it away. */
+function _stopScanHTML(asking) {
+  if (!asking) {
+    return `<button type="button" class="btn btn-ghost pub-stop-btn" onclick="askStopScan(true)">${esc(t('scan.stop'))}</button>`;
+  }
+  return `<span class="pub-stop-q">${esc(t('scan.stop_q'))}</span>`
+    + `<button type="button" class="btn btn-accent pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
+    + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t('scan.stop_no'))}</button>`;
+}
+function askStopScan(asking) {
+  const box = document.querySelector('#public-scan-body .pub-run-stop');
+  if (!box) return;
+  box.innerHTML = _stopScanHTML(asking);
+  box.classList.toggle('confirming', !!asking);
+  // The control that had focus was just replaced: hand focus to the careful
+  // choice when asking, back to the stop button otherwise.
+  box.querySelector(asking ? '.pub-stop-no' : '.pub-stop-btn')?.focus();
+}
+async function confirmStopScan(btn) {
+  const urlId = publicScanUrlId;
+  if (!urlId) return;
+  if (btn) btn.disabled = true;
+  let ok = false;
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(urlId), { method: 'DELETE' });
+    ok = r.ok || r.status === 404;   // already gone is as stopped as it gets
+  } catch (_) {}
+  if (!ok) {
+    showToast(t('scan.stop_failed'));
+    askStopScan(false);
+    return;
+  }
+  if (publicScanUrlId !== urlId) return;   // the reader moved to another scan meanwhile
+  stopPublicScanPolling();
+  showToast(t('scan.stopped'));
   location.hash = '#/';
 }
 
