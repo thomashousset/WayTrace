@@ -16,12 +16,14 @@ import html as _html_unescape
 import json
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Callable
 from urllib.parse import urlparse
 
 from loguru import logger
 from selectolax.parser import HTMLParser
 
+from . import prefilter
 from .helpers import (
     canonicalize_phone_key,
     bucket_key,
@@ -38,6 +40,7 @@ from .patterns import (
     CLOUD_BUCKET_PATTERNS,
     EMAIL_JS_CONCAT_RE,
     EMAIL_OBFUSCATED_AT_RE,
+    EMAIL_OBFUSCATION_MARK_RE,
     EMAIL_RE,
     PHONE_RE,
     SOCIAL_PATTERNS,
@@ -108,8 +111,9 @@ class ExtractionContext:
     response_headers: dict | None = None
 
 
-# Subdomain regex cache (per-domain, lazy)
-_subdomain_re_cache: dict[str, re.Pattern] = {}
+# Subdomain regex cache (per-domain, lazy). Bounded: one compiled pattern per
+# scanned domain, kept for ever, grew without limit on a long-lived server.
+_SUBDOMAIN_RE_CACHE_SIZE = 64
 
 # Origin hostnames built from a customer host kept whole: Akamai, Cloudflare
 # origin names and S3 virtual-host buckets. The S3 region part has no hyphen
@@ -120,29 +124,28 @@ _ORIGIN_SUFFIX = (
 )
 
 
+@lru_cache(maxsize=_SUBDOMAIN_RE_CACHE_SIZE)
 def _get_subdomain_re(domain: str) -> re.Pattern:
-    pat = _subdomain_re_cache.get(domain)
-    if pat is None:
-        # Whole host, both ends bounded. One label used to be allowed, so
-        # a.b.example.fr came out as the made-up b.example.fr; and nothing
-        # stopped the match on the right, so shop.example.fr.attacker.net and
-        # blog.example.frites.com came out as shop./blog.example.fr. The left
-        # guard keeps a match from starting inside a longer name; the right
-        # guard refuses a domain that is only the prefix of another one.
-        #
-        # A dot or hyphen just before is still fine when nothing label-like
-        # precedes it: *.api.example.fr (CSP, certificate), "...vpn." or a
-        # "-staging." list item. A dot just after is fine before a capital
-        # (a sentence glued on: "extranet.example.fr.Pour") and before the
-        # CDN/S3 origin names that carry the host whole
-        # (static.example.fr.edgesuite.net, assets.example.fr.s3.amazonaws.com).
-        pat = re.compile(
-            rf"(?:(?<![a-zA-Z0-9\-.])|(?<=(?<![a-zA-Z0-9\-])[.\-]))"
-            rf"((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{{0,61}}[a-zA-Z0-9])?\.)+{re.escape(domain)})"
-            rf"(?:(?![a-zA-Z0-9\-]|\.[a-z0-9])|(?={_ORIGIN_SUFFIX}))"
-        )
-        _subdomain_re_cache[domain] = pat
-    return pat
+    # Whole host, both ends bounded. One label used to be allowed, so
+    # a.b.example.fr came out as the made-up b.example.fr; and nothing
+    # stopped the match on the right, so shop.example.fr.attacker.net and
+    # blog.example.frites.com came out as shop./blog.example.fr. The left
+    # guard keeps a match from starting inside a longer name; the right
+    # guard refuses a domain that is only the prefix of another one.
+    #
+    # A dot or hyphen just before is still fine when nothing label-like
+    # precedes it: *.api.example.fr (CSP, certificate), "...vpn." or a
+    # "-staging." list item. A dot just after is fine before a capital
+    # (a sentence glued on: "extranet.example.fr.Pour") and before the
+    # CDN/S3 origin names that carry the host whole
+    # (static.example.fr.edgesuite.net, assets.example.fr.s3.amazonaws.com).
+    pat = re.compile(
+        rf"(?:(?<![a-zA-Z0-9\-.])|(?<=(?<![a-zA-Z0-9\-])[.\-]))"
+        rf"((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{{0,61}}[a-zA-Z0-9])?\.)+{re.escape(domain)})"
+        rf"(?:(?![a-zA-Z0-9\-]|\.[a-z0-9])|(?={_ORIGIN_SUFFIX}))"
+    )
+    # Gated on the domain itself: a page that never names it is not scanned.
+    return prefilter.gate(pat)
 
 
 # ---------------------------------------------------------------------------
@@ -442,7 +445,8 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     # FPs on raw HTML attributes. Additionally require the reassembled
     # TLD to be in a short public-suffix list so English prose like
     # "click [at] the [dot] below" doesn't register as click@the.below.
-    for m in EMAIL_OBFUSCATED_AT_RE.finditer(ctx.visible_text):
+    marked = EMAIL_OBFUSCATION_MARK_RE.search(ctx.visible_text)
+    for m in EMAIL_OBFUSCATED_AT_RE.finditer(ctx.visible_text) if marked else ():
         tld = m.group(3).lower()
         if tld not in _OBFUSCATED_EMAIL_TLD_WHITELIST:
             continue

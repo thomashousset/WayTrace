@@ -75,7 +75,9 @@ def extract_captcha_providers(
 
     # hCaptcha keys are bare UUIDs, so require an "hcaptcha" hint within
     # the preceding 80 characters to avoid matching unrelated UUIDs.
-    for m in HCAPTCHA_UUID_RE.finditer(raw_text):
+    # (Looked for on the page first: without the hint anywhere, no UUID can
+    # qualify, and scanning a large page for UUIDs is slow.)
+    for m in HCAPTCHA_UUID_RE.finditer(raw_text) if _HCAPTCHA_KEYWORD_RE.search(raw_text) else ():
         start = max(0, m.start() - _HCAPTCHA_WINDOW)
         if _HCAPTCHA_KEYWORD_RE.search(raw_text[start:m.start()]):
             _emit(accum, "hcaptcha", m.group(0), month)
@@ -92,7 +94,7 @@ def extract_captcha_providers(
         if _GEETEST_KEYWORD_RE.search(raw_text[start:m.start()]):
             _emit(accum, "geetest", m.group(0), month)
 
-    for m in FRIENDLY_CAPTCHA_SITEKEY_RE.finditer(raw_text):
+    for m in FRIENDLY_CAPTCHA_SITEKEY_RE.finditer(raw_text) if _FRIENDLY_KEYWORD_RE.search(raw_text) else ():
         start = max(0, m.start() - _CTX_WINDOW)
         if _FRIENDLY_KEYWORD_RE.search(raw_text[start:m.start()]):
             _emit(accum, "friendly_captcha", m.group(0), month)

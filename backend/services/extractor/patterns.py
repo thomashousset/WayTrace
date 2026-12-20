@@ -33,6 +33,10 @@ EMAIL_OBFUSCATED_AT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# The one piece of the pattern above no match can do without, "[at]" in its
+# spellings: it is looked for first, and most pages have none.
+EMAIL_OBFUSCATION_MARK_RE = re.compile(r"[\[\(\{]\s*(?:at|@)\s*[\]\)\}]", re.IGNORECASE)
+
 # JS-concatenation obfuscation: var e = "foo" + "@" + "bar.com".
 EMAIL_JS_CONCAT_RE = re.compile(
     r'"([A-Za-z0-9._%+\-]+)"\s*\+\s*"@"\s*\+\s*"([A-Za-z0-9.\-]+\.[A-Za-z]{2,})"'

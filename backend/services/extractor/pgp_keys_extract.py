@@ -72,6 +72,9 @@ _PKS_LOOKUP_RE = re.compile(r"/pks/lookup", re.IGNORECASE)
 def _keyserver_urls(text: str):
     """One URL per run of URL characters, up to the end of the run: its first
     URL when a /pks/lookup follows, else the first one on a known keyserver."""
+    # Nearly every page stops here: neither a lookup path nor a keyserver.
+    if not (_PKS_LOOKUP_RE.search(text) or _KEYSERVER_HOST_RE.search(text)):
+        return
     for start, scheme_end, end in url_runs(text):
         if _PKS_LOOKUP_RE.search(text, scheme_end, end):
             yield text[start:end]
@@ -146,10 +149,16 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
             },
         )
 
+    # A contiguous fingerprint and a key ID are only kept next to a PGP word:
+    # on a page that holds none of these words, the two scans find nothing.
+    pgp_words = any(k in low for k in _POS_KW)
+
     # 2. Fingerprints (contiguous + grouped). Dedupe per page by normalized fp.
     seen_fp: set[str] = set()
     for rx in (_FP_GROUPED4_RE, _FP_GROUPED8_RE, _FP_CONTIGUOUS_RE):
         contiguous = rx is _FP_CONTIGUOUS_RE
+        if contiguous and not pgp_words:
+            continue
         for m in rx.finditer(raw_text):
             fp = _clean_fp(m.group(0))
             if fp in seen_fp or not _is_real_fp(fp):
@@ -177,7 +186,7 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
             )
 
     # 3. Key IDs (0x...), only with PGP context nearby (else far too noisy).
-    for m in _KEYID_RE.finditer(raw_text):
+    for m in _KEYID_RE.finditer(raw_text) if pgp_words else ():
         if not any(k in _window(low, m.start(), m.end()) for k in _POS_KW):
             continue
         kid = m.group(1).upper()
