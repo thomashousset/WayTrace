@@ -172,6 +172,28 @@ async def test_export_csv_flattens_findings(client):
 
 
 @pytest.mark.anyio
+async def test_export_jsonl_is_one_record_per_line(client):
+    import json as _json
+    now = datetime.now(timezone.utc)
+    await save_job(
+        url_id="expjsonl", domain="ex.com", client_ip="1.1.1.1",
+        created_at=now, expires_at=now + timedelta(days=7), status="completed",
+        meta={"snapshots_analyzed": 3},
+        results={"emails": [{"value": "a@ex.com", "first_seen": "2020-01", "last_seen": "2021-02", "occurrences": 2},
+                            {"value": "b@ex.com", "first_seen": "2020-03", "last_seen": "2020-03", "occurrences": 1}]},
+    )
+    r = await client.get("/api/s/expjsonl/export.jsonl")
+    assert r.status_code == 200
+    assert "application/x-ndjson" in r.headers["content-type"]
+    assert r.headers["content-disposition"].endswith('.jsonl"')
+    lines = [_json.loads(line) for line in r.text.splitlines()]
+    assert lines[0]["record"] == "scan" and lines[0]["domain"] == "ex.com"
+    assert [x["value"] for x in lines[1:]] == ["a@ex.com", "b@ex.com"]
+    assert all(x["record"] == "finding" and x["category"] == "emails" for x in lines[1:])
+    assert (await client.get("/api/s/nope/export.jsonl")).status_code == 404
+
+
+@pytest.mark.anyio
 async def test_export_json_404_unknown(client):
     r = await client.get("/api/s/nope/export.json")
     assert r.status_code == 404
