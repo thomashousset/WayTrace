@@ -15,6 +15,18 @@ services:
     environment:
       - LOG_LEVEL=DEBUG
       - DATABASE_URL=/data/waytrace.db
+      # SQLite's temporary files go to the volume, not to the in-memory /tmp.
+      - SQLITE_TMPDIR=/data
+    # Same confinement as docker-compose.yml: no capability, no way to gain
+    # one, and a root filesystem the process cannot write to. /data and the two
+    # source mounts above stay writable; /tmp is memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 volumes:
