@@ -660,6 +660,11 @@ const I18N_EN = {
   'export.csv_d': 'One row per finding, for a spreadsheet',
   'export.json_d': 'Every finding, for your own tools',
   'export.html_d': 'Readable report, opens offline',
+  'more.shown': '{n} of {m} displayed',
+  'more.next': 'Show {n} more',
+  'more.all': 'Show all ({n})',
+  'more.cooc': 'Show the {n} other values',
+  'more.fav': 'Show the {n} other favicons',
 };
 
 const I18N = {
@@ -1410,6 +1415,11 @@ const I18N = {
     'Hashes': 'Empreintes',
     'No subdomains found in the archive.': "Aucun sous-domaine trouvé dans l'archive.",
     'No pivots to graph yet': 'Aucun pivot à représenter pour le moment',
+    'more.shown': '{n} sur {m} affichées',
+    'more.next': 'Afficher {n} de plus',
+    'more.all': 'Tout afficher ({n})',
+    'more.cooc': 'Afficher les {n} autres valeurs',
+    'more.fav': 'Afficher les {n} autres favicons',
   },
 };
 
@@ -4622,6 +4632,8 @@ let report2State = {
   presence: 'all',     // findings filter: 'all' | 'live' (in the latest capture) | 'gone' (not in it) | 'removed' (server-confirmed)
   expandedPage: null,
   feedAll: false,      // change feed: list every event instead of the newest few
+  rows: {},            // category -> rows asked for beyond the first page ('lanes:'+category for its timeline)
+  favAll: false,       // favicon strip: every era instead of the first few
   outByDomain: false,  // outgoing links: one row per linked site instead of per URL  // source_page_id whose co-occurrence panel is open, or null
 };
 let _r2 = { findings: [], info: null, byCat: new Map(), found: [], empty: [], job: null, lo: 0, hi: 0 };
@@ -4786,11 +4798,12 @@ function _r2DomainRows(list) {
         <span class="r2-src"><button type="button" class="r2-outlinks" data-host="${escAttr(g.host)}" onclick="report2OutShow(this.dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></span>
       </div>`).join('');
 }
-function report2OutByDomain(on) { report2State.outByDomain = !!on; report2RenderMain(); }
+function report2OutByDomain(on) { report2State.outByDomain = !!on; report2State.rows = {}; report2RenderMain(); }
 // From a domain back to its links: the per-link view, filtered on that host.
 function report2OutShow(host) {
   report2State.outByDomain = false;
   report2State.filter = host;
+  report2State.rows = {};
   const fi = document.getElementById('r2-filter');
   if (fi) fi.value = host;
   report2RenderMain(); report2RenderRail();
@@ -4832,7 +4845,11 @@ function renderReport2(info, findings, job) {
     if (!byPage.has(pid)) byPage.set(pid, []);
     byPage.get(pid).push(f);
   }
-  _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage };
+  // Position of each finding in the scan, so a row can name its finding
+  // (data-i) without a value ever being written into a handler.
+  const idx = new Map();
+  findings.forEach((f, i) => idx.set(f, i));
+  _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx };
   _r2Bounds();
 
   if (!report2State.openCat || (report2State.openCat !== '__all__' && !byCat.has(report2State.openCat))) {
@@ -4899,15 +4916,15 @@ function report2RailKey(ev, cat) {
 function report2KeyActivate(ev) {
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); }
 }
-function report2SetView(v) { report2State.view = v; report2Render(); }
+function report2SetView(v) { report2State.view = v; report2State.rows = {}; report2Render(); }
 function report2OpenCat(c, fromRail) {
-  report2State.openCat = c; report2State.filter = ''; report2State.view = 'cats'; report2Render();
+  report2State.openCat = c; report2State.filter = ''; report2State.view = 'cats'; report2State.rows = {}; report2Render();
   // The rail is rebuilt on every render; without this the keyboard user who
   // just chose a category landed back at the top of the page.
   if (fromRail) document.querySelector('#r2-rail .r2-rlink.on, #r2-rail .r2-rall.on')?.focus();
 }
 function report2ToggleEmpty() { report2State.showEmpty = !report2State.showEmpty; report2Render(); }
-function report2Filter(v) { report2State.filter = v || ''; report2RenderMain(); report2RenderRail(); }
+function report2Filter(v) { report2State.filter = v || ''; report2State.rows = {}; report2RenderMain(); report2RenderRail(); }
 function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
 function report2ToggleCat(c) {
   const s = report2State.checkedCats;
@@ -4988,7 +5005,7 @@ function wtMenuDismiss(ev) {
 document.addEventListener('click', wtMenuDismiss);
 document.addEventListener('keydown', wtMenuDismiss);
 
-function report2SetPresence(v) { report2State.presence = v; report2Render(); }
+function report2SetPresence(v) { report2State.presence = v; report2State.rows = {}; report2Render(); }
 
 /* DEMO 2.0 (B). Every finding already carries first_seen and last_seen as month
    indices, so the report can answer a question it has never been asked: what did
@@ -5157,6 +5174,7 @@ function report2RenderRail() {
 function report2RenderMain() {
   const main = document.getElementById('r2-main');
   if (!main) return;
+  _r2MoreJob++;   // rows still being appended belong to the panel this replaces
   if (report2State.view === 'activity') { main.innerHTML = report2ActivityHTML(); _r2Fade(main); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
@@ -5206,8 +5224,9 @@ function _r2Fade(main) {
   main.classList.add('r2-anim');
 }
 
-function _r2Rows(list) {
-  return `<div class="r2-colhead"><span>${t('value')}</span><span class="r">${t('occ.')}</span><span>${t('seen')}</span><span class="r r2-srch">${t('source')}</span></div>` +
+function _r2Rows(list, bare) {
+  // `bare` leaves the column header out: rows appended under a list that has one.
+  return (bare ? '' : `<div class="r2-colhead"><span>${t('value')}</span><span class="r">${t('occ.')}</span><span>${t('seen')}</span><span class="r r2-srch">${t('source')}</span></div>`) +
     list.map(f => {
       const span = (f.first_seen || f.last_seen)
         ? `${esc(f.first_seen || '?')} <span class="r2-arw">→</span> ${_r2IsLive(f) ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(f.last_seen)}</span>` : `<span class="r2-end">${esc(f.last_seen || '?')}</span>`}`
@@ -5219,10 +5238,10 @@ function _r2Rows(list) {
       const pid = f.metadata && f.metadata.source_page_id;
       const coCount = pid != null && _r2.byPage.has(pid) ? _r2.byPage.get(pid).length - 1 : 0;
       const chip = coCount > 0
-        ? `<button class="r2-cooc-chip${report2State.expandedPage === pid ? ' on' : ''}" title="${escAttr(t('Other findings on the same archived page'))}" onclick="report2ToggleCooc(event, ${pid})">+${coCount} ${esc(t('same page'))}</button>`
+        ? `<button class="r2-cooc-chip${report2State.expandedPage === pid ? ' on' : ''}" data-pid="${escAttr(pid)}" title="${escAttr(t('Other findings on the same archived page'))}" onclick="report2ToggleCooc(event, ${pid})">+${coCount} ${esc(t('same page'))}</button>`
         : '';
       const _fa = _r2Month(f.first_seen), _fb = _r2Month(f.last_seen);
-      const row = `<div class="r2-row"${_fa != null && _fb != null ? ` data-first="${_fa}" data-last="${_fb}"` : ''}>
+      const row = `<div class="r2-row" data-i="${_r2.idx.get(f)}"${_fa != null && _fb != null ? ` data-first="${_fa}" data-last="${_fb}"` : ''}>
         <span class="r2-val">
           <button class="r2-copy" title="${escAttr(t('Copy') + ': ' + f.value)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">⧉</button>
           <span class="r2-val-text" title="${escAttr(f.value)}">${esc(f.value)}</span>${_r2Chip(f)}${chip}
@@ -5246,28 +5265,147 @@ function _r2CoocPanel(pid, self) {
   for (const p of peers) { if (!byCat.has(p.category)) byCat.set(p.category, []); byCat.get(p.category).push(p); }
   const groups = [...byCat.entries()].map(([c, arr]) =>
     `<div class="r2-cooc-grp"><span class="r2-cooc-cat">${esc(catLabel(c))}</span>`
-    + arr.slice(0, 8).map(p => _r2Cut(p.value, 60, 'r2-cooc-val')).join('')
-    + (arr.length > 8 ? `<span class="r2-cooc-more">+${arr.length - 8}</span>` : '')
+    + arr.slice(0, R2_COOC).map(p => _r2Cut(p.value, 60, 'r2-cooc-val')).join('')
+    + (arr.length > R2_COOC ? `<button type="button" class="r2-cooc-more" data-pid="${escAttr(pid)}" data-cat="${escAttr(c)}" title="${escAttr(t('more.cooc').replace('{n}', arr.length - R2_COOC))}" onclick="report2CoocAll(this)">+${arr.length - R2_COOC}</button>` : '')
     + `</div>`).join('');
   return `<div class="r2-cooc-panel">
     <div class="r2-cooc-head">${t('Seen together on the same archived page')}${src ? ` <a href="${escAttr(src)}" target="_blank" rel="noopener">${t('view page')} ↗</a>` : ''}</div>
     ${groups}
   </div>`;
 }
+// Opens or closes the panel under the rows already on screen. Rebuilding the
+// whole list for one panel threw the reader back to the top of a long
+// category and dropped every row they had asked to see beyond the first page.
 function report2ToggleCooc(ev, pid) {
   ev.stopPropagation();
   report2State.expandedPage = (report2State.expandedPage === pid) ? null : pid;
-  report2RenderMain();
+  const main = document.getElementById('r2-main');
+  if (!main) return;
+  main.querySelectorAll('.r2-cooc-panel').forEach(p => p.remove());
+  main.querySelectorAll('.r2-cooc-chip').forEach(chip => {
+    const on = report2State.expandedPage != null && chip.dataset.pid === String(report2State.expandedPage);
+    chip.classList.toggle('on', on);
+    const row = chip.closest('.r2-row');
+    const f = on && row ? _r2.findings[parseInt(row.dataset.i, 10)] : null;
+    if (f) row.insertAdjacentHTML('afterend', _r2CoocPanel(report2State.expandedPage, f));
+  });
+}
+// The values a co-occurrence group left out behind its "+N".
+function report2CoocAll(btn) {
+  const panel = btn.closest('.r2-cooc-panel');
+  const row = panel && panel.previousElementSibling;
+  const self = row ? _r2.findings[parseInt(row.dataset.i, 10)] : null;
+  const pid = self && self.metadata ? self.metadata.source_page_id : null;
+  const rest = (_r2.byPage.get(pid) || [])
+    .filter(x => x !== self && x.category === btn.dataset.cat).slice(R2_COOC);
+  btn.insertAdjacentHTML('beforebegin', rest.map(p => _r2Cut(p.value, 60, 'r2-cooc-val')).join(''));
+  btn.remove();
+}
+
+/* A category opens on its first R2_PAGE rows. The counter used to stop at a
+   line of text, "Showing first 200 of 520", with no way to the other 320, and
+   rows are sorted by occurrences, so what stayed out of reach was the rare
+   values: a staging path seen once. The following rows are now one click
+   away, and they are appended to the list rather than rebuilt with it, a few
+   hundred per frame, so a category of twenty thousand rows fills in while the
+   page stays usable. */
+const R2_PAGE = 200;     // rows of a category before "show more"
+const R2_LANES = 24;     // lanes of a category's own timeline before "show more"
+const R2_CHUNK = 400;    // rows added per frame
+const R2_COOC = 8;       // values per category in a co-occurrence panel
+let _r2MoreJob = 0;      // bumped by every rebuild of the main panel
+
+// What the block of a category lists, in order: presence tab, then text filter.
+function _r2CatList(cat) {
+  const all = _r2ApplyPresence(_r2.byCat.get(cat) || []);
+  const q = _r2Query();
+  return q ? all.filter(f => f.value.toLowerCase().includes(q)) : all;
+}
+
+function _r2MoreText(shown, total) {
+  return t('more.shown').replace('{n}', nfmt(shown)).replace('{m}', nfmt(total));
+}
+
+// The bar under a capped list. `kind` is 'rows' or 'lanes'.
+function _r2MoreHTML(kind, cat, shown, total) {
+  if (shown >= total) return '';
+  const page = kind === 'lanes' ? R2_LANES : R2_PAGE;
+  const left = total - shown;
+  const btn = (step, label) => `<button type="button" class="r2-morebtn" data-step="${step}" onclick="report2ShowMore(this)">${esc(label)}</button>`;
+  return `<div class="r2-more${kind === 'lanes' ? ' r2-more-lanes' : ''}" data-kind="${kind}" data-cat="${escAttr(cat)}" data-shown="${shown}">`
+    + `<span class="r2-more-n" role="status">${esc(_r2MoreText(shown, total))}</span>`
+    + (left > page ? btn(page, t('more.next').replace('{n}', page)) : '')
+    + btn(0, left > page ? t('more.all').replace('{n}', nfmt(total)) : t('more.next').replace('{n}', left))
+    + `</div>`;
+}
+
+function report2ShowMore(btn) {
+  const bar = btn.closest('.r2-more');
+  if (!bar || bar.dataset.busy) return;
+  const kind = bar.dataset.kind, cat = bar.dataset.cat;
+  const lanes = kind === 'lanes';
+  const list = lanes ? _r2ApplyPresence(_r2.byCat.get(cat) || []) : _r2CatList(cat);
+  const step = parseInt(btn.dataset.step, 10) || 0;
+  let shown = parseInt(bar.dataset.shown, 10) || 0;
+  const target = step ? Math.min(list.length, shown + step) : list.length;
+  // Remembered, so a rebuild of the panel (a language switch, the change feed
+  // unfolding) brings back as many rows as were on screen.
+  report2State.rows[(lanes ? 'lanes:' : '') + cat] = target;
+  const hadFocus = document.activeElement === btn;
+  bar.dataset.busy = '1';
+  bar.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const count = bar.querySelector('.r2-more-n');
+  const before = bar.previousElementSibling;   // last line already on screen
+  const job = _r2MoreJob;
+  const tick = () => {
+    // The panel was rebuilt meanwhile (another category, a filter): the list
+    // this was filling is gone, and the rebuild drew what it had to.
+    if (job !== _r2MoreJob || !bar.isConnected) return;
+    const upto = Math.min(target, shown + R2_CHUNK);
+    const part = list.slice(shown, upto);
+    if (lanes) _r2SetBoundsFrom(list);   // other renders move the shared axis bounds
+    bar.insertAdjacentHTML('beforebegin', lanes
+      ? part.map(f => _r2Lane(f.value, f.first_seen, f.last_seen, { faded: !_r2IsLive(f), removed: _r2IsRemoved(f) })).join('')
+      : _r2Rows(part, true));
+    shown = upto;
+    if (count) count.textContent = _r2MoreText(shown, list.length);
+    if (shown < target) { requestAnimationFrame(tick); return; }
+    if (!lanes && SCRUB.at != null) applyScrubToRows();
+    const block = bar.closest('.r2-catblock');
+    const note = !lanes && block && block.querySelector('.r2-dhead .r2-filtered');
+    if (note) note.textContent = _r2ShownNote(shown, list.length, (_r2.byCat.get(cat) || []).length);
+    bar.insertAdjacentHTML('afterend', _r2MoreHTML(kind, cat, shown, list.length));
+    const next = bar.nextElementSibling;
+    bar.remove();
+    // Keep a keyboard reader where they were: on the same button while there
+    // is more to show, on the first line that just arrived once there is not.
+    if (!hadFocus) return;
+    const again = next && next.classList.contains('r2-more') ? next.querySelector('.r2-morebtn') : null;
+    const first = before && before.nextElementSibling;
+    const land = again || (first && first.querySelector('button, a[href]'));
+    if (land) land.focus();
+    else if (first) { first.tabIndex = -1; first.focus(); }   // a lane holds nothing focusable
+  };
+  tick();
+}
+
+// The count beside a category name: how many rows are on screen when the list
+// is cut, otherwise how many match when a filter or a tab narrows it.
+function _r2ShownNote(shown, listed, total) {
+  if (shown < listed) return _r2MoreText(shown, listed);
+  return listed !== total ? `${listed} ${t('shown')}` : '';
 }
 
 function report2CatBlock(cat, withActivity, isEmpty) {
   const total = _r2.byCat.get(cat) || [];
   const all = _r2ApplyPresence(total);   // still-present / disappeared filter
-  const q = report2State.filter.toLowerCase();
-  const list = q ? all.filter(f => f.value.toLowerCase().includes(q)) : all;
+  const list = _r2CatList(cat);
   const desc = CAT_DESCRIPTIONS[cat] ? t(CAT_DESCRIPTIONS[cat]) : '';
-  const filtered = (list.length !== total.length)
-    ? `<span class="r2-filtered">${list.length} ${t('shown')}</span>` : '';
+  // Grouped by site, outgoing links are a short list and are not cut.
+  const byDomain = cat === 'outgoing_links' && report2State.outByDomain;
+  const shown = byDomain ? list.length : Math.min(list.length, Math.max(R2_PAGE, report2State.rows[cat] || 0));
+  const note = _r2ShownNote(shown, list.length, total.length);
+  const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const head = `<div class="r2-dhead"><span class="r2-name">${esc(catLabel(cat))}</span><span class="r2-cnt">${total.length}</span>${filtered}
     <span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-copycol" onclick="report2CopyCol('${cat}', event)">${t('copy column')}</span></div>
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
@@ -5286,9 +5424,8 @@ function report2CatBlock(cat, withActivity, isEmpty) {
       : report2State.presence === 'gone' ? t('nothing in this tab') : t('nothing matches the filter');
     return `<div class="r2-catblock">${head}<div class="r2-emptystate">${why}</div></div>`;
   }
-  const CAP = 200;
-  const rows = (cat === 'outgoing_links' && report2State.outByDomain) ? _r2DomainRows(list) : _r2Rows(list.slice(0, CAP));
-  const more = list.length > CAP ? `<div class="r2-more">${t('Showing first')} ${CAP} ${t('of')} ${list.length}</div>` : '';
+  const rows = byDomain ? _r2DomainRows(list) : _r2Rows(list.slice(0, shown));
+  const more = _r2MoreHTML('rows', cat, shown, list.length);
   const act = withActivity ? report2CatActivity(cat, all) : '';
   return `<div class="r2-catblock">${head}${rows}${more}${act}</div>`;
 }
@@ -5298,11 +5435,13 @@ function report2CatActivity(cat, list) {
   // are faded based on the global archive end (not this local axis), so a value
   // that stopped before the archive's latest month reads as disappeared.
   _r2SetBoundsFrom(list);
-  const lanes = list.slice(0, 24).map(f => _r2Lane(f.value, f.first_seen, f.last_seen, { faded: !_r2IsLive(f), removed: _r2IsRemoved(f) })).join('');
+  // The timeline drew the 24 most frequent values and stopped without a word.
+  const nLanes = Math.min(list.length, Math.max(R2_LANES, report2State.rows['lanes:' + cat] || 0));
+  const lanes = list.slice(0, nLanes).map(f => _r2Lane(f.value, f.first_seen, f.last_seen, { faded: !_r2IsLive(f), removed: _r2IsRemoved(f) })).join('');
   if (!lanes.trim()) return '';
   return `<div class="r2-act">
     <div class="r2-ah"><span class="i">▚</span> ${t('Activity of')} <b>${esc(catLabel(cat))}</b> · ${t('when each value was visible')}</div>
-    <div class="r2-tl"><div class="r2-years">${_r2Years()}</div>${lanes}</div>
+    <div class="r2-tl"><div class="r2-years">${_r2Years()}</div>${lanes}${_r2MoreHTML('lanes', cat, nLanes, list.length)}</div>
     ${_r2Feed(list, 6)}
   </div>`;
 }
@@ -5370,7 +5509,7 @@ function firstMonthStr(mi) {                 // month index -> "YYYY-MM"
 function report2Favicons() {
   const favs = _r2.byCat.get('favicons') || [];
   if (!favs.length) return '';
-  const cells = favs.slice(0, 6).map(f => {
+  const cells = favs.slice(0, report2State.favAll ? favs.length : 6).map(f => {
     const m = f.metadata || {};
     const src = (m.source_url && m.source_url.includes('web.archive.org'))
       ? m.source_url.replace(/(\/web\/\d+)\//, '$1im_/') : '';
@@ -5382,8 +5521,12 @@ function report2Favicons() {
     return `<div class="r2-favera"><div class="r2-favico">${img}</div>
       <span class="r2-favm"><b>${esc(span || '·')}</b>${hash ? esc(hash) : ''}</span></div>`;
   }).join('<span class="r2-favarr">→</span>');
-  return `<div class="r2-favstrip"><span class="r2-favlbl">${t('Favicon over time')}</span>${cells}</div>`;
+  const rest = report2State.favAll ? 0 : favs.length - 6;
+  return `<div class="r2-favstrip"><span class="r2-favlbl">${t('Favicon over time')}</span>${cells}`
+    + (rest > 0 ? `<button type="button" class="r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
+    + `</div>`;
 }
+function report2FavAll() { report2State.favAll = true; report2RenderMain(); }
 
 function report2Copy(ev) {
   ev.stopPropagation();
@@ -5407,9 +5550,7 @@ function report2Copy(ev) {
 }
 function report2CopyCol(cat, ev) {
   // Copy exactly what's shown: honour the presence filter, then the text filter.
-  const all = _r2ApplyPresence(_r2.byCat.get(cat) || []);
-  const q = report2State.filter.toLowerCase();
-  const list = q ? all.filter(f => f.value.toLowerCase().includes(q)) : all;
+  const list = _r2CatList(cat);
   const btn = ev && ev.currentTarget;
   copyText(list.map(f => f.value).join('\n'), null)
     .then((ok) => {
@@ -5436,6 +5577,7 @@ window.report2RailKey = report2RailKey;
 window.report2KeyActivate = report2KeyActivate;
 window.report2SetPresence = report2SetPresence;
 window.report2ToggleCooc = report2ToggleCooc;
+window.report2ShowMore = report2ShowMore;
 window.renderReport2 = renderReport2;
 
 
@@ -5506,6 +5648,8 @@ function renderV2InLegacyView(job) {
   report2State.presence = 'all';
   report2State.expandedPage = null;
   report2State.view = 'cats';
+  report2State.rows = {};
+  report2State.favAll = false;
   // The scrubber date too: left at another scan's month, it dimmed every row
   // and zeroed every rail count of a scan whose years do not include it,
   // under a label naming that foreign month.

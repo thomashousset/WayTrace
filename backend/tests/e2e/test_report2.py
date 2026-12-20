@@ -557,3 +557,59 @@ def test_the_coverage_sentence_never_invents_a_zero(live_server, page):
     # Nothing known at all: no number claimed.
     silent = _header_text(page, {"total_findings": 12})
     assert not bare_zero.search(silent), silent
+
+
+# --- a category longer than one page ---
+
+def _many(n, cat="endpoints"):
+    return [{"id": i, "category": cat, "value": f"/path/{i:05d}", "first_seen": "2015-01",
+             "last_seen": "2024-06", "occurrences": n - i, "metadata": {}} for i in range(n)]
+
+
+def test_a_long_category_offers_the_following_rows(live_server, page):
+    _open_with(page, live_server, _many(520))
+    rows = page.locator("#r2-main .r2-row")
+    assert rows.count() == 200
+    bar = page.locator("#r2-main .r2-more[data-kind='rows']")
+    assert "200" in bar.inner_text() and "520" in bar.inner_text()
+    # The heading says the list is cut, before any scrolling.
+    assert "200" in page.locator("#r2-main .r2-dhead .r2-filtered").inner_text()
+    bar.locator(".r2-morebtn", has_text="Show 200 more").click()
+    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 400")
+    # The rows were appended: the first one is the same node as before.
+    assert page.locator("#r2-main .r2-row").first.inner_text().startswith("⧉")
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 120 more").click()
+    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 520")
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+    assert "/path/00519" in page.locator("#r2-main").inner_text()
+
+
+def test_show_all_fills_a_huge_category_without_freezing_the_page(live_server, page):
+    _open_with(page, live_server, _many(6000))
+    page.evaluate("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f); })()")
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show all").click()
+    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 6000", timeout=15000)
+    # Frames kept coming while the rows were added: the work was sliced.
+    assert page.evaluate("window.__frames") > 5
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+
+
+def test_appended_rows_follow_the_filter_that_was_typed(live_server, page):
+    _open_with(page, live_server, _many(900))
+    page.fill("#r2-filter", "/path/00")          # 00000..00899 all match
+    assert page.locator("#r2-main .r2-row").count() == 200
+    page.fill("#r2-filter", "/path/000")         # 00000..00099
+    assert page.locator("#r2-main .r2-row").count() == 100
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+
+
+def test_the_co_occurrence_panel_opens_without_dropping_appended_rows(live_server, page):
+    data = _many(450)
+    for f in data:
+        f["metadata"] = {"source_page_id": f["id"] // 2}
+    _open_with(page, live_server, data)
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 200 more").click()
+    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 400")
+    page.locator("#r2-main .r2-row", has_text="/path/00390").locator(".r2-cooc-chip").click()
+    assert page.locator("#r2-main .r2-row").count() == 400
+    assert "/path/00391" in page.locator("#r2-main .r2-cooc-panel").first.inner_text()
