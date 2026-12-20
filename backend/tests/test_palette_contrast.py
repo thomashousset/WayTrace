@@ -164,6 +164,37 @@ def _rule(selector: str) -> str:
     return src[start:src.index("}", start)]
 
 
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_a_box_on_the_open_row_keeps_its_outline(palette, name):
+    """An unchecked box is told from its row by its border alone, and the
+    row a detail is open on is drawn on --surface3 (.dt tbody tr.is-open):
+    the dark face's border was 2.61:1 there."""
+    _check(palette, name, [("--border-strong", "--surface2"), ("--border-strong", "--surface3")], AA_LARGE)
+
+
+def _token(rule: str, prop: str) -> str:
+    m = re.search(r"(?:^|[\s;{])" + re.escape(prop) + r":\s*var\((--[a-z0-9-]+)\)", rule)
+    assert m, f"no {prop}: var(--…) in {rule[:80]!r}"
+    return m.group(1)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_a_checked_control_and_a_progress_bar_reach_three_to_one(palette, name):
+    """WCAG 1.4.11. The edge of a checked box, radio or switch, the colour
+    of the native controls, and the fill of a progress bar, against every
+    ground they are drawn on. The light face's fill, #F58028, is 2.62:1 on
+    white: they take a token that reaches 3:1 there."""
+    src = CSS.read_text(encoding="utf-8")
+    edge = _token(_rule('input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate'), "border-color")
+    native = re.search(r"accent-color:\s*var\((--[a-z0-9-]+)\)", src).group(1)
+    fill = _token(_rule(".progress > i, .pub-run-bar-fill {"), "background")
+    track = _token(_rule(".progress, .pub-run-bar, .scope-wait-bar {"), "background")
+    grounds = SURFACES + ("--surface3",)
+    pairs = [(edge, bg) for bg in grounds] + [(native, bg) for bg in grounds]
+    pairs += [(fill, track)] + [(fill, bg) for bg in SURFACES]
+    _check(palette, name, pairs, AA_LARGE)
+
+
 def test_fields_are_outlined_with_the_token_that_reaches_three_to_one():
     """The measure above is worth nothing if the field uses another border."""
     body = _rule("\n    .input")

@@ -654,10 +654,10 @@
            text search; the presence tabs; the filters in force as tokens. -->
       <div class="rp-query" id="r2-query">
         <div class="rq-row rq-row1">
-          <div class="seg r2-views" role="tablist" aria-label="Report view">
-            <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
-            <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
-            <button id="r2-vbtn-urls" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('urls')"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> <span class="seg-lbl" data-i18n="urls.tab">URLs</span></button>
+          <div class="seg r2-views" role="tablist" aria-label="Report view" onkeydown="report2ViewKey(event)">
+            <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
+            <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
+            <button id="r2-vbtn-urls" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> <span class="seg-lbl" data-i18n="urls.tab">URLs</span></button>
           </div>
           <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
           <label class="r2-search rq-filter">
@@ -694,8 +694,12 @@
       <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
       <div class="r2-body">
         <aside class="r2-rail" id="r2-rail" aria-label="Categories" data-i18n-aria="Categories"></aside>
-        <div class="r2-main" id="r2-main"></div>
+        <div class="r2-main" id="r2-main" role="tabpanel" aria-labelledby="r2-vbtn-cats"></div>
       </div>
+      <!-- What a filter or a tab leaves on screen, said once it changes. One
+           region for the page's lifetime: a live region drawn with its text
+           is not announced. -->
+      <div class="sr-only" id="r2-live" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- Values ticked in the table, and what can be done with them. -->
       <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" hidden></div>
     </div>
@@ -716,7 +720,7 @@
 </div>
 </main>
 
-<aside id="export-drawer" class="exp-drawer" aria-hidden="true" inert aria-label="Export findings">
+<aside id="export-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-label="Export findings">
   <header class="exp-header">
     <h2 class="exp-title" data-i18n="Export">Export</h2>
     <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close export"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
@@ -747,7 +751,7 @@
 
 <div class="fd-backdrop" id="fd-backdrop" aria-hidden="true" onclick="closeFindingDrawer()"></div>
 
-<aside id="finding-drawer" class="fd-drawer" aria-hidden="true" inert aria-label="Finding details">
+<aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details">
   <header class="fd-header">
     <h2 class="fd-title" data-i18n="fd.title">Finding</h2>
     <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close details"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>

@@ -889,6 +889,7 @@ const I18N_EN = {
   'rp.col.value': "Value",
   'rp.sel.all': "Select every row of this list",
   'rp.sel.one': "Select this value",
+  'rp.sel.v': 'Select: {v}',
   'rp.sel.n1': "value selected",
   'rp.sel.n': "values selected",
   'rp.sel.follow': "Follow in the timeline",
@@ -1993,6 +1994,10 @@ const I18N = {
     'rp.col.value': "Valeur",
     'rp.sel.all': "Sélectionner toutes les lignes de cette liste",
     'rp.sel.one': "Sélectionner cette valeur",
+    'rp.sel.v': 'Sélectionner : {v}',
+    'Switch to light': 'Passer au thème clair',
+    'Switch to dark': 'Passer au thème sombre',
+    'filter by domain…': 'filtrer par domaine…',
     'rp.sel.n1': "valeur sélectionnée",
     'rp.sel.n': "valeurs sélectionnées",
     'rp.sel.follow': "Suivre dans la chronologie",
@@ -7052,6 +7057,7 @@ function report2OutShow(host) {
   if (fi) fi.value = host;
   report2RenderMain(); report2RenderRail();
   _r2SyncUrl(true);
+  _r2Refocus(null, '#r2-filter');
 }
 
 
@@ -7199,7 +7205,11 @@ function report2RailKey(ev, cat) {
 function report2KeyActivate(ev) {
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); }
 }
-function report2SetView(v) { report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+function report2SetView(v) {
+  report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true);
+  // From the selection bar ("follow in the timeline"), gone in that view.
+  _r2Refocus(null, document.querySelector('#r2-query .r2-views [aria-selected="true"]'));
+}
 // A category that this scan can show: one with findings, one that was
 // searched and came back empty, or the flat list of everything.
 function _r2CatOk(c) { return !!c && (c === '__all__' || _r2.byCat.has(c) || REPORT2_SCOPE.includes(c)); }
@@ -7212,11 +7222,14 @@ function report2OpenCat(c, fromRail) {
   if (c !== '__all__' || !_r2Query()) report2State.openCat = c;
   if (c !== '__all__') report2State.tier = null;
   report2State.pick = null;
+  const fromSheet = _r2SheetOpen();
   report2State.rows = {}; report2Sheet(false); report2Render();
   _r2SyncUrl(true);
   // The rail is rebuilt on every render; without this the keyboard user who
-  // just chose a category landed back at the top of the page.
-  if (fromRail) document.querySelector('#r2-rail .r2-rlink.on, #r2-rail .r2-rall.on')?.focus();
+  // just chose a category landed back at the top of the page. From the sheet
+  // of a phone, the rail is hidden again: the sheet gave the focus back to
+  // its button.
+  if (fromRail && !fromSheet) document.querySelector('#r2-rail .r2-rlink.on, #r2-rail .r2-rall.on')?.focus();
 }
 // A tier heading of the rail: every category of that tier in one table.
 function report2OpenTier(tier) {
@@ -7383,6 +7396,8 @@ function report2Pick(i) {
   report2Render();
   _r2SyncUrl(true);
   document.getElementById('r2-query')?.scrollIntoView({ block: 'start' });
+  // The summary was drawn again: the table it opened on takes the focus.
+  _r2Refocus(null, '#r2-main .r2-name');
 }
 
 // The one list every count, copy, export and table reads: presence, then
@@ -7531,17 +7546,19 @@ function _r2SrcDate(f) {
 function report2RenderSummary() {
   const el = document.getElementById('r2-summary');
   if (!el) return;
+  const fk = _r2FocusKey();
   const nf = _r2.findings.length;
   const by = { live: 0, gone: 0, removed: 0 };
   for (const f of _r2.findings) by[_r2State(f)] += 1;
   const p = report2State.presence;
   const tab = (key, label, count, title) =>
-    `<button class="wt-tab${p === key ? ' on' : ''}" aria-pressed="${p === key}"`
+    `<button class="wt-tab${p === key ? ' on' : ''}" aria-pressed="${p === key}" data-fk="pres:${key}"`
     + (title ? ` title="${escAttr(title)}"` : '')
-    + ` ${count || p === key ? '' : 'disabled'} onclick="report2SetPresence('${key}')">`
+    + ` ${count || p === key ? '' : 'disabled'} onclick="report2SetPresence(${jsArg(key)})">`
     + (key === 'all' ? '' : `<span class="glyph glyph-${R2_STATE[key].cls}" aria-hidden="true"></span>`)
     + `${esc(label)}<span class="wt-tabn">${nfmt(count)}</span></button>`;
   const shown = _r2List().rows.length;
+  const said = t('rp.shown').replace('{n}', nfmt(shown)).replace('{m}', nfmt(nf));
   el.innerHTML =
     `<div class="wt-tabs" role="group" aria-label="${escAttr(t('Filter by presence'))}">`
     + tab('all', t('All'), nf)
@@ -7549,7 +7566,21 @@ function report2RenderSummary() {
     + tab('live', t('rp.st.live'), by.live, t('pres.live_t'))
     + tab('gone', t('rp.st.gone'), by.gone, t('pres.gone_t'))
     + `</div>`
-    + `<span class="r2-sum-stats" role="status">${esc(t('rp.shown').replace('{n}', nfmt(shown)).replace('{m}', nfmt(nf)))}</span>`;
+    + `<span class="r2-sum-stats">${esc(said)}</span>`;
+  _r2Announce(said);
+  _r2Refocus(fk);
+}
+/* Said by the one live region of the report (#r2-live), a node that lives
+   as long as the page: a status region drawn together with its text, as
+   the count and the line of the filter were, is in general not announced.
+   Only a change is said, and nothing while a report is being opened. */
+let _r2Said = '';
+let _r2Quiet = false;
+function _r2Announce(text) {
+  const live = document.getElementById('r2-live');
+  if (!live || text === _r2Said) return;
+  _r2Said = text;
+  live.textContent = _r2Quiet ? '' : text;
 }
 // An open menu (<details class="wt-menu">) closes on Escape, on an outside
 // click and once one of its items is chosen.
@@ -7572,16 +7603,36 @@ function report2SetPresence(v) { report2State.presence = v; report2State.rows = 
 function report2RenderTokens() {
   const box = document.getElementById('r2-tokens');
   if (!box) return;
+  const fk = _r2FocusKey();
   const s = report2State, out = [];
-  const tok = (k, v, fn) => out.push(`<button type="button" class="token" onclick="${fn}" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
-  if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), "report2OpenCat('__all__')");
-  if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), s.tier, `report2OpenTier('${s.tier}')`);
-  if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'report2ClearPick()');
-  if (_r2Query()) tok(t('rp.tok.text'), '"' + s.filter.trim() + '"', 'report2FilterClear()');
-  if (s.presence !== 'all') tok(t('rp.tok.state'), t(R2_STATE[s.presence].label), "report2SetPresence('all')");
-  if (s.period) tok(t('rp.tok.period'), s.period.from === s.period.to ? String(s.period.from) : s.period.from + '–' + s.period.to, 'report2SetPeriod()');
+  const tok = (k, v, kind) => out.push(`<button type="button" class="token" data-fk="tok:${kind}" onclick="report2DropToken(${jsArg(kind)})" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
+  if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), 'cat');
+  if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), s.tier, 'tier');
+  if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'pick');
+  if (_r2Query()) tok(t('rp.tok.text'), '"' + s.filter.trim() + '"', 'text');
+  if (s.presence !== 'all') tok(t('rp.tok.state'), t(R2_STATE[s.presence].label), 'state');
+  if (s.period) tok(t('rp.tok.period'), s.period.from === s.period.to ? String(s.period.from) : s.period.from + '–' + s.period.to, 'period');
   box.hidden = !out.length;
-  box.innerHTML = out.join('') + (out.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button>` : '');
+  box.innerHTML = out.join('') + (out.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm" data-fk="tok:all" onclick="report2DropToken('all')">${esc(t('rp.clear_all'))}</button>` : '');
+  _r2Refocus(fk);
+}
+// A token removes its filter. The token is gone with it: the focus moves to
+// the token now in its place, or to the filter field when none is left.
+function report2DropToken(kind) {
+  const box = document.getElementById('r2-tokens');
+  const was = box ? [...box.querySelectorAll('.token')].findIndex(b => b.dataset.fk === 'tok:' + kind) : -1;
+  const s = report2State;
+  if (kind === 'cat') report2OpenCat('__all__');
+  else if (kind === 'tier') report2OpenTier(s.tier);
+  else if (kind === 'pick') report2ClearPick();
+  else if (kind === 'text') report2Filter('');
+  else if (kind === 'state') report2SetPresence('all');
+  else if (kind === 'period') report2SetPeriod();
+  else if (kind === 'all') report2ClearAll();
+  else return;
+  if (!_r2FocusLost()) return;
+  const left = box ? box.querySelectorAll('.token') : [];
+  _r2Refocus(null, left.length ? left[Math.min(Math.max(was, 0), left.length - 1)] : '#r2-filter');
 }
 function report2ClearPick() { report2State.pick = null; report2State.rows = {}; report2Render(); }
 function report2ClearAll() {
@@ -7590,6 +7641,7 @@ function report2ClearAll() {
   s.presence = 'all'; s.period = null; s.rows = {};
   report2Render();
   _r2SyncUrl(true);
+  _r2Refocus(null, '#r2-filter');
 }
 
 // The period menu: two years, the span of the report by default.
@@ -7601,6 +7653,7 @@ function report2RenderPeriod() {
   host.hidden = !dated;
   if (!dated) return;
   const p = report2State.period;
+  const fk = _r2FocusKey();
   const label = p ? (p.from === p.to ? String(p.from) : p.from + '–' + p.to) : t('rp.period.all');
   const opts = (sel) => { let o = ''; for (let y = lo; y <= hi; y++) o += `<option value="${y}"${y === sel ? ' selected' : ''}>${y}</option>`; return o; };
   host.querySelector('summary').innerHTML = `${icon('calendar')} ${esc(t('rp.period'))}: ${esc(label)} ${icon('chevron-down', 'ic-sm wt-menu-caret')}`;
@@ -7608,16 +7661,28 @@ function report2RenderPeriod() {
     `<p class="r2-period-h">${esc(t('rp.period.h'))}</p>`
     + `<div class="r2-period-row"><label class="label">${esc(t('rp.period.from'))}<select id="r2-period-from" class="input" onchange="report2PeriodFromMenu()">${opts(p ? p.from : lo)}</select></label>`
     + `<label class="label">${esc(t('rp.period.to'))}<select id="r2-period-to" class="input" onchange="report2PeriodFromMenu()">${opts(p ? p.to : hi)}</select></label></div>`
-    + (p ? `<button type="button" class="btn btn-sm" onclick="report2SetPeriod()">${esc(t('rp.period.reset'))}</button>` : '');
+    + (p ? `<button type="button" class="btn btn-sm" onclick="report2PeriodReset()">${esc(t('rp.period.reset'))}</button>` : '');
+  _r2Refocus(fk);
+}
+// The reset button is gone once it has done its work: the first list of the
+// menu takes the focus.
+function report2PeriodReset() {
+  report2SetPeriod();
+  _r2Refocus(null, '#r2-period-from');
 }
 
+const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls']];
 function report2Render() {
-  // Sync the view toggle buttons.
-  [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls']].forEach(([id, v]) => {
+  const fk = _r2FocusKey();
+  // Sync the view toggle buttons: one tab in the Tab order, the selected
+  // one, the others reached with the arrows (report2ViewKey).
+  R2_VIEWS.forEach(([id, v]) => {
     const b = document.getElementById(id);
     if (!b) return;
     const on = report2State.view === v;
     b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on) document.getElementById('r2-main')?.setAttribute('aria-labelledby', id);
   });
   // The inventory is a list of its own: the rail, the presence tabs and the
   // filters of the findings step aside while it is open.
@@ -7633,6 +7698,60 @@ function report2Render() {
   report2RenderSelbar();
   _r2MeasureQuery();
   _reportTabTitle();
+  _r2Refocus(fk);
+}
+// The arrows, Home and End move between the three views, as in any tab list.
+function report2ViewKey(ev) {
+  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  if (!(ev.key in keys) && ev.key !== 'Home' && ev.key !== 'End') return;
+  ev.preventDefault();
+  const i = R2_VIEWS.findIndex(([, v]) => v === report2State.view);
+  const n = R2_VIEWS.length;
+  const j = ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : (i + keys[ev.key] + n) % n;
+  report2SetView(R2_VIEWS[j][1]);
+  document.getElementById(R2_VIEWS[j][0])?.focus();
+}
+
+/* ---- Where the keyboard was ----
+   Most controls of the report are drawn again, through innerHTML, by the
+   action they start: a filter chip, a presence tab, a period list, the
+   button of the summary. The browser then sends the focus back to <body>
+   and the next Tab starts again from the top of the page (WCAG 2.4.3).
+   Each such control carries a stable key (data-fk) or an id; a render notes
+   the key of the focused control before it draws, and gives the focus back
+   to the control of the same key after, if the focus was lost meanwhile.
+   A control that is gone after its own action (a "show all" button) says
+   where the focus goes instead, where it is handled. */
+function _r2FocusKey() {
+  const a = document.activeElement;
+  if (!a || a === document.body || !a.closest) return null;
+  const k = a.closest('[data-fk]');
+  if (k) return k.getAttribute('data-fk');
+  return a.id ? '#' + a.id : null;
+}
+function _r2FocusLost() {
+  const a = document.activeElement;
+  return !a || a === document.body || !a.isConnected;
+}
+function _r2Focus(el) {
+  if (!el) return false;
+  try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (_e) { return false; } }
+  return document.activeElement === el;
+}
+// Keys are written by this file only ([a-z0-9:_-], see data-fk below).
+function _r2FkEl(key) {
+  if (!key) return null;
+  if (key[0] === '#') return document.getElementById(key.slice(1));
+  return /^[A-Za-z0-9:_-]+$/.test(key) ? document.querySelector(`[data-fk="${key}"]`) : null;
+}
+function _r2Refocus(key, fallback) {
+  if (!_r2FocusLost()) return;
+  const el = _r2FkEl(key);
+  if (el && !el.disabled && _r2Focus(el)) return;
+  if (!fallback) return;
+  const alt = typeof fallback === 'string' ? document.querySelector(fallback) : fallback;
+  if (alt && alt.tabIndex < 0 && !alt.matches('a[href], button, input, select, textarea, summary')) alt.tabIndex = -1;
+  _r2Focus(alt);
 }
 // The query bar is sticky and its height changes with its tokens: the rail
 // and the head of the table stick just under it.
@@ -7659,18 +7778,26 @@ function report2ToggleOverview() {
 function _r2OverviewOpen() {
   try { return localStorage.getItem('wt_overview') !== '0'; } catch (_) { return true; }
 }
-function report2MoreHighlights() { report2State.hlAll = true; report2RenderOverview(); }
+// The button goes with the list it completes: the first highlight it brought
+// takes the focus.
+function report2MoreHighlights() {
+  report2State.hlAll = true;
+  report2RenderOverview();
+  _r2Refocus(null, document.querySelectorAll('#r2-overview .r2-hls > .r2-hl > summary')[R2_HL]);
+}
 function report2RenderOverview() {
   const box = document.getElementById('r2-overview');
   if (!box) return;
+  const fk = _r2FocusKey();
   if (!_r2.findings.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   const open = _r2OverviewOpen();
   box.classList.toggle('is-open', open);
   const head = `<div class="r2-ov-h"><h2 class="ov" id="r2-ov-title">${esc(t('rp.summary'))}</h2>`
-    + `<button type="button" class="btn btn-ghost btn-sm btn-icon r2-ov-toggle" aria-expanded="${open}" aria-controls="r2-ov-body" onclick="report2ToggleOverview()" aria-label="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}" title="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}">${icon('chevron-down', 'ic-sm')}</button></div>`;
-  if (!open) { box.innerHTML = head; return; }
+    + `<button type="button" class="btn btn-ghost btn-sm btn-icon r2-ov-toggle" data-fk="ov-toggle" aria-expanded="${open}" aria-controls="r2-ov-body" onclick="report2ToggleOverview()" aria-label="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}" title="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}">${icon('chevron-down', 'ic-sm')}</button></div>`;
+  if (!open) { box.innerHTML = head; _r2Refocus(fk); return; }
   box.innerHTML = head + `<div class="r2-ov-body" id="r2-ov-body">${_r2CoverageCard()}${_r2HighlightsCard()}${_r2PresenceCard()}</div>`;
+  _r2Refocus(fk);
 }
 // Values on record per year: how many of the report's values were seen at
 // some point of each year. The archive's own captures per year are not in a
@@ -7757,13 +7884,13 @@ function _r2HighlightsCard() {
     const cat = _r2HighlightCat(h);
     const vals = Array.isArray(h.values) ? h.values : [];
     const tip = _r2HlText(h, 'tip');
-    return `<details class="r2-hl tier-${tier}"><summary><span class="shape" aria-hidden="true"></span>`
+    return `<details class="r2-hl tier-${tier}"><summary data-fk="hl:${Number(i)}"><span class="shape" aria-hidden="true"></span>`
       + `<span class="r2-hl-t">${esc(_r2HlText(h, 'title'))}</span>${icon('chevron-right', 'ic-sm r2-hl-chev')}</summary>`
       + `<div class="r2-hl-b">`
       + (h.detail ? `<p>${esc(h.detail)}</p>` : '')
       + (tip ? `<p class="r2-hl-tip"><b>${esc(t('rp.hl.tip'))}</b> ${esc(tip)}</p>` : '')
       + (vals.length ? `<p class="r2-hl-vals">${vals.slice(0, 6).map(v => `<code>${esc(String(v).slice(0, 80))}</code>`).join('')}${vals.length > 6 ? `<span class="meta">+${vals.length - 6}</span>` : ''}</p>` : '')
-      + (cat && _r2.byCat.has(cat) ? `<button type="button" class="btn btn-sm" onclick="report2Pick(${i})">${esc(t(vals.length ? 'rp.hl.show' : 'rp.hl.open').replace('{c}', catLabel(cat)))}</button>` : '')
+      + (cat && _r2.byCat.has(cat) ? `<button type="button" class="btn btn-sm" onclick="report2Pick(${Number(i)})">${esc(t(vals.length ? 'rp.hl.show' : 'rp.hl.open').replace('{c}', catLabel(cat)))}</button>` : '')
       + `</div></details>`;
   };
   return `<section class="card r2-card r2-hl-card">${head}<div class="r2-hls">${shown.map(item).join('')}</div>`
@@ -7774,7 +7901,7 @@ function _r2PresenceCard() {
   const by = { live: 0, gone: 0, removed: 0 };
   for (const f of _r2.findings) by[_r2State(f)] += 1;
   const n = Math.max(1, _r2.findings.length);
-  const row = (key, label, sub) => `<button type="button" class="r2-prow" onclick="report2SetPresence('${key}')"${by[key] ? '' : ' disabled'}>`
+  const row = (key, label, sub) => `<button type="button" class="r2-prow" data-fk="prow:${key}" onclick="report2SetPresence(${jsArg(key)})"${by[key] ? '' : ' disabled'}>`
     + `<span class="glyph glyph-${R2_STATE[key].cls}" aria-hidden="true"></span>`
     + `<span class="r2-prow-t">${esc(label)} <small>${esc(sub)}</small></span><span class="t-num">${nfmt(by[key])}</span></button>`;
   return `<section class="card r2-card r2-pres"><h3>${esc(t('rp.presence'))}</h3>`
@@ -7794,6 +7921,7 @@ function _r2PresenceCard() {
 function report2RenderRail() {
   const rail = document.getElementById('r2-rail');
   if (!rail) return;
+  const fk = _r2FocusKey();
   const s = report2State;
   const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
   const count = (c) => filtering ? _r2CatList(c).length : _r2.byCat.get(c).length;
@@ -7808,12 +7936,12 @@ function report2RenderRail() {
     // narrows it to one; the line of the category it is narrowed to is on.
     const on = _r2Query() ? s.filterCat === c : s.openCat === c;
     const rm = removedIn(c);
-    return `<div class="r2-rlink${on ? ' on' : ''}${filtering && !n ? ' scrub-empty' : ''}" role="button" tabindex="0"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">`
+    return `<div class="r2-rlink${on ? ' on' : ''}${filtering && !n ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">`
       + `<span class="r2-rname">${esc(catLabel(c))}</span>`
       + (rm ? `<span class="r2-rmn" title="${escAttr(t('rp.rail.removed').replace('{n}', rm))}"><i aria-hidden="true"></i>${rm}</span>` : '')
       + `<span class="r2-c">${k < n ? `<b title="${escAttr(t('rp.rail.at').replace('{k}', nfmt(k)).replace('{n}', nfmt(n)).replace('{l}', _r2Tier(c)))}">${nfmt(k)}</b> / ` : ''}${nfmt(n)}</span></div>`;
   };
-  const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">
+  const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
   const allOn = _r2Query() ? !s.filterCat : (s.openCat === '__all__' && !s.tier);
   const total = filtering ? _r2.found.reduce((k, c) => k + count(c), 0) : _r2.findings.length;
@@ -7823,16 +7951,16 @@ function report2RenderRail() {
     const n = cats.reduce((k, c) => k + atLevel(c), 0);
     const on = !_r2Query() && s.openCat === '__all__' && s.tier === tier;
     return `<div class="r2-rgroup tier-${tier.toLowerCase()}">`
-      + `<div class="r2-rgh${on ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${on}" onclick="report2OpenTier('${tier}')" onkeydown="report2KeyActivate(event)">`
+      + `<div class="r2-rgh${on ? ' on' : ''}" role="button" tabindex="0" data-fk="tier:${tier}" aria-pressed="${on}" onclick="report2OpenTier(${jsArg(tier)})" onkeydown="report2KeyActivate(event)">`
       + `<span class="shape" aria-hidden="true"></span><span class="ov">${tier}</span>`
       + `<span class="r2-rgn">${esc(t(cats.length === 1 ? 'rp.rail.cat1' : 'rp.rail.cats').replace('{c}', cats.length))} · ${nfmt(n)}</span></div>`
       + cats.map(link).join('') + `</div>`;
   }).join('');
   rail.innerHTML =
-    `<div class="r2-sheet-h"><h2>${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
-    + `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
+    `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
+    + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + groups
-    + (_r2.empty.length ? `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
+    + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
   // The button that opens the rail as a sheet on a phone names where one is.
   const btn = document.getElementById('r2-catbtn');
@@ -7840,15 +7968,33 @@ function report2RenderRail() {
     const where = (s.openCat && s.openCat !== '__all__') ? catLabel(s.openCat) : (s.tier || t('rp.all'));
     btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(where)}</span><span class="r2-c">${nfmt(_r2List().rows.length)}</span>${icon('chevron-down', 'ic-sm')}`;
   }
+  _r2Refocus(fk);
 }
-// On a phone the rail is a sheet over the page, opened from the query bar.
+/* On a phone the rail is a sheet over the page, opened from the query bar.
+   A dialog while it is open: Escape closes it, Tab stays inside it (the page
+   under it is covered), and the focus goes back to the button that opened
+   it (wtDialogOpened, as for the keyboard help). */
 function report2Sheet(open) {
   const rail = document.getElementById('r2-rail');
   if (!rail) return;
+  const was = rail.classList.contains('is-open');
   rail.classList.toggle('is-open', !!open);
   document.getElementById('r2-catbtn')?.setAttribute('aria-expanded', String(!!open));
-  if (open) rail.querySelector('.r2-rlink.on, .r2-rall.on, .r2-rlink')?.focus();
+  if (open && !was) {
+    rail.setAttribute('role', 'dialog');
+    rail.setAttribute('aria-modal', 'true');
+    rail.setAttribute('aria-labelledby', 'r2-sheet-title');
+    wtDialogOpened(rail, () => report2Sheet(false), '.r2-rlink.on, .r2-rall.on');
+  } else if (!open && was) {
+    rail.removeAttribute('role');
+    rail.removeAttribute('aria-modal');
+    rail.removeAttribute('aria-labelledby');
+    wtDialogClosed(rail);
+    // Opened another way than from its button (a shortcut): the button.
+    if (_r2FocusLost()) _r2Focus(document.getElementById('r2-catbtn'));
+  }
 }
+function _r2SheetOpen() { return !!document.getElementById('r2-rail')?.classList.contains('is-open'); }
 
 /* ---- URL inventory: the addresses the capture index lists ----
    Read from the scan's meta.urls (counts, years) and from GET /urls (the
@@ -7967,7 +8113,7 @@ function _urlRow(u, i, lo, hi) {
     + `<td class="u-frieze">${_urlFrieze(u, lo, hi)}</td>`
     + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td>`
     + `<td class="u-links">${_urlLink(u.first_capture_url, t('urls.first'))}${_urlLink(u.last_capture_url, t('urls.last'))}`
-    + (proof ? `<button type="button" class="btn btn-sm u-proofbtn" aria-expanded="${open}" onclick="urlsToggleProof(${i})">${esc(t('urls.proof'))}</button>` : '')
+    + (proof ? `<button type="button" class="btn btn-sm u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '')
     + `</td></tr>`
     + (proof && open ? `<tr class="u-proofrow"><td colspan="6"><div class="u-proof">`
       + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.before'))}</span>`
@@ -7996,7 +8142,7 @@ function _urlsChips(name, values, counts) {
   return values.filter(v => !counts || counts[v]).map(v => {
     const on = f[name].includes(v);
     const label = name === 'state' ? t('urls.s.' + v) : t('urls.k.' + v);
-    return `<button type="button" class="chip-btn${on ? ' on' : ''}" aria-pressed="${on}" onclick="urlsToggle('${name}','${v}')">${esc(label)}`
+    return `<button type="button" class="chip-btn${on ? ' on' : ''}" data-fk="uchip:${name}:${v}" aria-pressed="${on}" onclick="urlsToggle(${jsArg(name)},${jsArg(v)})">${esc(label)}`
       + (counts ? ` <span class="t-num">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
   }).join('');
 }
@@ -8045,19 +8191,19 @@ function report2UrlsHTML() {
     + `<div class="u-filters" role="group" aria-label="${escAttr(t('urls.filters'))}">`
     + `<div class="u-chips">${_urlsChips('state', URL_STATES, m.by_state || {})}</div>`
     + `<div class="u-chips">${_urlsChips('kind', URL_KINDS, m.by_kind || {})}`
-    + (m.sensitive ? `<button type="button" class="chip-btn${f.sensitive === 'true' ? ' on' : ''}" aria-pressed="${f.sensitive === 'true'}" onclick="urlsSet('sensitive', '${f.sensitive === 'true' ? '' : 'true'}')">${icon('alert', 'ic-sm')} ${esc(t('urls.sensitive'))} <span class="t-num">${nfmt(m.sensitive)}</span></button>` : '')
+    + (m.sensitive ? `<button type="button" class="chip-btn${f.sensitive === 'true' ? ' on' : ''}" data-fk="uchip:sensitive" aria-pressed="${f.sensitive === 'true'}" onclick="urlsSet('sensitive', ${jsArg(f.sensitive === 'true' ? '' : 'true')})">${icon('alert', 'ic-sm')} ${esc(t('urls.sensitive'))} <span class="t-num">${nfmt(m.sensitive)}</span></button>` : '')
     + `</div>`
     + `<div class="u-row2">`
     + `<label class="r2-search u-q"><span class="sr-only">${esc(t('urls.q'))}</span><span class="field">${icon('search')}<input class="input" id="u-q" type="search" spellcheck="false" autocomplete="off" placeholder="${escAttr(t('urls.q'))}" value="${escAttr(f.q)}" oninput="urlsSet('q', this.value, true)"></span></label>`
-    + `<label class="u-sel"><span>${esc(t('urls.status'))}</span><select onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.from'))}</span><select onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.to'))}</span><select onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('Sort'))}</span><select onchange="urlsSet('sort', this.value)">`
+    + `<label class="u-sel"><span>${esc(t('urls.status'))}</span><select data-fk="usel:status" onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('rp.period.from'))}</span><select data-fk="usel:from" onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('rp.period.to'))}</span><select data-fk="usel:to" onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('Sort'))}</span><select data-fk="usel:sort" onchange="urlsSet('sort', this.value)">`
     + ['first_seen', '-first_seen', 'last_seen', '-last_seen', '-captures', 'address'].map(v => opt(v, f.sort, t('urls.sort.' + v.replace('-', 'r_')))).join('')
     + `</select></label>`
-    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
+    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
     + `</div></div>`
-    + `<div class="u-count" id="u-count" role="status"></div>`
+    + `<div class="u-count" id="u-count"></div>`
     + `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
     + `<th scope="col" class="u-state">${esc(t('rp.col.state'))}</th><th scope="col">${esc(t('urls.col.addr'))}</th>`
     + `<th scope="col" class="u-period">${esc(t('urls.col.period'))}</th><th scope="col" class="u-frieze">${esc(t('urls.col.answers'))}</th>`
@@ -8069,6 +8215,7 @@ function report2UrlsHTML() {
 function _urlsDrawList() {
   const body = document.getElementById('u-list'), more = document.getElementById('u-more'), count = document.getElementById('u-count');
   if (!body) return;
+  const fk = _r2FocusKey();
   const m = _urlsMeta() || {};
   const lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
   if (_urls.error) {
@@ -8079,9 +8226,12 @@ function _urlsDrawList() {
     body.innerHTML = _urls.items.length ? _urls.items.map((u, i) => _urlRow(u, i, lo, hi)).join('')
       : `<tr><td colspan="6" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
   }
-  if (count) count.textContent = _urls.key === null || _urls.error ? '' : t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total));
+  const said = _urls.key === null ? '' : (_urls.error || t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total)));
+  if (count) count.textContent = _urls.error ? '' : said;
+  if (said) _r2Announce(said);
   if (more) more.innerHTML = _urls.next && !_urls.error
-    ? `<button type="button" class="btn" onclick="urlsMore(this)">${esc(t('urls.more'))}</button>` : '';
+    ? `<button type="button" class="btn" data-fk="umore" onclick="urlsMore(this)">${esc(t('urls.more'))}</button>` : '';
+  _r2Refocus(fk);
 }
 async function _urlsFetch(more) {
   if (!_r2.job) return;
@@ -8108,7 +8258,17 @@ async function _urlsFetch(more) {
   }
   _urlsDrawList();
 }
-function urlsMore(btn) { if (btn) btn.disabled = true; _urlsFetch(true); }
+// Not disabled while it loads (a disabled button loses the focus): marked
+// busy, and a second press does nothing. Once all is shown, the focus moves
+// to the first address it brought.
+async function urlsMore(btn) {
+  if (btn && btn.getAttribute('aria-disabled') === 'true') return;
+  if (btn) btn.setAttribute('aria-disabled', 'true');
+  const had = _urls.items.length;
+  await _urlsFetch(true);
+  const row = document.querySelectorAll('#u-list > tr.u-row')[had];
+  _r2Refocus(null, row ? (row.querySelector('a[href], button') || row) : null);
+}
 function urlsToggle(name, v) {
   const f = report2State.urls || (report2State.urls = _urlsBlank());
   const at = f[name].indexOf(v);
@@ -8120,7 +8280,12 @@ function urlsSet(name, v, typing) {
   f[name] = String(v || '');
   _urlsChanged(!!typing);
 }
-function urlsClear() { report2State.urls = _urlsBlank(); _urlsChanged(false); }
+function urlsClear() {
+  report2State.urls = _urlsBlank();
+  _urlsChanged(false);
+  // The button goes with the filters it clears.
+  _r2Refocus(null, '#u-q');
+}
 // A filter changed: the list is asked for again, the address and the export
 // links follow. Typing keeps the field (and its focus): only the list moves.
 function _urlsChanged(typing) {
@@ -8155,7 +8320,7 @@ async function _r2LoadComparable(job) {
       const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
         s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
         s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
-      return `<a role="menuitem" href="#/compare/${me}/${encodeURIComponent(s.url_id)}"><b>${esc(_cmpWhen(s.completed_at || s.created_at))}</b><span>${esc(facts)}</span></a>`;
+      return `<a href="#/compare/${me}/${encodeURIComponent(s.url_id)}"><b>${esc(_cmpWhen(s.completed_at || s.created_at))}</b><span>${esc(facts)}</span></a>`;
     }).join('');
     menu.hidden = false;
   } catch (_) {}
@@ -8232,8 +8397,12 @@ const CMP_FIRST = 10;
 let _cmpGroup = 0;
 function cmpExpand(btn) {
   const g = btn.dataset.g, body = btn.closest('tbody');
-  body.querySelectorAll(`tr[data-g="${g}"][hidden]`).forEach(r => { r.hidden = false; });
+  if (!/^g\d+$/.test(g || '') || !body) return;
+  const shown = [...body.querySelectorAll(`tr[data-g="${g}"][hidden]`)];
+  shown.forEach(r => { r.hidden = false; });
   btn.closest('tr').remove();
+  // The button is gone with its row: the first line it brought takes the focus.
+  _r2Refocus(null, shown[0]);
 }
 function _cmpRows(kind, list, urls) {
   if (!list || !list.length) return '';
@@ -8262,17 +8431,24 @@ function _cmpCat(cat, c, open) {
 }
 // A list cut at the limit is asked for again alone, up to 1000 values.
 async function compareAll(cat, btn) {
-  if (btn) btn.disabled = true;
+  // Marked busy rather than disabled, which would drop the focus.
+  if (btn && btn.getAttribute('aria-disabled') === 'true') return;
+  if (btn) btn.setAttribute('aria-disabled', 'true');
   const { a, b, seq } = _cmp;
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(a) + '/compare?with=' + encodeURIComponent(b)
       + '&category=' + encodeURIComponent(cat) + '&limit=1000');
     const d = await r.json();
-    if (!r.ok || seq !== _cmp.seq) return;
-    const el = document.getElementById(cat === 'urls' ? 'cmp-urls' : 'cmp-cat-' + cat);
+    if (!r.ok || seq !== _cmp.seq) { if (btn) btn.removeAttribute('aria-disabled'); return; }
+    const id = cat === 'urls' ? 'cmp-urls' : 'cmp-cat-' + cat;
+    const el = document.getElementById(id);
     if (!el) return;
+    const had = !!btn && document.activeElement === btn;
     el.outerHTML = cat === 'urls' ? _cmpUrls(d.urls) : _cmpCat(cat, ((d.findings || {}).categories || {})[cat] || {}, true);
-  } catch (_) { if (btn) btn.disabled = false; }
+    // Drawn again whole, the button with it: the focus goes to its heading.
+    const now = document.getElementById(id);
+    if (had && now) _r2Refocus(null, now.querySelector('summary') || now.querySelector('h3'));
+  } catch (_) { if (btn) btn.removeAttribute('aria-disabled'); }
 }
 function _cmpUrls(u) {
   if (!u) return '';
@@ -8309,8 +8485,9 @@ function report2RenderMain() {
   const main = document.getElementById('r2-main');
   if (!main) return;
   _r2MoreJob++;   // rows still being appended belong to the panel this replaces
-  if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); return; }
-  if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); return; }
+  const fk = _r2FocusKey();
+  if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); _r2Refocus(fk); return; }
+  if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); _r2Refocus(fk); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
   // (with the scope that was searched) rather than showing a blank panel.
@@ -8326,6 +8503,7 @@ function report2RenderMain() {
         ${partial ? `<div class="r2-noresults-sub">${esc(t('rp.empty.partial'))}</div>` : ''}
       </div>`;
     _r2Fade(main);
+    _r2Refocus(fk);
     return;
   }
 
@@ -8338,11 +8516,13 @@ function report2RenderMain() {
     const n = _r2List().rows.length;
     const said = (only ? t('filter.in').replace('{c}', catLabel(only)) : t('filter.all'))
       .replace('{n}', n).replace('{q}', report2State.filter.trim());
-    const line = `<p class="r2-filterall" role="status"><span>${esc(said)}</span>`
-      + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2OpenCat('__all__', true)">${esc(t('filter.widen'))}</button>` : '')
+    const line = `<p class="r2-filterall"><span>${esc(said)}</span>`
+      + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterWiden()">${esc(t('filter.widen'))}</button>` : '')
       + ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`;
     main.innerHTML = line + (only ? report2CatBlock(only) : report2ListBlock());
     _r2AfterRows(main);
+    _r2Announce(said);
+    _r2Refocus(fk);
     return;
   }
   const cat = report2State.openCat;
@@ -8351,6 +8531,13 @@ function report2RenderMain() {
     : report2ListBlock();
   _r2AfterRows(main);
   _r2Fade(main);
+  _r2Refocus(fk);
+}
+// "Search every category": the button goes with the restriction it lifts;
+// the filter field keeps the search going.
+function report2FilterWiden() {
+  report2OpenCat('__all__');
+  _r2Refocus(null, '#r2-filter');
 }
 // What a freshly drawn table needs from script: the header box of a partial
 // selection, and the line of the finding whose detail is open.
@@ -8436,7 +8623,7 @@ function _r2Rows(list) {
     const src = f.metadata && f.metadata.source_url;
     const srcDate = _r2SrcDate(f);
     const row = `<tr class="r2-row${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}"${_fa != null && _fb != null ? ` data-first="${_fa}" data-last="${_fb}"` : ''}>`
-      + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.one'))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
+      + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
       + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(f.value)}</span>${_r2Chip(f)}${chip}${_r2SrcBadges(f)}</div></td>`
       + (multi ? `<td class="c-cat"><span class="lvl tier-${_r2Tier(f.category).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>` : '')
       + `<td class="c-state">${_r2StateTag(f)}</td>`
@@ -8484,6 +8671,8 @@ function _r2CoocPanel(pid, self) {
     ${groups}
   </div></td></tr>`;
 }
+// A value shortened for a name or a label, its cut marked.
+function _r2Short(v, n) { const s = String(v ?? ''); return s.length <= n ? s : s.slice(0, n - 1) + '…'; }
 // A value shortened for a narrow place always says it was: an ellipsis, and the
 // whole value on hover. A key cut silently at 42 characters looked complete.
 function _r2Cut(v, n, cls) {
@@ -8547,7 +8736,7 @@ function _r2MoreHTML(kind, cat, shown, total) {
   const left = total - shown;
   const btn = (step, label) => `<button type="button" class="btn btn-sm r2-morebtn" data-step="${step}" onclick="report2ShowMore(this)">${esc(label)}</button>`;
   return `<div class="r2-more${kind === 'lanes' ? ' r2-more-lanes' : ''}" data-kind="${kind}" data-cat="${escAttr(cat)}" data-shown="${shown}">`
-    + `<span class="r2-more-n" role="status">${esc(_r2MoreText(shown, total))}</span>`
+    + `<span class="r2-more-n">${esc(_r2MoreText(shown, total))}</span>`
     + (left > page ? btn(page, t('more.next').replace('{n}', page)) : '')
     + btn(0, left > page ? t('more.all').replace('{n}', nfmt(total)) : t('more.next').replace('{n}', left))
     + `</div>`;
@@ -8583,6 +8772,7 @@ function report2ShowMore(btn) {
     shown = upto;
     if (count) count.textContent = _r2MoreText(shown, list.length);
     if (shown < target) { requestAnimationFrame(tick); return; }
+    _r2Announce(_r2MoreText(shown, list.length));
     const block = anchor.closest('.r2-catblock');
     const note = !lanes && block && block.querySelector('.r2-dhead .r2-filtered');
     if (note) note.textContent = _r2ShownNote(shown, list.length, cat === '__list__' ? list.length : (_r2.byCat.get(cat) || []).length);
@@ -8633,8 +8823,8 @@ function report2CatBlock(cat, isEmpty) {
     <span class="r2-dtools"><span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-sm r2-copycol" onclick="report2CopyCol('${cat}', event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span></span></div>
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
-      <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
-      <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(total).length}</span></button>
+      <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" data-fk="outmode:links" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
+      <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" data-fk="outmode:domains" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(total).length}</span></button>
     </div>` : ''}`;
 
   if (isEmpty) {
@@ -8697,6 +8887,8 @@ function report2SelectNone() {
     const box = r.querySelector('.r2-sel'); if (box) box.checked = false;
   });
   _r2AfterRows(document.getElementById('r2-main'));
+  // The bar is hidden with its buttons.
+  _r2Refocus(null, document.querySelector('#r2-main .r2-selall') || document.getElementById('r2-filter'));
 }
 function _r2Selected() {
   return [...report2State.selected].sort((a, b) => a - b).map(i => _r2.findings[i]).filter(Boolean);
@@ -8855,7 +9047,13 @@ function report2TimelineHTML() {
     + (ev.length > cap ? `<button class="btn btn-sm r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', ev.length - cap))}</button>` : '')
     + `</section></div>`;
 }
-function report2FeedAll(on) { report2State.feedAll = !!on; report2RenderMain(); }
+// The button goes with the cut it lifts: the first event it brought takes
+// the focus.
+function report2FeedAll(on) {
+  report2State.feedAll = !!on;
+  report2RenderMain();
+  _r2Refocus(null, document.querySelectorAll('#r2-main .r2-feed .r2-ev')[R2_LOG]);
+}
 
 function firstMonthStr(mi) {                 // month index -> "YYYY-MM"
   const y = Math.floor(mi / 12), m = (mi % 12) + 1;
@@ -8922,7 +9120,11 @@ function report2Favicons() {
     + (rest > 0 ? `<button type="button" class="btn btn-sm r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
     + `</div></section>`;
 }
-function report2FavAll() { report2State.favAll = true; report2RenderMain(); }
+function report2FavAll() {
+  report2State.favAll = true;
+  report2RenderMain();
+  _r2Refocus(null, document.querySelectorAll('#r2-main .r2-favstrip .r2-favico')[6]);
+}
 
 function report2Copy(ev) {
   ev.stopPropagation();
@@ -9021,18 +9223,18 @@ function renderV2InLegacyView(job) {
     actions.innerHTML = `
       <details class="wt-menu" id="v2-export-menu">
         <summary class="btn" id="v2-download-btn">${icon('download')} ${t('Export')} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
-        <div class="wt-menu-pop" role="menu">
-          <a role="menuitem" href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
-          <a role="menuitem" href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
-          <a role="menuitem" href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
-          <a role="menuitem" href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
-          <a role="menuitem" id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
-          <a role="menuitem" id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
+        <div class="wt-menu-pop">
+          <a href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
+          <a href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
+          <a href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
+          <a href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
+          <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
+          <a id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
         </div>
       </details>
       <details class="wt-menu" id="v2-compare-menu" hidden>
         <summary class="btn" id="v2-compare-btn">${esc(t('cmp.with'))} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
-        <div class="wt-menu-pop" role="menu" id="v2-compare-pop"></div>
+        <div class="wt-menu-pop" id="v2-compare-pop"></div>
       </details>
       ${job.can_publish === false ? '' :
         `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${icon('plus')} ${t('Scan more')}</button>`}
@@ -9069,7 +9271,10 @@ function renderV2InLegacyView(job) {
   // says: category, filter, presence tab and view.
   { const r = IS_EXPORT ? null : _scanRoute(location.hash);
     if (r && r.id === job.url_id && r.query) _r2ReadUrlState(r.query); }
-  renderReport2(info, findings, job);
+  // A report being opened says nothing in the live region: its counts are
+  // on screen, and only what changes after is announced.
+  _r2Quiet = true;
+  try { renderReport2(info, findings, job); } finally { _r2Quiet = false; }
   _urlsExportLinks();
   if (!IS_EXPORT) _r2LoadComparable(job);
 
@@ -9550,7 +9755,7 @@ function renderFindingDrawer(finding) {
       const groups = catKeys.map(cat => {
         const items = byCat[cat].slice(0, 10);  // cap preview per category
         const itemHtml = items.map(f => `
-          <div class="fd-cooccur-item" onclick="openFindingDrawer(${f.id})">${esc(String(f.value || '').slice(0, 120))}</div>
+          <button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(f.id)})">${esc(String(f.value || '').slice(0, 120))}</button>
         `).join('');
         const extra = byCat[cat].length > 10 ? ` <span class="fd-cooccur-count">(+${byCat[cat].length - 10} more)</span>` : '';
         return `
