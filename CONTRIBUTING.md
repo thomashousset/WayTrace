@@ -106,6 +106,7 @@ Each extraction category lives in its own module under `backend/services/extract
 5. Add a row in `_item_value` / `_item_severity` in `routers/analyze.py`
    so the finding is persisted.
 6. Write ≥5 positive and ≥5 false-positive tests under `backend/tests/`.
+7. Describe it in `CATEGORY_INFO` (`services/export_formats.py`) and in the category table of `docs/SCHEMA.md`; `tests/test_schema.py` fails until both match the code.
 
 Every extracted entity must include `first_seen`, `last_seen`, and
 `occurrences`.
