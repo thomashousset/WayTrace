@@ -100,6 +100,17 @@ def test_the_ceiling_is_read_from_the_server():
     assert load.index("await _loadScopeCap();") < load.index("_applyBestDensity();")
 
 
+def test_a_slow_answer_for_another_domain_is_dropped():
+    # Waiting for the ceiling adds a pause to a flow that already had one (the
+    # preflight, up to a minute). After each, the page checks it is still
+    # preparing the same domain before it draws anything.
+    load = _fn("loadScope")
+    guard = "if (scopeDomain !== domain) return;"
+    assert load.count(guard) == 2
+    assert load.index("fetch(API + '/api/scan/preflight'") < load.index(guard) < load.index("scopeSubdomains = subs;")
+    assert load.index("await _loadScopeCap();") < load.rindex(guard) < load.index("_applyBestDensity();")
+
+
 def test_the_settings_api_still_lists_the_ceiling_under_that_name():
     assert "hosted_snapshot_ceiling" in runtime_config.TUNABLES
 

@@ -68,7 +68,9 @@ def test_an_anchor_in_the_hash_is_never_a_route():
     assert "indexOf('#/') === 0" in _fn("_isRoute")
     nav = _fn("navigate")
     assert nav.index("_isRoute(hash)") < nav.index("const parts")
-    assert "if (_isRoute(location.hash)) _go(location.hash)" in APP
+    listener = APP[APP.index("window.addEventListener('hashchange'"):]
+    listener = listener[:listener.index("});")]
+    assert listener.index("if (!_isRoute(location.hash)) return;") < listener.index("_go(location.hash)")
 
 
 def test_the_scan_button_shows_keyboard_focus():

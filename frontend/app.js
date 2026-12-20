@@ -3652,6 +3652,10 @@ async function loadScope(domain) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({domain})
     });
+    // The answer can take close to a minute. If the reader has opened another
+    // domain meanwhile, this one must not be drawn under its name: the launch
+    // button would then send that domain with these snapshots.
+    if (scopeDomain !== domain) return;
     if (resp.status === 422) {
       // The server refused the domain itself: archive.org was never asked,
       // so the archive fallback below would blame the wrong party.
@@ -3691,6 +3695,7 @@ async function loadScope(domain) {
     // Before any count is shown: the estimate and the default density are
     // both measured against the ceiling.
     await _loadScopeCap();
+    if (scopeDomain !== domain) return;
     const subsTmpl = (LANG === 'fr'
       ? '{n} snapshots archivés sur {k} sous-domaine(s).'
       : '{n} archived snapshots across {k} subdomain(s).');
@@ -3712,7 +3717,7 @@ async function loadScope(domain) {
     _applyBestDensity();
     _initScopeCats();
   } catch (e) {
-    showFallbackScopeUI(domain, e.message);
+    if (scopeDomain === domain) showFallbackScopeUI(domain, e.message);
   }
 }
 
