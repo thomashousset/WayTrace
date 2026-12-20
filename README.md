@@ -3,7 +3,7 @@
 **English** · [Français](README.fr.md)
 
 Reconstruct what a domain published, and then deleted, from the pages the
-Wayback Machine kept. 48 categories of findings, each dated with the month it
+Wayback Machine kept. 55 categories of findings, each dated with the month it
 first appeared and the month it was last seen.
 
 **No API key. No traffic to the target.** Every byte comes from archive.org.
@@ -165,14 +165,15 @@ has the rest.
 
 ## What it extracts
 
-48 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
+55 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
 
 | | |
 |---|---|
 | **Identity** (7) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` |
 | **Infrastructure** (8) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` |
+| **Leaks** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
-| **Stack and SaaS** (8) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` |
+| **Stack and SaaS** (10) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` |
 | **Tracking** (4) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` |
 | **Org signals** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
 | **Content** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
@@ -204,7 +205,7 @@ read without it. A value that was simply not seen again carries no such claim.
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     48 category modules, regex plus selectolax DOM parsing
+4. extractor/     55 category modules, regex plus selectolax DOM parsing
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. No JavaScript framework and no build

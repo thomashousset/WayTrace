@@ -50,6 +50,11 @@ GROUPS: dict[str, tuple[str, str]] = {
 # report: each holds one category, as ``CATEGORY``. A module that declares a
 # CATEGORY and is not listed here fails tests/test_category_registry.py.
 CATEGORY_MODULES: tuple[str, ...] = (
+    # Leaks and development leftovers.
+    "source_code_leaks_extract", "url_credentials_extract", "error_messages_extract",
+    "server_paths_extract", "sensitive_paths_extract",
+    # Technical surface, dated.
+    "cms_components_extract", "js_libraries_extract",
 )
 
 # The setting that turns on the categories marked ``personal`` (config.py,

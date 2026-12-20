@@ -3535,6 +3535,13 @@ const CAT_LABELS = {
   payment_processors: 'Payment & commerce',
   mobile_apps: 'Mobile apps',
   cdn_accounts: 'Media & content CDNs',
+  source_code_leaks: 'Unprocessed server code',
+  url_credentials: 'Credentials in URLs',
+  error_messages: 'Error messages',
+  server_paths: 'Server paths',
+  sensitive_paths: 'Sensitive files',
+  cms_components: 'CMS components',
+  js_libraries: 'JavaScript libraries',
   // Keys of scans saved before a category was renamed.
   jwt: 'JWT tokens',
   bug_bounty: 'Bug bounty programs',
@@ -3594,6 +3601,13 @@ const CAT_META = {
   payment_processors: {level: 'PIVOT', group: 'tech', personal: false},
   mobile_apps: {level: 'PIVOT', group: 'identity', personal: false},
   cdn_accounts: {level: 'PIVOT', group: 'tech', personal: false},
+  source_code_leaks: {level: 'LEAK', group: 'sensitive', personal: false},
+  url_credentials: {level: 'LEAK', group: 'sensitive', personal: false},
+  error_messages: {level: 'LEAK', group: 'sensitive', personal: false},
+  server_paths: {level: 'LEAK', group: 'sensitive', personal: false},
+  sensitive_paths: {level: 'LEAK', group: 'sensitive', personal: false},
+  cms_components: {level: 'PIVOT', group: 'tech', personal: false},
+  js_libraries: {level: 'CONTEXT', group: 'tech', personal: false},
 };
 // French names and descriptions of the categories, added to the dictionary.
 const CAT_I18N_FR = {
@@ -3693,6 +3707,20 @@ const CAT_I18N_FR = {
   'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).',
   'Media & content CDNs': 'CDN de médias et contenus',
   'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.',
+  'Unprocessed server code': 'Code serveur non exécuté',
+  'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
+  'Credentials in URLs': 'Identifiants dans des URL',
+  'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
+  'Error messages': 'Messages d’erreur',
+  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
+  'Server paths': 'Chemins serveur',
+  'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d’hébergement, la pile, souvent un nom de compte.',
+  'Sensitive files': 'Fichiers sensibles',
+  'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d’environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d’information, outils d’administration.',
+  'CMS components': 'Composants de CMS',
+  'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
+  'JavaScript libraries': 'Bibliothèques JavaScript',
+  'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.': 'Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : chaque montée de version avec sa date.',
   'JSON-LD structured data': 'Données structurées JSON-LD',
   'Run the categories that collect personal data (local account names, messaging handles, bank details). Off by default: a scan then leaves them empty.': 'Exécuter les catégories qui collectent des données personnelles (identifiants de comptes locaux, identifiants de messagerie, coordonnées bancaires). Désactivé par défaut : un scan les laisse alors vides.',
 };
@@ -3710,9 +3738,9 @@ function catLabel(key) {
    falls into "Other" so the picker always covers the full choice set. */
 // BEGIN GENERATED: category groups (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_GROUPS = [
-  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys']},
+  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'error_messages', 'server_paths', 'sensitive_paths']},
   {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps']},
-  {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts']},
+  {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts', 'cms_components', 'js_libraries']},
   {key: 'setup.grp.analytics', en: 'Analytics & tracking', cats: ['analytics_trackers', 'adsense_ids', 'verification_tags', 'analytics_ids', 'cookie_consent', 'support_chat', 'email_marketing']},
   {key: 'setup.grp.content', en: 'Content & metadata', cats: ['linked_documents', 'html_comments', 'meta_info', 'html_titles', 'outgoing_links', 'rss_feeds', 'sitemaps_and_robots', 'bug_bounty_programs', 'job_boards']},
 ];
@@ -5794,11 +5822,25 @@ const CAT_DESCRIPTIONS = {
   payment_processors: 'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.',
   mobile_apps: 'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).',
   cdn_accounts: 'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.',
+  source_code_leaks: 'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.',
+  url_credentials: 'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.',
+  error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
+  server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
+  sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
+  cms_components: 'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.',
+  js_libraries: 'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.',
 };
 // Where _v2ItemValue reads the value of a finding of the categories it has
 // no case for: the first term that gives something, a field or a template
 // whose fields are all set (item_value() on the server, the same terms).
 const CAT_VALUE_TERMS = {
+  source_code_leaks: ['value'],
+  url_credentials: ['value'],
+  error_messages: ['value'],
+  server_paths: ['value'],
+  sensitive_paths: ['value'],
+  cms_components: ['value'],
+  js_libraries: ['value'],
 };
 // END GENERATED: category descriptions
 
