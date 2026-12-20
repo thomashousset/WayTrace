@@ -29,16 +29,28 @@ _UNIX_HOME_RE = re.compile(
     r"|/home\d?/[a-z_][\w.\-]{0,31}" + _SEG + r"{1,12}\.(?:php\d?|inc|py|rb|pl|cgi|conf|ini|log|sql|tpl|ya?ml|sh|phtml))"
     r"/?(?![\w.@\-+~/])"
 )
+# The roots are grouped by their first directory, so the pre-filter can tell
+# from a dozen literals ("/var/", "/usr/"...) that a page holds none.
 _UNIX_SYSTEM_RE = re.compile(
-    r"(?<![\w/.\-:~])(/(?:var/www|var/lib|var/log|var/vhosts|usr/local|usr/share|usr/lib|srv|opt"
-    r"|etc/(?:apache2|httpd|nginx|php\d?|mysql|ssl|passwd|hosts)|www/htdocs|homepages/\d{1,4}|kunden/homepages"
-    r"|customers/\w|nfs/c\d{1,3}|hsphere/local/home|data/web|mnt/(?:web|data|stor)\w{0,10})" + _SEG + r"{1,12})"
+    r"(?<![\w/.\-:~])(/(?:var/(?:www|lib|log|vhosts)|usr/(?:local|share|lib)|srv|opt"
+    r"|etc/(?:apache2|httpd|nginx|php\d?|mysql|ssl|passwd|hosts))" + _SEG + r"{1,12})"
+)
+_UNIX_HOSTING_RE = re.compile(
+    r"(?<![\w/.\-:~])(/(?:www/htdocs|homepages/\d{1,4}|kunden/homepages|customers/\w|nfs/c\d{1,3}"
+    r"|hsphere/local/home|data/web|mnt/(?:web|data|stor)\w{0,10})" + _SEG + r"{1,12})"
 )
 _UNIX_USERS_RE = re.compile(r"(?<![\w/.\-:~])(/Users/[A-Za-z][\w.\-]{0,31}(?:/[\w.@\-+~ ]{1,80}){1,12})")
+# Windows roots, at most twenty so the pre-filter has a literal for each
+# (":\\users", ":\\inetpub"...): one pattern for single backslashes, one for
+# the doubled ones of a JSON or JavaScript string.
+_WIN_ROOTS = (r"(?:inetpub|Users|Documents and Settings|Program Files(?: \(x86\))?|Windows|WINNT|xampp|wamp(?:64)?"
+              r"|wwwroot|web|websites?|sites|www|htdocs|home|projects?|Domains|vhosts|HostingSpaces)")
 _WIN_BACKSLASH_RE = re.compile(
-    r"(?<![A-Za-z0-9/])([A-Za-z]:\\{1,2}(?:inetpub|Users|Documents and Settings|Program Files(?: \(x86\))?|Windows"
-    r"|WINNT|xampp|wamp(?:64)?|wwwroot|web|websites?|sites|www|htdocs|home|data|projects?|dev|apps?|Domains|vhosts"
-    r"|hosting|HostingSpaces|temp|tmp)(?:\\{1,2}[\w .\-$()&@]{1,80}){1,12})",
+    r"(?<![A-Za-z0-9/\\])([A-Za-z]:\\" + _WIN_ROOTS + r"(?:\\[\w .\-$()&@]{1,80}){1,12})",
+    re.IGNORECASE,
+)
+_WIN_DOUBLED_RE = re.compile(
+    r"(?<![A-Za-z0-9/\\])([A-Za-z]:\\\\" + _WIN_ROOTS + r"(?:\\\\[\w .\-$()&@]{1,80}){1,12})",
     re.IGNORECASE,
 )
 _WIN_SLASH_RE = re.compile(
@@ -46,8 +58,11 @@ _WIN_SLASH_RE = re.compile(
     r"|HostingSpaces|Domains|vhosts)(?:/[\w .\-$()&@]{1,80}){1,12})",
     re.IGNORECASE,
 )
+# Two backslashes first, so the regex engine jumps from one to the next; the
+# character before them is checked after (a backslash, a letter or a colon
+# there: an escape sequence or a drive path, not a share).
 _UNC_RE = re.compile(
-    r"(?<![\\\w:])(\\{2,4}([A-Za-z0-9][A-Za-z0-9._\-]{2,62})\\{1,2}([A-Za-z0-9$][\w$.\-]{1,62})"
+    r"(\\\\(?<![\\\w:]\\\\)\\{0,2}([A-Za-z0-9][A-Za-z0-9._\-]{2,62})\\{1,2}([A-Za-z0-9$][\w$.\-]{1,62})"
     r"(?:\\{1,2}[\w$ .\-]{1,80}){0,8})"
 )
 _FILE_URI_RE = re.compile(
@@ -107,8 +122,10 @@ def _record(ctx, path: str, os_name: str) -> None:
 
 def extract_server_paths(ctx) -> None:
     text = ctx.raw_text
-    for pattern, os_name in ((_UNIX_HOME_RE, "unix"), (_UNIX_SYSTEM_RE, "unix"), (_UNIX_USERS_RE, "unix"),
-                             (_WIN_BACKSLASH_RE, "windows"), (_WIN_SLASH_RE, "windows")):
+    for pattern, os_name in ((_UNIX_HOME_RE, "unix"), (_UNIX_SYSTEM_RE, "unix"), (_UNIX_HOSTING_RE, "unix"),
+                             (_UNIX_USERS_RE, "unix"),
+                             (_WIN_BACKSLASH_RE, "windows"), (_WIN_DOUBLED_RE, "windows"),
+                             (_WIN_SLASH_RE, "windows")):
         for m in pattern.finditer(text):
             if _after_attribute(text, m.start()):
                 continue  # a URL path in an attribute, not a filesystem path

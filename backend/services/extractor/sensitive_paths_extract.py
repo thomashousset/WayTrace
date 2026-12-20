@@ -63,7 +63,13 @@ _MAX_SCRIPT_CHARS = 200_000
 def classify(path: str) -> tuple[str, str] | None:
     """``(kind, level)`` of a URL path, or None when it is no sensitive file."""
     path = path.split("?", 1)[0].split("#", 1)[0]
+    low = path.lower()
     for kind, level, rule in RULES:
+        # The pre-filter gate of the rule knows literals one of which every
+        # match holds; a path is too short for the gate to test them itself.
+        literals = getattr(rule, "literals", None)
+        if literals and not any(literal in low for literal in literals):
+            continue
         if rule.search(path):
             return kind, level
     return None
