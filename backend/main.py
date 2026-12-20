@@ -610,7 +610,9 @@ _SECURITY_TXT_TTL_DAYS = 180
 @app.get("/.well-known/security.txt", include_in_schema=False)
 @app.get("/security.txt", include_in_schema=False)
 async def serve_security_txt():
-    contact = (settings.operator_contact or "").strip()
+    # Control characters dropped: the contact is editable from the Settings
+    # panel, and a line break in it would add a field of its own to the file.
+    contact = re.sub(r"[\x00-\x1f\x7f]", "", settings.operator_contact or "").strip()
     if not contact:
         raise HTTPException(status_code=404)
     # A bare address is the common case; anything with a scheme is already a URI.
