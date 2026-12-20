@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from loguru import logger
 
+from . import prefilter
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
@@ -756,6 +757,8 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
                 )
     finally:
         TOUCHED.reset(ctx)
+        # The pre-filter keeps the page's texts while it is being read.
+        prefilter.forget_texts()
 
     # Which address carried each value, and when this address was last read.
     # A page whose extraction failed proves nothing about what it lacked, so
