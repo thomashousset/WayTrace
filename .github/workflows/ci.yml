@@ -6,23 +6,143 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only token: no job here publishes, comments or pushes anything.
+permissions:
+  contents: read
+
+# A newer commit on a pull request makes the run in progress pointless, so it
+# is cancelled. Pushes to main are left to finish: each commit there keeps its
+# own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Pinning: the two actions below are still referenced by a version tag, which
+# its owner can move. Replace each tag with the full commit SHA of the release
+# and keep the version as a trailing comment:
+#   uses: actions/checkout@<40-character sha>  # v4.x.y
+# Read the SHA from the action's repository (its Releases page, or
+# `git ls-remote https://github.com/actions/checkout 'refs/tags/v4*'`), never
+# from memory or from another project's workflow. No other action is used: the
+# linter comes from pip and the image is built with the docker CLI, so there
+# is nothing else to pin.
+
 jobs:
-  test:
+  lint:
+    name: lint (ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # Exact version, so the result of this job only changes with a commit.
+      # The rule set lives in pyproject.toml and is narrow on purpose.
+      - name: Install ruff
+        run: python -m pip install "ruff==0.17.8"
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+  test:
+    name: test (python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
+      # The same file the contributing guide tells people to install, so this
+      # job and a local checkout cannot drift apart.
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt pytest pytest-asyncio
+        run: python -m pip install -r backend/requirements-dev.txt
 
+      # The suite is hermetic: tests/conftest.py refuses every connection that
+      # is not loopback and fails the test that attempted it, so a run here
+      # sends nothing to archive.org or anywhere else.
       - name: Run test suite
         working-directory: backend
         run: python -m pytest tests -q --ignore=tests/e2e
+
+  # No e2e job yet, on purpose. backend/tests/e2e drives a real browser against
+  # the interface, and the interface is being rebuilt: those specs will change
+  # with it. Add the job (playwright install --with-deps chromium, WT_E2E=1)
+  # once they have settled.
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build --build-arg WAYTRACE_COMMIT="$GITHUB_SHA" -t waytrace:ci .
+
+      # Smoke test. --network none leaves the container with loopback only:
+      # whatever the application does when it starts, nothing can leave the
+      # runner. The probes therefore run inside the container, the way the
+      # image's own HEALTHCHECK does.
+      - name: Start container
+        run: docker run -d --name waytrace-ci --network none waytrace:ci
+
+      - name: Wait for /api/health
+        run: |
+          for attempt in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Running}}' waytrace-ci)" != "true" ]; then
+              echo "the container exited before answering" >&2
+              exit 1
+            fi
+            if docker exec waytrace-ci python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)" 2>/dev/null; then
+              echo "answered after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "no answer on /api/health after 60 seconds" >&2
+          exit 1
+
+      - name: Check what the container serves
+        run: |
+          docker exec -i -e EXPECTED_COMMIT="$GITHUB_SHA" waytrace-ci python - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+          health = json.load(urllib.request.urlopen(base + "/api/health", timeout=5))
+          print(health)
+          assert health["status"] == "ok", health
+          # The build argument reached the running application.
+          assert health["commit"] == os.environ["EXPECTED_COMMIT"], health
+          # The frontend was copied into the image and is served.
+          page = urllib.request.urlopen(base + "/", timeout=5)
+          assert page.status == 200, page.status
+          assert "text/html" in page.headers.get("content-type", ""), dict(page.headers)
+          PY
+          # The image must not run as root.
+          test "$(docker exec waytrace-ci id -u)" = "1000"
+
+      - name: Container logs
+        if: always()
+        run: docker logs waytrace-ci || true
