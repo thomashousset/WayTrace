@@ -90,3 +90,51 @@ def test_report_reads_every_category_value_the_server_reads():
     report = set(re.findall(r"case '([a-z_]+)'", src[start:src.index("\n}\n", start)]))
     plain_value = {"addresses", "api_keys", "connection_strings"}
     assert server - plain_value <= report, sorted(server - plain_value - report)
+
+
+# ---------------------------------------------------------------------------
+# Writers, readers and values of the categories (EXT-109)
+# ---------------------------------------------------------------------------
+
+# Filled outside CATEGORY_EXTRACTORS: by the JSON-LD pass (organizations,
+# addresses), by process_page (jwt_tokens, directory_listings) and by the
+# meta extractor (html_titles, next to meta_info).
+_WRITTEN_ELSEWHERE = {"organizations", "addresses", "jwt_tokens", "directory_listings", "html_titles"}
+
+
+def test_every_category_has_a_writer():
+    assert set(CATEGORY_EXTRACTORS) | _WRITTEN_ELSEWHERE == set(ALL_CATEGORIES)
+
+
+def test_finalize_returns_exactly_the_categories():
+    from services.extractor.finalize import finalize_accum, new_accum
+    assert set(finalize_accum(new_accum())) == set(ALL_CATEGORIES)
+
+
+def test_the_highlights_read_only_real_categories():
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    read = set(re.findall(r'results\.get\(\s*"([a-z_]+)"', src))
+    assert read and read <= set(ALL_CATEGORIES), sorted(read - set(ALL_CATEGORIES))
+
+
+def test_every_highlight_names_the_values_it_covers():
+    """A block without values covers its whole category for the reader
+    (EXT-99): every block must pass items=."""
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    blocks = re.findall(r"\b_add\(\n(.*?)\n\s*\)\n", src, re.S)
+    assert len(blocks) > 30
+    missing = [b.split("\n")[0].strip() + " " + b.split("\n")[1].strip() for b in blocks if "items=" not in b]
+    assert not missing, missing
+
+
+def test_every_highlight_category_has_an_item_value_branch():
+    """The values of a block are read by item_value(category): a category it
+    does not know falls back to item["value"], absent from most items."""
+    from services.extractor.highlights import compute_highlights
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    categories = set(re.findall(r'_add\(\s*"[A-Z]+",\s*"([a-z_]+)"', src)) - {"outreach", "api_keys_public"}
+    py = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "item_values.py").read_text(encoding="utf-8")
+    # These keep their value under "value", which is item_value's default.
+    known = set(re.findall(r'category == "([a-z_]+)"', py)) | {"emails", "subdomains", "cloud_buckets", "french_business_ids"}
+    assert categories <= known, sorted(categories - known)
+    assert compute_highlights({}, "example.fr") == []

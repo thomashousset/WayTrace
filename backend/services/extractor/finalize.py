@@ -54,14 +54,40 @@ def extract_page_safe(
         return False
 
 
-def _handle_from_social_url(url: str) -> str:
-    """First path segment of a social URL, used as the profile handle."""
+# First path segments that are routes, not accounts, on the platforms that
+# have no pattern of their own and are promoted from outgoing links.
+_PROMOTED_RESERVED = {
+    "twitch": {"directory", "videos", "p", "downloads", "jobs", "store", "settings", "search", "subscriptions"},
+    "reddit": {"search", "settings", "submit", "login", "register", "wiki", "prefs"},
+    "medium": {"tag", "topic", "search", "plans", "membership", "about", "m"},
+    "tumblr": {"tagged", "search", "explore", "dashboard", "login", "register"},
+    "vimeo": {"channels", "groups", "categories", "search", "watch", "ondemand", "blog", "upgrade", "join"},
+}
+
+
+def _handle_from_social_url(url: str, service: str = "") -> str:
+    """The profile handle of a social URL: its first path segment, except
+    where the platform puts the account deeper (reddit.com/r/<community>,
+    /user/<name>) or writes it with an "@" (mastodon, threads, medium).
+    "" when the segment is a route of the platform, not an account: Reddit
+    links used to give the handles "r" and "user", twitch.tv/directory the
+    handle "directory"."""
     try:
         after = url.split("://", 1)[-1]
         path = after.split("/", 1)[1] if "/" in after else ""
-        return path.strip("/").split("/")[0].split("?")[0]
+        parts = [p for p in path.split("?")[0].split("#")[0].split("/") if p]
     except (IndexError, AttributeError):
         return ""
+    if not parts:
+        return ""
+    if service == "reddit" and parts[0] in ("r", "u", "user"):
+        return f"{'r' if parts[0] == 'r' else 'u'}/{parts[1]}" if len(parts) > 1 else ""
+    handle = parts[0]
+    if service in ("mastodon", "threads", "medium"):
+        handle = handle.lstrip("@")
+    if handle.lower() in _PROMOTED_RESERVED.get(service, ()):
+        return ""
+    return handle
 
 
 def _reconcile_social_outgoing(accum: dict) -> None:
@@ -86,8 +112,10 @@ def _reconcile_social_outgoing(accum: dict) -> None:
             continue
         service = entry.get("service") or "social"
         url = entry.get("url", url_key)
-        handle = _handle_from_social_url(url)
-        skey = f"{service}:{handle.lower()}" if handle else f"{service}:{url.lower()}"
+        handle = _handle_from_social_url(url, service)
+        # twitter.com and x.com profiles share one key (see _cat_social_profiles).
+        key_service = "twitter" if service == "x" else service
+        skey = f"{key_service}:{handle.lower()}" if handle else f"{key_service}:{url.lower()}"
         if skey in social:
             drop.append(url_key)  # already a known profile, dedup out of outgoing
         elif service not in covered and handle:
@@ -757,14 +785,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             dirlist = detect_directory_listing(html, page["url"], page["timestamp"])
             if dirlist:
                 month = ts_to_month(page["timestamp"])
-                update_entity(
-                    accum["directory_listings"], dirlist["path"], month,
-                    {
-                        "path": dirlist["path"],
-                        "server_type": dirlist["server_type"],
-                        "url": dirlist["url"],
-                    },
-                )
+                info = {
+                    "path": dirlist["path"],
+                    "server_type": dirlist["server_type"],
+                    "url": dirlist["url"],
+                    # The names the listing showed, which are the finding.
+                    "entries": dirlist["entries"],
+                }
+                if dirlist.get("sensitive_entries"):
+                    info["sensitive_entries"] = dirlist["sensitive_entries"]
+                update_entity(accum["directory_listings"], dirlist["path"], month, info)
     finally:
         guards.end_page(guard_token)
         TOUCHED.reset(ctx)

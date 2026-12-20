@@ -89,3 +89,31 @@ def test_apple_music_content_link_not_app():
 def test_play_id_query_without_package_shape_ignored():
     html = '<a href="https://play.google.com/store/apps/details?id=singleword">x</a>'
     assert _run(html) == []
+
+
+# ---------------------------------------------------------------------------
+# What an Apple link points to (audit 05, finding 4; EXT-70)
+# ---------------------------------------------------------------------------
+
+def _apps(html):
+    from services.extractor import extract_all as _extract_all
+    page = {"url": "https://www.example.fr/", "timestamp": "20220101000000", "html": html, "response_headers": None}
+    return _extract_all([page], "example.fr")["mobile_apps"]
+
+
+def test_an_apple_developer_page_is_not_an_app():
+    found = _apps('<a href="https://apps.apple.com/us/developer/acme-inc/id987654321">our apps</a>')
+    assert [(a["store"], a.get("kind"), a["app_id"]) for a in found] == [("ios", "developer", "987654321")]
+    assert found[0]["pivot_url"] == "https://apps.apple.com/developer/id987654321"
+
+
+def test_an_album_or_a_podcast_is_not_an_app():
+    assert _apps('<a href="https://itunes.apple.com/fr/album/x/id1400000000">a</a>'
+                 '<a href="https://podcasts.apple.com/fr/podcast/acme/id1500000000">p</a>') == []
+
+
+def test_an_app_link_is_still_an_app():
+    found = _apps('<a href="https://apps.apple.com/fr/app/acme/id284882215">app</a>'
+                  '<a href="https://itunes.apple.com/app/id123456789">old</a>')
+    assert sorted((a["store"], a["app_id"], a.get("kind")) for a in found) == [
+        ("ios", "123456789", None), ("ios", "284882215", None)]

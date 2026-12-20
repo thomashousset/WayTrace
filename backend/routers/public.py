@@ -11,9 +11,10 @@ import csv
 import gzip
 import io
 import json
+import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from config import settings
@@ -25,9 +26,14 @@ from db import (
     get_job_by_url_id,   # no longer used below: kept for code grafted onto this module
     get_job_head,
     get_job_raw,
+    get_scan_urls,
+    list_domain_scans,
     search_scan_pages,
     list_recent_scans,
 )
+from services import scan_compare, url_inventory
+from services.export_formats import iter_jsonl, make_report
+from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
 
@@ -369,6 +375,29 @@ async def export_scan_json(url_id: str):
     )
 
 
+@router.get("/s/{url_id}/export.jsonl")
+async def export_scan_jsonl(url_id: str):
+    """JSON Lines: the scan record, then one line per finding, the format the
+    command line writes (docs/SCHEMA.md). For jq, grep and other tools."""
+    persisted = await get_job_raw(url_id)
+    if persisted is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(persisted.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+
+    def _lines():
+        report = make_report(domain=persisted.get("domain"), url_id=url_id,
+                             completed_at=persisted.get("completed_at"),
+                             meta=_public_meta(persisted.get("meta")),
+                             results=_parsed(persisted))
+        yield from iter_jsonl(report)
+    return StreamingResponse(
+        _lines(),
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "jsonl")}"'},
+    )
+
+
 def _json_export(head: dict, results_raw: bytes | None):
     """The JSON export, piece by piece: exactly the text
     json.dumps({**head, "results": results}, ensure_ascii=False, indent=2)
@@ -440,3 +469,300 @@ def _csv_export(results_raw: bytes | None):
                 output.seek(0)
                 output.truncate(0)
     yield output.getvalue()
+
+
+# --- the URL inventory (services/url_inventory.py) ---------------------------
+
+# Entries per page of the listing: 100 by default, 500 at most.
+_URLS_PAGE = 100
+_URLS_PAGE_MAX = 500
+
+
+async def _scan_inventory(url_id: str) -> tuple[dict, dict | None, str | None]:
+    """(head of the scan, its inventory, why there is none). 404 and 410 as
+    for every route under /api/s/; a scan that has not completed has none
+    yet ("not_completed")."""
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+    if head.get("status") != "completed":
+        return head, None, "not_completed"
+    blob = await get_scan_urls(url_id)
+    if blob is None:
+        noted = ((head.get("meta") or {}).get("urls") or {}).get("reason")
+        # A scan from before inventories existed says nothing about it.
+        return head, None, noted or "not_recorded"
+    try:
+        return head, await asyncio.to_thread(url_inventory.unpack, blob), None
+    except Exception as exc:
+        logger.warning("stored URL inventory unreadable: {!r}", exc)
+        return head, None, "unreadable"
+
+
+def _choices(text: str | None, allowed: tuple[str, ...], name: str) -> set[str] | None:
+    if not text:
+        return None
+    chosen = {v.strip() for v in text.split(",") if v.strip()}
+    unknown = chosen - set(allowed)
+    if unknown:
+        raise HTTPException(status_code=422, detail={
+            "error": "invalid_filter", "field": name,
+            "message": f"{name} is one or more of: {', '.join(allowed)}"})
+    return chosen or None
+
+
+def _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort) -> dict:
+    """The filters shared by the listing and the exports, checked."""
+    sorts = tuple(url_inventory.SORTS) + tuple("-" + k for k in url_inventory.SORTS)
+    if sort not in sorts:
+        raise HTTPException(status_code=422, detail={
+            "error": "invalid_filter", "field": "sort",
+            "message": f"sort is one of: {', '.join(sorts)}"})
+    try:
+        status_range = url_inventory.parse_status(status)
+        lower = url_inventory.parse_bound(date_from, upper=False)
+        upper = url_inventory.parse_bound(date_to, upper=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail={"error": "invalid_filter", "message": str(exc)})
+    return {
+        "states": _choices(state, url_inventory.STATES, "state"),
+        "kinds": _choices(kind, url_inventory.KINDS, "kind"),
+        "status": status_range, "q": (q or "")[:200], "date_from": lower, "date_to": upper,
+        "sensitive": sensitive, "downloaded": downloaded, "sort": sort,
+    }
+
+
+@router.get("/s/{url_id}/urls")
+async def scan_urls(
+    url_id: str,
+    state: str | None = None, kind: str | None = None, status: str | None = None,
+    q: str | None = None,
+    date_from: str | None = Query(None, alias="from"), date_to: str | None = Query(None, alias="to"),
+    sensitive: bool | None = None, downloaded: bool | None = None,
+    sort: str = "first_seen", limit: int = _URLS_PAGE, cursor: str | None = None,
+):
+    """The URL inventory of a scan, one page at a time: every address the
+    capture index listed, its dates, statuses and state, and the links to its
+    first and last archived capture. See docs/API.md for the filters and the
+    rule behind each state. Same access as the report: the url_id."""
+    filters = _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort)
+    if cursor is not None and not (cursor.isascii() and cursor.isdigit() and len(cursor) <= 9):
+        raise HTTPException(status_code=422, detail={"error": "invalid_cursor",
+                                                     "message": "cursor is what next_cursor gave"})
+    head, inventory, missing = await _scan_inventory(url_id)
+    if inventory is None:
+        return {"url_id": url_id, "domain": head.get("domain"), "available": False,
+                "reason": missing, "total": 0, "items": [], "next_cursor": None}
+    limit = max(1, min(int(limit), _URLS_PAGE_MAX))
+    start = int(cursor or 0)
+
+    def _page() -> tuple[int, list[dict]]:
+        chosen = url_inventory.select(inventory, **filters)
+        pages = inventory.get("pages") or {}
+        return len(chosen), [url_inventory.entry_view(e, pages) for e in chosen[start:start + limit]]
+    total, items = await asyncio.to_thread(_page)
+    following = start + len(items)
+    return {
+        "url_id": url_id, "domain": head.get("domain"), "available": True,
+        "total": total, "items": items,
+        # Opaque: pass it back as `cursor`, with the same filters.
+        "next_cursor": str(following) if following < total else None,
+        "summary": inventory.get("summary"),
+    }
+
+
+_URL_CSV_COLUMNS = ("address", "url", "kind", "sensitive", "state", "removed_by", "first_seen",
+                    "last_seen", "captures", "statuses", "mimetypes", "versions", "size",
+                    "downloaded", "last_ok", "gone_date", "gone_status", "first_capture_url",
+                    "last_capture_url", "gone_capture_url")
+
+
+def _statuses_text(view: dict) -> str:
+    runs = " ".join(f"{r['status'] or '-'}:{r['from']}..{r['to']}({r['captures']})"
+                    for r in view["statuses"])
+    return (f"... {runs}" if view["statuses_elided"] else runs)
+
+
+def _urls_csv(inventory: dict, filters: dict):
+    pages = inventory.get("pages") or {}
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(_URL_CSV_COLUMNS)
+    written = 0
+    for entry in url_inventory.select(inventory, **filters):
+        v = url_inventory.entry_view(entry, pages)
+        gone = v["gone"] or {}
+        writer.writerow([_csv_safe(c) for c in (
+            v["address"], v["url"], v["kind"], v["sensitive"] or "", v["state"], v["removed_by"] or "",
+            v["first_seen"], v["last_seen"], v["captures"], _statuses_text(v),
+            " ".join(v["mimetypes"]), v["versions"], "" if v["size"] is None else v["size"],
+            "yes" if v["downloaded"] else "no", v["last_ok"] or "", gone.get("date") or "",
+            gone.get("status") or "", v["first_capture_url"], v["last_capture_url"],
+            gone.get("capture_url") or "",
+        )])
+        written += 1
+        if written % _CSV_ROWS_PER_PIECE == 0:
+            yield output.getvalue()
+            output.seek(0)
+            output.truncate(0)
+    yield output.getvalue()
+
+
+# A line of the plain list is a URL another tool reads: anything with a space
+# or a control character in it would split into two lines, or two arguments.
+_PLAIN_URL = re.compile(r"https?://[^\s\x00-\x1f\x7f]+\Z")
+
+
+def _urls_txt(inventory: dict, filters: dict):
+    lines: list[str] = []
+    for entry in url_inventory.select(inventory, **filters):
+        url = entry[url_inventory.COL["urls"]][0]
+        if _PLAIN_URL.match(url):
+            lines.append(_csv_safe(url))
+        if len(lines) >= _CSV_ROWS_PER_PIECE:
+            yield "\n".join(lines) + "\n"
+            lines = []
+    if lines:
+        yield "\n".join(lines) + "\n"
+
+
+async def _urls_export(url_id, ext, media_type, make, filters) -> StreamingResponse:
+    head, inventory, missing = await _scan_inventory(url_id)
+    if inventory is None:
+        raise HTTPException(status_code=404, detail={"error": "no_inventory", "reason": missing})
+    # Streamed from a thread, like the other exports.
+    return StreamingResponse(
+        make(inventory, filters), media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{_export_name(head, ext)}"'},
+    )
+
+
+@router.get("/s/{url_id}/urls.csv")
+async def scan_urls_csv(
+    url_id: str,
+    state: str | None = None, kind: str | None = None, status: str | None = None,
+    q: str | None = None,
+    date_from: str | None = Query(None, alias="from"), date_to: str | None = Query(None, alias="to"),
+    sensitive: bool | None = None, downloaded: bool | None = None, sort: str = "first_seen",
+):
+    """The inventory as CSV, every address the filters keep, with the same
+    neutralisation of spreadsheet formulas as export.csv."""
+    filters = _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort)
+    return await _urls_export(url_id, "urls.csv", "text/csv; charset=utf-8", _urls_csv, filters)
+
+
+@router.get("/s/{url_id}/urls.txt")
+async def scan_urls_txt(
+    url_id: str,
+    state: str | None = None, kind: str | None = None, status: str | None = None,
+    q: str | None = None,
+    date_from: str | None = Query(None, alias="from"), date_to: str | None = Query(None, alias="to"),
+    sensitive: bool | None = None, downloaded: bool | None = None, sort: str = "first_seen",
+):
+    """One archived URL per line, for another tool: the address's latest form."""
+    filters = _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort)
+    return await _urls_export(url_id, "urls.txt", "text/plain; charset=utf-8", _urls_txt, filters)
+
+
+# --- comparing two scans of a domain (services/scan_compare.py) --------------
+
+async def _comparable_head(url_id: str, which: str) -> dict:
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found" if which == "this"
+                            else "The scan to compare with was not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired" if which == "this"
+                            else "The scan to compare with has expired")
+    return head
+
+
+async def _compared_side(head: dict) -> dict:
+    """A completed scan as scan_compare.compare reads it."""
+    raw = await get_job_raw(head["url_id"])
+    blob = await get_scan_urls(head["url_id"])
+
+    def _read() -> dict:
+        inventory = None
+        if blob is not None:
+            try:
+                inventory = url_inventory.unpack(blob)
+            except Exception:
+                inventory = None
+        return {"url_id": head["url_id"], "created_at": head.get("created_at"),
+                "completed_at": head.get("completed_at"), "meta": head.get("meta") or {},
+                "results": _parsed(raw or {}) or {}, "inventory": inventory}
+    return await asyncio.to_thread(_read)
+
+
+@router.get("/s/{url_id}/compare")
+async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
+                        category: str | None = None, limit: int = 50):
+    """What appeared, disappeared and changed between two completed scans of
+    one domain, by category of findings and in the URL inventory, the older
+    scan being `before`. Holding both url_ids is what it takes: each one is
+    the capability to read its own scan, and the comparison shows nothing
+    that reading both would not. See services/scan_compare.py for what the
+    `absence` of each value says, and does not say."""
+    if other == url_id:
+        raise HTTPException(status_code=422, detail={
+            "error": "same_scan", "message": "A scan compared with itself shows no change."})
+    if category is not None and category != "urls" and category not in ALL_CATEGORIES:
+        raise HTTPException(status_code=422, detail={
+            "error": "invalid_filter", "field": "category",
+            "message": "category is a category of findings, or urls"})
+    first = await _comparable_head(url_id, "this")
+    second = await _comparable_head(other, "with")
+    for head in (first, second):
+        if head.get("status") != "completed":
+            raise HTTPException(status_code=409, detail={
+                "error": "not_completed", "url_id": head["url_id"],
+                "message": "Only completed scans can be compared."})
+    if (first.get("domain") or "").lower() != (second.get("domain") or "").lower():
+        raise HTTPException(status_code=422, detail={
+            "error": "different_domains",
+            "message": "Only two scans of the same domain can be compared."})
+    before, after = sorted((first, second), key=lambda h: (h.get("created_at") or "", h["url_id"]))
+    limit = max(1, min(int(limit), 1000))
+    side_b, side_a = await _compared_side(before), await _compared_side(after)
+    out = await asyncio.to_thread(scan_compare.compare, side_b, side_a, limit=limit, only=category)
+    out["domain"] = first.get("domain")
+    return out
+
+
+@router.get("/s/{url_id}/comparable")
+async def comparable_scans(url_id: str, limit: int = 20):
+    """The other completed scans of this scan's domain that whoever asks may
+    compare it with, newest first.
+
+    The same scans the "already scanned" guardrail would hand them, never
+    more: scoped to the asker's own scans (find_recent_scan_for_domain's
+    rule), the anonymous owner on this build, which has no accounts. A scan
+    that is not the asker's lists nothing, rather than telling them which
+    other scans of that domain exist."""
+    head = await get_job_head(url_id)
+    if head is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(head.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+    owner_id = None
+    if head.get("user_id") != owner_id:
+        return {"url_id": url_id, "domain": head.get("domain"), "scans": []}
+    limit = max(1, min(int(limit), 50))
+    rows = await list_domain_scans(head.get("domain"), owner_id, limit=limit + 1)
+    scans = []
+    for row in rows:
+        if row["url_id"] == url_id:
+            continue
+        meta = row.get("meta") or {}
+        urls = meta.get("urls") or {}
+        scans.append({
+            "url_id": row["url_id"], "created_at": row["created_at"], "completed_at": row["completed_at"],
+            "pages_scraped": meta.get("pages_scraped"), "snapshots_analyzed": meta.get("snapshots_analyzed"),
+            "date_first_seen": meta.get("date_first_seen"), "date_last_seen": meta.get("date_last_seen"),
+            "total_findings": meta.get("total_findings"),
+            "has_urls": row["has_urls"], "addresses": urls.get("addresses"),
+        })
+    return {"url_id": url_id, "domain": head.get("domain"), "scans": scans[:limit]}

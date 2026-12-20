@@ -69,8 +69,9 @@ async def _fetch(sql, *params):
 @pytest.mark.asyncio
 async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     versions = [v for v, _sql in db.MIGRATIONS]
-    assert versions == sorted(versions) and versions[-2:] == [21, 22]
-    assert {21, 22} <= db._IDEMPOTENT_MIGRATIONS
+    # 23 (the URL inventories) came after them: see test_url_inventory_storage.py.
+    assert versions == sorted(versions) and versions[-3:] == [21, 22, 23]
+    assert {21, 22, 23} <= db._IDEMPOTENT_MIGRATIONS
     await db.index_scan_pages("s1", _pages("alpha"))
     # Applied a second time over themselves, as after a start interrupted
     # between a migration and the version it stamps.
@@ -79,7 +80,7 @@ async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     await conn.commit()
     await conn.close()
     await db.init_db(base)
-    assert (await _fetch("PRAGMA user_version"))[0][0] == 22
+    assert (await _fetch("PRAGMA user_version"))[0][0] == 23
     assert await _fetch("SELECT url_id, first_rowid, last_rowid FROM scan_pages_range") == [("s1", 1, 3)]
 
 

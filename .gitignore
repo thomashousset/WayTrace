@@ -22,6 +22,8 @@ env/
 waytrace.db
 waytrace.db-wal
 waytrace.db-shm
+# The machine-wide archive.org turn (services/archive_lock.py)
+.waytrace-archive.lock
 
 # the private line so ops config has a history and an off-machine copy; the
 # public build drops the whole directory (see build_public.py).

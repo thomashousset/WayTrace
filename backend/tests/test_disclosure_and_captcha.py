@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
+from tests.fake_secrets import BASE62, HEX, token
 from services.extractor.bug_bounty_extract import extract_bug_bounty_programs
 from services.extractor.captcha_providers_extract import extract_captcha_providers
 from services.extractor.status_pages_extract import extract_status_pages
@@ -321,7 +322,7 @@ def test_mapbox_does_not_match_stripe_pk():
 
 
 def test_sentry_dsn_tier_is_public():
-    dsn = "https://" + "a" * 32 + "@o123456.ingest.sentry.io/789012"
+    dsn = "https://" + token(32, HEX, "sentry") + "@o123456.ingest.sentry.io/789012"
     html = f'<script>Sentry.init({{ dsn: "{dsn}" }})</script>'
     pages = [{"html": html, "url": "https://example.com/", "timestamp": "20240101120000"}]
     res = extract_all(pages, "example.com")
@@ -331,7 +332,7 @@ def test_sentry_dsn_tier_is_public():
 
 
 def test_mapbox_tier_is_public():
-    tok = "pk.eyJ" + "a" * 30 + "." + "b" * 30
+    tok = "pk.eyJ" + token(30, BASE62, "mapbox-a") + "." + token(30, BASE62, "mapbox-b")
     html = f'<script>mapboxgl.accessToken = "{tok}"</script>'
     pages = [{"html": html, "url": "https://example.com/", "timestamp": "20240101120000"}]
     res = extract_all(pages, "example.com")

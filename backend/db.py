@@ -163,6 +163,24 @@ MIGRATIONS: list[tuple[int, str]] = [
             SELECT url_id, MIN(rowid), MAX(rowid) FROM scan_pages_fts
              WHERE url_id IS NOT NULL GROUP BY url_id;
     """),
+    # The URL inventory of each scan (services/url_inventory.py): one row per
+    # scan, the whole inventory compressed in it. Not a row per address: it is
+    # written once and never changed, it is always read whole (the listing
+    # filters and sorts a few tens of thousands of entries in memory, the
+    # comparison of two scans walks both, the exports stream all of it), and
+    # compressed it weighed 15 to 35 bytes an address on the synthetic indexes
+    # measured, where a table with the indexes its sort orders need would take
+    # an estimated 400. Deleted with its scan
+    # (delete_job) and swept with the expired ones (delete_expired_jobs).
+    # Numbered 23: 19 and 20 are not used by this build, 21 and 22 are taken.
+    (23, """
+        CREATE TABLE IF NOT EXISTS scan_urls (
+            url_id     TEXT PRIMARY KEY,
+            version    INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            data       BLOB NOT NULL
+        );
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -177,7 +195,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -656,6 +674,7 @@ async def delete_job(url_id: str) -> bool:
     try:
         cur = await db.execute("DELETE FROM jobs WHERE url_id = ?", (url_id,))
         await _delete_scan_pages(db, url_id)
+        await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
         await db.commit()
         return cur.rowcount > 0
     finally:
@@ -676,6 +695,68 @@ async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
         "DELETE FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
         (span[0], span[1], url_id))
     await db.execute("DELETE FROM scan_pages_range WHERE url_id = ?", (url_id,))
+
+
+async def save_scan_urls(url_id: str, version: int, data: bytes) -> None:
+    """Store (or replace) the URL inventory of a scan, compressed as
+    url_inventory.pack writes it."""
+    db = await get_db()
+    try:
+        await db.execute(
+            "INSERT OR REPLACE INTO scan_urls (url_id, version, created_at, data) VALUES (?, ?, ?, ?)",
+            (url_id, int(version), _iso(datetime.now(timezone.utc)), data))
+        await db.commit()
+    finally:
+        await db.close()
+
+
+async def get_scan_urls(url_id: str) -> bytes | None:
+    """The stored URL inventory of a scan, compressed, or None."""
+    db = await get_db()
+    try:
+        cur = await db.execute("SELECT data FROM scan_urls WHERE url_id = ?", (url_id,))
+        row = await cur.fetchone()
+        return bytes(row[0]) if row and row[0] is not None else None
+    finally:
+        await db.close()
+
+
+async def list_domain_scans(domain: str, owner_id: int | None, limit: int = 50) -> list[dict]:
+    """The OWNER's completed, non-expired scans of a domain, newest first,
+    each with its meta and whether it has a URL inventory.
+
+    Scoped exactly like find_recent_scan_for_domain, and for the same reason:
+    owner_id=None is the anonymous owner (the self-hosted build, where every
+    scan is unowned), never "any owner". The listing it serves lets a reader
+    pick a second scan to compare a report with; it must not show anyone a
+    scan the "already scanned" guardrail would not hand them."""
+    if not domain:
+        return []
+    limit = max(1, min(int(limit), 100))
+    db = await get_db()
+    try:
+        now = _iso(datetime.now(timezone.utc))
+        sql = ("SELECT j.url_id, j.domain, j.created_at, j.completed_at, j.meta,"
+               " EXISTS(SELECT 1 FROM scan_urls u WHERE u.url_id = j.url_id) AS has_urls"
+               " FROM jobs j WHERE j.domain = ? AND j.status = 'completed' AND j.expires_at > ?")
+        params: list = [domain, now]
+        if owner_id is None:
+            sql += " AND j.user_id IS NULL"
+        else:
+            sql += " AND j.user_id = ?"
+            params.append(owner_id)
+        sql += " ORDER BY j.created_at DESC, j.url_id DESC LIMIT ?"
+        params.append(limit)
+        cur = await db.execute(sql, params)
+        rows = []
+        for r in await cur.fetchall():
+            rows.append({"url_id": r["url_id"], "domain": r["domain"],
+                         "created_at": r["created_at"], "completed_at": r["completed_at"],
+                         "meta": _json.loads(r["meta"]) if r["meta"] else {},
+                         "has_urls": bool(r["has_urls"])})
+        return rows
+    finally:
+        await db.close()
 
 
 async def domain_has_jobs(domain: str) -> bool:
@@ -929,6 +1010,9 @@ async def delete_expired_jobs() -> int:
         )
         for (orphan,) in await cur.fetchall():
             await _delete_scan_pages(db, orphan)
+        # The URL inventories of the scans that are gone, the same way. Both
+        # columns are primary keys: this is an anti-join on two indexes.
+        await db.execute("DELETE FROM scan_urls WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:
