@@ -152,6 +152,12 @@ class Settings(BaseSettings):
 
     # CORS
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    # Host names this instance answers to, comma-separated, on top of the ones
+    # always accepted (localhost and literal IP addresses) and of the hosts
+    # already named in CORS_ORIGINS. A request whose Host header is anything
+    # else is refused (see _HostGuardMiddleware in main.py). "*.example.org"
+    # covers subdomains; "*" switches the check off.
+    allowed_hosts: str = ""
 
     # Database. Docker images pin DATABASE_URL=/data/waytrace.db explicitly
     # (Dockerfile + every compose file); this default only serves bare-metal

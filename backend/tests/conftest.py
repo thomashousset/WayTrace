@@ -183,6 +183,17 @@ def pytest_terminal_summary(terminalreporter):
 
 
 @pytest.fixture(autouse=True)
+def _test_client_hosts(monkeypatch):
+    """The app only answers to its own names (Host check in main.py). The two
+    in-memory clients used across the suite introduce themselves as "test"
+    (httpx, base_url="http://test") and "testserver" (Starlette's TestClient),
+    so both are declared here once instead of in every file. A test about the
+    check itself sets settings.allowed_hosts to what it needs."""
+    from config import settings
+    monkeypatch.setattr(settings, "allowed_hosts", "test,testserver")
+
+
+@pytest.fixture(autouse=True)
 def _reset_archive_singletons():
     """The circuit breaker (archive_health) and the adaptive rate governor
     (archive_rate) are process-wide singletons. Reset them around every test so
