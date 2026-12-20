@@ -286,102 +286,129 @@
     </div>
 
     <div class="scope-adv" id="scope-adv" style="display:none">
-      <div class="scope-intro">
-        <!-- The ceiling is no longer announced up front. It does not bite on most
-             domains, and when it does the bar at the bottom refuses the launch and
-             names the two ways out, which is the moment it is worth saying. -->
-        <span data-i18n-html="scope.intro">WayTrace reads only what the <b>Wayback Machine</b> already archived for
-        this domain. A bigger selection means a longer scan.</span>
-      </div>
-      <!-- Every choice below already holds a recommended value when the page
-           opens (all subdomains, all dates, the densest selection that fits),
-           so a first scan is one click. The cards stay one click away. -->
-      <div class="scope-custom" id="scope-custom" hidden>
-      <!-- Subdomains -->
-      <section class="scope-card" id="scope-card-subs">
-        <div class="scope-card-head">
-          <div class="scope-card-title"><span data-i18n="Subdomains">Subdomains</span> <span class="scope-card-meta" id="scope-sub-meta"></span></div>
-          <div class="scope-card-tools">
-            <input class="scope-filter" id="scope-sub-filter" placeholder="filter subdomains…" data-i18n-ph="filter subdomains…" spellcheck="false" oninput="renderScopeSubList()">
-            <button class="scope-mini-btn" type="button" onclick="setAllScopes(true)" data-i18n="setup.cat.all">Select all</button>
-            <button class="scope-mini-btn" type="button" onclick="setAllScopes(false)" data-i18n="setup.cat.none">Select none</button>
+      <div class="scope">
+      <div class="scope-main">
+      <p class="scope-intro" data-i18n-html="scope.intro">WayTrace reads only what the <b>Wayback Machine</b> already archived for
+        this domain. A bigger selection means a longer scan.</p>
+      <!-- A report of this domain already on this instance: said before the
+           choice, so a second scan is a decision and not an accident. Filled by
+           _scopePrevious. -->
+      <div class="callout callout-info scope-prev" id="scope-prev" role="status" hidden></div>
+
+      <!-- How deep: three choices in pages and minutes, measured on this
+           domain (_renderScopeDepths). They replace a six-step density slider
+           whose "recommended" end launched every capture. -->
+      <fieldset class="depth" id="scope-depth">
+        <legend class="ov" data-i18n="scope.depth.h">How deep</legend>
+        <div class="depth-cards" id="scope-depth-cards"></div>
+      </fieldset>
+
+      <!-- What will be analysed: one line per setting, its value on the line,
+           the setting itself folded under it. Every line already holds a value
+           when the page opens, so a first scan is one click. -->
+      <section class="scope-what" aria-labelledby="scope-what-h">
+        <div class="scope-what-h">
+          <h2 class="ov" id="scope-what-h" data-i18n="scope.what.h">What will be analysed</h2>
+          <span class="scope-what-sub" data-i18n="scope.what.sub">Open a line to change it</span>
+          <button type="button" class="btn btn-ghost btn-sm scope-custom-toggle" id="scope-custom-toggle" aria-expanded="false" aria-controls="scope-custom" onclick="toggleScopeCustom()">Open every line</button>
+        </div>
+        <div class="sets" id="scope-custom">
+        <!-- Period -->
+        <details class="set" id="scope-set-period" ontoggle="_scopeSyncToggle()">
+          <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.set.period">Period</span><span class="set-val" id="scope-val-period"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
+          <div class="set-body">
+            <section class="scope-card" id="scope-card-timeline">
+              <div class="scope-card-head">
+                <span class="scope-tl-hint" id="scope-tl-hint" data-i18n="click a year, then another, to set a range">click a year, then another, to set a range</span>
+                <div class="scope-card-tools">
+                  <span class="scal-wrap">
+                    <button type="button" class="btn btn-sm scal-trigger" id="scal-field" aria-haspopup="dialog" aria-expanded="false" onclick="scalToggle()" data-i18n="Pick exact dates">Pick exact dates</button>
+                    <div class="mrp-pop scal-pop" id="scal-pop" role="dialog" aria-label="Choose a month range" hidden></div>
+                  </span>
+                  <button class="btn btn-sm scope-tl-reset" type="button" onclick="resetScopeRange()" data-i18n="Full range">Full range</button>
+                </div>
+              </div>
+              <div class="scope-tl-bars" id="scope-histogram" role="group" aria-label="Snapshot distribution by year"></div>
+            </section>
           </div>
-        </div>
-        <div class="scope-list" id="scope-list"></div>
-      </section>
+        </details>
 
-      <!-- Pages / paths -->
-      <section class="scope-card" id="scope-card-paths">
-        <div class="scope-card-head">
-          <div class="scope-card-title"><span data-i18n="Pages">Pages</span> <span class="scope-card-meta" id="scope-paths-meta" data-i18n="most-archived paths. untick to skip a noisy section">most-archived paths. untick to skip a noisy section</span></div>
-          <div class="scope-card-tools">
-            <input class="scope-filter" id="scope-path-filter" placeholder="filter pages…" data-i18n-ph="filter pages…" spellcheck="false" oninput="renderScopePaths()">
+        <!-- Subdomains -->
+        <details class="set" id="scope-card-subs" ontoggle="_scopeSyncToggle()">
+          <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="Subdomains">Subdomains</span><span class="set-val" id="scope-sub-meta"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
+          <div class="set-body">
+            <div class="scope-card-tools">
+              <input class="scope-filter" id="scope-sub-filter" placeholder="filter subdomains…" data-i18n-ph="filter subdomains…" spellcheck="false" oninput="renderScopeSubList()">
+              <button class="scope-mini-btn" type="button" onclick="setAllScopes(true)" data-i18n="setup.cat.all">Select all</button>
+              <button class="scope-mini-btn" type="button" onclick="setAllScopes(false)" data-i18n="setup.cat.none">Select none</button>
+            </div>
+            <div class="scope-list" id="scope-list"></div>
           </div>
-        </div>
-        <div class="scope-paths" id="scope-paths-list"></div>
-      </section>
+        </details>
 
-      <!-- Timeline & density -->
-      <section class="scope-card" id="scope-card-timeline">
-        <div class="scope-card-head">
-          <div class="scope-card-title"><span data-i18n="Timeline &amp; density">Timeline &amp; density</span></div>
-          <span class="scope-tl-hint" id="scope-tl-hint" data-i18n="click a year, then another, to set a range">click a year, then another, to set a range</span>
-          <span class="scal-wrap" style="margin-left:auto">
-            <button type="button" class="btn btn-sm scal-trigger" id="scal-field" aria-haspopup="dialog" aria-expanded="false" onclick="scalToggle()" data-i18n="Pick exact dates">Pick exact dates</button>
-            <div class="mrp-pop scal-pop" id="scal-pop" role="dialog" aria-label="Choose a month range" hidden></div>
-          </span>
-        </div>
-        <div class="scope-tl-bars" id="scope-histogram" role="group" aria-label="Snapshot distribution by year"></div>
-        <div class="scope-tl-controls">
-          <span class="scope-tl-density-label" data-i18n="Density">Density</span>
-          <input type="range" id="scope-density" min="0" max="5" step="1" value="5"
-                 aria-label="Snapshot density" oninput="onScopeDensity()">
-          <span class="scope-tl-density-val" id="scope-density-val">Balanced</span>
-          <span class="scope-density-hint" id="scope-density-hint"></span>
-          <button class="btn btn-sm scope-tl-reset" type="button" onclick="resetScopeRange()" data-i18n="Full range">Full range</button>
+        <!-- Pages left out: by word, then path by path. One line for one
+             intention (it was two cards, with the categories in between). -->
+        <details class="set" id="scope-set-paths" ontoggle="_scopeSyncToggle()">
+          <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.set.left">Pages left out</span><span class="set-val" id="scope-val-paths"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
+          <div class="set-body">
+            <section class="scope-card" id="scope-card-excl">
+              <label class="scope-field-label" for="scope-excl-input" data-i18n="scope.excl.label">Leave out pages whose address contains</label>
+              <div class="scope-excl-row">
+                <input class="scope-filter" id="scope-excl-input" placeholder="type a word, press Enter, e.g. blog" data-i18n-ph="type a word, press Enter, e.g. blog" spellcheck="false"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();addScopeKeyword(this.value);this.value='';}">
+                <button class="scope-mini-btn" type="button" onclick="var i=document.getElementById('scope-excl-input');addScopeKeyword(i.value);i.value='';" data-i18n="Add">Add</button>
+              </div>
+              <div class="scope-chips" id="scope-excl-chips"></div>
+              <div class="scope-excl-presets" id="scope-excl-presets"></div>
+            </section>
+            <section class="scope-card" id="scope-card-paths">
+              <div class="scope-card-head">
+                <span class="scope-card-meta" id="scope-paths-meta"></span>
+                <div class="scope-card-tools">
+                  <input class="scope-filter" id="scope-path-filter" placeholder="filter pages…" data-i18n-ph="filter pages…" spellcheck="false" oninput="renderScopePaths()">
+                </div>
+              </div>
+              <div class="scope-paths" id="scope-paths-list"></div>
+            </section>
+          </div>
+        </details>
+
+        <!-- Categories (per-scan override, seeded from the instance default).
+             Its own fold, kept from before: tests and the setup wizard share
+             the picker. -->
+        <section class="set scope-cats-card" id="scope-card-cats">
+          <div class="set-sum scope-cats-head" id="scope-cats-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleScopeCats()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleScopeCats();}">
+            <svg class="ic set-chev scope-cats-caret" id="scope-cats-caret" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.cats.title">Categories</span><span class="set-val" id="scope-cats-summary"></span><span class="set-edit" data-i18n="scope.set.change">Change</span>
+          </div>
+          <div class="catpick scope-cats-body set-body" id="scope-cats" hidden></div>
+        </section>
         </div>
       </section>
-
-      <!-- Categories (per-scan override, seeded from the instance default) -->
-      <section class="scope-card scope-cats-card" id="scope-card-cats">
-        <div class="scope-card-head scope-cats-head" id="scope-cats-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleScopeCats()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleScopeCats();}">
-          <div class="scope-card-title"><span data-i18n="scope.cats.title">Categories</span> <span class="scope-card-meta" id="scope-cats-summary"></span></div>
-          <svg class="ic scope-cats-caret" id="scope-cats-caret" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-        </div>
-        <div class="catpick scope-cats-body" id="scope-cats" hidden></div>
-      </section>
-
-      <!-- Exclusions -->
-      <section class="scope-card" id="scope-card-excl">
-        <div class="scope-card-head">
-          <div class="scope-card-title"><span data-i18n="Exclude URLs">Exclude URLs</span> <span class="scope-card-meta" data-i18n="drop noisy paths by keyword (e.g. a whole blog)">drop noisy paths by keyword (e.g. a whole blog)</span></div>
-        </div>
-        <div class="scope-excl-row">
-          <input class="scope-filter" id="scope-excl-input" placeholder="type a word, press Enter, e.g. blog" data-i18n-ph="type a word, press Enter, e.g. blog" spellcheck="false"
-                 onkeydown="if(event.key==='Enter'){event.preventDefault();addScopeKeyword(this.value);this.value='';}">
-          <button class="scope-mini-btn" type="button" onclick="var i=document.getElementById('scope-excl-input');addScopeKeyword(i.value);i.value='';" data-i18n="Add">Add</button>
-        </div>
-        <div class="scope-chips" id="scope-excl-chips"></div>
-        <div class="scope-excl-presets" id="scope-excl-presets"></div>
-      </section>
-
-      </div>
-      <!-- Output -->
-      <section class="scope-card scope-output">
-      <div class="scope-estimate" id="scope-estimate" aria-live="polite"></div>
-      <div class="scope-cap-note" id="scope-cap-note" hidden></div>
-      <!-- The one option that belongs to the launch itself sits on the launch
-           bar, not in a card of its own above the count. -->
-      <div class="scope-launchbar">
-        <button type="button" class="btn btn-ghost scope-custom-toggle" id="scope-custom-toggle" aria-expanded="false" aria-controls="scope-custom" onclick="toggleScopeCustom()">Customise</button>
-        <button class="btn btn-primary btn-lg scope-launch" id="scope-launch-btn" onclick="launchScopedScan()">Scan with recommended settings</button>
-      </div>
-      <!-- Notice, not a checkbox: the legal page already states that using
-           WayTrace is acceptance, so a tick box here would add friction to
-           every scan without adding consent that is not already given. It
-           sits under the button so it is read at the moment it applies. -->
-      <p class="scope-terms" data-i18n-html="scope.terms">By launching a scan you accept the
+      <!-- Under 1024 px the summary is a bar of one line at the bottom of the
+           window, too short for the notice: it is read here instead, at the
+           end of the settings, right above the bar. -->
+      <p class="scope-terms scope-terms-narrow" data-i18n-html="scope.terms">By launching a scan you accept the
       <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
+      </div>
+
+      <!-- The summary of the scan and its launch: beside the settings on a wide
+           screen, kept in view while they scroll; a bar at the bottom of the
+           window under 1024 px. The count and the button sit together, so a
+           change made anywhere on the page shows next to the button it may
+           disable. -->
+      <aside class="card scope-output" id="scope-output" aria-labelledby="scope-sum-h">
+        <h2 class="ov scope-sum-h" id="scope-sum-h" data-i18n="scope.sum.h">Scan summary</h2>
+        <div class="scope-estimate" id="scope-estimate" aria-live="polite"></div>
+        <div class="scope-cap-note" id="scope-cap-note" hidden></div>
+        <button class="btn btn-primary btn-lg btn-block scope-launch" id="scope-launch-btn" onclick="launchScopedScan()">Launch scan</button>
+        <!-- Notice, not a checkbox: the legal page already states that using
+             WayTrace is acceptance, so a tick box here would add friction to
+             every scan without adding consent that is not already given. It
+             sits under the button so it is read at the moment it applies. -->
+        <p class="scope-terms" data-i18n-html="scope.terms">By launching a scan you accept the
+        <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
+      </aside>
+      </div>
     </div>
   </div>
 </div>
