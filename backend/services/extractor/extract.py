@@ -1257,6 +1257,11 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
 def _api_key_tier(key_type: str, value: str) -> str:
     """Return ``"public"`` for keys safe to embed in a webpage, else
     ``"secret"``. Public keys are PIVOT-grade; secrets are LEAK-grade."""
+    if key_type == "Sentry_DSN" and re.match(r"https?://[a-f0-9]{32}:", value, re.IGNORECASE):
+        # The legacy DSN with its secret key writes events as the project.
+        return "secret"
+    if key_type == "NewRelic" and value.startswith("NRJS-"):
+        return "public"
     if key_type in ("Google_API", "Google_OAuth_Client", "Mapbox", "Sentry_DSN"):
         # Mapbox pk.* and Sentry DSNs are designed to ship to the
         # browser; the OSINT value is in the org/project they reveal,
@@ -1285,6 +1290,8 @@ def _api_key_tier(key_type: str, value: str) -> str:
 # bare AC<32hex> with no context is almost always a hash.
 _API_KEY_CONTEXT_REQUIRED = {
     "Twilio": re.compile(r"twilio|account[_\-]?sid|auth[_\-]?token", re.IGNORECASE),
+    # key-<32> is also how an md5 is written after "key-" (id="key-5d41...").
+    "Mailgun": re.compile(r"mailgun|api:key-", re.IGNORECASE),
 }
 _API_KEY_CONTEXT_WINDOW = 60
 
@@ -1308,6 +1315,11 @@ _PLACEHOLDER_KEY_RE = re.compile(
 )
 _KEY_BODY_RE = re.compile(r"[A-Za-z0-9]+")
 _REPEATED_CHAR_RE = re.compile(r"(.)\1{5}")
+# A name written in words after the prefix is a CSS class or a variable, not
+# a key: glrt-container-wrapper-primary-layout,
+# secret_santa...RegistrationFormHandlerV2x.
+_SLUG_KEY_RE = re.compile(r"^[a-z]+[_\-](?:[a-z]{2,}[_\-]){2,}[a-z]{2,}$")
+_CAMEL_KEY_RE = re.compile(r"^[a-z]+[_\-][a-z]+(?:[A-Z][a-z]{2,}){3,}[A-Za-z0-9]{0,4}$")
 
 # Keys the vendors publish in their own documentation, as SHA-256 so that no
 # file here holds them: Stripe's long-time test keys. A page that quotes one
@@ -1339,7 +1351,7 @@ def plausible_secret(value: str) -> bool:
     alphabet (hex to base64) and length, fewer than one in 10^5 real keys falls
     below them.
     """
-    if _PLACEHOLDER_KEY_RE.search(value):
+    if _PLACEHOLDER_KEY_RE.search(value) or _SLUG_KEY_RE.match(value) or _CAMEL_KEY_RE.match(value):
         return False
     if hashlib.sha256(value.encode("utf-8", "replace")).hexdigest() in _PUBLISHED_SAMPLE_KEYS:
         return False

@@ -208,7 +208,16 @@ TWILIO_RE = re.compile(r"\b(?:AC|SK)[0-9a-fA-F]{32}\b")
 SENDGRID_RE = re.compile(r"SG\.[0-9A-Za-z_\-]{22}\.[0-9A-Za-z_\-]{43}")
 # Slack: hooks + bot/user/app tokens. xoxb-/xoxp-/xoxa-/xoxr-/xoxs-…
 SLACK_WEBHOOK_RE = re.compile(r"hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[a-zA-Z0-9]+")
-SLACK_TOKEN_RE = re.compile(r"\bxox[bpoasr]-\d+-\d+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?\b")
+# Bot tokens: xoxb-<team>-<bot>-<24 alnum>; user tokens add a fourth number
+# and a 32-hex tail. No length was required: "Tokens start with
+# xoxb-1234-5678-abcd" in a guide ranked as a leaked key. Refresh tokens
+# (xoxe) are long and opaque.
+SLACK_TOKEN_RE = re.compile(
+    r"\bxox[bpoasr]-\d{6,15}-\d{6,15}-(?:[A-Za-z0-9]{20,}|\d{6,15}-[a-f0-9]{20,})\b"
+    r"|\bxoxe(?:\.xox[bp])?-\d-[A-Za-z0-9]{100,}\b"
+)
+# App-level token: xapp-<n>-<app id>-<number>-<64 hex>.
+SLACK_APP_TOKEN_RE = re.compile(r"\bxapp-\d-[A-Z0-9]{8,14}-\d{8,16}-[a-f0-9]{32,}\b")
 # GitHub: classic (gh[pousr]_) + fine-grained (github_pat_…). Fine-grained
 # tokens are exactly 82 chars of [A-Za-z0-9_] after the prefix.
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{82}\b")
@@ -237,8 +246,9 @@ GITLAB_TOKEN_RE = re.compile(
 # HuggingFace user access token: `hf_` + 34-40 alnum.
 HUGGINGFACE_RE = re.compile(r"\bhf_[A-Za-z0-9]{34,40}\b")
 
-# Notion internal-integration secret: `secret_` + 43 alnum.
-NOTION_RE = re.compile(r"\bsecret_[A-Za-z0-9]{43}\b")
+# Notion internal-integration secret: `secret_` + 43 alnum, and the format
+# Notion moved to in 2024, `ntn_` + about 46 alnum.
+NOTION_RE = re.compile(r"\bsecret_[A-Za-z0-9]{43}\b|\bntn_[A-Za-z0-9]{40,50}\b")
 
 # Discord bot token: <id-base64>.<6-char-time>.<27-char-hmac>.
 DISCORD_TOKEN_RE = re.compile(
@@ -265,8 +275,12 @@ NPM_TOKEN_RE = re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")
 
 # Sentry DSN. leaks org slug + project ID even when the public key is
 # random. Format: https://<32hex>@<orgslug>.ingest[.<region>].sentry.io/<projectid>
+# Also the legacy form with a secret key (<public>:<secret>@), and DSNs of
+# a self-hosted Sentry or of the old getsentry.com host.
 SENTRY_DSN_RE = re.compile(
-    r"https?://[a-f0-9]{32}@(?:o\d+\.)?(?:[a-z0-9-]+\.)?ingest(?:\.[a-z]{2})?\.sentry\.io/\d+",
+    r"https?://[a-f0-9]{32}(?::[a-f0-9]{32})?@"
+    r"(?:(?:o\d+\.)?(?:[a-z0-9-]+\.)?ingest(?:\.[a-z]{2})?\.sentry\.io"
+    r"|(?:[a-z0-9-]+\.){0,4}(?:get)?sentry\.[a-z0-9-]+(?:\.[a-z0-9-]+){0,3})/\d+",
     re.IGNORECASE,
 )
 
@@ -275,6 +289,33 @@ SENTRY_DSN_RE = re.compile(
 MAPBOX_TOKEN_RE = re.compile(
     r"\bpk\.eyJ[A-Za-z0-9_\-]{15,}\.[A-Za-z0-9_\-]{20,}\b"
 )
+
+# Mapbox secret token: the same shape with `sk.`, never meant for a page.
+MAPBOX_SECRET_RE = re.compile(r"\bsk\.eyJ[A-Za-z0-9_\-]{15,}\.[A-Za-z0-9_\-]{20,}\b")
+
+# --- Families added with the decoys and table tests in place --------------
+# Each is anchored on a fixed vendor prefix and an exact or minimum length;
+# extract.plausible_secret refuses the templates of all of them.
+# The right edge "(?![A-Za-z0-9_\-])" stands where a key may end on "-".
+_KEY_END = r"(?![A-Za-z0-9_\-])"
+STRIPE_WEBHOOK_RE = re.compile(r"\bwhsec_[A-Za-z0-9]{24,}\b")
+PYPI_TOKEN_RE = re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}" + _KEY_END)
+DOCKERHUB_PAT_RE = re.compile(r"\bdckr_pat_[A-Za-z0-9_\-]{27}" + _KEY_END)
+GOOGLE_OAUTH_SECRET_RE = re.compile(r"\bGOCSPX-[A-Za-z0-9_\-]{28}" + _KEY_END)
+# Short-lived (an hour), but a live session when the page was captured.
+GOOGLE_OAUTH_TOKEN_RE = re.compile(r"\bya29\.[A-Za-z0-9_\-]{30,}" + _KEY_END)
+# Mailchimp API key: 32 hex then the data centre.
+MAILCHIMP_KEY_RE = re.compile(r"\b[a-f0-9]{32}-us\d{1,2}\b")
+# Square access token (exactly EAAA + 60) and application secrets.
+SQUARE_TOKEN_RE = re.compile(r"\bEAAA[A-Za-z0-9_\-]{60}" + _KEY_END + r"|\bsq0(?:atp|csp)-[A-Za-z0-9_\-]{22,43}" + _KEY_END)
+AGE_SECRET_KEY_RE = re.compile(r"\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b")
+POSTMAN_KEY_RE = re.compile(r"\bPMAK-[a-f0-9]{24}-[a-f0-9]{34}\b")
+VAULT_TOKEN_RE = re.compile(r"\bhvs\.[A-Za-z0-9_\-]{24,}" + _KEY_END)
+GRAFANA_TOKEN_RE = re.compile(r"\bglsa_[A-Za-z0-9]{32}_[a-f0-9]{8}\b|\bglc_[A-Za-z0-9+/]{32,}={0,2}")
+DOPPLER_TOKEN_RE = re.compile(r"\bdp\.(?:pt|st|ct|sa|scim|audit)\.[A-Za-z0-9]{40,44}\b")
+# NRAK- is a user API key (secret); NRJS- is the browser agent's (public).
+NEWRELIC_KEY_RE = re.compile(r"\bNRAK-[A-Z0-9]{27}\b|\bNRJS-[a-f0-9]{19}\b")
+AIRTABLE_PAT_RE = re.compile(r"\bpat[A-Za-z0-9]{14}\.[a-f0-9]{64}\b")
 
 # Telegram bot token: <8-10 digit bot id>:<35 base64url chars>.
 # Bot tokens grant full bot control. high LEAK value when accidentally
@@ -486,6 +527,22 @@ API_KEY_PATTERNS = {
     "Shopify": SHOPIFY_RE,
     "Linear": LINEAR_RE,
     "npm": NPM_TOKEN_RE,
+    "Slack_App_Token": SLACK_APP_TOKEN_RE,
+    "Mapbox_Secret": MAPBOX_SECRET_RE,
+    "Stripe_Webhook": STRIPE_WEBHOOK_RE,
+    "PyPI": PYPI_TOKEN_RE,
+    "DockerHub": DOCKERHUB_PAT_RE,
+    "Google_OAuth_Secret": GOOGLE_OAUTH_SECRET_RE,
+    "Google_OAuth_Token": GOOGLE_OAUTH_TOKEN_RE,
+    "Mailchimp": MAILCHIMP_KEY_RE,
+    "Square": SQUARE_TOKEN_RE,
+    "age_Secret_Key": AGE_SECRET_KEY_RE,
+    "Postman": POSTMAN_KEY_RE,
+    "Vault": VAULT_TOKEN_RE,
+    "Grafana": GRAFANA_TOKEN_RE,
+    "Doppler": DOPPLER_TOKEN_RE,
+    "NewRelic": NEWRELIC_KEY_RE,
+    "Airtable": AIRTABLE_PAT_RE,
 }
 
 # --- Constants ---

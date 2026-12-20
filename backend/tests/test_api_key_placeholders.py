@@ -35,7 +35,7 @@ REAL_SHAPED = [
     ("AWS", "AKIA" + token(16, UPPER_ALNUM, "aws")),
     ("Google_API", "AIza" + token(35, BASE64URL, "google")),
     ("Stripe", "sk_" + "live_" + token(24, BASE62, "stripe")),
-    ("Mailgun", "key-" + token(32, BASE62, "mailgun")),
+    ("Mailgun", "mailgun_api_key=key-" + token(32, BASE62, "mailgun")),
     ("SendGrid", "SG." + token(22, BASE64URL, "sg1") + "." + token(43, BASE64URL, "sg2")),
     ("Slack_Token", "xox" + "b-" + token(11, "0123456789", "s1") + "-" + token(12, "0123456789", "s2")
      + "-" + token(24, BASE62, "slack")),
