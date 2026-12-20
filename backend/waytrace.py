@@ -558,31 +558,49 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
             async with _database(save):
                 await _apply_saved_settings()
                 _fresh_store_lock()
+                from routers.scan import _apply_hosted_ceiling
                 if save and not force and hosts is None:
-                    reused = await _recent_scan(domain)
+                    reused = await _recent_scan(domain, _apply_hosted_ceiling(config, None)[0])
                     if reused is not None:
-                        emit({"event": "reused", "url_id": reused["url_id"],
-                              "completed_at": reused.get("completed_at")})
-                        return reused
+                        report, same = reused
+                        meta = report.get("meta") or {}
+                        emit({"event": "reused", "url_id": report["url_id"], "same_options": same,
+                              "completed_at": report.get("completed_at"),
+                              "pages": meta.get("pages_scraped"),
+                              "period": [meta.get("date_first_seen"), meta.get("date_last_seen")]})
+                        return report
                 _check_machine(emit)
                 from services import archive_health
                 if archive_health.is_open():
                     raise ArchiveUnavailable(archive_health.status()["message"], "archive_paused")
-                from routers.scan import _apply_hosted_ceiling
                 selected = await _select_by_host(domain, config, hosts, emit) if hosts else None
                 config, selected = _apply_hosted_ceiling(config, selected)
                 return await _run(domain, config, selected, save, emit, stop)
 
 
-async def _recent_scan(domain: str) -> dict | None:
+async def _recent_scan(domain: str, config) -> tuple[dict, bool] | None:
     """The scan the server would hand back instead of scanning again: the
-    latest completed one of this domain still kept (db.find_recent_scan_for_domain)."""
+    latest completed one of this domain still kept (db.find_recent_scan_for_domain),
+    and whether it was made with the options asked for now. The server hands
+    it back whatever its options were; so does this, but it says so, since a
+    quick or a one-subdomain scan is not what a full one would have found."""
     import db
     found = await db.find_recent_scan_for_domain(domain, None)
     if not found:
         return None
     row = await db.get_job_raw(found["url_id"])
-    return _report_from_row(row, found["url_id"]) if row else None
+    if row is None:
+        return None
+    conn = await db.get_db()
+    try:
+        cur = await conn.execute("SELECT config_json, selected_snapshots_json FROM jobs WHERE url_id = ?",
+                                 (found["url_id"],))
+        options = await cur.fetchone()
+    finally:
+        await conn.close()
+    wanted = config.model_dump_json() if config is not None else None
+    same = bool(options) and not options["selected_snapshots_json"] and options["config_json"] == wanted
+    return _report_from_row(row, found["url_id"]), same
 
 
 async def _select_by_host(domain: str, config, hosts, emit) -> list[dict]:
@@ -959,8 +977,14 @@ class Progress:
                       "server is running them right now, its requests to archive.org and this "
                       "command's add up: let them end first.")
         elif kind == "reused":
+            first, last = event.get("period") or (None, None)
             self.say(f"Reusing the scan of this domain completed {event.get('completed_at') or ''} "
-                     f"({event['url_id']}). Pass --force to scan again.")
+                     f"({event['url_id']}: {event.get('pages') or 0} pages, {first or '-'} to {last or '-'}).")
+            if not event.get("same_options"):
+                self.warn("that scan was made with other options than these (depth, dates, cap, "
+                          "categories or hosts). Pass --force to scan with yours.")
+            else:
+                self.say("Pass --force to scan again.")
         elif kind == "stopping":
             if event.get("phase") == "download":
                 self.say("Stopping the download. Reading the pages already downloaded, then writing "
@@ -1062,7 +1086,8 @@ examples:
 
 Progress goes to stderr, the report to stdout or the -o file. By default a
 scan of the same domain completed within SCAN_RETENTION_DAYS is returned
-instead of scanning again, as the server does; --force scans again.
+instead of scanning again, as the server does, even one made with other
+options (a warning says so); --force scans again.
 
 Ctrl-C cancels the scan and keeps nothing. With --keep-partial, the first
 Ctrl-C stops the download, reads the pages already downloaded and writes a

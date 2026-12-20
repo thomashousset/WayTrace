@@ -86,11 +86,17 @@ def test_a_recent_scan_is_reused_unless_forced(archive):
     sent = calls["index"]
     code, again, err = run("scan", ACME, "--cap", "20", "-f", "json")
     assert code == 0 and "Reusing the scan" in err and "--force" in err
+    assert "other options" not in err
     assert calls["index"] == sent, "a reused scan asked archive.org for the index again"
     assert json.loads(again)["url_id"] == json.loads(first)["url_id"]
     code, forced, _ = run("scan", ACME, "--cap", "20", "-f", "json", "--force")
     assert code == 0 and calls["index"] == sent + 1
     assert json.loads(forced)["url_id"] != json.loads(first)["url_id"]
+    # Asked with other options: still handed back, as the server does, and said so.
+    code, other, err = run("scan", ACME, "--depth", "full", "-f", "json")
+    assert code == 0 and calls["index"] == sent + 1
+    assert json.loads(other)["url_id"] == json.loads(forced)["url_id"]
+    assert "other options than these" in err and "--force" in err
 
 
 def test_no_save_writes_nothing_to_the_database_and_keeps_the_instance_id(archive, monkeypatch):
