@@ -156,6 +156,27 @@ def test_the_finished_report_came_out_of_the_real_pipeline(seeded):
     assert all(not f["source_url"].startswith("https://web.archive.org") for f in results["favicons"])
 
 
+def test_the_finished_report_has_a_url_inventory_worth_showing(seeded):
+    server, _ = seeded
+    status, job = server.request("GET", f"/api/s/{server.ids['report']}")
+    urls = job["meta"]["urls"]
+    assert urls["available"] is True and urls["addresses"] > 300
+    # Every state and the files the inventory screens are for.
+    assert all(urls["by_state"][state] > 0 for state in ("live", "removed", "gone_quiet", "never_ok"))
+    assert urls["sensitive"] >= 5 and urls["by_kind"]["document"] > 0 and urls["downloaded"] > 0
+    assert any(year["removed"] for year in urls["years"])
+    status, listing = server.request("GET", f"/api/s/{server.ids['report']}/urls?state=removed&limit=50")
+    assert status == 200 and listing["total"] == urls["by_state"]["removed"]
+    removed = {item["path"]: item for item in listing["items"]}
+    assert removed["/newsletter"]["removed_by"] == "redirect"
+    assert removed["/.git/config"]["sensitive"] == "vcs"
+    # The old http:// links of a page still there redirect: not a removal.
+    status, contact = server.request("GET", f"/api/s/{server.ids['report']}/urls?q=acme-industries.example/contact")
+    assert {item["state"] for item in contact["items"] if item["path"] == "/contact"} == {"live"}
+    status, nopage = server.request("GET", f"/api/s/{server.ids['nopage']}")
+    assert nopage["meta"]["urls"]["by_kind"]["document"] == 1
+
+
 def test_the_other_finished_scans_cover_the_empty_and_failed_states(seeded):
     server, _ = seeded
 

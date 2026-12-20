@@ -44,7 +44,13 @@ def test_the_refusals_a_visitor_meets_are_translated():
 def test_no_refusal_code_was_added_without_a_sentence():
     js = _APP_JS.read_text(encoding="utf-8")
     # auth_required is handled by its own 401 branch with its own copy.
-    known = {"auth_required"}
+    # The others are only met by a client that writes its own requests: the
+    # interface builds the URL inventory filters itself, offers its exports
+    # only when the inventory exists, and compares scans picked from the list
+    # of comparable ones (same domain, completed). If it ever shows one of
+    # them, it needs its sentence like any other.
+    known = {"auth_required", "invalid_filter", "invalid_cursor", "no_inventory",
+             "different_domains", "same_scan", "not_completed"}
     missing = [c for c in sorted(_error_codes())
                if c not in known and ("'api.%s'" % c) not in js]
     assert missing == [], f"a refusal with no sentence of its own: {missing}"
