@@ -8,6 +8,10 @@ from urllib.parse import urlparse
 from .patterns import CONNSTRING_RE
 
 _TRAILING_PUNCT = re.compile(r"[.,;:'\")\]}>]+$")
+# Both parts are capped at 300: that is the longest string CONNSTRING_RE lets
+# through, so nothing real is cut, and "://" repeated with no "@" is no longer
+# read to the end from each occurrence.
+_PASSWORD_RE = re.compile(r"(://[^:@/]{0,300}):([^@]{1,300})@")
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 
@@ -19,7 +23,7 @@ def _strip_trailing(url: str) -> str:
 def _mask_password(url: str) -> str:
     """Replace :password@ with :****@ in the URL string."""
     # Handles both user:pass@host and :pass@host (password-only) formats
-    return re.sub(r"(://[^:@/]*):([^@]+)@", r"\1:****@", url)
+    return _PASSWORD_RE.sub(r"\1:****@", url)
 
 
 def _is_local_no_creds(parsed) -> bool:

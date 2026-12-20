@@ -52,9 +52,13 @@ _PROVIDER_SCRIPT_PATTERNS = (
     (re.compile(r"https?://(?:js|api)\.hcaptcha\.com/1/api\.js", re.IGNORECASE), "hcaptcha"),
     (re.compile(r"https?://challenges\.cloudflare\.com/turnstile/v0/api\.js", re.IGNORECASE), "turnstile"),
     (re.compile(r"https?://(?:www\.)?google\.com/recaptcha/enterprise/", re.IGNORECASE), "recaptcha-enterprise"),
-    (re.compile(r"\b(?:[a-z0-9.\-]+\.)?arkoselabs\.com/|\bfuncaptcha\.com/", re.IGNORECASE), "arkose"),
+    # Was \b(?:[a-z0-9.\-]+\.)?arkoselabs\.com/: the optional subdomain
+    # changed nothing to whether it matched (a dot before the name is already
+    # a word boundary) and made the pattern quadratic on a minified SVG path.
+    (re.compile(r"\barkoselabs\.com/|\bfuncaptcha\.com/", re.IGNORECASE), "arkose"),
     (re.compile(r"\b(?:static|api|gcaptcha4)\.geetest\.com/", re.IGNORECASE), "geetest"),
-    (re.compile(r"\b[a-z0-9.\-]+\.(?:token|captcha)\.awswaf\.com/", re.IGNORECASE), "aws_waf"),
+    # Same left edge as patterns.LABEL_EDGE, for a host that holds dots.
+    (re.compile(r"(?<![a-z0-9.\-])(?:[.\-]++|[a-z0-9]++)??\b[a-z0-9.\-]+\.(?:token|captcha)\.awswaf\.com/", re.IGNORECASE), "aws_waf"),
     (re.compile(r"\bfriendlycaptcha\.com/|\bfriendly-challenge\b", re.IGNORECASE), "friendly_captcha"),
 )
 
