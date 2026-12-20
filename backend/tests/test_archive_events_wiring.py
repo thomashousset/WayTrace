@@ -279,34 +279,3 @@ async def test_un_refus_tcp_sur_une_capture_est_compte(journal, monkeypatch):
 
     assert [e["kind"] for e in journal] == ["conn_refused"]
     assert journal[0]["endpoint"] == "replay"
-
-
-# --- la contrainte du lot ---------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_ce_lot_observe_mais_ne_change_pas_le_disjoncteur(
-        journal, monkeypatch, tmp_path):
-    """Garde-fou deliberé. Le chemin d'index doit compter un refus SANS declencher
-    le disjoncteur dur ni faire chuter le regulateur, sinon le deploiement de
-    l'agent utilisateur ne serait plus la seule variable et la mesure avant/apres
-    deviendrait illisible. Le correctif de comportement est un lot separe.
-
-    Si tu viens de faire echouer ce test en ajoutant record_hard_block() dans
-    cdx.py: c'est probablement le bon changement, mais il appartient au lot
-    suivant. Supprime ce test dans le meme commit, en connaissance de cause.
-    """
-    from services import archive_health, archive_rate
-    monkeypatch.setattr(cdx, "_CACHE_DIR", tmp_path)
-    durs, chutes = [], []
-    monkeypatch.setattr(archive_health, "record_hard_block", lambda: durs.append(1))
-    monkeypatch.setattr(cdx.archive_health, "record_hard_block", lambda: durs.append(1))
-    monkeypatch.setattr(cdx.archive_rate, "report_refusal", lambda: chutes.append(1))
-
-    refus = _refus_tcp()
-    _install_session(monkeypatch, cdx, refus)
-    with pytest.raises(RuntimeError):
-        await cdx.fetch_cdx_snapshots("ex.com", use_cache=False, retries=0)
-
-    assert [e["kind"] for e in journal] == ["conn_refused"], "le refus doit etre compte"
-    assert durs == [], "le lot d'observation ne doit pas armer le disjoncteur dur"
-    assert chutes == [], "le lot d'observation ne doit pas faire chuter le debit"

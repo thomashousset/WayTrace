@@ -37,6 +37,15 @@ class CdxRefused(RuntimeError):
     gets the same answer, so callers neither retry nor fall back."""
 
 
+class CdxBlocked(RuntimeError):
+    """archive.org refused the connection itself (TCP), the signature of this
+    server's address being blocked. As for a page, nothing is asked again:
+    no retry, and no fallback query from the caller."""
+
+
+_BLOCKED_REASON = "archive.org refused the connection: this server's address looks blocked"
+
+
 def _asked_pause(headers) -> float | None:
     """The pause a Retry-After header asks for, in seconds, within the bounds
     the scraper keeps for a page. None when the header is absent or is not a
@@ -378,7 +387,7 @@ async def cached_index(domain: str) -> dict | None:
 # asked again at once: "Try reading the index again" used to send the same
 # heavy requests a second time, a few seconds after they had failed. Kept in
 # memory and not on disk, since it names domains.
-_UNANSWERED_SECONDS = {"timeout": 300.0, "error": 120.0, "refused": 3600.0}
+_UNANSWERED_SECONDS = {"timeout": 300.0, "error": 120.0, "refused": 3600.0, "blocked": 120.0}
 _UNANSWERED_MAX = 512
 # (domain, collapse) -> (time.monotonic() until which it is not asked, kind, reason)
 _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
@@ -411,6 +420,8 @@ def _raise_if_unanswered(domain: str, collapse: str | None) -> None:
         return
     if kind == "refused":
         raise CdxRefused(reason)
+    if kind == "blocked":
+        raise CdxBlocked(f"{reason} (not asked again for another {int(left) + 1}s)")
     raise RuntimeError(f"{reason} (not asked again for another {int(left) + 1}s)")
 
 
@@ -947,6 +958,19 @@ async def _fetch_cdx_live(
 
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                 last_error = exc
+                if archive_events.classify_exception(exc) == "conn_refused":
+                    # The connection itself refused. It went to the breaker
+                    # as a soft failure and was asked again 5 s later, then
+                    # by the fallback query: five connections to an address
+                    # that refuses them, for one index, and the rate never
+                    # came down. A page stops at the first refusal, since
+                    # retrying only confirms the block and deepens it: the
+                    # index now does the same.
+                    archive_rate.report_refusal()
+                    archive_health.record_hard_block()
+                    await _record_index_failure(exc, domain, _attempt_start, endpoint="cdx")
+                    _remember_unanswered(domain, collapse, "blocked", _BLOCKED_REASON)
+                    raise CdxBlocked(_BLOCKED_REASON) from exc
                 # Our own deadline on an index that was reached is not a
                 # refusal: it used to open the breaker that pauses every scan
                 # (two slow preflights did it, for 179 s). It now counts
@@ -1099,6 +1123,12 @@ async def _fetch_cdx_live(
     raise RuntimeError(failure)
 
 
+def _index_paused() -> bool:
+    """No index request may leave: the breaker is open, or the index is left
+    alone after its run of expiries."""
+    return archive_health.is_open() or archive_health.index_is_open()
+
+
 async def _fetch_cdx_resume(
     session: aiohttp.ClientSession,
     domain: str,
@@ -1133,6 +1163,13 @@ async def _fetch_cdx_resume(
                 domain, page, len(all_extra),
             )
             break
+        # The breaker was looked at for the first page only: opened by
+        # another scan's failures, it let the walk go on, up to 50 heavy
+        # pages, through the cooldown meant to let the address recover.
+        if _index_paused():
+            logger.warning("CDX resume stopped for {} after page {}: archive.org is paused",
+                           domain, page)
+            break
         if remaining is not None and len(all_extra) >= remaining:
             logger.info(
                 "CDX resume snapshot budget reached for {} ({} rows); stopping",
@@ -1152,6 +1189,7 @@ async def _fetch_cdx_resume(
         throttled = False
         throttle_wait = 0.0
         _attempt_start = time.monotonic()
+        _reached = {"connected": None}
         try:
             async with archive_rate.slot(_get_global_sem()):
                 # Same clamp as the first page: a page started just under the
@@ -1162,9 +1200,15 @@ async def _fetch_cdx_resume(
                     if left <= 0:
                         break
                     kwargs["timeout"] = aiohttp.ClientTimeout(total=left)
+                # The wait for the slot may have outlasted a pause decided
+                # meanwhile.
+                if _index_paused():
+                    logger.warning("CDX resume stopped for {} after page {}: archive.org is paused",
+                                   domain, page)
+                    break
                 archive_events.note_request("cdx_resume")
-                async with session.get(CDX_URL, params=params,
-                                       allow_redirects=False, **kwargs) as resp:
+                async with session.get(CDX_URL, params=params, allow_redirects=False,
+                                       trace_request_ctx=_reached, **kwargs) as resp:
                     # Counted under their own endpoint: a resume page is not
                     # bounded by `limit` the way the first one is, so the two do
                     # not break for the same reasons and merging them would hide
@@ -1189,17 +1233,34 @@ async def _fetch_cdx_resume(
                         throttle_wait = max(
                             30 * (2 ** min(page, 3)), _asked_pause(resp.headers) or 0.0)
                         _slow_everything_down(throttle_wait)
+                        archive_health.record_failure()
                     elif resp.status != 200:
                         asked = _asked_pause(resp.headers) if resp.status == 503 else None
                         if asked is not None:
                             # The walk stops here either way; the pause that
                             # was asked for still holds for the pages.
                             _slow_everything_down(asked)
+                        if resp.status >= 500:
+                            # Counted, as on the first page: a failure of
+                            # theirs here used to reach no breaker.
+                            archive_health.record_failure()
                         logger.warning("CDX resume page {} returned {}", page + 1, resp.status)
                         break
                     else:
                         raw = await resp.read()
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            # Fed to the breaker as on the first page: a refusal as a block
+            # (CdxBlocked there), an expiry towards the index's own pause, any
+            # other failure as a failure.
+            if archive_events.classify_exception(exc) == "conn_refused":
+                archive_rate.report_refusal()
+                archive_health.record_hard_block()
+            else:
+                if (not isinstance(exc, aiohttp.ClientResponseError)
+                        and archive_events.classify_exception(exc) == "timeout"):
+                    archive_health.record_index_timeout()
+                if not _is_own_timeout(exc, _reached["connected"]):
+                    archive_health.record_failure()
             await _record_index_failure(exc, domain, _attempt_start,
                                         endpoint="cdx_resume")
             logger.warning("CDX resume fetch failed on page {}: {}", page + 1, exc)

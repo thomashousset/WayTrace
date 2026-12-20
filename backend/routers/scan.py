@@ -27,7 +27,7 @@ from models import (
     SnapshotDetail,
     SubdomainGroup,
 )
-from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
+from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
 from services import sources as scan_sources
@@ -112,6 +112,11 @@ _FAILURE_SIGNATURES: tuple[tuple[str, str, str], ...] = (
      "Scanning is paused so this server does not get blocked by archive.org. "
      "Try again in a few minutes."),
     ("archive_paused", "cooling down",
+     "Scanning is paused so this server does not get blocked by archive.org. "
+     "Try again in a few minutes."),
+    # A refused connection on the index (cdx.CdxBlocked): the pages stop at
+    # it, and so does the scan.
+    ("archive_paused", "refused the connection",
      "Scanning is paused so this server does not get blocked by archive.org. "
      "Try again in a few minutes."),
     # A 403 on the index: the Wayback Machine does not serve this domain.
@@ -582,6 +587,14 @@ async def _fetch_index(domain: str) -> dict:
         )
     except CdxRefused:
         raise
+    except CdxBlocked:
+        # archive.org refused the connection: no fallback query, which would
+        # be refused too and confirm the block. An earlier answer costs
+        # nothing.
+        held = await cached_index(domain)
+        if held is None:
+            raise
+        return held
     except RuntimeError:
         try:
             # Cached under its own name (cdx._cache_path): it used to share
