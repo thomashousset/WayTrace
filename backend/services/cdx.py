@@ -13,6 +13,8 @@ from config import settings
 from services import archive_events, archive_health, archive_rate, identity
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
+# Retry-After is read and bounded here exactly as it is for a page.
+from services.scraper import _BACKOFF_MIN_SECONDS, _RETRY_AFTER_CAP_SECONDS, _parse_retry_after
 
 CDX_URL = "https://web.archive.org/cdx/search/cdx"
 
@@ -30,6 +32,29 @@ _REFUSAL_STATUSES = frozenset({403, 451})
 class CdxRefused(RuntimeError):
     """archive.org refused the capture index for this domain. Asking again
     gets the same answer, so callers neither retry nor fall back."""
+
+
+def _asked_pause(headers) -> float | None:
+    """The pause a Retry-After header asks for, in seconds, within the bounds
+    the scraper keeps for a page. None when the header is absent or is not a
+    number of seconds."""
+    retry_after = _parse_retry_after(headers.get("Retry-After"))
+    if retry_after is None:
+        return None
+    return min(max(retry_after, _BACKOFF_MIN_SECONDS), _RETRY_AFTER_CAP_SECONDS)
+
+
+def _slow_everything_down(seconds: float) -> None:
+    """archive.org asked this server to slow down, in its answer to an index
+    request: a 429, or a 503 that carries Retry-After.
+
+    The same answer to a page lowers the governor's rate and pauses every
+    archive.org request of the process. On the index it did neither: the index
+    request slept on its own while the pages of a scan in progress kept
+    leaving, at a rate still free to climb. The limit is on this server's
+    address, not on the endpoint that happened to say so."""
+    archive_rate.report_refusal()
+    archive_rate.hold(seconds)
 
 
 def _default_cache_dir() -> Path:
@@ -234,6 +259,14 @@ async def cdx_size_probe(
     try:
         async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
             async with archive_rate.slot(_get_global_sem()), session.get(url, allow_redirects=False) as resp:
+                if resp.status in (429, 503):
+                    asked = _asked_pause(resp.headers)
+                    if resp.status == 429:
+                        # Nothing is retried here, so there is no wait of our
+                        # own to share: the first back-off of an index request.
+                        _slow_everything_down(max(30.0, asked or 0.0))
+                    elif asked is not None:
+                        _slow_everything_down(asked)
                 if resp.status != 200:
                     return {
                         "ok": False, "page_count": 0, "estimated_records": 0,
@@ -402,6 +435,7 @@ async def fetch_cdx_snapshots(
             # busy. What is recorded below is the HTTP request alone.
             _request_seconds = 0.0
             _rate_limited = False
+            _throttle_wait = 0.0
             # Start of the attempt, including the wait for a permit and a rate
             # token. _request_start below times the HTTP call alone and feeds
             # record_latency; this one times what the incident log reports, so a
@@ -434,6 +468,14 @@ async def fetch_cdx_snapshots(
                             # holds one of the few global permits.
                             archive_health.record_failure()
                             _rate_limited = True
+                            # Our own back-off, or Retry-After when it asks
+                            # for longer: never a shorter wait than before.
+                            # It starts now and holds every request back,
+                            # like the pause a page sets (see
+                            # _slow_everything_down).
+                            _throttle_wait = max(
+                                30 * (2 ** attempt), _asked_pause(resp.headers) or 0.0)
+                            _slow_everything_down(_throttle_wait)
                             await archive_events.record(
                                 "http_429", endpoint="cdx", http_status=429,
                                 retry_after_raw=resp.headers.get("Retry-After"),
@@ -444,6 +486,15 @@ async def fetch_cdx_snapshots(
                                 domain=domain,
                             )
                         else:
+                            if resp.status == 503:
+                                # Asked to wait: the pause is everyone's, as
+                                # for a page, and the retry below waits for
+                                # it. A 503 without Retry-After changes
+                                # nothing.
+                                _asked = _asked_pause(resp.headers)
+                                if _asked is not None:
+                                    _throttle_wait = _asked
+                                    _slow_everything_down(_asked)
                             resp.raise_for_status()
                             raw = await resp.read()
                             _request_seconds = time.monotonic() - _request_start
@@ -471,7 +522,10 @@ async def fetch_cdx_snapshots(
                 if archive_health.is_open():
                     # archive.org is unhealthy; bail out instead of hammering.
                     break
-                delay = 5 * (2 ** attempt)
+                # Not less than a pause archive.org asked for with this very
+                # answer: waited here, the retry does not sit on one of the
+                # few global permits until the pause is over.
+                delay = max(5 * (2 ** attempt), _throttle_wait)
                 # repr(exc) ensures bare TimeoutError() shows as "TimeoutError()"
                 # instead of an empty string, which was misleading in logs.
                 logger.warning(
@@ -485,7 +539,7 @@ async def fetch_cdx_snapshots(
                 if archive_health.is_open():
                     last_error = RuntimeError("rate-limited (429), breaker open")
                     break
-                wait = 30 * (2 ** attempt)
+                wait = _throttle_wait
                 logger.warning(
                     "CDX rate-limited (429), waiting {}s (attempt {}/{})",
                     wait, attempt + 1, 1 + retries,
@@ -592,6 +646,7 @@ async def _fetch_cdx_resume(
         params = build_cdx_params(domain, resume_key=current_key)
 
         throttled = False
+        throttle_wait = 0.0
         _attempt_start = time.monotonic()
         try:
             async with archive_rate.slot(_get_global_sem()):
@@ -624,7 +679,17 @@ async def _fetch_cdx_resume(
                         )
                     if resp.status == 429:
                         throttled = True
+                        # As on the first page: our back-off or Retry-After,
+                        # whichever is longer, and for every request.
+                        throttle_wait = max(
+                            30 * (2 ** min(page, 3)), _asked_pause(resp.headers) or 0.0)
+                        _slow_everything_down(throttle_wait)
                     elif resp.status != 200:
+                        asked = _asked_pause(resp.headers) if resp.status == 503 else None
+                        if asked is not None:
+                            # The walk stops here either way; the pause that
+                            # was asked for still holds for the pages.
+                            _slow_everything_down(asked)
                         logger.warning("CDX resume page {} returned {}", page + 1, resp.status)
                         break
                     else:
@@ -638,7 +703,7 @@ async def _fetch_cdx_resume(
         if throttled:
             # Outside the slot: a retry wait must not hold one of the few global
             # permits. And there is no point waiting past the deadline.
-            wait = 30 * (2 ** min(page, 3))
+            wait = throttle_wait
             if deadline is not None and time.monotonic() + wait > deadline:
                 logger.warning(
                     "CDX resume rate-limited on {} and the {}s wait would pass the "
