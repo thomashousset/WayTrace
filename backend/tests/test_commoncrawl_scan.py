@@ -305,6 +305,11 @@ async def test_a_common_crawl_scan_asks_archive_org_nothing(base, pipeline, monk
     assert cc_meta["pages_scraped"] == 6 and cc_meta["pages_failed"] == 0
     assert cc_meta["requests"]["data"] == 6 and cc_meta["requests"]["index"] >= 1
     assert cc_meta["searchable"] is True
+    # As docs/SCHEMA.md lists it (tests/test_schema.py holds the same table).
+    from tests.test_schema import META, META_COMMONCRAWL
+    assert set(cc_meta) == set(META_COMMONCRAWL)
+    assert all(isinstance(cc_meta[k], spec["types"]) for k, spec in META_COMMONCRAWL.items())
+    assert set(meta) <= set(META)
     assert meta["urls"] == {"available": False, "reason": "commoncrawl"}
     assert meta["requests_sent"] == 0          # archive.org
     emails = _by_value(job["results"])

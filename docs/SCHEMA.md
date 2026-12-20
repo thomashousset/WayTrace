@@ -135,9 +135,11 @@ A completed scan whose index held no usable page has these fields only in
 its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
 `pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
 `truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
-`scan_duration_seconds`, `timings`, `archive` and `urls`, and, if it read
-Common Crawl, `source`, `sources`, `sources_failed` and `commoncrawl`. Every
-list of its results is empty.
+`scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
+is empty.
+
+A scan that read Common Crawl adds its four fields to that list (`source`,
+`sources`, `sources_failed` when an archive failed, `commoncrawl`).
 
 ### meta.commoncrawl
 
@@ -148,17 +150,22 @@ Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
 |---|---|---|
 | `available` | boolean | False when Common Crawl's index could not be read at all (`error` says why). |
 | `error` | string or null | `commoncrawl_paused`, `commoncrawl_blocked`, `commoncrawl_unreachable` or `commoncrawl_disabled` ([failure codes](#enumerations)). |
-| `html_snapshots`, `unique_paths`, `hosts` | integer | What the part of the index read holds: usable captures, distinct addresses, hosts. |
+| `html_snapshots` | integer | Usable captures in the part of the index read. |
+| `unique_paths` | integer | Distinct addresses among them. |
+| `hosts` | integer | Distinct hosts among them. |
 | `date_range` | object | `first` and `last` month of those captures, `YYYY-MM`. |
 | `crawls` | list | One object per crawl read: `id` (`CC-MAIN-YYYY-WW`), `from`, `to`, `pages_total` (index pages the crawl has for the domain), `pages_planned`, `pages_read`, `rows`, `usable`, `complete`, `error`. |
 | `partial` | boolean | True when part of the index plan was left unread. |
 | `stopped` | string or null | Why the reading or the download stopped early: `cc_deadline`, `cc_budget`, `commoncrawl_paused`, `blocked`. |
 | `selected` | integer | Common Crawl captures selected for download. |
 | `dropped_as_duplicate` | integer | Common Crawl captures of an address and a month the Wayback selection already held, not downloaded, so that a capture counts once. |
-| `pages_scraped`, `pages_failed`, `pages_truncated` | integer | Common Crawl's share of the page counts above. |
+| `pages_scraped` | integer | Common Crawl's share of `pages_scraped` above. |
+| `pages_failed` | integer | Its share of `pages_failed`. |
+| `pages_truncated` | integer | Its share of `pages_truncated`: a record whose end is missing (cut by the crawler, short, or over 10 MB). |
 | `failures` | object | Pages not read, by code: `revisit`, `not_html`, `warc_mismatch`, `warc_parse`, `range_ignored`, `http_404`, `http_4xx`, `http_503`, `http_5xx`, `conn`, `blocked`, `bad_url`. |
 | `requests` | object | Requests sent to Common Crawl, retries included: `index`, `data`. |
-| `request_budget`, `budget_exhausted` | integer, boolean | The per-scan bound (`CC_REQUEST_BUDGET`, 0 = none) and whether it was reached. |
+| `request_budget` | integer | The per-scan bound, `CC_REQUEST_BUDGET` (0 = none). |
+| `budget_exhausted` | boolean | Whether it was reached. |
 | `searchable` | boolean | Whether the full-text search covers the Common Crawl pages: true for a scan of Common Crawl alone, false for a scan of both (a hit there opens a Wayback replay). |
 
 ### meta.extraction
