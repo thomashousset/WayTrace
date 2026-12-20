@@ -582,6 +582,23 @@ def test_export_converts_a_file_and_a_stored_scan_like_the_api(archive, monkeypa
     assert code == 0 and out.startswith(b"category,value")
 
 
+def test_export_reads_a_scan_whose_id_starts_with_a_dash(archive, monkeypatch):
+    """Ids are no longer drawn so (services/ids.py), but one saved before is
+    still a scan id: argparse used to take it for an option, one scan in 64."""
+    import store as store_module
+    old_style = "-GAHJeP4bCnRzRFSrHgmENVG"
+    monkeypatch.setattr(store_module, "generate_url_id", lambda: old_style)
+    code, out, err = run("scan", ACME, "--cap", "10", "--format", "json")
+    assert code == 0, err
+    assert json.loads(out)["url_id"] == old_style
+    for argv in (("export", old_style, "--format", "csv"),
+                 ("export", "--format", "csv", old_style),
+                 ("export", "-f", "csv", "--", old_style)):
+        code, out, err = run(*argv)
+        assert code == 0, (argv, err)
+        assert out.startswith(b"category,value")
+
+
 @pytest.mark.parametrize("source,words", [
     ("acme.jsonl", "JSON Lines"),
     ("not-a-report.json", "not a WayTrace report"),

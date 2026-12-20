@@ -1244,6 +1244,7 @@ def _parser() -> argparse.ArgumentParser:
                                    "or the API's export.json), or a scan of the database by its id.",
                        epilog="examples:\n  python -m waytrace export example.json --format jsonl\n"
                               "  python -m waytrace export a1b2c3d4e5f6a7b8c9d0e1f2 -o report.html\n"
+                              "  python -m waytrace export -o report.html -- -1b2c3d4e5f6a7b8c9d0e1f2\n"
                               "  curl -s localhost:8000/api/s/<url_id>/export.json "
                               "| python -m waytrace export - --format csv\n\n"
                               "JSON Lines is written, not read: convert from the JSON report.")
@@ -1280,7 +1281,7 @@ def main(argv: list[str] | None = None, stdout=None, stderr=None, *, setup_loggi
     text; setup_logging=False leaves the process's log sinks alone (tests)."""
     stderr = stderr if stderr is not None else sys.stderr
     parser = _parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_id_after_dashes(list(sys.argv[1:] if argv is None else argv)))
     if not args.command:
         parser.print_help(stderr)
         return EXIT_USAGE
@@ -1296,6 +1297,21 @@ def main(argv: list[str] | None = None, stdout=None, stderr=None, *, setup_loggi
         with contextlib.suppress(Exception):
             sys.stdout = open(os.devnull, "w")
         return EXIT_OK
+
+
+def _id_after_dashes(argv: list[str]) -> list[str]:
+    """`export -AbC... -f csv` as `export -f csv -- -AbC...`: a scan id saved
+    before ids stopped starting with "-" (services/ids.py) is still one, and
+    argparse took it for an option. Moved last, after "--", so that the
+    options around it are still read as options. Only for export, only for
+    an argument that is an id and nothing else the command knows."""
+    if not argv or argv[0] != "export" or "--" in argv:
+        return argv
+    for i, arg in enumerate(argv[1:], start=1):
+        if (arg.startswith("-") and arg != "-" and _URL_ID_RE.match(arg)
+                and argv[i - 1] not in ("-o", "--output", "-f", "--format")):
+            return argv[:i] + argv[i + 1:] + ["--", arg]
+    return argv
 
 
 def _emit_text(out, text: str) -> None:
