@@ -277,3 +277,57 @@ def test_a_snapshot_url_that_climbs_out_of_its_site_is_not_requested(monkeypatch
     results = run_virtual(monkeypatch, main)
     assert [r.get("error") for r in results] == ["bad_url", "bad_url", None]
     assert len(archive.sent) == 1 and archive.sent[0][1].endswith("/css/../index.html")
+
+
+def test_a_redirect_hop_waits_for_the_breaker_and_is_not_started_over(monkeypatch):
+    # The breaker opens between the two hops of a chain. The second hop is
+    # sent once it has closed, and the first is not asked for again.
+    calls = []
+
+    class _Session:
+        def get(self, url, **kwargs):
+            calls.append(url)
+            return _Entered()
+
+    class _Entered:
+        async def __aenter__(self):
+            return "response"
+
+        async def __aexit__(self, *exc):
+            return False
+
+    async def main(loop):
+        paced = scraper.PacedRedirects(_Session())
+        async with paced.get("http://archive.test/first") as first:
+            assert first == "response"
+        with archive_health._lock:
+            archive_health._open_until = archive_health.time.time() + 45
+        start = loop.time()
+        async with paced.get("http://archive.test/second"):
+            return loop.time() - start
+
+    waited = run_virtual(monkeypatch, main)
+    assert waited >= 45
+    assert calls == ["http://archive.test/first", "http://archive.test/second"]
+
+
+def test_a_redirect_hop_is_dropped_when_the_server_is_being_refused(monkeypatch):
+    calls = []
+
+    class _Session:
+        def get(self, url, **kwargs):
+            calls.append(url)
+            raise AssertionError("no request while hard-blocked")
+
+    async def main(loop):
+        paced = scraper.PacedRedirects(_Session())
+        paced._hops = 1                       # as if the first hop had been sent
+        with archive_health._lock:
+            archive_health._open_until = archive_health.time.time() + 600
+            archive_health._tripped_hard = True
+        with pytest.raises(scraper.RequestHeld):
+            async with paced.get("http://archive.test/second"):
+                pass
+
+    run_virtual(monkeypatch, main)
+    assert calls == []
