@@ -1212,10 +1212,10 @@ const I18N_EN = {
   'cc.failed': "{a} could not be read ({why}); the report comes from the other archive.",
   'cc.search': "The text search does not cover the Common Crawl pages of this scan.",
   'cc.run.paused_h': "Common Crawl asked for a pause",
-  'cc.run.paused': "A scan reading it waits about {d}, then goes on by itself.",
-  'cc.run.paused0': "A scan reading it waits, then goes on by itself.",
+  'cc.run.paused': "This scan waits about {d}, then goes on by itself.",
+  'cc.run.paused0': "This scan waits, then goes on by itself.",
   'cc.run.slow_h': "Common Crawl answers slowly",
-  'cc.run.slow': "A scan reading it takes longer.",
+  'cc.run.slow': "This scan takes longer.",
   'api.commoncrawl_disabled': "Common Crawl is switched off on this instance: a scan reads the Wayback Machine.",
   'api.selection_unsupported': "A list of chosen captures only works with the Wayback Machine.",
   'err.commoncrawl_paused': "Common Crawl asked this server to slow down and its requests were paused. Try again a little later.",
@@ -1223,6 +1223,9 @@ const I18N_EN = {
   'err.commoncrawl_unreachable': "Common Crawl's index answered with an error, or not in time.",
   'err.commoncrawl_disabled': "This scan asked for Common Crawl, which was switched off on this instance before it ran.",
   'legal.p7cc': "When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">Common Crawl's terms of use</a>.",
+  // Words of highlight titles written from their params.
+  'hl.ch.appeared': "appeared",
+  'hl.ch.removed': "removed",
 };
 
 const I18N = {
@@ -2306,10 +2309,10 @@ const I18N = {
     'cc.failed': "{a} n'a pas pu être lu ({why}) ; le rapport vient de l'autre archive.",
     'cc.search': "La recherche plein texte ne couvre pas les pages Common Crawl de ce scan.",
     'cc.run.paused_h': "Common Crawl a demandé une pause",
-    'cc.run.paused': "Un scan qui la lit attend environ {d}, puis reprend tout seul.",
-    'cc.run.paused0': "Un scan qui la lit attend, puis reprend tout seul.",
+    'cc.run.paused': "Ce scan attend environ {d}, puis reprend tout seul.",
+    'cc.run.paused0': "Ce scan attend, puis reprend tout seul.",
     'cc.run.slow_h': "Common Crawl répond lentement",
-    'cc.run.slow': "Un scan qui la lit prend plus de temps.",
+    'cc.run.slow': "Ce scan prend plus de temps.",
     'api.commoncrawl_disabled': "Common Crawl est désactivé sur cette instance : un scan lit la Wayback Machine.",
     'api.selection_unsupported': "Une liste de captures choisies ne fonctionne qu'avec la Wayback Machine.",
     'err.commoncrawl_paused': "Common Crawl a demandé à ce serveur de ralentir et ses requêtes ont été suspendues. Réessayez un peu plus tard.",
@@ -2329,6 +2332,191 @@ const I18N = {
     "Common Crawl: longest index reading for the scope page; the scan reads the rest.": "Common Crawl : plus longue lecture de l'index pour la page de cadrage ; le scan lit le reste.",
     "Common Crawl: longest index reading within a scan.": "Common Crawl : plus longue lecture de l'index pendant un scan.",
     "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.": "Proposer Common Crawl comme seconde archive qu'un scan peut lire, seule ou avec la Wayback Machine. Désactivé, rien n'est jamais demandé à Common Crawl.",
+    // Highlights, by the key of their rule: title templates and tips.
+    'hl.ch.appeared': "apparu",
+    'hl.ch.removed': "retiré",
+    'hl.leak.api_keys.secret': "{count} clé(s) d'API secrète(s) exposée(s) ({types})",
+    'hl.leak.api_keys.secret.tip': "Vérifiez si la clé est encore active ; changez-la si elle est à vous",
+    'hl.pivot.api_keys.public': "{count} clé(s) d'API publique(s) par conception ({types})",
+    'hl.pivot.api_keys.public.tip': "Les identifiants de SDK frontend et de clients OAuth regroupent les sites d'un même compte",
+    'hl.pivot.api_keys.test': "{count} clé(s) secrète(s) en mode test ({types})",
+    'hl.pivot.api_keys.test.tip': "Une clé de test ne lit que les données de test du compte ; le compte auquel elle appartient est la piste",
+    'hl.leak.cloud_buckets.sensitive': "{count} objet(s) de stockage cloud sensible(s) ou URL signée(s)",
+    'hl.leak.cloud_buckets.sensitive.tip': "Vérifiez si l'objet est encore servi ; une URL signée donne accès jusqu'à son expiration",
+    'hl.pivot.cloud_buckets.referenced': "{count} bucket(s) cloud référencé(s)",
+    'hl.pivot.cloud_buckets.referenced.tip': "Vérifiez les droits du bucket (aws s3 ls, gsutil ls)",
+    'hl.leak.connection_strings.credentials': "{count} chaîne(s) de connexion avec identifiants ({types})",
+    'hl.leak.connection_strings.credentials.tip': "Les identifiants étaient dans le HTML archivé : considérez-les compromis, changez-les",
+    'hl.leak.directory_listings': "{count} listing(s) de répertoire exposé(s) dans l'archive",
+    'hl.leak.directory_listings.tip': "Vérifiez si les fichiers listés sont encore accessibles",
+    'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT avec des revendications sensibles",
+    'hl.leak.jwt_tokens.sensitive_claims.tip': "Décodez les revendications ; si l'algorithme « none » ou le passage RS256→HS256 est accepté, testez des signatures forgées",
+    'hl.leak.internal_ips': "{count} adresse(s) IP interne(s) divulguée(s)",
+    'hl.leak.internal_ips.tip': "169.254.169.254 = indice de SSRF vers l'IMDS d'AWS ; les IP RFC1918 dessinent le réseau interne",
+    'hl.pivot.subdomains': "{count} sous-domaine(s) découvert(s)",
+    'hl.pivot.subdomains.tip': "Pivotez via crt.sh, Shodan, force brute DNS. Ce qu'archive.org liste n'est pas la surface actuelle",
+    'hl.pivot.emails.named': "{count} boîte(s) nominative(s) @{domain}",
+    'hl.pivot.emails.named.tip': "Recoupez avec HIBP, LinkedIn, les commits GitHub. Le schéma de nommage du personnel permet de deviner les collègues",
+    'hl.pivot.emails.personal': "{count} boîte(s) personnelle(s) (webmail grand public)",
+    'hl.pivot.emails.personal.tip': "Une adresse personnelle publiée par le site : souvent celle de son auteur ou de son propriétaire",
+    'hl.leak.endpoints.sensitive_paths': "{count} chemin(s) de fichier sensible(s) archivé(s)",
+    'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
+    'hl.leak.assets.sensitive_paths': "{count} chemin(s) de fichier sensible(s) archivé(s)",
+    'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
+    'hl.pivot.endpoints.routes': "{count} route(s) d'admin, d'API ou d'authentification archivée(s)",
+    'hl.pivot.endpoints.routes.tip': "Testez chaque chemin en ligne : d'anciens chemins de préproduction survivent souvent aux déploiements",
+    'hl.pivot.analytics_trackers': "{count} identifiant(s) de suivi d'audience ({types})",
+    'hl.pivot.analytics_trackers.tip': "Même identifiant sur plusieurs domaines ⇒ même opérateur. PublicWWW ou BuiltWith pour pivoter",
+    'hl.pivot.persons': "{count} personne(s) nommée(s)",
+    'hl.pivot.persons.tip': "À passer dans LinkedIn ou Intelligence X ; confirmez le rôle avec les captures",
+    'hl.pivot.technologies.changes': "{count} changement(s) de technologie au fil du temps ({changes})",
+    'hl.pivot.technologies.changes.tip': "Trouvez la fenêtre de migration ; cherchez les CVE de l'ancienne version encore en ligne ailleurs",
+    'hl.pivot.jwt_tokens': "{count} jeton(s) JWT trouvé(s) (algorithmes vus : {algs})",
+    'hl.pivot.jwt_tokens.tip': "Décodez les revendications pour des indices d'utilisateur ou de rôle ; archive.org garde souvent des jetons de débogage",
+    'hl.pivot.favicons.changes': "{count} changement(s) de favicon détecté(s)",
+    'hl.pivot.favicons.changes.tip': "Hachez le favicon avec mmh3 → Shodan http.favicon.hash: et Censys services.http.response.favicons.hash",
+    'hl.pivot.crypto_addresses': "{count} adresse(s) de cryptomonnaie ({types})",
+    'hl.pivot.crypto_addresses.tip': "Suivez-la dans un explorateur de blockchain ; même adresse sur plusieurs domaines ⇒ même opérateur",
+    'hl.pivot.verification_tags': "{count} balise(s) de vérification de domaine ({services})",
+    'hl.pivot.verification_tags.tip': "Certains services (google-site-verification) remontent au compte du déclarant",
+    'hl.pivot.adsense_ids.publishers': "{count} identifiant(s) d'éditeur AdSense",
+    'hl.pivot.adsense_ids.publishers.tip': "Les identifiants pub regroupent les sites d'un même opérateur (spyonweb, publicwww)",
+    'hl.pivot.hidden_fields': "{count} champ(s) de formulaire caché(s)",
+    'hl.pivot.hidden_fields.tip': "Cherchez les jetons CSRF, les états de workflow, les identifiants internes",
+    'hl.pivot.js_urls.routes': "{count} URL(s) sensible(s) dans le JavaScript",
+    'hl.pivot.js_urls.routes.tip': "archive.org garde des bundles non minifiés : cherchez-y des routes et la forme de l'API",
+    'hl.pivot.github_repos': "{count} dépôt(s) GitHub référencé(s)",
+    'hl.pivot.github_repos.tip': "Parcourez les commits et les contributeurs. Même propriétaire sur plusieurs domaines ⇒ même opérateur",
+    'hl.leak.pgp_keys.private': "{count} bloc(s) de clé privée PGP publié(s)",
+    'hl.leak.pgp_keys.private.tip': "La clé doit être considérée compromise : révoquez-la. Les messages et fichiers chiffrés pour elle peuvent être lus",
+    'hl.pivot.pgp_keys': "{count} référence(s) à du matériel PGP ({kinds})",
+    'hl.pivot.pgp_keys.tip': "Cherchez l'empreinte sur keys.openpgp.org ou keybase pour la relier à des identités",
+    'hl.pivot.support_chat': "{count} identifiant(s) de widget de chat ou de support",
+    'hl.pivot.support_chat.tip': "Même app_id Intercom, id Crisp ou sous-domaine Zendesk sur plusieurs sites ⇒ même opérateur",
+    'hl.pivot.email_marketing': "{count} identifiant(s) de compte marketing",
+    'hl.pivot.email_marketing.tip': "Un portail HubSpot, une audience Mailchimp, un munchkin Marketo regroupent les sites d'un même compte",
+    'hl.pivot.payment_processors': "{count} identifiant(s) marchand(s)",
+    'hl.pivot.payment_processors.tip': "Un numéro de boutique Shopify, un bouton PayPal, un vendeur Paddle réutilisés ailleurs ⇒ même vendeur",
+    'hl.pivot.cdn_accounts': "{count} identifiant(s) de compte SaaS de média ou de contenu",
+    'hl.pivot.cdn_accounts.tip': "Un cloud Cloudinary, un espace Contentful, une app Algolia sont propres à un compte ⇒ même opérateur",
+    'hl.pivot.mobile_apps': "{count} application(s) mobile(s) liée(s)",
+    'hl.pivot.mobile_apps.tip': "La fiche App Store ou Play donne l'éditeur, les avis et l'historique des versions",
+    'hl.pivot.sitemaps_and_robots.disclosures': "{count} fichier(s) de divulgation ({kinds})",
+    'hl.pivot.sitemaps_and_robots.disclosures.tip': "À lire directement : security.txt → contact des chercheurs ; ads.txt → pistes des régies",
+    'hl.pivot.phones': "{count} numéro(s) de téléphone",
+    'hl.pivot.phones.tip': "Cherchez le numéro en annuaire inversé ; le même numéro sur deux sites les relie à un même propriétaire",
+    'hl.pivot.french_business_ids': "{count} identifiant(s) d'entreprise validé(s) (SIREN, SIRET, TVA, RCS)",
+    'hl.pivot.french_business_ids.tip': "Cherchez l'entreprise dans le registre national (annuaire-entreprises.data.gouv.fr) : dirigeants, adresse, historique",
+    'hl.pivot.organizations': "{count} organisation(s) déclarée(s) dans les données structurées",
+    'hl.pivot.organizations.tip': "Ce que le site déclare lui-même de qui l'exploite et d'où",
+    'hl.pivot.addresses': "{count} adresse(s) postale(s) déclarée(s) dans les données structurées",
+    'hl.pivot.addresses.tip': "Ce que le site déclare lui-même de qui l'exploite et d'où",
+    'hl.pivot.auth_providers': "{count} locataire(s) de fournisseur d'identité",
+    'hl.pivot.auth_providers.tip': "Le locataire nomme la plateforme d'identité de l'organisation ; sa page de connexion est une piste",
+    'hl.pivot.job_boards': "{count} compte(s) de site d'emploi",
+    'hl.pivot.job_boards.tip': "Les offres nomment des équipes, des outils et parfois des personnes",
+    'hl.pivot.bug_bounty_programs': "{count} programme(s) de bug bounty ou de divulgation",
+    'hl.pivot.bug_bounty_programs.tip': "Le périmètre du programme liste les actifs que le propriétaire revendique",
+    'hl.pivot.captcha_providers.sitekeys': "{count} clé(s) de site de captcha",
+    'hl.pivot.captcha_providers.sitekeys.tip': "Une clé de site est propre à un compte : la même clé sur un autre site, le même propriétaire",
+    'hl.pivot.social_profiles': "{count} profil(s) social(aux)",
+    'hl.pivot.social_profiles.tip': "Les comptes que le site présente comme les siens ; leur historique et leurs abonnés sont des pistes",
+    'hl.leak.html_comments.credentials': "{count} commentaire(s) HTML contenant un identifiant",
+    'hl.leak.html_comments.credentials.tip': "Laissé dans le source de la page : considérez l'identifiant vu, vérifiez s'il fonctionne encore",
+    'hl.pivot.html_comments.notes': "{count} commentaire(s) de développeur (TODO, débogage, chemins, requêtes)",
+    'hl.pivot.html_comments.notes.tip': "Les notes de développeur nomment des environnements, des chemins et des comptes que la page ne montre pas",
+    'hl.leak.linked_documents.sensitive': "{count} document(s) sensible(s) lié(s)",
+    'hl.leak.linked_documents.sensitive.tip': "Exports, sauvegardes et fichiers internes : vérifiez la copie archivée et s'ils sont encore servis",
+    'hl.context.emails.generic': "{count} boîte(s) générique(s) @{domain}",
+    'hl.context.emails.generic.tip': "Des boîtes fonctionnelles : les services que le site expose",
+    'hl.context.linked_documents': "{count} document(s) lié(s)",
+    'hl.context.linked_documents.tip': "Les métadonnées des documents (auteur, logiciel, dates) nomment souvent des personnes",
+    'hl.context.status_pages': "{count} page(s) de statut référencée(s)",
+    'hl.context.status_pages.tip': "L'historique des incidents date les pannes et les migrations",
+    'hl.context.http_headers': "{count} valeur(s) d'en-tête de réponse archivée(s)",
+    'hl.context.http_headers.tip': "Versions du serveur et du framework au moment de la capture",
+    'hl.context.iframe_sources': "{count} cadre(s) intégré(s)",
+    'hl.context.iframe_sources.tip': "Les services intégrés dont le site dépendait",
+    'hl.context.html_titles': "{count} titre(s) de page",
+    'hl.context.html_titles.tip': "Les titres datent les changements de nom et de vocation du site",
+    'hl.context.internal_ips.loopback': "{count} adresse(s) de bouclage dans les pages",
+    'hl.context.internal_ips.loopback.tip': "Le plus souvent un tutoriel ou une URL de développement restée dans la page ; le port et le chemin disent lequel",
+    'hl.context.hosting': "Signes d'hébergement : {providers}",
+    'hl.context.hosting.tip': "Identifie le fournisseur d'infrastructure ; oriente la suite",
+    'hl.context.cookie_consent': "Gestionnaire de consentement détecté : {platforms}",
+    'hl.context.cookie_consent.tip': "L'identifiant de compte (quand il est présent) regroupe les sites d'un même opérateur",
+    'hl.context.rss_feeds': "{count} flux découvert(s)",
+    'hl.context.rss_feeds.tip': "Les flux donnent le rythme de publication et les auteurs ; recoupez avec les personnes",
+    'hl.context.sitemaps_and_robots': "{count} fichier(s) sitemap, robots ou humans ({kinds})",
+    'hl.context.sitemaps_and_robots.tip': "Les sitemaps énumèrent la structure du site ; humans.txt expose parfois l'équipe",
+    'hl.background.outreach': "Présence sur le web public : {profiles} profil(s) social(aux) + {links} lien(s) externe(s)",
+    'hl.background.outreach.tip': "Utile pour confirmer un profil et dater des contenus",
+    'hl.leak.source_code_leaks': "{count} bloc(s) de code serveur servi(s) sans être exécuté(s)",
+    'hl.leak.source_code_leaks.tip': "Le serveur a envoyé son code au lieu de l'exécuter : lisez la copie archivée pour les identifiants, chemins et sources de données, et vérifiez s'ils fonctionnent encore",
+    'hl.pivot.source_code_leaks.includes': "{count} inclusion(s) côté serveur non traitée(s)",
+    'hl.pivot.source_code_leaks.includes.tip': "Chacune nomme un fichier du serveur ; son chemin montre l'organisation du site",
+    'hl.leak.url_credentials': "{count} identifiant(s) écrit(s) dans des URL",
+    'hl.leak.url_credentials.tip': "Quiconque a lu la page pouvait se connecter : vérifiez si l'accès ouvre encore l'hôte, et changez-le",
+    'hl.leak.error_messages': "{count} message(s) d'erreur affiché(s) par les pages du site",
+    'hl.leak.error_messages.tip': "Le message nomme des fichiers, des comptes et des versions du serveur à cette date : vérifiez lesquels sont encore utilisés",
+    'hl.context.error_messages.quoted': "{count} message(s) d'erreur cité(s) dans une page",
+    'hl.context.error_messages.quoted.tip': "Cité dans un article ou une documentation : il concerne le logiciel, pas forcément ce serveur",
+    'hl.leak.server_paths.accounts': "{count} chemin(s) serveur nommant un compte",
+    'hl.leak.server_paths.accounts.tip': "Le nom de compte d'un hébergement ou de la machine d'un développeur : cherchez-le avec le nom d'hôte, dans les fuites et l'historique de code",
+    'hl.pivot.server_paths': "{count} chemin(s) serveur",
+    'hl.pivot.server_paths.tip': "L'organisation du serveur : son panneau, sa racine web, l'emplacement de ses fichiers",
+    'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou de sauvegarde (dépôt, .env, dump, clé)",
+    'hl.leak.sensitive_paths.tip': "Vérifiez si l'archive garde une copie du fichier lui-même, et s'il est encore servi",
+    'hl.pivot.sensitive_paths': "{count} lien(s) vers un journal, un reste ou une page d'admin",
+    'hl.pivot.sensitive_paths.tip': "Journaux, restes d'éditeur, phpinfo et outils d'admin décrivent le serveur ; vérifiez lesquels répondent encore",
+    'hl.context.sensitive_paths': "{count} lien(s) vers un manifeste ou un fichier de version",
+    'hl.context.sensitive_paths.tip': "Les manifestes de dépendances et les changelogs donnent des versions ; datez-les avec les captures",
+    'hl.pivot.cms_components': "{count} composant(s) de CMS et version(s)",
+    'hl.pivot.cms_components.tip': "Cherchez chaque version dans le changelog de l'éditeur et dans les avis de sécurité publiés : les dates disent combien de temps elle a été exposée",
+    'hl.context.js_libraries': "{count} version(s) de bibliothèque JavaScript",
+    'hl.context.js_libraries.tip': "Les dates de chaque version datent les refontes du site ; cherchez les anciennes dans les avis de sécurité publiés",
+    'hl.pivot.external_resources.scripts': "{count} hôte(s) tiers servant des scripts",
+    'hl.pivot.external_resources.scripts.tip': "Un script s'exécute avec les droits de la page : vérifiez que chaque hôte appartient toujours au fournisseur (un domaine expiré peut être racheté), et quand chacun est arrivé et parti",
+    'hl.context.external_resources': "{count} hôte(s) tiers servant styles, images ou médias",
+    'hl.context.external_resources.tip': "Les fournisseurs dont le site dépendait : polices, images, lecteurs",
+    'hl.pivot.csp_sources': "{count} hôte(s) ou point(s) de rapport autorisé(s) par la politique de sécurité",
+    'hl.pivot.csp_sources.tip': "La politique nomme des API, des sites intégrés, des fournisseurs de paiement et de connexion qu'aucune page ne montre ; un point de rapport nomme un compte",
+    'hl.context.csp_sources': "{count} mot(s)-clé(s) et schéma(s) de la politique de sécurité",
+    'hl.context.csp_sources.tip': "« unsafe-inline » et les jokers disent à quel point la politique était stricte",
+    'hl.pivot.related_domains': "{count} autre(s) domaine(s) que le site déclare siens",
+    'hl.pivot.related_domains.tip': "Ses autres noms, ses sites par pays, la marque vers laquelle il a migré : analysez-les aussi",
+    'hl.context.related_domains.redirects': "{count} domaine(s) vers le(s)quel(s) un script redirigeait",
+    'hl.context.related_domains.redirects.tip': "Une redirection dans un script peut être conditionnelle (bouton de partage, campagne) : confirmez avec les captures",
+    'hl.pivot.microsoft365_tenants': "{count} identifiant(s) de locataire Microsoft 365",
+    'hl.pivot.microsoft365_tenants.tip': "Le nom et l'id du locataire ouvrent le Microsoft 365 de l'organisation : domaine de connexion, SharePoint, Teams",
+    'hl.pivot.baas_configs': "{count} identifiant(s) de projet backend-as-a-service",
+    'hl.pivot.baas_configs.tip': "Un audit autorisé vérifie les règles d'accès de la base et du stockage du projet ; le même id sur un autre site est le même propriétaire",
+    'hl.leak.cloud_resource_ids': "{count} numéro(s) de compte AWS ou tunnel(s) de développeur",
+    'hl.leak.cloud_resource_ids.tip': "Un numéro de compte délimite toutes les ressources AWS du propriétaire ; un tunnel pointait vers la machine d'un développeur",
+    'hl.pivot.cloud_resource_ids': "{count} identifiant(s) de ressource cloud",
+    'hl.pivot.cloud_resource_ids.tip': "La ressource exacte et sa région ; le même id sur un autre site est le même compte",
+    'hl.pivot.affiliate_ids': "{count} identifiant(s) d'affiliation",
+    'hl.pivot.affiliate_ids.tip': "Cherchez l'id sur d'autres sites (PublicWWW, archives) : les sites qui le partagent partagent un bénéficiaire",
+    'hl.pivot.gravatar_hashes.matched': "{count} avatar(s) d'une adresse trouvée par le scan",
+    'hl.pivot.gravatar_hashes.matched.tip': "L'avatar est celui de cette adresse : son profil Gravatar peut nommer la personne et ses autres sites",
+    'hl.context.gravatar_hashes': "{count} empreinte(s) d'avatar",
+    'hl.context.gravatar_hashes.tip': "Opaque tant qu'aucune adresse trouvée ne donne cette empreinte",
+    'hl.pivot.usernames': "{count} nom(s) de compte du site",
+    'hl.pivot.usernames.tip': "Un identifiant n'est pas un nom affiché : le même sur un autre site, dans une fuite ou dans un historique de commits les relie à une personne",
+    'hl.pivot.bank_details': "{count} numéro(s) de compte bancaire (IBAN, BIC)",
+    'hl.pivot.bank_details.tip': "Le même compte ailleurs est le même bénéficiaire ; le code banque nomme la banque",
+    'hl.pivot.invite_links': "{count} lien(s) d'invitation vers un espace, un groupe ou une réunion",
+    'hl.pivot.invite_links.tip': "Une invitation permanente peut encore ouvrir l'espace : ses membres et son historique sont la piste (vérification autorisée seulement)",
+    'hl.pivot.messaging_handles': "{count} compte(s) de messagerie",
+    'hl.pivot.messaging_handles.tip': "Les anciens identifiants ressortent dans les fuites et les forums de l'époque ; un numéro est aussi un téléphone",
+    'hl.pivot.shared_documents': "{count} document(s) ou espace(s) partagé(s) par lien",
+    'hl.pivot.shared_documents.tip': "La page a disparu, le document souvent pas : vérifiez si le lien l'ouvre encore (vérification autorisée seulement)",
+    'hl.pivot.paste_and_file_hosting': "{count} paste(s) ou dépôt(s) de fichiers lié(s)",
+    'hl.pivot.paste_and_file_hosting.tip': "Ce qui n'est pas allé sur le site est allé là : l'archive peut garder le paste ou la page de dépôt",
+    'hl.pivot.darknet_addresses.declared': "{count} service(s) onion que le site déclare sien(s)",
+    'hl.pivot.darknet_addresses.declared.tip': "Le site déclare ce service caché comme le sien : même opérateur, autre public",
+    'hl.pivot.darknet_addresses': "{count} adresse(s) darknet ou identifiant(s) de contenu lié(s)",
+    'hl.pivot.darknet_addresses.tip': "Les liens onion et I2P, les ids IPFS et les empreintes magnet survivent à la page : cherchez-les",
   },
 };
 
@@ -2651,8 +2839,10 @@ async function renderConfigPage() {
     if (spec && spec.type === 'multichoice') {
       // Grouped checklist; empty stored value means "all", so seed accordingly.
       const cont = _cfgControlEl(row, spec);
-      const choices = spec.choices || [];
-      const seed = (Array.isArray(spec.value) && spec.value.length) ? spec.value : choices;
+      const personal = _cfgFlat.personal_data_categories;
+      const choices = _catChoicesShown(spec.choices || [], !!(personal && personal.value === true));
+      const kept = Array.isArray(spec.value) ? spec.value.filter(c => choices.includes(c)) : [];
+      const seed = kept.length ? kept : choices;
       renderCatPicker(cont, new Set(seed), choices, () => _cfgRefreshRow(row));
       return;
     }
@@ -2834,8 +3024,9 @@ async function renderSetupWizard() {
   const flat = {};
   if (cfg && cfg.groups) cfg.groups.forEach(g => g.settings.forEach(s => { flat[s.key] = s; }));
 
-  const choices = (flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice();
-  const curCats = (flat.default_categories && flat.default_categories.value) || [];
+  const choices = _catChoicesShown((flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice(),
+    !!(flat.personal_data_categories && flat.personal_data_categories.value === true));
+  const curCats = ((flat.default_categories && flat.default_categories.value) || []).filter(c => choices.includes(c));
   const selected = new Set(curCats.length ? curCats : choices); // all on by default
   _setupState.choices = choices;
   _setupState.catsSet = selected;
@@ -3846,7 +4037,8 @@ function renderPublicScan(job) {
     // archive.org's. A scan that reads it waits a pause out.
     const ccEl = live.querySelector('.pub-cc');
     if (ccEl) {
-      const st = _ccOn() && _lastCc ? _lastCc.state : 'ok';
+      const reads = job.source === 'commoncrawl' || job.source === 'both';
+      const st = reads && _ccOn() && _lastCc ? _lastCc.state : 'ok';
       ccEl.hidden = !st || st === 'ok';
       if (!ccEl.hidden) {
         const left = Math.max(0, parseInt(_lastCc.cooldown_remaining, 10) || 0);
@@ -4824,8 +5016,9 @@ let _scopeCatState = null;
 async function _initScopeCats() {
   const card = $('scope-card-cats');
   if (!card) return;
-  let choices = REPORT2_SCOPE.slice();
+  let choices = REPORT2_SCOPE.filter(c => !MERGED_AWAY_CATS.has(c));
   let seed = null;   // instance default (empty/null => all)
+  let personalOn = false;   // PERSONAL_DATA_CATEGORIES, read from /api/config
   if (_lastSvc && _lastSvc.config_panel) {
     try {
       const r = await fetch(API + '/api/config');
@@ -4837,9 +5030,12 @@ async function _initScopeCats() {
           choices = flat.default_categories.choices || choices;
           seed = flat.default_categories.value || [];
         }
+        personalOn = !!(flat.personal_data_categories && flat.personal_data_categories.value === true);
       }
     } catch (_) {}
   }
+  choices = _catChoicesShown(choices, personalOn);
+  if (seed) seed = seed.filter(c => choices.includes(c));
   const seedSet = new Set((seed && seed.length) ? seed : choices);
   _scopeCatState = {choices, seedSet, set: new Set(seedSet)};
   const body = $('scope-cats');
@@ -6702,9 +6898,20 @@ function scanMore(domain) {
    ========================================================================== */
 
 const REPORT2_SCOPE = Object.keys(CAT_DESCRIPTIONS); // the canonical category list
-// The categories a report can show: analytics_ids is always empty once merged
-// into analytics_trackers, so it is neither listed nor counted.
-function _r2ScopeCats() { return REPORT2_SCOPE.filter(c => !MERGED_AWAY_CATS.has(c)); }
+// The categories a report can show, in the order of the registry:
+// analytics_ids is always empty once merged into analytics_trackers, and a
+// category that collects personal data only counts when this report has
+// findings in it (the instance runs them only with PERSONAL_DATA_CATEGORIES).
+function _r2ScopeCats(byCat) {
+  const has = byCat || (_r2 && _r2.byCat) || new Map();
+  return REPORT2_SCOPE.filter(c => !MERGED_AWAY_CATS.has(c)
+    && !(CAT_META[c] && CAT_META[c].personal && !(has.get(c) || []).length));
+}
+// The categories that collect personal data stay out of every picker while
+// the instance does not run them.
+function _catChoicesShown(choices, personalOn) {
+  return personalOn ? choices : choices.filter(c => !(CAT_META[c] && CAT_META[c].personal));
+}
 let _r2RawHighlights = [];   // kept so the rail can order by consequence
 
 let report2State = {
@@ -6830,9 +7037,12 @@ function renderReport2(info, findings, job) {
   // the one with the most values at that level, then the largest. A category
   // of 471 asset files with two sensitive paths no longer leads the LEAK group.
   const atTier = (c) => byCat.get(c).filter(f => (_r2Level(f.severity) || 'BACKGROUND') === _r2Tier(c)).length;
+  // The registry's levels are known before any report; the highlights still
+  // order the rows and name the categories another version adds.
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
-    .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length);
-  const empty = _r2ScopeCats().filter(c => !byCat.has(c) || !byCat.get(c).length);
+    .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length
+      || REPORT2_SCOPE.indexOf(a) - REPORT2_SCOPE.indexOf(b));
+  const empty = _r2ScopeCats(byCat).filter(c => !byCat.has(c) || !byCat.get(c).length);
   // Co-occurrence: group findings by the archived page that introduced them, so a
   // row can reveal what else was seen on the same page (source_page_id).
   const byPage = new Map();
@@ -6899,7 +7109,10 @@ function _r2SetTiers(highlights) {
   }
   _r2CatTier = best;
 }
-function _r2Tier(c) { return _r2CatTier[c] || 'BACKGROUND'; }
+// The level of a category is the registry's (CAT_META, generated from it):
+// the highest a finding of it can be given. A category the registry does not
+// name (a report from another version) takes what its highlights give it.
+function _r2Tier(c) { return (CAT_META[c] && CAT_META[c].level) || _r2CatTier[c] || 'BACKGROUND'; }
 function _r2TierRank(c) { return TIERS.indexOf(_r2Tier(c)); }
 // The shape of a tier (square, diamond, disc, ring), drawn by the stylesheet
 // from the tier-* class of its parent. Read before the tint.
@@ -7298,7 +7511,7 @@ function report2RenderTokens() {
   const tok = (k, v, fn) => out.push(`<button type="button" class="token" onclick="${fn}" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
   if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), "report2OpenCat('__all__')");
   if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), s.tier, `report2OpenTier('${s.tier}')`);
-  if (s.pick) tok(t('rp.tok.pick'), s.pick.title.slice(0, 48), 'report2ClearPick()');
+  if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'report2ClearPick()');
   if (_r2Query()) tok(t('rp.tok.text'), '"' + s.filter.trim() + '"', 'report2FilterClear()');
   if (s.presence !== 'all') tok(t('rp.tok.state'), t(R2_STATE[s.presence].label), "report2SetPresence('all')");
   if (s.period) tok(t('rp.tok.period'), s.period.from === s.period.to ? String(s.period.from) : s.period.from + '–' + s.period.to, 'report2SetPeriod()');
@@ -7440,16 +7653,31 @@ function _r2CoverageCard() {
     + `</section>`;
 }
 const R2_HL = 5;          // highlights shown before "show the others"
-/* The server writes a highlight's title, detail and tip in English, and gives
-   no key to translate them by. In English they are shown as written; in
-   another language the title is made here from the category and the count,
-   and the English sentences are left out rather than shown untranslated. */
-function _r2HighlightTitle(h, cat, vals) {
-  if (LANG === 'en' || !cat) return h.title;
-  const n = vals.length || (_r2.byCat.get(cat) || []).length;
-  const label = String(h.category) === 'outreach' ? t('rp.hl.outreach')
-    : catLabel(cat) + (/_public$/.test(String(h.category)) ? ' ' + t('rp.hl.public') : '');
-  return t(n === 1 ? 'rp.hl.title1' : 'rp.hl.title').replace('{c}', label).replace('{n}', nfmt(n));
+/* A highlight in the reader's language. Each one carries the key of the rule
+   that gave it and the params of its title (count, a domain, lists of
+   types...): another language writes the title from its own template of
+   that key, and the tip of that key. A key this build does not know, or a
+   scan from before keys, keeps the server's English. The detail is a few
+   values, shown as they are. */
+function _r2HlChange(c) {
+  return `${c.technology || ''} ${t(c.change === 'removed' ? 'hl.ch.removed' : 'hl.ch.appeared')} ${c.month || ''}`.trim();
+}
+function _r2HlFill(tpl, params) {
+  return tpl.replace(/\{(\w+)\}/g, (m, name) => {
+    const v = (params || {})[name];
+    if (v == null) return m;
+    if (typeof v === 'number') return nfmt(v);
+    if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object') ? _r2HlChange(x) : String(x)).join(', ');
+    return String(v);
+  });
+}
+function _r2HlText(h, part) {
+  const english = part === 'tip' ? h.pivot_tip : h.title;
+  if (LANG === 'en' || !h.key) return english;
+  const k = 'hl.' + h.key + (part === 'tip' ? '.tip' : '');
+  const tpl = t(k);
+  if (tpl === k) return english;
+  return part === 'tip' ? tpl : _r2HlFill(tpl, h.params);
 }
 function _r2HighlightsCard() {
   const lv = (h) => TIERS.indexOf(_r2Level(h.severity) || 'BACKGROUND');
@@ -7463,12 +7691,12 @@ function _r2HighlightsCard() {
     const tier = (_r2Level(h.severity) || 'BACKGROUND').toLowerCase();
     const cat = _r2HighlightCat(h);
     const vals = Array.isArray(h.values) ? h.values : [];
-    const en = LANG === 'en';
+    const tip = _r2HlText(h, 'tip');
     return `<details class="r2-hl tier-${tier}"><summary><span class="shape" aria-hidden="true"></span>`
-      + `<span class="r2-hl-t">${esc(_r2HighlightTitle(h, cat, vals))}</span>${icon('chevron-right', 'ic-sm r2-hl-chev')}</summary>`
+      + `<span class="r2-hl-t">${esc(_r2HlText(h, 'title'))}</span>${icon('chevron-right', 'ic-sm r2-hl-chev')}</summary>`
       + `<div class="r2-hl-b">`
-      + (en && h.detail ? `<p>${esc(h.detail)}</p>` : '')
-      + (en && h.pivot_tip ? `<p class="r2-hl-tip"><b>${esc(t('rp.hl.tip'))}</b> ${esc(h.pivot_tip)}</p>` : '')
+      + (h.detail ? `<p>${esc(h.detail)}</p>` : '')
+      + (tip ? `<p class="r2-hl-tip"><b>${esc(t('rp.hl.tip'))}</b> ${esc(tip)}</p>` : '')
       + (vals.length ? `<p class="r2-hl-vals">${vals.slice(0, 6).map(v => `<code>${esc(String(v).slice(0, 80))}</code>`).join('')}${vals.length > 6 ? `<span class="meta">+${vals.length - 6}</span>` : ''}</p>` : '')
       + (cat && _r2.byCat.has(cat) ? `<button type="button" class="btn btn-sm" onclick="report2Pick(${i})">${esc(t(vals.length ? 'rp.hl.show' : 'rp.hl.open').replace('{c}', catLabel(cat)))}</button>` : '')
       + `</div></details>`;
