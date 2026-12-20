@@ -5,7 +5,7 @@ import codecs
 import random
 import re
 import time
-from collections import Counter
+from collections import Counter, deque
 from contextlib import asynccontextmanager
 from urllib.parse import unquote
 
@@ -314,15 +314,57 @@ def _is_connection_refused(exc: BaseException) -> bool:
     err = getattr(exc, "os_error", None) or exc
     return isinstance(err, ConnectionRefusedError) or getattr(err, "errno", None) == 111
 
+class _Limiter:
+    """A semaphore whose size can change while it is held.
+
+    ARCHIVE_GLOBAL_CONCURRENCY saved on the Settings page used to replace the
+    semaphore: the requests holding the old one went on while the new one
+    handed out its whole count, so saving the same value of 3 during a scan
+    put 4 to 6 requests in flight, and lowering it during an incident only
+    took effect once the scan was over. Resized instead, the requests in
+    flight count against the new size, and none starts until there is room
+    under it."""
+
+    def __init__(self, size: int):
+        self._size = max(1, int(size))
+        self._used = 0
+        self._waiters: deque[asyncio.Future] = deque()
+
+    async def __aenter__(self):
+        while self._used >= self._size:
+            waiter = asyncio.get_running_loop().create_future()
+            self._waiters.append(waiter)
+            await waiter
+        self._used += 1
+        return self
+
+    async def __aexit__(self, *exc):
+        self._used -= 1
+        self._wake()
+        return False
+
+    def resize(self, size: int) -> None:
+        self._size = max(1, int(size))
+        self._wake()
+
+    def _wake(self) -> None:
+        # Every waiter looks again, in the order they came: a release, or a
+        # larger size, lets in as many as there is room for.
+        while self._waiters:
+            waiter = self._waiters.popleft()
+            if not waiter.done():
+                waiter.set_result(None)
+
+
 # Process-wide budget of simultaneous archive.org requests, shared by every
 # running scan. Each scan still holds its own per-scan semaphore
 # (max_concurrent_scrapes); this one caps the aggregate so N parallel scans
 # never exceed archive_global_concurrency in flight. Lazily created so it binds
 # to the running event loop.
-_global_sem: asyncio.Semaphore | None = None
+_global_sem: _Limiter | None = None
 
 
-def _get_global_sem() -> asyncio.Semaphore:
+def _get_global_sem() -> _Limiter:
     # Bind lazily to the running loop and rebuild if the loop changed. An
     # asyncio.Semaphore is pinned to the loop that first awaited it, and tests
     # (and any future multi-loop use) run on a fresh loop per case, so a cached
@@ -333,7 +375,7 @@ def _get_global_sem() -> asyncio.Semaphore:
     except RuntimeError:
         loop = None
     if _global_sem is None or getattr(_global_sem, "_wt_loop", None) is not loop:
-        _global_sem = asyncio.Semaphore(settings.archive_global_concurrency)
+        _global_sem = _Limiter(settings.archive_global_concurrency)
         try:
             _global_sem._wt_loop = loop
         except Exception:
@@ -342,10 +384,17 @@ def _get_global_sem() -> asyncio.Semaphore:
 
 
 def reset_global_semaphore() -> None:
-    """Drop the cached semaphore so the next acquisition rebuilds it with the
-    current archive_global_concurrency (self-host config panel hot apply).
-    In-flight scans keep the old one until their next acquisition."""
+    """Apply the current archive_global_concurrency (self-host config panel
+    hot apply) to the limiter in use, the requests in flight included (see
+    _Limiter). One bound to another event loop is dropped, as before."""
     global _global_sem
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if _global_sem is not None and loop is not None and getattr(_global_sem, "_wt_loop", None) is loop:
+        _global_sem.resize(settings.archive_global_concurrency)
+        return
     _global_sem = None
 
 
