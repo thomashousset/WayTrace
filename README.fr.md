@@ -107,6 +107,68 @@ Les rapports s'exportent en JSON, en CSV, ou en un fichier HTML autonome qui
 s'ouvre hors ligne sans serveur dessous. Référence complète des points
 d'entrée : [docs/API.md](docs/API.md).
 
+## Ligne de commande
+
+Les mêmes scans, depuis un terminal et sans serveur : `python -m waytrace`,
+lancé depuis `backend/` (ou par Docker, voir plus bas). La commande fait
+tourner le pipeline du serveur dans le processus, avec les réglages de votre
+`.env` et de la page Réglages, et enregistre dans la même base : l'interface
+liste ce qu'elle a scanné. Le rapport va sur la sortie standard ou dans `-o`,
+en JSON Lines (par défaut), JSON, CSV ou HTML autonome ; la progression va sur
+la sortie d'erreur.
+
+```bash
+cd backend
+
+# Ce que contient l'archive, et la durée d'un scan : ne lit que l'index
+python -m waytrace preflight example.com
+
+# Un scan rapide, une ligne JSON par trouvaille
+python -m waytrace scan example.com --depth quick -o example.jsonl
+
+# Les fuites seulement, encore présentes dans la dernière capture, directement dans jq
+python -m waytrace scan example.com --format jsonl \
+  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "in_last_capture")
+           | {category, value, last_seen, source_url}'
+
+# Un sous-domaine, une période, deux catégories, en CSV
+python -m waytrace scan example.com --include-subdomain shop.example.com \
+  --from 2015-01 --to 2020-12 --category emails --category api_keys -o shop.csv
+
+# Les scans déjà enregistrés, puis l'un d'eux en page autonome
+python -m waytrace list
+python -m waytrace export <url_id> -o report.html
+```
+
+Avec Docker : `docker compose run --rm -T waytrace python -m waytrace scan
+example.com > example.jsonl` (`-T` garde la progression hors de la sortie
+redirigée ; dans le conteneur, seul `/data` est accessible en écriture).
+
+Un scan du même domaine enregistré depuis moins de `SCAN_RETENTION_DAYS` est
+rendu au lieu de scanner à nouveau, quelles que soient ses options, avec un
+avertissement quand elles diffèrent (`--force` rescanne), `--no-save` n'écrit
+rien en base, et Ctrl-C annule ; avec `--keep-partial`, il arrête le
+téléchargement et écrit ce qui a été lu. La commande n'a aucune option pour le
+débit ou le parallélisme : elle passe par le même gouverneur, les mêmes pauses
+et le même disjoncteur que le serveur, un scan à la fois, et deux commandes sur
+une même machine attendent leur tour. Code de retour : 0 complet, 1 échec,
+2 entrée invalide, 3 partiel, 4 domaine refusé par archive.org, 5 archive.org
+indisponible, 130 interrompu. Un fichier écrit avec `-o` n'est lisible que
+par vous.
+
+Depuis Python, avec `backend/` dans le chemin :
+
+```python
+import waytrace
+report = waytrace.scan_domain_sync("example.com", depth="quick")   # ou : await waytrace.scan_domain(...)
+for line in waytrace.jsonl_lines(report):
+    ...
+```
+
+Chaque champ du rapport JSON et des JSON Lines, et ce qui est garanti stable,
+est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
+`python -m waytrace --help` donne le reste.
+
 ## Ce qui est extrait
 
 48 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.

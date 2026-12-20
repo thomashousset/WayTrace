@@ -103,6 +103,66 @@ curl localhost:8000/api/s/<url_id>
 Reports export as JSON, CSV, or a single self-contained HTML file that opens
 offline with no server under it. Full endpoint reference: [docs/API.md](docs/API.md).
 
+## Command line
+
+The same scans, from a terminal and without the server: `python -m waytrace`,
+run from `backend/` (or through Docker, see below). It runs the server's own
+pipeline in the process, with the settings of your `.env` and of the Settings
+page, and saves to the same database, so the interface lists what it scanned.
+The report goes to stdout or to `-o` as JSON Lines (the default), JSON, CSV
+or standalone HTML; progress goes to stderr.
+
+```bash
+cd backend
+
+# What the archive holds, and how long a scan would take: reads the index only
+python -m waytrace preflight example.com
+
+# A quick scan, one JSON line per finding
+python -m waytrace scan example.com --depth quick -o example.jsonl
+
+# The leaks only, still present in the last capture, straight into jq
+python -m waytrace scan example.com --format jsonl \
+  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "in_last_capture")
+           | {category, value, last_seen, source_url}'
+
+# One subdomain, a period, two categories, as CSV
+python -m waytrace scan example.com --include-subdomain shop.example.com \
+  --from 2015-01 --to 2020-12 --category emails --category api_keys -o shop.csv
+
+# The scans already saved, then one of them as a standalone page
+python -m waytrace list
+python -m waytrace export <url_id> -o report.html
+```
+
+With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
+example.com > example.jsonl` (`-T` keeps the progress out of the redirected
+output; inside the container only `/data` is writable).
+
+A scan of the same domain saved within `SCAN_RETENTION_DAYS` is returned
+instead of scanning again, whatever its options, with a warning when they
+differ (`--force` scans again), `--no-save` writes nothing
+to the database, and Ctrl-C cancels; with `--keep-partial` it stops the
+download and writes what was read. The command has no option for the request
+rate or the concurrency: it runs under the same governor, pauses and circuit
+breaker as the server, one scan at a time, and two commands on one machine
+take turns. Exit status: 0 complete, 1 failed, 2 invalid input, 3 partial,
+4 domain refused by archive.org, 5 archive.org unavailable, 130 interrupted.
+A file written with `-o` is readable by you only.
+
+From Python, with `backend/` on the path:
+
+```python
+import waytrace
+report = waytrace.scan_domain_sync("example.com", depth="quick")   # or: await waytrace.scan_domain(...)
+for line in waytrace.jsonl_lines(report):
+    ...
+```
+
+Every field of the JSON report and of the JSON Lines, and what is guaranteed
+stable, is in [docs/SCHEMA.md](docs/SCHEMA.md). `python -m waytrace --help`
+has the rest.
+
 ## What it extracts
 
 48 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
