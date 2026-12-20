@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import random
 import re
 import time
@@ -107,6 +108,115 @@ async def drain_body(content, cap: int = _DRAIN_MAX_BYTES) -> None:
     effort: a longer body, or one that fails, just closes the connection as
     not reading it did."""
     await read_body(content, cap)
+
+
+# The encodings a page may declare and be decoded with. Python knows many more
+# codecs, and the label comes from the archived page: "idna" or
+# "unicode_escape" on ten megabytes is not something to run on request.
+_PAGE_ENCODINGS = frozenset({
+    "utf-8", "ascii", "cp1252", "mac-roman",
+    "iso8859-1", "iso8859-2", "iso8859-3", "iso8859-4", "iso8859-5",
+    "iso8859-6", "iso8859-7", "iso8859-8", "iso8859-9", "iso8859-10",
+    "iso8859-13", "iso8859-14", "iso8859-15", "iso8859-16",
+    "cp1250", "cp1251", "cp1253", "cp1254", "cp1255", "cp1256", "cp1257",
+    "cp1258", "cp874", "cp866", "koi8-r", "koi8-u", "tis-620",
+    "shift_jis", "cp932", "euc_jp", "iso2022_jp", "gbk", "gb2312", "gb18030",
+    "big5", "big5hkscs", "euc_kr", "cp949",
+})
+# What browsers decode as windows-1252 whatever the label says: pages declared
+# ISO-8859-1 are full of the curly quotes and euro signs only 1252 has.
+_LATIN1_FAMILY = frozenset({"iso8859-1", "ascii", "cp1252"})
+_CHARSET_PARAM_RE = re.compile(r"charset\s*=\s*[\"']?\s*([A-Za-z0-9._:-]{1,40})", re.I)
+# <meta charset="x">, <meta http-equiv="Content-Type" content="...; charset=x">
+# and the XML declaration of an XHTML page.
+_META_CHARSET_RE = re.compile(
+    rb"<meta\b[^>]{0,400}?charset\s*=\s*[\"']?\s*([A-Za-z0-9._:-]{1,40})"
+    rb"|<\?xml\b[^>]{0,100}?encoding\s*=\s*[\"']([A-Za-z0-9._:-]{1,40})",
+    re.I,
+)
+_META_SCAN_BYTES = 4096
+_HIGH_BYTES = bytes(range(0x80, 0x100))
+
+
+def _page_encoding(label: str | None) -> str | None:
+    """The codec for a declared charset label, or None when the label is
+    missing, unknown, or not one a page is decoded with."""
+    if not label:
+        return None
+    try:
+        name = codecs.lookup(label.strip().lower()).name
+    except (LookupError, ValueError):
+        return None
+    return name if name in _PAGE_ENCODINGS else None
+
+
+def _mostly_utf8(raw) -> str | None:
+    """`raw` as UTF-8 when it is UTF-8 with a few broken sequences, else None.
+
+    A UTF-8 page with one stray byte, or cut in the middle of a character by
+    the size cap, is still a UTF-8 page: read as windows-1252 every accent in
+    it would come out as two wrong characters. In a windows-1252 page nearly
+    every accented letter is a broken UTF-8 sequence on its own."""
+    text = raw.decode("utf-8", "replace")
+    high = len(raw) - len(raw.translate(None, _HIGH_BYTES))
+    return text if text.count("\ufffd") * 4 <= high else None
+
+
+def decode_html(raw, content_type: str | None = None) -> tuple[str, str]:
+    """Decode a page body. Returns (text, encoding used).
+
+    Wayback's `id_` replay returns the bytes as the site sent them, in the
+    site's encoding. Everything used to be decoded as UTF-8 with replacement,
+    which turned every accent of an ISO-8859-1 or Windows-1252 page (most
+    French sites of the 2000s) into U+FFFD: names, cities and e-mail
+    addresses came out damaged or lost.
+
+    In order: a byte-order mark; the charset of the original Content-Type
+    header; the charset the document declares in its first bytes; then UTF-8
+    if the bytes are UTF-8, and Windows-1252 otherwise. A declaration is not
+    believed against the bytes: a body that is well-formed UTF-8 with
+    multi-byte characters is UTF-8 whatever was declared (a server-wide
+    "charset=ISO-8859-1" on UTF-8 pages is a classic), and a page declared
+    UTF-8 that is not falls through to the next candidate.
+    """
+    for bom, name in ((codecs.BOM_UTF8, "utf-8"), (codecs.BOM_UTF16_LE, "utf-16-le"),
+                      (codecs.BOM_UTF16_BE, "utf-16-be")):
+        if raw.startswith(bom):
+            return raw[len(bom):].decode(name, "replace"), name
+    m = _CHARSET_PARAM_RE.search(content_type or "")
+    declared = [_page_encoding(m.group(1)) if m else None]
+    m = _META_CHARSET_RE.search(bytes(raw[:_META_SCAN_BYTES]))
+    declared.append(_page_encoding((m.group(1) or m.group(2)).decode("ascii")) if m else None)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = None
+    if text is not None:
+        if text.isascii():
+            # Seven-bit bytes only: UTF-8 reads them right, unless they are an
+            # escape-based encoding such as ISO-2022-JP.
+            for name in declared:
+                if name == "iso2022_jp":
+                    return raw.decode(name, "replace"), name
+        return text, "utf-8"
+    for name in declared:
+        if name is None:
+            continue
+        if name == "utf-8":
+            text = _mostly_utf8(raw)
+            if text is not None:
+                return text, name
+            continue
+        if name in _LATIN1_FAMILY:
+            return raw.decode("cp1252", "replace"), "windows-1252"
+        text = raw.decode(name, "replace")
+        # A wrong label decodes to mostly replacement characters.
+        if text.count("\ufffd") * 50 <= len(text):
+            return text, name
+    text = _mostly_utf8(raw)
+    if text is not None:
+        return text, "utf-8"
+    return raw.decode("cp1252", "replace"), "windows-1252"
 
 
 def escapes_archived_site(url: str) -> bool:
@@ -609,12 +719,14 @@ async def scrape_snapshots(
                                     snap["url"], _MAX_HTML_BYTES,
                                 )
                             orig_headers = _orig_response_headers(resp.headers)
-                            html = raw.decode("utf-8", errors="replace")
+                            html, encoding = decode_html(
+                                raw, orig_headers.get("content-type") or resp.headers.get("Content-Type"))
                             result = {
                                 "timestamp": snap["timestamp"],
                                 "url": snap["url"],
                                 "html": html,
                                 "response_headers": orig_headers,
+                                "encoding": encoding,
                             }
                             if capped or cut is not None:
                                 # The page is kept, and marked: its end is missing.
