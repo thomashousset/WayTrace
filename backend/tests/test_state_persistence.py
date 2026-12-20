@@ -71,3 +71,26 @@ def test_logging_configures_without_raising(monkeypatch, tmp_path):
     written = list((tmp_path / "l").glob("waytrace.log"))
     assert written, "no log file was created"
     assert "persistence smoke test" in written[0].read_text(encoding="utf-8")
+
+
+def test_a_logged_traceback_does_not_print_local_values(monkeypatch, tmp_path):
+    """loguru annotates a traceback with the value of every variable in it
+    unless told not to. Any logger.exception would then write whatever a local
+    held (a url_id, a client address, a slice of results) into a log that is
+    supposed to carry none of them."""
+    import main
+    monkeypatch.setattr(settings, "log_dir", str(tmp_path / "d"))
+    main._configure_logging()
+    from loguru import logger
+
+    def boom():
+        url_id = "tokenTHATmustNOTbeLOGGED"
+        raise RuntimeError("scan failed") if url_id else None
+
+    try:
+        boom()
+    except RuntimeError:
+        logger.exception("unexpected")
+    text = (tmp_path / "d" / "waytrace.log").read_text(encoding="utf-8")
+    assert "RuntimeError: scan failed" in text      # the traceback is still there
+    assert "tokenTHATmustNOTbeLOGGED" not in text

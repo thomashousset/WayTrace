@@ -56,7 +56,10 @@ def _configure_logging() -> None:
         "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> | "
         "<level>{message}</level>"
     )
-    logger.add(sys.stderr, format=fmt, level=settings.log_level)
+    # diagnose=False: loguru's default prints the value of every local variable
+    # in a traceback, which is how a url_id, a client IP or a slice of results
+    # would reach the log through logger.exception.
+    logger.add(sys.stderr, format=fmt, level=settings.log_level, diagnose=False)
 
     # Persistent copy, so a deploy stops costing the diagnostic history.
     #
@@ -77,7 +80,7 @@ def _configure_logging() -> None:
                 path, format=fmt, level=settings.log_level,
                 rotation="20 MB",
                 retention=(f"{days} days" if days > 0 else None),
-                compression="gz", encoding="utf-8",
+                compression="gz", encoding="utf-8", diagnose=False,
             )
         except OSError as exc:
             logger.warning("Could not open the persistent log at {}: {}", path, exc)
