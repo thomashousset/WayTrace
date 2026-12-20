@@ -263,6 +263,10 @@ class HealthResponse(BaseModel):
     # with an answer instead of a file-by-file comparison. Empty on a source run.
     commit: str = ""
     built_at: str = ""
+    # services/identity.fingerprint of this instance: the command line reads
+    # it to tell a server working in its own database (one that does not take
+    # turns with it, in a container most likely) from one sharing its own.
+    instance: str = ""
 
 
 class StatsResponse(BaseModel):

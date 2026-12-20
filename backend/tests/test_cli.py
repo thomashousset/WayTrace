@@ -408,6 +408,98 @@ def test_a_host_filter_that_keeps_nothing_is_refused(archive):
     assert code == 2 and "no HTML capture" in err and out == b""
 
 
+def _local_server(answer: dict | None):
+    """A stand-in for a WayTrace server on a loopback port, answering
+    /api/health with `answer`. Returns (base URL, stop)."""
+    import http.server
+    import threading
+
+    class Health(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps(answer).encode()
+            self.send_response(200 if self.path == "/api/health" else 404)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Health)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def stop():
+        server.shutdown()
+        server.server_close()
+    return f"http://127.0.0.1:{server.server_address[1]}", stop
+
+
+@pytest.mark.parametrize("instance,warned", [("someone-else", True), (None, True), ("mine", False)])
+def test_a_local_server_working_in_another_database_is_pointed_out(archive, monkeypatch, instance, warned):
+    """A server in Docker and a command run from the sources on the host have
+    no lock in common (the database in the /data volume, a temporary
+    directory of its own): both would send at their full rate. The command
+    says so, and goes on: it cannot tell a server that takes turns with it
+    through the temporary directory from one that does not."""
+    _, _, tmp = archive
+    import db
+    from services import identity
+
+    async def own():
+        await db.init_db(str(tmp / "waytrace.db"))
+        return identity.fingerprint(await identity.get_instance_id())
+    mine = asyncio.run(own())
+    answer = {"status": "ok", "active_jobs": 0, "uptime_seconds": 1.0, "version": "3.0.0"}
+    if instance is not None:
+        answer["instance"] = mine if instance == "mine" else instance
+    url, stop = _local_server(answer)
+    monkeypatch.setenv("WAYTRACE_SERVER_URL", url)
+    try:
+        code, out, err = run("preflight", ACME, "--format", "json")
+    finally:
+        stop()
+    assert code == 0 and json.loads(out)["domain"] == ACME
+    assert ("does not work in this command's database" in err) is warned
+
+
+def test_nothing_is_said_when_no_server_answers(archive, monkeypatch):
+    import socket
+    with socket.socket() as s:          # a port nothing listens on
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    monkeypatch.setenv("WAYTRACE_SERVER_URL", f"http://127.0.0.1:{port}")
+    code, _, err = run("preflight", ACME)
+    assert code == 0 and "WayTrace server" not in err
+
+
+def test_only_a_loopback_server_is_ever_asked():
+    import waytrace
+    assert waytrace._probe_local_server("http://example.com:8000") is None
+    assert waytrace._probe_local_server("file:///etc/passwd") is None
+
+
+def test_the_health_check_names_the_instance_without_its_id(monkeypatch, tmp_path):
+    import db
+    from services import identity
+    from starlette.testclient import TestClient
+    import main
+
+    async def seed():
+        await db.init_db(str(tmp_path / "wt.db"))
+        identity.reset_state_for_tests()
+        return await identity.get_instance_id()
+    instance_id = asyncio.run(seed())
+    try:
+        body = TestClient(main.app).get("/api/health").json()
+    finally:
+        identity.reset_state_for_tests()
+        db._db_path = None
+    assert body["instance"] == identity.fingerprint(instance_id)
+    assert instance_id not in json.dumps(body)
+
+
 # --- preflight ---------------------------------------------------------------
 
 def test_preflight_counts_the_pages_the_scan_then_downloads(archive):

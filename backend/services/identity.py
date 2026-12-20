@@ -11,6 +11,7 @@ stays the adaptive politeness governor (services/archive_rate.py).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import secrets
 
@@ -64,6 +65,14 @@ async def get_instance_id() -> str:
             if _instance_id is None:
                 _instance_id = secrets.token_hex(_ID_BYTES)
     return _instance_id
+
+
+def fingerprint(instance_id: str) -> str:
+    """A short, salted hash of the instance id, for /api/health: two processes
+    with the same one work in the same database, and so take turns on the
+    lock beside it (services/archive_lock.py). The id itself is not given
+    away: it is what archive.org knows the instance by."""
+    return hashlib.sha256(f"waytrace-instance:{instance_id}".encode()).hexdigest()[:16]
 
 
 def build_user_agent(version: str, contact: str, instance_id: str) -> str:

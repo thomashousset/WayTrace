@@ -137,7 +137,13 @@ python -m waytrace export <url_id> -o report.html
 
 With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
 example.com > example.jsonl` (`-T` keeps the progress out of the redirected
-output; inside the container only `/data` is writable).
+output; inside the container only `/data` is writable). When the server runs
+in Docker, run the command this way, not from the sources on the host: a
+container and a process on the host share no lock, so they would not take
+turns with archive.org and their requests would add up. The command warns when
+a WayTrace server answering on `127.0.0.1:8000` works in another database
+than its own (`WAYTRACE_SERVER_URL` names another address, `off` turns the
+check off); it never stops because of it.
 
 A scan of the same domain saved within `SCAN_RETENTION_DAYS` is returned
 instead of scanning again, whatever its options, with a warning when they
