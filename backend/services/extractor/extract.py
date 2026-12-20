@@ -406,6 +406,39 @@ def _whole_emails(txt: str):
         yield m
 
 
+# How far back a URL's "://" is looked for before an address-shaped match.
+_URL_USERINFO_LOOKBACK = 300
+_URL_RUN_END = frozenset("\"'<>`")
+
+
+def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
+    """True when the address-shaped text at *start* is the ``user:password@``
+    part of a URL.
+
+    ``https://deploy:S3cret@staging.acme.fr/`` and
+    ``mysql://root:S3cret@db.acme.fr/prod`` both read as the mailbox
+    ``s3cret@...``: the password came out, lowercased, as an email address.
+    The URL is rebuilt from its ``://`` to the end of the match and split the
+    way the connection-string masker splits it; the match is a credential when
+    its ``@`` is the one that closes the userinfo, or stands before it.
+    ``mailto://`` is the one scheme whose authority really is a mailbox.
+    """
+    look = txt[max(0, start - _URL_USERINFO_LOOKBACK):start]
+    i = look.rfind("://")
+    if i == -1:
+        return False
+    for ch in look[i + 3:]:
+        if ch in _URL_RUN_END or ch.isspace():
+            return False
+    if look[:i].lower().endswith("mailto"):
+        return False
+    parts = _split_userinfo("x" + look[i:] + address)
+    if parts is None:
+        return False
+    userinfo_at = len(parts[0]) + len(parts[1])
+    return 1 + len(look) - i + address.index("@") <= userinfo_at
+
+
 def _cat_emails(ctx: ExtractionContext) -> None:
     """Extract emails from raw HTML + three obfuscation variants commonly
     seen on WP/Drupal/Cloudflare pages.
@@ -436,6 +469,8 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     # 1 + 2: plain + entity-decoded pass
     for txt in (ctx.raw_text, _html_unescape.unescape(ctx.raw_text)):
         for m in _whole_emails(txt):
+            if _in_url_userinfo(txt, m.start(), m.group()):
+                continue
             _emit(m.group())
     # 3: Cloudflare
     for m in CF_EMAIL_RE.finditer(ctx.raw_text):
@@ -1154,6 +1189,8 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
         comment = body.strip()
         if len(comment) < 10 or len(comment) > 500:
             continue
+        if "://" in comment:
+            comment = mask_connection_strings(comment)
         lower = comment.lower()
         if any(lower.startswith(exc) for exc in _COMMENT_EXCLUDE):
             continue
