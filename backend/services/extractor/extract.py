@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import html as _html_unescape
 import json
+import math
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -1061,9 +1062,13 @@ def _api_key_tier(key_type: str, value: str) -> str:
         # highlights demote them from LEAK to PIVOT.
         return "public"
     if key_type == "Stripe":
-        # pk_test_/pk_live_ are publishable keys. sk_*/rk_* stay secret.
+        # pk_test_/pk_live_ are publishable keys. sk_*/rk_* stay secret,
+        # except in test mode: a test key reads the account's test data and
+        # moves no money. It still names the account, so it stays a lead.
         if value.startswith("pk_"):
             return "public"
+        if value.startswith(("sk_test_", "rk_test_")):
+            return "test"
         return "secret"
     return "secret"
 
@@ -1083,6 +1088,67 @@ _API_KEY_CONTEXT_WINDOW = 60
 # tutorials copied onto a site carry them verbatim. A real key never spells
 # EXAMPLE in capitals, so a match that does is the sample, not a leak.
 _SAMPLE_KEY_MARK = "EXAMPLE"
+
+# Documentation writes a key the way the vendor's format looks and fills it
+# with nothing: sk_live_xxxxxxxx..., AKIA0000000000000000, YOUR_API_KEY_HERE.
+# Tutorials copied onto a site carry them verbatim and they ranked as leaks.
+# Matched against the whole key, case ignored. Every piece is long enough
+# that a generated key holds it by chance less than once in 10^6.
+_PLACEHOLDER_KEY_RE = re.compile(
+    r"x{6}|0{8}|\*{4}|\.{4}|0123456789|1234567890|abcdefghij|qwertyuiop"
+    r"|your[_\-]?(?:api[_\-]?|secret[_\-]?|access[_\-]?)?(?:key|token|secret)"
+    r"|replace[_\-]?(?:me|this|with)|change[_\-]?me|insert[_\-]?(?:your|key|here)"
+    r"|placeholder|example|redacted|dummy|sample[_\-]?key"
+    r"|<[^<>]{0,40}>|\{\{|\$\{",
+    re.IGNORECASE,
+)
+_KEY_BODY_RE = re.compile(r"[A-Za-z0-9]+")
+_REPEATED_CHAR_RE = re.compile(r"(.)\1{5}")
+
+# Keys the vendors publish in their own documentation, as SHA-256 so that no
+# file here holds them: Stripe's long-time test keys. A page that quotes one
+# copied the docs.
+_PUBLISHED_SAMPLE_KEYS = frozenset({
+    "2cafc0970149a84f3b9e62eaf169f36f59907a3b3e31f7b82e68c69cd27f7326",
+    "b1471f544ceeea31333bde7e1ecbaad6eac0d4a749412ad29bd66ef895b81c6b",
+    "f2d6ca16515033e5dce14eba840b979d27b5cbae24bb3e5bf484339667f86397",
+    "5895b89c8fb33402a5bfc23aad5aaf863fbb438a51e1a0bb02b0ce618c8fdf9d",
+})
+
+
+def _shannon_bits(text: str) -> float:
+    counts: dict[str, int] = {}
+    for ch in text:
+        counts[ch] = counts.get(ch, 0) + 1
+    n = len(text)
+    return -sum(c / n * math.log2(c / n) for c in counts.values())
+
+
+def plausible_secret(value: str) -> bool:
+    """False for a key that is a template, not a key.
+
+    The test runs on the key's longest run of letters and digits (the random
+    part: "sk_live_" and "SG." are separators away from it) and rejects what
+    no generator produces: a placeholder word, a character six times in a
+    row, too few distinct characters, too little entropy. The floors sit well
+    under what random keys of each length reach: measured on 200 000 draws per
+    alphabet (hex to base64) and length, fewer than one in 10^5 real keys falls
+    below them.
+    """
+    if _PLACEHOLDER_KEY_RE.search(value):
+        return False
+    if hashlib.sha256(value.encode("utf-8", "replace")).hexdigest() in _PUBLISHED_SAMPLE_KEYS:
+        return False
+    body = max(_KEY_BODY_RE.findall(value), key=len, default="")
+    if len(body) < 8:
+        return True
+    if _REPEATED_CHAR_RE.search(body):
+        return False
+    if len(set(body)) < min(8, len(body) // 3):
+        return False
+    floor = 2.0 if len(body) < 24 else 2.5 if len(body) < 40 else 3.0
+    return _shannon_bits(body) >= floor
+
 
 # The Gemini API key has the same AIza shape as a Maps or Firebase browser
 # key, but it is billed per call and never meant for a page. Next to the
@@ -1154,7 +1220,7 @@ def _cat_api_keys(ctx: ExtractionContext) -> None:
                 if not context_re.search(ctx.raw_text[lo:hi]):
                     continue
             secret = match.group(0)
-            if _SAMPLE_KEY_MARK in secret:
+            if _SAMPLE_KEY_MARK in secret or not plausible_secret(secret):
                 continue
             tier = _api_key_tier(key_type, secret)
             if key_type == "Google_API":

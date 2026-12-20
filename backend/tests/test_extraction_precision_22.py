@@ -11,10 +11,11 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
+from tests.fake_secrets import BASE62, token
 from services.extractor.highlights import compute_highlights
 
 DOMAIN = "example.com"
-GOOGLE_KEY = "AIzaSyD-" + "abcdefghijklmnopqrstuvwxyz01234"  # AIza + 35
+GOOGLE_KEY = "AIzaSyD-" + token(31, BASE62, "google")  # AIza + 35
 
 
 def _run(html):
