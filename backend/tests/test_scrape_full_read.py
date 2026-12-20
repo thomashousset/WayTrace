@@ -196,6 +196,15 @@ class _LocalArchive:
         path = request.match_info["tail"]
         if "missing" in path:
             return web.Response(status=404, text="<html>Wayback has no capture</html>" * 20)
+        if "moved" in path:
+            raise web.HTTPFound(f"http://127.0.0.1:{self.port}/web/20200101000000id_/http://example.com/page")
+        if "stalls" in path:
+            # Half a page, then nothing: the client gives up before the rest.
+            response = web.StreamResponse(headers={"Content-Type": "text/html"})
+            await response.prepare(request)
+            await response.write(b"<html><body>" + b"h" * 49_988)
+            await self._closing.wait()
+            return response
         if "cut" in path:
             # Announce 400 000 bytes, send 100 000, drop the connection.
             response = web.StreamResponse(headers={"Content-Type": "text/html",
@@ -219,6 +228,7 @@ class _LocalArchive:
         return response
 
     async def __aenter__(self):
+        self._closing = asyncio.Event()
         app = web.Application()
         app.add_routes([web.get("/web/{tail:.*}", self.handle)])
         self._runner = web.AppRunner(app)
@@ -229,6 +239,7 @@ class _LocalArchive:
         return self
 
     async def __aexit__(self, *exc):
+        self._closing.set()
         await self._runner.cleanup()
 
 
@@ -287,3 +298,45 @@ async def test_a_real_connection_dropped_midway_keeps_what_arrived(monkeypatch):
     assert server.requests == 1
     assert results[0]["truncated"] == "transfer"
     assert results[0]["html"] == "c" * 100_000
+
+
+@pytest.mark.asyncio
+async def test_a_body_still_arriving_at_the_timeout_keeps_what_arrived(monkeypatch):
+    # The real client-side timeout, falling in the middle of a body.
+    monkeypatch.setattr(settings, "archive_request_timeout", 1)
+    failures = []
+    monkeypatch.setattr(archive_health, "record_failure", lambda: failures.append(1))
+    async with _LocalArchive() as server:
+        _point_at(monkeypatch, server)
+        results = await scraper.scrape_snapshots(
+            [{"timestamp": "20200101000000", "url": "http://example.com/stalls"}], "job-stall")
+
+    assert server.requests == 1                 # not asked for again
+    assert results[0]["html"] == "<html><body>" + "h" * 49_988
+    assert results[0]["truncated"] == "transfer"
+    assert failures == []
+
+
+@pytest.mark.asyncio
+async def test_a_real_redirect_is_followed_and_both_requests_are_counted(monkeypatch):
+    from services import net_guard
+    # Loopback stands in for archive.org here, for the redirect allow-list too.
+    monkeypatch.setattr(net_guard, "_ARCHIVE_HOSTS", ("127.0.0.1",))
+    tokens = []
+    real_acquire = archive_rate.acquire
+
+    async def _acquire():
+        tokens.append(1)
+        await real_acquire()
+    monkeypatch.setattr(archive_rate, "acquire", _acquire)
+    stats: dict = {}
+    async with _LocalArchive() as server:
+        _point_at(monkeypatch, server)
+        results = await scraper.scrape_snapshots(
+            [{"timestamp": "20200101000000", "url": "http://example.com/moved"}],
+            "job-redirect", stats=stats)
+
+    assert len(results[0]["html"]) == len(BIG_PAGE)
+    assert server.requests == 2 and stats["requests"] == 2
+    # One rate token for each of the two requests.
+    assert len(tokens) == 2
