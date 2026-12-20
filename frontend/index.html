@@ -317,10 +317,16 @@
       <div class="scope-main">
       <p class="scope-intro" data-i18n-html="scope.intro">WayTrace reads only what the <b>Wayback Machine</b> already archived for
         this domain. A bigger selection means a longer scan.</p>
+      <p class="scope-intro-cc" id="scope-intro-cc" data-i18n="cc.intro" hidden>WayTrace reads only what the archives already hold for this domain: the Wayback Machine's captures and Common Crawl's crawls.</p>
       <!-- A report of this domain already on this instance: said before the
            choice, so a second scan is a decision and not an accident. Filled by
            _scopePrevious. -->
       <div class="callout callout-info scope-prev" id="scope-prev" role="status" hidden></div>
+      <!-- Which archive the scan reads, when the instance offers Common Crawl
+           (service.sources): _renderScopeSource. Hidden otherwise. -->
+      <div class="scope-src" id="scope-src" hidden></div>
+      <div class="callout callout-info" id="scope-src-note" role="note" hidden></div>
+      <div id="scope-sources" hidden></div>
 
       <!-- How deep: three choices in pages and minutes, measured on this
            domain (_renderScopeDepths). They replace a six-step density slider
@@ -614,6 +620,7 @@
 
       <h2 data-i18n="legal.h7">7. Source data</h2>
       <p data-i18n-html="legal.p7">All captures come from the Internet Archive. WayTrace does not host them and does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
+      <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
 
       <h2 data-i18n="legal.h8">8. Licence</h2>
       <p data-i18n-html="legal.p8">WayTrace is free software under the <strong>MIT licence</strong>. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>

@@ -941,7 +941,7 @@
     .scope-page > .scope-adv { max-width: none; }
     .scope { display: grid; grid-template-columns: minmax(0, var(--w-form)) 320px; gap: var(--sp-6) var(--sp-8); align-items: start; }
     .scope-main { display: grid; gap: var(--sp-6); min-width: 0; }
-    .scope-intro { font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
+    .scope-intro, .scope-intro-cc { font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
     .scope-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
     .scope-card-title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
     .scope-card-meta { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
@@ -1547,6 +1547,24 @@
       .cmp-dt tr:not(.cmp-grp) { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
       .cmp-dt td { padding: 0; border: 0; height: auto; }
     }
+
+    /* ===== COMMON CRAWL (only when the instance offers it) ===== */
+    .scope-src { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+    .src-cards { display: grid; gap: var(--sp-2); }
+    .src-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+    .src-card { display: grid; gap: var(--sp-2); align-content: start; min-width: 0; padding: var(--sp-4); }
+    .src-card .r2-facts { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .src-name { font-size: var(--fs-base); font-weight: var(--fw-semibold); color: var(--text); }
+    .src-crawls > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--text-dim); }
+    .src-crawls .dt { margin-top: var(--sp-2); }
+    .src-dt td, .src-dt th { font-size: var(--fs-xs); }
+    /* W or CC beside a value: which archive saw it. Neutral, small, the full
+       detail in its title and in the panel. */
+    .src-b { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 16px; padding: 0 3px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm); font: var(--fw-medium) var(--fs-2xs)/1 var(--mono); color: var(--text-faint); }
+    .src-b-commoncrawl { border-color: var(--border-strong); color: var(--text-dim); }
+    .fd-section-label.fd-srcs { margin-top: var(--sp-4); }
+    @media (max-width: 639px) { .src-grid { grid-template-columns: minmax(0, 1fr); } }
 
     /* ===== KEYBOARD SHORTCUTS HELP ===== */
     .kb-list { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
