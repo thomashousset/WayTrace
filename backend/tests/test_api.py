@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 
@@ -52,6 +53,26 @@ def relax_caps(monkeypatch):
         monkeypatch.setattr(settings, "require_account_to_scan", False)
 
 
+@pytest.fixture(autouse=True)
+def dispatched_scans(monkeypatch):
+    """Stand in for the scan pipeline.
+
+    POST /api/scan hands an accepted job to run_scan in a background task. Left
+    in place, that task set off towards web.archive.org while the test was
+    still running: the suite sent real requests about a.com, dup.com and the
+    like, and whether a slot was still held depended on how fast the attempt
+    failed. These tests are about the route (what it accepts, refuses, queues
+    and dispatches), so the stand-in records the job it is handed and leaves it
+    in its slot, as a scan that has not finished yet."""
+    dispatched: list[str] = []
+
+    async def _recorded_run_scan(job_id, config=None, selected_snapshots=None):
+        dispatched.append(job_id)
+
+    monkeypatch.setattr("routers.scan.run_scan", _recorded_run_scan)
+    return dispatched
+
+
 @pytest_asyncio.fixture
 async def client():
     transport = ASGITransport(app=app)
@@ -98,7 +119,7 @@ async def test_stats(client):
 
 
 @pytest.mark.anyio
-async def test_scan_returns_url_id_and_position(client):
+async def test_scan_returns_url_id_and_position(client, dispatched_scans):
     resp = await client.post("/api/scan", json={"domain": "example.com"})
     assert resp.status_code == 200
     data = resp.json()
@@ -107,6 +128,9 @@ async def test_scan_returns_url_id_and_position(client):
     assert data["url"] == f"/s/{data['url_id']}"
     assert data["status"] == "queued"
     assert data["position"] == 0  # first job goes to active
+    # ... and an active job is handed to the pipeline at once, exactly once.
+    await asyncio.sleep(0)
+    assert dispatched_scans == [data["job_id"]]
 
 
 @pytest.mark.anyio
@@ -302,7 +326,7 @@ def test_hosted_ceiling_disabled_is_unlimited(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_second_scan_same_domain_attaches_to_live_one(client):
+async def test_second_scan_same_domain_attaches_to_live_one(client, dispatched_scans):
     """Launch hardening: a domain already in flight is not scanned twice; the
     second submission attaches to the live scan (force=True bypasses)."""
     r1 = await client.post("/api/scan", json={"domain": "dup.com"})
@@ -312,6 +336,10 @@ async def test_second_scan_same_domain_attaches_to_live_one(client):
     assert r2.json()["live"] is True
     r3 = await client.post("/api/scan", json={"domain": "dup.com", "force": True})
     assert r3.json()["url_id"] != r1.json()["url_id"]
+    # Attaching starts nothing: only the first and the forced submission
+    # reached the pipeline.
+    await asyncio.sleep(0)
+    assert dispatched_scans == [r1.json()["job_id"], r3.json()["job_id"]]
 
 
 @pytest.mark.anyio
@@ -374,16 +402,21 @@ async def test_per_ip_limit_triggers_429(client, monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_queue_full_triggers_503(client, monkeypatch):
+async def test_queue_full_triggers_503(client, monkeypatch, dispatched_scans):
     monkeypatch.setattr(settings, "max_active_per_ip", 100)
     monkeypatch.setattr(settings, "max_queue_total", 2)
     monkeypatch.setattr(settings, "max_active_total", 1)
-    await client.post("/api/scan", json={"domain": "a.com"})
-    await client.post("/api/scan", json={"domain": "b.com"})
+    first = await client.post("/api/scan", json={"domain": "a.com"})
+    second = await client.post("/api/scan", json={"domain": "b.com"})
     r = await client.post("/api/scan", json={"domain": "c.com"})
     assert r.status_code == 503
     assert r.json()["detail"]["error"] == "service_full"
     assert "retry-after" in {k.lower() for k in r.headers}
+    # The one active slot went to the first job; the second waits for the
+    # queue worker and must not have been started by the route.
+    assert second.json()["position"] == 1
+    await asyncio.sleep(0)
+    assert dispatched_scans == [first.json()["job_id"]]
 
 
 
