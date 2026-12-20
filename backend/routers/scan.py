@@ -298,16 +298,17 @@ async def _archive_turn_for_scan(job_id: str):
     A command-line scan in another process runs its own governor; the two
     would add their rates up. The scan waits for that process to be done
     (scans of this server share one turn, they already share one governor).
-    The wait is not counted in the scan's time limit."""
+    The wait is not counted in the scan's time limit: run_scan starts the
+    scan's clock once the turn is held. Yields whether it was waited for."""
     try:
         async with archive_lock.archive_turn(wait_seconds=0):
-            yield
+            yield False
             return
     except archive_lock.ArchiveBusy:
         pass
     logger.info("Job {} waits for another WayTrace process to finish with archive.org", job_ref(job_id))
     async with archive_lock.archive_turn():
-        yield
+        yield True
 
 
 async def run_scan(
@@ -338,6 +339,9 @@ async def run_scan(
 
     domain = job["domain"]
     start = time.time()
+    # When the scan got its turn with archive.org: its time limit, and every
+    # deadline inside it, count from there (see below).
+    begun = start
     # From here on cancel_job may cancel this task, so the try/finally that
     # frees the slot must begin with no await in between.
     if not await store.mark_running(job_id, asyncio.current_task()):
@@ -358,9 +362,18 @@ async def run_scan(
             pass
         logger.info("Scan started for job {}", job_ref(job_id))
 
-        async with _archive_turn_for_scan(job_id):
+        async with _archive_turn_for_scan(job_id) as waited:
+            # The turn may have been waited for, behind a command-line scan
+            # of this machine: up to its own time limit, an hour. The
+            # deadlines of the download, of the extraction and of the
+            # favicons were counted from before that wait, so a scan that
+            # waited long enough read the index, asked for no page, and was
+            # saved complete and empty, then handed back for 14 days.
+            begun = time.time()
+            if waited:
+                probe.phase("turn_wait_seconds", begun - start)
             await asyncio.wait_for(
-                _scan_pipeline(job_id, domain, start, config, selected_snapshots),
+                _scan_pipeline(job_id, domain, begun, config, selected_snapshots),
                 timeout=settings.scan_timeout_seconds,
             )
     except asyncio.TimeoutError as exc:
@@ -368,7 +381,7 @@ async def run_scan(
         code, message = classify_failure(exc)
         await store.update_job(
             job_id, status="failed", step=message,
-            meta=_failure_meta(domain, code, exc, start),
+            meta=_failure_meta(domain, code, exc, begun),
         )
     except Exception as exc:
         code, message = classify_failure(exc)
@@ -381,7 +394,7 @@ async def run_scan(
             logger.warning("Scan failed for job {} ({}): {}", job_ref(job_id), code, exc)
         await store.update_job(
             job_id, status="failed", step=message,
-            meta=_failure_meta(domain, code, exc, start),
+            meta=_failure_meta(domain, code, exc, begun),
         )
     finally:
         _probes.pop(job_id, None)
