@@ -56,7 +56,7 @@ archive.org (CDX API + Wayback Machine)
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.
 4. **OSINT extraction** (`services/extractor/`): a package with one module per
-   category, 48 categories total, orchestrated by `extract.py` and
+   category, each declared once in `registry.py`, orchestrated by `extract.py` and
    `finalize.py`. Parsing uses regex + selectolax DOM. Every extracted entity
    carries `first_seen`, `last_seen` and `occurrences`; `highlights.py` ranks
    the notable findings.

@@ -786,3 +786,15 @@ def test_sigterm_cancels_and_exits_143(tmp_path):
         proc.kill()
     assert proc.returncode == 143
     assert (tmp_path / "stdout").read_bytes() == b""
+
+
+def test_the_help_counts_the_categories_of_the_registry():
+    """It said 48 when the registry had 70."""
+    import waytrace
+    from services.extractor import registry
+    parser = waytrace._parser()
+    count = len(registry.names())
+    assert f"{count}\ncategories" in parser.description
+    sub = next(a for a in parser._actions if a.dest == "command")
+    assert any(a.dest == "categories" and a.help.startswith(f"the {count} categories")
+               for a in sub._choices_actions)
