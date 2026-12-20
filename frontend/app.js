@@ -693,6 +693,12 @@ const I18N_EN = {
   'filter.in': '{n} results for “{q}” in {c}',
   'filter.widen': 'Search every category',
   'filter.clear': 'Clear the filter',
+  'scope.need_sub': 'Tick at least one subdomain.',
+  'scope.need_cat': 'Tick at least one category.',
+  'cap.self_over': 'This selection asks for {raw} snapshots, above the {cap} this instance scans per scan. Lower the density, narrow the date range, or untick subdomains. {d} density fits.',
+  'cap.self_near': 'This instance scans up to {cap} snapshots per scan.',
+  'cap.self_settings': 'Change it in Settings.',
+  'cap.self_api': 'That is the most one scan can list, whatever the setting.',
 };
 
 const I18N = {
@@ -1451,6 +1457,12 @@ const I18N = {
     'filter.in': '{n} résultats pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
+    'scope.need_sub': 'Cochez au moins un sous-domaine.',
+    'scope.need_cat': 'Cochez au moins une catégorie.',
+    'cap.self_over': 'Cette sélection demande {raw} snapshots, au-dessus des {cap} que cette instance analyse par scan. Baissez la densité, resserrez la plage de dates, ou décochez des sous-domaines. La densité {d} passe.',
+    'cap.self_near': "Cette instance analyse jusqu'à {cap} snapshots par scan.",
+    'cap.self_settings': 'Modifiable dans les Réglages.',
+    'cap.self_api': "C'est le maximum qu'un scan peut lister, quel que soit le réglage.",
     'config.exposed': "Cette page n'a pas de mot de passe. Toute personne qui atteint cette adresse peut modifier ces réglages et redémarrer le serveur. Gardez l'instance sur un réseau de confiance.",
   },
 };
@@ -3325,7 +3337,14 @@ let scopeCheckedSubs = new Set();   // subdomain hostnames currently selected
 let scopeExcludedPaths = new Set(); // normalized paths the user unticked in step 2
 let scopeExcludeKeywords = [];      // URL substrings to drop (lowercase)
 let scopeFallback = false;          // preflight failed: backend will crawl on its own
-const SCOPE_CAP = 5000;             // hard ceiling on snapshots scanned on the hosted service (local build is unlimited)
+const SCOPE_CAP = 5000;             // the most snapshots one scan request may list (models.JobCreate.selected_snapshots)
+// What this instance scans per scan. It was SCOPE_CAP for everyone, written
+// here, while the server applies its own ceiling (3,000 by default, set by the
+// operator): between the two the page announced a number of pages and a
+// duration, and the server quietly scanned fewer. Read from the server by
+// _loadScopeCap; stays at the request bound when the server does not say.
+let _scopeCap = SCOPE_CAP;
+let _scopeCeiling = null;           // the server's own figure: 0 = no ceiling, null = not known
 const SCOPE_YEAR_FLOOR = 3;         // keep at least this many per archived year when capping
 const SCOPE_EXCL_PRESETS = ['blog', 'tag', 'category', 'author', 'page/', 'feed', 'comment', 'wp-json'];
 
@@ -3410,6 +3429,8 @@ function _updateScopeCatSummary() {
   el.textContent = (n === m)
     ? t('all {m} categories').replace('{m}', m)
     : t('{n} of {m} categories').replace('{n}', n).replace('{m}', m);
+  // Unticking the last category blocks the launch (see _scopeNothingTicked).
+  updateScopeEstimate();
 }
 
 function toggleScopeCats() {
@@ -3507,6 +3528,9 @@ async function loadScope(domain) {
     }
 
     scopeCheckedSubs = new Set(subs.map(s => s.subdomain));
+    // Before any count is shown: the estimate and the default density are
+    // both measured against the ceiling.
+    await _loadScopeCap();
     const subsTmpl = (LANG === 'fr'
       ? '{n} snapshots archivés sur {k} sous-domaine(s).'
       : '{n} archived snapshots across {k} subdomain(s).');
@@ -3665,6 +3689,51 @@ function toggleAllScopes() {
   renderScopeSubList();
   renderScopeTimeline();
 }
+// Two buttons that each say what they do, like the category list further
+// down the page, instead of one whose effect depended on the current state.
+function setAllScopes(on) {
+  scopeCheckedSubs = on ? new Set(scopeSubdomains.map(s => s.subdomain)) : new Set();
+  renderScopeSubList();
+  renderScopeTimeline();
+}
+
+/* Nothing ticked used to mean everything: with no subdomain selected the
+   counter read "0/6 selected" and the scan took all six, and with no category
+   selected it ran all of them under "0 of 48 categories". An empty selection
+   is now what it says, and the launch is refused with the reason. Returns
+   that reason, or '' when there is something to scan. */
+function _scopeNothingTicked() {
+  if (!scopeFallback && scopeSubdomains.length && scopeCheckedSubs.size === 0) return t('scope.need_sub');
+  if (_scopeCatState && _scopeCatState.set.size === 0) return t('scope.need_cat');
+  return '';
+}
+
+// The snapshot ceiling of this instance, from the server. /api/service-status
+// carries it when the server publishes it; an instance with the settings
+// panel also lists it in /api/config. Never above SCOPE_CAP: the scan request
+// refuses a longer list whatever the ceiling says.
+async function _loadScopeCap() {
+  let ceiling = null;
+  // A page opened straight on #/scope/… can get here before the first status.
+  if (!_lastSvc) { try { await checkServiceStatus(); } catch (_) {} }
+  const svc = _lastSvc || {};
+  if (typeof svc.snapshot_ceiling === 'number') ceiling = svc.snapshot_ceiling;
+  else if (svc.config_panel) {
+    try {
+      const r = await fetch(API + '/api/config');
+      if (r.ok) {
+        const cfg = await r.json();
+        (cfg.groups || []).forEach(g => (g.settings || []).forEach(s => {
+          if (s.key === 'hosted_snapshot_ceiling' && typeof s.value === 'number') ceiling = s.value;
+        }));
+      }
+    } catch (_) {}
+  }
+  const bound = (typeof svc.max_selected_snapshots === 'number' && svc.max_selected_snapshots > 0)
+    ? Math.min(SCOPE_CAP, svc.max_selected_snapshots) : SCOPE_CAP;
+  _scopeCeiling = ceiling;
+  _scopeCap = (ceiling != null && ceiling > 0) ? Math.min(ceiling, bound) : bound;
+}
 
 // --- Pages / paths (step 2): show the most-archived paths with their share
 // of all snapshots, colour-coded, and let the user untick noisy sections. ---
@@ -3784,7 +3853,7 @@ function _scopeInScope() {
   // timestamp). The day calendar / year bars keep it set.
   return _scopeSnaps().filter(s => {
     const day = s.ts.slice(0, 8);
-    return (hosts.size === 0 || hosts.has(s.host)) &&
+    return hosts.has(s.host) &&
       !scopeExcludedPaths.has(s.path) &&
       (scopeDayFrom == null || day >= scopeDayFrom) &&
       (scopeDayTo == null || day <= scopeDayTo) &&
@@ -3865,7 +3934,7 @@ function _scopeRawCount(idx) {
    page exists to let you avoid. */
 function _bestFittingDensity() {
   for (let i = SCOPE_DENSITY.length - 1; i >= 0; i--) {
-    if (_scopeRawCount(i) <= SCOPE_CAP) return i;
+    if (_scopeRawCount(i) <= _scopeCap) return i;
   }
   return 0;
 }
@@ -3884,7 +3953,7 @@ function _scopeAssembleSelected() {
   if (!isFinite(dens.perYear)) {
     // Max: fill the cap proportionally to each year's volume, with a floor,
     // mirroring the backend so the timeline isn't biased toward recent years.
-    picked = _scopeProportionalByYear(inScope, SCOPE_CAP, SCOPE_YEAR_FLOOR);
+    picked = _scopeProportionalByYear(inScope, _scopeCap, SCOPE_YEAR_FLOOR);
   } else {
     const byYear = {};
     for (const s of inScope) (byYear[s.year] = byYear[s.year] || []).push(s);
@@ -3893,9 +3962,9 @@ function _scopeAssembleSelected() {
       const arr = byYear[y].sort((a, b) => a.ts.localeCompare(b.ts));
       picked.push(..._scopeEvenlySpaced(arr, dens.perYear));
     }
-    if (picked.length > SCOPE_CAP) {
+    if (picked.length > _scopeCap) {
       // Over the cap even after sampling: re-balance proportionally per year.
-      picked = _scopeProportionalByYear(picked, SCOPE_CAP, SCOPE_YEAR_FLOOR);
+      picked = _scopeProportionalByYear(picked, _scopeCap, SCOPE_YEAR_FLOOR);
     }
   }
   picked.sort((a, b) => a.ts.localeCompare(b.ts));
@@ -3908,7 +3977,7 @@ function renderScopeTimeline() {
   const hosts = _scopeCheckedHosts();
   const kws = scopeExcludeKeywords;
   const scoped = _scopeSnaps().filter(s =>
-    (hosts.size === 0 || hosts.has(s.host)) && !kws.some(kw => s.url.toLowerCase().includes(kw)));
+    hosts.has(s.host) && !kws.some(kw => s.url.toLowerCase().includes(kw)));
   if (!scoped.length) { if (card) card.style.display = 'none'; updateScopeEstimate(); return; }
   if (card) card.style.display = '';
   const counts = {};
@@ -3969,7 +4038,7 @@ function _scalScoped() {
   const hosts = _scopeCheckedHosts();
   const kws = scopeExcludeKeywords;
   return _scopeSnaps().filter(s =>
-    (hosts.size === 0 || hosts.has(s.host)) &&
+    hosts.has(s.host) &&
     !scopeExcludedPaths.has(s.path) &&
     !kws.some(kw => s.url.toLowerCase().includes(kw)));
 }
@@ -4159,7 +4228,19 @@ function updateScopeEstimate() {
   // selection down and calling it a scan. Max is the one level that asks to be
   // sampled to the cap, so it is never refused.
   const raw = _scopeRawCount();
-  const over = raw > SCOPE_CAP;
+  const over = raw > _scopeCap;
+  const nothing = _scopeNothingTicked();
+  if (nothing) {
+    // Said where the count would be, next to the button it disables.
+    el.style.display = '';
+    el.innerHTML = `<span class="scope-est-line"><span class="scope-est-dot lvl-capped"></span><strong class="scope-est-n lvl-capped">${esc(nothing)}</strong></span>`;
+    const b = $('scope-launch-btn');
+    if (b) { b.disabled = true; b.classList.add('is-blocked'); }
+    if (!_scopeCustomOpen()) setScopeCustom(true, false);   // the boxes to tick are in the cards
+    const capNote = $('scope-cap-note');
+    if (capNote) { capNote.hidden = true; capNote.innerHTML = ''; }
+    return;
+  }
   const lvl = over ? 'lvl-capped' : (n < 25 ? 'lvl-thin' : 'lvl-good');
   const lvlLabel = over
     ? t('too many for one scan')
@@ -4192,15 +4273,29 @@ function updateScopeEstimate() {
     const best = _bestFittingDensity();
     const fitBtn = `<button type="button" class="scope-fit-btn" onclick="_applyBestDensity()">`
       + `${esc(t('Fit it for me'))}</button>`;
-    if (over) {
+    // Somebody running their own instance was told to "run WayTrace locally".
+    // They are told what their instance does and where to change it instead.
+    const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
+    const b = (v) => `<strong>${esc(v)}</strong>`;
+    // The operator's ceiling is what binds, or the size of one scan request.
+    const ownTail = (_scopeCeiling != null && _scopeCeiling > 0 && _scopeCeiling <= _scopeCap)
+      ? (_lastSvc && _lastSvc.config_panel ? ` <a href="#/config">${esc(t('cap.self_settings'))}</a>` : '')
+      : ' ' + esc(t('cap.self_api'));
+    if (own) {
+      note.innerHTML = over
+        ? esc(t('cap.self_over')).replace('{raw}', b(nfmt(raw))).replace('{cap}', b(nfmt(_scopeCap)))
+            .replace('{d}', b(t(SCOPE_DENSITY[best].label))) + ownTail + ' ' + fitBtn
+        : (raw > _scopeCap * 0.7 ? esc(t('cap.self_near')).replace('{cap}', b(nfmt(_scopeCap))) + ownTail : '');
+      if (!note.innerHTML) note.hidden = true;
+    } else if (over) {
       note.innerHTML = (LANG === 'fr'
-        ? `Cette sélection demande <strong>${raw.toLocaleString()}</strong> snapshots, au-dessus des <strong>${SCOPE_CAP.toLocaleString()}</strong> qu'un scan hébergé traite. Baissez la densité, resserrez la plage de dates, ou décochez des sous-domaines. La densité <strong>${esc(t(SCOPE_DENSITY[best].label))}</strong> passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
-        : `This selection asks for <strong>${raw.toLocaleString()}</strong> snapshots, above the <strong>${SCOPE_CAP.toLocaleString()}</strong> a hosted scan handles. Lower the density, narrow the date range, or untick subdomains. <strong>${esc(t(SCOPE_DENSITY[best].label))}</strong> density fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
+        ? `Cette sélection demande <strong>${raw.toLocaleString()}</strong> snapshots, au-dessus des <strong>${_scopeCap.toLocaleString()}</strong> qu'un scan hébergé traite. Baissez la densité, resserrez la plage de dates, ou décochez des sous-domaines. La densité <strong>${esc(t(SCOPE_DENSITY[best].label))}</strong> passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
+        : `This selection asks for <strong>${raw.toLocaleString()}</strong> snapshots, above the <strong>${_scopeCap.toLocaleString()}</strong> a hosted scan handles. Lower the density, narrow the date range, or untick subdomains. <strong>${esc(t(SCOPE_DENSITY[best].label))}</strong> density fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
         + ' ' + fitBtn;
-    } else if (raw > SCOPE_CAP * 0.7) {
+    } else if (raw > _scopeCap * 0.7) {
       note.innerHTML = LANG === 'fr'
-        ? `Un scan hébergé traite jusqu'à ${SCOPE_CAP.toLocaleString()} snapshots. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
-        : `A hosted scan handles up to ${SCOPE_CAP.toLocaleString()} snapshots. For bigger jobs you can run WayTrace locally: ${repo}.`;
+        ? `Un scan hébergé traite jusqu'à ${_scopeCap.toLocaleString()} snapshots. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
+        : `A hosted scan handles up to ${_scopeCap.toLocaleString()} snapshots. For bigger jobs you can run WayTrace locally: ${repo}.`;
     } else {
       note.hidden = true;
       note.innerHTML = '';
@@ -4211,11 +4306,13 @@ function updateScopeEstimate() {
 async function launchScopedScan() {
   // Belt and braces: the button is disabled while the selection overflows, but
   // a stale click or a keyboard activation must not slip a sampled scan through.
-  if (!scopeFallback && _scopeRawCount() > SCOPE_CAP) {
+  if (!scopeFallback && _scopeRawCount() > _scopeCap) {
     showToast(t('too many for one scan'));
     updateScopeEstimate();
     return;
   }
+  { const nothing = _scopeNothingTicked();
+    if (nothing) { showToast(nothing); updateScopeEstimate(); return; } }
   $('scope-launch-btn').disabled = true;
   resetSessionState();
   try {
