@@ -1807,6 +1807,8 @@
     .r2-rgh .ov { color: var(--tier); }
     .r2-rgh .shape { width: 8px; height: 8px; }
     .r2-rgn { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-faint); white-space: nowrap; }
+    /* The rows at the group's level, before the total of the category. */
+    .r2-c b { font-weight: var(--fw-semibold); color: var(--text); }
     .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
     .r2-emptytoggle .ic { color: var(--text-faint); }
     /* Nothing in that category for the period or the filter: faint, not

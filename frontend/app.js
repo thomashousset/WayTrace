@@ -861,6 +861,7 @@ const I18N_EN = {
   'rp.pres.removed': "every page that carried it was archived again without it",
   'rp.pres.live': "seen at the last capture of the scan",
   'rp.pres.gone': "not seen again, no proof either way",
+  'rp.rail.at': "{k} of the {n} rows are at {l}",
   'rp.rail.removed': "{n} removed",
   'rp.rail.cat1': "{c} category",
   'rp.rail.cats': "{c} categories",
@@ -1959,6 +1960,7 @@ const I18N = {
     'rp.pres.removed': "chaque page qui la portait a été réarchivée sans elle",
     'rp.pres.live': "vue à la dernière capture du scan",
     'rp.pres.gone': "pas revue, sans preuve dans un sens ni dans l'autre",
+    'rp.rail.at': "{k} des {n} lignes sont au niveau {l}",
     'rp.rail.removed': "{n} retirées",
     'rp.rail.cat1': "{c} catégorie",
     'rp.rail.cats': "{c} catégories",
@@ -7033,12 +7035,10 @@ function renderReport2(info, findings, job) {
   // The tiers come from this report's highlights, before anything is sorted by them.
   const highlights = (info.scanResults && info.scanResults.highlights) || _r2RawHighlights || [];
   _r2SetTiers(highlights);
-  // Categories with findings, the most sensitive tier first; within a tier,
-  // the one with the most values at that level, then the largest. A category
-  // of 471 asset files with two sensitive paths no longer leads the LEAK group.
-  const atTier = (c) => byCat.get(c).filter(f => (_r2Level(f.severity) || 'BACKGROUND') === _r2Tier(c)).length;
-  // The registry's levels are known before any report; the highlights still
-  // order the rows and name the categories another version adds.
+  _r2TierBy = _r2GroupCats(byCat, highlights.length > 0);
+  // Categories with findings, the most sensitive group first; within a group,
+  // the one with the most rows at that level, then the largest.
+  const atTier = (c) => byCat.get(c).filter(_r2RowAtGroup).length;
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
     .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length
       || REPORT2_SCOPE.indexOf(a) - REPORT2_SCOPE.indexOf(b));
@@ -7112,7 +7112,40 @@ function _r2SetTiers(highlights) {
 // The level of a category is the registry's (CAT_META, generated from it):
 // the highest a finding of it can be given. A category the registry does not
 // name (a report from another version) takes what its highlights give it.
-function _r2Tier(c) { return (CAT_META[c] && CAT_META[c].level) || _r2CatTier[c] || 'BACKGROUND'; }
+function _r2Tier(c) {
+  const g = _r2TierBy[c];
+  return g ? g.tier : ((CAT_META[c] && CAT_META[c].level) || _r2CatTier[c] || 'BACKGROUND');
+}
+/* ---- The group of a category, in this report ----
+   A category sits under the most serious level one of its rows reaches in
+   this report (each row's own level, from the highlights): a category of
+   471 asset files with 3 sensitive paths is under LEAK for those 3, and the
+   LEAK group counts 3 rows, not 471. The highest level the registry allows
+   a category (CAT_META) says what it could be, not what this report holds,
+   and no longer groups it. A category none of whose rows is classified,
+   in a report that carries highlights, is BACKGROUND: listed, never
+   highlighted. Only a report with no highlights at all (an old scan) falls
+   back on the registry's level, its rows then all counted at it. */
+let _r2TierBy = {};
+function _r2RowTier(f) { return _r2Level(f.severity) || 'BACKGROUND'; }
+function _r2GroupCats(byCat, hasHighlights) {
+  const out = {};
+  for (const [c, rows] of byCat) {
+    let best = null;
+    for (const f of rows) {
+      const lvl = _r2Level(f.severity);
+      if (lvl && (best == null || TIERS.indexOf(lvl) < TIERS.indexOf(best))) best = lvl;
+    }
+    out[c] = best ? { tier: best, fromRows: true }
+      : { tier: hasHighlights ? 'BACKGROUND' : ((CAT_META[c] && CAT_META[c].level) || _r2CatTier[c] || 'BACKGROUND'), fromRows: !!hasHighlights };
+  }
+  return out;
+}
+// Whether a row counts at the level of its category's group.
+function _r2RowAtGroup(f) {
+  const g = _r2TierBy[f.category];
+  return !g || !g.fromRows || _r2RowTier(f) === g.tier;
+}
 function _r2TierRank(c) { return TIERS.indexOf(_r2Tier(c)); }
 // The shape of a tier (square, diamond, disc, ring), drawn by the stylesheet
 // from the tier-* class of its parent. Read before the tint.
@@ -7341,6 +7374,8 @@ function _r2List() {
   else cats = s.tier ? _r2.found.filter(c => _r2Tier(c) === s.tier) : _r2.found;
   let rows = [];
   for (const c of cats) rows = rows.concat(_r2CatList(c));
+  // A group opened lists the rows at its level: what the LEAK heading counts.
+  if (s.tier && !_r2Query() && (!s.openCat || s.openCat === '__all__')) rows = rows.filter(_r2RowAtGroup);
   // Several categories: sorted as one list when a column is chosen. Otherwise
   // the values a highlight points at first, level by level, and within a
   // level category after category (each already in its own order).
@@ -7733,8 +7768,12 @@ function report2RenderRail() {
   const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
   const count = (c) => filtering ? _r2CatList(c).length : _r2.byCat.get(c).length;
   const removedIn = (c) => (_r2.byCat.get(c) || []).filter(_r2IsRemoved).length;
+  // The rows of a category at its group's level, beside its total when only
+  // part of them reach it ("3 / 471").
+  const atLevel = (c) => (filtering ? _r2CatList(c) : (_r2.byCat.get(c) || [])).filter(_r2RowAtGroup).length;
   const link = (c) => {
     const n = count(c);
+    const k = atLevel(c);
     // While the filter holds text it searches every category, so a click
     // narrows it to one; the line of the category it is narrowed to is on.
     const on = _r2Query() ? s.filterCat === c : s.openCat === c;
@@ -7742,7 +7781,7 @@ function report2RenderRail() {
     return `<div class="r2-rlink${on ? ' on' : ''}${filtering && !n ? ' scrub-empty' : ''}" role="button" tabindex="0"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">`
       + `<span class="r2-rname">${esc(catLabel(c))}</span>`
       + (rm ? `<span class="r2-rmn" title="${escAttr(t('rp.rail.removed').replace('{n}', rm))}"><i aria-hidden="true"></i>${rm}</span>` : '')
-      + `<span class="r2-c">${nfmt(n)}</span></div>`;
+      + `<span class="r2-c">${k < n ? `<b title="${escAttr(t('rp.rail.at').replace('{k}', nfmt(k)).replace('{n}', nfmt(n)).replace('{l}', _r2Tier(c)))}">${nfmt(k)}</b> / ` : ''}${nfmt(n)}</span></div>`;
   };
   const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
@@ -7751,7 +7790,7 @@ function report2RenderRail() {
   const groups = TIERS.map(tier => {
     const cats = _r2.found.filter(c => _r2Tier(c) === tier);
     if (!cats.length) return '';
-    const n = cats.reduce((k, c) => k + count(c), 0);
+    const n = cats.reduce((k, c) => k + atLevel(c), 0);
     const on = !_r2Query() && s.openCat === '__all__' && s.tier === tier;
     return `<div class="r2-rgroup tier-${tier.toLowerCase()}">`
       + `<div class="r2-rgh${on ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${on}" onclick="report2OpenTier('${tier}')" onkeydown="report2KeyActivate(event)">`
