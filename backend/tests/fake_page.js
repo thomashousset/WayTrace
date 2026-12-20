@@ -7,7 +7,7 @@
    fails.
 
    const page = require('./fake_page.js').load(appPath, { lang, preload, fetch });
-   page.run('renderV2InLegacyView(__job)');   page.text('res-meta');   page.sinks */
+   page.run('renderV2InLegacyView(__job)');   page.text('res-meta');   page.done({ ... }) */
 const fs = require('fs');
 const vm = require('vm');
 
@@ -85,6 +85,9 @@ function load(appPath, opts = {}) {
   vm.runInContext(src, ctx, { filename: 'app.js' });
   return {
     win, sinks, fetched,
+    // The answer of a test, then the end: a page left alone keeps polling,
+    // and console.log before process.exit loses what a pipe has not taken.
+    done: (obj) => process.stdout.write(JSON.stringify(obj) + '\n', () => process.exit(0)),
     run: (code) => vm.runInContext(code, ctx),
     el: (id) => document.getElementById(id),
     text: (id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim(),

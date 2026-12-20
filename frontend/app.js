@@ -43,6 +43,19 @@ const escAttr = esc;
 // literal (quotes, backslashes, newlines), and escAttr keeps its double
 // quotes from ending the attribute. Use it bare: onclick="f(${jsArg(x)})".
 const jsArg = s => escAttr(JSON.stringify(String(s ?? '')));
+// The one way an address built from data goes into an href: http:, https:
+// or relative, escaped for the attribute; '' when refused. The addresses of
+// a report come from the server (source_url, the capture links of the
+// inventory) and none of them is chosen by a page today, but the policy
+// allows inline script: a javascript: or data: address let through by one
+// change on the server would run in the report's origin. A browser drops
+// tabs and line breaks anywhere in a URL, and spaces and controls at its
+// ends ("java\nscript:" is javascript:), so the scheme is read without them.
+function _safeHref(u) {
+  const s = String(u ?? '');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(s.replace(/[\u0000-\u0020\u007f]/g, ''));
+  return scheme && !/^https?$/i.test(scheme[1]) ? '' : escAttr(s);
+}
 
 function showToast(msg) {
   const el = $('toast');
@@ -593,7 +606,7 @@ function renderThemesPage() {
   if (!grid) return;
   grid.innerHTML = _themeChoices().map(p => {
     const d = p.v.dark, l = p.v.light;
-    return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="pickThemePreset('${p.id}')">
+    return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="pickThemePreset(${jsArg(p.id)})">
       <span class="theme-prev">
         <span class="theme-prev-half" style="background:${d['--bg']}">
           <span class="theme-prev-bar" style="background:${d['--surface2']}"></span>
@@ -3078,7 +3091,7 @@ function _setupRenderThemes() {
   if (!grid) return;
   grid.innerHTML = _themeChoices().map(p => {
     const d = p.v.dark, l = p.v.light;
-    return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="setupPickTheme('${p.id}')">
+    return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="setupPickTheme(${jsArg(p.id)})">
       <span class="theme-prev">
         <span class="theme-prev-half" style="background:${d['--bg']}"><span class="theme-prev-bar" style="background:${d['--surface2']}"></span><span class="theme-prev-dot" style="background:${d['--accent-fill']}"></span></span>
         <span class="theme-prev-half" style="background:${l['--bg']}"><span class="theme-prev-bar" style="background:${l['--surface2']}"></span><span class="theme-prev-dot" style="background:${l['--accent-fill']}"></span></span>
@@ -3201,8 +3214,8 @@ function buildLegalToc() {
   heads.forEach((h, i) => { h.id = h.id || 'legal-s' + i; });
   toc.innerHTML = '<div class="legal-toc-head">' + t('legal.contents') + '</div>'
     + heads.map(h => `<a href="#${h.id}" onclick="event.preventDefault();`
-      + `document.getElementById('${h.id}').scrollIntoView({behavior:'smooth',block:'start'})">`
-      + `${h.textContent.trim()}</a>`).join('');
+      + `document.getElementById(${jsArg(h.id)}).scrollIntoView({behavior:'smooth',block:'start'})">`
+      + `${esc(h.textContent.trim())}</a>`).join('');
   _legalTocSpy(heads);
 }
 
@@ -5837,7 +5850,7 @@ function renderScopeTimeline() {
                     (scopeRangeTo == null || y <= scopeRangeTo);
     const picked = inRange && (scopeRangeFrom != null || scopeRangeTo != null);
     bars += `<button type="button" class="scope-bar${inRange ? ' in-range' : ''}" aria-pressed="${picked}" `
-      + `data-year="${y}" onclick="onScopeBar(${y})" title="${y}: ${nfmt(c)} ${escAttr(t('snapshots'))}" `
+      + `data-year="${y}" onclick="onScopeBar(${Number(y)})" title="${y}: ${nfmt(c)} ${escAttr(t('snapshots'))}" `
       + `style="--h:${h}%"><span class="scope-bar-fill"></span>`
       + `<span class="scope-bar-yr">'${(y + '').slice(2)}</span></button>`;
   }
@@ -5967,7 +5980,7 @@ function scalRender() {
     if (c > 0) cls += ' scal-has';
     const intensity = maxC && c ? (0.25 + 0.75 * c / maxC).toFixed(2) : 0;
     const dot = c > 0 ? `<span class="scal-dot" style="opacity:${intensity}"></span>` : '';
-    cells += `<button type="button" class="${cls}" onclick="scalPick('${key}')" onmouseenter="scalHoverDay('${key}')"`
+    cells += `<button type="button" class="${cls}" onclick="scalPick(${jsArg(key)})" onmouseenter="scalHoverDay(${jsArg(key)})"`
       + ` title="${_fmtDay(key)}: ${c} snapshot${c === 1 ? '' : 's'}">${d}${dot}</button>`;
   }
   const sel = (scopeDayFrom || scopeDayTo)
@@ -6066,7 +6079,7 @@ function _renderScopeDepths(st) {
   if (!host) return;
   if (host.children.length !== SCOPE_DEPTHS.length) {
     host.innerHTML = SCOPE_DEPTHS.map(d => `<label class="depth-card">`
-      + `<input type="radio" name="scope-depth" value="${d.idx}" onchange="scopePickDepth(${d.idx})">`
+      + `<input type="radio" name="scope-depth" value="${d.idx}" onchange="scopePickDepth(${Number(d.idx)})">`
       + `<span class="depth-name">${esc(t('scope.depth.' + d.key))}</span>`
       + `<span class="depth-pages"><b></b> <span></span></span>`
       + `<span class="depth-time"></span>`
@@ -7041,7 +7054,7 @@ function _r2OutDomains(list) {
     const h = _r2OutHost(f);
     if (!h) continue;
     const g = by.get(h) || { host: h, links: 0, occ: 0, first: null, last: null };
-    g.links += 1; g.occ += f.occurrences || 1;
+    g.links += 1; g.occ += Number(f.occurrences) || 1;
     if (f.first_seen && (!g.first || f.first_seen < g.first)) g.first = f.first_seen;
     if (f.last_seen && (!g.last || f.last_seen > g.last)) g.last = f.last_seen;
     by.set(h, g);
@@ -7054,7 +7067,7 @@ function _r2DomainRows(list) {
     + groups.map(g => `<div class="r2-row">
         <span class="r2-val"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>
           <span class="r2-val-text">${esc(g.host)}</span></span>
-        <span class="r2-occ"><b>${g.occ}</b></span>
+        <span class="r2-occ"><b>${nfmt(g.occ)}</b></span>
         <span class="r2-span">${esc(g.first || '?')} <span class="r2-arw">→</span> <span class="r2-end">${esc(g.last || '?')}</span></span>
         <span class="r2-src"><button type="button" class="btn-link r2-outlinks" data-host="${escAttr(g.host)}" onclick="report2OutShow(this.dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></span>
       </div>`).join('');
@@ -8109,7 +8122,7 @@ function _urlFrieze(u, lo, hi) {
 // The rule a sensitive name matched, in words when this build knows it.
 function _urlSensLabel(k) { const v = t('urls.sens.' + k); return v === 'urls.sens.' + k ? String(k) : v; }
 function _urlLink(href, label) {
-  return href ? `<a class="u-cap" href="${escAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('external', 'ic-sm')}</a>` : '';
+  return _safeHref(href) ? `<a class="u-cap" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('external', 'ic-sm')}</a>` : '';
 }
 function _urlRow(u, i, lo, hi) {
   const open = _urls.open.has(u.address);
@@ -8539,7 +8552,7 @@ function report2RenderMain() {
       `<div class="r2-noresults">
         ${icon('search', 'ic-lg')}
         <div class="r2-noresults-title">${t('No findings')}</div>
-        <div class="r2-noresults-sub">${t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', _r2ScopeCats().length).replace('{n}', ana)}</div>
+        <div class="r2-noresults-sub">${esc(t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', () => nfmt(_r2ScopeCats().length)).replace('{n}', () => nfmt(Number(ana) || 0)))}</div>
         ${partial ? `<div class="r2-noresults-sub">${esc(t('rp.empty.partial'))}</div>` : ''}
       </div>`;
     _r2Fade(main);
@@ -8630,7 +8643,7 @@ function _r2Th(col, label, cls) {
   const s = report2State.sort;
   const on = s.col === col;
   const sort = on ? (s.dir === 'asc' ? 'ascending' : 'descending') : 'none';
-  return `<th scope="col" class="${cls || ''}" data-col="${col}" aria-sort="${sort}"><button type="button" class="th-sort" onclick="report2Sort('${col}')">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
+  return `<th scope="col" class="${cls || ''}" data-col="${col}" aria-sort="${sort}"><button type="button" class="th-sort" onclick="report2Sort(${jsArg(col)})">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
 }
 function _r2Head(multi) {
   return `<thead><tr>`
@@ -8655,7 +8668,7 @@ function _r2Rows(list) {
     const pid = f.metadata && f.metadata.source_page_id;
     const coCount = pid != null && _r2.byPage.has(pid) ? _r2.byPage.get(pid).length - 1 : 0;
     const chip = coCount > 0
-      ? `<button class="r2-cooc-chip${report2State.expandedPage === pid ? ' on' : ''}" data-pid="${escAttr(pid)}" title="${escAttr(t('Other findings on the same archived page'))}" onclick="report2ToggleCooc(event, ${pid})">+${coCount} ${esc(t('same page'))}</button>`
+      ? `<button class="r2-cooc-chip${report2State.expandedPage === pid ? ' on' : ''}" data-pid="${escAttr(pid)}" title="${escAttr(t('Other findings on the same archived page'))}" onclick="report2ToggleCooc(event, ${Number(pid)})">+${coCount} ${esc(t('same page'))}</button>`
       : '';
     const _fa = _r2Month(f.first_seen), _fb = _r2Month(f.last_seen);
     const live = _r2IsLive(f);
@@ -8671,7 +8684,7 @@ function _r2Rows(list) {
       + `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`
       + `<td class="c-last t-date">${live ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(f.last_seen)}</span>` : esc(f.last_seen || '·')}</td>`
       + `<td class="c-occ t-num">${nfmt(f.occurrences || 1)}</td>`
-      + `<td class="c-src">${src ? `<a class="src-link" href="${escAttr(src)}" target="_blank" rel="noopener" title="${escAttr(t(_r2IsCcRecord(src) ? 'cc.record.open' : 'rp.src.open'))}">${esc(_r2IsCcRecord(src) ? t('cc.record') : (srcDate || t('rp.src.page')))}${icon('external', 'ic-sm')}</a>` : '<span class="dim">·</span>'}</td>`
+      + `<td class="c-src">${_safeHref(src) ? `<a class="src-link" href="${_safeHref(src)}" target="_blank" rel="noopener" title="${escAttr(t(_r2IsCcRecord(src) ? 'cc.record.open' : 'rp.src.open'))}">${esc(_r2IsCcRecord(src) ? t('cc.record') : (srcDate || t('rp.src.page')))}${icon('external', 'ic-sm')}</a>` : '<span class="dim">·</span>'}</td>`
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + f.value)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + `<button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}" title="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td>`
       + `</tr>`;
@@ -8707,7 +8720,7 @@ function _r2CoocPanel(pid, self) {
     + (arr.length > R2_COOC ? `<button type="button" class="r2-cooc-more" data-pid="${escAttr(pid)}" data-cat="${escAttr(c)}" title="${escAttr(t('more.cooc').replace('{n}', arr.length - R2_COOC))}" onclick="report2CoocAll(this)">+${arr.length - R2_COOC}</button>` : '')
     + `</div>`).join('');
   return `<tr class="r2-cooc-row"><td colspan="${_r2Cols(_r2.multi)}"><div class="r2-cooc-panel">
-    <div class="r2-cooc-head">${t('Seen together on the same archived page')}${src ? ` <a href="${escAttr(src)}" target="_blank" rel="noopener">${t('view page')} ↗</a>` : ''}</div>
+    <div class="r2-cooc-head">${t('Seen together on the same archived page')}${_safeHref(src) ? ` <a href="${_safeHref(src)}" target="_blank" rel="noopener">${t('view page')} ↗</a>` : ''}</div>
     ${groups}
   </div></td></tr>`;
 }
@@ -8862,7 +8875,7 @@ function report2CatBlock(cat, isEmpty) {
   const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const tier = _r2Tier(cat);
   const head = `<div class="r2-dhead"><span class="lvl tier-${tier.toLowerCase()}"><span class="shape" aria-hidden="true"></span></span><h2 class="r2-name">${esc(catLabel(cat))}</h2><span class="r2-cnt">${nfmt(total.length)}</span>${filtered}
-    <span class="r2-dtools"><span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-sm r2-copycol" onclick="report2CopyCol('${cat}', event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span></span></div>
+    <span class="r2-dtools"><span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(cat)}, event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span></span></div>
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
       <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" data-fk="outmode:links" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
@@ -9057,11 +9070,11 @@ function report2TimelineHTML() {
   const cap = report2State.feedAll ? ev.length : R2_LOG;
   const log = ev.slice(0, cap).map(e => {
     const when = (e.kind === 'up' ? e.f.first_seen : e.f.last_seen) || '';
-    const src = e.kind === 'down' && e.f.metadata && e.f.metadata.source_url
-      ? ` <a href="${escAttr(e.f.metadata.source_url)}" target="_blank" rel="noopener">${esc(t('rp.tl.first_capture'))} ↗</a>` : '';
+    const src = e.kind === 'down' && e.f.metadata && _safeHref(e.f.metadata.source_url)
+      ? ` <a href="${_safeHref(e.f.metadata.source_url)}" target="_blank" rel="noopener">${esc(t('rp.tl.first_capture'))} ↗</a>` : '';
     return `<div class="r2-ev ${e.kind}"><span class="r2-when">${esc(when)}</span><span class="r2-mk" aria-hidden="true"></span>`
       + `<span class="r2-txt">${_r2Cut(e.f.value, 72)} <span class="r2-verb">${esc(t(e.kind === 'up' ? 'appeared' : 'removed'))}</span>`
-      + ` <span class="r2-sub">${esc(catLabel(e.f.category))}${e.f.occurrences ? ' · ' + e.f.occurrences + '×' : ''}</span>${src}</span></div>`;
+      + ` <span class="r2-sub">${esc(catLabel(e.f.category))}${e.f.occurrences ? ' · ' + nfmt(Number(e.f.occurrences) || 1) + '×' : ''}</span>${src}</span></div>`;
   }).join('');
   const axis = _r2TlAxis(yc.lo, yc.hi);
   const row = (name, bars, note) => `<div class="r2-tlrow"><span class="r2-tlrow-h">${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</span>${bars}</div>`;
@@ -9141,7 +9154,7 @@ function _r2FavTile(f, cls) {
     : `<span class="r2-favph">${icon('globe')}</span>`;
   const said = t(src ? 'fav.open' : 'fav.notkept');
   return arch
-    ? `<a class="r2-favico${cls ? ' ' + cls : ''}" href="${escAttr(arch)}" target="_blank" rel="noopener noreferrer" title="${escAttr(said)}" aria-label="${escAttr(said)}">${img}</a>`
+    ? `<a class="r2-favico${cls ? ' ' + cls : ''}" href="${_safeHref(arch)}" target="_blank" rel="noopener noreferrer" title="${escAttr(said)}" aria-label="${escAttr(said)}">${img}</a>`
     : `<span class="r2-favico${cls ? ' ' + cls : ''}"${src ? '' : ` title="${escAttr(t('fav.notkept_nolink'))}"`}>${img}</span>`;
 }
 /* Favicon evolution gallery: each favicon, oldest first, with a tile in its
@@ -9338,12 +9351,12 @@ function _debounce(fn, ms = 150) {
 }
 
 function makeSourceLink(f) {
-  if (f.metadata && f.metadata.source_url) {
+  if (f.metadata && _safeHref(f.metadata.source_url)) {
     const url = f.metadata.source_url;
     const isArchive = url.includes('web.archive.org');
     const label = isArchive ? 'archive' : 'view';
     const cls = isArchive ? 'src-link' : 'src-link cc';
-    return `<a class="${cls}" href="${escAttr(url)}" target="_blank" rel="noopener" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
+    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
   }
   return '';
 }
@@ -9768,14 +9781,14 @@ function renderFindingDrawer(finding) {
 
   // Source page link
   let sourceSection = '';
-  if (sourceUrl) {
+  if (_safeHref(sourceUrl)) {
     sourceSection = `
       <div class="fd-section-label">${t('Source page')}</div>
       <p class="fd-note">${esc(t('rp.fd.source'))}</p>
       <div class="fd-link-row">
-        <a href="${escAttr(sourceUrl)}" target="_blank" rel="noopener">${esc(sourceUrl)}</a>
+        <a href="${_safeHref(sourceUrl)}" target="_blank" rel="noopener">${esc(sourceUrl)}</a>
       </div>
-      <a class="btn btn-sm" href="${escAttr(sourceUrl)}" target="_blank" rel="noopener">${icon('external', 'ic-sm')} ${esc(t(_r2IsCcRecord(sourceUrl) ? 'cc.record.open' : 'rp.fd.open'))}</a>
+      <a class="btn btn-sm" href="${_safeHref(sourceUrl)}" target="_blank" rel="noopener">${icon('external', 'ic-sm')} ${esc(t(_r2IsCcRecord(sourceUrl) ? 'cc.record.open' : 'rp.fd.open'))}</a>
     `;
   }
 
@@ -9836,7 +9849,7 @@ function renderFindingDrawer(finding) {
       <div class="fd-section-label">${t('Hashes')}</div>
       ${md5 ? `<div class="fd-hash-row"><span class="fd-hash-k">MD5</span><code class="fd-hash-v">${esc(md5)}</code></div>` : ''}
       ${sha256 ? `<div class="fd-hash-row"><span class="fd-hash-k">SHA256</span><code class="fd-hash-v">${esc(sha256)}</code></div>` : ''}
-      ${shodan !== null ? `<div class="fd-hash-row"><span class="fd-hash-k">Shodan</span><code class="fd-hash-v">${esc(String(shodan))}</code><a class="fd-hash-pivot" href="${escAttr(shodanUrl)}" target="_blank" rel="noopener" title="${esc(t('Search this favicon on Shodan'))}">${t('pivot')} ↗</a></div>` : ''}
+      ${shodan !== null ? `<div class="fd-hash-row"><span class="fd-hash-k">Shodan</span><code class="fd-hash-v">${esc(String(shodan))}</code><a class="fd-hash-pivot" href="${_safeHref(shodanUrl)}" target="_blank" rel="noopener" title="${esc(t('Search this favicon on Shodan'))}">${t('pivot')} ↗</a></div>` : ''}
     `;
   }
 
@@ -9932,7 +9945,7 @@ function _myScansControls() {
     const c = n[k] || 0;
     const on = MYSCANS.state === k;
     return `<button type="button" class="ms-tab${on ? ' on' : ''}" ${c ? '' : 'disabled'}
-      onclick="_myScansSet('state','${k}')">${esc(lab)}<span class="ms-tabn">${c}</span></button>`;
+      onclick="_myScansSet('state',${jsArg(k)})">${esc(lab)}<span class="ms-tabn">${c}</span></button>`;
   }).join('');
   const sorts = [['recent', t('Most recent')], ['findings', t('Most findings')]];
   return '<div class="ms-controls">'
@@ -10015,7 +10028,7 @@ function _myScansRow(s) {
         .filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
   const dur = fmtScanDuration(s.created_at, s.completed_at);
   return `
-    <div class="myscans-row" onclick="markTravelling(this.querySelector('.myscans-domain'),'wt-domain');location.hash='#/s/${uid}'">
+    <div class="myscans-row" onclick="markTravelling(this.querySelector('.myscans-domain'),'wt-domain');location.hash='#/s/'+${jsArg(uid)}">
       <span class="myscans-domain">${esc(s.domain)}</span>
       <span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>
       ${sharedBadge}
@@ -10026,7 +10039,7 @@ function _myScansRow(s) {
       </span>
       <span class="ms-rowacts${s.status === 'failed' ? ' ms-rowacts-on' : ''}" onclick="event.stopPropagation()">
         ${s.status === 'completed' ? `<a class="btn-mini" href="/api/s/${uid}/export.html" download title="${escAttr(t('export.html_d'))}">${esc(t('Export'))}</a>
-        <button class="btn-mini" type="button" onclick="copyScanLink('${uid}')">${esc(t('Copy link'))}</button>` : ''}
+        <button class="btn-mini" type="button" onclick="copyScanLink(${jsArg(uid)})">${esc(t('Copy link'))}</button>` : ''}
         <button class="btn-mini${s.status === 'failed' ? ' btn-mini-accent' : ''}" type="button" onclick="location.hash='#/scope/'+encodeURIComponent(${jsArg(s.domain)})">${esc(t(s.status === 'failed' ? 'Try again' : 'Re-run'))}</button>
       </span>
       ${_scanActionsCell(s.url_id, t('Delete scan'))}
@@ -10207,7 +10220,7 @@ async function runPageSearch() {
       const ts = String(res.timestamp || '');
       const wb = 'https://web.archive.org/web/' + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
       const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
-      return `<a class="ps-hit" href="${esc(wb)}" target="_blank" rel="noopener">`
+      return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener">`
         + `<div class="ps-hit-head"><span class="ps-hit-url">${esc(res.url || '')}</span><span class="ps-hit-date">${esc(date)}</span></div>`
         + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
     }).join('');
