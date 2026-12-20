@@ -99,7 +99,7 @@
     if (css) css.media = 'all';
   })();
 </script>
-<a class="skip-link" href="#wt-main" data-i18n="skip.main">Skip to the main content</a>
+<a class="skip-link" href="#wt-main" onclick="skipToMain(event)" data-i18n="skip.main">Skip to the main content</a>
 
 <!-- Navbar -->
 <nav class="navbar">
@@ -116,6 +116,14 @@
          hides it the moment an account control exists, which is the only build
          where the menu does. -->
     <button class="nav-btn" id="history-btn" onclick="location.hash='#/history'" data-i18n="nav.history">History</button>
+    <!-- Settings, only where the instance exposes its configuration panel.
+         Ships hidden; renderHomeStatus shows it once /api/service-status says
+         the panel is on. Without it the page could only be reached by typing
+         its address. -->
+    <a class="nav-icon" id="settings-btn" href="#/config" hidden
+       aria-label="Settings" title="Settings" data-i18n-aria="nav.settings" data-i18n-title="nav.settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+    </a>
     <button class="nav-icon" id="mode-btn" type="button" onclick="toggleTheme()"
             aria-label="Switch to light" title="Switch to light">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
@@ -137,7 +145,7 @@
 
 <!-- Views. Wrapped in a main landmark so a screen reader can jump past the
      navigation, and reachable by keyboard through the skip link above. -->
-<main id="wt-main">
+<main id="wt-main" tabindex="-1">
 <div id="view-home" class="view">
   <div class="home-hero">
     <div class="home-title-wrap">
@@ -179,6 +187,7 @@
     <span class="sep" aria-hidden="true">·</span><a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" data-i18n="home.foot.source">Source</a>
     <span class="sep" aria-hidden="true">·</span><a href="#/themes" data-i18n="home.foot.themes">Themes</a>
     <span class="sep" aria-hidden="true">·</span><a href="#/changelog" data-i18n="home.foot.changelog">Changelog</a>
+    <span id="home-foot-settings" hidden><span class="sep" aria-hidden="true">·</span><a href="#/config" data-i18n="nav.settings">Settings</a></span>
     <span class="sep" aria-hidden="true">·</span><span id="home-version"></span>
   </p>
 
@@ -231,7 +240,7 @@
         <div class="feed-empty-title" data-i18n="Archive.org refuses access to this domain">Archive.org refuses access to this domain</div>
         <div class="feed-empty-sub" data-i18n="Its archives cannot be read, so there is nothing to scan. Trying again will not change that.">Its archives cannot be read, so there is nothing to scan. Trying again will not change that.</div>
       </div>
-      <button class="btn btn-accent scope-empty-btn" type="button" onclick="location.hash='#/';document.getElementById('domain-input').focus()" data-i18n="New Scan">New Scan</button>
+      <button class="btn btn-accent scope-empty-btn" type="button" onclick="location.hash='#/'" data-i18n="New Scan">New Scan</button>
     </div>
 
     <div class="scope-adv" id="scope-adv" style="display:none">
@@ -381,6 +390,7 @@
     <h1 data-i18n="config.title">Settings</h1>
     <p class="themes-sub" data-i18n="config.sub">These defaults come from a lot of testing, but the whole point is that you can tune everything: every scan and archive.org setting of this install, saved locally and applied when you click Save. Values in the orange zone are aggressive; the red zone carries a real risk that archive.org blocks your IP. Your machine, your rules. If you find a better balance, share your experience.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
+    <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
     <div id="config-groups"></div>
     <div class="themes-actions">
@@ -574,7 +584,7 @@
   <div class="history-page">
     <div class="history-header">
       <div class="history-title" data-i18n="My scans">My scans</div>
-      <button class="btn btn-accent" onclick="location.hash='#/';document.getElementById('domain-input').focus()" data-i18n="New Scan">New Scan</button>
+      <button class="btn btn-accent" onclick="location.hash='#/'" data-i18n="New Scan">New Scan</button>
     </div>
     <div id="my-scans"></div>
   </div>
