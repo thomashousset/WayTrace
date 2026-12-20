@@ -14,9 +14,12 @@ from .jwt_extract import extract_jwts
 from .dirlist_extract import detect_directory_listing
 from .helpers import TOUCHED, ts_to_month, update_entity
 from .patterns import SOCIAL_PATTERNS
+from .url_credentials_extract import mask_strings
 
 # Every category, in the order of the report (registry.py declares them).
 ALL_CATEGORIES = registry.names()
+# The categories that mask the passwords they show themselves.
+_MASK_THEIR_OWN = frozenset({"url_credentials", "connection_strings"})
 
 
 def extract_page_safe(
@@ -177,6 +180,13 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
         name: _cat(name, registry.REGISTRY[name].finalize(accum.get(name) or {}))
         for name in registry.result_order()
     }
+    # The password of a login written in a URL is masked wherever the URL
+    # shows up (an outgoing link, a script URL, a comment, a hidden field),
+    # as url_credentials and connection_strings show it themselves.
+    for name, items in result.items():
+        if name not in _MASK_THEIR_OWN:
+            for item in items:
+                mask_strings(item)
 
     return result
 

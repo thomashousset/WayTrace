@@ -487,3 +487,9 @@ def is_on_domain(host: str, domain: str) -> bool:
     """``host`` is ``domain`` or one of its subdomains."""
     host = (host or "").lower().rstrip(".")
     return host == domain or host.endswith("." + domain)
+
+
+def first_group(match) -> str:
+    """The first group a match set, else the whole match: the identifier of
+    a vendor-table entry whose forms put it in different groups."""
+    return next((g for g in match.groups() if g), match.group(0))

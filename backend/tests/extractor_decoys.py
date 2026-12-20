@@ -168,4 +168,21 @@ DECOYS: list[dict] = [
     # ---- JWT ---------------------------------------------------------------
     {"html": "<p>eyJ" + token(20, BASE62, "jwt-a") + "</p>", "forbid": {"jwt_tokens": "*"},
      "why": "a base64 run starting eyJ", "ref": "jwt"},
+
+    # ---- the categories added with the registry (audit 05, wave 1) -----------
+    {"html": "<pre>&lt;?php echo $x; ?&gt;</pre><textarea><?php $a = 1; ?></textarea>"
+             "<script>var t = '<?php echo $x ?>';</script><p>50 <% off today %></p>",
+     "forbid": {"source_code_leaks": "*"}, "why": "PHP shown on purpose, and a percent sign", "ref": "CAT-03"},
+    {"html": '<pre>https://user:password@example.com/ and https://USER:${PASS}@host.tld</pre>',
+     "forbid": {"url_credentials": "*"}, "why": "URL login placeholders", "ref": "CAT-02"},
+    {"html": "<p>Warning: this product contains nuts. Read the notice on line 3 of the label.</p>",
+     "forbid": {"error_messages": "*"}, "why": "a warning that is no error", "ref": "CAT-04"},
+    {"html": '<a href="/home/about/team">x</a><img src="/usr/local/img.png"><p>Visit /home or /opt</p>',
+     "forbid": {"server_paths": "*"}, "why": "URL paths that look like filesystem paths", "ref": "CAT-05"},
+    {"html": '<a href="https://other.org/backup.sql">x</a><a href="/slides/keynote-2019.key">k</a>',
+     "forbid": {"sensitive_paths": "*"}, "why": "another site's dump, a presentation file", "ref": "CAT-06"},
+    {"html": '<a href="/blog/best-wp-content-plugins/">x</a><script src="/modules/app.js"></script>',
+     "forbid": {"cms_components": "*"}, "why": "a blog slug and a module path with no CMS", "ref": "CAT-46"},
+    {"html": '<script src="/js/app.3.2.1.js"></script><a href="/docs/vue-2.0-migration">m</a>',
+     "forbid": {"js_libraries": "*"}, "why": "a versioned app bundle and a docs page", "ref": "CAT-47"},
 ]

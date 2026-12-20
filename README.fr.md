@@ -3,7 +3,7 @@
 [English](README.md) · **Français**
 
 Reconstruire ce qu'un domaine a publié, puis effacé, à partir des pages que la
-Wayback Machine a conservées. 48 catégories de trouvailles, chacune datée du
+Wayback Machine a conservées. 55 catégories de trouvailles, chacune datée du
 mois où elle est apparue et du mois où elle a été vue pour la dernière fois.
 
 **Aucune clé d'API. Aucun trafic vers la cible.** Tout vient d'archive.org.
@@ -171,14 +171,15 @@ est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
 
 ## Ce qui est extrait
 
-48 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
+55 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
 
 | | |
 |---|---|
 | **Identité** (7) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` |
 | **Infrastructure** (8) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` |
+| **Fuites** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
-| **Technique et SaaS** (8) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` |
+| **Technique et SaaS** (10) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` |
 | **Traceurs** (4) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` |
 | **Signaux d'organisation** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
 | **Contenu** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
@@ -213,7 +214,7 @@ simplement plus revue n'emporte pas cette affirmation.
                   réutilisées, concurrence plafonnée, sous un régulateur AIMD qui
                   ralentit et met toutes les requêtes en pause quand archive.org
                   le demande
-4. extractor/     48 modules de catégorie, expressions régulières et analyse DOM selectolax
+4. extractor/     55 modules de catégorie, expressions régulières et analyse DOM selectolax
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. Aucun cadriciel JavaScript et aucune

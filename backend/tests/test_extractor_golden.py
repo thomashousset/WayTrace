@@ -202,7 +202,7 @@ GOLDEN = {
     "mobile_apps": "31a136731f75bcec",
     "order": "84be4548918d0173",
     "organizations": "35a8cbd75ba92f60",
-    "outgoing_links": "5d28fa19e39b2f10",
+    "outgoing_links": "b333d84d9473286a",  # the password of a URL login masked (url_credentials)
     "payment_processors": "2d42df41e333d7ea",
     "persons": "a08732cbb452788e",
     "pgp_keys": "7bac740b899b336d",

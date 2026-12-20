@@ -277,12 +277,24 @@ interface writes the highlight in another language from its key and its
 | `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
 | `context.sitemaps_and_robots` | CONTEXT | {count} sitemap/robots/humans file(s) ({kinds}) |
 | `background.outreach` | BACKGROUND | Public-web presence: {profiles} social profile(s) + {links} external link(s) |
+| `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
+| `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
+| `leak.url_credentials` | LEAK | {count} credential(s) written in URLs |
+| `leak.error_messages` | LEAK | {count} error message(s) shown by the site's own pages |
+| `context.error_messages.quoted` | CONTEXT | {count} error message(s) quoted in a page |
+| `leak.server_paths.accounts` | LEAK | {count} server path(s) naming an account |
+| `pivot.server_paths` | PIVOT | {count} server path(s) |
+| `leak.sensitive_paths` | LEAK | {count} link(s) to a secret or backup file (repository, .env, dump, key) |
+| `pivot.sensitive_paths` | PIVOT | {count} link(s) to a log, leftover or admin page |
+| `context.sensitive_paths` | CONTEXT | {count} link(s) to a manifest or version file |
+| `pivot.cms_components` | PIVOT | {count} CMS component(s) and version(s) |
+| `context.js_libraries` | CONTEXT | {count} JavaScript library version(s) |
 <!-- END GENERATED: highlight keys -->
 
 ### Categories
 
 <!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
-The 48 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+The 55 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -340,6 +352,13 @@ highlighted), as `python -m waytrace categories` lists them.
 | `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label` | PIVOT |
 | `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | | PIVOT |
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
+| `source_code_leaks` | `value` | `value`, `language`, `snippet`, `has_credentials` | `included_files`, `datasource`, `ssi_directive`, `ssi_target` | LEAK |
+| `url_credentials` | `value` | `value`, `kind`, `scheme`, `user`, `host`, `param`, `secret_sha8` | | LEAK |
+| `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
+| `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
+| `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |
+| `cms_components` | `value` | `value`, `cms`, `kind`, `slug`, `version` | | PIVOT |
+| `js_libraries` | `value` | `value`, `library`, `version`, `source`, `host` | | CONTEXT |
 <!-- END GENERATED: categories -->
 
 ## JSON Lines

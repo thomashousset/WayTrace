@@ -98,7 +98,29 @@ CONTRACT = {
                     '<a href="https://itunes.apple.com/fr/album/x/id1400000000">album</a>'),
     "cdn_accounts": ('<img src="https://res.cloudinary.com/acme-media/image/upload/x.jpg">',
                      '<a href="https://cloudinary.com/documentation">x</a>'),
+    # The categories added with the registry.
+    "source_code_leaks": ("<?php $db_pass = 'Tr0ub4dor'; mysql_connect('sql','root',$db_pass); ?>",
+                          "<pre>&lt;?php echo $x; ?&gt;</pre>"),
+    "url_credentials": ('<a href="https://deploy:S3cr3tPass@staging.other.org/">x</a>',
+                        '<a href="https://user:password@staging.other.org/">x</a>'),
+    "error_messages": ("<b>Warning</b>: mysql_connect(): Access denied for user 'acme'@'db1' in "
+                       "<b>/home/acme/public_html/db.php</b> on line <b>12</b>",
+                       "<p>Our store is back on line. No exception.</p>"),
+    "server_paths": ("<!-- /home/acmeweb/public_html/inc/db.php -->", '<a href="/home/about/team">x</a>'),
+    "sensitive_paths": ('<a href="/backup/site-2019.sql.gz">dump</a>', '<a href="/wp-config.php">x</a>'),
+    "cms_components": ('<script src="/wp-content/plugins/revslider/rs.js?ver=4.1.4"></script>',
+                       '<a href="/blog/best-wp-content-plugins/">x</a>'),
+    "js_libraries": ('<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.7.2/jquery.min.js"></script>',
+                     '<script src="/js/jquery.min.js"></script>'),
 }
+
+
+@pytest.fixture(autouse=True)
+def _personal_data_categories_on(monkeypatch):
+    """The contract is what a category finds; the setting that keeps the
+    personal-data ones off is tested on its own (test_category_registry)."""
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", True)
 
 
 def _scan(page) -> dict:

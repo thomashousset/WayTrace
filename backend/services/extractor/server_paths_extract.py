@@ -1,0 +1,145 @@
+"""server_paths: absolute paths of the server's or a developer's filesystem.
+
+``/home/acmeweb/public_html/...`` names a shared-hosting account,
+``/var/www/vhosts/example.com/httpdocs`` a Plesk panel,
+``C:\\inetpub\\wwwroot\\shop\\`` an IIS server, ``/Users/marie/dev/acme/``
+or ``C:\\Users\\jdupont\\...`` a developer's machine and login,
+``\\\\fileserver01\\partage\\Compta`` an internal share, and
+``file:///C:/Users/pmartin/...`` a page exported from Word. They come from
+error messages, comments, source maps, exported documents.
+
+Every pattern needs a root that only a filesystem has. A URL path is not
+one: ``href="/home/about/team"`` has no publishing directory nor code file
+under /home, and a match within 40 characters after ``href=``, ``src=``,
+``action=``, ``content=``, ``value=`` or a ``data-*`` attribute is dropped.
+The account name read from the path is shown as it is, never taken for a
+person's name.
+"""
+from __future__ import annotations
+
+import re
+
+from .helpers import update_entity
+from .registry import KEY, CategorySpec, Rule
+
+_SEG = r"(?:/[\w.@\-+~]{1,80})"
+_UNIX_HOME_RE = re.compile(
+    r"(?<![\w/.\-:~])(/home\d?/[a-z_][\w.\-]{0,31}/(?:public_html|private_html|www|htdocs|httpdocs|html|web|domains"
+    r"|sites|public|apps?|src|[\w\-]{1,60}\.(?:com|net|org|fr|de|uk|io|eu|be|ch|ca))" + _SEG + r"{0,12}"
+    r"|/home\d?/[a-z_][\w.\-]{0,31}" + _SEG + r"{1,12}\.(?:php\d?|inc|py|rb|pl|cgi|conf|ini|log|sql|tpl|ya?ml|sh|phtml))"
+    r"/?(?![\w.@\-+~/])"
+)
+_UNIX_SYSTEM_RE = re.compile(
+    r"(?<![\w/.\-:~])(/(?:var/www|var/lib|var/log|var/vhosts|usr/local|usr/share|usr/lib|srv|opt"
+    r"|etc/(?:apache2|httpd|nginx|php\d?|mysql|ssl|passwd|hosts)|www/htdocs|homepages/\d{1,4}|kunden/homepages"
+    r"|customers/\w|nfs/c\d{1,3}|hsphere/local/home|data/web|mnt/(?:web|data|stor)\w{0,10})" + _SEG + r"{1,12})"
+)
+_UNIX_USERS_RE = re.compile(r"(?<![\w/.\-:~])(/Users/[A-Za-z][\w.\-]{0,31}(?:/[\w.@\-+~ ]{1,80}){1,12})")
+_WIN_BACKSLASH_RE = re.compile(
+    r"(?<![A-Za-z0-9/])([A-Za-z]:\\{1,2}(?:inetpub|Users|Documents and Settings|Program Files(?: \(x86\))?|Windows"
+    r"|WINNT|xampp|wamp(?:64)?|wwwroot|web|websites?|sites|www|htdocs|home|data|projects?|dev|apps?|Domains|vhosts"
+    r"|hosting|HostingSpaces|temp|tmp)(?:\\{1,2}[\w .\-$()&@]{1,80}){1,12})",
+    re.IGNORECASE,
+)
+_WIN_SLASH_RE = re.compile(
+    r"(?<![A-Za-z0-9/])([A-Za-z]:/(?:inetpub|Users|Documents and Settings|Program Files|xampp|wamp|wwwroot"
+    r"|HostingSpaces|Domains|vhosts)(?:/[\w .\-$()&@]{1,80}){1,12})",
+    re.IGNORECASE,
+)
+_UNC_RE = re.compile(
+    r"(?<![\\\w:])(\\{2,4}([A-Za-z0-9][A-Za-z0-9._\-]{2,62})\\{1,2}([A-Za-z0-9$][\w$.\-]{1,62})"
+    r"(?:\\{1,2}[\w$ .\-]{1,80}){0,8})"
+)
+_FILE_URI_RE = re.compile(
+    r"(file:/{2,3}(?:[A-Za-z](?::|%7C|\|)/|[A-Za-z0-9.\-]{1,60}/)?[^\s\"'<>]{3,300})",
+    re.IGNORECASE,
+)
+# An attribute holding a URL just before: the path is a URL's.
+_ATTR_BEFORE_RE = re.compile(
+    r"(?:href|src|action|data-[\w\-]{1,40}|content|poster|srcset|value|formaction|codebase|background)"
+    r"\s{0,3}=\s{0,3}[\"']?[^\"'\s<>]{0,40}",
+    re.IGNORECASE,
+)
+
+
+def _after_attribute(text: str, start: int) -> bool:
+    """The text just before ``start`` opens an attribute whose value runs
+    into the match."""
+    window = text[max(0, start - 60):start]
+    return any(m.end() == len(window) for m in _ATTR_BEFORE_RE.finditer(window))
+_USER_RE = re.compile(
+    r"^(?:/home\d?/|/Users/|[A-Za-z]:(?:\\{1,2}|/)(?:Users|Documents and Settings)(?:\\{1,2}|/)|file:/{2,3}[A-Za-z](?::|%7C|\|)/(?:Users|Documents%20and%20Settings|Documents and Settings)/)([^/\\]{1,40})",
+    re.IGNORECASE,
+)
+# Accounts that name no one.
+_NO_USER = frozenset({"public", "default", "all users", "shared", "administrator", "admin", "www", "www-data",
+                      "user", "username", "you", "yourname", "name"})
+_TRAILING = ".,;:)]}'\""
+
+
+def _panel(path: str) -> str:
+    low = path.lower().replace("\\\\", "\\")
+    if "/var/www/vhosts/" in low or "httpdocs" in low:
+        return "plesk"
+    if low.startswith("/home") and ("/public_html" in low or "/private_html" in low):
+        return "cpanel"
+    if "inetpub" in low or "wwwroot" in low:
+        return "iis"
+    if "xampp" in low:
+        return "xampp"
+    if "wamp" in low:
+        return "wamp"
+    if "/homepages/" in low or "kunden/homepages" in low:
+        return "ionos"
+    return ""
+
+
+def _record(ctx, path: str, os_name: str) -> None:
+    path = path.rstrip(_TRAILING)
+    if len(path) < 6:
+        return
+    info = {"value": path, "os": os_name, "panel": _panel(path)}
+    user = _USER_RE.match(path)
+    if user and user.group(1).lower() not in _NO_USER:
+        info["os_user"] = user.group(1)
+    update_entity(ctx.accum["server_paths"], path, ctx.month, info)
+
+
+def extract_server_paths(ctx) -> None:
+    text = ctx.raw_text
+    for pattern, os_name in ((_UNIX_HOME_RE, "unix"), (_UNIX_SYSTEM_RE, "unix"), (_UNIX_USERS_RE, "unix"),
+                             (_WIN_BACKSLASH_RE, "windows"), (_WIN_SLASH_RE, "windows")):
+        for m in pattern.finditer(text):
+            if _after_attribute(text, m.start()):
+                continue  # a URL path in an attribute, not a filesystem path
+            _record(ctx, m.group(1), os_name)
+    for m in _UNC_RE.finditer(text):
+        _record(ctx, m.group(1), "unc")
+    for m in _FILE_URI_RE.finditer(text):
+        _record(ctx, m.group(1), "file_uri")
+
+
+CATEGORY = CategorySpec(
+    name="server_paths", level="LEAK", group="sensitive",
+    label={"en": "Server paths", "fr": "Chemins serveur"},
+    description={
+        "en": "Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, "
+              "/Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.",
+        "fr": "Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, "
+              "C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d’hébergement, la pile, souvent "
+              "un nom de compte.",
+    },
+    fields=(("value", KEY), ("os", ""), ("panel", "")),
+    value=("value",),
+    extract=extract_server_paths,
+    rules=(
+        Rule("LEAK", "{count} server path(s) naming an account",
+             "The account name of a hosting plan or a developer's machine: look it up with the host name, in "
+             "breaches and code history", where=lambda item: bool(item.get("os_user")), key="leak.server_paths.accounts"),
+        Rule("PIVOT", "{count} server path(s)",
+             "The layout of the server: its panel, its web root, where its files are",
+             where=lambda item: not item.get("os_user"), key="pivot.server_paths"),
+    ),
+    run_first=True,
+    other_fields="`os_user`",
+)
