@@ -79,6 +79,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
     api_keys = results.get("api_keys", [])
     secret_keys = [k for k in api_keys if k.get("tier", "secret") == "secret"]
     public_keys = [k for k in api_keys if k.get("tier") == "public"]
+    test_keys = [k for k in api_keys if k.get("tier") == "test"]
     if secret_keys:
         types = set(k.get("type", "Unknown") for k in secret_keys)
         _add(
@@ -97,6 +98,16 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             "Frontend SDK / OAuth client IDs cluster sites on the same operator account",
             items=public_keys,
             value_category="api_keys",
+        )
+    if test_keys:
+        # A test-mode secret: no money behind it, but it names the account.
+        types = set(k.get("type", "Unknown") for k in test_keys)
+        _add(
+            "PIVOT", "api_keys",
+            f"{len(test_keys)} test-mode secret key(s) ({', '.join(sorted(types))})",
+            ", ".join(k.get("value", "")[:20] + "..." for k in test_keys[:5]),
+            "A test key reads the account's test data only; the account it belongs to is the lead",
+            items=test_keys,
         )
 
     cloud_buckets = results.get("cloud_buckets", [])

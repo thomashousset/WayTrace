@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
+from tests.fake_secrets import BASE62, HEX, token
 from services.extractor.french_business_ids_extract import extract_french_business_ids
 from services.extractor.helpers import canonicalize_phone_key, phone_display
 from services.extractor.hosting_extract import detect_hosting
@@ -340,7 +341,7 @@ def test_organization_real_name_kept():
 def test_api_key_public_tier_for_stripe_pk():
     """pk_live_/pk_test_ are publishable Stripe keys, frontend-safe.
     Tag tier=public so highlights demote them from LEAK to PIVOT."""
-    pk = "pk_live_" + "a" * 30
+    pk = "pk_live_" + token(30, BASE62, "stripe-pk")
     html = f'<script>window.STRIPE_PK = "{pk}";</script>'
     pages = [{"html": html, "url": "https://x.com/", "timestamp": "20240101120000"}]
     results = extract_all(pages, "x.com")
@@ -351,7 +352,7 @@ def test_api_key_public_tier_for_stripe_pk():
 
 
 def test_api_key_secret_tier_for_stripe_sk():
-    sk = "sk_live_" + "a" * 30
+    sk = "sk_live_" + token(30, BASE62, "stripe-sk")
     html = f'<script>const SK = "{sk}";</script>'
     pages = [{"html": html, "url": "https://x.com/", "timestamp": "20240101120000"}]
     results = extract_all(pages, "x.com")
