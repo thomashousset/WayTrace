@@ -179,6 +179,31 @@ async def test_scan_rejects_foreign_snapshot_url(client):
 
 
 @pytest.mark.anyio
+async def test_scan_rejects_a_snapshot_url_that_climbs_out_of_its_site(client, dispatched_scans):
+    # "http://example.com/../../../save/x" is on the scanned domain, and was
+    # requested as https://web.archive.org/save/x. Refused before it is queued.
+    resp = await client.post("/api/scan", json={
+        "domain": "example.com",
+        "selected_snapshots": [
+            {"timestamp": "20200101000000", "url": "http://example.com/a"},
+            {"timestamp": "20200101000000", "url": "http://example.com/../../../save/x"},
+        ],
+    })
+    assert resp.status_code == 422
+    assert dispatched_scans == []
+
+
+@pytest.mark.anyio
+async def test_scan_rejects_a_timestamp_followed_by_a_newline(client, dispatched_scans):
+    resp = await client.post("/api/scan", json={
+        "domain": "example.com",
+        "selected_snapshots": [{"timestamp": "20200101000000\n", "url": "http://example.com/a"}],
+    })
+    assert resp.status_code == 422
+    assert dispatched_scans == []
+
+
+@pytest.mark.anyio
 async def test_scan_accepts_own_domain_and_subdomain_snapshots(client):
     resp = await client.post("/api/scan", json={
         "domain": "example.com",
