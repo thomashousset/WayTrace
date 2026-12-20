@@ -1,11 +1,13 @@
-"""The version on the wordmark: a title-screen splash, still in the site's sans.
+"""The version on the wordmark: a still label, in the site's sans.
 
-Since v2.4 the version is the way into what changed: tilted, breathing
-slowly, and a hover or a tap opens the notes of that version. What still holds
-from the earlier rule is the face: a fixed-width number next to a logo is the
-terminal cliche the mark was moved away from. The colour is the theme's accent
-token, never a literal, so the splash follows whichever palette the reader
-picked instead of clashing with it.
+Since v2.4 the version is the way into what changed: a hover or a tap opens
+the notes of that version. It used to be a title-screen splash, tilted,
+breathing in a loop and painted with the accent. The redesign keeps the way
+in and drops the splash: nothing loops in this interface but a running scan,
+nothing is tilted, and the accent is kept for the main action, the selection
+and the focus. What still holds from the earlier rule is the face: a
+fixed-width number next to a logo is the terminal cliche the mark was moved
+away from.
 
 None of that is visible to a test that renders the page, because the rule is
 what it is at rest. So this reads the declaration.
@@ -33,20 +35,24 @@ def test_version_mark_uses_the_site_sans() -> None:
     )
 
 
-def test_version_mark_follows_the_theme_accent() -> None:
+def test_version_mark_takes_its_colour_from_a_token_and_not_the_accent() -> None:
     body = _rule(".home-ver-btn {")
     colour = re.search(r"(?<!-)\bcolor:\s*([^;]+);", body)
     assert colour, "the mark must state its own colour"
-    assert colour.group(1).strip() == "var(--accent)", (
-        "the splash takes the theme's accent token, so it follows the palette"
+    value = colour.group(1).strip()
+    assert re.fullmatch(r"var\(--text[a-z-]*\)", value), (
+        "the mark is text: it takes a text token, so it follows the palette"
+    )
+    assert "var(--accent" not in body, (
+        "the accent belongs to the main action, the selection and the focus"
     )
 
 
-def test_the_splash_stands_still_for_reduced_motion() -> None:
-    assert re.search(
-        r"prefers-reduced-motion: reduce\)\s*\{\s*\.home-ver-btn\s*\{\s*animation:\s*none",
-        _CSS,
-    ), "the breathing splash must stop for anyone who asked for less motion"
+def test_the_version_mark_stands_still() -> None:
+    body = _rule(".home-ver-btn {")
+    assert "animation" not in body, "nothing loops but a running scan"
+    assert "rotate(" not in body, "the mark is upright"
+    assert "@keyframes splash" not in _CSS, "the keyframes of the splash went with it"
 
 
 def test_the_version_string_is_never_parsed_as_html() -> None:
