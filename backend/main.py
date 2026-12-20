@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
+import hashlib
 import ipaddress
 import json
 import re
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from email.utils import formatdate, parsedate_to_datetime
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,7 +18,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from loguru import logger
 
 from config import settings, APP_VERSION
@@ -452,6 +456,28 @@ app.add_middleware(
     allow_headers=["Content-Type", "Accept"],
 )
 
+
+class _GZipExceptStreamMiddleware(GZipMiddleware):
+    """GZipMiddleware that never sees the SSE progress stream.
+
+    A compressor keeps bytes until it has enough of them, and an event stream
+    that waits in a buffer is a progress bar that does not move. Recent
+    Starlette versions skip text/event-stream on their own; the older ones this
+    project still installs with do not, so the route is taken out by path."""
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path", "").endswith("/stream"):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+
+# Compress what is text: a finished report is one JSON document of several MB
+# and shrinks about tenfold. Images and fonts are on Starlette's exclusion
+# list, and a response that already carries a Content-Encoding, like the entry
+# files below, is left alone.
+app.add_middleware(_GZipExceptStreamMiddleware, minimum_size=1024, compresslevel=6)
+
 _STATIC_CACHE = "public, max-age=2592000"  # 30 days for icons/manifest
 
 
@@ -588,21 +614,75 @@ async def serve_security_txt():
                              media_type="text/plain; charset=utf-8")
 
 
-# Entry assets must revalidate on every load (no-cache still allows the
-# conditional-GET 304 path via ETag/Last-Modified). Without this, browsers
-# apply heuristic freshness and keep serving a stale styles.css/app.js for
-# days after a deploy.
-_REVALIDATE = {"Cache-Control": "no-cache"}
+# Entry assets must revalidate on every load. Without this, browsers apply
+# heuristic freshness and keep serving a stale styles.css/app.js for days
+# after a deploy. "no-cache" means "ask first", and the answer has to be a
+# real 304: FileResponse sends an ETag but never compares it, so every load
+# used to transfer all three files again, uncompressed (540 KB).
+_REVALIDATE = "no-cache"
+
+# path -> ((mtime_ns, size), raw bytes, gzipped bytes, content hash, mtime).
+# Keyed on the file's stat, so an edit is picked up on the next request (the
+# dev compose file mounts frontend/ live) and nothing is hashed or compressed
+# twice in between.
+_entry_files: dict[Path, tuple] = {}
+
+
+def _entry_file(path: Path) -> tuple[bytes, bytes, str, float]:
+    st = path.stat()
+    signature = (st.st_mtime_ns, st.st_size)
+    cached = _entry_files.get(path)
+    if cached is None or cached[0] != signature:
+        raw = path.read_bytes()
+        cached = (signature, raw, gzip.compress(raw, 6, mtime=0),
+                  hashlib.sha256(raw).hexdigest()[:32], st.st_mtime)
+        _entry_files[path] = cached
+    return cached[1:]
+
+
+def _not_modified(request: Request, etag: str, mtime: float | None) -> bool:
+    """RFC 9110 13.1: If-None-Match decides alone when it is present; the date
+    is only consulted for a client that sent no validator."""
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match is not None:
+        tags = [t.strip().removeprefix("W/") for t in if_none_match.split(",")]
+        return "*" in tags or etag in tags
+    since = request.headers.get("if-modified-since")
+    if since and mtime is not None:
+        try:
+            return int(mtime) <= parsedate_to_datetime(since).timestamp()
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
+def _entry_response(request: Request, raw: bytes, gzipped: bytes, digest: str,
+                    mtime: float | None, media_type: str,
+                    cache_control: str = _REVALIDATE) -> Response:
+    """One of the three entry files, or a 304 when the browser already has it.
+
+    The ETag is a hash of the bytes sent, so it is a strong one, and the
+    compressed variant carries its own (same resource, different bytes)."""
+    use_gzip = "gzip" in request.headers.get("accept-encoding", "")
+    etag = f'"{digest}-gzip"' if use_gzip else f'"{digest}"'
+    headers = {"Cache-Control": cache_control, "ETag": etag, "Vary": "Accept-Encoding"}
+    if mtime is not None:
+        headers["Last-Modified"] = formatdate(mtime, usegmt=True)
+    if _not_modified(request, etag, mtime):
+        return Response(status_code=304, headers=headers)
+    if use_gzip:
+        headers["Content-Encoding"] = "gzip"
+    return Response(gzipped if use_gzip else raw, media_type=media_type, headers=headers)
 
 
 @app.get("/styles.css", include_in_schema=False)
-async def serve_styles():
-    return FileResponse(FRONTEND_DIR / "styles.css", media_type="text/css", headers=_REVALIDATE)
+async def serve_styles(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "styles.css"), "text/css")
 
 
 @app.get("/app.js", include_in_schema=False)
-async def serve_app_js():
-    return FileResponse(FRONTEND_DIR / "app.js", media_type="text/javascript", headers=_REVALIDATE)
+async def serve_app_js(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
 
 
 # index.html is read once at import; each request re-injects the instance
@@ -612,14 +692,24 @@ _INDEX_HTML = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
 _INDEX_PLACEHOLDER = "<!--WT_DEFAULTS-->"
 
 
-def _serve_index():
+@lru_cache(maxsize=4)
+def _index_with(blob: str) -> tuple[bytes, bytes, str, None]:
+    """index.html with the defaults blob in place, in the shape _entry_file
+    returns. No modification date: this page changes with a setting, not with
+    a file, so only its ETag can say whether a browser's copy is current."""
+    raw = _INDEX_HTML.replace(_INDEX_PLACEHOLDER, blob).encode("utf-8")
+    return raw, gzip.compress(raw, 6, mtime=0), hashlib.sha256(raw).hexdigest()[:32], None
+
+
+def _serve_index(request: Request, cache_control: str = _REVALIDATE):
     """Serve index.html. When there are no instance defaults to inject (hosted,
-    or a self-host install that set none) fall back to FileResponse so the
-    ETag/Last-Modified conditional-GET (304) path is preserved and the head is
-    byte-identical to the static file. Only a self-host instance WITH a default
-    theme or name pays the per-request injection + full-body transfer."""
+    or a self-host install that set none) the file is served as it is on disk,
+    byte-identical. A self-host instance WITH a default theme or name gets the
+    injected copy; both answer a conditional GET with a 304."""
+    html_type = "text/html; charset=utf-8"
     if not (settings.config_panel_enabled and (settings.default_theme or settings.instance_name)):
-        return FileResponse(FRONTEND_DIR / "index.html", headers=_REVALIDATE)
+        return _entry_response(request, *_entry_file(FRONTEND_DIR / "index.html"),
+                               html_type, cache_control)
     payload = json.dumps({"theme": settings.default_theme, "name": settings.instance_name})
     # json.dumps escapes quotes/backslashes but NOT "</script>" or the JS line
     # separators U+2028/U+2029, so an instance_name containing those could break
@@ -628,13 +718,12 @@ def _serve_index():
     payload = (payload.replace("<", "\\u003c").replace(">", "\\u003e")
                       .replace(chr(0x2028), "\\u2028").replace(chr(0x2029), "\\u2029"))
     blob = f"<script>window.__WT_DEFAULTS__={payload}</script>"
-    html = _INDEX_HTML.replace(_INDEX_PLACEHOLDER, blob)
-    return HTMLResponse(html, headers=_REVALIDATE)
+    return _entry_response(request, *_index_with(blob), html_type, cache_control)
 
 
 @app.get("/")
-async def serve_frontend():
-    return _serve_index()
+async def serve_frontend(request: Request):
+    return _serve_index(request)
 
 
 # Direct share URLs like https://waytrace.org/s/abc123 (no hash fragment)
@@ -642,5 +731,5 @@ async def serve_frontend():
 # its #/s/{url_id} hash route on boot. Without this, pasted/email-stripped
 # links return 404 and the scan is unreachable.
 @app.get("/s/{url_id}", include_in_schema=False)
-async def serve_scan_view(url_id: str):
-    return _serve_index()
+async def serve_scan_view(url_id: str, request: Request):
+    return _serve_index(request)
