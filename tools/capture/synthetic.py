@@ -1130,3 +1130,110 @@ def icon(url: str, timestamp: str = "") -> bytes | None:
     else:
         colours = _ICON_ERAS[1 if year <= 2009 else 2 if year <= 2016 else 3]
     return _png(32, *colours)
+
+
+# ---------------------------------------------------------------------------
+# Common Crawl, for an instance where COMMONCRAWL_ENABLED is on
+# ---------------------------------------------------------------------------
+# A second archive of the main site, thinner than the first, as Common Crawl
+# is: one crawl a year from 2014, and in each a third of the pages the site
+# had that year, captured on the crawl's own dates. The shapes are those the
+# backend reads (services/commoncrawl.py, services/cc_fetch.py): index rows
+# with a crawl file, an offset and a length, and WARC records, one gzip member
+# each, laid end to end in one crawl file per crawl. Nothing is fetched and
+# nothing here imports the backend.
+
+CC_INDEX_ORIGIN = "https://index.commoncrawl.org"
+CC_FIRST_YEAR = 2014
+
+
+def cc_crawls() -> list[dict]:
+    """The crawl list, newest first, in the shape of collinfo.json."""
+    out = []
+    for year in range(LAST_CRAWL[0], CC_FIRST_YEAR - 1, -1):
+        week = 5 + (year * 7) % 40
+        month = 1 + week // 5
+        out.append({"id": f"CC-MAIN-{year}-{week:02d}", "name": f"{year} crawl",
+                    "from": f"{year}-{month:02d}-02T00:00:00", "to": f"{year}-{month:02d}-15T00:00:00",
+                    "cdx-api": f"{CC_INDEX_ORIGIN}/CC-MAIN-{year}-{week:02d}-index"})
+    return out
+
+
+def _cc_file(crawl: str) -> str:
+    return f"crawl-data/{crawl}/segments/1700000000000.{crawl[8:12]}/warc/{crawl}-00000.warc.gz"
+
+
+def _cc_warc(url: str, timestamp: str, html: str, headers: dict) -> bytes:
+    body = html.encode("utf-8")
+    head = "HTTP/1.1 200 \r\n" + "".join(f"{k}: {v}\r\n" for k, v in sorted(headers.items())
+                                         if k.lower() not in ("content-length", "transfer-encoding",
+                                                              "content-encoding"))
+    head += "X-Crawler-Content-Encoding: gzip\r\n" + f"Content-Length: {len(body)}\r\n\r\n"
+    block = head.encode("latin-1", "replace") + body
+    ts = timestamp
+    warc = (f"WARC/1.0\r\nWARC-Type: response\r\n"
+            f"WARC-Date: {ts[:4]}-{ts[4:6]}-{ts[6:8]}T{ts[8:10]}:{ts[10:12]}:{ts[12:14]}Z\r\n"
+            f"WARC-Target-URI: {url}\r\n"
+            "Content-Type: application/http; msgtype=response\r\n"
+            f"Content-Length: {len(block)}\r\n\r\n").encode()
+    # mtime 0 and level 9: the same bytes on every run.
+    c = zlib.compressobj(9, zlib.DEFLATED, 31)
+    return c.compress(warc + block + b"\r\n\r\n") + c.flush()
+
+
+@lru_cache(maxsize=1)
+def _cc_archive() -> tuple[tuple[dict, ...], dict[str, bytes], dict[tuple[str, str], tuple[str, int, int]]]:
+    """(index rows, crawl files by name, record place by (url, timestamp))."""
+    rows: list[dict] = []
+    files: dict[str, bytearray] = {}
+    places: dict[tuple[str, str], tuple[str, int, int]] = {}
+    for crawl in sorted(cc_crawls(), key=lambda c: c["id"]):
+        year, day = int(crawl["id"][8:12]), crawl["from"][:10].replace("-", "")
+        name = _cc_file(crawl["id"])
+        data = files.setdefault(name, bytearray())
+        for host, path, stamps in _acme_pages():
+            if not any(ts[:4] == str(year) for ts in stamps):
+                continue
+            pick = int(hashlib.md5(f"cc{crawl['id']}{host}{path}".encode()).hexdigest(), 16)
+            if pick % 3:
+                continue
+            ts = f"{day}{(pick >> 8) % 24:02d}{(pick >> 16) % 60:02d}{(pick >> 24) % 60:02d}"
+            url = f"{'https' if year >= 2017 else 'http'}://{host}{path}"
+            html, headers = _acme_html(host, path, ts)
+            member = _cc_warc(url, ts, html, headers)
+            offset = len(data)
+            data += member
+            places[(url, ts)] = (name, offset, len(member))
+            rows.append({"timestamp": ts, "url": url, "status": "200", "mimetype": "text/html",
+                         "digest": hashlib.sha1(f"cc{host}{path}{year}".encode()).hexdigest()[:32].upper(),
+                         "crawl": crawl["id"], "filename": name, "offset": offset,
+                         "length": len(member), "source": "commoncrawl"})
+    rows.sort(key=lambda r: (r["timestamp"], r["url"]))
+    return tuple(rows), {k: bytes(v) for k, v in files.items()}, places
+
+
+def cc_index(domain: str) -> dict:
+    """What services/commoncrawl.read_index returns for ``domain``: the main
+    site has its thin second archive, every other name has nothing."""
+    domain = (domain or "").lower()
+    rows = [dict(r) for r in _cc_archive()[0]] if domain == DOMAIN else []
+    crawls = []
+    for c in sorted(cc_crawls(), key=lambda c: c["from"]):
+        mine = [r for r in rows if r["crawl"] == c["id"]]
+        crawls.append({"id": c["id"], "from": c["from"][:10], "to": c["to"][:10],
+                       "pages_total": 1 if mine else 0, "pages_read": 1 if mine else 0,
+                       "pages_planned": 1 if mine else 0, "rows": len(mine), "usable": len(mine),
+                       "complete": True, "error": None})
+    hosts = sorted({(urlsplit(r["url"]).hostname, r["timestamp"][:6]): r["timestamp"]
+                    for r in rows}.items())
+    return {"snapshots": rows, "total_found": len(rows), "crawls": crawls,
+            "host_rows": [{"url": f"https://{h}/", "timestamp": ts} for (h, _m), ts in hosts],
+            "partial": False, "stopped": None, "requests": 0}
+
+
+def cc_record(filename: str, offset: int, length: int) -> bytes | None:
+    """The bytes a range request on data.commoncrawl.org would return."""
+    data = _cc_archive()[1].get(filename)
+    if data is None or offset < 0 or length <= 0 or offset + length > len(data):
+        return None
+    return data[offset:offset + length]
