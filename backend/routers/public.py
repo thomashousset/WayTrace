@@ -152,6 +152,10 @@ def _live_to_payload(live: dict) -> dict:
         # Seconds of each step already over, and the pause in progress.
         "timings": timings,
         "archive_pause": pause,
+        # The archive the scan reads ("wayback", "commoncrawl" or "both"), so
+        # the running-scan page shows Common Crawl's state only to scans that
+        # read it.
+        "source": getattr(live.get("config"), "source", None) or "wayback",
     }
 
 
