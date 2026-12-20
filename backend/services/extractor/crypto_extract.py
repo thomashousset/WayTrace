@@ -27,6 +27,7 @@ import re
 from loguru import logger
 from selectolax.parser import HTMLParser
 
+from .helpers import remove_nodes
 from .patterns import (
     BTC_LEGACY_RE,
     BTC_BECH32_RE,
@@ -376,11 +377,10 @@ def _strip_noise_tags(html: str) -> str:
     except Exception:
         return html
     for tag in ("script", "style", "svg", "noscript", "template"):
-        for node in tree.css(tag):
-            try:
-                node.decompose()
-            except Exception:
-                pass
+        try:
+            remove_nodes(tree.css(tag))
+        except Exception:
+            pass
     # selectolax doesn't expose a clean attribute-strip primitive; the
     # remaining text() output already drops attribute values, but we want
     # tag attributes gone too. Easiest: serialize back via .html and run a

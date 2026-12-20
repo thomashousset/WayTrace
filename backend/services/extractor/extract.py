@@ -29,6 +29,7 @@ from .helpers import (
     bucket_key,
     is_email_excluded,
     normalize_phone,
+    remove_nodes,
     phone_display,
     strip_wayback_artifacts,
     ts_to_month,
@@ -548,8 +549,7 @@ def _strip_noise_for_phones(html: str) -> str:
     """
     local = HTMLParser(html)
     for tag in _PHONE_NOISE_TAGS:
-        for node in local.css(tag):
-            node.decompose()
+        remove_nodes(local.css(tag))
     return local.text(separator=" ")
 
 
