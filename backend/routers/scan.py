@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -13,7 +14,7 @@ from loguru import logger
 
 from config import settings
 from db import save_job as _save_job_to_db
-from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages
+from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_urls
 from selectolax.parser import HTMLParser
 from models import (
     DateRange,
@@ -27,7 +28,8 @@ from models import (
     SubdomainGroup,
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
-from services import archive_events, archive_health, archive_rate
+from services.cdx import cached_inventory
+from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -261,6 +263,25 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
     )
 
 
+@asynccontextmanager
+async def _archive_turn_for_scan(job_id: str):
+    """This machine's turn to talk to archive.org, for one scan.
+
+    A command-line scan in another process runs its own governor; the two
+    would add their rates up. The scan waits for that process to be done
+    (scans of this server share one turn, they already share one governor).
+    The wait is not counted in the scan's time limit."""
+    try:
+        async with archive_lock.archive_turn(wait_seconds=0):
+            yield
+            return
+    except archive_lock.ArchiveBusy:
+        pass
+    logger.info("Job {} waits for another WayTrace process to finish with archive.org", job_ref(job_id))
+    async with archive_lock.archive_turn():
+        yield
+
+
 async def run_scan(
     job_id: str,
     config: ScanConfig | None = None,
@@ -309,10 +330,11 @@ async def run_scan(
             pass
         logger.info("Scan started for job {}", job_ref(job_id))
 
-        await asyncio.wait_for(
-            _scan_pipeline(job_id, domain, start, config, selected_snapshots),
-            timeout=settings.scan_timeout_seconds,
-        )
+        async with _archive_turn_for_scan(job_id):
+            await asyncio.wait_for(
+                _scan_pipeline(job_id, domain, start, config, selected_snapshots),
+                timeout=settings.scan_timeout_seconds,
+            )
     except asyncio.TimeoutError as exc:
         logger.warning("Job {} timed out after {}s", job_ref(job_id), settings.scan_timeout_seconds)
         code, message = classify_failure(exc)
@@ -540,6 +562,77 @@ async def _fetch_index(domain: str) -> dict:
             return held
 
 
+def _inventory_cap() -> int:
+    try:
+        return max(0, int(settings.url_inventory_max or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _inventory_of_index(domain: str, cdx_result: dict) -> tuple[bytes | None, str | None, int | None]:
+    """The URL inventory of the index this scan read: (compressed inventory,
+    why there is none, its age in seconds). Never a request.
+
+    Read live, the index answer carries it. Served from the cache, it is the
+    file kept beside it, and an index cached before inventories existed has
+    none ("old_index"). An answer that is neither (one from a stand-in for
+    archive.org, such as the offline capture tool) is all the index the scan
+    has, and the inventory is built from its rows."""
+    if _inventory_cap() <= 0:
+        return None, "disabled", None
+    packed = cdx_result.get("urls_packed")
+    if packed:
+        return packed, None, _index_age(cdx_result)
+    if cdx_result.get("cached_at"):
+        held = await cached_inventory(domain, cdx_result.get("collapse", "timestamp:6"))
+        if held is not None:
+            return held[0], None, int(held[1])
+        return None, "old_index", None
+    try:
+        packed = await asyncio.to_thread(
+            url_inventory.build_packed, domain, cdx_result.get("snapshots") or [], _inventory_cap())
+        return packed, None, None
+    except Exception as exc:
+        logger.warning("URL inventory not built: {!r}", exc)
+        return None, "error", None
+
+
+async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None, int | None]:
+    """The URL inventory for a scan handed its captures: the one kept beside
+    the index the scope page read, from this server's cache. Nothing is asked
+    of archive.org to get one ("no_index" when there is none)."""
+    if _inventory_cap() <= 0:
+        return None, "disabled", None
+    held = await cached_inventory(domain)
+    if held is None:
+        return None, "no_index", None
+    return held[0], None, int(held[1])
+
+
+async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
+                          age: int | None, pages: list[dict]) -> dict:
+    """Store the scan's URL inventory, with what the scan did with each
+    address, and return what its meta says about it (meta.urls). Best effort:
+    an inventory that cannot be kept never costs the scan."""
+    if packed is None:
+        return {"available": False, "reason": missing or "no_index"}
+    try:
+        live = await store.get_job(job_id)
+        url_id = live.get("url_id") if live else None
+        if not url_id:
+            return {"available": False, "reason": "error"}
+
+        def _attach() -> tuple[dict, bytes]:
+            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages)
+            return inventory["summary"], url_inventory.pack(inventory)
+        summary, data = await asyncio.to_thread(_attach)
+        await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
+        return {"available": True, "index_age_seconds": age, **summary}
+    except Exception as exc:
+        logger.warning("URL inventory not kept for job {}: {!r}", job_ref(job_id), exc)
+        return {"available": False, "reason": "error"}
+
+
 def _index_age(cdx_result: dict) -> int | None:
     """Seconds since this index was read from archive.org, None when it has
     just been (no cache involved)."""
@@ -568,11 +661,15 @@ async def _scan_pipeline(
         # reader chose the captures (the scope page says how old its list is).
         index_age = None
         index_stale = False
+        # The URL inventory (services/url_inventory.py), compressed, from the
+        # index rows the scan already holds; or why there is none.
+        inventory, inventory_missing, inventory_age = None, None, None
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
                 job_id, step="Using selected snapshots...", progress=10
             )
+            inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
             total_found = len(snap_list)
             selected = snap_list
@@ -592,6 +689,7 @@ async def _scan_pipeline(
             probe.phase("index_seconds", time.monotonic() - _index_started)
             index_age = _index_age(cdx_result)
             index_stale = bool(cdx_result.get("stale"))
+            inventory, inventory_missing, inventory_age = await _inventory_of_index(domain, cdx_result)
 
             # Phase 2: Filtering
             await store.update_job(
@@ -620,6 +718,10 @@ async def _scan_pipeline(
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
                         "archive": probe.archive(),
+                        # No page to read, but the index still lists what
+                        # the domain served: documents, files, dead links.
+                        "urls": await _keep_inventory(
+                            job_id, inventory, inventory_missing, inventory_age, []),
                     },
                     results=empty_results,
                 )
@@ -803,6 +905,8 @@ async def _scan_pipeline(
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
+        urls_meta = await _keep_inventory(job_id, inventory, inventory_missing, inventory_age, pages)
+        inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
 
@@ -897,6 +1001,10 @@ async def _scan_pipeline(
             "index_stale": index_stale,
             "date_first_seen": date_first,
             "date_last_seen": date_last,
+            # The URL inventory: totals by state and kind, per year, and how
+            # it was built (see services/url_inventory.py); the addresses are
+            # listed by /api/s/{url_id}/urls.
+            "urls": urls_meta,
             "scan_duration_seconds": duration,
             # How many entities the scan actually produced. db.admin_recent_jobs
             # already read meta["total_findings"], but nothing ever wrote it, so
@@ -1037,6 +1145,9 @@ def _get_assembly_sem() -> asyncio.Semaphore:
     return _assembly_sem
 
 
+_PREFLIGHT_TURN_WAIT_SECONDS = 10.0
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
 async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
@@ -1048,7 +1159,18 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
     send a request while the breaker is open.
     """
     try:
-        cdx_result = await _fetch_index(body.domain)
+        # A preflight does not wait long for another WayTrace process on this
+        # machine (a command-line scan) to give up its turn: it says so.
+        async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
+            cdx_result = await _fetch_index(body.domain)
+    except archive_lock.ArchiveBusy:
+        raise HTTPException(
+            status_code=503,
+            detail={"error": "archive_busy_local",
+                    "message": "Another WayTrace process on this machine is using archive.org "
+                               "(a command-line scan, most likely). Try again once it has finished.",
+                    "retry_after": 60},
+        )
     except RuntimeError as exc:
         # The code and its sentence, as a failed scan records them. The raw
         # exception used to be the message, archive URL included, followed by
@@ -1098,8 +1220,8 @@ def _apply_hosted_ceiling(
 
     - user-selected snapshots over the ceiling are trimmed to a representative
       year-proportional subset (not just the newest N),
-    - otherwise the per-scan cap is clamped down, and a missing cap is defaulted
-      to the ceiling so a hosted scan is "max but bounded".
+    - otherwise an explicit per-scan cap is clamped down; a missing cap is left
+      to the depth, which filter_snapshots bounds by the ceiling.
     """
     ceiling = settings.hosted_snapshot_ceiling
     if not ceiling or ceiling <= 0:
@@ -1108,10 +1230,11 @@ def _apply_hosted_ceiling(
         if len(sel_snaps) > ceiling:
             sel_snaps = _allocate_budget_by_year(sel_snaps, ceiling)
         return config, sel_snaps
-    if config is None:
-        return ScanConfig(cap=ceiling), sel_snaps
-    if config.cap is None:
-        return config.model_copy(update={"cap": ceiling}), sel_snaps
+    # A missing cap stays missing: each depth has its own (quick: 500), and
+    # filter_snapshots bounds it by the ceiling. Filling it in with the
+    # ceiling made a quick scan read up to the ceiling.
+    if config is None or config.cap is None:
+        return config, sel_snaps
     if config.cap > ceiling:
         return config.model_copy(update={"cap": ceiling}), sel_snaps
     return config, sel_snaps

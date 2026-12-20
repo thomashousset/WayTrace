@@ -47,6 +47,10 @@ _FR_CONTEXT_RE = re.compile(
 )
 
 
+_TVA_CONTEXT_RE = re.compile(r"TVA|VAT|intra[\s\-]?com|USt", re.IGNORECASE)
+_TVA_CONTEXT_WINDOW = 40
+
+
 def _luhn_ok(digits: str) -> bool:
     """Return True iff *digits* satisfies the standard Luhn checksum."""
     total = 0
@@ -190,12 +194,26 @@ def extract_french_business_ids(html: str) -> list[dict]:
 
     for m in TVA_FR_RE.finditer(html):
         raw = m.group(0)
-        normalized = raw.replace(" ", "").replace(".", "").upper()
+        normalized = raw.replace(" ", "").replace(".", "").replace("-", "").upper()
+        check, siren = normalized[2:4], normalized[4:]
+        if check.isdigit():
+            # A numeric key is computed from the SIREN: (12 + 3 x (SIREN mod
+            # 97)) mod 97. Any FR + 11 digits used to pass, a product code or
+            # a wrong number included.
+            if int(check) != (12 + 3 * (int(siren) % 97)) % 97 or not _luhn_ok(siren):
+                continue
+            validated = True
+        else:
+            # Letter keys (rare, old) cannot be checked: kept next to the
+            # word only.
+            if not _TVA_CONTEXT_RE.search(html, max(0, m.start() - _TVA_CONTEXT_WINDOW), m.start()):
+                continue
+            validated = False
         key = ("tva_fr", normalized)
         if key in seen:
             continue
         seen.add(key)
-        out.append({"type": "tva_fr", "value": normalized, "raw": raw, "validated": False})
+        out.append({"type": "tva_fr", "value": normalized, "raw": raw, "validated": validated})
 
     for m in RCS_RE.finditer(html):
         city = m.group(1).strip()

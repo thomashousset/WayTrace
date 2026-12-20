@@ -9,6 +9,9 @@ Surfaces handled:
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import re
 
 from selectolax.parser import HTMLParser
@@ -113,7 +116,60 @@ def _clean_fp(raw: str) -> str:
 
 
 def _pivot_fingerprint(fp: str) -> str:
-    return f"https://keys.openpgp.org/search?q=0x{fp[:16]}"
+    # The whole fingerprint. The link used to carry its first 16 digits as a
+    # key ID; the long key ID of a version 4 key is its LAST 16, so the search
+    # found nothing.
+    return f"https://keys.openpgp.org/search?q={fp}"
+
+
+# Tags a CMS wrapped the lines of a block in (<br>, <p>).
+_ARMOR_TAG_RE = re.compile(r"<[^<>]{0,200}>")
+
+
+def _armor_payload(body: str) -> str:
+    """The base64 of an armored block: no tags, no armor headers ("Version:
+    GnuPG v2", "Comment: ..."), no checksum line, no whitespace."""
+    kept = []
+    for line in _ARMOR_TAG_RE.sub("\n", body).splitlines():
+        line = "".join(line.split())
+        # Base64 holds no colon, so a line with one is a header; the CRC-24
+        # line is the only one that opens on "=".
+        if not line or ":" in line or line.startswith("="):
+            continue
+        kept.append(line)
+    return "".join(kept)
+
+
+def _v4_fingerprint(payload: str) -> str | None:
+    """Fingerprint of the key a PUBLIC block opens on, when it is a version 4
+    key: SHA-1 over 0x99, the two-byte length and the public-key packet
+    (RFC 4880, 12.2). None for anything else (another version, a block cut
+    short, text that is not base64)."""
+    try:
+        data = base64.b64decode(payload + "=" * (-len(payload) % 4))
+    except (binascii.Error, ValueError):
+        return None
+    if len(data) < 8 or not data[0] & 0x80:
+        return None
+    first = data[0]
+    if first & 0x40:                      # new packet format
+        tag, length, start = first & 0x3F, data[1], 2
+        if length >= 224:
+            if length != 255:
+                return None               # partial lengths: not a key packet
+            length, start = int.from_bytes(data[2:6], "big"), 6
+        elif length >= 192:
+            length, start = ((length - 192) << 8) + data[2] + 192, 3
+    else:                                 # old packet format
+        tag, size = (first >> 2) & 0x0F, (1, 2, 4, 0)[first & 0x03]
+        if not size:
+            return None
+        length, start = int.from_bytes(data[1:1 + size], "big"), 1 + size
+    packet = data[start:start + length]
+    if tag != 6 or len(packet) != length or length > 0xFFFF or packet[:1] != b"\x04":
+        return None
+    digest = hashlib.sha1(b"\x99" + length.to_bytes(2, "big") + packet)  # noqa: S324 - the format's own hash
+    return digest.hexdigest().upper()
 
 
 def _window(low: str, start: int, end: int) -> str:
@@ -135,19 +191,26 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
     # 1. Armored key blocks (public + private).
     for kind, body in _pgp_blocks(raw_text):
         armor = kind.lower()  # "public" / "private"
-        compact = re.sub(r"\s+", "", body)
-        if len(compact) < 20:
+        payload = _armor_payload(body)
+        if len(payload) < 20:
             continue
-        identifier = compact[:16]
-        update_entity(
-            store, f"block:{armor}:{identifier}", month,
-            {
-                "kind": "block",
-                "armor": armor,
-                "identifier": identifier,
-                "pivot_url": "",
-            },
-        )
+        # The identifier used to be the first 16 characters of the block,
+        # armor headers included: "Version:GnuPGv2m" for every key GnuPG 2
+        # exported, so two different keys were one finding. A public key is
+        # now named by its real fingerprint when the block opens on a version
+        # 4 key, anything else by a digest of its base64. Never by the key
+        # material itself: a private block is a secret.
+        fingerprint = _v4_fingerprint(payload) if armor == "public" else None
+        identifier = fingerprint or "sha256:" + hashlib.sha256(payload.encode("utf-8", "replace")).hexdigest()[:16]
+        info = {
+            "kind": "block",
+            "armor": armor,
+            "identifier": identifier,
+            "pivot_url": _pivot_fingerprint(fingerprint) if fingerprint else "",
+        }
+        if fingerprint:
+            info["key_id"] = fingerprint[-16:]
+        update_entity(store, f"block:{armor}:{identifier}", month, info)
 
     # A contiguous fingerprint and a key ID are only kept next to a PGP word:
     # on a page that holds none of these words, the two scans find nothing.
@@ -180,7 +243,8 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
                 store, f"fingerprint:{fp}", month,
                 {
                     "kind": "fingerprint",
-                    "identifier": fp[:16],
+                    "identifier": fp,
+                    "key_id": fp[-16:],
                     "pivot_url": _pivot_fingerprint(fp),
                 },
             )

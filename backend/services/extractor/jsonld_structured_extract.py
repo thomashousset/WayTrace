@@ -9,9 +9,17 @@ from __future__ import annotations
 import json
 import re
 
+from loguru import logger
 from selectolax.parser import HTMLParser
 
-from .helpers import canonicalize_phone_key, normalize_phone, phone_display, update_entity
+from .helpers import (
+    canonicalize_phone_key,
+    jsonld_text,
+    jsonld_texts,
+    normalize_phone,
+    phone_display,
+    update_entity,
+)
 
 
 # A "name" coming out of a JSON-LD Organization block must not be a URL.
@@ -34,7 +42,11 @@ def extract_jsonld_structured(
             data = json.loads(node.text())
         except (json.JSONDecodeError, TypeError):
             continue
-        walk_jsonld_structured(data, month, accum, domain)
+        # One block that cannot be read must not cost the blocks after it.
+        try:
+            walk_jsonld_structured(data, month, accum, domain)
+        except Exception as exc:  # noqa: BLE001 - a third party wrote the block
+            logger.warning("JSON-LD block skipped: {}: {}", type(exc).__name__, exc)
 
 
 # Schema.org @type values that carry organisation semantics. Kept as a
@@ -70,32 +82,35 @@ def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
         # Accept both the string form and any list element matching _ORG_TYPES.
         raw_type = data.get("@type", "")
         if isinstance(raw_type, list):
-            schema_type = next((t for t in raw_type if t in _ORG_TYPES), "")
+            schema_type = next((t for t in raw_type if isinstance(t, str) and t in _ORG_TYPES), "")
         else:
-            schema_type = raw_type if raw_type in _ORG_TYPES else ""
+            schema_type = raw_type if isinstance(raw_type, str) and raw_type in _ORG_TYPES else ""
 
         if schema_type:
-            name = (data.get("name") or "").strip()
+            name = jsonld_text(data.get("name"))
             # Reject URL-shaped values: some sites put their canonical URL
             # in `name` by mistake.
             if name and len(name) > 1 and not _looks_like_url(name):
                 info = {"name": name, "type": schema_type}
-                if data.get("url"):
-                    info["url"] = data["url"]
+                url = jsonld_text(data.get("url"))
+                if url:
+                    info["url"] = url
                 if data.get("logo"):
                     logo = data["logo"]
-                    if isinstance(logo, str):
+                    if isinstance(logo, dict):
+                        logo = logo.get("url", "")
+                    logo = jsonld_text(logo)
+                    if logo:
                         info["logo"] = logo
-                    elif isinstance(logo, dict):
-                        info["logo"] = logo.get("url", "")
                 update_entity(accum.setdefault("organizations", {}), name.lower(), month, info)
 
         address = data.get("address")
         if isinstance(address, dict) and address.get("@type") == "PostalAddress":
-            street = address.get("streetAddress", "")
-            city = address.get("addressLocality", "")
-            postal = address.get("postalCode", "")
-            country = address.get("addressCountry", "")
+            # "streetAddress": ["1 rue A", "Bât B"] is one street on two lines.
+            street = ", ".join(jsonld_texts(address.get("streetAddress")))
+            city = jsonld_text(address.get("addressLocality"))
+            postal = jsonld_text(address.get("postalCode"))
+            country = jsonld_text(address.get("addressCountry"))
             if street or city:
                 addr_str = ", ".join(filter(None, [street, postal, city, country]))
                 update_entity(
@@ -103,8 +118,11 @@ def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
                     {"street": street, "city": city, "postal_code": postal, "country": country},
                 )
 
-        phone = data.get("telephone", "")
-        if phone and len(phone) >= 7:
+        # A number may be written as a JSON number (33142685300), and a node
+        # may list several.
+        for phone in jsonld_texts(data.get("telephone")):
+            if len(phone) < 7:
+                continue
             normalized = normalize_phone(phone)
             digits = re.sub(r"[^\d]", "", normalized)
             if 7 <= len(digits) <= 15:

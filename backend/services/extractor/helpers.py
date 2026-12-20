@@ -47,6 +47,44 @@ def update_entity(
         entry["_untracked"] = True
 
 
+def jsonld_text(value, _depth: int = 0) -> str:
+    """The text of a JSON-LD value, whatever its shape.
+
+    Schema.org lets a property hold a string, a number, a language-tagged
+    value ({"@value": "Acme", "@language": "fr"}), a node ({"name": ...}) or
+    a list of any of these. The readers called .strip() and len() on what
+    they got: one such value raised, and the blocks after it on the page were
+    lost. A list gives its first textual element; anything else gives "".
+    """
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, (int, float)):
+        return str(value)
+    if _depth >= 4:
+        return ""
+    if isinstance(value, dict):
+        for key in ("@value", "name"):
+            text = jsonld_text(value.get(key), _depth + 1)
+            if text:
+                return text
+        return ""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            text = jsonld_text(item, _depth + 1)
+            if text:
+                return text
+    return ""
+
+
+def jsonld_texts(value) -> list[str]:
+    """Every textual element of a JSON-LD value that may be a list
+    ("telephone": ["+33 1 ...", "+33 6 ..."])."""
+    items = value if isinstance(value, (list, tuple)) else [value]
+    return [t for t in (jsonld_text(v) for v in items) if t]
+
+
 _GIT_HOSTS = {"github.com", "gitlab.com", "bitbucket.org", "ssh.dev.azure.com",
               "vs-ssh.visualstudio.com", "codeberg.org", "git.sr.ht"}
 # 32 hex digits is a Sentry DSN key. Shorter runs are left alone: a
@@ -116,8 +154,14 @@ def is_email_excluded(email: str) -> bool:
     return False
 
 
+# The trunk "(0)" written after a country code: +33 (0)1 42 68 53 00 is
+# dialled +33 1 42 68 53 00. Kept, it made +330142685300, a number that does
+# not exist and did not merge with the same number written without it.
+_TRUNK_ZERO_RE = re.compile(r"^(\s*\+\d{1,3})[\s.\-]*\(0\)")
+
+
 def normalize_phone(raw: str) -> str:
-    return re.sub(r"[^\d+]", "", raw)
+    return re.sub(r"[^\d+]", "", _TRUNK_ZERO_RE.sub(r"\1", raw))
 
 
 def canonicalize_phone_key(digits_only: str) -> str:
@@ -141,6 +185,9 @@ def canonicalize_phone_key(digits_only: str) -> str:
         return digits_only
     if len(digits_only) == 11 and digits_only.startswith("33"):
         return digits_only
+    # 0033 is +33 dialled from abroad with the international prefix.
+    if len(digits_only) == 13 and digits_only.startswith("0033"):
+        return digits_only[2:]
     if (
         len(digits_only) == 10
         and digits_only.startswith("0")
@@ -380,12 +427,15 @@ _BUCKET_SHAPES = (
     # separator AND inside the piece, a run of hyphens split every possible
     # way: "s3" plus 60 hyphens froze the worker for hours.
     (re.compile(r"^s3(?:[.\-][a-z0-9\-]+(?:\.[a-z0-9\-]+)*)?\.amazonaws\.com/(?P<b>[a-z0-9._\-]+)"), "s3"),
-    (re.compile(r"^storage\.googleapis\.com/(?P<b>[a-z0-9._\-]+)"), "gcs"),
+    (re.compile(r"^(?P<b>[a-z0-9][a-z0-9._\-]{0,62})\.storage\.googleapis\.com(?:[/:?#]|$)"), "gcs"),
+    (re.compile(r"^storage\.(?:googleapis|cloud\.google)\.com/(?P<b>[a-z0-9._\-]+)"), "gcs"),
+    (re.compile(r"^firebasestorage\.googleapis\.com/v0/b/(?P<b>[a-z0-9._\-]+)"), "gcs"),
     # <account>.blob.core.windows.net[/<container>]
     (re.compile(r"^(?P<b>[a-z0-9]+\.blob\.core\.windows\.net(?:/[a-z0-9\-$]+)?)"), "azure"),
     # <region>.digitaloceanspaces.com/<bucket> (path-style), then virtual-hosted
     (re.compile(r"^[a-z]{3}\d\.digitaloceanspaces\.com/(?P<b>[a-z0-9.\-]+)"), "do"),
-    (re.compile(r"^(?P<b>[a-z0-9.\-]+?)\.(?:[a-z]{3}\d)\.digitaloceanspaces\.com|"
+    # The CDN endpoint adds ".cdn" after the region: not part of the name.
+    (re.compile(r"^(?P<b>[a-z0-9.\-]+?)\.(?:[a-z]{3}\d)(?:\.cdn)?\.digitaloceanspaces\.com|"
                 r"^(?P<b2>[a-z0-9.\-]+)\.digitaloceanspaces\.com"), "do"),
 )
 

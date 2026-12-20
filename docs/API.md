@@ -125,18 +125,24 @@ exception behind it stays in the server's database and log.
 
 The same progress, addressed by `job_id`: `status`, `progress`, `step`,
 `meta`, `results`, `url_id`, `total_in_queue`, and `position` /
-`eta_seconds` while queued. It only knows scans that are queued or running:
-once a scan has ended and been saved it answers `404`, and the report is read
-from `/api/s/{url_id}`.
+`eta_seconds` while queued. Once the scan has ended it keeps answering, from
+the saved scan, for as long as the scan is kept: `status` `completed`
+(`progress` 100, `step` `Scan complete`, with `meta` and `results`) or
+`failed` (`step` `Scan failed`, `meta.error`). It answers `404` for an
+unknown `job_id`, a scan deleted or past its retention, and a scan saved as
+queued or running that waits to be restored after a restart.
 
 ### GET /api/jobs/{job_id}/stream
 
 The same progress as Server-Sent Events. Events are `progress` (`status`,
 `progress`, `step`), `complete` (the same plus `meta` and `results`), `error`
-(the scan failed) and `expired` (the scan is no longer in memory: it ended, or
-was deleted). A stream opened on a running scan may end on `expired` rather
-than `complete`; either way the report is at `/api/s/{url_id}`. A comment line
-is sent every 15 seconds without news. A numeric `Last-Event-ID` header
+(the scan failed, with `error`, the failure code) and `expired`. A stream
+opened on a running scan ends on `complete` or `error` when the scan ends,
+even if it ends between two looks (the saved scan answers then). `expired`
+is sent only when the scan is gone: deleted, past its retention, or saved as
+queued or running and waiting to be restored after a restart. Opening
+the stream answers `404` when `/api/jobs/{job_id}` would. A comment line is
+sent every 15 seconds without news. A numeric `Last-Event-ID` header
 continues the event numbering; anything else is ignored.
 
 ### Stopping a scan
@@ -158,14 +164,271 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/search?q=...&limit=50` | Full-text search inside the scan's archived pages. Returns `results`, `count`, and `pages_indexed`, `pages_scraped` and `partial`, which say how much of the scan the search covers. |
 | `GET /api/s/{url_id}/export.html` | Standalone HTML report (offline viewing). |
 | `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta` and `results` as JSON. |
+| `GET /api/s/{url_id}/export.jsonl` | JSON Lines (`application/x-ndjson`): a `scan` record, then one `finding` record per line, with the same keys for every category. The format of `python -m waytrace scan --format jsonl`; fields in [SCHEMA.md](SCHEMA.md). |
 | `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`. A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
-| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it. |
-| `GET /api/local-scans?limit=50` | The scans this instance has run and still keeps, newest first (at most 100). |
+| `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
+| `GET /api/s/{url_id}/urls.csv` | The same addresses as CSV, every one the filters keep, formulas neutralised as in `export.csv`. |
+| `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
+| `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
+| `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
+| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory included. |
+| `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
 | `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
 
-The three exports and the search answer `404` for an unknown scan and `410`
-for an expired one. They read the saved scan: one that is still queued or
-running has no findings saved yet, and comes out empty.
+The exports, the search, the inventory and the comparison answer `404` for
+an unknown scan and `410` for an expired one. They read the saved scan: one
+that is still queued or running has no findings saved yet, and comes out
+empty (the inventory answers `available: false`).
+
+`GET /api/local-scans` takes `limit` (50 by default, 100 at most), `before`
+and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
+`created_at`, `completed_at`, newest first) and `next_before`: pass it as
+`before` to get the following page; it is `null` on the last one (a page
+shorter than `limit`). `q` keeps the scans whose domain contains that text,
+taken literally (`%` and `_` are not wildcards). It lists every scan of the
+instance: it is the self-hosted "My scans", for an instance that has no
+accounts.
+
+## URL inventory
+
+The capture index a scan reads lists every capture of the domain: when,
+which URL, what the server answered, the MIME type, a digest of the body.
+The scan downloads a few of the HTML pages answered `200`; the inventory
+keeps, from the same rows, one line per address. It costs no request: it is
+built from the rows the index request brings anyway, kept beside the cached
+index (so a scan that was handed its captures by the scope page gets the
+inventory of the index that page read, from the cache), and stored with the
+scan. It is deleted with the scan.
+
+**Addresses.** Two captures are of the same address when they differ only by
+the scheme, a leading `www.`, a default port (80, 443), the case of the
+host, or tracking and session parameters (`utm_*`, `fbclid`, `gclid`,
+`PHPSESSID`, `;jsessionid=`...). The case of the path, a trailing slash and
+every other parameter are kept: `/About` and `/about` are two addresses.
+
+**States**, decided on every capture of the address, never on a guess:
+
+| `state` | Rule |
+|---|---|
+| `removed` | Answered `200`, then, after the last `200` (and after any capture whose status the index does not give), captured again and answered `404` or `410` (`removed_by: "gone"`), or redirected from that very URL, same scheme and same host (`removed_by: "redirect"`). `gone` names the first capture that shows it, with its link. A redirect from another form of the address (`http://` to `https://`, the bare host to `www.`) is the site pointing at the form that answered, and proves nothing; nor do `401`, `403`, `451` or `5xx`. A `200` after a `404` is an outage that ended. |
+| `live` | Not removed, and the last `200` falls within the twelve months that end with the latest capture of the domain in the index (`meta.urls.recent_since`). |
+| `gone_quiet` | Not removed, and the last `200` is older: never captured again, or captured with an answer that proves nothing. The archive does not say it went away. |
+| `never_ok` | Never answered `200`. |
+
+A site that answers `200` on its error page escapes the method: such a
+removal is not seen. The index is a window (a capped number of rows, sorted
+by address, one capture per address and per month): `meta.urls.rows_read`
+says how many rows the inventory was built from, and `sampling` is
+`one_per_address` when the index had to fall back to one capture per
+address, in which case no removal can be seen at all.
+
+**Kinds**: `page`, `document` (PDF, office files, plain text), `archive`
+(ZIP, TAR, GZ, 7Z, RAR, SQL, BAK), `script`, `stylesheet`, `image`, `data`
+(JSON, XML, CSV, feeds, YAML), `other`. Taken from the MIME type of the last
+capture answered `200`, else from the extension of the path, else from the
+MIME type of any capture.
+
+**Sensitive names.** `sensitive` names the rule a path matched, from its
+name alone (nothing is downloaded for it): `vcs` (`/.git/`, `/.svn/`...),
+`env` (`.env`, `.htpasswd`, `/.ssh/`...), `key_material`, `db_dump`,
+`backup_archive`, `config_backup`, `backup_file`, `config_file`, `logs`,
+`export`, `info_page` (`phpinfo.php`, `server-status`...), `os_artifact`.
+A sensitive name served as `page` is most often an error page.
+
+**Bounds.** `URL_INVENTORY_MAX` addresses are kept (25 000 by default; `0`
+keeps no inventory). Past it, the least telling addresses are left out and
+counted in `dropped`, in this order of keeping: sensitive names, removed
+addresses, documents, archives and data files, pages that answered `200`,
+scripts and style sheets, then the rest; the most captured first within
+each. The totals of `meta.urls` count every address, kept or not.
+
+### meta.urls
+
+In the report (`GET /api/s/{url_id}`, `meta.urls`), enough to draw the view
+without listing anything:
+
+```json
+{
+  "available": true,
+  "addresses": 377, "kept": 377, "dropped": 0,
+  "rows_read": 2747, "rows_skipped": 0,
+  "sampling": "monthly",
+  "index_first": "2004-03", "index_last": "2025-06", "recent_since": "2024-07",
+  "index_age_seconds": null,
+  "by_state": { "live": 43, "removed": 9, "gone_quiet": 64, "never_ok": 261 },
+  "by_kind": { "page": 359, "document": 7, "archive": 2, "script": 2,
+               "stylesheet": 2, "image": 2, "data": 3, "other": 0 },
+  "sensitive": 7,
+  "downloaded": 31,
+  "downloaded_total": 31,
+  "most_active_years": ["2019", "2024", "2012"],
+  "years": [ { "year": "2004", "captures": 21, "appeared": 9, "removed": 0, "went_quiet": 0 } ]
+}
+```
+
+`years` has one row per year: `captures` (index rows of that year),
+`appeared` (addresses first captured that year), `removed` (addresses whose
+proving capture is of that year), `went_quiet` (`gone_quiet` addresses last
+answered `200` that year). `downloaded` counts the kept addresses this scan
+downloaded, `downloaded_total` every address it downloaded, kept or not.
+`index_age_seconds` is the age of the cached index the inventory came from,
+`null` when the index was read for this scan. `rows_skipped` counts rows not
+kept: off the domain, unreadable, a URL over 2048 characters.
+
+When there is none: `{ "available": false, "reason": ... }`, `reason` being
+`disabled` (`URL_INVENTORY_MAX=0`), `no_index` (the scan was handed its
+captures and this server holds no index of the domain: none is asked for),
+`old_index` (the cached index dates from before inventories), or `error`.
+
+### GET /api/s/{url_id}/urls
+
+| Parameter | Meaning |
+|---|---|
+| `state` | One or more states, comma-separated. |
+| `kind` | One or more kinds, comma-separated. |
+| `status` | A code (`404`) or a class (`4xx`): the addresses answered so at least once. |
+| `q` | Text the address (host and path) contains, case ignored. |
+| `from`, `to` | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`: the addresses whose captures overlap the period. |
+| `sensitive` | `true` or `false`. |
+| `downloaded` | `true` or `false`: downloaded by this scan. |
+| `sort` | `first_seen` (default), `last_seen`, `captures` or `address`; a leading `-` reverses it. |
+| `limit` | 100 by default, 500 at most. |
+| `cursor` | The `next_cursor` of the previous page, with the same filters. |
+
+```json
+{
+  "url_id": "a1b2c3d4e5f6a7b8c9d0e1f2", "domain": "example.com",
+  "available": true, "total": 9, "next_cursor": null,
+  "items": [{
+    "address": "example.com/team", "url": "https://www.example.com/team",
+    "host": "example.com", "path": "/team",
+    "kind": "page", "sensitive": null,
+    "state": "removed", "removed_by": "gone",
+    "first_seen": "2005-01-14", "last_seen": "2019-01-02", "captures": 14,
+    "statuses": [ { "status": 200, "from": "2005-01-14", "to": "2017-06-02", "captures": 11 },
+                  { "status": 404, "from": "2018-02-11", "to": "2019-01-02", "captures": 3 } ],
+    "statuses_elided": 0, "codes": [200, 404],
+    "mimetypes": ["text/html"], "versions": 6, "size": null,
+    "last_ok": "2017-06-02",
+    "gone": { "date": "2018-02-11", "status": 404,
+              "capture_url": "https://web.archive.org/web/20180211093000/https://www.example.com/team" },
+    "downloaded": true, "read_last": "2016-05-03",
+    "first_capture_url": "https://web.archive.org/web/20050114000000/http://www.example.com/team",
+    "last_capture_url": "https://web.archive.org/web/20190102000000/https://www.example.com/team",
+    "last_ok_capture_url": "https://web.archive.org/web/20170602000000/https://www.example.com/team"
+  }],
+  "summary": { "...": "as meta.urls" }
+}
+```
+
+`statuses` is the answers over time, consecutive captures with the same code
+merged (the 40 latest runs; `statuses_elided` counts the older ones left
+out); `status` is `null` when the index gives none. `codes` lists every code
+seen. `versions` counts distinct content digests. `size` is `null`: the
+index query does not ask for it. `read_last` is the latest capture of the
+address this scan downloaded and read in full. A filter that means nothing
+(an unknown state or kind, a malformed date, status or cursor) is a `422`
+with `error: "invalid_filter"` or `"invalid_cursor"`. Without an inventory:
+`available: false` and its `reason` (as in `meta.urls`, plus
+`not_completed` and `not_recorded`, a scan from before inventories).
+
+`urls.csv` and `urls.txt` take the same filters and `sort`, not `limit` or
+`cursor`. The CSV has the columns `address`, `url`, `kind`, `sensitive`,
+`state`, `removed_by`, `first_seen`, `last_seen`, `captures`, `statuses`
+(`200:2005-01-14..2017-06-02(11) 404:...`), `mimetypes`, `versions`, `size`,
+`downloaded`, `last_ok`, `gone_date`, `gone_status`, `first_capture_url`,
+`last_capture_url`, `gone_capture_url`, each cell neutralised as in
+`export.csv`. The text file has the archived URL of each address (its latest
+form), one per line, leaving out the few a space or a control character
+would split. Both answer `404` with `error: "no_inventory"` and its `reason`
+when there is no inventory.
+
+## Comparing two scans
+
+`GET /api/s/{url_id}/compare?with={other_url_id}` compares two completed
+scans of the same domain. Holding both `url_id`s is what it takes. `before`
+is the older scan, whichever id is in the path. `category` restricts it to
+one category of findings, or to `urls` for the inventories alone; `limit`
+(50 by default, 1000 at most) bounds each list, the totals count everything.
+
+Two scans did not read the same pages, and the later one may see captures
+made since. A value one of them lacks is therefore not called deleted: each
+one carries an `absence`, what can be told about why the other scan lacks
+it, from the record of the pages each scan read:
+
+| `absence` | Meaning |
+|---|---|
+| `newer_than_scan` | Only in `appeared`: first seen after the latest capture the earlier scan could see. It could not have found it. |
+| `not_reread` | The other scan did not read the page the value was first found on (`source_url`). The absence says nothing. |
+| `reread_before` | It read that page, at older captures only. |
+| `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
+| `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
+
+```json
+{
+  "domain": "example.com",
+  "before": { "url_id": "...", "created_at": "...", "completed_at": "...", "pages_scraped": 240,
+              "snapshots_analyzed": 240, "date_first_seen": "2004-03", "date_last_seen": "2024-12",
+              "index_last": "2024-12", "reads_recorded": true },
+  "after": { "...": "the same" },
+  "coverage": { "known": true, "read_by_both": 180, "read_only_before": 60, "read_only_after": 90 },
+  "findings": {
+    "totals": { "appeared": 12, "disappeared": 7, "changed": 30, "unchanged": 400,
+                "absence": { "appeared": { "newer_than_scan": 5, "not_reread": 6, "reread_before": 0,
+                                           "reread_after": 1, "unknown": 0 },
+                             "disappeared": { "not_reread": 6, "reread_before": 0,
+                                              "reread_after": 1, "unknown": 0 } } },
+    "categories": {
+      "emails": {
+        "totals": { "...": "as above, for this category" },
+        "appeared": [ { "value": "new@example.com", "first_seen": "2025-03", "last_seen": "2025-03",
+                        "occurrences": 1, "presence": null, "source_url": "...",
+                        "absence": "newer_than_scan" } ],
+        "disappeared": [ "..." ],
+        "changed": [ { "value": "b@example.com", "source_url": "...",
+                       "changes": { "last_seen": ["2020-01", "2024-05"], "occurrences": [2, 5] } } ],
+        "truncated": false
+      }
+    }
+  },
+  "urls": {
+    "available": true,
+    "totals": { "appeared": 3, "disappeared": 1, "changed": 4, "unchanged": 370,
+                "appeared_newer_than_scan": 2, "appeared_not_listed": 1 },
+    "transitions": { "live->removed": 2 },
+    "appeared": [ { "address": "...", "url": "...", "kind": "page", "sensitive": null, "state": "live",
+                    "first_seen": "...", "last_seen": "...", "captures": 1, "absence": "newer_than_scan" } ],
+    "disappeared": [ { "...": "the same", "absence": "not_listed" } ],
+    "changed": [ { "address": "example.com/team", "changes": { "state": ["live", "removed"] } } ],
+    "truncated": false,
+    "index": { "before": { "rows_read": 37500, "addresses": 9000, "dropped": 0, "sampling": "monthly",
+                           "index_first": "2004-03", "index_last": "2024-12" },
+               "after": { "...": "the same" } }
+  }
+}
+```
+
+`changes` lists only the fields that differ (`first_seen`, `last_seen`,
+`occurrences`, `presence` for a finding; `state`, `first_seen`, `last_seen`,
+`captures`, `last_ok` for an address), as `[before, after]`. An address one
+index lists and the other does not (`not_listed`) was most often outside the
+other index's window or past its `URL_INVENTORY_MAX` cut: the archive seldom
+deletes captures. `urls.available` is `false`, with `missing` (`before`,
+`after` or `both`), when a scan has no inventory.
+
+Refused: the same scan twice (`422`, `error: "same_scan"`), two domains
+(`422`, `"different_domains"`), a scan not completed (`409`,
+`"not_completed"`, with its `url_id`), an unknown `category` (`422`). `404`
+and `410` for either scan.
+
+`GET /api/s/{url_id}/comparable` lists, newest first (`limit`, 20 by
+default, 50 at most), the other completed, unexpired scans of the domain:
+`url_id`, `created_at`, `completed_at`, `pages_scraped`,
+`snapshots_analyzed`, `date_first_seen`, `date_last_seen`,
+`total_findings`, `has_urls` and `addresses` (its inventory). It shows the
+scans the "already scanned" guardrail would hand the asker and no more: on
+this build, which has no accounts, the scans of the instance; for a scan
+owned by an account, nothing to anyone else.
 
 ## Status
 
@@ -175,6 +438,7 @@ running has no findings saved yet, and comes out empty.
 | `GET /api/stats` | `{ total_scans_run, active_jobs }`. |
 | `GET /api/service-status` | One call for the interface: `archive` (archive.org health and the current request rate) and `service`, described below. |
 | `GET /api/archive-status` | archive.org health alone: `state` (`ok`, `slow` or `paused`), `message`, `cooldown_remaining`, `last_latency`, `rate_per_minute`. |
+| `GET /api/diagnostics` | For whoever runs the instance, after archive.org has slowed it down or blocked it. Answered only when `CONFIG_PANEL_ENABLED` (`404` otherwise). Names no domain and no scan. Described below. |
 
 `service` in `/api/service-status`:
 
@@ -189,6 +453,19 @@ running has no findings saved yet, and comes out empty.
 | `config_panel`, `setup_completed` | Whether `/api/config` is enabled, and whether the first-run wizard is done. |
 | `snapshot_ceiling` | The ceiling a scan is trimmed to (`HOSTED_SNAPSHOT_CEILING`); `0` means none. |
 | `max_selected_snapshots` | The longest `selected_snapshots` list a scan request may carry (5000). |
+
+`/api/diagnostics`:
+
+| Field | Meaning |
+|---|---|
+| `uptime_seconds` | Since the process started. |
+| `rate` | The request rate in force (`per_minute`), its `start`, `min` and `max`, the pause in progress (`pause_remaining`, seconds), and since the start the rate cuts (`refusals`), `pauses` and `paused_seconds`. |
+| `breaker` | The circuit breaker: `open`, `hard_block`, `cooldown_remaining`, `recent_failures`, `last_latency`, `seconds_since_last_success`, and for the index alone `index_paused`, `index_cooldown_remaining`, `index_recent_timeouts`, `index_timeouts_total`. |
+| `requests` | Requests sent to archive.org since the start, per endpoint (`cdx`, `cdx_resume`, `replay`, `favicon`, `probe`). |
+| `incidents` | Abnormal answers: `since_start` per `endpoint/kind`, `last_24h` the same from the incident log, `last` the latest (`kind`, `endpoint`, `http_status`, `at`). |
+| `queue` | Scans `active` and `waiting`. |
+| `index_cache` | The cached indexes: `files`, `bytes`, `max_bytes`, `max_age_seconds`, queries `not_asked_again` for now (a recent failure), index requests `in_flight`. |
+| `last_scans` | The last ten scans that ended: an eight-character reference (`job`, not the id), `status`, `error`, `ended_at`, `pages_selected`, `pages_scraped`, `pages_failed`, `connections_opened`, `duration_seconds`, what each cost archive.org (`archive`: requests, incidents, rate cuts, pauses, average and final rate) and where its time went (`timings`, seconds per phase). The same two objects are in each scan's `meta` (`archive`, `timings`). |
 
 ## Self-host configuration
 
@@ -225,6 +502,7 @@ the environment.
 Errors follow FastAPI conventions: `{ "detail": ... }`, where `detail` is a
 sentence or an object with an `error` code and a `message`. `400` (host not
 allowed, or a refused setting), `403` (`cross_origin`), `404` (unknown job or
-scan), `410` (scan expired), `413` (body too large), `422` (validation),
-`429` (per-address limit), `502` (the archive.org index could not be read) and
-`503` (requests to archive.org paused, or queue full).
+scan), `409` (a scan compared before it completed), `410` (scan expired),
+`413` (body too large), `422` (validation), `429` (per-address limit), `502`
+(the archive.org index could not be read) and `503` (requests to archive.org
+paused, or queue full).

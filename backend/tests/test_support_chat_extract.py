@@ -60,11 +60,14 @@ def test_drift_org_id():
 
 
 def test_zendesk_subdomain_tenant():
-    html = '<a href="https://acmehelp.zendesk.com/hc/en-us">Help center</a>'
+    # A link to a help centre is the target's own when it carries the
+    # target's name (the scan is of example.com); a link to another
+    # company's help centre is not (test_support_chat_tenant_ids).
+    html = '<a href="https://examplehelp.zendesk.com/hc/en-us">Help center</a>'
     entry = _find(_run(html), "zendesk")
     assert entry is not None
-    assert entry["tenant_id"] == "acmehelp"
-    assert entry["pivot_url"] == "https://acmehelp.zendesk.com/"
+    assert entry["tenant_id"] == "examplehelp"
+    assert entry["pivot_url"] == "https://examplehelp.zendesk.com/"
 
 
 def test_livechat_license():

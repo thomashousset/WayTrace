@@ -61,8 +61,10 @@ def test_fingerprint_has_openpgp_pivot():
     html = "<p>ABCD 1234 EF56 7890 ABCD 1234 EF56 7890 ABCD 1234</p>"
     items = _run(html)
     fp = next(it for it in items if it["kind"] == "fingerprint")
-    assert fp["pivot_url"].startswith("https://keys.openpgp.org/search?q=0x")
-    assert fp["identifier"] == "ABCD1234EF567890"
+    # The whole fingerprint, not its first 16 digits dressed up as a key ID.
+    assert fp["pivot_url"] == "https://keys.openpgp.org/search?q=ABCD1234EF567890ABCD1234EF567890ABCD1234"
+    assert fp["identifier"] == "ABCD1234EF567890ABCD1234EF567890ABCD1234"
+    assert fp["key_id"] == "EF567890ABCD1234"
 
 
 def test_keybase_pivot_url():

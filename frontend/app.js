@@ -688,6 +688,8 @@ const I18N_EN = {
       "You already have a scan in flight. Track it in My scans; a new one can start once it finishes.",
     'api.per_ip_limit':
       "You already have the maximum number of scans in flight from this connection.",
+    'api.archive_busy_local':
+      "Another WayTrace process on this machine is using archive.org, most likely a command-line scan. Try again once it has finished.",
     'api.cross_origin':
       "This address is not allowed to change this instance. Whoever runs it has to add the address to ALLOWED_HOSTS (or to CORS_ORIGINS for another site or port).",
     'api.service_full':
@@ -1452,6 +1454,8 @@ const I18N = {
       "Vous avez déjà un scan en cours. Suivez-le dans Mes scans, un nouveau pourra démarrer dès qu'il sera terminé.",
     'api.per_ip_limit':
       "Vous avez déjà le nombre maximum de scans en cours depuis cette connexion.",
+    'api.archive_busy_local':
+      "Un autre processus WayTrace utilise archive.org sur cette machine, sans doute un scan en ligne de commande. Réessayez quand il aura fini.",
     'api.cross_origin':
       "Cette adresse n'est pas autorisée à modifier cette instance. La personne qui l'exploite doit ajouter l'adresse à ALLOWED_HOSTS (ou à CORS_ORIGINS pour un autre site ou un autre port).",
     'api.service_full':

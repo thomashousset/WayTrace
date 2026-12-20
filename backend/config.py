@@ -167,6 +167,12 @@ class Settings(BaseSettings):
     # is bounded separately: a cached index is kept as long as scans are, and
     # never more than 14 days (services/cdx.py).
     cdx_cache_max_mb: int = 200
+    # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
+    # built from the capture index rows the scan already holds: no request is
+    # added for it. Past this many, the least telling ones are left out (and
+    # counted), in the order url_inventory.priority gives. 0 builds none. The
+    # stored inventory weighs a few tens of bytes per address, compressed.
+    url_inventory_max: int = 25_000
 
     # CORS. Empty by default: the frontend is served by this same process, so
     # no other origin needs the API. The former default opened it to whatever
