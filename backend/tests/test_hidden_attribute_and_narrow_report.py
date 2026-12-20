@@ -37,16 +37,22 @@ def test_the_presence_tabs_wrap_instead_of_leaving_the_screen():
 
 
 def _narrow_rows() -> str:
-    # 639px since the redesign: the phone rules all sit under one threshold,
-    # where they were spread over 560, 600, 640 and 720.
-    start = CSS.index("@media (max-width: 639px) {\n      .r2-colhead { display: none; }")
+    # The rows are a table since the redesign. Under 1200px the table is laid
+    # out as a grid of two lines per finding (the columns asked for do not
+    # fit a narrower line), and that holds down to a phone.
+    start = CSS.index("@media (max-width: 1199px) {\n      .findings, .findings > tbody { display: block; }")
     return CSS[start:CSS.index("\n    }\n", start)]
 
 
 def test_a_finding_takes_two_lines_on_a_phone_not_four():
     block = _narrow_rows()
-    row = re.search(r"\.r2-row \{([^}]*)\}", block).group(1)
+    row = re.search(r"\.findings > tbody > tr\.r2-row \{([^}]*)\}", block).group(1)
+    # A wrapping row: a grid sized to its content let a long value push the
+    # line past the screen.
     assert "display: flex" in row and "flex-wrap: wrap" in row
-    # The value keeps a line to itself; count, dates and source share the next.
-    assert re.search(r"\.r2-row > \.r2-val \{ flex: 0 0 100%; \}", block)
-    assert "grid-template-columns: 1fr" not in block
+    # The value has the first line with its buttons; state, trace and dates
+    # share the next.
+    assert re.search(r"\.findings \.c-val \{ order: 1; flex: 1 1 calc\(100% - \d+px\); \}", block)
+    for cell, n in (("c-state", 4), ("c-trace", 5), ("c-first", 6), ("c-last", 7)):
+        assert re.search(r"\.findings \.%s \{ order: %d;" % (cell, n), block), cell
+    assert "grid-template-columns: 1fr;" not in block

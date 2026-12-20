@@ -33,10 +33,15 @@ def _dict(marker: str) -> str:
 
 
 def test_a_category_block_ends_on_a_way_to_the_following_rows():
-    block = _fn("report2CatBlock")
-    assert "_r2MoreHTML('rows'" in block
+    # The rows are a table since the redesign: the bar is the last row of the
+    # table every list is drawn into, for one category or several.
+    assert "_r2Table(list, cat, shown, false)" in _fn("report2CatBlock")
+    assert "_r2Table(rows, '__list__', shown, true)" in _fn("report2ListBlock")
+    assert "_r2MoreRow(kind, shown, list.length, multi)" in _fn("_r2Table")
+    assert "_r2MoreHTML('rows'" in _fn("_r2MoreRow")
     # The dead end this replaces.
-    assert "Showing first" not in block
+    for name in ("report2CatBlock", "report2ListBlock", "_r2Table"):
+        assert "Showing first" not in _fn(name)
 
 
 def test_the_bar_offers_the_next_page_and_everything():
@@ -71,8 +76,10 @@ def test_the_first_page_is_still_two_hundred_rows():
     assert re.search(r"^const R2_PAGE = 200;", APP, re.M)
 
 
-def test_the_category_timeline_no_longer_stops_at_24_values_in_silence():
-    body = _fn("report2CatActivity")
+def test_the_timeline_does_not_stop_at_24_categories_in_silence():
+    # The timeline of one category went with the Activity view; the lanes of
+    # the timeline that replaces it are capped the same way, and say so.
+    body = _fn("report2TimelineHTML")
     assert "_r2MoreHTML('lanes'" in body
     assert "slice(0, 24)" not in body
 

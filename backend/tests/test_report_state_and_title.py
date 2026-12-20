@@ -53,8 +53,11 @@ def test_the_state_is_written_without_navigating():
 
 def test_only_what_differs_from_a_fresh_report_is_written():
     q = _fn("_r2UrlQuery")
-    for default in ("s.view === 'activity'", "s.presence !== 'all'", "_r2.found[0]"):
-        assert default in q
+    # A report opens on all its findings (it opened on the first category of
+    # the rail, which looked like the whole report): '__all__' is the default.
+    for default in ("s.view === 'activity'", "s.presence !== 'all'", "s.openCat !== '__all__'",
+                    "!s.period", "s.sort.col === 'occ' && s.sort.dir === 'desc'"):
+        assert default.lstrip("!") in q
 
 
 def test_what_is_read_from_the_address_is_checked():
