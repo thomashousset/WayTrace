@@ -126,6 +126,10 @@ def _bucket_is_sensitive(item: dict) -> bool:
 
 
 def compute_highlights(results: dict, domain: str) -> list[dict]:
+    # Every block names the values it covers (items=). A block without them
+    # covers its whole category for the reader: the support-chat and
+    # marketing blocks counted only the entries with an account id, and the
+    # entries without one inherited the lead level all the same (EXT-99).
     """Analyze extraction results and generate prioritized OSINT highlights."""
     highlights: list[dict] = []
 
@@ -296,6 +300,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(subdomains)} subdomain(s) discovered",
             ", ".join(s.get("value", "") for s in subdomains[:5]),
             "Pivot via crt.sh / Shodan / DNS brute. archive.org lists ≠ live surface",
+            items=subdomains,
         )
 
     # Named-mailbox emails (jane.doe@, j-smith@) are PIVOT; generic
@@ -358,6 +363,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(persons)} named person(s)",
             ", ".join(p.get("name", "") for p in persons[:5]),
             "Feed into LinkedIn/Intelligence X; confirm role via archive snapshots",
+            items=persons,
         )
 
     # A change is a technology that appeared after the scan's first month or
@@ -448,6 +454,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 f"{len(pubs)} Adsense publisher ID(s)",
                 ", ".join(f"ca-pub-{a.get('id', '')}" for a in pubs[:3]),
                 "Pub IDs cluster sites owned by the same operator (spyonweb, publicwww)",
+                items=pubs,
             )
 
     hidden = results.get("hidden_fields", [])
@@ -484,6 +491,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(github_repos)} GitHub repo(s) referenced",
             ", ".join(g.get("pivot_url", "") for g in github_repos[:5]),
             "Browse commits and contributor list. Same owner across domains ⇒ same operator",
+            items=github_repos,
         )
 
     # A published PRIVATE key block is a secret, not a lead: it used to be
@@ -518,6 +526,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(support_chat)} chat/support widget tenant id(s)",
             ", ".join(f"{c.get('vendor', '')}:{c.get('tenant_id', '')}" for c in support_chat[:5]),
             "Same Intercom app_id / Crisp id / Zendesk subdomain across sites ⇒ same operator",
+            items=support_chat,
         )
 
     email_marketing = [c for c in results.get("email_marketing", []) if c.get("account_id")]
@@ -527,6 +536,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(email_marketing)} marketing-account id(s)",
             ", ".join(f"{c.get('platform', '')}:{c.get('account_id', '')}" for c in email_marketing[:5]),
             "HubSpot portal / Mailchimp audience / Marketo munchkin id clusters sites on one account",
+            items=email_marketing,
         )
 
     payments = [c for c in results.get("payment_processors", []) if c.get("merchant_id")]
@@ -546,6 +556,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(cdn_accounts)} media/content SaaS account id(s)",
             ", ".join(f"{c.get('vendor', '')}:{c.get('account_id', '')}" for c in cdn_accounts[:5]),
             "Cloudinary cloud / Contentful space / Algolia app id is account-scoped ⇒ same operator",
+            items=cdn_accounts,
         )
 
     mobile_apps = results.get("mobile_apps", [])
@@ -555,6 +566,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(mobile_apps)} linked mobile app(s)",
             ", ".join(a.get("pivot_url", "") for a in mobile_apps[:5]),
             "App Store / Play listing carries the developer name, reviews and version history",
+            items=mobile_apps,
         )
 
     # security.txt and ads.txt are PIVOT-grade discoveries: security.txt
@@ -591,6 +603,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"Hosting signals: {', '.join(providers)}",
             ", ".join(providers),
             "Identifies infrastructure provider; informs follow-up scope",
+            items=hosts,
         )
 
     cookie_consent = results.get("cookie_consent", [])
@@ -604,6 +617,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 for c in cookie_consent[:3]
             ),
             "Account-id (when present) clusters sites on the same operator's CMP",
+            items=cookie_consent,
         )
 
     rss_feeds = results.get("rss_feeds", [])
@@ -613,6 +627,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(rss_feeds)} feed(s) discovered",
             ", ".join(f.get("url", "")[:80] for f in rss_feeds[:3]),
             "Feeds list publication cadence and authors; cross-reference with persons",
+            items=rss_feeds,
         )
 
     # Sitemaps + robots that are NOT security/ads (those went into PIVOT above).
