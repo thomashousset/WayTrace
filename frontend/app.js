@@ -787,6 +787,7 @@ const I18N_EN = {
   'guide.email_h': 'That is an email address.',
   'export.csv_d': 'One row per finding, for a spreadsheet',
   'export.json_d': 'Every finding, for your own tools',
+  'export.jsonl_d': 'One line per finding, with its level, for a pipeline',
   'export.html_d': 'Readable report, opens offline',
   'more.shown': '{n} of {m} displayed',
   'more.next': 'Show {n} more',
@@ -847,6 +848,12 @@ const I18N_EN = {
   'rp.hl.show': "Show these values in {c}",
   'rp.hl.open': "Open {c}",
   'rp.hl.more': "Show {n} more",
+  'rp.chip.test': "test key",
+  'rp.chip.developer': "developer",
+  'rp.hl.title': "{c}: {n} values",
+  'rp.hl.title1': "{c}: 1 value",
+  'rp.hl.public': "(public by design)",
+  'rp.hl.outreach': "Social profiles and outgoing links",
   'rp.presence': "Presence",
   'rp.pres.removed': "every page that carried it was archived again without it",
   'rp.pres.live': "seen at the last capture of the scan",
@@ -855,7 +862,7 @@ const I18N_EN = {
   'rp.rail.cat1': "{c} category",
   'rp.rail.cats': "{c} categories",
   'rp.all': "All findings",
-  'rp.all.desc': "Every extracted value, the most sensitive tiers first.",
+  'rp.all.desc': "Every extracted value: those the highlights point at first, then the most frequent.",
   'rp.matches': "Matches",
   'rp.tier.leak': "What the owner did not mean to publish: keys, credentials, internal addresses.",
   'rp.tier.pivot': "Leads to other entities: people, accounts, hosts, identifiers.",
@@ -1083,6 +1090,7 @@ const I18N = {
     'same page': 'même page',
     'export.csv_d': 'Une ligne par résultat, pour un tableur',
     'export.json_d': 'Tous les résultats, pour vos outils',
+    'export.jsonl_d': 'Une ligne par résultat, avec son niveau, pour une chaîne de traitement',
     'export.html_d': "Rapport lisible, s'ouvre hors ligne",
     'kept until {d}': "conservé jusqu'au {d}",
     'adm.tab.features': "Idées",
@@ -1813,6 +1821,12 @@ const I18N = {
     'rp.hl.show': "Afficher ces valeurs dans {c}",
     'rp.hl.open': "Ouvrir {c}",
     'rp.hl.more': "Afficher {n} de plus",
+    'rp.chip.test': "clé de test",
+    'rp.chip.developer': "éditeur",
+    'rp.hl.title': "{c} : {n} valeurs",
+    'rp.hl.title1': "{c} : 1 valeur",
+    'rp.hl.public': "(publiques par conception)",
+    'rp.hl.outreach': "Profils sociaux et liens sortants",
     'rp.presence': "Présence",
     'rp.pres.removed': "chaque page qui la portait a été réarchivée sans elle",
     'rp.pres.live': "vue à la dernière capture du scan",
@@ -1821,7 +1835,7 @@ const I18N = {
     'rp.rail.cat1': "{c} catégorie",
     'rp.rail.cats': "{c} catégories",
     'rp.all': "Toutes les trouvailles",
-    'rp.all.desc': "Toutes les valeurs extraites, les niveaux les plus sensibles d'abord.",
+    'rp.all.desc': "Toutes les valeurs extraites : celles que désignent les faits saillants d'abord, puis les plus fréquentes.",
     'rp.matches': "Correspondances",
     'rp.tier.leak': "Ce que le propriétaire n'a pas voulu publier : clés, identifiants, adresses internes.",
     'rp.tier.pivot': "Des pistes vers d'autres entités : personnes, comptes, hôtes, identifiants.",
@@ -3281,8 +3295,9 @@ function _updatePhases(root, idx) {
   if (sr && root.dataset.phase !== String(idx)) { root.dataset.phase = String(idx); sr.textContent = t(SCAN_PHASES[idx]); }
 }
 
-/* The findings of a running scan as they come, grouped by tier like the rail
-   of the report it will become. A count that grew since the last answer is
+/* The findings of a running scan as they come, the largest first. The levels
+   come from the highlights, which are made at the end of the scan, so they
+   are not guessed here. A count that grew since the last answer is
    brighter. Neutral "so far", not a verdict. */
 let _liveSeen = { id: null, counts: {} };
 function _liveFindingsHTML(counts, id) {
@@ -3293,13 +3308,9 @@ function _liveFindingsHTML(counts, id) {
   const prev = _liveSeen.counts, first = !Object.keys(prev).length;
   _liveSeen.counts = Object.fromEntries(entries);
   const total = entries.reduce((s, [, n]) => s + n, 0);
-  const groups = TIERS.map(tier => {
-    const rows = entries.filter(([c]) => _r2Tier(c) === tier).sort((a, b) => b[1] - a[1]);
-    if (!rows.length) return '';
-    return `<div class="live-group tier-${tier.toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="ov">${tier}</span></div>`
-      + rows.map(([c, n]) => `<div class="pub-live-chip live-row${!first && (prev[c] || 0) < n ? ' is-new' : ''}">`
-        + `<span>${esc(catLabel(c))}</span><b>${nfmt(n)}</b></div>`).join('');
-  }).join('');
+  const groups = entries.slice().sort((a, b) => b[1] - a[1])
+    .map(([c, n]) => `<div class="pub-live-chip live-row${!first && (prev[c] || 0) < n ? ' is-new' : ''}">`
+      + `<span>${esc(catLabel(c))}</span><b>${nfmt(n)}</b></div>`).join('');
   const nc = entries.length;
   return `<div class="pub-live-head"><b>${nfmt(total)}</b> <span>${esc(t(nc === 1 ? 'run.live.h1' : 'run.live.h').replace('{c}', nc))}</span></div>`
     + groups;
@@ -5534,7 +5545,7 @@ function renderResultsHeader(info) {
       + (scr != null ? `<span>${t('rp.pages_read').replace('{a}', `<b>${n(scr)}</b>`).replace('{b}', found ? n(found) : '?')}</span>` : '')
       + (paths !== null ? `<span><b>${n(paths)}</b> ${t(paths === 1 ? 'distinct address' : 'distinct addresses')}</span>` : '')
       + (range ? `<span class="rm-range">${esc(range)}</span>` : '')
-      + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(REPORT2_SCOPE.length))}</span>`
+      + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(_r2ScopeCats().length))}</span>`
       + `</div>`
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
@@ -5800,6 +5811,9 @@ function scanMore(domain) {
    ========================================================================== */
 
 const REPORT2_SCOPE = Object.keys(CAT_DESCRIPTIONS); // the canonical category list
+// The categories a report can show: analytics_ids is always empty once merged
+// into analytics_trackers, so it is neither listed nor counted.
+function _r2ScopeCats() { return REPORT2_SCOPE.filter(c => !MERGED_AWAY_CATS.has(c)); }
 let _r2RawHighlights = [];   // kept so the rail can order by consequence
 
 let report2State = {
@@ -5829,14 +5843,17 @@ function _r2Chip(f) {
   // Nature, never verdict: "secret key" is what the extractor determined and
   // anyone can check it against the prefix. "Leak" would be an inference about
   // what the owner intended, which is the reader's call, not the tool's.
-  if (m.tier === 'secret' || m.tier === 'public') {
-    const lab = m.tier === 'secret' ? t('secret key') : t('public key');
+  if (m.tier === 'secret' || m.tier === 'public' || m.tier === 'test') {
+    const lab = t(m.tier === 'secret' ? 'secret key' : (m.tier === 'test' ? 'rp.chip.test' : 'public key'));
     return `<span class="r2-chip r2-chip-${m.tier}">${esc(lab)}</span>`
       + (m.type ? `<span class="r2-chip">${esc(String(m.type).slice(0, 22))}</span>` : '');
   }
   const c = m.version || m.type || m.platform || m.provider || m.service || m.kind
     || (f.category === 'subdomains' && /(^|\.)(dev|staging|test|preprod|uat|api|admin|internal)\b/.test(f.value) ? f.value.split('.')[0] : '');
-  return c ? `<span class="r2-chip">${esc(String(c).slice(0, 22))}</span>` : '';
+  if (!c) return '';
+  // A word of the extractor's own vocabulary is translated; a vendor name is not.
+  const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : String(c);
+  return `<span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
 }
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
@@ -5915,10 +5932,16 @@ function renderReport2(info, findings, job) {
     byCat.get(f.category).push(f);
   }
   for (const arr of byCat.values()) arr.sort((a, b) => (b.occurrences || 0) - (a.occurrences || 0));
-  // Categories with findings, the most sensitive tier first, then the largest.
-  const found = [...byCat.keys()].filter(c => byCat.get(c).length)
-    .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || byCat.get(b).length - byCat.get(a).length);
-  const empty = REPORT2_SCOPE.filter(c => !byCat.has(c) || !byCat.get(c).length);
+  // The tiers come from this report's highlights, before anything is sorted by them.
+  const highlights = (info.scanResults && info.scanResults.highlights) || _r2RawHighlights || [];
+  _r2SetTiers(highlights);
+  // Categories with findings, the most sensitive tier first; within a tier,
+  // the one with the most values at that level, then the largest. A category
+  // of 471 asset files with two sensitive paths no longer leads the LEAK group.
+  const atTier = (c) => byCat.get(c).filter(f => (_r2Level(f.severity) || 'BACKGROUND') === _r2Tier(c)).length;
+  const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
+    .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length);
+  const empty = _r2ScopeCats().filter(c => !byCat.has(c) || !byCat.get(c).length);
   // Co-occurrence: group findings by the archived page that introduced them, so a
   // row can reveal what else was seen on the same page (source_page_id).
   const byPage = new Map();
@@ -5932,7 +5955,6 @@ function renderReport2(info, findings, job) {
   // (data-i) without a value ever being written into a handler.
   const idx = new Map();
   findings.forEach((f, i) => idx.set(f, i));
-  const highlights = (info.scanResults && info.scanResults.highlights) || _r2RawHighlights || [];
   _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx, highlights, openIdx: null, multi: false };
   _r2Bounds();
 
@@ -5959,26 +5981,33 @@ function _r2SetHeaderFavicon(domain) {
 }
 
 /* ---- Tiers of the categories ----
-   The rail groups the categories by tier. The tier of a category is the
-   strongest severity a rule of the server's highlights.py gives it, and
-   BACKGROUND when no rule does: the README's own definition ("listed, never
-   highlighted"). It groups categories and says nothing about one value: the
-   per-row severity removed in v1.6.0 stays removed. test_report_tiers keeps
-   this map in step with highlights.py. */
-const CAT_TIER = {
-  api_keys: 'LEAK', cloud_buckets: 'LEAK', connection_strings: 'LEAK',
-  directory_listings: 'LEAK', internal_ips: 'LEAK', jwt_tokens: 'LEAK',
-  adsense_ids: 'PIVOT', analytics_trackers: 'PIVOT', cdn_accounts: 'PIVOT',
-  crypto_addresses: 'PIVOT', email_marketing: 'PIVOT', emails: 'PIVOT',
-  endpoints: 'PIVOT', favicons: 'PIVOT', github_repos: 'PIVOT',
-  hidden_fields: 'PIVOT', js_urls: 'PIVOT', mobile_apps: 'PIVOT',
-  payment_processors: 'PIVOT', persons: 'PIVOT', pgp_keys: 'PIVOT',
-  sitemaps_and_robots: 'PIVOT', subdomains: 'PIVOT', support_chat: 'PIVOT',
-  technologies: 'PIVOT', verification_tags: 'PIVOT',
-  cookie_consent: 'CONTEXT', hosting: 'CONTEXT', rss_feeds: 'CONTEXT',
-};
+   The rail groups the categories of a report by tier, read from the report
+   itself: the strongest level its highlights give the category, by the rule
+   that gives each finding its level (v2BuildLegacyFindings here,
+   finding_levels in export_formats.py), and BACKGROUND for a category no
+   highlight names ("listed, never highlighted"). It used to be a copy of the
+   server's rules written here, which went stale the day seven categories
+   changed level. Older scans use another vocabulary, read as the same four.
+   A grouping of categories, never a verdict on one value: the per-row
+   severity removed in v1.6.0 stays removed. */
 const TIERS = ['LEAK', 'PIVOT', 'CONTEXT', 'BACKGROUND'];
-function _r2Tier(c) { return CAT_TIER[c] || 'BACKGROUND'; }
+const LEGACY_TIER = { CRITICAL: 'LEAK', HIGH: 'PIVOT', MEDIUM: 'CONTEXT', LOW: 'BACKGROUND' };
+function _r2Level(sev) { const l = LEGACY_TIER[sev] || sev; return TIERS.includes(l) ? l : null; }
+let _r2CatTier = {};
+function _r2SetTiers(highlights) {
+  const best = {};
+  for (const h of highlights || []) {
+    const lvl = h && h.category ? _r2Level(h.severity) : null;
+    if (!lvl) continue;
+    const c = String(h.category).replace(/_public$/, '');
+    // "outreach" is a display grouping of two categories, not one of its own.
+    for (const k of (c === 'outreach' ? ['social_profiles', 'outgoing_links'] : [c])) {
+      if (!best[k] || TIERS.indexOf(lvl) < TIERS.indexOf(best[k])) best[k] = lvl;
+    }
+  }
+  _r2CatTier = best;
+}
+function _r2Tier(c) { return _r2CatTier[c] || 'BACKGROUND'; }
 function _r2TierRank(c) { return TIERS.indexOf(_r2Tier(c)); }
 // The shape of a tier (square, diamond, disc, ring), drawn by the stylesheet
 // from the tier-* class of its parent. Read before the tint.
@@ -6205,9 +6234,16 @@ function _r2List() {
   else cats = s.tier ? _r2.found.filter(c => _r2Tier(c) === s.tier) : _r2.found;
   let rows = [];
   for (const c of cats) rows = rows.concat(_r2CatList(c));
-  // Several categories: sorted as one list when a column is chosen, otherwise
-  // category after category, the most sensitive tier first.
-  if (cats.length > 1 && !(s.sort.col === 'occ' && s.sort.dir === 'desc')) rows = _r2Sort(rows);
+  // Several categories: sorted as one list when a column is chosen. Otherwise
+  // the values a highlight points at first, level by level, and within a
+  // level category after category (each already in its own order).
+  if (cats.length > 1) {
+    if (!(s.sort.col === 'occ' && s.sort.dir === 'desc')) rows = _r2Sort(rows);
+    else {
+      const at = new Map(cats.map((c, i) => [c, i]));
+      rows = rows.slice().sort((a, b) => _r2Rank(a) - _r2Rank(b) || at.get(a.category) - at.get(b.category));
+    }
+  }
   return { cats, rows, single: cats.length === 1 ? cats[0] : null };
 }
 // What a row of the table is sorted by.
@@ -6222,9 +6258,15 @@ function _r2SortKey(f, col) {
     default: return f.occurrences || 1;
   }
 }
+/* The default order: the values a highlight points at first, by their level
+   (each finding's own, from the highlights), then the most frequent. A
+   category's tier is the strongest of its values, so a category of 471 asset
+   files sits under LEAK for two sensitive paths: those two come first in it.
+   The level orders the rows; it is still not written on them. */
+function _r2Rank(f) { return TIERS.indexOf(_r2Level(f.severity) || 'BACKGROUND'); }
 function _r2Sort(list) {
   const s = report2State.sort || { col: 'occ', dir: 'desc' };
-  if (s.col === 'occ' && s.dir === 'desc') return list.slice().sort((a, b) => (b.occurrences || 1) - (a.occurrences || 1));
+  if (s.col === 'occ' && s.dir === 'desc') return list.slice().sort((a, b) => _r2Rank(a) - _r2Rank(b) || (b.occurrences || 1) - (a.occurrences || 1));
   const dir = s.dir === 'desc' ? -1 : 1;
   return list.slice().sort((a, b) => {
     const x = _r2SortKey(a, s.col), y = _r2SortKey(b, s.col);
@@ -6442,23 +6484,35 @@ function _r2CoverageCard() {
     + `</section>`;
 }
 const R2_HL = 5;          // highlights shown before "show the others"
+/* The server writes a highlight's title, detail and tip in English, and gives
+   no key to translate them by. In English they are shown as written; in
+   another language the title is made here from the category and the count,
+   and the English sentences are left out rather than shown untranslated. */
+function _r2HighlightTitle(h, cat, vals) {
+  if (LANG === 'en' || !cat) return h.title;
+  const n = vals.length || (_r2.byCat.get(cat) || []).length;
+  const label = String(h.category) === 'outreach' ? t('rp.hl.outreach')
+    : catLabel(cat) + (/_public$/.test(String(h.category)) ? ' ' + t('rp.hl.public') : '');
+  return t(n === 1 ? 'rp.hl.title1' : 'rp.hl.title').replace('{c}', label).replace('{n}', nfmt(n));
+}
 function _r2HighlightsCard() {
-  const rank = { LEAK: 0, PIVOT: 1, CONTEXT: 2, BACKGROUND: 3 };
+  const lv = (h) => TIERS.indexOf(_r2Level(h.severity) || 'BACKGROUND');
   const hs = (_r2.highlights || []).map((h, i) => ({ h, i }))
     .filter(x => x.h && x.h.title)
-    .sort((a, b) => (rank[a.h.severity] ?? 4) - (rank[b.h.severity] ?? 4));
+    .sort((a, b) => lv(a.h) - lv(b.h));
   const head = `<h3>${esc(t('rp.highlights'))} <small>${esc(t('rp.highlights.sub'))}</small></h3>`;
   if (!hs.length) return `<section class="card r2-card r2-hl-card">${head}<p class="meta">${esc(t('rp.highlights.none'))}</p></section>`;
   const shown = report2State.hlAll ? hs : hs.slice(0, R2_HL);
   const item = ({ h, i }) => {
-    const tier = (rank[h.severity] != null ? h.severity : 'BACKGROUND').toLowerCase();
+    const tier = (_r2Level(h.severity) || 'BACKGROUND').toLowerCase();
     const cat = _r2HighlightCat(h);
     const vals = Array.isArray(h.values) ? h.values : [];
+    const en = LANG === 'en';
     return `<details class="r2-hl tier-${tier}"><summary><span class="shape" aria-hidden="true"></span>`
-      + `<span class="r2-hl-t">${esc(h.title)}</span>${icon('chevron-right', 'ic-sm r2-hl-chev')}</summary>`
+      + `<span class="r2-hl-t">${esc(_r2HighlightTitle(h, cat, vals))}</span>${icon('chevron-right', 'ic-sm r2-hl-chev')}</summary>`
       + `<div class="r2-hl-b">`
-      + (h.detail ? `<p>${esc(h.detail)}</p>` : '')
-      + (h.pivot_tip ? `<p class="r2-hl-tip"><b>${esc(t('rp.hl.tip'))}</b> ${esc(h.pivot_tip)}</p>` : '')
+      + (en && h.detail ? `<p>${esc(h.detail)}</p>` : '')
+      + (en && h.pivot_tip ? `<p class="r2-hl-tip"><b>${esc(t('rp.hl.tip'))}</b> ${esc(h.pivot_tip)}</p>` : '')
       + (vals.length ? `<p class="r2-hl-vals">${vals.slice(0, 6).map(v => `<code>${esc(String(v).slice(0, 80))}</code>`).join('')}${vals.length > 6 ? `<span class="meta">+${vals.length - 6}</span>` : ''}</p>` : '')
       + (cat && _r2.byCat.has(cat) ? `<button type="button" class="btn btn-sm" onclick="report2Pick(${i})">${esc(t(vals.length ? 'rp.hl.show' : 'rp.hl.open').replace('{c}', catLabel(cat)))}</button>` : '')
       + `</div></details>`;
@@ -6559,7 +6613,7 @@ function report2RenderMain() {
       `<div class="r2-noresults">
         ${icon('search', 'ic-lg')}
         <div class="r2-noresults-title">${t('No findings')}</div>
-        <div class="r2-noresults-sub">${t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', REPORT2_SCOPE.length).replace('{n}', ana)}</div>
+        <div class="r2-noresults-sub">${t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', _r2ScopeCats().length).replace('{n}', ana)}</div>
         ${partial ? `<div class="r2-noresults-sub">${esc(t('rp.empty.partial'))}</div>` : ''}
       </div>`;
     _r2Fade(main);
@@ -7237,6 +7291,7 @@ function renderV2InLegacyView(job) {
           <a role="menuitem" href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
           <a role="menuitem" href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
           <a role="menuitem" href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
+          <a role="menuitem" href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
         </div>
       </details>
       ${job.can_publish === false ? '' :

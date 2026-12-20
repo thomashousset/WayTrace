@@ -1191,9 +1191,8 @@
     .pub-live-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); }
     .pub-live-head b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
     .pub-live-head span { font-size: var(--fs-sm); color: var(--text-faint); }
-    .live-group { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); padding: var(--sp-1) 0; }
-    .live-group .ov { color: var(--text-dim); }
-    .live-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 28px; padding-left: 18px; font-size: var(--fs-sm); color: var(--text-dim); }
+    .live-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 28px; font-size: var(--fs-sm); color: var(--text-dim); }
+    .live-row + .live-row { border-top: 1px solid var(--border-subtle); }
     .live-row b { font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
     .live-row.is-new, .live-row.is-new b { color: var(--text); }
     .pub-live-empty { padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }

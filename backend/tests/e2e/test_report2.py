@@ -26,7 +26,7 @@ FINDINGS = [
 INFO = {"name": "oteria.fr", "findings_summary": {}, "scanMeta": {}}
 
 
-def _open_report(page, live_server):
+def _open_report(page, live_server, info=None):
     page.goto(live_server + "/", wait_until="networkidle")
     page.evaluate(
         """([findings, info]) => {
@@ -35,7 +35,7 @@ def _open_report(page, live_server):
             document.getElementById('view-results').classList.add('active');
             window.renderReport2(info, findings, {url_id: 'e2etest', domain: 'oteria.fr'});
         }""",
-        [FINDINGS, INFO],
+        [FINDINGS, info or INFO],
     )
 
 
@@ -165,12 +165,17 @@ def test_a_column_sorts_the_table(live_server, page):
 
 
 def test_the_rail_groups_categories_by_tier(live_server, page):
-    _open_report(page, live_server)
-    # Emails, subdomains, favicons and trackers are PIVOT; nothing here is a LEAK.
+    # The tiers come from the report's highlights, in either vocabulary; a
+    # category no highlight names is BACKGROUND.
+    info = {**INFO, "scanResults": {"highlights": [
+        {"severity": "PIVOT", "category": "emails", "title": "named mailboxes", "values": ["rh@oteria.fr"]},
+        {"severity": "HIGH", "category": "technologies", "title": "stack"}]}}
+    _open_report(page, live_server, info)
     assert page.locator("#r2-rail .r2-rgroup.tier-pivot .r2-rlink", has_text="Emails").count() == 1
+    assert page.locator("#r2-rail .r2-rgroup.tier-background .r2-rlink", has_text="Subdomains").count() == 1
     assert page.locator("#r2-rail .r2-rgroup.tier-leak").count() == 0
     page.locator("#r2-rail .r2-rgroup.tier-pivot .r2-rgh").click()
-    assert "nginx" in page.locator("#r2-main").inner_text()    # technologies are PIVOT too
+    assert "nginx" in page.locator("#r2-main").inner_text()    # HIGH reads as PIVOT
 
 
 def test_the_timeline_log_lists_each_appearance_once(live_server, page):
