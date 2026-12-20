@@ -298,9 +298,35 @@ async def init_db(db_path: str) -> None:
         await db.execute("PRAGMA journal_mode=WAL")
         await db.execute("PRAGMA foreign_keys=ON")
         await _apply_migrations(db)
+        await _range_pages_of_older_versions(db)
         await db.commit()
     await _hold_anchor(db_path)
     logger.info("Database initialized at {}", db_path)
+
+
+async def _range_pages_of_older_versions(db: aiosqlite.Connection) -> None:
+    """Write down the run of rowids of pages indexed by a version that kept
+    none (scan_pages_range, migration 22).
+
+    Migration 22 does it once. Back on 2.4.1 and up again, user_version
+    stays at 22 or more, so the scans indexed in between never got their
+    range: deleting one, or its expiry, left its page text in the base,
+    which secure_delete is there to prevent. Such pages can only come after
+    the last range written down, so only they are looked at: two lookups on
+    rowids when there is nothing to do."""
+    try:
+        cur = await db.execute("SELECT COALESCE(MAX(id), 0) FROM scan_pages_fts_content")
+    except aiosqlite.OperationalError:
+        return
+    last_page = int((await cur.fetchone())[0])
+    cur = await db.execute("SELECT COALESCE(MAX(last_rowid), 0) FROM scan_pages_range")
+    last_known = int((await cur.fetchone())[0])
+    if last_page <= last_known:
+        return
+    await db.execute(
+        "INSERT OR IGNORE INTO scan_pages_range (url_id, first_rowid, last_rowid)"
+        " SELECT url_id, MIN(rowid), MAX(rowid) FROM scan_pages_fts"
+        " WHERE rowid > ? AND url_id IS NOT NULL GROUP BY url_id", (last_known,))
 
 
 def _connect(path: str) -> aiosqlite.Connection:
