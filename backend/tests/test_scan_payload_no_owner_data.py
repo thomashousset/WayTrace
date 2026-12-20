@@ -110,3 +110,56 @@ async def test_an_unreadable_expiry_is_treated_as_expired(client):
     assert _is_expired("not a date at all") is True             # fail closed
     assert _is_expired(None) is False                           # never set
     assert _is_expired("2099-01-01T00:00:00Z") is False
+
+
+# --- Why a scan failed: the code is for the reader, the exception is not -------
+# A failed scan keeps "ExceptionName: message" in its meta so the operator can
+# tell months later what happened. That text can name a file path or an
+# internal host, and every view of the scan was handing it to the link holder.
+
+_DETAIL = "OperationalError: unable to open database file /data/private/waytrace.db"
+
+
+async def _save_failed(url_id="failed1"):
+    now = datetime.now(timezone.utc)
+    await save_job(
+        url_id=url_id, domain="x.com", client_ip="203.0.113.77",
+        created_at=now, expires_at=now + timedelta(days=7), status="failed",
+        meta={"domain": "x.com", "error": "unexpected", "error_detail": _DETAIL,
+              "failed_at": "2026-01-01T00:00:00Z", "scan_duration_seconds": 1.0},
+        results={},
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("suffix", ["", "/export.json", "/export.html"])
+async def test_the_exception_text_stays_with_the_operator(client, suffix):
+    await _save_failed()
+    r = await client.get("/api/s/failed1" + suffix)
+    assert r.status_code == 200
+    assert "error_detail" not in r.text
+    assert "/data/private" not in r.text
+    # The reader still learns that it failed, and which kind of failure.
+    assert "unexpected" in r.text
+
+
+@pytest.mark.anyio
+async def test_the_exception_text_is_still_recorded(client):
+    await _save_failed()
+    row = await get_job_by_url_id("failed1")
+    assert row["meta"]["error_detail"] == _DETAIL
+
+
+@pytest.mark.anyio
+async def test_a_live_failed_scan_hides_it_too(client):
+    from store import store
+    await store._reset_for_tests()
+    try:
+        res = await store.create_job("live.example.com", client_ip="9.9.9.9")
+        store._jobs[res["job_id"]].update(
+            status="failed", meta={"error": "unexpected", "error_detail": _DETAIL})
+        r = await client.get(f"/api/s/{res['url_id']}")
+        assert r.status_code == 200
+        assert r.json()["meta"] == {"error": "unexpected"}
+    finally:
+        await store._reset_for_tests()

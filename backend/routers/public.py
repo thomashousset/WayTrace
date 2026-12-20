@@ -44,8 +44,24 @@ _PUBLIC_FIELDS = (
 )
 
 
+# Why a scan failed is kept in two parts. The code ("error") is what the
+# reader is shown, translated. The exception text ("error_detail") is the
+# operator's: it can name a file path or an internal host, and the message
+# the reader gets already says the details are recorded on our side.
+_PRIVATE_META_KEYS = ("error_detail",)
+
+
+def _public_meta(meta):
+    if isinstance(meta, dict) and any(k in meta for k in _PRIVATE_META_KEYS):
+        return {k: v for k, v in meta.items() if k not in _PRIVATE_META_KEYS}
+    return meta
+
+
 def _public_view(job: dict) -> dict:
-    return {k: job.get(k) for k in _PUBLIC_FIELDS if k in job}
+    view = {k: job.get(k) for k in _PUBLIC_FIELDS if k in job}
+    if "meta" in view:
+        view["meta"] = _public_meta(view["meta"])
+    return view
 
 
 def _is_expired(iso_str: str | None) -> bool:
@@ -82,7 +98,7 @@ def _live_to_payload(live: dict) -> dict:
         "is_published": 0,
         "published_at": None,
         "publish_on_complete": bool(live.get("publish_on_complete")),
-        "meta": live.get("meta"),
+        "meta": _public_meta(live.get("meta")),
         "results": live.get("results"),
         "position": store.get_position(live["id"]),
         "eta_seconds": store.get_eta_seconds(live["id"]),
@@ -264,7 +280,7 @@ async def export_scan_json(url_id: str):
         "url_id": url_id,
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "completed_at": persisted.get("completed_at"),
-        "meta": persisted.get("meta"),
+        "meta": _public_meta(persisted.get("meta")),
         "results": persisted.get("results") or {},
     }
     body = json.dumps(payload, ensure_ascii=False, indent=2)
