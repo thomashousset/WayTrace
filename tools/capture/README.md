@@ -11,7 +11,7 @@ backend/.venv/bin/python tools/capture/capture.py --out /tmp/shots
 backend/.venv/bin/python tools/capture/capture.py --out /tmp/after --compare /tmp/shots
 ```
 
-A full run is about 270 pictures and takes three to four minutes. Open
+A full run is about 280 pictures and takes around three minutes. Open
 `<out>/index.html` to review them; `captures.json` lists the same thing for a
 program, with what went wrong for each picture that failed.
 
@@ -76,7 +76,8 @@ Known limits of that browser mode:
 - `:hover`, native tooltips, and what a `confirm()` dialog would show cannot
   be reached. Tablet and mobile sizes are rendered as touch devices (no
   hover, coarse pointer), but with a desktop user agent.
-- Animations are cut short so that a picture is the settled state.
+- Animations are cut short so that a picture is the settled state, and the
+  window's scrollbar is hidden: both would differ from one run to the next.
 
 ## The offline guarantee
 

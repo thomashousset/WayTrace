@@ -64,11 +64,14 @@
 
   // 4. A picture is one instant. Transitions and animations are cut short so
   //    that instant is the settled state and not a frame on the way to it.
+  //    The window's own scrollbar goes too: it fades out after a scroll, and
+  //    how far it has faded when the picture is taken differs from run to run.
   var still = document.createElement('style');
   still.textContent = '*, *::before, *::after { transition: none !important; '
     + 'animation-delay: 0s !important; animation-duration: 0s !important; '
     + 'animation-iteration-count: 1 !important; scroll-behavior: auto !important; '
-    + 'caret-color: transparent !important; }';
+    + 'caret-color: transparent !important; } '
+    + 'html { scrollbar-width: none !important; }';
   (document.head || document.documentElement).appendChild(still);
 
   // 5. What "the page is still working" means: a request in flight, or a
