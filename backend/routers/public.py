@@ -22,6 +22,7 @@ from db import (
     delete_job,
     domain_has_jobs,
     find_public_demo_scan,
+    get_job_by_url_id,   # no longer used below: kept for code grafted onto this module
     get_job_head,
     get_job_raw,
     search_scan_pages,
