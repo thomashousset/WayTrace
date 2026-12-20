@@ -120,12 +120,13 @@ timings are measurements, not promises.
 | `total_findings` | integer | Findings in `results`, highlights excluded. |
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
+| `urls` | object | Summary of the URL inventory built from the capture index: counts by state and kind, years, what was kept. Its fields, and the inventory itself (`/api/s/{url_id}/urls`), are described in [docs/API.md](API.md). |
 
 A completed scan whose index held no usable page has these fields only in
 its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
 `pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
 `truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
-`scan_duration_seconds`, `timings` and `archive`. Every list of its results
+`scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
 is empty.
 
 ### meta.extraction

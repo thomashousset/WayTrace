@@ -84,12 +84,13 @@ META = {
     "total_findings": F(INT),
     "timings": F(OBJ),
     "archive": F(OBJ),
+    "urls": F(OBJ),
 }
 
 # The meta of a completed scan whose index held no usable page.
 META_EMPTY_KEYS = {"domain", "total_snapshots_found", "snapshots_analyzed", "pages_scraped", "pages_failed",
                    "pages_deduped", "pages_attempted", "truncated", "truncation_reason", "date_first_seen",
-                   "date_last_seen", "scan_duration_seconds", "timings", "archive"}
+                   "date_last_seen", "scan_duration_seconds", "timings", "archive", "urls"}
 
 META_EXTRACTION = {
     "pages_truncated": F(INT),
