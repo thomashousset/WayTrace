@@ -994,7 +994,8 @@
     .scal-day.scal-inrange { background: var(--surface3); color: var(--text); }
     .scal-day.scal-end { background: var(--accent-fill); color: var(--accent-fg); }
     .scal-day.scal-blank, .scal-day.scal-out { background: none; cursor: default; }
-    .scal-day.scal-out, .scal-day.scal-out:hover { color: var(--text-disabled); }
+    /* Outside the archived range, but still a button: faint, not disabled. */
+    .scal-day.scal-out, .scal-day.scal-out:hover { color: var(--text-faint); }
     .scal-dot { position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--radius-full); background: var(--text-faint); }
     .scal-day.scal-end .scal-dot { background: var(--accent-fg); }
     .scal-legend { display: flex; align-items: center; gap: var(--sp-1-5); margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
@@ -1326,7 +1327,9 @@
     /* Dimmed, never removed: watching a value fade at the month it vanished is
        the point, and dropping rows would make the list jump under the cursor. */
     .r2-row.scrub-out { opacity: .17; filter: saturate(.2); }
-    .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-disabled); }
+    /* Nothing in that category for the period or the filter: faint, not
+       disabled, since it can still be opened (--text-disabled is under AA). */
+    .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-faint); }
     .r2-cwas { font-style: normal; color: var(--text-faint); }
 
     /* ===== VIEW TRANSITIONS =====
