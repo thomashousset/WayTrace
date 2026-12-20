@@ -17,6 +17,10 @@ ENV_FILES = (_REPO_ROOT / ".env", Path(".env"))
 APP_VERSION = "2.4.1"
 
 
+# The levels the logger (loguru) accepts by name.
+_LOG_LEVELS = frozenset({"TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"})
+
+
 class Settings(BaseSettings):
     # extra="ignore": unknown env vars (e.g. a setting removed in a later
     # release that still lingers in someone's .env) are ignored instead of
@@ -174,6 +178,15 @@ class Settings(BaseSettings):
     # (Dockerfile + every compose file); this default only serves bare-metal
     # runs, where /data is not creatable, so it lands at the repo root.
     database_url: str = str(_REPO_ROOT / "waytrace.db")
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _known_log_level(cls, v):
+        # The logger knows its levels in capitals only, and refuses any other
+        # spelling while main.py is being imported: "debug" in a .env stopped
+        # the server from starting. An unknown level falls back to INFO.
+        level = str(v or "").strip().upper()
+        return level if level in _LOG_LEVELS else "INFO"
 
     @field_validator("max_concurrent_scrapes")
     @classmethod

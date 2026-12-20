@@ -13,6 +13,8 @@ services:
       - path: .env
         required: false
     environment:
+      # Fixed on purpose, unlike docker-compose.yml: this file is the
+      # development setup, and a .env copied from .env.example says INFO.
       - LOG_LEVEL=DEBUG
       - DATABASE_URL=/data/waytrace.db
       # SQLite's temporary files go to the volume, not to the in-memory /tmp.

@@ -40,6 +40,25 @@ def test_the_database_stays_on_the_volume(name):
     assert "DATABASE_URL=/data/waytrace.db" in (ROOT / name).read_text()
 
 
+def test_the_log_level_of_the_dot_env_wins_in_the_container():
+    # environment: wins over env_file. A fixed LOG_LEVEL=INFO there meant the
+    # value written in .env never reached the server. The line now takes the
+    # value from .env (compose reads it for ${...} too) and falls back to INFO.
+    text = (ROOT / "docker-compose.yml").read_text()
+    assert re.search(r"^\s*-\s*LOG_LEVEL=\$\{LOG_LEVEL:-INFO\}\s*$", text, re.M)
+    assert not re.search(r"^\s*-\s*LOG_LEVEL=[A-Za-z]+\s*$", text, re.M)
+
+
+def test_a_log_level_in_another_case_does_not_stop_the_server(monkeypatch):
+    # Now that the .env value arrives, it has to be one the logger accepts:
+    # loguru refuses "debug" at import.
+    from config import Settings
+    for written, read in [("debug", "DEBUG"), (" Warning ", "WARNING"), ("INFO", "INFO"),
+                          ("verbose", "INFO"), ("", "INFO")]:
+        monkeypatch.setenv("LOG_LEVEL", written)
+        assert Settings(_env_file=None).log_level == read
+
+
 # --- The container gets nothing it does not use --------------------------------
 # The process runs as an ordinary user, binds port 8000 and writes to /data.
 # Code running inside it (a C parser fed third-party HTML, a dependency) should
