@@ -200,16 +200,18 @@ async def delete_scan(url_id: str, request: Request):
 
 async def _forget_domain_if_last(domain: str | None) -> None:
     """Deleting the last scan of a domain also deletes what else names that
-    domain on this server: its cached capture index. It used to stay for good,
-    so the folder listed every domain ever looked at, deleted scans included.
+    domain on this server: its cached capture index, which used to stay for
+    good, so the folder listed every domain ever looked at, deleted scans
+    included; and its name in the archive.org incident log, kept 90 days.
     Best effort: the scan is deleted whatever happens here."""
     if not domain:
         return
     try:
         if await domain_has_jobs(domain):
             return
-        from services import cdx
+        from services import archive_events, cdx
         await cdx.forget_domain(domain)
+        await archive_events.forget_domain(domain)
     except Exception as exc:
         logger.debug("could not forget the cached index of a deleted scan: {}", exc)
 

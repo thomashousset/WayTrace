@@ -11,6 +11,7 @@ restarts. Running scans at restart time die and need to be re-submitted.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import uuid
 from collections import deque
@@ -36,6 +37,17 @@ def retention_timedelta() -> timedelta:
     """How long a finished scan is kept. scan_retention_days <= 0 means forever."""
     days = settings.scan_retention_days
     return _RETENTION_FOREVER if days <= 0 else timedelta(days=days)
+
+
+def job_ref(identifier: object) -> str:
+    """What a log line says instead of a job id or a url_id: eight characters
+    derived from it, the same for the same scan, from which the id cannot be
+    found again.
+
+    Both ids open the scan to whoever holds them (/api/jobs/{id},
+    /api/s/{url_id}), for as long as it is kept. Written out in the log, the
+    log file became a list of keys to every report it mentions."""
+    return hashlib.blake2s(str(identifier or "").encode("utf-8"), digest_size=4).hexdigest()
 
 
 class PerIpLimitError(Exception):
@@ -146,7 +158,7 @@ class JobStore:
                 notify_email=notify_email,
             )
         except Exception as exc:
-            logger.debug("queue persistence skipped for {}: {}", job_id, exc)
+            logger.debug("queue persistence skipped for {}: {}", job_ref(job_id), exc)
         return res
 
     async def restore_pending_jobs(self) -> int:
@@ -168,18 +180,18 @@ class JobStore:
                 # it may well be what keeps restarting the process. Stop the
                 # loop here; the person sees why and can run it again.
                 logger.warning("Not restoring job {}: started {} times without finishing",
-                               row.get("url_id"), row.get("start_attempts"))
+                               job_ref(row.get("job_id")), row.get("start_attempts"))
                 try:
                     from db import fail_job_row
                     await fail_job_row(row["url_id"], "restart_loop")
                 except Exception:
-                    logger.exception("could not mark job {} failed", row.get("url_id"))
+                    logger.exception("could not mark job {} failed", job_ref(row.get("job_id")))
                 continue
             try:
                 if await self._restore_one(row):
                     restored += 1
             except Exception:
-                logger.exception("Could not restore job {}", row.get("url_id"))
+                logger.exception("Could not restore job {}", job_ref(row.get("job_id")))
                 # Don't leave a phantom 'queued'/'running' row that can never
                 # run (e.g. a config_json the current schema can't parse): mark
                 # it failed so it stops showing as in-flight and isn't retried
@@ -190,7 +202,8 @@ class JobStore:
                         from db import update_job_queue_status
                         await update_job_queue_status(url_id, "failed")
                     except Exception:
-                        logger.debug("could not mark unrestorable job {} failed", url_id)
+                        logger.debug("could not mark unrestorable job {} failed",
+                                     job_ref(row.get("job_id")))
         return restored
 
     async def _restore_one(self, row: dict) -> bool:

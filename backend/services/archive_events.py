@@ -187,19 +187,51 @@ async def counts(hours: int = 24) -> dict[tuple[str, str], int]:
 
 async def purge(older_than_days: int = 90) -> int:
     """Drop incidents older than *older_than_days*. Its own retention, longer
-    than the scans': comparing September with July is the whole point."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=older_than_days)).strftime(
-        "%Y-%m-%dT%H:%M:%S")
+    than the scans': comparing September with July is the whole point.
+
+    The domain an incident names does not get that longer life. It is a
+    domain somebody was looking at, and it is blanked once the scans of that
+    time are gone (scan_retention_days; never, when scans are kept for ever):
+    the row and its figures stay, which is all the comparison needs."""
+    from config import settings
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(days=older_than_days)).strftime("%Y-%m-%dT%H:%M:%S")
     try:
         from db import get_db
         conn = await get_db()
         try:
             cur = await conn.execute(
                 "DELETE FROM archive_events WHERE occurred_at < ?", (cutoff,))
+            days = settings.scan_retention_days
+            if days and days > 0:
+                await conn.execute(
+                    "UPDATE archive_events SET domain = NULL"
+                    " WHERE domain IS NOT NULL AND occurred_at < ?",
+                    ((now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S"),))
             await conn.commit()
             return cur.rowcount or 0
         finally:
             await conn.close()
     except Exception as exc:
         logger.debug("archive event purge failed: {}", exc)
+        return 0
+
+
+async def forget_domain(domain: str) -> int:
+    """Blank a domain in the incidents that name it, when its last scan is
+    deleted. Returns how many rows were touched. Best-effort, like record()."""
+    if not domain:
+        return 0
+    try:
+        from db import get_db
+        conn = await get_db()
+        try:
+            cur = await conn.execute(
+                "UPDATE archive_events SET domain = NULL WHERE domain = ?", (domain,))
+            await conn.commit()
+            return cur.rowcount or 0
+        finally:
+            await conn.close()
+    except Exception as exc:
+        logger.debug("archive events not blanked: {}", exc)
         return 0
