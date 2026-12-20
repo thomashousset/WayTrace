@@ -1183,13 +1183,14 @@
     .pub-run-card { min-width: 0; padding: var(--sp-2) var(--sp-5) var(--sp-5); }
     .pub-arc { margin-top: var(--sp-3); }
     .steps { margin: 0; padding: 0; list-style: none; }
-    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
     .step-mark { display: grid; place-items: center; width: 24px; height: 20px; color: var(--text-faint); font: var(--fw-regular) var(--fs-xs)/1 var(--mono); }
     .step-mark > .ic { display: none; }
     .step.done .step-mark { color: var(--ok); }
     .step.done .step-mark > .ic { display: block; }
     .step.done .step-n, .step.now .step-n { display: none; }
     .step-body { min-width: 0; }
+    .step-time { font: var(--fw-regular) var(--fs-xs)/20px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
     .step-name { display: block; font-weight: var(--fw-medium); line-height: 20px; color: var(--text-faint); }
     .step.done .step-name, .step.now .step-name { color: var(--text); }
     .pub-run-card > .pub-run-spinner, .pub-run-card > .step-live { display: none; }

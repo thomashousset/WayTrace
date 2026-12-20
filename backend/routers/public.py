@@ -24,6 +24,7 @@ from db import (
     domain_has_jobs,
     find_public_demo_scan,
     get_job_by_url_id,   # no longer used below: kept for code grafted onto this module
+    get_db,
     get_job_head,
     get_job_raw,
     get_scan_urls,
@@ -94,8 +95,39 @@ def _is_expired(iso_str: str | None) -> bool:
     return dt <= datetime.now(timezone.utc)
 
 
+def _live_progress(live: dict) -> tuple[dict, dict | None]:
+    """Where a running scan's time has gone so far, and the pause archive.org
+    imposes right now, if any.
+
+    The running screen could only guess both: the seconds of each finished
+    step were kept by the scan's probe and written to meta at the end, and a
+    pause was known to the page through a status it polls once a minute.
+    `timings` holds the steps already over (queued_seconds, index_seconds,
+    download_seconds...); the one in progress has no entry yet. The pause is
+    the longer of the two that hold every request: the rate limiter's hold
+    (a refusal or a Retry-After) and the breaker's cooldown."""
+    # Imported here: routers.scan is the pipeline, loaded by main beside this
+    # module, and this is the only place that reads its probes.
+    from routers import scan as scan_router
+    from services import archive_health, archive_rate
+    probe = scan_router._probes.get(live.get("id"))
+    timings = probe.timings() if probe is not None else {}
+    pause = None
+    try:
+        held = archive_rate.hold_remaining()
+        health = archive_health.status()
+        breaker = float(health.get("cooldown_remaining") or 0) if health.get("state") == "paused" else 0.0
+        seconds = max(held, breaker)
+        if seconds >= 1:
+            pause = {"seconds": int(round(seconds)), "by": "breaker" if breaker >= held else "rate"}
+    except Exception:
+        pause = None
+    return timings, pause
+
+
 def _live_to_payload(live: dict) -> dict:
     """Serialize an in-memory live job to the same shape as a persisted one."""
+    timings, pause = _live_progress(live) if live.get("status") == "running" else ({}, None)
     return {
         "url_id": live["url_id"],
         "domain": live["domain"],
@@ -117,6 +149,9 @@ def _live_to_payload(live: dict) -> dict:
         # Live per-category counts pushed during the extraction phase so findings
         # appear on the loading page as they're extracted (no refresh).
         "live_counts": live.get("live_counts"),
+        # Seconds of each step already over, and the pause in progress.
+        "timings": timings,
+        "archive_pause": pause,
     }
 
 
@@ -272,6 +307,28 @@ async def get_example_scan():
     return {"url_id": row["url_id"], "domain": row["domain"]}
 
 
+async def _scan_counts(url_ids: list[str]) -> dict[str, tuple[int | None, int | None]]:
+    """(total_findings, pages_scraped) of each scan, from its stored meta."""
+    if not url_ids:
+        return {}
+    conn = await get_db()
+    try:
+        marks = ",".join("?" * len(url_ids))
+        cur = await conn.execute(f"SELECT url_id, meta FROM jobs WHERE url_id IN ({marks})", url_ids)
+        rows = await cur.fetchall()
+    finally:
+        await conn.close()
+    out = {}
+    for row in rows:
+        try:
+            meta = json.loads(row["meta"]) if row["meta"] else {}
+        except ValueError:
+            meta = {}
+        f, p = meta.get("total_findings"), meta.get("pages_scraped")
+        out[row["url_id"]] = (f if isinstance(f, int) else None, p if isinstance(p, int) else None)
+    return out
+
+
 @router.get("/local-scans")
 async def local_scans(limit: int = 50, before: str | None = None, q: str | None = None):
     """SOLO / self-hosted 'My scans': every scan this instance has run.
@@ -286,6 +343,11 @@ async def local_scans(limit: int = 50, before: str | None = None, q: str | None 
     scans = await list_recent_scans(
         limit=limit, before=cursor_at or None, before_id=cursor_id or None,
         domain=(q or "").strip().lower() or None)
+    # What a row needs to be worth opening: how much was found and read. Read
+    # from each scan's meta in one query; a scan still running has none yet.
+    counts = await _scan_counts([s["url_id"] for s in scans])
+    for s in scans:
+        s["findings"], s["pages"] = counts.get(s["url_id"], (None, None))
     more = len(scans) == limit
     return {"scans": scans,
             "next_before": f"{scans[-1]['created_at']},{scans[-1]['url_id']}" if more else None}

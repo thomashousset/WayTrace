@@ -3303,14 +3303,22 @@ function _scanPhaseIndex(step) {
 function _phasesHTML() {
   return SCAN_PHASES.map((p, i) =>
     `<li class="step pub-phase" data-i="${i}"><span class="step-mark">${icon('check')}<span class="step-n">${i + 1}</span></span>`
-    + `<div class="step-body"><span class="step-name">${esc(t(p))}</span></div></li>`).join('');
+    + `<div class="step-body"><span class="step-name">${esc(t(p))}</span></div><span class="step-time"></span></li>`).join('');
 }
-function _updatePhases(root, idx) {
+// The seconds of each step, from the scan's own record (job.timings): a
+// step over says how long it took. Choosing pages has no record of its own:
+// it is part of reading the index.
+const SCAN_STEP_TIMINGS = [['index_seconds'], [], ['download_seconds'], ['extraction_seconds', 'finalize_seconds']];
+function _updatePhases(root, idx, timings) {
   root.querySelectorAll('.pub-phase').forEach(el => {
     const i = +el.dataset.i;
     el.classList.toggle('done', i < idx);
     el.classList.toggle('now', i === idx);
     if (i === idx) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+    const keys = SCAN_STEP_TIMINGS[i] || [];
+    const secs = keys.reduce((a, k) => a + (Number((timings || {})[k]) || 0), 0);
+    const tm = el.querySelector('.step-time');
+    if (tm) tm.textContent = i < idx && keys.length && secs > 0 ? _r2Dur(secs) : '';
   });
   // The figures of the step under way sit under its name and the ring in its
   // mark: moved, not rebuilt, so the bar keeps its transition.
@@ -3506,16 +3514,18 @@ function renderPublicScan(job) {
     const barEl  = live.querySelector('.pub-run-bar');
     const fillEl = live.querySelector('.pub-run-bar-fill');
     const etaEl  = live.querySelector('.pub-run-eta');
-    _updatePhases(live, phaseIdx);
+    _updatePhases(live, phaseIdx, job.timings);
     if (stepHTML) stepEl.innerHTML = stepHTML; else stepEl.textContent = stepTxt;
     // archive.org asked every client to slow down: the scan waits, then goes
-    // on by itself. Known from the service status the page already polls.
+    // on by itself. Said by the scan itself (job.archive_pause), else by the
+    // service status the page polls.
     const arcEl = live.querySelector('.pub-arc');
     if (arcEl) {
-      const paused = !!(_lastArc && _lastArc.state === 'paused');
+      const ap = job.archive_pause && job.archive_pause.seconds > 0 ? job.archive_pause : null;
+      const paused = !!ap || !!(_lastArc && _lastArc.state === 'paused');
       arcEl.hidden = !paused;
       if (paused) {
-        const left = Math.max(0, parseInt(_lastArc.cooldown_remaining, 10) || 0);
+        const left = ap ? ap.seconds : Math.max(0, parseInt(_lastArc.cooldown_remaining, 10) || 0);
         arcEl.innerHTML = icon('clock') + `<div class="callout-body"><span class="callout-title">${esc(t('run.arc.h'))}</span>`
           + esc(left ? t('run.arc.p').replace('{d}', _r2Dur(left)) : t('run.arc.p0')) + `</div>`;
       }
@@ -8160,6 +8170,9 @@ function _histRow(s) {
   return `<div class="myscans-row">`
     + `<a class="myscans-domain" href="#/s/${uid}">${esc(s.domain)}</a>`
     + `<span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>`
+    // How much each scan found and read (/api/local-scans, from its meta).
+    + `<span class="ms-facts">${[s.findings != null ? nfmt(s.findings) + ' ' + t('ms.findings') : '',
+        s.pages ? nfmt(s.pages) + ' ' + t('ms.pages') : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</span>`
     + `<span class="myscans-meta"><span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>`
     + (dur ? `<span class="myscans-dur">${esc(t('took'))} ${esc(dur)}</span>` : '') + `</span>`
     + _scanActionsCell(s.url_id, t('Delete scan'))
