@@ -98,12 +98,18 @@ class Settings(BaseSettings):
     # before; the hosted service leaves them empty too. instance_name brands
     # the UI, operator_contact is folded into the archive.org User-Agent (see
     # services/identity.py), default_theme is applied before paint when the
-    # browser has no saved theme, and default_categories (empty = all 48)
+    # browser has no saved theme, and default_categories (empty = all of them)
     # narrows extraction for scans submitted without an explicit set.
     instance_name: str = ""
     operator_contact: str = ""
     default_theme: str = ""
     default_categories: list[str] = Field(default_factory=list)
+    # The categories that collect personal data (local account names,
+    # messaging handles, bank details: registry.CategorySpec.personal) are
+    # off unless this is set. Off, a scan lists them with nothing in them,
+    # whatever default_categories or the scan asks for. A report can be
+    # shared by its link; turning them on is the operator's call.
+    personal_data_categories: bool = False
 
     # Self-host configuration panel (#/config + /api/config): edit the scan and
     # archive.org politeness settings from the UI, persisted in app_state.

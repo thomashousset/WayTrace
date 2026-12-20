@@ -24,6 +24,7 @@ from typing import Callable, Iterator
 from config import APP_VERSION
 from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.item_values import item_value
+from services.extractor.registry import catalog
 
 # Version of the documented layout: the JSONL records, and the fields of the
 # JSON report listed as stable in docs/SCHEMA.md. Raised when a documented
@@ -56,111 +57,13 @@ _CAPTURE_TS_RE = re.compile(r"/web/([0-9]{14})")
 _MONTH_RE = re.compile(r"^[0-9]{4}-[0-9]{2}")
 
 
-# Label, highest level, description, per category. The label and the
-# description are those of the report page (CAT_LABELS, CAT_DESCRIPTIONS in
-# frontend/app.js). The level is the highest one a highlight rule of
-# services/extractor/highlights.py can give a finding of the category;
-# BACKGROUND means no rule names it, so its findings are listed and never
-# highlighted. tests/test_export_formats.py checks the keys against
-# ALL_CATEGORIES and the levels against highlights.py.
-CATEGORY_INFO: dict[str, dict[str, str]] = {
-    "emails": {"label": "Emails", "level": "PIVOT", "description":
-        "Email addresses found in pages. Named mailboxes (jane.doe@) beat generic info@/contact@; pivot on breaches and social."},
-    "subdomains": {"label": "Subdomains", "level": "PIVOT", "description":
-        "Subdomains seen in links, scripts and content. Expands attack surface and reveals internal/infra naming."},
-    "api_keys": {"label": "API keys", "level": "LEAK", "description":
-        "Exposed API keys and secret tokens (AWS, Stripe, Google, GitHub, Slack, OpenAI...). High-value leaks."},
-    "cloud_buckets": {"label": "Cloud buckets", "level": "LEAK", "description":
-        "Cloud storage buckets (S3, GCS, Azure, DO Spaces). May expose files and reveal infra ownership."},
-    "analytics_trackers": {"label": "Analytics & trackers", "level": "PIVOT", "description":
-        "Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...). The same ID across sites means the same operator."},
-    "endpoints": {"label": "Endpoints", "level": "PIVOT", "description":
-        "URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes."},
-    "assets": {"label": "Asset files", "level": "BACKGROUND", "description":
-        "Static asset files (JS, CSS, images) referenced by the site."},
-    "social_profiles": {"label": "Social profiles", "level": "PIVOT", "description":
-        "Linked social-media profiles."},
-    "technologies": {"label": "Tech stack", "level": "PIVOT", "description":
-        "Detected CMS, frameworks and libraries, and how the stack changed over time."},
-    "persons": {"label": "Named persons", "level": "PIVOT", "description":
-        "Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts."},
-    "phones": {"label": "Phone numbers", "level": "PIVOT", "description":
-        "Phone numbers found across the archived pages."},
-    "organizations": {"label": "Organizations", "level": "BACKGROUND", "description":
-        "Organizations declared in JSON-LD / structured data."},
-    "addresses": {"label": "Postal addresses", "level": "BACKGROUND", "description":
-        "Postal addresses declared in JSON-LD / structured data."},
-    "linked_documents": {"label": "Linked documents (PDF, etc.)", "level": "LEAK", "description":
-        "Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info."},
-    "html_comments": {"label": "HTML comments", "level": "LEAK", "description":
-        "HTML comments in source. Often leak tooling, TODOs and internal notes."},
-    "meta_info": {"label": "Meta tags", "level": "BACKGROUND", "description":
-        "Meta tags: description, author, generator, robots and Open Graph."},
-    "html_titles": {"label": "HTML titles", "level": "BACKGROUND", "description":
-        "HTML <title> text over time: how the page title changed across snapshots (rebrands, owners, focus shifts)."},
-    "jwt_tokens": {"label": "JWT tokens", "level": "LEAK", "description":
-        "JSON Web Tokens in cookies, storage or markup. Decode for user, role and issuer hints."},
-    "directory_listings": {"label": "Directory listings", "level": "LEAK", "description":
-        "Open directory listings (auto-index pages) that enumerate files served on the host."},
-    "hidden_fields": {"label": "Hidden form fields", "level": "PIVOT", "description":
-        "Hidden form inputs (CSRF tokens, workflow state, internal IDs) left in markup."},
-    "internal_ips": {"label": "Internal IPs", "level": "LEAK", "description":
-        "Private/internal IPs (RFC1918, link-local, CGNAT) leaked in markup. Hints at internal topology."},
-    "adsense_ids": {"label": "Ad IDs", "level": "PIVOT", "description":
-        "AdSense publisher IDs. Cluster sites sharing one ad account (publicwww, spyonweb)."},
-    "verification_tags": {"label": "Verification tags", "level": "PIVOT", "description":
-        "Domain-verification tokens (Google, Microsoft, Facebook...). Tie the domain to registrant accounts."},
-    "iframe_sources": {"label": "Iframe sources", "level": "BACKGROUND", "description":
-        "Embedded iframe sources: third-party widgets and embedded apps."},
-    "js_urls": {"label": "JavaScript URLs", "level": "PIVOT", "description":
-        "URLs referenced inside JavaScript (API bases, internal/staging/debug paths)."},
-    "connection_strings": {"label": "Connection strings", "level": "LEAK", "description":
-        "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...)."},
-    "crypto_addresses": {"label": "Crypto wallets", "level": "PIVOT", "description":
-        "Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators."},
-    "favicons": {"label": "Favicons", "level": "PIVOT", "description":
-        "Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys."},
-    "outgoing_links": {"label": "Outgoing links", "level": "BACKGROUND", "description":
-        "External domains linked from the site. Useful for relationship mapping."},
-    "hosting": {"label": "Hosting providers", "level": "CONTEXT", "description":
-        "Hosting, CDN and infra providers inferred from headers and assets."},
-    "http_headers": {"label": "HTTP headers", "level": "BACKGROUND", "description":
-        "Original HTTP response headers preserved by Wayback (Server, X-Powered-By, CSP, Set-Cookie names...)."},
-    "french_business_ids": {"label": "French business IDs", "level": "PIVOT", "description":
-        "French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity."},
-    "analytics_ids": {"label": "Analytics IDs", "level": "BACKGROUND", "description":
-        "Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation."},
-    "cookie_consent": {"label": "Cookie consent", "level": "CONTEXT", "description":
-        "Consent platform (Cookiebot, OneTrust...) account IDs that cluster sites run by one operator."},
-    "rss_feeds": {"label": "RSS feeds", "level": "CONTEXT", "description":
-        "RSS/Atom feeds. Publication cadence and author cross-reference."},
-    "github_repos": {"label": "GitHub repositories", "level": "PIVOT", "description":
-        "Referenced GitHub repos and users. Pivot to commits, contributors and the owning org."},
-    "sitemaps_and_robots": {"label": "Sitemaps & robots", "level": "PIVOT", "description":
-        "sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths."},
-    "pgp_keys": {"label": "PGP keys", "level": "LEAK", "description":
-        "PGP public keys, fingerprints, key IDs and keybase handles. Look them up on keyservers."},
-    "bug_bounty_programs": {"label": "Bug bounty programs", "level": "BACKGROUND", "description":
-        "Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts."},
-    "captcha_providers": {"label": "Captcha providers", "level": "PIVOT", "description":
-        "CAPTCHA providers and site keys (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha)."},
-    "status_pages": {"label": "Status pages", "level": "BACKGROUND", "description":
-        "Hosted status pages (statuspage.io, instatus...). Reveal infra and incident history."},
-    "job_boards": {"label": "Job boards", "level": "BACKGROUND", "description":
-        "ATS and career boards (Greenhouse, Lever, Ashby...) carrying the company slug."},
-    "auth_providers": {"label": "Auth providers", "level": "BACKGROUND", "description":
-        "Identity providers (Auth0, Okta, Cognito, Keycloak...) and their tenant slugs."},
-    "support_chat": {"label": "Chat & support widgets", "level": "PIVOT", "description":
-        "Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator."},
-    "email_marketing": {"label": "Marketing & CRM", "level": "PIVOT", "description":
-        "Marketing-automation / CRM embeds and their account id (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot on the shared account."},
-    "payment_processors": {"label": "Payment & commerce", "level": "PIVOT", "description":
-        "Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller."},
-    "mobile_apps": {"label": "Mobile apps", "level": "PIVOT", "description":
-        "Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions)."},
-    "cdn_accounts": {"label": "Media & content CDNs", "level": "PIVOT", "description":
-        "Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot."},
-}
+# Label, highest level, description, per category, as the category registry
+# declares them (services/extractor/registry.py): the label and description
+# are those of the report page, the level the highest one a highlight rule
+# can give a finding of the category; BACKGROUND means no rule names it, so
+# its findings are listed and never highlighted. tests/test_export_formats.py
+# checks the levels against highlights.py.
+CATEGORY_INFO: dict[str, dict[str, str]] = catalog()
 
 
 def categories() -> list[dict]:
