@@ -4703,6 +4703,23 @@ function renderResultsHeader(info) {
           + `the download budget ran out before the end of the selection. `
           + `Use "Scan more" to continue on the remaining captures.`);
     }
+    /* Pages that were downloaded and never analysed: the scan reached its time
+       limit during the extraction and saved what it had instead of losing
+       everything (meta.pages_unextracted, truncation_reason "extract_budget").
+       The sentence above counts them among the pages retrieved, and nothing
+       on the page said their content was missing. One plain line, like the
+       partial coverage: an outcome to know about, not an alarm. */
+    const unread = m.pages_unextracted || 0;
+    const got = Math.max(scr || 0, unread);
+    const unreadNote = !unread ? '' : (LANG === 'fr'
+      ? `Rapport partiel : le scan a atteint sa limite de durée avant d'avoir analysé `
+        + `<b>${n(unread)}</b> des <b>${n(got)}</b> pages récupérées. `
+        + `Rien de ${unread > 1 ? 'ces pages' : 'cette page'} ne figure dans ce rapport. `
+        + `Une sélection plus petite (densité plus faible ou plage de dates plus courte) laisse le temps d'analyser chaque page.`
+      : `Partial report: the scan reached its time limit before it could analyse `
+        + `<b>${n(unread)}</b> of the <b>${n(got)}</b> pages it retrieved. `
+        + `Nothing from ${unread > 1 ? 'those pages' : 'that page'} is in this report. `
+        + `A smaller selection (lower density or a shorter date range) leaves time for every page.`);
     el.innerHTML =
       `<div class="rm-line">`
       + `<span class="rm-stat"><span class="rm-num">${n(attempted)}${partial ? ` / ${n(ana)}` : ''}</span> ${t(ana === 1 && !partial ? 'snapshot analysed' : 'snapshots analysed')}</span>`
@@ -4713,7 +4730,8 @@ function renderResultsHeader(info) {
       + (range ? `<span class="rm-range">${esc(range)}</span>` : '')
       + `</div>`
       + `<div class="rm-explain">${explain}</div>`
-      + (coverage ? `<div class="rm-explain">${coverage}</div>` : '');
+      + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
+      + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '');
   } else {
     const crawl = info.crawl || {};
     const parts = [];
