@@ -142,6 +142,8 @@ HIGHLIGHT = {
     "detail": F(STR),
     "pivot_tip": F(STR),
     "values": F(LIST, required=False),
+    "key": F(STR),
+    "params": F(OBJ),
 }
 
 JSONL_SCAN = {
