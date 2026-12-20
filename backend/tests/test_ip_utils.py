@@ -107,9 +107,14 @@ def test_forwarded_for_reads_the_entry_the_proxy_wrote(behind_proxy):
     assert get_client_ip(_req({"X-Forwarded-For": "30.0.0.1"})) == "30.0.0.1"
 
 
-def test_x_real_ip_wins_over_forwarded_for(behind_proxy):
-    r = _req({"X-Real-IP": "20.0.0.1", "X-Forwarded-For": "30.0.0.1"})
-    assert get_client_ip(r) == "20.0.0.1"
+def test_forwarded_for_wins_over_x_real_ip(behind_proxy):
+    # Behind a proxy that appends to X-Forwarded-For and leaves X-Real-IP
+    # alone (Caddy's default), the client writes X-Real-IP itself: it used
+    # to be believed first.
+    r = _req({"X-Real-IP": "6.6.6.6", "X-Forwarded-For": "30.0.0.1"})
+    assert get_client_ip(r) == "30.0.0.1"
+    # A proxy that sets X-Real-IP alone is still read.
+    assert get_client_ip(_req({"X-Real-IP": "20.0.0.1"})) == "20.0.0.1"
 
 
 @pytest.mark.parametrize("value", ["<img src=x onerror=1>", "not-an-ip", "20.0.0.1; drop",
