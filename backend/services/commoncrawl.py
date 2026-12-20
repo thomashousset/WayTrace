@@ -522,7 +522,8 @@ async def read_index(
                     st.pages[str(st.next_page())] = {"rows": [], "read": 0, "hosts": []}
                 st.dirty = True
                 return True
-            except (polite.CcPaused, polite.CcBlocked, polite.CcBudgetSpent, polite.CcDeadline):
+            except (polite.CcPaused, polite.CcBlocked, polite.CcBudgetSpent, polite.CcDeadline,
+                    polite.CcDisabled):
                 raise
             except polite.CcError as exc:
                 st.error = exc.code
@@ -568,6 +569,8 @@ async def read_index(
             stopped = "cc_budget"
         except polite.CcDeadline:
             stopped = "cc_deadline"
+        except polite.CcDisabled:
+            stopped = "commoncrawl_disabled"
         finally:
             for st in states:
                 if st.dirty:

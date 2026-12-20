@@ -209,6 +209,9 @@ async def fetch_pages(snapshots: list[dict], job_id: str, *, on_page=None,
         except polite.CcBudgetSpent:
             stop["reason"] = "cc_budget"
             return None
+        except polite.CcDisabled:
+            stop["reason"] = "commoncrawl_disabled"
+            return None
         except polite.CcBlocked:
             stop["reason"] = "blocked"
             return _failed(snap, "blocked")

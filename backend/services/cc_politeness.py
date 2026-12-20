@@ -394,6 +394,12 @@ class CcBudgetSpent(CcError):
     code = "cc_budget"
 
 
+class CcDisabled(CcError):
+    """COMMONCRAWL_ENABLED was turned off: no request is sent any more, a
+    scan in progress included."""
+    code = "commoncrawl_disabled"
+
+
 class CcDeadline(CcError):
     code = "cc_deadline"
 
@@ -498,6 +504,11 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
     last: CcError | None = None
     attempt = 0
     while True:
+        # The switch was read when the scan started only: turned off on the
+        # Settings page, the Common Crawl part of a scan in progress went on
+        # to its end, up to its budget of requests.
+        if not settings.commoncrawl_enabled:
+            raise CcDisabled("Common Crawl was turned off on this instance")
         if lane.breaker.is_hard_block():
             raise CcBlocked(f"{lane.breaker.label} refuses this server")
         if lane.breaker.is_open():
@@ -518,7 +529,7 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
             if not await _token(lane, deadline):
                 raise last or CcDeadline("deadline reached while Common Crawl asked to wait")
             # The slot and the token took time: look again before sending.
-            if lane.breaker.is_hard_block() or lane.breaker.is_open():
+            if lane.breaker.is_hard_block() or lane.breaker.is_open() or not settings.commoncrawl_enabled:
                 continue
             left = deadline - _now()
             if left < _MIN_ATTEMPT_SECONDS:
