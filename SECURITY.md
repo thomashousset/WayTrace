@@ -92,7 +92,12 @@ it runs. Three checks do that, and each has a setting in `.env`:
   are ignored unless you set `TRUST_PROXY_HEADERS=1`, because without a proxy
   in front anybody can type them and get around the per-address scan limit.
   Set it when a reverse proxy you control sets one of those headers; if you do
-  not, every visitor is counted as the proxy.
+  not, every visitor is counted as the proxy. The client is read from the last
+  entry of `X-Forwarded-For`, the one the proxy appends, and from `X-Real-IP`
+  only when there is no `X-Forwarded-For`: the proxy must append to the first
+  (Caddy, Traefik, HAProxy and Apache do; with nginx,
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or a
+  client can choose its own address.
 
 The container runs as an unprivileged user with no capabilities, on a
 read-only root filesystem; it writes to the `/data` volume and nowhere else.

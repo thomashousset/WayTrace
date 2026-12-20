@@ -296,7 +296,10 @@ Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". I
 ```
 
 **A reverse proxy sits in front.** Set `TRUST_PROXY_HEADERS=1`, and
-`ALLOWED_HOSTS` to the name you browse to. Without the first, nothing fails at
+`ALLOWED_HOSTS` to the name you browse to. The client address is then read
+from the last entry of `X-Forwarded-For`, which the proxy must append (nginx:
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), and from
+`X-Real-IP` only when there is none. Without the first, nothing fails at
 once: `X-Real-IP` and `X-Forwarded-For` are ignored, so every visitor counts
 as the proxy's own address, and once `MAX_ACTIVE_PER_IP` scans (2) are in
 flight the next one, whoever sends it, is answered `429`:

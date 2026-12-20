@@ -313,7 +313,10 @@ Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". I
 ```
 
 **Un proxy inverse est placé devant.** Posez `TRUST_PROXY_HEADERS=1`, et
-`ALLOWED_HOSTS` au nom que vous tapez dans le navigateur. Sans le premier,
+`ALLOWED_HOSTS` au nom que vous tapez dans le navigateur. L'adresse du client
+est alors lue dans la dernière entrée de `X-Forwarded-For`, que le proxy doit
+compléter (nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`),
+et dans `X-Real-IP` seulement en son absence. Sans le premier,
 rien n'échoue tout de suite : `X-Real-IP` et `X-Forwarded-For` sont ignorés,
 donc chaque visiteur compte pour l'adresse du proxy, et dès que
 `MAX_ACTIVE_PER_IP` scans (2) sont en cours, le suivant, d'où qu'il vienne,

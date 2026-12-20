@@ -77,12 +77,17 @@ def _note_untrusted_headers(headers) -> None:
 def get_client_ip(request) -> str:
     headers = getattr(request, "headers", {}) or {}
     names: tuple[str, ...] = ()
+    # X-Forwarded-For before X-Real-IP: every common proxy appends the peer
+    # it saw to the first (Caddy, Traefik, HAProxy, Apache, nginx as usually
+    # configured), and only some set the second. Behind one that does not,
+    # a client's own X-Real-IP went through untouched and was believed
+    # first, a way around MAX_ACTIVE_PER_IP and the queue's fairness.
     if settings.trust_cloudflare:
         # Cloudflare fronts the app: the real client is in CF-Connecting-IP.
-        names = ("CF-Connecting-IP", "X-Real-IP", "X-Forwarded-For")
+        names = ("CF-Connecting-IP", "X-Forwarded-For", "X-Real-IP")
     elif settings.trust_proxy_headers:
         # A reverse proxy the operator declared: believe what it set.
-        names = ("X-Real-IP", "X-Forwarded-For")
+        names = ("X-Forwarded-For", "X-Real-IP")
     else:
         _note_untrusted_headers(headers)
     for name in names:
