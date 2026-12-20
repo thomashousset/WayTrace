@@ -614,14 +614,19 @@ class TestComputeHighlights:
         assert "API key" in leak[0]["title"]
 
     def test_cloud_buckets_are_leak(self):
+        # A bucket in use is a lead; an object that should not be public is
+        # the leak (EXT-35).
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["cloud_buckets"] = [
             {"value": "mybucket.s3.amazonaws.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "mybucket.s3.amazonaws.com/backup.sql", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
         ]
         highlights = compute_highlights(results, "example.com")
         leak = [h for h in highlights if h["severity"] == "LEAK"]
         assert len(leak) == 1
-        assert "bucket" in leak[0]["title"]
+        assert leak[0]["values"] == ["mybucket.s3.amazonaws.com/backup.sql"]
+        pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "cloud_buckets"]
+        assert pivot[0]["values"] == ["mybucket.s3.amazonaws.com"]
 
     def test_named_internal_emails_are_pivot(self):
         """Dotted/hyphenated internal mailboxes = PIVOT; gmail externe ignored."""

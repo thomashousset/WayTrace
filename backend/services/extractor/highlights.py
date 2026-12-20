@@ -30,6 +30,36 @@ _INTERESTING_ENDPOINT_RE = re.compile(
 )
 
 
+# An object no site means to serve: dumps, backups, archives, exports, keys.
+_SENSITIVE_OBJECT_RE = re.compile(
+    r"\.(?:sql|bak|dump|old|zip|tar|t?gz|7z|rar|csv|xlsx?|env|pem|key|pfx|p12|kdbx|log|db|sqlite3?)$",
+    re.IGNORECASE,
+)
+# Words of a bucket or object name, split on . - _ /, that say what it holds.
+_SENSITIVE_NAME_WORDS = frozenset({
+    "backup", "backups", "dump", "dumps", "private", "internal", "secret", "secrets",
+    "confidential", "logs", "database", "db", "sauvegarde", "sauvegardes", "export", "exports",
+})
+_NAME_SPLIT_RE = re.compile(r"[./_\-]+")
+# Query parameters of a signed URL: AWS v4 and v2, Azure SAS, Google.
+_SIGNED_URL_RE = re.compile(
+    r"[?&](?:amp;)?(?:x-amz-signature|signature|sig|x-goog-signature)=", re.IGNORECASE)
+
+
+def _bucket_is_sensitive(item: dict) -> bool:
+    value = str(item.get("value", ""))
+    if _SIGNED_URL_RE.search(value):
+        return True
+    path = value.split("?", 1)[0].split("#", 1)[0]
+    if _SENSITIVE_OBJECT_RE.search(path):
+        return True
+    name = (item.get("bucket") or bucket_key(value)).split(":", 1)[-1]
+    words = set(_NAME_SPLIT_RE.split(name.lower()))
+    tail = path.split("/", 1)[1] if "/" in path else ""
+    words |= set(_NAME_SPLIT_RE.split(tail.lower()))
+    return bool(words & _SENSITIVE_NAME_WORDS)
+
+
 def compute_highlights(results: dict, domain: str) -> list[dict]:
     """Analyze extraction results and generate prioritized OSINT highlights."""
     highlights: list[dict] = []
@@ -110,19 +140,40 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=test_keys,
         )
 
+    # A page that loads its logo from S3 exposes nothing: every bucket used
+    # to rank as "cloud bucket(s) exposed", a leak. What is a leak is an
+    # object that should not be public (a dump, a backup, a key file), a
+    # bucket named for such things, or a signed URL, which grants access to
+    # whoever holds it. The rest is a lead: the bucket is the owner's, and
+    # its permissions are worth a look.
     cloud_buckets = results.get("cloud_buckets", [])
-    if cloud_buckets:
+    exposed = [b for b in cloud_buckets if _bucket_is_sensitive(b)]
+    referenced = [b for b in cloud_buckets if not _bucket_is_sensitive(b)]
+
+    def _bucket_names(items):
         # Counted per bucket, not per URL: every object of one bucket is its
         # own entity (the path matters), and four images used to read "4
         # cloud buckets". Scans saved before the bucket field parse it here.
-        names = list(dict.fromkeys(
+        return list(dict.fromkeys(
             (b.get("bucket") or bucket_key(b.get("value", ""))).split(":", 1)[-1]
-            for b in cloud_buckets))
+            for b in items))
+
+    if exposed:
         _add(
             "LEAK", "cloud_buckets",
-            f"{len(names)} cloud bucket(s) exposed",
+            f"{len(exposed)} sensitive cloud storage object(s) or signed URL(s)",
+            ", ".join(b.get("value", "")[:80] for b in exposed[:3]),
+            "Check whether the object is still served; a signed URL grants access until it expires",
+            items=exposed,
+        )
+    if referenced:
+        names = _bucket_names(referenced)
+        _add(
+            "PIVOT", "cloud_buckets",
+            f"{len(names)} cloud bucket(s) referenced",
             ", ".join(names[:5]),
             "Check bucket permissions (aws s3 ls, gsutil ls)",
+            items=referenced,
         )
 
     cred_conns = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
@@ -156,7 +207,13 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=sensitive_jwts,
         )
 
-    ips = results.get("internal_ips", [])
+    # A loopback address (127.x) names the machine that reads the page: on a
+    # public page it is a tutorial ("open http://127.0.0.1:8000") or a dev
+    # leftover, not a map of the owner's network. Private, link-local and
+    # carrier ranges stay leaks.
+    all_ips = results.get("internal_ips", [])
+    loopback = [i for i in all_ips if str(i.get("ip", "")).startswith("127.")]
+    ips = [i for i in all_ips if not str(i.get("ip", "")).startswith("127.")]
     if ips:
         _add(
             "LEAK", "internal_ips",
@@ -418,6 +475,15 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     # ----- CONTEXT: understanding the target -----------------------------
+    if loopback:
+        _add(
+            "CONTEXT", "internal_ips",
+            f"{len(loopback)} loopback address(es) in pages",
+            ", ".join(i.get("ip", "") for i in loopback[:5]),
+            "Usually a tutorial or a development URL left in the page; the port and path tell which",
+            items=loopback,
+        )
+
     hosts = results.get("hosting", [])
     if hosts:
         providers = [h.get("provider", "") for h in hosts]
