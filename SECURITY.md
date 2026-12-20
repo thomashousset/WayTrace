@@ -62,6 +62,47 @@ Please do not send these, they will be closed without much of an answer:
 - Content found inside somebody's scan results. That is archived material from
   the open web, not a vulnerability in this tool.
 
+## Running your own instance
+
+WayTrace has no accounts. Whoever can reach its port can read every scan,
+delete them, change the settings and restart the server. It is built to run on
+your own machine, and the shipped `docker-compose.yml` publishes the port on
+`127.0.0.1` only. Keep it that way. To share an instance, put it behind a
+reverse proxy that asks for a password; nothing in WayTrace will do that for
+you.
+
+A local instance still has to be protected from the web pages you visit while
+it runs. Three checks do that, and each has a setting in `.env`:
+
+- **Host names (`ALLOWED_HOSTS`).** A request is answered only if its `Host`
+  header is `localhost`, a literal IP address, a host named in `CORS_ORIGINS`,
+  or a name listed in `ALLOWED_HOSTS`. Anything else gets
+  `400 Invalid Host header`. This is what defeats DNS rebinding, where a page
+  points a domain it controls at `127.0.0.1` to be treated as the instance's
+  own origin. If you reach your instance through a name of its own (reverse
+  proxy, custom domain, `waytrace.lan`), declare it:
+  `ALLOWED_HOSTS=waytrace.example.org`. Several names are separated by commas,
+  `*.example.org` covers subdomains, and `*` switches the check off.
+- **Cross-origin writes.** A `POST`, `PUT` or `DELETE` sent by a page from
+  another origin is refused with `403` (`cross_origin`), so a site you visit
+  cannot start a scan, delete a report, change the settings or restart the
+  server. The interface itself, the origins listed in `CORS_ORIGINS`, and
+  clients that are not browsers (curl, scripts) are unaffected.
+- **Proxy headers (`TRUST_PROXY_HEADERS`).** `X-Real-IP` and `X-Forwarded-For`
+  are ignored unless you set `TRUST_PROXY_HEADERS=1`, because without a proxy
+  in front anybody can type them and get around the per-address scan limit.
+  Set it when a reverse proxy you control sets one of those headers; if you do
+  not, every visitor is counted as the proxy.
+
+The container runs as an unprivileged user with no capabilities, on a
+read-only root filesystem; it writes to the `/data` volume and nowhere else.
+
+What these checks do not give you: authentication. A scan link is a
+capability, and whoever holds it can read the report and delete it. Reports
+also contain what the archived pages contained, including credentials that
+were published by mistake. Treat a link, and an exported report, like the
+investigation notes they are.
+
 ## What to expect
 
 An acknowledgement within 5 days and a real assessment within 14. Fix timing

@@ -65,3 +65,16 @@ def test_the_access_defaults_are_the_closed_ones(monkeypatch):
     assert s.trust_proxy_headers is False and s.trust_cloudflare is False
 
 
+def test_the_env_example_documents_the_access_settings():
+    import re
+    from pathlib import Path
+    example = Path(__file__).resolve().parents[2] / ".env.example"
+    if not example.exists():
+        return
+    text = example.read_text(encoding="utf-8")
+    values = dict(re.findall(r"^([A-Z][A-Z0-9_]*)=([^#\n]*)", text, re.M))
+    # Shipped closed: copying the example must not open anything.
+    assert values["CORS_ORIGINS"].strip() == ""
+    assert values["ALLOWED_HOSTS"].strip() == ""
+    assert values["TRUST_PROXY_HEADERS"].strip() in ("0", "false")
+    assert "localhost:3000" not in values["CORS_ORIGINS"]
