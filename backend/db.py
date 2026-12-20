@@ -168,8 +168,9 @@ MIGRATIONS: list[tuple[int, str]] = [
     # written once and never changed, it is always read whole (the listing
     # filters and sorts a few tens of thousands of entries in memory, the
     # comparison of two scans walks both, the exports stream all of it), and
-    # compressed it weighs about 17 bytes an address where a table with the
-    # indexes its sort orders need takes some 400. Deleted with its scan
+    # compressed it weighed 15 to 35 bytes an address on the synthetic indexes
+    # measured, where a table with the indexes its sort orders need would take
+    # an estimated 400. Deleted with its scan
     # (delete_job) and swept with the expired ones (delete_expired_jobs).
     # Numbered 23: 19 and 20 are not used by this build, 21 and 22 are taken.
     (23, """

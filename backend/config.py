@@ -171,7 +171,7 @@ class Settings(BaseSettings):
     # built from the capture index rows the scan already holds: no request is
     # added for it. Past this many, the least telling ones are left out (and
     # counted), in the order url_inventory.priority gives. 0 builds none. The
-    # stored inventory weighs about 17 bytes per address, compressed.
+    # stored inventory weighs a few tens of bytes per address, compressed.
     url_inventory_max: int = 25_000
 
     # CORS. Empty by default: the frontend is served by this same process, so
