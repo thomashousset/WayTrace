@@ -73,3 +73,27 @@ async def test_flag_survives_reload():
     await maintenance.load_from_db()
     assert maintenance.is_enabled() is True
     assert maintenance.message() == "hello"
+
+
+@pytest.mark.asyncio
+async def test_status_publishes_the_limits_the_scope_page_states(client, monkeypatch):
+    # The scope page used to state a hard-coded 5 000 while the server trimmed
+    # to its own ceiling. It now reads both figures here.
+    from models import JobCreate
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 3000)
+    svc = (await client.get("/api/service-status")).json()["service"]
+    assert svc["snapshot_ceiling"] == 3000
+    bound = svc["max_selected_snapshots"]
+    assert bound > 0
+    # The bound is the one the scan request enforces: one more is refused.
+    snap = {"timestamp": "20200101000000", "url": "http://example.com/"}
+    JobCreate(domain="example.com", selected_snapshots=[snap] * bound)
+    with pytest.raises(ValueError):
+        JobCreate(domain="example.com", selected_snapshots=[snap] * (bound + 1))
+
+
+@pytest.mark.asyncio
+async def test_status_reports_no_ceiling_as_zero(client, monkeypatch):
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 0)
+    svc = (await client.get("/api/service-status")).json()["service"]
+    assert svc["snapshot_ceiling"] == 0

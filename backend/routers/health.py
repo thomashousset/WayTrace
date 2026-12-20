@@ -39,6 +39,19 @@ async def archive_status():
     return {**archive_health.status(), "rate_per_minute": archive_rate.current_rate_per_minute()}
 
 
+# Longest snapshot list a scan request may carry: the bound declared on
+# JobCreate.selected_snapshots, read from the model so the two cannot drift.
+def _max_selected_snapshots() -> int:
+    from models import JobCreate
+    for meta in JobCreate.model_fields["selected_snapshots"].metadata:
+        bound = getattr(meta, "max_length", None)
+        if isinstance(bound, int):
+            return bound
+    return 0
+
+
+_MAX_SELECTED_SNAPSHOTS = _max_selected_snapshots()
+
 # The banner threshold: this many WAITING scans reads as "high traffic".
 BUSY_WAITING_THRESHOLD = 3
 
@@ -112,6 +125,12 @@ async def service_status():
             "retention_days": settings.scan_retention_days,
             "config_panel": settings.config_panel_enabled,
             "setup_completed": setup_ok,
+            # What the scope page needs to say the truth about this instance:
+            # the ceiling a scan is trimmed to (0 = none) and the longest
+            # snapshot list a scan request may carry. Read from the settings,
+            # so the page never states a limit the server does not apply.
+            "snapshot_ceiling": max(int(settings.hosted_snapshot_ceiling or 0), 0),
+            "max_selected_snapshots": _MAX_SELECTED_SNAPSHOTS,
         },
     }
 

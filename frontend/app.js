@@ -589,6 +589,8 @@ const I18N_EN = {
       "You already have a scan in flight. Track it in My scans; a new one can start once it finishes.",
     'api.per_ip_limit':
       "You already have the maximum number of scans in flight from this connection.",
+    'api.cross_origin':
+      "This address is not allowed to change this instance. Whoever runs it has to add the address to ALLOWED_HOSTS (or to CORS_ORIGINS for another site or port).",
     'api.service_full':
       "Service is full. Try again in a few minutes.",
     'api.archive_paused':
@@ -1164,6 +1166,8 @@ const I18N = {
       "Vous avez déjà un scan en cours. Suivez-le dans Mes scans, un nouveau pourra démarrer dès qu'il sera terminé.",
     'api.per_ip_limit':
       "Vous avez déjà le nombre maximum de scans en cours depuis cette connexion.",
+    'api.cross_origin':
+      "Cette adresse n'est pas autorisée à modifier cette instance. La personne qui l'exploite doit ajouter l'adresse à ALLOWED_HOSTS (ou à CORS_ORIGINS pour un autre site ou un autre port).",
     'api.service_full':
       "Le service est saturé. Réessayez dans quelques minutes.",
     'api.archive_paused':
