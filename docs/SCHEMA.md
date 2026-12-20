@@ -210,6 +210,7 @@ Findings are sorted by `occurrences`, most frequent first.
 
 ### Categories
 
+<!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
 The 48 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
@@ -225,32 +226,32 @@ highlighted), as `python -m waytrace categories` lists them.
 | `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`) | LEAK |
 | `cloud_buckets` | `value` | `value` | `bucket` | LEAK |
 | `analytics_trackers` | `id` | `type`, `id` | `pivot_url`, `platform` | PIVOT |
-| `endpoints` | `path` | `path` | | PIVOT |
-| `assets` | `path` | `path`, `type` | | BACKGROUND |
+| `endpoints` | `path` | `path` | | LEAK |
+| `assets` | `path` | `path`, `type` | | LEAK |
 | `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
 | `technologies` | `technology` | `technology`, `version` | | PIVOT |
 | `persons` | `name` | `name`, `context` | | PIVOT |
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
-| `organizations` | `name` | `name`, `type`, `url` | `logo` | BACKGROUND |
-| `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | BACKGROUND |
+| `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
+| `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
-| `html_titles` | `content`, first 200 characters | `property`, `content` | | BACKGROUND |
+| `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
 | `internal_ips` | `ip` | `ip`, `context` | | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
-| `iframe_sources` | `url` | `url`, `service`, `domain` | | BACKGROUND |
+| `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
 | `js_urls` | `url` | `url`, `context` | | PIVOT |
 | `connection_strings` | `value` | `type`, `value`, `has_credentials` | | LEAK |
 | `crypto_addresses` | `address` | `type`, `address`, `validated`, `validation_method` | | PIVOT |
 | `favicons` | `url` | `url`, `type`, `sizes` | `md5`, `sha256`, `shodan` (the 16 newest) | PIVOT |
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
 | `hosting` | `provider` | `provider`, `signal` | | CONTEXT |
-| `http_headers` | `type: value` | `type`, `header`, `value` | | BACKGROUND |
+| `http_headers` | `type: value` | `type`, `header`, `value` | | CONTEXT |
 | `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | PIVOT |
 | `analytics_ids` | `platform:id_value` | `platform`, `id_value`, `pivot_url` | | BACKGROUND |
 | `cookie_consent` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | | CONTEXT |
@@ -258,16 +259,17 @@ highlighted), as `python -m waytrace categories` lists them.
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
 | `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
 | `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | LEAK |
-| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | BACKGROUND |
+| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | PIVOT |
 | `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
-| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | BACKGROUND |
-| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | BACKGROUND |
-| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | BACKGROUND |
+| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | CONTEXT |
+| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | PIVOT |
+| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | PIVOT |
 | `support_chat` | `vendor:tenant_id`, else `vendor` | `vendor`, `tenant_id`, `pivot_url` | `label` | PIVOT |
 | `email_marketing` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | `label` | PIVOT |
 | `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label` | PIVOT |
 | `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | | PIVOT |
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
+<!-- END GENERATED: categories -->
 
 ## JSON Lines
 

@@ -5,16 +5,13 @@ line and nothing else, the scan line first, the same keys on every finding,
 the level the report page would show, the presence the server claims and no
 more. And the catalogue the command line prints must say what the code does.
 """
-import ast
 import json
-from pathlib import Path
 
 import pytest
 
 from services import export_formats as ef
 from services.extractor.finalize import ALL_CATEGORIES
 
-HIGHLIGHTS_PY = Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py"
 
 
 def _report(results: dict, meta: dict | None = None) -> dict:
@@ -157,23 +154,17 @@ def test_the_catalogue_covers_every_category():
 
 
 def _highest_levels_in_highlights() -> dict[str, str]:
-    """The highest level each highlight rule of highlights.py gives, per
-    category, read from its _add(level, category, ...) calls."""
-    order = {level: i for i, level in enumerate(ef.LEVELS)}
-    best: dict[str, str] = {}
-    for node in ast.walk(ast.parse(HIGHLIGHTS_PY.read_text(encoding="utf-8"))):
-        if not (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "_add"):
-            continue
-        level, category = (a.value if isinstance(a, ast.Constant) else None for a in node.args[:2])
-        if level is None or category is None:
-            continue
-        # The two display groupings name a real category through value_category
-        # (outreach) or a suffix (api_keys_public), as finding_levels reads them.
-        category = category.removesuffix("_public")
-        if category not in ALL_CATEGORIES:
-            continue
-        if category not in best or order[level] < order[best[category]]:
-            best[category] = level
+    """The highest level each highlight rule gives, per category: those of
+    highlights.py, read from its _add(level, category, ...) calls (loops
+    over a tuple of categories included), and those a category declares in
+    the registry."""
+    from services.extractor.registry import LEVELS, REGISTRY
+    from tests.test_category_registry import highest_levels_in_highlights
+    best = {c: lv for c, lv in highest_levels_in_highlights().items() if c in ALL_CATEGORIES}
+    order = {level: i for i, level in enumerate(LEVELS)}
+    for name, spec in REGISTRY.items():
+        if not spec.legacy_rules and spec.rules:
+            best[name] = min((r.level for r in spec.rules), key=order.get)
     return best
 
 

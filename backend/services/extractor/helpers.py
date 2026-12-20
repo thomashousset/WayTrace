@@ -456,3 +456,34 @@ def bucket_key(value: str) -> str:
             return f"{provider}:{name}"
     return v
 
+
+
+# The attributes that carry a URL, by element: what the categories that read
+# links look at (sensitive paths, related domains, shared documents...).
+_LINK_SELECTOR = (
+    "a[href], area[href], link[href], script[src], img[src], iframe[src], frame[src], "
+    "source[src], embed[src], video[src], audio[src], object[data], form[action]"
+)
+_LINK_ATTR = {"a": "href", "area": "href", "link": "href", "object": "data", "form": "action"}
+
+
+def page_links(ctx) -> list[tuple[str, str, object]]:
+    """``(tag, url, node)`` for every URL-bearing attribute of the page, in
+    document order, read once per page and shared by the categories that
+    need them (one traversal instead of one per category)."""
+    links = ctx.cache.get("links")
+    if links is None:
+        links = []
+        for node in ctx.tree.css(_LINK_SELECTOR):
+            tag = node.tag
+            value = (node.attributes.get(_LINK_ATTR.get(tag, "src")) or "").strip()
+            if value:
+                links.append((tag, value, node))
+        ctx.cache["links"] = links
+    return links
+
+
+def is_on_domain(host: str, domain: str) -> bool:
+    """``host`` is ``domain`` or one of its subdomains."""
+    host = (host or "").lower().rstrip(".")
+    return host == domain or host.endswith("." + domain)

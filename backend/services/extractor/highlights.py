@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
+from services.extractor.registry import REGISTRY
 
 
 # Lower integer = higher priority. BACKGROUND is never highlighted.
@@ -842,6 +843,20 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=socials,
             value_category="social_profiles",
         )
+
+    # ----- the categories that declare their rules in the registry ------
+    # Each rule covers the findings it selects, named by item_value.
+    for spec in REGISTRY.values():
+        if spec.legacy_rules:
+            continue
+        found = results.get(spec.name) or []
+        for rule in spec.rules:
+            chosen = [i for i in found if isinstance(i, dict) and (rule.where is None or rule.where(i))]
+            if not chosen:
+                continue
+            detail = (rule.detail(chosen) if rule.detail is not None else
+                      ", ".join(str(item_value(spec.name, i) or "")[:80] for i in chosen[:5]))
+            _add(rule.level, spec.name, rule.title.format(n=len(chosen)), detail, rule.tip, items=chosen)
 
     highlights.sort(key=lambda h: (SEVERITY_ORDER.get(h["severity"], 99), h["category"]))
     return highlights
