@@ -127,6 +127,15 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if settings.expose_api_docs else None,
 )
 
+# The segment after /s/ or /jobs/ is a capability: whoever reads it in a log
+# reads the scan. Paths are logged without it.
+_TOKEN_SEGMENT_RE = re.compile(r"(/(?:s|jobs)/)[^/]+")
+
+
+def _loggable_path(path: str) -> str:
+    return _TOKEN_SEGMENT_RE.sub(r"\1[id]", path)
+
+
 def _scope_header(scope, name: bytes) -> str:
     for key, value in scope.get("headers", []):
         if key == name:
@@ -344,6 +353,80 @@ class _HostGuardMiddleware:
         await _send_plain(send, 400, body, b"text/plain; charset=utf-8")
 
 
+_STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _origin_is_ours(origin: str, host_header: str) -> bool:
+    """Does this Origin header name the instance itself?"""
+    try:
+        parts = urlsplit(origin)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            return False
+        default = 443 if parts.scheme == "https" else 80
+        origin_host, origin_port = parts.hostname.rstrip("."), parts.port or default
+        target = urlsplit("//" + (host_header or "").strip())
+        target_host, target_port = (target.hostname or "").rstrip("."), target.port
+    except ValueError:
+        return False
+    if origin_host == target_host:
+        # Same name as the Host the request was sent to, so the port decides:
+        # localhost:3000 is somebody else's page, not this server's. A Host
+        # without a port may be either scheme (TLS ends at a proxy we cannot
+        # see), hence the origin's own default.
+        return origin_port == (target_port or default)
+    # A proxy that rewrites Host (nginx does by default) hides the public name
+    # from us. A name the operator declared as theirs is theirs, on the
+    # standard port; anything else has to be listed in CORS_ORIGINS.
+    return origin_port == default and _declared_host(origin_host)
+
+
+def _cross_origin_refusal(scope) -> str | None:
+    """None when the request may change state, else the origin to blame.
+
+    Sec-Fetch-Site is the browser's own verdict and cannot be set by a page, so
+    it wins when present. Older browsers only send Origin. A request carrying
+    neither does not come from a web page (curl, a script: the documented way
+    to drive the API) and has no victim's browser to abuse."""
+    site = _scope_header(scope, b"sec-fetch-site").strip().lower()
+    origin = _scope_header(scope, b"origin").strip()
+    if site in ("same-origin", "none") or (not site and not origin):
+        return None
+    if origin and ("*" in _CORS_ORIGINS or origin in _CORS_ORIGINS):
+        return None            # a cross-origin caller the operator allowed
+    if not site and _origin_is_ours(origin, _scope_header(scope, b"host")):
+        return None
+    return origin or site
+
+
+class _CrossOriginGuardMiddleware:
+    """Refuse state-changing requests sent by another site's page (CSRF).
+
+    Applied by method rather than by route so an endpoint added later cannot
+    be forgotten. GET stays out of it: nothing here changes state on a GET."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("method") in _STATE_CHANGING_METHODS:
+            blamed = _cross_origin_refusal(scope)
+            if blamed is not None:
+                logger.warning("Refused a cross-origin {} {} from {!r}",
+                               scope.get("method"), _loggable_path(scope.get("path", "")),
+                               blamed[:200])
+                body = json.dumps({"detail": {
+                    "error": "cross_origin",
+                    "message": "Cross-origin request refused. If the page you are on is "
+                               "this instance's own address, add its host name to "
+                               "ALLOWED_HOSTS. For any other address that may call the "
+                               "API (another site, a non-standard port), add its origin "
+                               "to CORS_ORIGINS.",
+                }}).encode("utf-8")
+                await _send_plain(send, 403, body, b"application/json")
+                return
+        await self.app(scope, receive, send)
+
+
 
 @app.exception_handler(RequestValidationError)
 async def _log_refused_request(request: Request, exc: RequestValidationError):
@@ -351,11 +434,12 @@ async def _log_refused_request(request: Request, exc: RequestValidationError):
     # scan four times and the log showed nothing. The path and the refused
     # fields are logged, never the submitted values.
     fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) or "body" for e in exc.errors()})
-    logger.info(f"[api] 422 on {request.method} {request.url.path}: {', '.join(fields)}")
+    logger.info(f"[api] 422 on {request.method} {_loggable_path(request.url.path)}: {', '.join(fields)}")
     return await request_validation_exception_handler(request, exc)
 
 
 app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+app.add_middleware(_CrossOriginGuardMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
