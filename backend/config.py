@@ -156,8 +156,10 @@ class Settings(BaseSettings):
     cdx_cache_dir: str = ""
     log_dir: str = ""
 
-    # CORS
-    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    # CORS. Empty by default: the frontend is served by this same process, so
+    # no other origin needs the API. The former default opened it to whatever
+    # happened to run on localhost:5173 and localhost:3000 on the same machine.
+    cors_origins: str = ""
     # Host names this instance answers to, comma-separated, on top of the ones
     # always accepted (localhost and literal IP addresses) and of the hosts
     # already named in CORS_ORIGINS. A request whose Host header is anything
