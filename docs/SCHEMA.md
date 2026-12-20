@@ -1,0 +1,492 @@
+# WayTrace report schema
+
+A scan produces one report. It comes in four formats, from the API
+(`/api/s/{url_id}/export.json`, `export.csv`, `export.html`) and from the
+command line (`python -m waytrace scan`, `python -m waytrace export`):
+
+| Format | What it is | Read it with |
+|---|---|---|
+| `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
+| `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. Written by the command line. | `jq`, `grep`, an import into another tool. |
+| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`. A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
+| `html` | The report page with the report inside, opened without a server. | A browser. |
+
+This document describes `json` and `jsonl`, field by field. Every field
+listed here is checked against the code by `backend/tests/test_schema.py`,
+which runs a scan of a synthetic archive and fails when a field appears,
+disappears or changes type without this file saying so.
+
+## Versioning
+
+The schema version is **1**. It is written in every JSON Lines file
+(`schema_version` on the first line) and printed by `python -m waytrace
+version`. The JSON report does not carry it yet (see
+[Inconsistencies](#inconsistencies-in-schema-1)).
+
+What the version covers:
+
+- **Stable** in schema 1: the JSON Lines records in full, and in the JSON
+  report the fields of [Report fields](#report-fields), of
+  [Fields of every finding](#fields-of-every-finding), the column
+  "Always present" of [Categories](#categories), and the values of the
+  [enumerations](#enumerations).
+- **May change** without a new version: `meta`, its nested objects, the
+  fields of a category listed as "Other fields", and `highlights`. They
+  describe how the scan went and grow with the tool. A field there is not
+  renamed or given a different meaning without an entry in the changelog.
+
+`schema_version` goes up when a stable field is removed or renamed, or
+changes type or meaning. A new field, a new category, a new value of an
+enumerated field (a new limit, a new failure code) does not change it: a
+reader of JSON Lines must ignore keys it does not know and accept enumerated
+values it does not know.
+
+## The JSON report
+
+```json
+{
+  "tool": "WayTrace",
+  "domain": "acme-industries.example",
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "exported_at": "2026-12-20T05:18:29.823841+00:00",
+  "completed_at": "2026-12-20T05:18:01Z",
+  "meta": { "...": "..." },
+  "results": {
+    "emails": [
+      {
+        "value": "oliver.grant@acme-industries.example",
+        "first_seen": "2012-08",
+        "last_seen": "2021-04",
+        "occurrences": 14,
+        "source_url": "https://web.archive.org/web/20120823001148/http://www.acme-industries.example/team",
+        "source_page_id": 113,
+        "presence": "removed"
+      }
+    ],
+    "highlights": [ { "...": "..." } ]
+  }
+}
+```
+
+### Report fields
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tool` | string | Always `"WayTrace"`. |
+| `domain` | string | The domain scanned, lower case, without `www.`, in punycode for an internationalised name. |
+| `url_id` | string or null | The 24-character id of the scan: `/s/{url_id}` in the interface. `null` for a scan run with `--no-save`, which no database holds. |
+| `exported_at` | string | When this document was written, ISO 8601 with microseconds and offset (`2026-12-20T05:18:29.823841+00:00`). |
+| `completed_at` | string or null | When the scan ended, `YYYY-MM-DDTHH:MM:SSZ` in UTC. |
+| `meta` | object or null | How the scan went: below. |
+| `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan. |
+
+The answer of `GET /api/s/{url_id}` holds the same `domain`, `url_id`,
+`completed_at`, `meta` and `results`, with `status`, `created_at`,
+`expires_at`, `is_published`, `published_at` around them, and `owned`,
+`can_publish`; `python -m waytrace export` reads either.
+
+### meta
+
+The `meta` of a completed scan that found pages to read. The rate figures and
+timings are measurements, not promises.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `domain` | string | As in the report. |
+| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (advanced mode, or `--include-subdomain`), the number of captures handed to the scan. |
+| `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
+| `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
+| `pages_scraped` | integer | Pages downloaded with a body. |
+| `pages_failed` | integer | `pages_attempted` minus `pages_scraped`: no capture behind the address, errors, and the pages counted below as blocked or abandoned. |
+| `pages_blocked` | integer | Pages not asked for because archive.org was refusing this machine's connections. |
+| `pages_abandoned` | integer | Pages not asked for because archive.org cut the connection on nearly every request. |
+| `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
+| `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
+| `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. |
+| `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
+| `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
+| `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
+| `connections_opened` | integer or null | Connections the download opened. |
+| `extraction` | object | What the extraction cut on pages too large or too slow: below. |
+| `truncated` | boolean | True when the report covers part of the selection. |
+| `truncation_reason` | string or null | Why: `scrape_budget`, `incomplete` or `extract_budget` ([enumerations](#enumerations)). |
+| `unique_paths` | integer or null | Distinct addresses among the usable captures of the index. `null` with selected captures. |
+| `narrow_sample` | boolean | True when that number is too small for the coverage to mean much: the report is a narrow sample of a much larger index. |
+| `index_age_seconds` | integer or null | Age of the capture index the pages were chosen from, when it came from this instance's cache; `null` when it was just read from archive.org, or with selected captures. |
+| `index_stale` | boolean | True when that index was an earlier answer, past its six hours, used because archive.org did not answer. |
+| `date_first_seen` | string or null | Month of the earliest page selected, `YYYY-MM`. |
+| `date_last_seen` | string or null | Month of the latest page selected, `YYYY-MM`. |
+| `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. |
+| `total_findings` | integer | Findings in `results`, highlights excluded. |
+| `timings` | object | Seconds per phase: below. |
+| `archive` | object | What the scan cost archive.org: below. |
+
+A completed scan whose index held no usable page has the `meta` of the same
+name with `domain`, `total_snapshots_found`, `snapshots_analyzed`, `pages_scraped`,
+`pages_failed`, `pages_deduped`, `pages_attempted`, `truncated`,
+`truncation_reason`, `date_first_seen`, `date_last_seen`,
+`scan_duration_seconds`, `timings` and `archive` only, and empty `results`.
+
+### meta.extraction
+
+| Field | Type | Meaning |
+|---|---|---|
+| `pages_truncated` | integer | Pages whose text was read up to the size limit only. |
+| `pages_partial` | integer | Pages on which categories were skipped when the page ran out of time. |
+| `pages_capped` | integer | Pages that held more new values for a category than one page may add. |
+| `skipped_categories` | object | Category name to the number of pages it was skipped on. |
+| `dropped_values` | object | Category name to the number of values dropped by that ceiling. |
+
+A value last seen on such a page is not proof that it was removed.
+
+### meta.timings
+
+| Field | Type | Meaning |
+|---|---|---|
+| `queued_seconds` | number | Waiting in the queue before the scan started. |
+| `index_seconds` | number | Reading the capture index. Absent with selected captures. |
+| `download_seconds` | number | The download, pauses included. |
+| `extraction_seconds` | number | Reading the pages. It overlaps the download: the two do not add up. |
+| `finalize_seconds` | number | Assembling the results, the favicon hashes and the highlights. |
+| `search_index_seconds` | number | Writing the full-text index. |
+
+### meta.archive
+
+| Field | Type | Meaning |
+|---|---|---|
+| `requests` | object | Requests sent to archive.org by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`, `probe`. |
+| `incidents` | object | Abnormal answers by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`. |
+| `refusals` | integer | Times the rate governor was cut by a refusal. |
+| `pauses` | integer | Pauses every request was held for (a 429 or a 503 with Retry-After, a cut connection). |
+| `paused_seconds` | number | Their total length. |
+| `rate_avg_per_minute` | number or null | Pages per minute over the download, pauses included; `null` for a download under a second. |
+| `rate_end_per_minute` | number | The governor's rate when the scan ended. |
+
+With several scans running at once in a process, each one's figures also
+count what the others sent meanwhile.
+
+### meta of a failed scan
+
+| Field | Type | Meaning |
+|---|---|---|
+| `domain` | string | As in the report. Absent when the scan failed before it started. |
+| `error` | string | The failure code ([enumerations](#enumerations)). |
+| `failed_at` | string | When it failed, `YYYY-MM-DDTHH:MM:SSZ`. |
+| `scan_duration_seconds` | number | Until it failed. Absent when it failed before it started. |
+
+The exception behind the code is kept in the database (`error_detail`) and
+never exported. A failed scan has `results: null`.
+
+### Fields of every finding
+
+Each list in `results` holds objects. These fields can appear on a finding of
+any category; the category adds its own ([Categories](#categories)).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `first_seen` | string | Month of the earliest capture carrying the value, `YYYY-MM`. |
+| `last_seen` | string | Month of the latest capture carrying the value, `YYYY-MM`. |
+| `occurrences` | integer | Captures carrying the value (once per capture). |
+| `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". |
+| `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). |
+| `source_page_id` | integer | Number of that page within the scan: two findings with the same number come from the same capture. |
+
+Findings are sorted by `occurrences`, most frequent first.
+
+### highlights
+
+`results.highlights` is a list of the notable findings, grouped.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `severity` | string | The level: `LEAK`, `PIVOT`, `CONTEXT` or `BACKGROUND`. Older scans say `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, read as the same four in that order. |
+| `category` | string | The category it is about. Two are not categories: `api_keys_public` (the public-by-design keys of `api_keys`) and `outreach` (social profiles and outgoing links together). |
+| `title` | string | One line, in English. |
+| `detail` | string | A few values, in English. |
+| `pivot_tip` | string | What to do with them, in English. |
+| `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
+
+### Categories
+
+The 48 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+canonical value is read from (`services/extractor/item_values.py`), which is
+the `value` of the CSV and of a JSON Lines line. "Always present" are the
+fields every finding of the category has, besides the common ones. "Other
+fields" are those some extractors add; they may change. "Level" is the
+highest level a finding of the category can be given (BACKGROUND: never
+highlighted), as `python -m waytrace categories` lists them.
+
+| Category | Value | Always present | Other fields | Level |
+|---|---|---|---|---|
+| `emails` | `value` | `value` | | PIVOT |
+| `subdomains` | `value` | `value` | `source` (`html`, `cdx-url`...) | PIVOT |
+| `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`) | LEAK |
+| `cloud_buckets` | `value` | `value` | `bucket` | LEAK |
+| `analytics_trackers` | `id` | `type`, `id` | `pivot_url`, `platform` | PIVOT |
+| `endpoints` | `path` | `path` | | PIVOT |
+| `assets` | `path` | `path`, `type` | | BACKGROUND |
+| `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | BACKGROUND |
+| `technologies` | `technology` | `technology`, `version` | | PIVOT |
+| `persons` | `name` | `name`, `context` | | PIVOT |
+| `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | BACKGROUND |
+| `organizations` | `name` | `name`, `type`, `url` | `logo` | BACKGROUND |
+| `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | BACKGROUND |
+| `linked_documents` | `url` | `url`, `extension` | | BACKGROUND |
+| `html_comments` | `comment`, first 200 characters | `comment` | | BACKGROUND |
+| `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
+| `html_titles` | `content`, first 200 characters | `property`, `content` | | BACKGROUND |
+| `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
+| `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
+| `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
+| `internal_ips` | `ip` | `ip`, `context` | | LEAK |
+| `adsense_ids` | `id` | `type`, `id` | | PIVOT |
+| `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
+| `iframe_sources` | `url` | `url`, `service`, `domain` | | BACKGROUND |
+| `js_urls` | `url` | `url`, `context` | | PIVOT |
+| `connection_strings` | `value` | `type`, `value`, `has_credentials` | | LEAK |
+| `crypto_addresses` | `address` | `type`, `address`, `validated`, `validation_method` | | PIVOT |
+| `favicons` | `url` | `url`, `type`, `sizes` | `md5`, `sha256`, `shodan` (the 16 newest) | PIVOT |
+| `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
+| `hosting` | `provider` | `provider`, `signal` | | CONTEXT |
+| `http_headers` | `type: value` | `type`, `header`, `value` | | BACKGROUND |
+| `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | BACKGROUND |
+| `analytics_ids` | `platform:id_value` | `platform`, `id_value`, `pivot_url` | | BACKGROUND |
+| `cookie_consent` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | | CONTEXT |
+| `rss_feeds` | `url` | `url`, `feed_type`, `title` | | CONTEXT |
+| `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
+| `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
+| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | PIVOT |
+| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | BACKGROUND |
+| `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | BACKGROUND |
+| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | BACKGROUND |
+| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | BACKGROUND |
+| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | BACKGROUND |
+| `support_chat` | `vendor:tenant_id`, else `vendor` | `vendor`, `tenant_id`, `pivot_url` | `label` | PIVOT |
+| `email_marketing` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | `label` | PIVOT |
+| `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label` | PIVOT |
+| `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | | PIVOT |
+| `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
+
+## JSON Lines
+
+One JSON object per line, UTF-8, each line ending with `\n`; a line break
+inside a value is written `\n`, so a record is never split across lines. The
+first line describes the scan (`"record": "scan"`), every other line is one
+finding (`"record": "finding"`), in the order of the JSON report: categories
+as stored, findings by occurrences. A finding without a value is left out, as
+in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
+ISO 8601.
+
+```json
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"2.4.1","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548}
+{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"attrs":{"type":"SendGrid","tier":"secret"}}
+```
+
+### The scan line
+
+| Field | Type | Meaning |
+|---|---|---|
+| `record` | string | `"scan"`. |
+| `schema_version` | integer | `1`. See [Versioning](#versioning). |
+| `tool` | string | `"WayTrace"`. |
+| `tool_version` | string | The version of WayTrace that wrote this file. |
+| `exported_at` | string | When this file was written. |
+| `domain` | string | The domain scanned. |
+| `url_id` | string or null | The scan's id, `null` for a scan that was not saved. |
+| `status` | string | `completed` or `failed`. |
+| `error` | string or null | The failure code of a failed scan. |
+| `completed_at` | string or null | When the scan ended. |
+| `period_first` | string or null | Month of the earliest page selected (`meta.date_first_seen`). |
+| `period_last` | string or null | Month of the latest page selected (`meta.date_last_seen`). |
+| `snapshots_found` | integer or null | `meta.total_snapshots_found`. |
+| `snapshots_selected` | integer or null | `meta.snapshots_analyzed`, under the name it should have. |
+| `pages_attempted` | integer or null | `meta.pages_attempted`. |
+| `pages_scraped` | integer or null | `meta.pages_scraped`. |
+| `pages_failed` | integer or null | `meta.pages_failed`. |
+| `coverage` | number or null | `pages_attempted / snapshots_selected`, from 0 to 1, three decimals; `null` when nothing was selected. |
+| `truncated` | boolean | `meta.truncated`. |
+| `truncation_reason` | string or null | `meta.truncation_reason`. |
+| `limits` | list of strings | Every limit the scan ran into ([enumerations](#enumerations)); empty for a scan that read its whole selection and all of every page. |
+| `duration_seconds` | number or null | `meta.scan_duration_seconds`. |
+| `findings` | integer | The number of finding lines that follow. |
+
+### A finding line
+
+| Field | Type | Meaning |
+|---|---|---|
+| `record` | string | `"finding"`. |
+| `domain` | string | The domain scanned, on every line so a line stands alone. |
+| `category` | string | One of the 48 [categories](#categories). |
+| `level` | string | `LEAK`, `PIVOT`, `CONTEXT` or `BACKGROUND`: the level the report page gives this finding (below). |
+| `value` | string | The canonical value, read from the field the [category table](#categories) names. |
+| `first_seen` | string or null | `YYYY-MM`. |
+| `last_seen` | string or null | `YYYY-MM`. |
+| `occurrences` | integer | Captures carrying the value. |
+| `presence` | string | `in_last_capture`, `removed`, `not_seen_again` or `unknown` (below). |
+| `source_url` | string or null | The archived capture the value was first read on. |
+| `source_captured_at` | string or null | The instant of that capture, from its address: the date to the second, where `first_seen` gives the month. |
+| `source_page_id` | integer or null | Number of that page within the scan. |
+| `attrs` | object | Every other field of the finding as stored, except a field whose content is exactly `value`. Its keys are those of the category table: `{"source": "html"}` for a subdomain, `{"type": "SendGrid", "tier": "secret"}` for a key. |
+
+`level` follows the rule of the report page: a highlight that lists values
+gives its `severity` to those values; one that lists none gives it to its
+whole category, unless two such highlights disagree about the category; a
+finding that no highlight covers is `BACKGROUND`. A finding's level can
+therefore be lower than its category's (a generic `contact@` address is
+`BACKGROUND`, a named mailbox `PIVOT`).
+
+`presence` is `removed` when the scan says so (the field of the same name);
+otherwise `in_last_capture` when `last_seen` is the latest month any finding
+of the report was seen in, the boundary of the report's "Still present" tab;
+`not_seen_again` when it is earlier, which says nothing about why; `unknown`
+when the finding has no date.
+
+### Enumerations
+
+**Levels** (`level`, `highlights[].severity`): `LEAK` (exposure the owner did
+not mean to publish), `PIVOT` (a lead worth following), `CONTEXT` (background
+on the target), `BACKGROUND` (listed, never highlighted).
+
+**Presence** (`presence` of a JSON Lines line): `in_last_capture`, `removed`,
+`not_seen_again`, `unknown`.
+
+**Status** (`status`): `completed`, `failed`. In the database a scan can also
+be `queued` or `running`; nothing is exported before it ends, and a cancelled
+scan is deleted.
+
+**Truncation reasons** (`truncation_reason`):
+
+| Value | Meaning |
+|---|---|
+| `scrape_budget` | The download reached its time budget (`SCRAPE_BUDGET_SECONDS`, or the scan timeout less a reserve) before the end of the selection. |
+| `incomplete` | The download ended before the end of the selection for another reason, a command line download stopped by Ctrl-C included. |
+| `extract_budget` | Every page was downloaded and some were not read for lack of time (`pages_unextracted`). |
+
+**Limits** (`limits` of the scan line):
+
+| Value | Meaning |
+|---|---|
+| `scrape_budget`, `incomplete`, `extract_budget` | The truncation reason, when there is one. |
+| `pages_blocked` | archive.org refused this machine's connections for some pages. |
+| `pages_abandoned` | archive.org cut the connection on nearly every request; the scan stopped asking. |
+| `pages_truncated` | Some pages were downloaded without their end. |
+| `extraction_truncated` | Some pages were read up to the size limit only. |
+| `extraction_partial` | Some categories were skipped on some pages for lack of time. |
+| `values_capped` | Some pages held more new values than one page may add to a category. |
+| `search_partial` | The full-text search covers part of the pages read. |
+| `narrow_sample` | The report is a narrow sample of a much larger index. |
+| `index_stale` | The pages were chosen from an earlier index because archive.org did not answer. |
+
+**Failure codes** (`meta.error`, `error`):
+
+| Value | Meaning |
+|---|---|
+| `archive_paused` | Requests to archive.org were paused (circuit breaker, or archive.org rate-limiting this machine). |
+| `cdx_refused` | archive.org refuses the capture index of this domain. Asking again gives the same answer. |
+| `cdx_timeout` | The capture index did not answer within the time WayTrace allows. |
+| `cdx_error` | archive.org answered the index request with an error. |
+| `cdx_malformed` | The index answer could not be read. |
+| `scan_timeout` | The scan passed `SCAN_TIMEOUT_SECONDS`. |
+| `restart_loop` | The scan was started several times without ever finishing, and given up. |
+| `unexpected` | Anything else. |
+
+## Exit status of the command line
+
+| Status | Meaning |
+|---|---|
+| `0` | The report is complete. |
+| `1` | The scan failed: `scan_timeout`, `unexpected`, or it could not be saved. |
+| `2` | Invalid input: domain, date, category, option, file, or an output path that cannot be written (checked before the scan starts). |
+| `3` | The report was written and covers part of the selection (`truncated`, or pages blocked or abandoned). |
+| `4` | archive.org does not serve this domain (`cdx_refused`). |
+| `5` | archive.org is unavailable (`archive_paused`, `cdx_timeout`, `cdx_error`, `cdx_malformed`), refused this machine recently, or refused every page of the scan. |
+| `130` | Interrupted by Ctrl-C (`143` for SIGTERM). With `--keep-partial`, the report of what was read is written first. |
+
+## Inconsistencies in schema 1
+
+The JSON report keeps these as they are, because saved reports and the
+programs that read them rely on them. The JSON Lines format is where they are
+smoothed over for new readers; the next section proposes how to fix them in
+the report itself.
+
+1. **The value of a finding is under a different key in each category**
+   (`value`, `path`, `url`, `id`, `name`, `token`, `ip`, `address`,
+   `provider`, `identifier`...), and for some it is built from two fields
+   (`platform:account_id`). A reader has to know the table above. This
+   caused a bug in ten categories once (changelog, 2.1.0).
+2. **`value` means different things.** It is the canonical value in
+   `emails`, the hidden field's own value in `hidden_fields`, the header's
+   value in `http_headers`, and in `phones` the display form (`+33...`)
+   while the canonical value is `normalized` (the digits as written).
+3. **`type` means different things**: the key family in `api_keys`, the
+   file kind in `assets`, the schema.org type in `organizations`, the
+   relation in `favicons`, the header name in `http_headers`.
+4. **`source` means different things**: where a subdomain was seen
+   (`html`, `cdx-url`) and where a token was found (`jwt_tokens`).
+5. **`meta.snapshots_analyzed` is the number of pages selected**, not
+   analysed (that is `pages_scraped`). JSON Lines calls it
+   `snapshots_selected`.
+6. **Two fields are called `pages_truncated`**: `meta.pages_truncated` (the
+   download was cut) and `meta.extraction.pages_truncated` (the reading was
+   cut).
+7. **`pages_failed` overlaps `pages_blocked` and `pages_abandoned`**: it
+   counts them too.
+8. **`requests_sent` and `meta.archive.requests.replay`** count the same
+   requests.
+9. **`presence` is a field that is either `"removed"` or absent**, so "no
+   claim" and "a report from before the check existed" look the same.
+10. **Levels are not stored on the findings.** They are derived from
+    `highlights`, whose key is `severity`, and old scans use another
+    vocabulary (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`).
+11. **`analytics_ids` is always empty** in a saved report: its findings are
+    merged into `analytics_trackers` (`merge_analytics_ids`), which then
+    carries both `type` and `platform`.
+12. **Four values are shortened** (`html_comments`, `meta_info`,
+    `html_titles` at 200 characters, the value of `hidden_fields` at 40), so
+    two findings can share a `value` in the CSV and in JSON Lines. The full
+    text stays in the finding (`comment`, `content`), and in `attrs`.
+13. **The categories a scan was asked for are not recorded**: a category
+    that was not extracted and one that found nothing are both `[]`.
+14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and
+    `failed_at` (`2026-12-20T05:18:01Z`), `exported_at` (`...29.823841+00:00`),
+    and the 14 digits of a Wayback address.
+15. **The JSON report carries no `schema_version`, no `tool_version` and no
+    `status`**; a failed scan is recognised by `results: null` and
+    `meta.error`.
+16. **`meta` has three shapes** (a scan that read pages, one that found
+    none, a failed one), and `index_age_seconds: null` means "just read",
+    not "unknown".
+
+## Proposal for schema 2
+
+Not implemented. What a version 2 of the JSON report could be, for when the
+interface and the API move to it.
+
+- **One envelope per finding**, the JSON Lines one: `category`, `value`
+  (canonical, never shortened), `level`, `first_seen`, `last_seen`,
+  `occurrences`, `presence` (always present, one of four states, with
+  `unknown` for reports from before the check), `source_url`,
+  `source_captured_at`, `source_page_id`, and the category's own fields
+  under `attrs`. The reader no longer needs the category table to find a
+  value.
+- **A stable `id` per finding**: the first 16 hex digits of
+  `sha256(domain, category, full value)`, the same from one scan of a domain
+  to the next, which a comparison of two scans or a note on a finding needs.
+  It requires the full value (point 12 above), or two shortened values would
+  share an id.
+- **Levels stored with the finding**, under the name `level`, with
+  `highlights[].severity` renamed `level` too; the old names translated once,
+  on reading.
+- **The report carries `schema_version`, `tool_version`, `status` and
+  `categories_scanned`.**
+- **`meta` renamed where it misleads**: `snapshots_selected`,
+  `download.pages_truncated` and `extraction.pages_truncated` side by side,
+  `pages_failed` without the blocked and abandoned pages, `requests_sent`
+  dropped for `archive.requests`.
+- **`analytics_ids` removed from `results`** (or no longer merged).
+- **One date shape**: `YYYY-MM` for months, `YYYY-MM-DDTHH:MM:SSZ` for
+  instants.
+- **Transition**: the API serves schema 1 by default and schema 2 with
+  `?schema=2` for one release, then the other way round for one more; the
+  command line gains `--schema`. A JSON Schema file published beside this
+  document lets other tools validate a report.
