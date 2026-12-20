@@ -37,6 +37,7 @@ from services.extractor import (
     summarize_extraction_limits,
 )
 from services.extractor.helpers import remove_nodes
+from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons
 from services.filters import (
@@ -1068,7 +1069,11 @@ async def _scan_pipeline(
                 # visible text the page index stores. The scraper's result
                 # list holds every page until the scan ends, so a 3000-page
                 # scan used to carry all its HTML to the very end.
-                p["text"] = _visible_text(p["html"])[:FTS_MAX_CHARS_PER_PAGE]
+                # The password of a URL login is masked here as it is in
+                # every finding (finalize_accum): kept in the page index, it
+                # came back in the search results. Masked before the cut, so
+                # that a URL cut in two is not left half recognised.
+                p["text"] = mask_url_passwords(_visible_text(p["html"]))[:FTS_MAX_CHARS_PER_PAGE]
                 p["html"] = ""
                 _pace["chars"] += _chars
                 _pace["seconds"] += time.monotonic() - _t0
@@ -1217,7 +1222,7 @@ async def _scan_pipeline(
                 # replay: Common Crawl's pages are left out of the search
                 # (meta.commoncrawl.searchable).
                 fts_rows = [
-                    (p.get("timestamp", ""), p.get("url", ""), p["text"])
+                    (p.get("timestamp", ""), mask_url_passwords(p.get("url") or ""), p["text"])
                     for p in pages if p.get("text")
                     and not (use_wb and p.get("source") == "commoncrawl")
                 ]
