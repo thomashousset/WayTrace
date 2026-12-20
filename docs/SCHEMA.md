@@ -207,6 +207,77 @@ Findings are sorted by `occurrences`, most frequent first.
 | `detail` | string | A few values, in English. |
 | `pivot_tip` | string | What to do with them, in English. |
 | `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
+| `key` | string | Which rule gave the highlight, the same in every report and from one version to the next (`<level>.<category>[.<what>]`), listed below: what an interface translates the highlight by. Absent from scans made before it existed. |
+| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared` or `removed`). Absent from older scans. |
+
+### Highlight keys
+
+<!-- BEGIN GENERATED: highlight keys (python -m services.extractor --write, from backend/) -->
+Every key a highlight can have, with the English template of its title: an
+interface writes the highlight in another language from its key and its
+`params`, each `{name}` of the template being the param of that name.
+
+| Key | Level | Title |
+|---|---|---|
+| `leak.api_keys.secret` | LEAK | {count} secret API key(s) exposed ({types}) |
+| `pivot.api_keys.public` | PIVOT | {count} public-by-design API key(s) ({types}) |
+| `pivot.api_keys.test` | PIVOT | {count} test-mode secret key(s) ({types}) |
+| `leak.cloud_buckets.sensitive` | LEAK | {count} sensitive cloud storage object(s) or signed URL(s) |
+| `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) referenced |
+| `leak.connection_strings.credentials` | LEAK | {count} connection string(s) with credentials ({types}) |
+| `leak.directory_listings` | LEAK | {count} directory listing(s) exposed in archive |
+| `leak.jwt_tokens.sensitive_claims` | LEAK | {count} JWT token(s) with sensitive claims |
+| `leak.internal_ips` | LEAK | {count} internal IP address(es) leaked |
+| `pivot.subdomains` | PIVOT | {count} subdomain(s) discovered |
+| `pivot.emails.named` | PIVOT | {count} named mailbox(es) @{domain} |
+| `pivot.emails.personal` | PIVOT | {count} personal mailbox(es) (consumer webmail) |
+| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
+| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
+| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) archived |
+| `pivot.analytics_trackers` | PIVOT | {count} analytics tracker ID(s) ({types}) |
+| `pivot.persons` | PIVOT | {count} named person(s) |
+| `pivot.technologies.changes` | PIVOT | {count} technology change(s) over time ({changes}) |
+| `pivot.jwt_tokens` | PIVOT | {count} JWT token(s) found (alg seen: {algs}) |
+| `pivot.favicons.changes` | PIVOT | {count} favicon change(s) detected |
+| `pivot.crypto_addresses` | PIVOT | {count} cryptocurrency address(es) ({types}) |
+| `pivot.verification_tags` | PIVOT | {count} domain verification tag(s) ({services}) |
+| `pivot.adsense_ids.publishers` | PIVOT | {count} Adsense publisher ID(s) |
+| `pivot.hidden_fields` | PIVOT | {count} hidden form field(s) |
+| `pivot.js_urls.routes` | PIVOT | {count} sensitive URL(s) in JavaScript |
+| `pivot.github_repos` | PIVOT | {count} GitHub repo(s) referenced |
+| `leak.pgp_keys.private` | LEAK | {count} PGP private key block(s) published |
+| `pivot.pgp_keys` | PIVOT | {count} PGP material reference(s) ({kinds}) |
+| `pivot.support_chat` | PIVOT | {count} chat/support widget tenant id(s) |
+| `pivot.email_marketing` | PIVOT | {count} marketing-account id(s) |
+| `pivot.payment_processors` | PIVOT | {count} merchant id(s) |
+| `pivot.cdn_accounts` | PIVOT | {count} media/content SaaS account id(s) |
+| `pivot.mobile_apps` | PIVOT | {count} linked mobile app(s) |
+| `pivot.sitemaps_and_robots.disclosures` | PIVOT | {count} disclosure file(s) ({kinds}) |
+| `pivot.phones` | PIVOT | {count} phone number(s) |
+| `pivot.french_business_ids` | PIVOT | {count} validated company identifier(s) (SIREN, SIRET, VAT, RCS) |
+| `pivot.organizations` | PIVOT | {count} organisation(s) declared in structured data |
+| `pivot.addresses` | PIVOT | {count} postal address(es) declared in structured data |
+| `pivot.auth_providers` | PIVOT | {count} identity provider tenant(s) |
+| `pivot.job_boards` | PIVOT | {count} job board account(s) |
+| `pivot.bug_bounty_programs` | PIVOT | {count} bug bounty or disclosure program(s) |
+| `pivot.captcha_providers.sitekeys` | PIVOT | {count} captcha site key(s) |
+| `pivot.social_profiles` | PIVOT | {count} social profile(s) |
+| `leak.html_comments.credentials` | LEAK | {count} HTML comment(s) holding a credential |
+| `pivot.html_comments.notes` | PIVOT | {count} developer comment(s) (TODO, debug, paths, queries) |
+| `leak.linked_documents.sensitive` | LEAK | {count} sensitive document(s) linked |
+| `context.emails.generic` | CONTEXT | {count} generic mailbox(es) @{domain} |
+| `context.linked_documents` | CONTEXT | {count} document(s) linked |
+| `context.status_pages` | CONTEXT | {count} status page(s) referenced |
+| `context.http_headers` | CONTEXT | {count} response header value(s) archived |
+| `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
+| `context.html_titles` | CONTEXT | {count} page title(s) |
+| `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
+| `context.hosting` | CONTEXT | Hosting signals: {providers} |
+| `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
+| `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
+| `context.sitemaps_and_robots` | CONTEXT | {count} sitemap/robots/humans file(s) ({kinds}) |
+| `background.outreach` | BACKGROUND | Public-web presence: {profiles} social profile(s) + {links} external link(s) |
+<!-- END GENERATED: highlight keys -->
 
 ### Categories
 

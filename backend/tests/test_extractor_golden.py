@@ -108,8 +108,11 @@ def current() -> dict[str, str]:
         out[category] = _digest([run.get(category) for run in runs])
     highlight_categories = sorted({h["category"] for run in runs for h in run["highlights"]})
     for category in highlight_categories:
+        # The key and params of a highlight came after the record: what it
+        # holds is the rest, unchanged (tests/test_highlight_keys.py checks them).
         out[f"highlights:{category}"] = _digest(
-            [[h for h in run["highlights"] if h["category"] == category] for run in runs])
+            [[{k: v for k, v in h.items() if k not in ("key", "params")}
+              for h in run["highlights"] if h["category"] == category] for run in runs])
     out["order"] = _digest(categories)
     return out
 

@@ -83,14 +83,17 @@ _TEMPLATE_FIELD_RE = re.compile(r"\{([a-z_]+)\}")
 @dataclass(frozen=True)
 class Rule:
     """One highlight of a category: the findings it covers (``where``), the
-    level it gives them, an English title (``{n}`` is their number), a few
-    values as detail, and what to do with them."""
+    level it gives them, an English title (``{count}`` is their number), a
+    few values as detail, what to do with them, and its key: stable from one
+    version to the next, ``<level>.<category>[.<what>]``, what an interface
+    translates the highlight by (its one param is ``count``)."""
 
     level: str
     title: str
     tip: str
     where: Callable[[dict], bool] | None = None
     detail: Callable[[list[dict]], str] | None = None
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -320,6 +323,27 @@ def schema_table() -> str:
     return "\n".join(lines)
 
 
+def highlight_keys_table() -> str:
+    """The keys of every highlight rule, with the level and the English
+    template of the title (``{name}`` stands for a param)."""
+    from .highlights import HIGHLIGHT_KEYS
+    lines = [
+        "Every key a highlight can have, with the English template of its title: an",
+        "interface writes the highlight in another language from its key and its",
+        "`params`, each `{name}` of the template being the param of that name.",
+        "",
+        "| Key | Level | Title |",
+        "|---|---|---|",
+    ]
+    rows = list(HIGHLIGHT_KEYS.items())
+    for spec in REGISTRY.values():
+        if not spec.legacy_rules:
+            rows += [(rule.key, rule.title) for rule in spec.rules]
+    for key, template in rows:
+        lines.append(f"| `{key}` | {key.split('.', 1)[0].upper()} | {template.replace('|', '/')} |")
+    return "\n".join(lines)
+
+
 def _js(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
@@ -392,7 +416,8 @@ def rendered(path: Path, blocks: dict[str, str], html_comment: bool) -> str:
 def outputs() -> dict[Path, str]:
     """Every file written from the registry, with the text it must have."""
     return {
-        SCHEMA_DOC: rendered(SCHEMA_DOC, {"categories": schema_table()}, html_comment=True),
+        SCHEMA_DOC: rendered(SCHEMA_DOC, {"categories": schema_table(), "highlight keys": highlight_keys_table()},
+                             html_comment=True),
         APP_JS: rendered(APP_JS, frontend_blocks(), html_comment=False),
     }
 
