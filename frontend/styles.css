@@ -1386,7 +1386,7 @@
     .r2-cooc-chip.on { background: var(--surface3); border-color: var(--border-strong); color: var(--text); }
     .r2-cooc-panel {
       margin: 0 var(--sp-2) var(--sp-2); padding: var(--sp-2) var(--sp-3);
-      border: 1px solid var(--border-subtle); border-left: 2px solid var(--text-faint); border-radius: 0 var(--radius) var(--radius) 0;
+      border: 1px solid var(--border); border-radius: var(--radius);
       background: var(--bg); animation: r2-fadein var(--dur-2) var(--ease-out);
     }
     .r2-cooc-head { margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
@@ -1418,9 +1418,13 @@
       transition: background-color var(--dur-1), color var(--dur-1);
     }
     .r2-rlink:hover, .r2-rall:hover, .r2-nav:hover, .r2-chk:hover, .r2-emptytoggle:hover { background: var(--surface); color: var(--text); }
-    .r2-rlink.on, .r2-rall.on { background: var(--surface2); color: var(--text); font-weight: var(--fw-medium); box-shadow: inset 2px 0 0 var(--accent); }
+    /* The open line: a stronger ground, its name in full text colour and
+       weight, its count in the accent. No bar on its edge (see the test
+       test_no_side_accent_bars). */
+    .r2-rlink.on, .r2-rall.on { background: var(--surface3); color: var(--text); font-weight: var(--fw-medium); }
+    .r2-rall.on .r2-c { color: var(--accent); }
     .r2-c { margin-left: auto; font: var(--fw-regular) var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-rlink.on .r2-c { color: var(--text-dim); }
+    .r2-rlink.on .r2-c { color: var(--accent); }
     .r2-rlink.zero { color: var(--text-faint); }
     .r2-rall, .r2-nav { color: var(--text); font-weight: var(--fw-medium); }
     .r2-rall { margin-top: var(--sp-1); }
@@ -1603,8 +1607,10 @@
       text-align: left; transition: border-color var(--dur-1);
     }
     .theme-card:hover { border-color: var(--border-hover); }
-    /* The theme in use: a 2px outline in the accent. Its name keeps its colour. */
-    .theme-card.active, .themes-custom.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    /* The theme in use: its border in the accent, a stronger ground and a
+       heavier name, so it reads without the colour too. */
+    .theme-card.active, .themes-custom.active { border-color: var(--accent); background: var(--surface2); }
+    .theme-card.active .theme-card-name { font-weight: var(--fw-semibold); }
     /* Both faces of a theme: its ground, a line of surface, its button. */
     .theme-prev { display: flex; height: 52px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
     .theme-prev-half { position: relative; flex: 1; }
