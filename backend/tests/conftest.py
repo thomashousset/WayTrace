@@ -1,9 +1,27 @@
 """Shared test fixtures."""
+import atexit
 import ipaddress
 import os
+import shutil
 import socket
+import tempfile
 
 import pytest
+
+# ---------------------------------------------------------------------------
+# Scratch paths
+# ---------------------------------------------------------------------------
+# Set before anything imports `config`: the settings singleton reads the
+# environment once, main.py opens its log file while it is being imported and
+# services/cdx.py picks its cache directory at import too. Left to their
+# defaults all three land in the repository (the log alone grew by megabytes
+# per run). Assigned rather than setdefault: a DATABASE_URL exported in the
+# developer's shell must not point the suite at a real database.
+_SCRATCH = tempfile.mkdtemp(prefix="waytrace-tests-")
+atexit.register(shutil.rmtree, _SCRATCH, ignore_errors=True)
+os.environ["DATABASE_URL"] = os.path.join(_SCRATCH, "waytrace.db")
+os.environ["LOG_DIR"] = os.path.join(_SCRATCH, "logs")
+os.environ["CDX_CACHE_DIR"] = os.path.join(_SCRATCH, "cdx-cache")
 
 # A client that honours these would reach the outside through a proxy listening
 # on loopback, which the guard below has to allow. Dropping them also makes the
