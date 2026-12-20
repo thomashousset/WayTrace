@@ -345,12 +345,16 @@ def test_two_processes_take_turns(archive):
     """Each process has its own governor: two commands at once, or a command
     and a server, would add their rates up. The second waits for the first, on
     the file lock both take (services/archive_lock.py)."""
-    import time
     _, _, tmp = archive
     first = _turn_process(tmp, 1.5)
-    time.sleep(0.6)
+    # The second starts once the first holds the turn, not after a fixed
+    # delay: under load the first took longer than that to start, the
+    # second got in first, and both saw the lock free.
+    held = first.stdout.readline().split()
+    assert held[0] == "in"
     second = _turn_process(tmp, 0)
-    a, b = _times(first), _times(second)
+    a = {"in": (float(held[1]), held[2:]), **_times(first)}
+    b = _times(second)
     assert b["in"][0] >= a["out"][0]
     assert b["in"][1] == ["waited"] and a["in"][1] == ["free"]
 

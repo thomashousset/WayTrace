@@ -210,7 +210,7 @@ def test_extract_deadline_leaves_room_to_finalize(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_scan_out_of_time_to_extract_is_saved_partial_not_lost(fresh_db, pipeline, monkeypatch):
     scan_module = pipeline.module
-    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 0.4)
+    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 1.0)
 
     async def _scrape(selected, job_id, on_page=None, stats=None, deadline=None):
         out = [{**snap, "html": "<html>" + "y" * 500 + "</html>", "error": None} for snap in selected]
@@ -220,7 +220,7 @@ async def test_a_scan_out_of_time_to_extract_is_saved_partial_not_lost(fresh_db,
     monkeypatch.setattr(scan_module, "scrape_snapshots", _scrape)
 
     def _slow_extraction(page, domain, accum, cat_set, page_seq):
-        time.sleep(0.05)
+        time.sleep(0.2)
         accum["emails"][page["url"]] = {}
         return True
     monkeypatch.setattr(scan_module, "process_page", _slow_extraction)
@@ -229,12 +229,15 @@ async def test_a_scan_out_of_time_to_extract_is_saved_partial_not_lost(fresh_db,
     job = await pipeline(_selected(60))
     elapsed = time.monotonic() - started
 
-    # 60 pages at 50 ms would take 3 s: the scan stops extracting at 0.4 s.
-    assert elapsed < 2.5
+    # 60 pages at 200 ms would take 12 s: the scan stops extracting at 1 s.
+    # The two behaviours are far apart, so a slow machine cannot mix them
+    # up; how many pages fit in the second is not what is tested (a machine
+    # stalled for that second extracts none).
+    assert elapsed < 6
     assert job["status"] == "completed"
     meta = job["meta"]
     extracted = len(job["results"]["emails"])
-    assert 0 < extracted < 60
+    assert extracted < 60
     assert meta["pages_scraped"] == 60
     assert meta["pages_unextracted"] == 60 - extracted
     assert meta["truncated"] is True and meta["truncation_reason"] == "extract_budget"
@@ -245,12 +248,12 @@ async def test_a_page_too_large_for_the_time_left_is_not_started(fresh_db, pipel
     # A thread cannot be stopped. One very large page started just before the
     # deadline would run past it, and past the scan timeout with it.
     scan_module = pipeline.module
-    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 3.0)
+    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 15.0)
     seen = []
 
     async def _scrape(selected, job_id, on_page=None, stats=None, deadline=None):
         out = [{**selected[0], "html": "s" * 1_000, "error": None},
-               {**selected[1], "html": "L" * 400_000, "error": None},
+               {**selected[1], "html": "L" * 1_500_000, "error": None},
                {**selected[2], "html": "s" * 1_000, "error": None}]
         for page in out:
             await on_page(page)
@@ -266,10 +269,11 @@ async def test_a_page_too_large_for_the_time_left_is_not_started(fresh_db, pipel
 
     started = time.monotonic()
     job = await pipeline(_selected(3))
-    # The large page would have taken 8 s, past the deadline 3 s away. It was
-    # skipped, the small ones read, and nothing waited for the deadline.
+    # The large page would have taken 30 s, past the deadline 15 s away. It
+    # was skipped, the small ones read, and nothing waited for the deadline
+    # (bounds far apart, for a slow machine).
     assert seen == [1_000, 1_000]
-    assert time.monotonic() - started < 2.5
+    assert time.monotonic() - started < 10
     assert job["meta"]["pages_unextracted"] == 1
     assert job["meta"]["truncation_reason"] == "extract_budget"
 
@@ -288,18 +292,23 @@ async def test_cancelling_a_scan_stops_the_extraction_after_the_current_page(fre
     monkeypatch.setattr(scan_module, "scrape_snapshots", _scrape)
 
     def _extraction(page, domain, accum, cat_set, page_seq):
-        time.sleep(0.05)
+        time.sleep(0.2)
         extracted.append(page["url"])
         return True
     monkeypatch.setattr(scan_module, "process_page", _extraction)
 
     scan = asyncio.ensure_future(pipeline(_selected(25)))
-    await asyncio.sleep(0.12)
+    # Cancelled once the extraction is under way, not after a fixed delay.
+    for _ in range(3000):
+        if extracted:
+            break
+        await asyncio.sleep(0.01)
     scan.cancel()
     with pytest.raises(asyncio.CancelledError):
         await scan
-    await asyncio.sleep(0.4)
-    # The batch of 25 used to run to its end, 1.25 s here, after the cancel.
+    await asyncio.sleep(1.5)
+    # The batch of 25 used to run to its end, 5 s here, after the cancel:
+    # 8 pages or more by now. Stopped, it ends after the current page.
     assert len(extracted) <= 5
 
 
