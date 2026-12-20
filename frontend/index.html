@@ -440,6 +440,11 @@
   </div>
 </div>
 
+<!-- Two scans of a domain set side by side: #/compare/{a}/{b}. -->
+<div id="view-compare" class="view">
+  <div class="page cmp-page"><div id="cmp-body"></div></div>
+</div>
+
 <div id="view-notfound" class="view">
   <div class="notfound-page">
     <div class="notfound-code">404</div>
@@ -645,6 +650,7 @@
           <div class="seg r2-views" role="tablist" aria-label="Report view">
             <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
             <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
+            <button id="r2-vbtn-urls" class="seg-opt r2-vbtn" role="tab" aria-selected="false" onclick="report2SetView('urls')"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> <span class="seg-lbl" data-i18n="urls.tab">URLs</span></button>
           </div>
           <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
           <label class="r2-search rq-filter">

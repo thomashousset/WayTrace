@@ -512,7 +512,7 @@ function _reportTabTitle() {
   if (!job || !job.domain) return;
   const n = _r2.findings.length;
   const s = report2State;
-  const where = s.view === 'activity' ? t('Timeline')
+  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab')
     : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
   const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
   if (where) parts.push(where);
@@ -1020,6 +1020,156 @@ const I18N_EN = {
   'hist.older': "Show older scans",
   'hist.error': "The list of scans could not be loaded.",
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
+  // URL inventory and comparison of two scans.
+  'urls.tab': "URLs",
+  'urls.h': "Addresses the archive lists",
+  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the rows the index already brought: no extra request.",
+  'urls.addresses': "addresses",
+  'urls.rows': "from {n} index rows",
+  'urls.sensitive': "sensitive names",
+  'urls.downloaded': "read by this scan",
+  'urls.sampling.h': "Removals cannot be seen in this inventory",
+  'urls.sampling.p': "The index could only give one capture per address, so no later answer shows an address went away.",
+  'urls.dropped': "{n} addresses left out past the ceiling; {k} kept, the most telling first.",
+  'urls.cached': "Built from a copy of the index kept {a} ago: captures made since are not in it.",
+  'urls.filters': "Filters of the inventory",
+  'urls.q': "part of an address…",
+  'urls.status': "Answered",
+  'urls.any': "any code",
+  'urls.sort.first_seen': "First capture, oldest",
+  'urls.sort.r_first_seen': "First capture, newest",
+  'urls.sort.last_seen': "Last capture, oldest",
+  'urls.sort.r_last_seen': "Last capture, newest",
+  'urls.sort.r_captures': "Most captured",
+  'urls.sort.address': "Address",
+  'urls.col.addr': "Address",
+  'urls.col.period': "Captured",
+  'urls.col.answers': "Answers over time",
+  'urls.col.caps': "Captures",
+  'urls.col.links': "Archived captures",
+  'urls.first': "first",
+  'urls.last': "last",
+  'urls.proof': "Proof",
+  'urls.proof.before': "Last answer 200",
+  'urls.proof.after': "Then",
+  'urls.proof.ok': "Captured answering on {d}.",
+  'urls.proof.gone': "Captured again on {d}, answering {s}.",
+  'urls.proof.redirect': "Captured again on {d}, redirected from this very address.",
+  'urls.proof.open': "Open the capture",
+  'urls.read': "read",
+  'urls.read_t': "Downloaded and read by this scan, last on {d}",
+  'urls.sens_t': "The name of the path matches this rule; nothing was downloaded for it. A sensitive name served as a page is most often an error page.",
+  'urls.st.removed': "Removed",
+  'urls.st.removed_t': "Answered 200, then captured again answering 404 or 410.",
+  'urls.st.redirect': "Redirected away",
+  'urls.st.redirect_t': "Answered 200, then captured again redirecting from this very address.",
+  'urls.st.live': "Answering",
+  'urls.st.live_t': "Last answered 200 within the twelve months that end with the latest capture of the domain.",
+  'urls.st.quiet': "Not captured since {d}",
+  'urls.st.quiet_t': "The last answer 200 is older than a year before the latest capture of the domain. The archive does not say it went away.",
+  'urls.st.never': "Never answered 200",
+  'urls.st.never_t': "Every capture of this address answered something else than 200.",
+  'urls.s.removed': "Removed",
+  'urls.s.live': "Answering",
+  'urls.s.gone_quiet': "Not captured lately",
+  'urls.s.never_ok': "Never 200",
+  'urls.k.page': "page",
+  'urls.k.document': "document",
+  'urls.k.archive': "archive",
+  'urls.k.script': "script",
+  'urls.k.stylesheet': "style sheet",
+  'urls.k.image': "image",
+  'urls.k.data': "data",
+  'urls.k.other': "other",
+  'urls.sens.vcs': "version control",
+  'urls.sens.env': "environment file",
+  'urls.sens.key_material': "key material",
+  'urls.sens.db_dump': "database dump",
+  'urls.sens.backup_archive': "backup archive",
+  'urls.sens.config_backup': "config backup",
+  'urls.sens.backup_file': "backup file",
+  'urls.sens.config_file': "config file",
+  'urls.sens.logs': "logs",
+  'urls.sens.export': "export",
+  'urls.sens.info_page': "info page",
+  'urls.sens.os_artifact': "OS artifact",
+  'urls.y.captures': "captures",
+  'urls.y.removed': "removed",
+  'urls.y.quiet': "last answer 200",
+  'urls.y.scale': "(each row on its own scale)",
+  'urls.y.aria': "Captures in the index per year:",
+  'urls.loading': "Reading the inventory…",
+  'urls.nomatch': "No address matches these filters.",
+  'urls.count': "{n} of {m} addresses",
+  'urls.more': "Show more addresses",
+  'urls.err': "The inventory could not be read.",
+  'urls.err.filter': "The server refused these filters.",
+  'urls.none': "No URL inventory for this scan",
+  'urls.none.disabled': "This instance keeps no inventory (URL_INVENTORY_MAX is 0).",
+  'urls.none.no_index': "This scan was handed its captures and the server holds no index of the domain, so none was asked for.",
+  'urls.none.old_index': "The cached index dates from before inventories. A new scan of the domain builds one.",
+  'urls.none.error': "The inventory could not be built for this scan.",
+  'urls.none.not_completed': "The inventory comes with the finished scan.",
+  'urls.none.not_recorded': "This scan dates from before URL inventories.",
+  'urls.exp.csv': "URLs (CSV)",
+  'urls.exp.csv_d': "The inventory, one address per row",
+  'urls.exp.txt': "URLs (text)",
+  'urls.exp.txt_d': "One archived URL per line, for another tool",
+  'urls.exp.filtered': "with the filters in force",
+  'cmp.with': "Compare with…",
+  'cmp.pick': "Other scans of this domain",
+  'cmp.title': "Two scans compared",
+  'cmp.loading': "Comparing the two scans…",
+  'cmp.before': "Earlier scan",
+  'cmp.after': "Later scan",
+  'cmp.pages': "Pages read",
+  'cmp.span': "Values seen",
+  'cmp.index_last': "Latest capture",
+  'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
+  'cmp.cov': "Pages read",
+  'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
+  'cmp.cov.before': "{n} by the earlier one only",
+  'cmp.cov.both': "{n} by both",
+  'cmp.cov.after': "{n} by the later one only",
+  'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: each says what can be told about why.",
+  'cmp.appeared': "appeared",
+  'cmp.disappeared': "absent from the later scan",
+  'cmp.changed': "changed",
+  'cmp.unchanged': "unchanged",
+  'cmp.same': "No finding differs between the two scans.",
+  'cmp.truncated': "This list is cut at the limit.",
+  'cmp.others': "Show the {n} others",
+  'cmp.all': "Show up to 1,000",
+  'cmp.abs.newer_than_scan': "newer than the earlier scan",
+  'cmp.abs.newer_than_scan_t': "First seen after the latest capture the earlier scan could see: it could not have found it.",
+  'cmp.abs.not_reread': "page not read again",
+  'cmp.abs.not_reread_t': "The other scan did not read the page this value was found on. Its absence says nothing.",
+  'cmp.abs.reread_before': "page read, older captures only",
+  'cmp.abs.reread_before_t': "The other scan read that page, but only at captures older than this value's sightings.",
+  'cmp.abs.reread_after': "page read again without the value",
+  'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
+  'cmp.abs.unknown': "cannot tell",
+  'cmp.abs.unknown_t': "No source page, or a scan from before the pages read were recorded.",
+  'cmp.abs.not_listed': "not listed by the other index",
+  'cmp.abs.not_listed_t': "The other scan's index does not list this address: most often outside its window or past its ceiling. The archive seldom deletes captures.",
+  'cmp.f.first_seen': "first seen",
+  'cmp.f.last_seen': "last seen",
+  'cmp.f.occurrences': "occurrences",
+  'cmp.f.presence': "presence",
+  'cmp.f.state': "state",
+  'cmp.f.captures': "captures",
+  'cmp.f.last_ok': "last 200",
+  'cmp.urls.none.before': "The earlier scan has no URL inventory.",
+  'cmp.urls.none.after': "The later scan has no URL inventory.",
+  'cmp.urls.none.both': "Neither scan has a URL inventory.",
+  'cmp.err.h': "These two scans cannot be compared",
+  'cmp.err.same_scan': "A scan compared with itself shows no change.",
+  'cmp.err.different_domains': "Only two scans of the same domain can be compared.",
+  'cmp.err.not_completed': "Only finished scans can be compared.",
+  'cmp.err.not_found': "One of the two scans does not exist, or no longer exists.",
+  'cmp.err.expired': "One of the two scans has expired.",
+  'cmp.err.error': "The comparison could not be read.",
+  'cmp.back': "Back to the report",
 };
 
 const I18N = {
@@ -2006,6 +2156,156 @@ const I18N = {
     'hist.older': "Afficher les scans plus anciens",
     'hist.error': "La liste des scans n'a pas pu être chargée.",
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
+    // URL inventory and comparison of two scans.
+    'urls.tab': "URL",
+    'urls.h': "Adresses que l'archive répertorie",
+    'urls.desc': "Chaque adresse du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir des lignes que l'index a déjà apportées : aucune requête de plus.",
+    'urls.addresses': "adresses",
+    'urls.rows': "à partir de {n} lignes d'index",
+    'urls.sensitive': "noms sensibles",
+    'urls.downloaded': "lues par ce scan",
+    'urls.sampling.h': "Les retraits ne sont pas visibles dans cet inventaire",
+    'urls.sampling.p': "L'index n'a pu donner qu'une capture par adresse : aucune réponse ultérieure ne peut montrer qu'une adresse a disparu.",
+    'urls.dropped': "{n} adresses écartées au-delà du plafond ; {k} gardées, les plus parlantes d'abord.",
+    'urls.cached': "Construit à partir d'une copie de l'index conservée il y a {a} : les captures faites depuis n'y sont pas.",
+    'urls.filters': "Filtres de l'inventaire",
+    'urls.q': "partie d'une adresse…",
+    'urls.status': "A répondu",
+    'urls.any': "tout code",
+    'urls.sort.first_seen': "Première capture, la plus ancienne",
+    'urls.sort.r_first_seen': "Première capture, la plus récente",
+    'urls.sort.last_seen': "Dernière capture, la plus ancienne",
+    'urls.sort.r_last_seen': "Dernière capture, la plus récente",
+    'urls.sort.r_captures': "Les plus capturées",
+    'urls.sort.address': "Adresse",
+    'urls.col.addr': "Adresse",
+    'urls.col.period': "Capturée",
+    'urls.col.answers': "Réponses au fil du temps",
+    'urls.col.caps': "Captures",
+    'urls.col.links': "Captures archivées",
+    'urls.first': "première",
+    'urls.last': "dernière",
+    'urls.proof': "Preuve",
+    'urls.proof.before': "Dernière réponse 200",
+    'urls.proof.after': "Ensuite",
+    'urls.proof.ok': "Capturée en réponse 200 le {d}.",
+    'urls.proof.gone': "Capturée de nouveau le {d}, avec la réponse {s}.",
+    'urls.proof.redirect': "Capturée de nouveau le {d}, redirigée depuis cette même adresse.",
+    'urls.proof.open': "Ouvrir la capture",
+    'urls.read': "lue",
+    'urls.read_t': "Téléchargée et lue par ce scan, la dernière fois le {d}",
+    'urls.sens_t': "Le nom du chemin correspond à cette règle ; rien n'a été téléchargé pour cela. Un nom sensible servi comme une page est le plus souvent une page d'erreur.",
+    'urls.st.removed': "Retirée",
+    'urls.st.removed_t': "A répondu 200, puis a été capturée de nouveau avec la réponse 404 ou 410.",
+    'urls.st.redirect': "Redirigée",
+    'urls.st.redirect_t': "A répondu 200, puis a été capturée de nouveau en redirigeant depuis cette même adresse.",
+    'urls.st.live': "Répond",
+    'urls.st.live_t': "Dernière réponse 200 dans les douze mois qui finissent à la dernière capture du domaine.",
+    'urls.st.quiet': "Plus capturée depuis {d}",
+    'urls.st.quiet_t': "La dernière réponse 200 date de plus d'un an avant la dernière capture du domaine. L'archive ne dit pas qu'elle a disparu.",
+    'urls.st.never': "Jamais en 200",
+    'urls.st.never_t': "Chaque capture de cette adresse a répondu autre chose que 200.",
+    'urls.s.removed': "Retirées",
+    'urls.s.live': "Répondent",
+    'urls.s.gone_quiet': "Plus capturées récemment",
+    'urls.s.never_ok': "Jamais en 200",
+    'urls.k.page': "page",
+    'urls.k.document': "document",
+    'urls.k.archive': "archive",
+    'urls.k.script': "script",
+    'urls.k.stylesheet': "feuille de style",
+    'urls.k.image': "image",
+    'urls.k.data': "données",
+    'urls.k.other': "autre",
+    'urls.sens.vcs': "gestion de versions",
+    'urls.sens.env': "fichier d'environnement",
+    'urls.sens.key_material': "clé",
+    'urls.sens.db_dump': "export de base",
+    'urls.sens.backup_archive': "archive de sauvegarde",
+    'urls.sens.config_backup': "sauvegarde de config",
+    'urls.sens.backup_file': "fichier de sauvegarde",
+    'urls.sens.config_file': "fichier de config",
+    'urls.sens.logs': "journaux",
+    'urls.sens.export': "export",
+    'urls.sens.info_page': "page d'informations",
+    'urls.sens.os_artifact': "fichier système",
+    'urls.y.captures': "captures",
+    'urls.y.removed': "retirées",
+    'urls.y.quiet': "dernière réponse 200",
+    'urls.y.scale': "(chaque rangée à son échelle)",
+    'urls.y.aria': "Captures de l'index par année :",
+    'urls.loading': "Lecture de l'inventaire…",
+    'urls.nomatch': "Aucune adresse ne correspond à ces filtres.",
+    'urls.count': "{n} adresses sur {m}",
+    'urls.more': "Afficher plus d'adresses",
+    'urls.err': "L'inventaire n'a pas pu être lu.",
+    'urls.err.filter': "Le serveur a refusé ces filtres.",
+    'urls.none': "Pas d'inventaire d'URL pour ce scan",
+    'urls.none.disabled': "Cette instance ne garde aucun inventaire (URL_INVENTORY_MAX vaut 0).",
+    'urls.none.no_index': "Ce scan a reçu ses captures et le serveur ne garde aucun index du domaine : aucun n'a été demandé.",
+    'urls.none.old_index': "L'index en cache date d'avant les inventaires. Un nouveau scan du domaine en construit un.",
+    'urls.none.error': "L'inventaire n'a pas pu être construit pour ce scan.",
+    'urls.none.not_completed': "L'inventaire arrive avec le scan terminé.",
+    'urls.none.not_recorded': "Ce scan date d'avant les inventaires d'URL.",
+    'urls.exp.csv': "URL (CSV)",
+    'urls.exp.csv_d': "L'inventaire, une adresse par ligne",
+    'urls.exp.txt': "URL (texte)",
+    'urls.exp.txt_d': "Une URL archivée par ligne, pour un autre outil",
+    'urls.exp.filtered': "avec les filtres en cours",
+    'cmp.with': "Comparer avec…",
+    'cmp.pick': "Autres scans de ce domaine",
+    'cmp.title': "Deux scans comparés",
+    'cmp.loading': "Comparaison des deux scans…",
+    'cmp.before': "Scan le plus ancien",
+    'cmp.after': "Scan le plus récent",
+    'cmp.pages': "Pages lues",
+    'cmp.span': "Valeurs vues",
+    'cmp.index_last': "Dernière capture",
+    'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
+    'cmp.cov': "Pages lues",
+    'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
+    'cmp.cov.before': "{n} par le plus ancien seulement",
+    'cmp.cov.both': "{n} par les deux",
+    'cmp.cov.after': "{n} par le plus récent seulement",
+    'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : chacune dit ce qu'on peut savoir de la raison.",
+    'cmp.appeared': "apparues",
+    'cmp.disappeared': "absentes du scan récent",
+    'cmp.changed': "changées",
+    'cmp.unchanged': "inchangées",
+    'cmp.same': "Aucune trouvaille ne diffère entre les deux scans.",
+    'cmp.truncated': "Cette liste est coupée à la limite.",
+    'cmp.others': "Afficher les {n} autres",
+    'cmp.all': "Afficher jusqu'à 1 000",
+    'cmp.abs.newer_than_scan': "postérieure à l'autre scan",
+    'cmp.abs.newer_than_scan_t': "Vue pour la première fois après la dernière capture que l'autre scan pouvait voir : il ne pouvait pas la trouver.",
+    'cmp.abs.not_reread': "page non relue",
+    'cmp.abs.not_reread_t': "L'autre scan n'a pas lu la page où cette valeur a été trouvée. Son absence ne dit rien.",
+    'cmp.abs.reread_before': "page relue, captures plus anciennes seulement",
+    'cmp.abs.reread_before_t': "L'autre scan a lu cette page, mais seulement à des captures plus anciennes que celles où la valeur apparaît.",
+    'cmp.abs.reread_after': "page relue sans la valeur",
+    'cmp.abs.reread_after_t': "L'autre scan a lu cette page à une capture aussi récente que la dernière où la valeur apparaît, ou plus tard, et ne l'y a pas trouvée.",
+    'cmp.abs.unknown': "impossible à dire",
+    'cmp.abs.unknown_t': "Pas de page source, ou un scan d'avant l'enregistrement des pages lues.",
+    'cmp.abs.not_listed': "absente de l'autre index",
+    'cmp.abs.not_listed_t': "L'index de l'autre scan ne répertorie pas cette adresse : le plus souvent hors de sa fenêtre ou au-delà de son plafond. L'archive supprime rarement des captures.",
+    'cmp.f.first_seen': "première vue",
+    'cmp.f.last_seen': "dernière vue",
+    'cmp.f.occurrences': "occurrences",
+    'cmp.f.presence': "présence",
+    'cmp.f.state': "état",
+    'cmp.f.captures': "captures",
+    'cmp.f.last_ok': "dernier 200",
+    'cmp.urls.none.before': "Le scan le plus ancien n'a pas d'inventaire d'URL.",
+    'cmp.urls.none.after': "Le scan le plus récent n'a pas d'inventaire d'URL.",
+    'cmp.urls.none.both': "Aucun des deux scans n'a d'inventaire d'URL.",
+    'cmp.err.h': "Ces deux scans ne peuvent pas être comparés",
+    'cmp.err.same_scan': "Un scan comparé à lui-même ne montre aucun changement.",
+    'cmp.err.different_domains': "Seuls deux scans du même domaine peuvent être comparés.",
+    'cmp.err.not_completed': "Seuls des scans terminés peuvent être comparés.",
+    'cmp.err.not_found': "L'un des deux scans n'existe pas, ou plus.",
+    'cmp.err.expired': "L'un des deux scans a expiré.",
+    'cmp.err.error': "La comparaison n'a pas pu être lue.",
+    'cmp.back': "Retour au rapport",
   },
 };
 
@@ -2721,12 +3021,12 @@ function navigate(hash) {
   const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
-  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog']);
+  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
   if (!valid.has(view)) view = 'notfound';
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
-  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'notfound'];
+  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'notfound'];
 
   views.forEach(v => {
     const el = $('view-' + v);
@@ -2758,6 +3058,8 @@ function navigate(hash) {
     pollPublicScan();
   } else if (view === 'scope' && parts[1]) {
     loadScope(decodeURIComponent(parts[1]));
+  } else if (view === 'compare' && parts[1] && parts[2]) {
+    loadCompare(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   } else if (view === 'history') {
     loadHistory();
   } else if (view === 'legal') {
@@ -6188,6 +6490,7 @@ function report2FilterClear() { report2Filter(''); document.getElementById('r2-f
 function _r2UrlQuery() {
   const s = report2State, p = new URLSearchParams();
   if (s.view === 'activity') p.set('view', 'activity');
+  if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.tier && s.openCat === '__all__') p.set('tier', s.tier);
   if (_r2Query()) p.set('q', s.filter.trim());
@@ -6223,7 +6526,8 @@ function _r2ReadUrlState(query) {
   const p = new URLSearchParams(query || '');
   const name = (v) => (/^[a-z0-9_]{1,40}$/.test(v || '') ? v : null);
   const s = report2State;
-  s.view = p.get('view') === 'activity' ? 'activity' : 'cats';
+  s.view = p.get('view') === 'urls' ? 'urls' : (p.get('view') === 'activity' ? 'activity' : 'cats');
+  s.urls = _urlsReadParams(p);
   s.openCat = name(p.get('cat'));
   s.tier = TIERS.includes(p.get('tier')) ? p.get('tier') : null;
   s.filter = (p.get('q') || '').slice(0, 200);
@@ -6486,12 +6790,15 @@ function report2RenderPeriod() {
 
 function report2Render() {
   // Sync the view toggle buttons.
-  const bc = document.getElementById('r2-vbtn-cats'), ba = document.getElementById('r2-vbtn-activity');
-  if (bc && ba) {
-    const cats = report2State.view === 'cats';
-    bc.classList.toggle('active', cats); bc.setAttribute('aria-selected', String(cats));
-    ba.classList.toggle('active', !cats); ba.setAttribute('aria-selected', String(!cats));
-  }
+  [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls']].forEach(([id, v]) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    const on = report2State.view === v;
+    b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
+  });
+  // The inventory is a list of its own: the rail, the presence tabs and the
+  // filters of the findings step aside while it is open.
+  document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
   report2RenderOverview();
@@ -6701,11 +7008,467 @@ function report2Sheet(open) {
   if (open) rail.querySelector('.r2-rlink.on, .r2-rall.on, .r2-rlink')?.focus();
 }
 
+/* ---- URL inventory: the addresses the capture index lists ----
+   Read from the scan's meta.urls (counts, years) and from GET /urls (the
+   rows, a page at a time, filtered and sorted by the server). The words
+   follow what the archive can prove: an address is "removed" only when a
+   later capture of it answered 404 or 410, or redirected from that very URL
+   (said as a redirect); one whose last 200 is old is "not captured since",
+   never deleted. Links open the archived captures in a new tab; the page
+   itself never asks archive.org for anything. */
+const URL_STATES = ['removed', 'live', 'gone_quiet', 'never_ok'];
+const URL_KINDS = ['page', 'document', 'archive', 'script', 'stylesheet', 'image', 'data', 'other'];
+const URL_SORTS = ['first_seen', 'last_seen', 'captures', 'address'];
+const URL_STATUS = ['', '2xx', '3xx', '4xx', '404', '410', '5xx'];
+function _urlsBlank() { return { state: [], kind: [], status: '', q: '', from: '', to: '', sensitive: '', sort: 'first_seen' }; }
+let _urls = { key: null, items: [], next: null, total: 0, seq: 0, timer: null, open: new Set(), error: '' };
+function _urlsMeta() {
+  const m = (_r2.job && _r2.job.meta) || (_r2.info && _r2.info.scanMeta) || {};
+  return m.urls || null;
+}
+// The filters of the inventory as the API and the address both write them.
+function _urlsParams() {
+  const f = report2State.urls || _urlsBlank(), p = new URLSearchParams();
+  if (f.state.length) p.set('state', f.state.join(','));
+  if (f.kind.length) p.set('kind', f.kind.join(','));
+  if (f.status) p.set('status', f.status);
+  if (f.q.trim()) p.set('q', f.q.trim());
+  if (f.from) p.set('from', f.from);
+  if (f.to) p.set('to', f.to);
+  if (f.sensitive) p.set('sensitive', f.sensitive);
+  if (f.sort && f.sort !== 'first_seen') p.set('sort', f.sort);
+  return p;
+}
+function _urlsReadParams(p) {
+  const f = _urlsBlank();
+  const list = (v, ok) => String(v || '').split(',').filter(x => ok.includes(x));
+  f.state = list(p.get('us'), URL_STATES);
+  f.kind = list(p.get('uk'), URL_KINDS);
+  f.status = URL_STATUS.includes(p.get('ust') || '') ? (p.get('ust') || '') : '';
+  f.q = (p.get('uq') || '').slice(0, 200);
+  const day = (v) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(v || '') ? v : '');
+  f.from = day(p.get('uf')); f.to = day(p.get('ut'));
+  f.sensitive = ['true', 'false'].includes(p.get('usn')) ? p.get('usn') : '';
+  const so = /^(-?)([a-z_]{4,10})$/.exec(p.get('uso') || '');
+  f.sort = so && URL_SORTS.includes(so[2]) ? so[1] + so[2] : 'first_seen';
+  return f;
+}
+function _urlsWriteParams(p) {
+  const f = report2State.urls || _urlsBlank();
+  if (f.state.length) p.set('us', f.state.join(','));
+  if (f.kind.length) p.set('uk', f.kind.join(','));
+  if (f.status) p.set('ust', f.status);
+  if (f.q.trim()) p.set('uq', f.q.trim());
+  if (f.from) p.set('uf', f.from);
+  if (f.to) p.set('ut', f.to);
+  if (f.sensitive) p.set('usn', f.sensitive);
+  if (f.sort && f.sort !== 'first_seen') p.set('uso', f.sort);
+}
+// The export links of the inventory carry the filters in force.
+function _urlsExportLinks() {
+  const m = _urlsMeta(), ok = !!(m && m.available) && !!_r2.job;
+  const uid = _r2.job ? encodeURIComponent(_r2.job.url_id) : '';
+  const qs = _urlsParams().toString();
+  [['v2-exp-urlscsv', 'urls.csv'], ['v2-exp-urlstxt', 'urls.txt']].forEach(([id, file]) => {
+    const a = document.getElementById(id);
+    if (!a) return;
+    a.hidden = !ok;
+    if (ok) a.href = `/api/s/${uid}/${file}` + (qs ? '?' + qs : '');
+  });
+  const filt = document.getElementById('v2-exp-urls-filtered');
+  if (filt) filt.hidden = !ok || !qs;
+}
+
+function _urlDay(d) { return d ? String(d).slice(0, 10) : '…'; }
+// The state of an address in words that claim no more than the archive shows.
+function _urlStateTag(u) {
+  if (u.state === 'removed') {
+    const redirect = u.removed_by === 'redirect';
+    return `<span class="tag tag-removed" title="${escAttr(t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t(redirect ? 'urls.st.redirect' : 'urls.st.removed'))}</span>`;
+  }
+  if (u.state === 'live') return `<span class="tag tag-present" title="${escAttr(t('urls.st.live_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.live'))}</span>`;
+  if (u.state === 'gone_quiet') return `<span class="tag tag-undet" title="${escAttr(t('urls.st.quiet_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.quiet').replace('{d}', _urlDay(u.last_ok)))}</span>`;
+  return `<span class="tag" title="${escAttr(t('urls.st.never_t'))}">${esc(t('urls.st.never'))}</span>`;
+}
+// The answers of an address over time, on the axis of the whole index.
+function _urlMonths(d) { const m = /^(\d{4})-(\d{2})/.exec(d || ''); return m ? (+m[1]) * 12 + (+m[2] - 1) : null; }
+function _urlFrieze(u, lo, hi) {
+  const runs = Array.isArray(u.statuses) ? u.statuses : [];
+  if (!runs.length || lo == null || hi == null) return '<span class="dim">·</span>';
+  const span = Math.max(1, hi - lo);
+  const cls = (s) => s == null ? 'sf-none' : (s < 300 ? 'sf-ok' : (s < 400 ? 'sf-redir' : (s < 500 ? 'sf-gone' : 'sf-err')));
+  const said = runs.map(r => `${r.status == null ? '?' : r.status} ${_urlDay(r.from)} → ${_urlDay(r.to)} (${r.captures})`).join(', ');
+  return `<span class="sfz" role="img" aria-label="${escAttr(said)}" title="${escAttr(said)}">` + runs.map(r => {
+    const a = _urlMonths(r.from), b = _urlMonths(r.to);
+    if (a == null) return '';
+    const x = Math.max(0, Math.min(100, (a - lo) / span * 100)), w = Math.max(0, ((b == null ? a : b) - a) / span * 100);
+    return `<i class="${cls(r.status)}" style="left:${x.toFixed(1)}%;width:${w.toFixed(1)}%"></i>`;
+  }).join('') + `</span>`;
+}
+// The rule a sensitive name matched, in words when this build knows it.
+function _urlSensLabel(k) { const v = t('urls.sens.' + k); return v === 'urls.sens.' + k ? String(k) : v; }
+function _urlLink(href, label) {
+  return href ? `<a class="u-cap" href="${escAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('external', 'ic-sm')}</a>` : '';
+}
+function _urlRow(u, i, lo, hi) {
+  const open = _urls.open.has(u.address);
+  const proof = u.state === 'removed';
+  const kind = URL_KINDS.includes(u.kind) ? t('urls.k.' + u.kind) : (u.kind || '');
+  return `<tr class="u-row${open ? ' is-open' : ''}">`
+    + `<td class="u-state">${_urlStateTag(u)}</td>`
+    + `<td class="u-addr"><span class="u-a mono">${esc(u.address || u.url || '')}</span>`
+    + `<span class="u-tags"><span class="r2-chip">${esc(kind)}</span>`
+    + (u.sensitive ? `<span class="r2-chip u-sens" title="${escAttr(t('urls.sens_t'))}">${icon('alert', 'ic-sm')}${esc(_urlSensLabel(u.sensitive))}</span>` : '')
+    + (u.downloaded ? `<span class="r2-chip u-read" title="${escAttr(t('urls.read_t').replace('{d}', _urlDay(u.read_last)))}">${icon('download', 'ic-sm')}${esc(t('urls.read'))}</span>` : '')
+    + `</span></td>`
+    + `<td class="u-period mono">${esc(_urlDay(u.first_seen))} → ${esc(_urlDay(u.last_seen))}</td>`
+    + `<td class="u-frieze">${_urlFrieze(u, lo, hi)}</td>`
+    + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td>`
+    + `<td class="u-links">${_urlLink(u.first_capture_url, t('urls.first'))}${_urlLink(u.last_capture_url, t('urls.last'))}`
+    + (proof ? `<button type="button" class="btn btn-sm u-proofbtn" aria-expanded="${open}" onclick="urlsToggleProof(${i})">${esc(t('urls.proof'))}</button>` : '')
+    + `</td></tr>`
+    + (proof && open ? `<tr class="u-proofrow"><td colspan="6"><div class="u-proof">`
+      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.before'))}</span>`
+      + `<p>${esc(t('urls.proof.ok').replace('{d}', _urlDay(u.last_ok)))}</p>${_urlLink(u.last_ok_capture_url, t('urls.proof.open'))}</div>`
+      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.after'))}</span>`
+      + `<p>${esc(u.removed_by === 'redirect'
+          ? t('urls.proof.redirect').replace('{d}', _urlDay(u.gone && u.gone.date))
+          : t('urls.proof.gone').replace('{s}', (u.gone && u.gone.status) || '').replace('{d}', _urlDay(u.gone && u.gone.date)))}</p>`
+      + `${_urlLink(u.gone && u.gone.capture_url, t('urls.proof.open'))}</div>`
+      + `</div></td></tr>` : '');
+}
+function urlsToggleProof(i) {
+  const u = _urls.items[i];
+  if (!u) return;
+  if (_urls.open.has(u.address)) _urls.open.delete(u.address); else _urls.open.add(u.address);
+  _urlsDrawList();
+}
+// Why there is no inventory, in the words of meta.urls.reason.
+function _urlsNone(reason) {
+  const key = ['disabled', 'no_index', 'old_index', 'error', 'not_completed', 'not_recorded'].includes(reason) ? reason : 'error';
+  return `<div class="empty r2-noresults">${icon('archive', 'ic-lg')}<div class="r2-noresults-title">${esc(t('urls.none'))}</div>`
+    + `<div class="r2-noresults-sub">${esc(t('urls.none.' + key))}</div></div>`;
+}
+function _urlsChips(name, values, counts) {
+  const f = report2State.urls;
+  return values.filter(v => !counts || counts[v]).map(v => {
+    const on = f[name].includes(v);
+    const label = name === 'state' ? t('urls.s.' + v) : t('urls.k.' + v);
+    return `<button type="button" class="chip-btn${on ? ' on' : ''}" aria-pressed="${on}" onclick="urlsToggle('${name}','${v}')">${esc(label)}`
+      + (counts ? ` <span class="t-num">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
+  }).join('');
+}
+function _urlsYears(m) {
+  const ys = Array.isArray(m.years) ? m.years : [];
+  if (!ys.length) return '';
+  const maxC = Math.max(1, ...ys.map(y => y.captures || 0));
+  const maxR = Math.max(1, ...ys.map(y => (y.removed || 0) + (y.went_quiet || 0)));
+  const bars = ys.map(y => `<i style="--h:${Math.max(2, Math.round((y.captures || 0) / maxC * 100))}%" title="${escAttr(y.year + ': ' + nfmt(y.captures || 0) + ' ' + t('urls.y.captures'))}"></i>`).join('');
+  const lows = ys.map(y => {
+    const r = y.removed || 0, q = y.went_quiet || 0;
+    const tip = `${y.year}: ${nfmt(r)} ${t('urls.y.removed')}, ${nfmt(q)} ${t('urls.y.quiet')}`;
+    return `<span title="${escAttr(tip)}"><i class="u-yr" style="--h:${r ? Math.max(8, Math.round(r / maxR * 100)) : 0}%"></i><i class="u-yq" style="--h:${q ? Math.max(8, Math.round(q / maxR * 100)) : 0}%"></i></span>`;
+  }).join('');
+  const label = ys.map(y => `${y.year}: ${y.captures || 0}`).join(', ');
+  return `<div class="u-years"><div class="u-ybars" role="img" aria-label="${escAttr(t('urls.y.aria') + ' ' + label)}" style="--n:${ys.length}">${bars}</div>`
+    + `<div class="u-ylows" aria-hidden="true" style="--n:${ys.length}">${lows}</div>`
+    + `<div class="u-yaxis" aria-hidden="true"><span>${esc(ys[0].year)}</span><span>${esc(ys[ys.length - 1].year)}</span></div>`
+    + `<p class="u-ylegend"><span><i class="u-lc"></i>${esc(t('urls.y.captures'))}</span><span><i class="u-lr"></i>${esc(t('urls.y.removed'))}</span><span><i class="u-lq"></i>${esc(t('urls.y.quiet'))}</span><span class="dim">${esc(t('urls.y.scale'))}</span></p></div>`;
+}
+function report2UrlsHTML() {
+  const m = _urlsMeta();
+  if (!m) return _urlsNone('not_recorded');
+  if (!m.available) return _urlsNone(m.reason);
+  if (!report2State.urls) report2State.urls = _urlsBlank();
+  const f = report2State.urls;
+  const y0 = (m.index_first || '').slice(0, 4), y1 = (m.index_last || '').slice(0, 4);
+  const years = [];
+  for (let y = parseInt(y0, 10); y && y <= parseInt(y1, 10); y++) years.push(String(y));
+  const opt = (v, cur, label) => `<option value="${escAttr(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  const facts = [
+    `<span><b>${nfmt(m.addresses || 0)}</b> ${esc(t('urls.addresses'))}</span>`,
+    `<span>${esc(t('urls.rows').replace('{n}', nfmt(m.rows_read || 0)))}</span>`,
+    m.index_first ? `<span class="mono">${esc(m.index_first)} → ${esc(m.index_last || '')}</span>` : '',
+    m.sensitive ? `<span><b>${nfmt(m.sensitive)}</b> ${esc(t('urls.sensitive'))}</span>` : '',
+    `<span><b>${nfmt(m.downloaded || 0)}</b> ${esc(t('urls.downloaded'))}</span>`,
+  ].filter(Boolean).join('');
+  const notes = []
+    .concat(m.sampling === 'one_per_address' ? [`<div class="callout callout-warn" role="note">${icon('alert')}<div class="callout-body"><span class="callout-title">${esc(t('urls.sampling.h'))}</span>${esc(t('urls.sampling.p'))}</div></div>`] : [])
+    .concat(m.dropped ? [`<p class="u-note">${esc(t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0)))}</p>`] : [])
+    .concat(m.index_age_seconds ? [`<p class="u-note">${esc(t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds)))}</p>`] : []);
+  return `<section class="u-view" aria-labelledby="u-h">`
+    + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt">${nfmt(m.addresses || 0)}</span></div><p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
+    + `<p class="u-facts">${facts}</p>` + notes.join('')
+    + _urlsYears(m)
+    + `<div class="u-filters" role="group" aria-label="${escAttr(t('urls.filters'))}">`
+    + `<div class="u-chips">${_urlsChips('state', URL_STATES, m.by_state || {})}</div>`
+    + `<div class="u-chips">${_urlsChips('kind', URL_KINDS, m.by_kind || {})}`
+    + (m.sensitive ? `<button type="button" class="chip-btn${f.sensitive === 'true' ? ' on' : ''}" aria-pressed="${f.sensitive === 'true'}" onclick="urlsSet('sensitive', '${f.sensitive === 'true' ? '' : 'true'}')">${icon('alert', 'ic-sm')} ${esc(t('urls.sensitive'))} <span class="t-num">${nfmt(m.sensitive)}</span></button>` : '')
+    + `</div>`
+    + `<div class="u-row2">`
+    + `<label class="r2-search u-q"><span class="sr-only">${esc(t('urls.q'))}</span><span class="field">${icon('search')}<input class="input" id="u-q" type="search" spellcheck="false" autocomplete="off" placeholder="${escAttr(t('urls.q'))}" value="${escAttr(f.q)}" oninput="urlsSet('q', this.value, true)"></span></label>`
+    + `<label class="u-sel"><span>${esc(t('urls.status'))}</span><select onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('rp.period.from'))}</span><select onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('rp.period.to'))}</span><select onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label>`
+    + `<label class="u-sel"><span>${esc(t('Sort'))}</span><select onchange="urlsSet('sort', this.value)">`
+    + ['first_seen', '-first_seen', 'last_seen', '-last_seen', '-captures', 'address'].map(v => opt(v, f.sort, t('urls.sort.' + v.replace('-', 'r_')))).join('')
+    + `</select></label>`
+    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
+    + `</div></div>`
+    + `<div class="u-count" id="u-count" role="status"></div>`
+    + `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
+    + `<th scope="col" class="u-state">${esc(t('rp.col.state'))}</th><th scope="col">${esc(t('urls.col.addr'))}</th>`
+    + `<th scope="col" class="u-period">${esc(t('urls.col.period'))}</th><th scope="col" class="u-frieze">${esc(t('urls.col.answers'))}</th>`
+    + `<th scope="col" class="u-caps t-num">${esc(t('urls.col.caps'))}</th><th scope="col" class="u-links"><span class="sr-only">${esc(t('urls.col.links'))}</span></th>`
+    + `</tr></thead><tbody id="u-list"></tbody></table></div>`
+    + `<div class="u-more" id="u-more"></div>`
+    + `</section>`;
+}
+function _urlsDrawList() {
+  const body = document.getElementById('u-list'), more = document.getElementById('u-more'), count = document.getElementById('u-count');
+  if (!body) return;
+  const m = _urlsMeta() || {};
+  const lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
+  if (_urls.error) {
+    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(_urls.error)}</td></tr>`;
+  } else if (_urls.key === null) {
+    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(t('urls.loading'))}</td></tr>`;
+  } else {
+    body.innerHTML = _urls.items.length ? _urls.items.map((u, i) => _urlRow(u, i, lo, hi)).join('')
+      : `<tr><td colspan="6" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
+  }
+  if (count) count.textContent = _urls.key === null || _urls.error ? '' : t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total));
+  if (more) more.innerHTML = _urls.next && !_urls.error
+    ? `<button type="button" class="btn" onclick="urlsMore(this)">${esc(t('urls.more'))}</button>` : '';
+}
+async function _urlsFetch(more) {
+  if (!_r2.job) return;
+  const params = _urlsParams();
+  params.set('limit', '100');
+  const key = params.toString();
+  if (!more && key === _urls.key) { _urlsDrawList(); return; }
+  if (more && _urls.next) params.set('cursor', _urls.next);
+  const seq = ++_urls.seq;
+  if (!more) { _urls.key = null; _urls.items = []; _urls.next = null; _urls.error = ''; _urlsDrawList(); }
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(_r2.job.url_id) + '/urls?' + params.toString());
+    if (seq !== _urls.seq) return;
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { _urls.error = t(r.status === 422 ? 'urls.err.filter' : 'urls.err'); _urls.key = key; _urlsDrawList(); return; }
+    _urls.key = key;
+    _urls.items = more ? _urls.items.concat(d.items || []) : (d.items || []);
+    _urls.next = d.next_cursor || null;
+    _urls.total = d.total || _urls.items.length;
+    _urls.error = '';
+  } catch (_) {
+    if (seq !== _urls.seq) return;
+    _urls.error = t('urls.err'); _urls.key = key;
+  }
+  _urlsDrawList();
+}
+function urlsMore(btn) { if (btn) btn.disabled = true; _urlsFetch(true); }
+function urlsToggle(name, v) {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const at = f[name].indexOf(v);
+  if (at >= 0) f[name].splice(at, 1); else f[name].push(v);
+  _urlsChanged(false);
+}
+function urlsSet(name, v, typing) {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  f[name] = String(v || '');
+  _urlsChanged(!!typing);
+}
+function urlsClear() { report2State.urls = _urlsBlank(); _urlsChanged(false); }
+// A filter changed: the list is asked for again, the address and the export
+// links follow. Typing keeps the field (and its focus): only the list moves.
+function _urlsChanged(typing) {
+  _urls.open = new Set();
+  clearTimeout(_urls.timer);
+  const go = () => { _r2SyncUrl(!typing); _urlsExportLinks(); _urlsFetch(false); };
+  if (typing) { _urls.timer = setTimeout(go, 250); return; }
+  report2RenderMain();
+  _r2SyncUrl(true);
+  _urlsExportLinks();
+}
+
+/* ---- Comparing two scans of a domain ----
+   "Compare with…" in the report header lists the other scans of the domain
+   this one can be set against (/comparable), and is hidden when there are
+   none. The comparison has its own address, #/compare/{a}/{b}, which can be
+   sent as it is. Two scans did not read the same pages: a value one of them
+   lacks is never called deleted, each carries what can be told about why
+   (absence), written in words. */
+async function _r2LoadComparable(job) {
+  const menu = document.getElementById('v2-compare-menu'), pop = document.getElementById('v2-compare-pop');
+  if (!menu || !pop || !job || !job.url_id) return;
+  menu.hidden = true;
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(job.url_id) + '/comparable');
+    if (!r.ok || !_r2.job || _r2.job.url_id !== job.url_id) return;
+    const d = await r.json();
+    const scans = (d.scans || []).filter(s => s && s.url_id);
+    if (!scans.length) return;
+    const me = encodeURIComponent(job.url_id);
+    pop.innerHTML = `<p class="cmp-pop-h ov">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
+      const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
+        s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
+        s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
+      return `<a role="menuitem" href="#/compare/${me}/${encodeURIComponent(s.url_id)}"><b>${esc(_cmpWhen(s.completed_at || s.created_at))}</b><span>${esc(facts)}</span></a>`;
+    }).join('');
+    menu.hidden = false;
+  } catch (_) {}
+}
+
+// A scan's date with its time: two scans of a domain are often of one day.
+function _cmpWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+  if (isNaN(d)) return '';
+  return d.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'unknown', 'not_listed'];
+function _cmpAbsence(a) {
+  const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
+  return `<span class="tag cmp-abs cmp-abs-${k}" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
+}
+let _cmp = { a: null, b: null, data: null, seq: 0 };
+async function loadCompare(a, b) {
+  const host = document.getElementById('cmp-body');
+  if (!host) return;
+  const seq = ++_cmp.seq;
+  _cmp = { a, b, data: null, seq };
+  host.innerHTML = `<div class="myscans-note">${esc(t('cmp.loading'))}</div>`;
+  document.title = t('cmp.title') + ' · WayTrace';
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(a) + '/compare?with=' + encodeURIComponent(b));
+    const d = await r.json().catch(() => ({}));
+    if (seq !== _cmp.seq) return;
+    if (!r.ok) {
+      const code = (d.detail && d.detail.error) || (r.status === 404 ? 'not_found' : (r.status === 410 ? 'expired' : 'error'));
+      const key = ['same_scan', 'different_domains', 'not_completed', 'not_found', 'expired'].includes(code) ? code : 'error';
+      host.innerHTML = `<div class="empty pub-error">${icon('alert', 'ic-lg pub-error-icon')}<h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.' + key))}</p>`
+        + `<div class="pub-error-acts"><a class="btn" href="#/s/${encodeURIComponent(a)}">${esc(t('cmp.back'))}</a></div></div>`;
+      return;
+    }
+    _cmp.data = d;
+    document.title = (d.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
+    host.innerHTML = _cmpHTML(d);
+  } catch (_) {
+    if (seq === _cmp.seq) host.innerHTML = `<div class="empty pub-error"><h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.error'))}</p></div>`;
+  }
+}
+function _cmpSide(s, which) {
+  const facts = [
+    s.pages_scraped != null ? `<div><dt>${esc(t('cmp.pages'))}</dt><dd>${nfmt(s.pages_scraped)}</dd></div>` : '',
+    s.date_first_seen ? `<div><dt>${esc(t('cmp.span'))}</dt><dd class="mono">${esc(s.date_first_seen)} → ${esc(s.date_last_seen || '')}</dd></div>` : '',
+    s.index_last ? `<div><dt>${esc(t('cmp.index_last'))}</dt><dd class="mono">${esc(s.index_last)}</dd></div>` : '',
+  ].join('');
+  return `<a class="card cmp-side" href="#/s/${encodeURIComponent(s.url_id)}"><span class="ov">${esc(t('cmp.' + which))}</span>`
+    + `<b class="cmp-when">${esc(_cmpWhen(s.completed_at || s.created_at))}</b>`
+    + `<dl class="r2-facts">${facts}</dl>`
+    + (s.reads_recorded === false ? `<p class="u-note">${esc(t('cmp.noreads'))}</p>` : '')
+    + `</a>`;
+}
+function _cmpCoverage(c) {
+  if (!c || !c.known) return `<p class="u-note">${esc(t('cmp.cov.unknown'))}</p>`;
+  const both = c.read_by_both || 0, b = c.read_only_before || 0, a = c.read_only_after || 0;
+  const n = Math.max(1, both + a + b);
+  return `<div class="cmp-cov"><div class="presbar" aria-hidden="true">`
+    + (b ? `<i class="p-removed" style="flex:${b / n}"></i>` : '') + (both ? `<i class="p-present" style="flex:${both / n}"></i>` : '') + (a ? `<i class="p-undet" style="flex:${a / n}"></i>` : '')
+    + `</div><p class="cmp-cov-l"><span><i class="cmp-key p-removed"></i>${esc(t('cmp.cov.before').replace('{n}', nfmt(b)))}</span>`
+    + `<span><i class="cmp-key p-present"></i><b>${esc(t('cmp.cov.both').replace('{n}', nfmt(both)))}</b></span>`
+    + `<span><i class="cmp-key p-undet"></i>${esc(t('cmp.cov.after').replace('{n}', nfmt(a)))}</span></p></div>`;
+}
+function _cmpVal(v) { return `<code class="cmp-v">${esc(String(v == null ? '' : v).slice(0, 300))}</code>`; }
+function _cmpChange(ch) {
+  const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
+  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch"><span class="dim">${esc(lab(k))}</span> `
+    + `<span class="mono">${esc(String(pair[0] == null ? '–' : pair[0]))}</span> → <span class="mono">${esc(String(pair[1] == null ? '–' : pair[1]))}</span></span>`).join('');
+}
+// Ten rows a group at first; the others are one click away, already loaded.
+const CMP_FIRST = 10;
+let _cmpGroup = 0;
+function cmpExpand(btn) {
+  const g = btn.dataset.g, body = btn.closest('tbody');
+  body.querySelectorAll(`tr[data-g="${g}"][hidden]`).forEach(r => { r.hidden = false; });
+  btn.closest('tr').remove();
+}
+function _cmpRows(kind, list, urls) {
+  if (!list || !list.length) return '';
+  const g = 'g' + (++_cmpGroup);
+  const rest = list.length - CMP_FIRST;
+  return `<tr class="cmp-grp"><th colspan="3" scope="rowgroup">${esc(t('cmp.' + kind))} <span class="t-num">${nfmt(list.length)}</span></th></tr>`
+    + list.map((x, i) => `<tr data-g="${g}"${i >= CMP_FIRST ? ' hidden' : ''}><td class="cmp-c-v">${_cmpVal(urls ? x.address : x.value)}`
+      + (urls && x.state ? ` <span class="r2-chip">${esc(t('urls.s.' + x.state))}</span>` : '') + `</td>`
+      + `<td class="cmp-c-d mono">${kind === 'changed' ? _cmpChange(x.changes) : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
+      + `<td class="cmp-c-a">${kind === 'changed' ? '' : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="3"><button type="button" class="btn btn-ghost btn-sm" data-g="${g}" onclick="cmpExpand(this)">${esc(t('cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+}
+function _cmpTotals(tt) {
+  return ['appeared', 'disappeared', 'changed', 'unchanged'].map(k =>
+    `<span><b>${nfmt((tt || {})[k] || 0)}</b> ${esc(t('cmp.' + k))}</span>`).join('');
+}
+function _cmpCat(cat, c, open) {
+  const tt = c.totals || {};
+  if (!(tt.appeared || tt.disappeared || tt.changed)) return '';
+  return `<details class="cmp-cat" id="cmp-cat-${escAttr(cat)}"${open ? ' open' : ''}><summary class="cmp-cat-h">`
+    + `${icon('chevron-right', 'ic-sm cmp-chev')}`
+    + `<h3 class="r2-name">${esc(catLabel(cat))}</h3><span class="cmp-tt">${_cmpTotals(tt)}</span></summary>`
+    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', c.appeared)}${_cmpRows('disappeared', c.disappeared)}${_cmpRows('changed', c.changed)}</tbody></table></div>`
+    + (c.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll(${jsArg(cat)}, this)">${esc(t('cmp.all'))}</button></p>` : '')
+    + `</details>`;
+}
+// A list cut at the limit is asked for again alone, up to 1000 values.
+async function compareAll(cat, btn) {
+  if (btn) btn.disabled = true;
+  const { a, b, seq } = _cmp;
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(a) + '/compare?with=' + encodeURIComponent(b)
+      + '&category=' + encodeURIComponent(cat) + '&limit=1000');
+    const d = await r.json();
+    if (!r.ok || seq !== _cmp.seq) return;
+    const el = document.getElementById(cat === 'urls' ? 'cmp-urls' : 'cmp-cat-' + cat);
+    if (!el) return;
+    el.outerHTML = cat === 'urls' ? _cmpUrls(d.urls) : _cmpCat(cat, ((d.findings || {}).categories || {})[cat] || {}, true);
+  } catch (_) { if (btn) btn.disabled = false; }
+}
+function _cmpUrls(u) {
+  if (!u) return '';
+  if (!u.available) return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3></div><p class="u-note">${esc(t('cmp.urls.none.' + (['before', 'after', 'both'].includes(u.missing) ? u.missing : 'both')))}</p></section>`;
+  const tr = Object.entries(u.transitions || {}).sort((x, y) => (y[0] === 'live->removed') - (x[0] === 'live->removed') || y[1] - x[1]);
+  const trs = tr.map(([k, n]) => {
+    const [from, to] = k.split('->');
+    return `<span class="cmp-tr${k === 'live->removed' ? ' is-key' : ''}"><b>${nfmt(n)}</b> ${esc(t('urls.s.' + from))} → ${esc(t('urls.s.' + to))}</span>`;
+  }).join('');
+  return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3><span class="cmp-tt">${_cmpTotals(u.totals)}</span></div>`
+    + (trs ? `<p class="cmp-trs">${trs}</p>` : '')
+    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', u.appeared, true)}${_cmpRows('disappeared', u.disappeared, true)}${_cmpRows('changed', u.changed, true)}</tbody></table></div>`
+    + (u.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
+    + `</section>`;
+}
+function _cmpHTML(d) {
+  const f = d.findings || {}, cats = f.categories || {};
+  // Levels belong to one report's highlights: the categories come here by
+  // how much differs, what appeared or is absent before what only changed.
+  const moved = (c) => { const tt = cats[c].totals || {}; return (tt.appeared || 0) + (tt.disappeared || 0); };
+  const order = Object.keys(cats).sort((x, y) => moved(y) - moved(x)
+    || ((cats[y].totals || {}).changed || 0) - ((cats[x].totals || {}).changed || 0));
+  let opened = 0;
+  const body = order.map(c => { const h = _cmpCat(c, cats[c], opened < 2); if (h) opened += 1; return h; }).join('');
+  return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p class="pub-meta">${esc(t('cmp.title'))}</p></header>`
+    + `<div class="cmp-sides">${_cmpSide(d.before || {}, 'before')}<span class="cmp-arrow" aria-hidden="true">→</span>${_cmpSide(d.after || {}, 'after')}</div>`
+    + `<section class="cmp-sum"><h2 class="ov">${esc(t('cmp.cov'))}</h2>${_cmpCoverage(d.coverage)}<p class="cmp-tt cmp-tt-all">${_cmpTotals(f.totals)}</p>`
+    + `<p class="u-note">${esc(t('cmp.note'))}</p></section>`
+    + (body || `<p class="myscans-note">${esc(t('cmp.same'))}</p>`)
+    + _cmpUrls(d.urls);
+}
+
 function report2RenderMain() {
   const main = document.getElementById('r2-main');
   if (!main) return;
   _r2MoreJob++;   // rows still being appended belong to the panel this replaces
   if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); return; }
+  if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
   // (with the scope that was searched) rather than showing a blank panel.
@@ -7396,7 +8159,13 @@ function renderV2InLegacyView(job) {
           <a role="menuitem" href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
           <a role="menuitem" href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a role="menuitem" href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
+          <a role="menuitem" id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
+          <a role="menuitem" id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
         </div>
+      </details>
+      <details class="wt-menu" id="v2-compare-menu" hidden>
+        <summary class="btn" id="v2-compare-btn">${esc(t('cmp.with'))} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
+        <div class="wt-menu-pop" role="menu" id="v2-compare-pop"></div>
       </details>
       ${job.can_publish === false ? '' :
         `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${icon('plus')} ${t('Scan more')}</button>`}
@@ -7426,12 +8195,16 @@ function renderV2InLegacyView(job) {
   report2State.view = 'cats';
   report2State.rows = {};
   report2State.favAll = false;
+  report2State.urls = _urlsBlank();
+  _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
   if (document.getElementById('finding-drawer')?.classList.contains('open')) closeFindingDrawer();
   // A reload, or a link somebody was sent, opens the report where its address
   // says: category, filter, presence tab and view.
   { const r = IS_EXPORT ? null : _scanRoute(location.hash);
     if (r && r.id === job.url_id && r.query) _r2ReadUrlState(r.query); }
   renderReport2(info, findings, job);
+  _urlsExportLinks();
+  if (!IS_EXPORT) _r2LoadComparable(job);
 
   // Switch active view
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
