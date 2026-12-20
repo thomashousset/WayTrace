@@ -32,6 +32,7 @@ from db import (
     list_recent_scans,
 )
 from services import scan_compare, url_inventory
+from services.export_formats import iter_jsonl, make_report
 from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
@@ -371,6 +372,29 @@ async def export_scan_json(url_id: str):
         _json_export(head, persisted.get("results")),
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "json")}"'},
+    )
+
+
+@router.get("/s/{url_id}/export.jsonl")
+async def export_scan_jsonl(url_id: str):
+    """JSON Lines: the scan record, then one line per finding, the format the
+    command line writes (docs/SCHEMA.md). For jq, grep and other tools."""
+    persisted = await get_job_raw(url_id)
+    if persisted is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    if _is_expired(persisted.get("expires_at")):
+        raise HTTPException(status_code=410, detail="Scan expired")
+
+    def _lines():
+        report = make_report(domain=persisted.get("domain"), url_id=url_id,
+                             completed_at=persisted.get("completed_at"),
+                             meta=_public_meta(persisted.get("meta")),
+                             results=_parsed(persisted))
+        yield from iter_jsonl(report)
+    return StreamingResponse(
+        _lines(),
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "jsonl")}"'},
     )
 
 
