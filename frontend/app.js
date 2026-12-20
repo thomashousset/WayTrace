@@ -693,6 +693,10 @@ const I18N_EN = {
   'filter.in': '{n} results for “{q}” in {c}',
   'filter.widen': 'Search every category',
   'filter.clear': 'Clear the filter',
+  'cfg.saved': 'Saved.',
+  'cfg.refused': 'The server refused this value.',
+  'cfg.net': 'The server could not be reached. Nothing was changed.',
+  'cfg.range': 'Enter a number between {a} and {b}.',
   'scan.stop': 'Stop this scan',
   'scan.stop_q': 'Stop and delete what was fetched?',
   'scan.stop_yes': 'Stop and delete',
@@ -1463,6 +1467,10 @@ const I18N = {
     'filter.in': '{n} résultats pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
+    'cfg.saved': 'Enregistré.',
+    'cfg.refused': 'Le serveur a refusé cette valeur.',
+    'cfg.net': "Le serveur n'a pas pu être joint. Rien n'a été modifié.",
+    'cfg.range': 'Saisissez un nombre entre {a} et {b}.',
     'scan.stop': 'Arrêter ce scan',
     'scan.stop_q': 'Arrêter et supprimer ce qui a été récupéré ?',
     'scan.stop_yes': 'Arrêter et supprimer',
@@ -1678,7 +1686,8 @@ function _cfgRow(s) {
   const recVal = s.recommended != null ? _cfgFmtValue(s, s.recommended) : '';
   const rec = recVal && s.type !== 'bool'
     ? `<small class="config-rec">${esc(t('recommended'))} ${esc(recVal)}${s.unit ? ' ' + esc(t(s.unit)) : ''}</small>` : '';
-  const warn = `<small class="config-warn" ${risk === 'down' ? '' : 'hidden'}>${esc(t('Real risk that archive.org blocks your IP.'))}</small>`;
+  const warn = `<small class="config-warn" ${risk === 'down' ? '' : 'hidden'}>${esc(t('Real risk that archive.org blocks your IP.'))}</small>`
+    + `<small class="config-err" role="alert" hidden></small>`;
   const restartBadge = s.restart ? `<span class="badge config-badge">${esc(t('restart required'))}</span>` : '';
   const resetBtn = `<button class="btn btn-sm config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
   const saveBtn = `<button class="btn btn-sm btn-accent config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`;
@@ -1741,12 +1750,23 @@ function _cfgRefreshRow(row) {
   const save = row.querySelector('.config-save');
   const val = _cfgReadInput(spec, el);
   let dirty;
+  // A number the server would refuse used to show no Save button and no
+  // reason (not a number), or a Save button the server then answered with an
+  // error that vanished in two seconds (out of range). The bounds are said
+  // under the field instead, and the value stays as typed.
+  let problem = '';
   if (spec.type === 'multichoice') {
     dirty = JSON.stringify(val) !== JSON.stringify(_normCats(spec.value, spec.choices || []));
   } else {
-    const numBad = (spec.type === 'int' || spec.type === 'float') && !isFinite(val);
+    const isNum = spec.type === 'int' || spec.type === 'float';
+    const numBad = isNum && (!isFinite(val)
+      || (spec.min != null && val < spec.min) || (spec.max != null && val > spec.max));
+    if (numBad && spec.min != null && spec.max != null) {
+      problem = t('cfg.range').replace('{a}', spec.min).replace('{b}', spec.max);
+    }
     dirty = !numBad && val !== spec.value;
   }
+  _cfgRowError(row, problem);
   if (save) save.hidden = !dirty;
   row.classList.toggle('dirty', dirty);
   const dot = row.querySelector('.hs-dot');
@@ -1806,30 +1826,110 @@ async function renderConfigPage() {
     _cfgSave({ [key]: _cfgFlat[key].infinite_at });
   }));
   groupsEl.querySelectorAll('.config-reset').forEach(btn => btn.addEventListener('click', async () => {
-    await fetch(API + '/api/config/reset', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ keys: [btn.dataset.key] }),
-    });
-    renderConfigPage();
+    const key = btn.dataset.key;
+    let ok = false;
+    try {
+      const r = await fetch(API + '/api/config/reset', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ keys: [key] }),
+      });
+      ok = r.ok;
+    } catch (_) {}
+    if (!ok) { _cfgRowError(btn.closest('.config-row'), t('cfg.net')); return; }
+    _cfgFlat[key].overridden = false;
+    await _cfgSyncRows([key], { [key]: _cfgFlat[key].default });
   }));
   _cfgRenderRestartBar();
 }
 
+// The message under a field: a refusal by the server, or the bounds of a
+// number. Empty text hides it.
+function _cfgRowError(row, msg) {
+  const err = row && row.querySelector('.config-err');
+  if (!err) return;
+  err.textContent = msg || '';
+  err.hidden = !msg;
+}
+
+// Put a server value back into the control of a row.
+function _cfgWriteControl(row, spec) {
+  const el = _cfgControlEl(row, spec);
+  if (!el) return;
+  if (spec.type === 'multichoice') {
+    const choices = spec.choices || [];
+    const sel = el._catSelected;
+    if (!sel) return;
+    sel.clear();
+    ((Array.isArray(spec.value) && spec.value.length) ? spec.value : choices).forEach(c => sel.add(c));
+    _catPickerSync(el);
+  } else if (spec.type === 'bool') {
+    el.checked = !!spec.value;
+  } else {
+    el.value = String(spec.value);
+  }
+}
+
+/* After a save or a reset, only the rows concerned take their new value from
+   the server. The whole page used to be fetched and rebuilt, which put every
+   other field back to its server value: someone who had edited three settings
+   and saved the first lost the other two without a word. */
+async function _cfgSyncRows(keys, sent) {
+  const fresh = {};
+  try {
+    const r = await fetch(API + '/api/config');
+    if (r.ok) (await r.json()).groups.forEach(g => g.settings.forEach(s => { fresh[s.key] = s; }));
+  } catch (_) {}
+  keys.forEach(key => {
+    const spec = _cfgFlat[key];
+    const row = document.querySelector('#config-groups .config-row[data-key="' + key + '"]');
+    if (!spec || !row) return;
+    if (fresh[key]) {
+      spec.value = fresh[key].value;
+      spec.overridden = fresh[key].overridden;
+    } else if (sent && key in sent) {
+      // The save went through but the page could not be read back: show what
+      // was sent rather than an old value.
+      spec.value = sent[key];
+    }
+    _cfgWriteControl(row, spec);
+    _cfgRefreshRow(row);
+    const reset = row.querySelector('.config-reset');
+    if (reset) reset.hidden = !spec.overridden;
+  });
+}
+
 async function _cfgSave(values) {
+  const keys = Object.keys(values);
+  const rowOf = (key) => document.querySelector('#config-groups .config-row[data-key="' + key + '"]');
+  let ok = false, why = '';
   try {
     const r = await fetch(API + '/api/config', {
       method: 'PUT', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(values),
     });
     if (r.ok) {
+      ok = true;
       const d = await r.json();
       if (d.restart_required && d.restart_required.length) _cfgRestartPending = true;
     } else {
       const d = await r.json().catch(() => ({}));
-      if (d.detail) showToast(d.detail);
+      why = t('cfg.refused') + (typeof d.detail === 'string' && d.detail ? ' ' + d.detail : '');
     }
-  } catch (_) {}
-  renderConfigPage();
+  } catch (_) {
+    // The request never reached the server. This used to be swallowed: the
+    // page reloaded and the value typed was gone, with no message at all.
+    why = t('cfg.net');
+  }
+  if (!ok) {
+    // Said under the field, which keeps what was typed in it.
+    keys.forEach(key => _cfgRowError(rowOf(key), why));
+    return false;
+  }
+  keys.forEach(key => { if (_cfgFlat[key]) _cfgFlat[key].overridden = true; });
+  await _cfgSyncRows(keys, values);
+  _cfgRenderRestartBar();
+  showToast(t('cfg.saved'));
+  return true;
 }
 
 // Restart affordance: shown only once a saved setting needs a restart. The
