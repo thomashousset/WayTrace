@@ -1105,11 +1105,16 @@ _SOCIAL_RESERVED_BY_PLATFORM = {
         "enterprise", "codespaces", "collections", "trending", "readme",
         "security", "customer-stories", "team", "pulls", "issues", "new",
         "orgs", "organizations", "apps", "join", "pricing", "contact",
+        "site", "events", "resources", "solutions", "mobile", "git-guides",
     },
     "instagram": {"reel", "reels", "stories", "tv", "accounts", "directory"},
     "facebook": {
         "tr", "pages", "groups", "events", "watch", "gaming",
         "profile.php", "marketplace", "bookmarks",
+        # Routes taken for pages: people/<name>/<id>, the hashtag and help
+        # pages, a short link (l.php), the Graph API version (v2.8).
+        "people", "hashtag", "policy", "policies", "legal", "help", "business",
+        "ads", "login", "photo", "photos", "video", "videos", "notes", "l",
     },
     "twitter": {"home", "hashtag", "messages", "compose", "tos", "privacy"},
     "x": {"home", "hashtag", "messages", "compose"},
@@ -1123,28 +1128,63 @@ _SOCIAL_RESERVED_BY_PLATFORM = {
 # social_profiles list. drop them.
 _LINKEDIN_ANON_HANDLE_RE = re.compile(r"^ACoA[A-Za-z0-9_\-]{20,}$")
 
+# Not a handle: a file name (twitter.com/logo.png under /assets/), a script
+# (policy.php), a Graph API version (v2.8), a year (the xmlns:fb namespace,
+# facebook.com/2008/fbml, on countless pages of 2010-2015).
+_NOT_A_HANDLE_RE = re.compile(
+    r"\.(?:png|jpe?g|gif|svg|ico|webp|php|html?|js|css|xml)$|^v\d+\.\d+$|^(?:19|20)\d{2}$",
+    re.IGNORECASE,
+)
+# The punctuation of the sentence a URL ends ("facebook.com/AcmeFR.").
+_HANDLE_TRAILING_RE = re.compile(r"[.,;:]+$")
+# LinkedIn: the pub/ form carries its id after the name (/pub/jean/1a/2b/3c).
+_LINKEDIN_PUB_TAIL_RE = re.compile(r"(?:/[0-9a-z]{1,3}){1,3}", re.IGNORECASE)
+_LINKEDIN_SEGMENT_RE = re.compile(r"linkedin\.com/([a-z]+)/", re.IGNORECASE)
+_YOUTUBE_SEGMENT_RE = re.compile(r"youtube\.com/(channel/|@|user/|c/)", re.IGNORECASE)
+
+
+def _host_is_a_path_segment(text: str, start: int) -> bool:
+    """True when the platform host found at *start* is a folder name of a
+    path (/assets/twitter.com/icon.svg), not the host of a link: a link's
+    host follows "//" or starts the text, a path segment follows one "/"."""
+    return start >= 1 and text[start - 1] == "/" and (start < 2 or text[start - 2] != "/")
+
 
 def _cat_social_profiles(ctx: ExtractionContext) -> None:
     for platform, pattern in SOCIAL_PATTERNS.items():
         for match in pattern.finditer(ctx.raw_text):
-            handle = match.group(1).rstrip("/")
+            handle = _HANDLE_TRAILING_RE.sub("", match.group(1).rstrip("/"))
             if not handle or len(handle) < 2:
                 continue
             if handle.lower() in _SOCIAL_EXCLUDE_HANDLES:
+                continue
+            if _NOT_A_HANDLE_RE.search(handle):
+                continue
+            # The host may begin with "www." or a country label: the match
+            # starts at the platform name, so look before that label.
+            host_start = match.start()
+            while host_start > 0 and (ctx.raw_text[host_start - 1].isalnum() or ctx.raw_text[host_start - 1] in ".-"):
+                host_start -= 1
+            if _host_is_a_path_segment(ctx.raw_text, host_start):
                 continue
             reserved = _SOCIAL_RESERVED_BY_PLATFORM.get(platform)
             if reserved and handle.lower() in reserved:
                 continue
             if platform == "linkedin" and _LINKEDIN_ANON_HANDLE_RE.match(handle):
                 continue
-            key = f"{platform}:{handle.lower()}"
+            # One account on twitter.com and on x.com: one profile, under the
+            # platform name and URL it was first seen with.
+            key = f"{'twitter' if platform == 'x' else platform}:{handle.lower()}"
+            yt = _YOUTUBE_SEGMENT_RE.search(match.group(0)) if platform == "youtube" else None
             url_map = {
                 "twitter": f"https://twitter.com/{handle}",
                 "x": f"https://x.com/{handle}",
                 "facebook": f"https://facebook.com/{handle}",
                 "instagram": f"https://instagram.com/{handle}",
                 "telegram": f"https://t.me/{handle}",
-                "youtube": f"https://youtube.com/{handle}",
+                # The path type is part of the address: youtube.com/<id> of a
+                # channel id is a dead link, /channel/<id> is the channel.
+                "youtube": f"https://youtube.com/{yt.group(1) if yt else ''}{handle}",
                 "github": f"https://github.com/{handle}",
                 "tiktok": f"https://tiktok.com/@{handle}",
                 "snapchat": f"https://snapchat.com/add/{handle}",
@@ -1152,8 +1192,16 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
                 "pinterest": f"https://pinterest.com/{handle}",
             }
             if platform == "linkedin":
-                segment = "company" if "/company/" in match.group(0) else "in"
+                # The kind of page is part of the address: a school, a
+                # company and a person are three different pages. Every
+                # non-company page used to be rebuilt as /in/.
+                seg = _LINKEDIN_SEGMENT_RE.search(match.group(0))
+                segment = seg.group(1).lower() if seg else "in"
                 url = f"https://linkedin.com/{segment}/{handle}"
+                if segment == "pub":
+                    tail = _LINKEDIN_PUB_TAIL_RE.match(ctx.raw_text, match.end())
+                    if tail:
+                        url += tail.group(0)
             else:
                 url = url_map.get(platform, "")
             update_entity(
