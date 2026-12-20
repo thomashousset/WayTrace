@@ -74,9 +74,13 @@ def test_an_anchor_in_the_hash_is_never_a_route():
 
 
 def test_the_scan_button_shows_keyboard_focus():
-    focus = _rule(".nav-scan-btn:focus-visible")
-    rest = _rule(".nav-scan-btn:focus:not(:focus-visible)")
-    assert "var(--accent)" in focus
-    # The two states must not paint the same shadow, which was the defect.
-    assert re.search(r"box-shadow:[^;]+;", focus).group(0) != re.search(r"box-shadow:[^;]+;", rest).group(0)
+    # The defect: the button listed :focus-visible next to :focus, with the
+    # very shadow it had at rest. It then had a ring of its own. Since the
+    # redesign there is one ring for the whole interface, an outline, and the
+    # button is covered by it as long as no rule of its own takes it away.
+    ring = re.search(r"^\s*:focus-visible\s*\{([^}]*)\}", CSS, re.M)
+    assert ring, "the global focus ring is gone"
+    assert "outline: 2px solid var(--focus)" in ring.group(1)
+    for rule in re.findall(r"[^{}]*\.nav-scan-btn[^{}]*:focus[^{}]*\{[^}]*\}", CSS):
+        assert "outline: none" not in rule and "outline: 0" not in rule, rule
     assert not re.search(r"\.nav-scan-btn:focus,\s*\.nav-scan-btn:focus-visible", CSS)
