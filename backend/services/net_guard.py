@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import ipaddress
 from contextlib import asynccontextmanager
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlunparse
 
 import aiohttp
 
@@ -50,6 +50,29 @@ def is_archive_host(url: str) -> bool:
     except ValueError:
         return False
     return host in _ARCHIVE_HOSTS or host.endswith(".archive.org")
+
+
+def _https_redirect_target(url: str) -> str:
+    """A redirect target on an archive.org host, forced onto HTTPS.
+
+    The host allowlist alone let a hop leave TLS: a Location of
+    http://web.archive.org/... was followed in clear, where anyone on the path
+    can rewrite the page that then gets analysed as the domain's own, and
+    https://web.archive.org:22/ was a permitted host on a port of the
+    redirect's choosing. A plain-HTTP hop is upgraded rather than refused
+    (archive.org serves everything over HTTPS, and the request count stays the
+    same); any other scheme or an explicit non-default port is refused."""
+    parts = urlparse(url)
+    try:
+        port = parts.port
+    except ValueError:
+        port = -1
+    default = {"http": 80, "https": 443}.get(parts.scheme)
+    if default is None or port not in (None, default) or parts.username is not None:
+        raise BlockedAddressError(f"refused redirect to {url!r}")
+    if parts.scheme == "http":
+        return urlunparse(parts._replace(scheme="https", netloc=parts.hostname or ""))
+    return url
 
 
 class GuardedResolver(aiohttp.abc.AbstractResolver):
@@ -95,7 +118,7 @@ async def guarded_wayback_get(session: aiohttp.ClientSession, url: str, *,
                 nxt = urljoin(current, location)
                 if not is_archive_host(nxt):
                     raise BlockedAddressError(f"refused cross-host redirect to {nxt!r}")
-                current = nxt
+                current = _https_redirect_target(nxt)
                 continue
             yield resp
             return

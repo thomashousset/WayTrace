@@ -106,3 +106,50 @@ async def test_non_redirect_response_passes_through():
     async with guarded_wayback_get(sess, start) as resp:
         assert resp.status == 200
     assert sess.calls == [start]
+
+
+# --- a redirect may not leave TLS, or pick its port ----------------------------
+# The host allowlist let both through: http://web.archive.org/... was followed
+# in clear, where the page can be rewritten on the way before being analysed
+# as the domain's own, and https://web.archive.org:22/ was an allowed host.
+
+@pytest.mark.asyncio
+async def test_a_plain_http_hop_is_upgraded_not_followed_in_clear():
+    start = "https://web.archive.org/web/20200101id_/http://x.com/"
+    in_clear = "http://web.archive.org/web/20191231id_/http://x.com/?a=1"
+    upgraded = "https://web.archive.org/web/20191231id_/http://x.com/?a=1"
+    sess = _FakeSession({
+        start: _FakeResp(302, {"Location": in_clear}),
+        upgraded: _FakeResp(200, {}, b"<html>page</html>"),
+    })
+    async with guarded_wayback_get(sess, start) as resp:
+        assert resp.status == 200
+    # Same number of requests as before, none of them over plain HTTP.
+    assert sess.calls == [start, upgraded]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("location", [
+    "https://web.archive.org:22/",
+    "http://web.archive.org:8080/web/1/http://x.com/",
+    "ftp://web.archive.org/web/1/http://x.com/",
+    "https://user:pw@web.archive.org/web/1/http://x.com/",
+    "https://web.archive.org:notaport/",
+])
+async def test_refuses_a_redirect_to_another_port_or_scheme(location):
+    start = "https://web.archive.org/web/1id_/http://x.com/"
+    sess = _FakeSession({start: _FakeResp(302, {"Location": location})})
+    with pytest.raises(BlockedAddressError):
+        async with guarded_wayback_get(sess, start) as resp:
+            pass
+    assert sess.calls == [start]
+
+
+@pytest.mark.asyncio
+async def test_the_default_port_written_out_is_still_archive_org():
+    start = "https://web.archive.org/web/1id_/http://x.com/"
+    explicit = "https://web.archive.org:443/web/2id_/http://x.com/"
+    sess = _FakeSession({start: _FakeResp(302, {"Location": explicit}),
+                         explicit: _FakeResp(200, {}, b"ok")})
+    async with guarded_wayback_get(sess, start) as resp:
+        assert resp.status == 200
