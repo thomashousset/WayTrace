@@ -205,6 +205,7 @@ def _reset_archive_singletons():
         _ar.reset()
         with _ah._lock:
             _ah._fails.clear()
+            _ah._recent.clear()
             _ah._hard_fails.clear()
             _ah._latencies.clear()
             _ah._open_until = 0.0
