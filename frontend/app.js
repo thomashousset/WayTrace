@@ -801,6 +801,8 @@ const I18N_EN = {
   'fav.notkept': 'This scan kept no copy of this icon. Open it on web.archive.org',
   'fav.notkept_nolink': 'This scan kept no copy of this icon',
   'fd.fav': 'Icon',
+  'urls.exp.offline': 'This offline copy holds {n} of the {m} addresses: those the archive shows removed, the most recent first, then those with a sensitive name. The whole inventory, with its filters, is on the instance that ran the scan.',
+  'urls.exp.offline_none': 'The list of addresses is not in this offline copy. The whole inventory, with its filters, is on the instance that ran the scan.',
   'fd.fav.kept': 'The copy this scan downloaded to hash the icon, shown from this instance.',
   'filter.in': '{n} results for “{q}” in {c}',
   'filter.widen': 'Search every category',
@@ -1905,6 +1907,8 @@ const I18N = {
     'fav.notkept': "Ce scan n'a pas gardé de copie de cette icône. L'ouvrir sur web.archive.org",
     'fav.notkept_nolink': "Ce scan n'a pas gardé de copie de cette icône",
     'fd.fav': 'Icône',
+    'urls.exp.offline': "Cette copie hors ligne contient {n} des {m} adresses : celles que l'archive montre retirées, les plus récentes d'abord, puis celles dont le nom est sensible. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
+    'urls.exp.offline_none': "La liste des adresses n'est pas dans cette copie hors ligne. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'fd.fav.kept': "La copie que ce scan a téléchargée pour hacher l'icône, affichée depuis cette instance.",
     'filter.in': '{n} résultats pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
@@ -3254,6 +3258,11 @@ function navigate(hash) {
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
   const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
   if (!valid.has(view)) view = 'notfound';
+  // An address with a broken escape ("#/s/%E0%A4%A") is an address this
+  // page does not know: decodeURIComponent threw in the middle of the view
+  // change, which showed "Something went wrong" over the previous view.
+  let ids = null;
+  try { ids = parts.map(p => decodeURIComponent(p)); } catch (_) { view = 'notfound'; }
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
@@ -3282,15 +3291,15 @@ function navigate(hash) {
     checkServiceStatus();   // refresh the status strip on every return home
     renderHomeExtras();
   } else if (view === 'scan-public' && parts[1]) {
-    const newUrlId = decodeURIComponent(parts[1]);
+    const newUrlId = ids[1];
     publicScanUrlId = newUrlId;
     publicScanLastStatus = null;
     showScanSkeleton();
     pollPublicScan();
   } else if (view === 'scope' && parts[1]) {
-    loadScope(decodeURIComponent(parts[1]));
+    loadScope(ids[1]);
   } else if (view === 'compare' && parts[1] && parts[2]) {
-    loadCompare(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
+    loadCompare(ids[1], ids[2]);
   } else if (view === 'history') {
     loadHistory();
   } else if (view === 'legal') {
@@ -3425,16 +3434,16 @@ function homeGuide(raw) {
     const dom = raw.split('@').pop().replace(/[^a-z0-9.-]/g, '');
     const own = dom.includes('.') && !_platformKind(dom);
     return say(`<b>${esc(t('guide.email_h'))}</b> ${esc(t('guide.email'))}`
-      + (own ? ' ' + go(dom, t('guide.scan_d').replace('{d}', dom)) : ` ${esc(t('guide.webmail'))}`));
+      + (own ? ' ' + go(dom, t('guide.scan_d').replace('{d}', () => dom)) : ` ${esc(t('guide.webmail'))}`));
   }
   if (!raw.includes('.') || /\s/.test(raw)) {
     return say(`<b>${esc(t('guide.handle_h'))}</b> ${esc(t('guide.handle'))}`);
   }
   const bad = _domainProblem(raw);
-  if (bad) return say(`<b>${esc(t('guide.' + bad + '_h').replace('{d}', raw))}</b> ${esc(t('guide.handle'))}`);
+  if (bad) return say(`<b>${esc(t('guide.' + bad + '_h').replace('{d}', () => raw))}</b> ${esc(t('guide.handle'))}`);
   const kind = _platformKind(raw);
   if (kind && _homeGuideAck !== raw) {
-    return say(`<b>${esc(t('guide.' + kind + '_h').replace('{d}', raw))}</b> ${esc(t('guide.' + kind).replace(/\{d\}/g, raw))} `
+    return say(`<b>${esc(t('guide.' + kind + '_h').replace('{d}', () => raw))}</b> ${esc(t('guide.' + kind).replace(/\{d\}/g, () => raw))} `
       + `<button type="button" class="btn-link home-guide-link" onclick="homeGuideAnyway(${jsArg(raw)})">${esc(t('guide.anyway'))}</button>`);
   }
   return false;
@@ -3624,7 +3633,7 @@ function _apiErrorText(detail, fallback) {
     const it = detail.find(e => e && e.msg) || {};
     if ((it.loc || []).includes('domain')) {
       if (/IP address/.test(it.msg)) return t('guide.ip_h');
-      return t('guide.bad_h').replace('{d}', String(it.input || '').trim() || '?');
+      return t('guide.bad_h').replace('{d}', () => String(it.input || '').trim() || '?');
     }
     if (it.msg) return String(it.msg).replace(/^Value error, /, '');
   }
@@ -6091,7 +6100,7 @@ function _scopeWhat(st) {
   if (scopeExcludedPaths.size) {
     left.push(t(scopeExcludedPaths.size === 1 ? 'scope.left.path1' : 'scope.left.paths').replace('{n}', nfmt(scopeExcludedPaths.size)));
   }
-  if (scopeExcludeKeywords.length) left.push(t('scope.left.words').replace('{w}', scopeExcludeKeywords.join(', ')));
+  if (scopeExcludeKeywords.length) left.push(t('scope.left.words').replace('{w}', () => scopeExcludeKeywords.join(', ')));
   const paths = left.length ? left.join(' · ') : t('scope.none');
   const ofm = (n, m) => t('scope.n_of_m').replace('{n}', nfmt(n)).replace('{m}', nfmt(m));
   const subs = ofm(scopeCheckedSubs.size, scopeSubdomains.length);
@@ -6598,13 +6607,17 @@ function renderResultsHeader(info) {
        unread, cuts, a stale index) stays in view, one quiet line each. */
     const day = _r2Day(info.scannedAt);
     const cats = Object.keys(info.findings_summary || {}).length;
+    // The categories of THIS report: the header is drawn before renderReport2
+    // replaces _r2, which then still held the previous report (66 of 68 after
+    // a report without personal data, or too many the other way round).
+    const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
     el.innerHTML =
       `<div class="meta-list rm-line">`
       + (day ? `<span>${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
       + (scr != null ? `<span>${t('rp.pages_read').replace('{a}', `<b>${n(scr)}</b>`).replace('{b}', found ? n(found) : '?')}</span>` : '')
       + (paths !== null ? `<span><b>${n(paths)}</b> ${t(paths === 1 ? 'distinct address' : 'distinct addresses')}</span>` : '')
       + (range ? `<span class="rm-range">${esc(range)}</span>` : '')
-      + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(_r2ScopeCats().length))}</span>`
+      + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(scope.length))}</span>`
       + `</div>`
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
@@ -7605,7 +7618,7 @@ function report2RenderTokens() {
   if (!box) return;
   const fk = _r2FocusKey();
   const s = report2State, out = [];
-  const tok = (k, v, kind) => out.push(`<button type="button" class="token" data-fk="tok:${kind}" onclick="report2DropToken(${jsArg(kind)})" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
+  const tok = (k, v, kind) => out.push(`<button type="button" class="token" data-fk="tok:${kind}" onclick="report2DropToken(${jsArg(kind)})" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', () => k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
   if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), 'cat');
   if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), s.tier, 'tier');
   if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'pick');
@@ -8075,7 +8088,7 @@ function _urlStateTag(u) {
     return `<span class="tag tag-removed" title="${escAttr(t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t(redirect ? 'urls.st.redirect' : 'urls.st.removed'))}</span>`;
   }
   if (u.state === 'live') return `<span class="tag tag-present" title="${escAttr(t('urls.st.live_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.live'))}</span>`;
-  if (u.state === 'gone_quiet') return `<span class="tag tag-undet" title="${escAttr(t('urls.st.quiet_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.quiet').replace('{d}', _urlDay(u.last_ok)))}</span>`;
+  if (u.state === 'gone_quiet') return `<span class="tag tag-undet" title="${escAttr(t('urls.st.quiet_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.quiet').replace('{d}', () => _urlDay(u.last_ok)))}</span>`;
   return `<span class="tag" title="${escAttr(t('urls.st.never_t'))}">${esc(t('urls.st.never'))}</span>`;
 }
 // The answers of an address over time, on the axis of the whole index.
@@ -8107,7 +8120,7 @@ function _urlRow(u, i, lo, hi) {
     + `<td class="u-addr"><span class="u-a mono">${esc(u.address || u.url || '')}</span>`
     + `<span class="u-tags"><span class="r2-chip">${esc(kind)}</span>`
     + (u.sensitive ? `<span class="r2-chip u-sens" title="${escAttr(t('urls.sens_t'))}">${icon('alert', 'ic-sm')}${esc(_urlSensLabel(u.sensitive))}</span>` : '')
-    + (u.downloaded ? `<span class="r2-chip u-read" title="${escAttr(t('urls.read_t').replace('{d}', _urlDay(u.read_last)))}">${icon('download', 'ic-sm')}${esc(t('urls.read'))}</span>` : '')
+    + (u.downloaded ? `<span class="r2-chip u-read" title="${escAttr(t('urls.read_t').replace('{d}', () => _urlDay(u.read_last)))}">${icon('download', 'ic-sm')}${esc(t('urls.read'))}</span>` : '')
     + `</span></td>`
     + `<td class="u-period mono">${esc(_urlDay(u.first_seen))} → ${esc(_urlDay(u.last_seen))}</td>`
     + `<td class="u-frieze">${_urlFrieze(u, lo, hi)}</td>`
@@ -8117,11 +8130,11 @@ function _urlRow(u, i, lo, hi) {
     + `</td></tr>`
     + (proof && open ? `<tr class="u-proofrow"><td colspan="6"><div class="u-proof">`
       + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.before'))}</span>`
-      + `<p>${esc(t('urls.proof.ok').replace('{d}', _urlDay(u.last_ok)))}</p>${_urlLink(u.last_ok_capture_url, t('urls.proof.open'))}</div>`
+      + `<p>${esc(t('urls.proof.ok').replace('{d}', () => _urlDay(u.last_ok)))}</p>${_urlLink(u.last_ok_capture_url, t('urls.proof.open'))}</div>`
       + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.after'))}</span>`
       + `<p>${esc(u.removed_by === 'redirect'
-          ? t('urls.proof.redirect').replace('{d}', _urlDay(u.gone && u.gone.date))
-          : t('urls.proof.gone').replace('{s}', (u.gone && u.gone.status) || '').replace('{d}', _urlDay(u.gone && u.gone.date)))}</p>`
+          ? t('urls.proof.redirect').replace('{d}', () => _urlDay(u.gone && u.gone.date))
+          : t('urls.proof.gone').replace('{s}', () => String((u.gone && u.gone.status) || '')).replace('{d}', () => _urlDay(u.gone && u.gone.date)))}</p>`
       + `${_urlLink(u.gone && u.gone.capture_url, t('urls.proof.open'))}</div>`
       + `</div></td></tr>` : '');
 }
@@ -8184,10 +8197,22 @@ function report2UrlsHTML() {
     .concat(m.sampling === 'one_per_address' ? [`<div class="callout callout-warn" role="note">${icon('alert')}<div class="callout-body"><span class="callout-title">${esc(t('urls.sampling.h'))}</span>${esc(t('urls.sampling.p'))}</div></div>`] : [])
     .concat(m.dropped ? [`<p class="u-note">${esc(t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0)))}</p>`] : [])
     .concat(m.index_age_seconds ? [`<p class="u-note">${esc(t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds)))}</p>`] : []);
-  return `<section class="u-view" aria-labelledby="u-h">`
+  const head = `<section class="u-view" aria-labelledby="u-h">`
     + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt">${nfmt(m.addresses || 0)}</span></div><p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
     + `<p class="u-facts">${facts}</p>` + notes.join('')
-    + _urlsYears(m)
+    + _urlsYears(m);
+  // An offline copy cannot ask for the list (its policy forbids every
+  // request): it shows what the export embedded, the removed addresses and
+  // those with a sensitive name, and says that the rest is on the instance.
+  if (IS_EXPORT) {
+    const x = _urlsExcerpt();
+    const note = x
+      ? t('urls.exp.offline').replace('{n}', () => nfmt(x.items.length)).replace('{m}', () => nfmt(m.addresses || 0))
+      : t('urls.exp.offline_none');
+    return head + `<div class="callout callout-info" role="note">${icon('info')}<div class="callout-body">${esc(note)}</div></div>`
+      + (x && x.items.length ? _urlsTable() : '') + `</section>`;
+  }
+  return head
     + `<div class="u-filters" role="group" aria-label="${escAttr(t('urls.filters'))}">`
     + `<div class="u-chips">${_urlsChips('state', URL_STATES, m.by_state || {})}</div>`
     + `<div class="u-chips">${_urlsChips('kind', URL_KINDS, m.by_kind || {})}`
@@ -8204,13 +8229,21 @@ function report2UrlsHTML() {
     + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
     + `</div></div>`
     + `<div class="u-count" id="u-count"></div>`
-    + `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
+    + _urlsTable()
+    + `<div class="u-more" id="u-more"></div>`
+    + `</section>`;
+}
+function _urlsTable() {
+  return `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
     + `<th scope="col" class="u-state">${esc(t('rp.col.state'))}</th><th scope="col">${esc(t('urls.col.addr'))}</th>`
     + `<th scope="col" class="u-period">${esc(t('urls.col.period'))}</th><th scope="col" class="u-frieze">${esc(t('urls.col.answers'))}</th>`
     + `<th scope="col" class="u-caps t-num">${esc(t('urls.col.caps'))}</th><th scope="col" class="u-links"><span class="sr-only">${esc(t('urls.col.links'))}</span></th>`
-    + `</tr></thead><tbody id="u-list"></tbody></table></div>`
-    + `<div class="u-more" id="u-more"></div>`
-    + `</section>`;
+    + `</tr></thead><tbody id="u-list"></tbody></table></div>`;
+}
+// The addresses an HTML export embedded (routers/public._export_urls).
+function _urlsExcerpt() {
+  const x = _r2.job && _r2.job.urls_excerpt;
+  return x && Array.isArray(x.items) ? x : null;
 }
 function _urlsDrawList() {
   const body = document.getElementById('u-list'), more = document.getElementById('u-more'), count = document.getElementById('u-count');
@@ -8226,7 +8259,7 @@ function _urlsDrawList() {
     body.innerHTML = _urls.items.length ? _urls.items.map((u, i) => _urlRow(u, i, lo, hi)).join('')
       : `<tr><td colspan="6" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
   }
-  const said = _urls.key === null ? '' : (_urls.error || t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total)));
+  const said = _urls.key === null || IS_EXPORT ? '' : (_urls.error || t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total)));
   if (count) count.textContent = _urls.error ? '' : said;
   if (said) _r2Announce(said);
   if (more) more.innerHTML = _urls.next && !_urls.error
@@ -8235,6 +8268,13 @@ function _urlsDrawList() {
 }
 async function _urlsFetch(more) {
   if (!_r2.job) return;
+  if (IS_EXPORT) {
+    const x = _urlsExcerpt();
+    _urls.key = 'export'; _urls.items = x ? x.items : []; _urls.next = null;
+    _urls.total = _urls.items.length; _urls.error = '';
+    _urlsDrawList();
+    return;
+  }
   const params = _urlsParams();
   params.set('limit', '100');
   const key = params.toString();
@@ -8515,7 +8555,7 @@ function report2RenderMain() {
     const only = report2State.filterCat && _r2CatOk(report2State.filterCat) ? report2State.filterCat : null;
     const n = _r2List().rows.length;
     const said = (only ? t('filter.in').replace('{c}', catLabel(only)) : t('filter.all'))
-      .replace('{n}', n).replace('{q}', report2State.filter.trim());
+      .replace('{n}', n).replace('{q}', () => report2State.filter.trim());
     const line = `<p class="r2-filterall"><span>${esc(said)}</span>`
       + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterWiden()">${esc(t('filter.widen'))}</button>` : '')
       + ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`;
@@ -8678,7 +8718,9 @@ function _r2Short(v, n) { const s = String(v ?? ''); return s.length <= n ? s : 
 function _r2Cut(v, n, cls) {
   const s = String(v), c = cls || 'r2-k';
   if (s.length <= n) return `<span class="${c}">${esc(s)}</span>`;
-  return `<span class="${c}" title="${escAttr(t('cut.t').replace('{v}', s))}">${esc(s.slice(0, n - 1))}…</span>`;
+  // A function, not the value: "$&" or "$$" in a value were read as
+  // replacement patterns, and the tooltip showed another value.
+  return `<span class="${c}" title="${escAttr(t('cut.t').replace('{v}', () => s))}">${esc(s.slice(0, n - 1))}…</span>`;
 }
 // Opens or closes the panel under the rows already on screen. Rebuilding the
 // whole list for one panel threw the reader back to the top of a long
@@ -10277,8 +10319,10 @@ document.addEventListener('keydown', (e) => {
 /* ===== INIT ===== */
 (async () => {
   try {
-    const r = await fetch(API + '/api/health');
-    if (r.ok) {
+    // An exported report has no server: it asked anyway, and its own policy
+    // refused the request every time the file was opened.
+    const r = IS_EXPORT ? null : await fetch(API + '/api/health');
+    if (r && r.ok) {
       // The footer used to carry a hand-written version string, which had
       // drifted to v1.8.2 while production ran 1.9.1. It comes from the API now.
       const d = await r.json();

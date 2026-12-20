@@ -372,12 +372,15 @@ async def export_scan_html(url_id: str):
     # The favicons kept with the scan travel inside the file, as data: images:
     # an exported report reaches for nothing.
     icons = await get_scan_favicons(url_id)
+    urls = await _export_urls(url_id)
 
     def _build() -> str:
         # The export is a file people hand over, so it gets the same view as
         # the share link and not the whole row.
-        return build_standalone_html(_public_view({**persisted, "results": _parsed(persisted)}),
-                                     favicons=icons)
+        view = _public_view({**persisted, "results": _parsed(persisted)})
+        if urls is not None:
+            view["urls_excerpt"] = urls
+        return build_standalone_html(view, favicons=icons)
     # In a thread: reading the results and laying the page out took the event
     # loop a few hundred milliseconds on a large report.
     html = await asyncio.to_thread(_build)
@@ -392,6 +395,42 @@ async def export_scan_html(url_id: str):
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# What the HTML export keeps of the URL inventory: the addresses the archive
+# shows removed, the most recent first, then those with a sensitive name, at
+# most this many. The offline copy has no server to ask for the list (its
+# policy forbids any request), and the tab read "The inventory could not be
+# read." under filters that did nothing. The whole inventory stays on the
+# instance, filters and urls.csv included.
+_EXPORT_URLS = 300
+# What the tab draws of an address (frontend _urlRow); the rest stays out.
+_EXPORT_URL_FIELDS = ("address", "url", "kind", "sensitive", "state", "removed_by", "first_seen",
+                      "last_seen", "captures", "statuses", "last_ok", "gone", "downloaded", "read_last",
+                      "first_capture_url", "last_capture_url", "last_ok_capture_url")
+
+
+async def _export_urls(url_id: str) -> dict | None:
+    """{items, removed, sensitive} for the export, or None without an
+    inventory. Best effort: an export is never lost to it."""
+    try:
+        _head, inventory, _missing = await _scan_inventory(url_id)
+        if inventory is None:
+            return None
+
+        def _pick() -> dict:
+            pages = inventory.get("pages") or {}
+            removed = url_inventory.select(inventory, states={"removed"}, sort="-last_seen")
+            sensitive = [e for e in url_inventory.select(inventory, sensitive=True, sort="-last_seen")
+                         if e[4] != "removed"]
+            chosen = (removed + sensitive)[:_EXPORT_URLS]
+            views = (url_inventory.entry_view(e, pages) for e in chosen)
+            return {"items": [{k: v[k] for k in _EXPORT_URL_FIELDS if k in v} for v in views],
+                    "removed": len(removed), "sensitive": len(sensitive)}
+        return await asyncio.to_thread(_pick)
+    except Exception as exc:
+        logger.warning("URL inventory left out of an HTML export: {!r}", exc)
+        return None
 
 
 @router.get("/s/{url_id}/favicons/{n}")
