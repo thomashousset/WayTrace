@@ -292,8 +292,14 @@ async def _database(save: bool):
     the way out. The scratch one starts with the configured one's app_state
     (read only): the settings saved on the Settings page, and the instance id
     archive.org knows this instance by, which must not change from one run to
-    the next (services/identity.py)."""
+    the next (services/identity.py).
+
+    The incidents met with archive.org (a refusal, a 429) still go to the
+    configured database when there is one, without the domain: written to
+    the scratch one, they were lost to the next command and to the server,
+    which read them before sending anything."""
     import db
+    from services import archive_events
 
     real = _database_path()
     previous = db._db_path
@@ -305,11 +311,14 @@ async def _database(save: bool):
     with tempfile.TemporaryDirectory(prefix="waytrace-nosave-") as scratch:
         path = os.path.join(scratch, "waytrace.db")
         await db.init_db(path)
+        if real.is_file():
+            archive_events.log_to(str(real))
         try:
             for key, value in await asyncio.to_thread(_read_app_state, real):
                 await db.set_app_state(key, value)
             yield path
         finally:
+            archive_events.log_to(None)
             if previous:
                 await db.init_db(previous)
             elif db._anchor is not None:
@@ -1070,9 +1079,11 @@ Ctrl-C cancels the scan and keeps nothing. With --keep-partial, the first
 Ctrl-C stops the download, reads the pages already downloaded and writes a
 partial report (exit status 130); a second Ctrl-C abandons it.
 
-With --no-save the database is not written. The capture-index cache
-(CDX_CACHE_DIR) is still read and updated: it is what spares archive.org a
-second index query for the same domain.
+With --no-save no scan is saved in the database. Two things are still
+written: the capture-index cache (CDX_CACHE_DIR), which spares archive.org a
+second index query for the same domain, and, without the domain, archive.org's
+refusals and requests to slow down, which hold back the next command and the
+server.
 """
 
 
@@ -1128,7 +1139,7 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true",
                    help="scan again even though a recent scan of this domain is saved")
     s.add_argument("--no-save", action="store_true",
-                   help="write nothing to the database")
+                   help="save no scan in the database (archive.org incidents are still recorded)")
     s.add_argument("--keep-partial", action="store_true",
                    help="on Ctrl-C, stop the download and write what was found")
 

@@ -146,12 +146,15 @@ redirigée ; dans le conteneur, seul `/data` est accessible en écriture).
 
 Un scan du même domaine enregistré depuis moins de `SCAN_RETENTION_DAYS` est
 rendu au lieu de scanner à nouveau, quelles que soient ses options, avec un
-avertissement quand elles diffèrent (`--force` rescanne), `--no-save` n'écrit
-rien en base, et Ctrl-C annule ; avec `--keep-partial`, il arrête le
+avertissement quand elles diffèrent (`--force` rescanne), `--no-save`
+n'enregistre aucun scan en base (les refus d'archive.org et ses demandes de
+ralentir y sont tout de même notés, sans le domaine), et Ctrl-C annule ; avec `--keep-partial`, il arrête le
 téléchargement et écrit ce qui a été lu. La commande n'a aucune option pour le
 débit ou le parallélisme : elle passe par le même gouverneur, les mêmes pauses
 et le même disjoncteur que le serveur, un scan à la fois, et deux commandes sur
-une même machine attendent leur tour. Code de retour : 0 complet, 1 échec,
+une même machine attendent leur tour. Celle qui prend le tour reprend la pause
+et le débit réduit qu'impose ce qu'archive.org a répondu à l'autre (le journal
+d'incidents de la base), et le serveur fait de même à son démarrage. Code de retour : 0 complet, 1 échec,
 2 entrée invalide, 3 partiel, 4 domaine refusé par archive.org, 5 archive.org
 indisponible, 130 interrompu. Un fichier écrit avec `-o` n'est lisible que
 par vous.

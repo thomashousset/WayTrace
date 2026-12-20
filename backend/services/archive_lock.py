@@ -18,6 +18,7 @@ import asyncio
 import contextlib
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -26,6 +27,9 @@ from config import settings
 _holders = 0                       # users of the turn in this process
 _handles: list = []                # the locked files while _holders > 0
 _gates: dict[int, asyncio.Lock] = {}   # one acquisition or release at a time, per event loop
+# time.time() when this process last let go of the turn, 0 before it ever had
+# it: what another process met with archive.org came after it (see _take_up).
+_released_at = 0.0
 
 
 def _gate() -> asyncio.Lock:
@@ -125,8 +129,11 @@ async def archive_turn(*, wait_seconds: float | None = None,
     """Hold this machine's turn to talk to archive.org for the duration of the
     block. Waits for another process to finish (forever by default, at most
     wait_seconds otherwise, then ArchiveBusy). on_wait(holder_pid, lock_path)
-    is called once when the turn is held elsewhere."""
-    global _holders
+    is called once when the turn is held elsewhere.
+
+    Taking the turn, the process takes up the pauses that the incident log
+    calls for (_take_up): another process may have just been refused."""
+    global _holders, _released_at
     gate = _gate()
     if wait_seconds is None:
         await gate.acquire()
@@ -145,6 +152,13 @@ async def archive_turn(*, wait_seconds: float | None = None,
     try:
         if _holders == 0:
             await _acquire(wait_seconds, on_wait)
+            try:
+                # Under the gate: no task of this process sends a request
+                # before what the log calls for is in force.
+                await _take_up()
+            except BaseException:
+                _release_all()
+                raise
         _holders += 1
     finally:
         gate.release()
@@ -154,4 +168,16 @@ async def archive_turn(*, wait_seconds: float | None = None,
         async with gate:
             _holders -= 1
             if _holders == 0:
+                _released_at = time.time()
                 _release_all()
+
+
+async def _take_up() -> None:
+    """The pause, the hard-block streak and the slower rate the incident log
+    calls for (services/archive_events.resume_from_log), from what the process
+    that held the turn before this one met. Never fails the turn."""
+    try:
+        from services import archive_events
+        await archive_events.resume_from_log(others_since=_released_at)
+    except Exception:
+        pass

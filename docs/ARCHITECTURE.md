@@ -172,6 +172,18 @@ address: the pause then starts at `ARCHIVE_HARD_COOLDOWN_BASE` (2 minutes) and
 doubles while refusals recur, up to `ARCHIVE_HARD_COOLDOWN_MAX` (30 minutes).
 While the breaker is open no new scan is accepted.
 
+The governor, the pauses and the breaker live in the memory of a process; the
+incidents that drive them (refusals, `429`, `503` with `Retry-After`) are also
+written to the `archive_events` table (`services/archive_events.py`). A process
+takes them up from there when the server starts, and whenever it takes this
+machine's turn with archive.org from another process
+(`services/archive_lock.py`): the refusals are replayed through the breaker's
+rule, so a block in progress stays open and the next one escalates from the
+same streak, a pause asked for runs to its end, and the rate starts no higher
+than the one the other process could have climbed back to. A restart, the
+Settings page's restart button included, or a command-line scan handing over
+to the server, no longer starts again at full rate.
+
 Every instance sends a stable, identifiable User-Agent
 (`services/identity.py`) with a link to this project and an optional operator
 contact.

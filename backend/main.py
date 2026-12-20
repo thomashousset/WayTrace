@@ -114,6 +114,15 @@ async def lifespan(app: FastAPI):
     if settings.log_level != _sinks_level.get("level"):
         _configure_logging()
 
+    # The circuit breaker, the pauses and the rate governor live in memory: a
+    # restart used to start again at full rate with the breaker closed, an
+    # hour into a hard block as well. What archive.org answered before it is
+    # in the incident log; the pause and the slower rate it calls for are
+    # taken up before anything is asked of archive.org (the restored scans
+    # below included), and create_scan refuses while they last.
+    from services import archive_events
+    await archive_events.resume_from_log()
+
     # Restart-proof queue: re-enqueue jobs that were queued/running when the
     # previous process died (same job_id/url_id, so links keep working).
     restored = await store.restore_pending_jobs()

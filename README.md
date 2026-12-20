@@ -141,12 +141,15 @@ output; inside the container only `/data` is writable).
 
 A scan of the same domain saved within `SCAN_RETENTION_DAYS` is returned
 instead of scanning again, whatever its options, with a warning when they
-differ (`--force` scans again), `--no-save` writes nothing
-to the database, and Ctrl-C cancels; with `--keep-partial` it stops the
+differ (`--force` scans again), `--no-save` saves no scan to the
+database (archive.org's refusals and requests to slow down are still recorded
+there, without the domain), and Ctrl-C cancels; with `--keep-partial` it stops the
 download and writes what was read. The command has no option for the request
 rate or the concurrency: it runs under the same governor, pauses and circuit
 breaker as the server, one scan at a time, and two commands on one machine
-take turns. Exit status: 0 complete, 1 failed, 2 invalid input, 3 partial,
+take turns. Whoever takes the turn first takes up the pause and the slower
+rate that what archive.org answered the other one calls for (the incident log
+of the database), and so does the server when it starts. Exit status: 0 complete, 1 failed, 2 invalid input, 3 partial,
 4 domain refused by archive.org, 5 archive.org unavailable, 130 interrupted.
 A file written with `-o` is readable by you only.
 

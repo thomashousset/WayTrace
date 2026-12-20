@@ -26,8 +26,11 @@ failed counter must cost a counter, never a scan.
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+import time
 from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import aiohttp
 from loguru import logger
@@ -59,6 +62,20 @@ _requests: Counter = Counter()        # endpoint -> requests sent
 _incidents: Counter = Counter()       # "endpoint/kind" -> abnormal answers
 _last_incident: dict = {}             # the most recent one: kind, endpoint, at
 _recent_scans: deque = deque(maxlen=10)   # summaries of the last scans
+
+# Where record() writes when it is not the database the process works in: a
+# command run with --no-save works in a scratch database deleted at its end,
+# and an incident written there was lost to every process that came after it
+# (see log_to). None: the process's own database.
+_log_target: dict = {"path": None}
+
+
+def log_to(path: str | None) -> None:
+    """Write the incidents to the database at `path`, without the domain they
+    happened on, instead of the process's own; None goes back to it. For
+    waytrace --no-save: the scan is kept nowhere, but a refusal it met still
+    holds back the next command and the server, which read the log."""
+    _log_target["path"] = path
 
 
 def note_request(endpoint: str, count: int = 1) -> None:
@@ -180,9 +197,12 @@ async def record(
     _incidents[f"{endpoint}/{kind}"] += 1
     _last_incident.update(kind=kind, endpoint=endpoint, http_status=http_status,
                           at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    target = _log_target["path"]
+    if target is not None:
+        domain = None
     try:
         from db import get_db
-        conn = await get_db()
+        conn = await get_db(target)
         try:
             await conn.execute(
                 "INSERT INTO archive_events (occurred_at, endpoint, kind, http_status,"
@@ -300,3 +320,126 @@ async def forget_domain(domain: str) -> int:
     except Exception as exc:
         logger.debug("archive events not blanked: {}", exc)
         return 0
+
+
+# --- what a process takes up from the log ------------------------------------
+# The circuit breaker, the pauses and the rate governor live in the memory of a
+# process. A restart (a crash, a deployment, the Settings page's restart
+# button) started again at full rate with the breaker closed, and so did a
+# process taking the turn from another one (services/archive_lock.py): the
+# server after a command-line scan that had just been refused, and the other
+# way round. Escalation to the 30-minute pause never built up across them.
+# What those processes met is in this log, which they all share: a process
+# reads it when it starts talking to archive.org, and takes up the pause and
+# the slower rate it calls for (resume_from_log).
+#
+# Six hours of it: the longest run of hard blocks that can still matter, five
+# trips each within ARCHIVE_HARD_STREAK_RESET of the next, and the 30 minutes
+# of the last one.
+_RESUME_LOOKBACK_SECONDS = 6 * 3600
+_RESUME_MAX_ROWS = 5000
+# The incidents that slowed the process that met them down. A 503 without
+# Retry-After is their outage and changed nothing; a timeout is ours.
+_RESUMED_KINDS = ("conn_refused", "http_429", "http_503")
+# A 429's pause is never shorter than this, as on the index (services/cdx.py).
+_MIN_429_PAUSE_SECONDS = 30.0
+
+
+def _log_path() -> Path:
+    """The database whose log is read: the configured one, the one waytrace
+    reads before a scan too (waytrace._peek), whether or not this process
+    works in a scratch copy of it."""
+    from config import settings
+    return Path(str(settings.database_url or "waytrace.db")).expanduser()
+
+
+def read_recent(path: Path, seconds: float, now: datetime | None = None) -> list[tuple[float, str, int | None]]:
+    """(time.time() instant, kind, retry_after) of the incidents of the last
+    `seconds` that slowed a process down, oldest first, read without writing
+    anything. Empty when there is no such database or table."""
+    if not path.is_file():
+        return []
+    now = now or datetime.now(timezone.utc)
+    since = (now - timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error:
+        return []
+    try:
+        rows = con.execute(
+            "SELECT occurred_at, kind, retry_after FROM archive_events"
+            " WHERE occurred_at >= ? AND kind IN (?, ?, ?)"
+            " ORDER BY occurred_at DESC LIMIT ?",
+            (since, *_RESUMED_KINDS, _RESUME_MAX_ROWS)).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        con.close()
+    out = []
+    for at, kind, retry_after in reversed(rows):
+        try:
+            when = datetime.strptime(str(at)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        out.append((when.timestamp(), kind, retry_after))
+    return out
+
+
+def implied_state(rows: list[tuple[float, str, int | None]], now: float) -> dict:
+    """What these incidents left a process held to at `now` (time.time()):
+    the hard-block state (archive_health.replay_refusals), the rate
+    (archive_rate.rate_after) and the seconds of pause still to run."""
+    from services import archive_health, archive_rate
+    from services.scraper import _BACKOFF_MIN_SECONDS, _RETRY_AFTER_CAP_SECONDS
+
+    refusals = [t for t, kind, _ in rows if kind == "conn_refused"]
+    cuts = [t for t, kind, retry_after in rows
+            if kind in ("conn_refused", "http_429") or (kind == "http_503" and retry_after is not None)]
+    pause_until = 0.0
+    for t, kind, retry_after in rows:
+        asked = None
+        if retry_after is not None:
+            asked = min(max(float(retry_after), _BACKOFF_MIN_SECONDS), _RETRY_AFTER_CAP_SECONDS)
+        if kind == "http_429":
+            pause_until = max(pause_until, t + max(asked or 0.0, _MIN_429_PAUSE_SECONDS))
+        elif kind == "http_503" and asked is not None:
+            pause_until = max(pause_until, t + asked)
+    return {
+        "hard": archive_health.replay_refusals(refusals),
+        "rate_per_minute": archive_rate.rate_after(cuts, now),
+        "pause_seconds": max(0.0, pause_until - now),
+    }
+
+
+async def resume_from_log(*, others_since: float = 0.0) -> dict:
+    """Take up, in this process, the pause and the slower rate that the
+    incidents of the log call for (see the comment above), and say what was
+    taken up: {"blocked_seconds", "paused_seconds", "rate_per_minute"}, each
+    present only when it changed something here.
+
+    `others_since` is the time.time() instant this process last let go of the
+    turn: the refusals before it are its own and already counted. Never
+    raises: a log that cannot be read leaves the process as it was."""
+    from services import archive_health, archive_rate
+    try:
+        rows = await asyncio.to_thread(read_recent, _log_path(), _RESUME_LOOKBACK_SECONDS)
+        if not rows:
+            return {}
+        state = implied_state(rows, time.time())
+        taken: dict = {}
+        blocked = archive_health.resume(state["hard"], others_since=others_since)
+        if blocked > 0:
+            taken["blocked_seconds"] = int(blocked)
+        held, rate = archive_rate.hold_remaining(), archive_rate.current_rate_per_minute()
+        archive_rate.resume(state["rate_per_minute"], state["pause_seconds"])
+        if archive_rate.hold_remaining() > held:
+            taken["paused_seconds"] = int(archive_rate.hold_remaining())
+        if archive_rate.current_rate_per_minute() < rate:
+            taken["rate_per_minute"] = archive_rate.current_rate_per_minute()
+        if taken:
+            logger.warning("archive.org incidents recorded by this machine are still in force; "
+                           "taken up: {}", taken)
+        return taken
+    except Exception as exc:
+        logger.debug("archive incident log not taken up: {}", exc)
+        return {}
