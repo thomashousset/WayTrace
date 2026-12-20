@@ -1020,6 +1020,13 @@ async def get_job_status(job_id: str):
     pos = store.get_position(job_id) if job.get("status") == "queued" else None
     allowed = set(JobStatus.model_fields.keys())
     payload = {k: v for k, v in job.items() if k in allowed}
+    # Same rule as /api/s/{url_id}: the failure code is the reader's, the
+    # exception text behind it ("error_detail") is the operator's and stays in
+    # the database. Imported here because the two routers are otherwise
+    # independent of each other.
+    from routers.public import _public_meta
+    if "meta" in payload:
+        payload["meta"] = _public_meta(payload["meta"])
     return JobStatus(
         **payload,
         position=pos,
@@ -1039,7 +1046,14 @@ async def stream_job_status(job_id: str, request: Request):
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found or expired")
 
-    last_event_id = int(request.headers.get("last-event-id", "0"))
+    # The id a reconnecting client last saw, so the numbering goes on from
+    # there. The header is the client's to write: anything but a number we
+    # could have handed out used to end in a 500 (int() on "abc"), and is now
+    # read as a first connection.
+    resume_from = request.headers.get("last-event-id", "")
+    last_event_id = (int(resume_from)
+                     if resume_from.isascii() and resume_from.isdigit() and len(resume_from) <= 18
+                     else 0)
 
     async def event_generator():
         event_id = last_event_id

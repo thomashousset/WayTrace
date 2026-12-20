@@ -163,3 +163,49 @@ async def test_a_live_failed_scan_hides_it_too(client):
         assert r.json()["meta"] == {"error": "unexpected"}
     finally:
         await store._reset_for_tests()
+
+
+@pytest.mark.anyio
+async def test_the_job_status_route_hides_it_as_well(client):
+    # /api/jobs/{id} still returned the meta of a failed scan as stored, after
+    # the views above had stopped. The interface reads meta.error and nothing
+    # else, here or there.
+    from store import store
+    await store._reset_for_tests()
+    try:
+        res = await store.create_job("status.example.com", client_ip="9.9.9.9")
+        job = store._jobs[res["job_id"]]
+        job.update(status="failed", meta={
+            "domain": "status.example.com", "error": "unexpected", "error_detail": _DETAIL,
+            "failed_at": "2026-01-01T00:00:00Z", "scan_duration_seconds": 1.0})
+        r = await client.get(f"/api/jobs/{res['job_id']}")
+        assert r.status_code == 200
+        assert "error_detail" not in r.text and "/data/private" not in r.text
+        assert r.json()["status"] == "failed"
+        assert r.json()["meta"] == {
+            "domain": "status.example.com", "error": "unexpected",
+            "failed_at": "2026-01-01T00:00:00Z", "scan_duration_seconds": 1.0}
+        # Hidden from the answer, not removed from the record.
+        assert job["meta"]["error_detail"] == _DETAIL
+    finally:
+        await store._reset_for_tests()
+
+
+@pytest.mark.anyio
+async def test_the_job_status_route_returns_the_rest_of_the_meta(client):
+    from store import store
+    await store._reset_for_tests()
+    try:
+        res = await store.create_job("done.example.com", client_ip="9.9.9.9")
+        meta = {"domain": "done.example.com", "pages_scraped": 12, "truncation_reason": None}
+        store._jobs[res["job_id"]].update(status="completed", progress=100, meta=meta,
+                                          results={"emails": []})
+        body = (await client.get(f"/api/jobs/{res['job_id']}")).json()
+        assert body["meta"] == meta
+        assert body["results"] == {"emails": []}
+        # A scan that has not produced a meta yet has none to filter.
+        other = await store.create_job("queued.example.com", client_ip="9.9.9.9")
+        assert (await client.get(f"/api/jobs/{other['job_id']}")).json()["meta"] is None
+    finally:
+        await store._reset_for_tests()
+
