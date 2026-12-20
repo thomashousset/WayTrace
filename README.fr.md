@@ -221,6 +221,37 @@ FastAPI, SQLite, aiohttp, selectolax. Aucun cadriciel JavaScript et aucune
 étape de compilation : l'interface, ce sont `index.html`, `app.js` et
 `styles.css`, servis tels quels. Détail dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Common Crawl, une seconde archive (éteinte par défaut)
+
+Avec `COMMONCRAWL_ENABLED=true` (ou l'interrupteur de la page Réglages), un
+scan peut lire [Common Crawl](https://commoncrawl.org) à la place de la
+Wayback Machine, ou les deux réunies dans un même rapport (`"source"` dans la
+requête de scan : voir [docs/API.md](docs/API.md)). Éteint, rien n'est jamais
+demandé à Common Crawl.
+
+Ce qu'il apporte : une archive indépendante d'archive.org (ses propres
+serveurs, ses propres limites), les en-têtes HTTP complets de chaque réponse,
+et des pages que la Wayback Machine n'a peut-être pas. Ce qu'il n'apporte
+pas : c'est un échantillon du Web, pas l'archive de chaque site, si bien
+qu'un domaine y a en général beaucoup moins de captures ; le lecteur prend
+une collecte par an (la plus récente de chaque année), donc deux captures
+d'une page peuvent être à un an d'écart ; la couverture commence en 2013 (les
+collections plus anciennes sont dans un format que WayTrace ne lit pas) ; il
+n'y a pas de relecture de page pour vérifier une trouvaille, seulement
+l'enregistrement d'index. De connaissance générale, non vérifié ici : le robot
+de Common Crawl respecte `robots.txt`, conserve surtout du HTML, et coupe les
+contenus au-delà d'un mégaoctet environ.
+
+Dans un rapport des deux archives, une capture compte une fois (une capture
+Common Crawl d'une page et d'un mois que la sélection Wayback contient déjà
+n'est pas téléchargée), les dates couvrent les deux, chaque trouvaille dit
+quelle archive l'a vue (`sources`), et « Retiré » repose toujours sur les
+seules captures Wayback. Common Crawl a ses propres régulateurs et
+disjoncteurs, réglés lents : son serveur d'index ne reçoit qu'une connexion à
+la fois d'une instance, et un ralentissement qu'il demande ne ralentit jamais
+archive.org, ni l'inverse. L'allumer fait connaître à Common Crawl les
+domaines consultés, avec l'adresse et le User-Agent de l'instance.
+
 ## Configuration
 
 Tout est dans `.env`. Celles qui comptent :
@@ -236,6 +267,7 @@ Tout est dans `.env`. Celles qui comptent :
 | `ALLOWED_HOSTS` | vide | Noms d'hôte auxquels l'instance répond, en plus de localhost et des adresses IP. `*.example.org` couvre les sous-domaines, `*` désactive la vérification |
 | `TRUST_PROXY_HEADERS` | `0` | `1` quand un proxy inverse que vous maîtrisez pose `X-Real-IP` ou `X-Forwarded-For`. À `0`, ces en-têtes sont ignorés |
 | `CORS_ORIGINS` | vide | Autres origines autorisées à appeler l'API depuis un navigateur. La valeur par défaut était `http://localhost:5173,http://localhost:3000` |
+| `COMMONCRAWL_ENABLED` | false | Propose Common Crawl comme seconde archive (voir plus haut). Ses réglages propres commencent par `CC_` |
 | `DATABASE_URL` | non défini | Chemin SQLite. Non défini, la base se crée à la racine du dépôt |
 
 Liste complète dans [`.env.example`](.env.example), une ligne par réglage.

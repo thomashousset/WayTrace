@@ -292,7 +292,8 @@ class JobStore:
     # Lookups + updates
     # ------------------------------------------------------------------
 
-    async def find_live_job_for_domain(self, domain: str, owner_id: int | None) -> dict | None:
+    async def find_live_job_for_domain(self, domain: str, owner_id: int | None,
+                                       source: str | None = None) -> dict | None:
         """The OWNER's oldest queued/running job for this domain, or None.
 
         Guardrail against the same person submitting the same domain twice: the
@@ -303,13 +304,17 @@ class JobStore:
         reason: attaching across accounts would tell the caller that somebody
         else is scanning that domain right now, and then hand them the report.
         owner_id=None is the anonymous owner (self-hosted build), not a
-        wildcard."""
+        wildcard. With `source`, only a job reading that archive matches
+        (services/sources.py): a Common Crawl scan in flight is not what
+        someone asking for a Wayback one is waiting for."""
         async with self._lock:
             candidates = [
                 j for j in self._jobs.values()
                 if j.get("domain") == domain
                 and j.get("user_id") == owner_id
                 and j.get("status") in ("queued", "running")
+                and (source is None
+                     or (getattr(j.get("config"), "source", None) or "wayback") == source)
             ]
             if not candidates:
                 return None

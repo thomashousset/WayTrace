@@ -22,6 +22,10 @@ atexit.register(shutil.rmtree, _SCRATCH, ignore_errors=True)
 os.environ["DATABASE_URL"] = os.path.join(_SCRATCH, "waytrace.db")
 os.environ["LOG_DIR"] = os.path.join(_SCRATCH, "logs")
 os.environ["CDX_CACHE_DIR"] = os.path.join(_SCRATCH, "cdx-cache")
+# The machine-wide archive.org lock (services/archive_lock.py) has a second
+# file in the temporary directory, shared by every process of the user: two
+# suites run at once took turns on it and their timed tests failed.
+os.environ["WAYTRACE_LOCK_DIR"] = _SCRATCH
 
 # A client that honours these would reach the outside through a proxy listening
 # on loopback, which the guard below has to allow. Dropping them also makes the

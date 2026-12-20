@@ -47,6 +47,47 @@ are paused, `502` when the index could not be read, with `detail.error` one of
 `cdx_malformed`, `cdx_timeout`, `cdx_error`, `unexpected`, and a sentence in
 `detail.message`.
 
+**Another archive.** With `COMMONCRAWL_ENABLED` set (`/api/service-status`
+lists `"commoncrawl"` in `service.sources`), `config.source` chooses what the
+preview reads: `"wayback"` (the default, the answer above), `"commoncrawl"`
+or `"both"`:
+
+```json
+{ "domain": "example.com", "config": { "source": "both" } }
+```
+
+The answer has the same fields, built from the Wayback index (from Common
+Crawl's for `"commoncrawl"`), `suggested_config.source` set to the source
+asked for, and `sources`, what each archive holds:
+
+```json
+"sources": {
+  "wayback": { "html_snapshots": 47404, "unique_paths": 971, "hosts": 12,
+               "date_range": { "first": "2003-08", "last": "2026-03" } },
+  "commoncrawl": {
+    "available": true, "error": null,
+    "html_snapshots": 412, "unique_paths": 233, "hosts": 4,
+    "date_range": { "first": "2013-12", "last": "2026-02" },
+    "crawls": [ { "id": "CC-MAIN-2025-51", "from": "2025-12-04", "to": "2025-12-17",
+                  "pages_total": 3, "pages_read": 2, "pages_planned": 2, "rows": 5940,
+                  "usable": 211, "complete": true, "error": null } ],
+    "partial": false, "stopped": null
+  }
+}
+```
+
+Common Crawl's index is read for `CC_PREFLIGHT_DEADLINE_SECONDS` (45) at
+most, and only what this server does not already hold. `partial: true` means
+part of the plan was left unread (`stopped`: `cc_deadline`,
+`commoncrawl_paused`, `blocked`); what was read is kept and the scan reads the
+rest. A Common Crawl that is paused or fails is reported here
+(`available: false`, `error`: `commoncrawl_paused`, `commoncrawl_blocked`,
+`commoncrawl_unreachable`), never as an HTTP error. One reading per client
+address runs at a time; a second one waits for it. With the switch off, a
+`source` other than `"wayback"` is refused: `422` with
+`error: "commoncrawl_disabled"`. `selected_snapshots` is refused with another
+source (`422`, `error: "selection_unsupported"`).
+
 ### POST /api/scan
 
 Submit a full scan. Returns immediately with a job id and the public `url_id`
@@ -62,13 +103,17 @@ of the future report; the scan itself runs through the queue.
     "date_from": "2015-01",
     "date_to": "2026-01",
     "exclude_keywords": ["blog"],
-    "categories": ["emails", "subdomains"]
+    "categories": ["emails", "subdomains"],
+    "source": "wayback"
   }
 }
 ```
 Everything except `domain` is optional. `depth` is one of `quick`,
-`standard`, `full`, `max`. Dates are `YYYY-MM`. Two more fields sit beside
-`config`:
+`standard`, `full`, `max`. Dates are `YYYY-MM`. `source` is the archive read:
+`"wayback"` (the default), and, only when `COMMONCRAWL_ENABLED` is set,
+`"commoncrawl"` or `"both"` (one report from the two archives; see
+[ARCHITECTURE.md](ARCHITECTURE.md#common-crawl-a-second-archive-off-by-default)).
+Two more fields sit beside `config`:
 
 - `force` (boolean): scan again even though a recent scan of the domain
   exists.
@@ -97,8 +142,9 @@ by `/api/service-status`), `cap` is lowered to it and a longer
 }
 ```
 
-`reused: true` means a recent scan of the same domain already existed and was
-returned instead of re-scanning (send `"force": true` to bypass). If the
+`reused: true` means a recent scan of the same domain, from the same
+`source`, already existed and was returned instead of re-scanning (send
+`"force": true` to bypass). If the
 domain is already being scanned right now, you are attached to that live scan
 (`reused` + `live` both true). In both cases `job_id` is empty, `url_id` is
 the one to follow, and `retention_days` says how long scans are kept.
@@ -106,8 +152,15 @@ the one to follow, and `retention_days` says how long scans are kept.
 **Errors:** `422` (invalid domain, date, category, snapshot or unknown
 field), `429` with `error: "per_ip_limit"` (too many scans in flight from one
 address, `MAX_ACTIVE_PER_IP`), `503` with `error: "archive_paused"` (requests
-to archive.org are paused, `retry_after` in seconds) or
+to archive.org are paused, `retry_after` in seconds; not for a scan of
+Common Crawl alone, which asks archive.org nothing) or
 `error: "service_full"` (the queue is full, with a `Retry-After` header).
+With another `source` than `"wayback"`: `422` with
+`error: "commoncrawl_disabled"` when the switch is off, `422` with
+`error: "selection_unsupported"` beside `selected_snapshots`. A pause of
+Common Crawl's own is not a refusal: the scan waits it out, or fails with
+`commoncrawl_paused`, `commoncrawl_blocked` or `commoncrawl_unreachable` when
+it ran on Common Crawl alone.
 
 ### Following a scan
 
@@ -278,7 +331,10 @@ kept: off the domain, unreadable, a URL over 2048 characters.
 When there is none: `{ "available": false, "reason": ... }`, `reason` being
 `disabled` (`URL_INVENTORY_MAX=0`), `no_index` (the scan was handed its
 captures and this server holds no index of the domain: none is asked for),
-`old_index` (the cached index dates from before inventories), or `error`.
+`old_index` (the cached index dates from before inventories), `commoncrawl`
+(the scan read Common Crawl alone: the inventory is built from the Wayback
+index), or `error`. A scan of both archives whose Wayback index failed has
+`no_index`.
 
 ### GET /api/s/{url_id}/urls
 
@@ -436,7 +492,7 @@ owned by an account, nothing to anyone else.
 |---|---|
 | `GET /api/health` | `{ status, active_jobs, uptime_seconds, version, commit, built_at }`. The last two are empty outside a Docker build. |
 | `GET /api/stats` | `{ total_scans_run, active_jobs }`. |
-| `GET /api/service-status` | One call for the interface: `archive` (archive.org health and the current request rate) and `service`, described below. |
+| `GET /api/service-status` | One call for the interface: `archive` (archive.org health and the current request rate) and `service`, described below; with `COMMONCRAWL_ENABLED`, `commoncrawl` too: `state` (`ok`, `slow`, `paused`), `message`, `cooldown_remaining`, and the state of each host (`index`, `data`). |
 | `GET /api/archive-status` | archive.org health alone: `state` (`ok`, `slow` or `paused`), `message`, `cooldown_remaining`, `last_latency`, `rate_per_minute`. |
 | `GET /api/diagnostics` | For whoever runs the instance, after archive.org has slowed it down or blocked it. Answered only when `CONFIG_PANEL_ENABLED` (`404` otherwise). Names no domain and no scan. Described below. |
 
@@ -453,6 +509,7 @@ owned by an account, nothing to anyone else.
 | `config_panel`, `setup_completed` | Whether `/api/config` is enabled, and whether the first-run wizard is done. |
 | `snapshot_ceiling` | The ceiling a scan is trimmed to (`HOSTED_SNAPSHOT_CEILING`); `0` means none. |
 | `max_selected_snapshots` | The longest `selected_snapshots` list a scan request may carry (5000). |
+| `sources` | The archives a scan may read here: `["wayback"]`, or `["wayback", "commoncrawl"]` when `COMMONCRAWL_ENABLED` is set. The scan form offers a choice only in the second case. |
 
 `/api/diagnostics`:
 
@@ -465,6 +522,7 @@ owned by an account, nothing to anyone else.
 | `incidents` | Abnormal answers: `since_start` per `endpoint/kind`, `last_24h` the same from the incident log, `last` the latest (`kind`, `endpoint`, `http_status`, `at`). |
 | `queue` | Scans `active` and `waiting`. |
 | `index_cache` | The cached indexes: `files`, `bytes`, `max_bytes`, `max_age_seconds`, queries `not_asked_again` for now (a recent failure), index requests `in_flight`. |
+| `commoncrawl` | Only with `COMMONCRAWL_ENABLED`. Per host (`index`, `data`): the rate in force (`rate_per_minute`), `pause_remaining`, `refusals`, `pauses`, `paused_seconds`, `requests` sent and `answers` by outcome since the start, and the `breaker` (`open`, `hard_block`, `cooldown_remaining`, `recent_failures`, `seconds_since_last_success`). Kept apart from the archive.org figures above. |
 | `last_scans` | The last ten scans that ended: an eight-character reference (`job`, not the id), `status`, `error`, `ended_at`, `pages_selected`, `pages_scraped`, `pages_failed`, `connections_opened`, `duration_seconds`, what each cost archive.org (`archive`: requests, incidents, rate cuts, pauses, average and final rate) and where its time went (`timings`, seconds per phase). The same two objects are in each scan's `meta` (`archive`, `timings`). |
 
 ## Self-host configuration
