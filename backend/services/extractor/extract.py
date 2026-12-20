@@ -1170,12 +1170,35 @@ def _cat_technologies(ctx: ExtractionContext) -> None:
     extract_technologies(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
 
 
+# Punctuation the URL pattern takes from the sentence around the URL.
+_BUCKET_TRAILING_RE = re.compile(r"[).,;:'\"\]\\]+$")
+# Parameters that make the URL a signed one: kept in the key, since two
+# signatures are two grants.
+_BUCKET_SIGNED_RE = re.compile(r"[?&](?:x-amz-signature|signature|sig|x-goog-signature)=", re.IGNORECASE)
+
+
+def _bucket_url(raw: str) -> str:
+    """The URL as the page meant it: JSON "\\/" and "&amp;" undone, trailing
+    punctuation dropped, the host in lowercase and nothing else. Object keys
+    and signatures are case-sensitive: the whole value used to be lowercased,
+    so B.png and b.png were one object and a signed URL no longer worked."""
+    url = _BUCKET_TRAILING_RE.sub("", raw.replace("\\/", "/").replace("&amp;", "&"))
+    cut = len(url)
+    for stop in "/?#":
+        i = url.find(stop)
+        if i != -1:
+            cut = min(cut, i)
+    return url[:cut].lower() + url[cut:]
+
+
 def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
     for pattern in CLOUD_BUCKET_PATTERNS:
         for match in pattern.finditer(ctx.raw_text):
-            bucket = match.group(0).lower()
-            update_entity(ctx.accum["cloud_buckets"], bucket, ctx.month,
-                          {"value": bucket, "bucket": bucket_key(bucket)})
+            url = _bucket_url(match.group(0))
+            # One object, whatever cache-busting parameter follows it.
+            key = url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0]
+            update_entity(ctx.accum["cloud_buckets"], key, ctx.month,
+                          {"value": url, "bucket": bucket_key(url)})
 
 
 # Some "API keys" are designed to be public (frontend SDK keys, OAuth

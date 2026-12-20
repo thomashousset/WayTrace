@@ -148,20 +148,40 @@ LABEL_EDGE_ALNUM = r"(?<![a-z0-9\-])(?:-++|[a-z0-9]++-++)??\b"
 # a `[a-z0-9]`-led label) so a run of dashes can't be split many ways: the old
 # `(?:[.\-][a-z0-9\-]+)*` overlapped separator and body and backtracked
 # exponentially (a ~50-char archived string could freeze the extraction worker).
+# The host must start where a name starts: BUCKET_NAME.s3.amazonaws.com (a
+# documentation placeholder) used to give the bucket "name", and the
+# path-style branch could start inside a virtual-hosted name.
 S3_RE = re.compile(
+    r"(?<![a-z0-9_.\-])"
     r"(?:[a-z0-9][a-z0-9.\-]{0,62}\.s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com"
     r"|s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com/[a-z0-9._\-]+)"
     r"[^\s\"'<>]*",
     re.IGNORECASE,
 )
-GCS_RE = re.compile(r"storage\.googleapis\.com/[a-z0-9._\-]+", re.IGNORECASE)
+# Google Cloud Storage, virtual-hosted (<bucket>.storage.googleapis.com) or
+# path-style (storage.googleapis.com/<bucket>, storage.cloud.google.com),
+# with the object path kept as for S3. Only the path style was known, so
+# acme.storage.googleapis.com/a.png gave the bucket "a.png", and
+# firebasestorage.googleapis.com/v0/... the bucket "v0".
+GCS_RE = re.compile(
+    r"(?<![a-z0-9_.\-])"
+    r"(?:[a-z0-9][a-z0-9._\-]{1,62}\.storage\.googleapis\.com"
+    r"|storage\.(?:googleapis|cloud\.google)\.com/[a-z0-9][a-z0-9._\-]{1,62})"
+    r"[^\s\"'<>]*",
+    re.IGNORECASE,
+)
+# Firebase Storage: the bucket is the path segment after /v0/b/.
+FIREBASE_STORAGE_RE = re.compile(
+    r"(?<![a-z0-9_.\-])firebasestorage\.googleapis\.com/v0/b/[a-z0-9][a-z0-9._\-]{1,100}[^\s\"'<>]*",
+    re.IGNORECASE,
+)
 # Both start on the first character of the host (the lookbehind), not on each
 # of its characters in turn: a long run of letters and digits with no bucket
 # host at its end was otherwise rescanned from every position.
 AZURE_RE = re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
 DO_SPACES_RE = re.compile(r"(?<![a-z0-9.\-])[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
 
-CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE)
+CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE, FIREBASE_STORAGE_RE)
 
 # --- API Keys / Secrets ---
 

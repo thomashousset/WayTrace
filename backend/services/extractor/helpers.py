@@ -427,12 +427,15 @@ _BUCKET_SHAPES = (
     # separator AND inside the piece, a run of hyphens split every possible
     # way: "s3" plus 60 hyphens froze the worker for hours.
     (re.compile(r"^s3(?:[.\-][a-z0-9\-]+(?:\.[a-z0-9\-]+)*)?\.amazonaws\.com/(?P<b>[a-z0-9._\-]+)"), "s3"),
-    (re.compile(r"^storage\.googleapis\.com/(?P<b>[a-z0-9._\-]+)"), "gcs"),
+    (re.compile(r"^(?P<b>[a-z0-9][a-z0-9._\-]{0,62})\.storage\.googleapis\.com(?:[/:?#]|$)"), "gcs"),
+    (re.compile(r"^storage\.(?:googleapis|cloud\.google)\.com/(?P<b>[a-z0-9._\-]+)"), "gcs"),
+    (re.compile(r"^firebasestorage\.googleapis\.com/v0/b/(?P<b>[a-z0-9._\-]+)"), "gcs"),
     # <account>.blob.core.windows.net[/<container>]
     (re.compile(r"^(?P<b>[a-z0-9]+\.blob\.core\.windows\.net(?:/[a-z0-9\-$]+)?)"), "azure"),
     # <region>.digitaloceanspaces.com/<bucket> (path-style), then virtual-hosted
     (re.compile(r"^[a-z]{3}\d\.digitaloceanspaces\.com/(?P<b>[a-z0-9.\-]+)"), "do"),
-    (re.compile(r"^(?P<b>[a-z0-9.\-]+?)\.(?:[a-z]{3}\d)\.digitaloceanspaces\.com|"
+    # The CDN endpoint adds ".cdn" after the region: not part of the name.
+    (re.compile(r"^(?P<b>[a-z0-9.\-]+?)\.(?:[a-z]{3}\d)(?:\.cdn)?\.digitaloceanspaces\.com|"
                 r"^(?P<b2>[a-z0-9.\-]+)\.digitaloceanspaces\.com"), "do"),
 )
 
