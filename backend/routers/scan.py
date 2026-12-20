@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -27,7 +28,7 @@ from models import (
     SubdomainGroup,
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
-from services import archive_events, archive_health, archive_rate
+from services import archive_events, archive_health, archive_lock, archive_rate
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -261,6 +262,25 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
     )
 
 
+@asynccontextmanager
+async def _archive_turn_for_scan(job_id: str):
+    """This machine's turn to talk to archive.org, for one scan.
+
+    A command-line scan in another process runs its own governor; the two
+    would add their rates up. The scan waits for that process to be done
+    (scans of this server share one turn, they already share one governor).
+    The wait is not counted in the scan's time limit."""
+    try:
+        async with archive_lock.archive_turn(wait_seconds=0):
+            yield
+            return
+    except archive_lock.ArchiveBusy:
+        pass
+    logger.info("Job {} waits for another WayTrace process to finish with archive.org", job_ref(job_id))
+    async with archive_lock.archive_turn():
+        yield
+
+
 async def run_scan(
     job_id: str,
     config: ScanConfig | None = None,
@@ -309,10 +329,11 @@ async def run_scan(
             pass
         logger.info("Scan started for job {}", job_ref(job_id))
 
-        await asyncio.wait_for(
-            _scan_pipeline(job_id, domain, start, config, selected_snapshots),
-            timeout=settings.scan_timeout_seconds,
-        )
+        async with _archive_turn_for_scan(job_id):
+            await asyncio.wait_for(
+                _scan_pipeline(job_id, domain, start, config, selected_snapshots),
+                timeout=settings.scan_timeout_seconds,
+            )
     except asyncio.TimeoutError as exc:
         logger.warning("Job {} timed out after {}s", job_ref(job_id), settings.scan_timeout_seconds)
         code, message = classify_failure(exc)
@@ -1037,6 +1058,9 @@ def _get_assembly_sem() -> asyncio.Semaphore:
     return _assembly_sem
 
 
+_PREFLIGHT_TURN_WAIT_SECONDS = 10.0
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
 async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
@@ -1048,7 +1072,18 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
     send a request while the breaker is open.
     """
     try:
-        cdx_result = await _fetch_index(body.domain)
+        # A preflight does not wait long for another WayTrace process on this
+        # machine (a command-line scan) to give up its turn: it says so.
+        async with archive_lock.archive_turn(wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
+            cdx_result = await _fetch_index(body.domain)
+    except archive_lock.ArchiveBusy:
+        raise HTTPException(
+            status_code=503,
+            detail={"error": "archive_busy_local",
+                    "message": "Another WayTrace process on this machine is using archive.org "
+                               "(a command-line scan, most likely). Try again once it has finished.",
+                    "retry_after": 60},
+        )
     except RuntimeError as exc:
         # The code and its sentence, as a failed scan records them. The raw
         # exception used to be the message, archive URL included, followed by
@@ -1098,8 +1133,8 @@ def _apply_hosted_ceiling(
 
     - user-selected snapshots over the ceiling are trimmed to a representative
       year-proportional subset (not just the newest N),
-    - otherwise the per-scan cap is clamped down, and a missing cap is defaulted
-      to the ceiling so a hosted scan is "max but bounded".
+    - otherwise an explicit per-scan cap is clamped down; a missing cap is left
+      to the depth, which filter_snapshots bounds by the ceiling.
     """
     ceiling = settings.hosted_snapshot_ceiling
     if not ceiling or ceiling <= 0:
@@ -1108,10 +1143,11 @@ def _apply_hosted_ceiling(
         if len(sel_snaps) > ceiling:
             sel_snaps = _allocate_budget_by_year(sel_snaps, ceiling)
         return config, sel_snaps
-    if config is None:
-        return ScanConfig(cap=ceiling), sel_snaps
-    if config.cap is None:
-        return config.model_copy(update={"cap": ceiling}), sel_snaps
+    # A missing cap stays missing: each depth has its own (quick: 500), and
+    # filter_snapshots bounds it by the ceiling. Filling it in with the
+    # ceiling made a quick scan read up to the ceiling.
+    if config is None or config.cap is None:
+        return config, sel_snaps
     if config.cap > ceiling:
         return config.model_copy(update={"cap": ceiling}), sel_snaps
     return config, sel_snaps

@@ -201,20 +201,12 @@ def _database_path() -> Path:
 
 
 def _lock_paths() -> list[Path]:
-    """Beside the database, so that two containers sharing the /data volume
-    take turns, and in the temporary directory, so that two commands run by
-    the same user with different databases do too."""
-    paths = []
-    folder = _database_path().parent
-    if folder.is_dir() and os.access(folder, os.W_OK):
-        paths.append(folder / ".waytrace-archive.lock")
-    uid = os.getuid() if hasattr(os, "getuid") else "user"
-    paths.append(Path(tempfile.gettempdir()) / f"waytrace-archive-{uid}.lock")
-    unique: list[Path] = []
-    for p in paths:
-        if p.resolve() not in [u.resolve() for u in unique]:
-            unique.append(p)
-    return unique
+    """The files the server locks too (services/archive_lock.py): beside the
+    database, so that two containers sharing the /data volume take turns, and
+    in the temporary directory, so that two commands run by the same user with
+    different databases do too."""
+    from services.archive_lock import lock_paths
+    return lock_paths()
 
 
 @contextlib.asynccontextmanager
@@ -222,48 +214,18 @@ async def _archive_turn(emit):
     """Wait for this machine's turn to talk to archive.org.
 
     Each process has its own rate governor and circuit breaker, so two
-    commands started side by side would each send at the full rate. They take
-    turns on a file lock instead, released when the process ends, however it
-    ends. Where file locks do not exist (Windows), this does nothing."""
-    try:
-        import fcntl
-    except ImportError:
+    commands, or a command and a server, started side by side would each send
+    at the full rate. They take turns on the file lock of
+    services/archive_lock.py, which the server takes too, released when the
+    process ends, however it ends. One command runs one scan, so inside this
+    process the turn is never shared with another scan."""
+    from services.archive_lock import archive_turn
+
+    def _told(holder, lock):
+        emit({"event": "waiting", "holder": holder, "lock": lock})
+
+    async with archive_turn(on_wait=_told):
         yield
-        return
-    held = []
-    try:
-        for path in _lock_paths():
-            try:
-                handle = open(path, "a+")
-            except OSError:
-                # Not ours to open (another user's lock file): the other
-                # lock still makes this user's commands take turns.
-                continue
-            told = False
-            while True:
-                try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if not told:
-                        handle.seek(0)
-                        holder = handle.read().strip()
-                        emit({"event": "waiting", "holder": holder or None, "lock": str(path)})
-                        told = True
-                    await asyncio.sleep(1.0)
-            handle.seek(0)
-            handle.truncate()
-            handle.write(str(os.getpid()))
-            handle.flush()
-            held.append(handle)
-        yield
-    finally:
-        for handle in reversed(held):
-            with contextlib.suppress(OSError):
-                handle.seek(0)
-                handle.truncate()
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-            handle.close()
 
 
 def _peek(path: Path) -> dict:
@@ -714,7 +676,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                 ceiling = settings.hosted_snapshot_ceiling
                 if ceiling and ceiling > 0:
                     pages = min(pages, ceiling)
-                trimmed = len(filter_snapshots(rows, config)["selected"]) > pages
+                trimmed = len(filter_snapshots(rows, config, apply_ceiling=False)["selected"]) > pages
                 age = _index_age(index)
                 return {
                     "domain": domain,

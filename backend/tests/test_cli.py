@@ -7,6 +7,8 @@ where the download itself matters, the real scraper talks to a fake HTTP
 session. The network guard of conftest.py fails a test that tries to leave.
 """
 import asyncio
+import sys
+from pathlib import Path
 import json
 import re
 import signal
@@ -264,30 +266,62 @@ def test_one_scan_at_a_time_in_a_process(archive):
     assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
 
 
+_TURN_SCRIPT = r"""
+import asyncio, sys, time
+sys.path.insert(0, sys.argv[1])
+from services.archive_lock import archive_turn
+
+async def main(hold):
+    told = []
+    async with archive_turn(on_wait=lambda holder, lock: told.append(holder)):
+        print("in", time.monotonic(), "waited" if told else "free", flush=True)
+        await asyncio.sleep(hold)
+    print("out", time.monotonic(), flush=True)
+
+asyncio.run(main(float(sys.argv[2])))
+"""
+
+
+def _turn_process(tmp, hold):
+    import os
+    import subprocess
+    script = tmp / "turn.py"
+    script.write_text(_TURN_SCRIPT)
+    backend = Path(__file__).resolve().parents[1]
+    return subprocess.Popen([sys.executable, str(script), str(backend), str(hold)],
+                            stdout=subprocess.PIPE, text=True, env=dict(os.environ))
+
+
+def _times(proc):
+    out, _ = proc.communicate(timeout=30)
+    return {line.split()[0]: (float(line.split()[1]), line.split()[2:]) for line in out.splitlines()}
+
+
 def test_two_processes_take_turns(archive):
-    """Each process has its own governor: two commands at once would add
-    their rates up. The second waits for the first, on a file lock."""
+    """Each process has its own governor: two commands at once, or a command
+    and a server, would add their rates up. The second waits for the first, on
+    the file lock both take (services/archive_lock.py)."""
+    import time
+    _, _, tmp = archive
+    first = _turn_process(tmp, 1.5)
+    time.sleep(0.6)
+    second = _turn_process(tmp, 0)
+    a, b = _times(first), _times(second)
+    assert b["in"][0] >= a["out"][0]
+    assert b["in"][1] == ["waited"] and a["in"][1] == ["free"]
+
+
+def test_the_command_line_and_the_server_share_the_turn(archive):
+    """The server takes the same lock around a scan: run_scan, inside a
+    command, shares the command's turn instead of waiting for itself."""
     import waytrace
-    events: list = []
+    from services import archive_lock
 
     async def scenario():
-        order = []
-
-        async def holder():
-            async with waytrace._archive_turn(lambda e: None):
-                order.append("first in")
-                await asyncio.sleep(1.2)
-                order.append("first out")
-
-        async def waiter():
-            await asyncio.sleep(0.2)
-            async with waytrace._archive_turn(events.append):
-                order.append("second in")
-        await asyncio.gather(holder(), waiter())
-        return order
-    order = asyncio.run(scenario())
-    assert order == ["first in", "first out", "second in"]
-    assert events and events[0]["event"] == "waiting"
+        async with waytrace._archive_turn(lambda e: None):
+            async with archive_lock.archive_turn(wait_seconds=0):
+                return True
+    assert asyncio.run(scenario())
 
 
 def _archived_hosts(records) -> set:
