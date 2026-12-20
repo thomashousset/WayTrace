@@ -16,11 +16,36 @@ Thanks for your interest in WayTrace.
    pip install -r requirements.txt -r requirements-dev.txt
    ```
 4. Make your change and add tests.
-5. Run the full suite:
+5. Run the suite (see [Tests](#tests)):
    ```bash
-   python -m pytest tests/ -v
+   python -m pytest tests -q
    ```
 6. Open a PR targeting `main`.
+
+## Tests
+
+```bash
+cd backend
+python -m pytest tests -q     # about a minute, no network needed
+```
+
+- **The suite never touches the network.** `tests/conftest.py` blocks every
+  connection and DNS lookup that is not loopback, and fails the test that
+  attempted one with the host it asked for. This is what keeps a test run
+  from sending requests to archive.org. If your test needs a scan or a fetch,
+  replace it with a test double: see `dispatched_scans` in `tests/test_api.py`,
+  or patch `fetch_cdx_snapshots` / `scrape_snapshots` as the pipeline tests do.
+- **The suite writes nothing in the repository.** Its database, log and CDX
+  cache go to a temporary directory.
+- The browser tests in `tests/e2e` are skipped unless you opt in:
+  `playwright install chromium`, then `WT_E2E=1 python -m pytest tests/e2e`.
+- Lint with `ruff check .` from the repository root (`pip install ruff`; CI
+  uses the version pinned in `.github/workflows/ci.yml`). The rule set in
+  `pyproject.toml` is narrow on purpose: real errors only, no formatting.
+
+CI runs three jobs on every pull request: the lint, the suite on Python 3.12
+and 3.13, and a build of the Docker image followed by a smoke test (the
+container starts and answers on `/api/health`).
 
 ## Commit messages
 
