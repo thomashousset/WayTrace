@@ -140,7 +140,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Google_API"): ["AIza" + token(35, BASE62, "gapi")],
     ("api_keys", "Google_OAuth_Client"): [_d(12, "goc") + "-" + token(32, LOWER_ALNUM, "goc") + ".apps.googleusercontent.com"],
     ("api_keys", "Stripe"): ["sk_" + "live_" + token(24, BASE62, "stripe")],
-    ("api_keys", "Mailgun"): ["key-" + token(32, BASE62, "mailgun")],
+    ("api_keys", "Mailgun"): ["mailgun_api_key=key-" + token(32, BASE62, "mailgun")],
     ("api_keys", "Twilio"): ["twilio_sid=AC" + token(32, HEX, "twilio")],
     ("api_keys", "SendGrid"): ["SG." + token(22, BASE62, "sg1") + "." + token(43, BASE62, "sg2")],
     ("api_keys", "Slack_Webhook"): ["https://hooks.slack.com/services/T" + token(8, UPPER_ALNUM, "sw1")
@@ -162,6 +162,22 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Shopify"): ["shp" + "at_" + token(32, HEX, "shopify")],
     ("api_keys", "Linear"): ["lin" + "_api_" + token(40, BASE62, "linear")],
     ("api_keys", "npm"): ["np" + "m_" + token(36, BASE62, "npm")],
+    ("api_keys", "Slack_App_Token"): ["xapp-1-A0" + token(9, UPPER_ALNUM, "xa") + "-" + _d(13, "xa") + "-" + token(64, HEX, "xa")],
+    ("api_keys", "Mapbox_Secret"): ["sk.eyJ" + token(30, BASE62, "ms1") + "." + token(30, BASE62, "ms2")],
+    ("api_keys", "Stripe_Webhook"): ["wh" + "sec_" + token(32, BASE62, "whsec")],
+    ("api_keys", "PyPI"): ["pypi-" + "AgEIcHlwaS5vcmc" + token(60, BASE62, "pypi")],
+    ("api_keys", "DockerHub"): ["dckr" + "_pat_" + token(27, BASE62, "docker")],
+    ("api_keys", "Google_OAuth_Secret"): ["GOC" + "SPX-" + token(28, BASE62, "gocspx")],
+    ("api_keys", "Google_OAuth_Token"): ["ya29." + token(60, BASE62, "ya29")],
+    ("api_keys", "Mailchimp"): [token(32, HEX, "mailchimp") + "-us12"],
+    ("api_keys", "Square"): ["sq0" + "atp-" + token(22, BASE62, "square")],
+    ("api_keys", "age_Secret_Key"): ["AGE-SECRET-KEY-1" + token(58, "QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", "age")],
+    ("api_keys", "Postman"): ["PMAK-" + token(24, HEX, "pm1") + "-" + token(34, HEX, "pm2")],
+    ("api_keys", "Vault"): ["hvs." + token(90, BASE62, "vault")],
+    ("api_keys", "Grafana"): ["glsa_" + token(32, BASE62, "graf") + "_" + token(8, HEX, "graf")],
+    ("api_keys", "Doppler"): ["dp.pt." + token(43, BASE62, "doppler")],
+    ("api_keys", "NewRelic"): ["NRAK-" + token(27, UPPER_ALNUM, "newrelic")],
+    ("api_keys", "Airtable"): ["pat" + token(14, BASE62, "air") + "." + token(64, HEX, "air")],
     # --- trackers ---------------------------------------------------------
     ("trackers", "GA_Universal"): ["ga('create','UA-7654321-2','auto');"],
     ("trackers", "GA4"): ["gtag('config','G-7KXQ2PLM3Z');"],
@@ -420,6 +436,8 @@ _HAND_MISSES = {
     ("api_keys", "Telegram_Bot", 0): _d(7, "tg") + ":" + token(35, BASE62, "tg"),
     # Nine characters, not ten.
     ("trackers", "GA4", 0): "gtag('config','G-7KXQ2PLM3');",
+    # A body one character short.
+    ("api_keys", "Grafana", 0): "glsa_" + token(31, BASE62, "graf") + "_" + token(8, HEX, "graf"),
 }
 
 

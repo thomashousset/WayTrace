@@ -99,7 +99,9 @@ class TestSecretPatternsExtended:
 
     def test_slack_bot_token_matched(self):
         from services.extractor.patterns import SLACK_TOKEN_RE
-        token = "xoxb-" + "1" * 12 + "-" + "2" * 13 + "-" + "A" * 16
+        # A bot token ends on 24 characters; the pattern now asks for 20 or
+        # more ("xoxb-1234-5678-abcd" in a guide ranked as a leaked key).
+        token = "xoxb-" + "1" * 12 + "-" + "2" * 13 + "-" + "A" * 24
         assert SLACK_TOKEN_RE.search(token)
 
     def test_google_oauth_client_id_matched(self):
