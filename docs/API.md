@@ -495,7 +495,7 @@ owned by an account, nothing to anyone else.
 
 | Method and path | Description |
 |---|---|
-| `GET /api/health` | `{ status, active_jobs, uptime_seconds, version, commit, built_at }`. The last two are empty outside a Docker build. |
+| `GET /api/health` | `{ status, active_jobs, uptime_seconds, version, commit, built_at, instance }`. `commit` and `built_at` are empty outside a Docker build. `instance` is a salted hash of the instance id (not the id archive.org sees): the command line compares it with its own to tell a server working in another database, which does not take turns with it. |
 | `GET /api/stats` | `{ total_scans_run, active_jobs }`. |
 | `GET /api/service-status` | One call for the interface: `archive` (archive.org health and the current request rate) and `service`, described below; with `COMMONCRAWL_ENABLED`, `commoncrawl` too: `state` (`ok`, `slow`, `paused`), `message`, `cooldown_remaining`, and the state of each host (`index`, `data`). |
 | `GET /api/archive-status` | archive.org health alone: `state` (`ok`, `slow` or `paused`), `message`, `cooldown_remaining`, `last_latency`, `rate_per_minute`. |

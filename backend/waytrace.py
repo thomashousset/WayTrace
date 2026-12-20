@@ -286,6 +286,55 @@ def _check_machine(emit) -> None:
         emit({"event": "scans_in_flight", "count": seen["scans_in_flight"]})
 
 
+# Where a WayTrace server of this machine answers, for _check_local_server.
+# WAYTRACE_SERVER_URL changes it, "off" turns the check off (the test suite
+# does). Only a loopback address is ever asked.
+_LOCAL_SERVER_URL = "http://127.0.0.1:8000"
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _probe_local_server(url: str) -> dict | None:
+    """What a WayTrace server at `url` says of itself (/api/health), or None
+    when nothing that looks like one answers there within half a second."""
+    import urllib.request
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or parsed.hostname not in _LOOPBACK_HOSTS:
+            return None
+        # No proxy from the environment: the question is about this machine.
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url.rstrip("/") + "/api/health", timeout=0.5) as resp:
+            data = json.loads(resp.read(65536))
+    except Exception:
+        return None
+    if not isinstance(data, dict) or "active_jobs" not in data or "version" not in data:
+        return None
+    return data
+
+
+async def _check_local_server(emit) -> None:
+    """Say so when a WayTrace server of this machine works in another
+    database than this command. The two take turns with archive.org on the
+    lock beside the database and on one in the temporary directory
+    (services/archive_lock.py). A server in Docker has neither in common
+    with a command run from the sources on the host: its database is in the
+    /data volume, its temporary directory its own. Both would then send at
+    their full rate, from the same address. Nothing is held back here: two
+    processes of one user outside containers still share the second lock,
+    and a server that is idle sends nothing."""
+    url = os.environ.get("WAYTRACE_SERVER_URL", _LOCAL_SERVER_URL).strip()
+    if not url or url.lower() == "off":
+        return
+    seen = await asyncio.to_thread(_probe_local_server, url)
+    if seen is None:
+        return
+    from services import identity
+    if seen.get("instance") and seen.get("instance") == identity.fingerprint(await identity.get_instance_id()):
+        return
+    emit({"event": "local_server", "url": url, "version": seen.get("version"),
+          "active_jobs": seen.get("active_jobs")})
+
+
 @contextlib.asynccontextmanager
 async def _database(save: bool):
     """The configured database, or, with save=False, a scratch one deleted on
@@ -550,6 +599,7 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                               "period": [meta.get("date_first_seen"), meta.get("date_last_seen")]})
                         return report
                 _check_machine(emit)
+                await _check_local_server(emit)
                 from services import archive_health
                 if archive_health.is_open():
                     raise ArchiveUnavailable(archive_health.status()["message"], "archive_paused")
@@ -696,6 +746,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
             async with _database(True):
                 await _apply_saved_settings()
                 _check_machine(emit)
+                await _check_local_server(emit)
                 emit({"event": "step", "step": "Reading the capture index..."})
                 try:
                     index = await _fetch_index(domain)
@@ -982,6 +1033,12 @@ class Progress:
         elif kind == "waiting":
             holder = f" (process {event['holder']})" if event.get("holder") else ""
             self.say(f"Waiting for another WayTrace scan on this machine to end{holder}...")
+        elif kind == "local_server":
+            self.warn(f"a WayTrace server answers at {event['url']} and does not work in this command's "
+                      "database (DATABASE_URL). If it runs in Docker, the two do not take turns with "
+                      "archive.org and their requests add up: run the command in its container "
+                      "(docker compose run --rm -T waytrace python -m waytrace ...), or stop the server "
+                      "while the command runs.")
         elif kind == "scans_in_flight":
             self.warn(f"the database records {event['count']} scan(s) queued or running. If a WayTrace "
                       "server is running them right now, its requests to archive.org and this "

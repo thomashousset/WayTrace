@@ -187,6 +187,13 @@ than the one the other process could have climbed back to. A restart, the
 Settings page's restart button included, or a command-line scan handing over
 to the server, no longer starts again at full rate.
 
+The turn is a file lock (`services/archive_lock.py`), beside the database and
+in the temporary directory. A server in a container and a command run from
+the sources on the host share neither: nothing makes them take turns, and the
+command line only warns when the server it finds on `127.0.0.1:8000` reports
+another instance than its own (`instance` in `/api/health`, a hash of the
+instance id). With the server in Docker, the command is run in its container.
+
 Every instance sends a stable, identifiable User-Agent
 (`services/identity.py`) with a link to this project and an optional operator
 contact.

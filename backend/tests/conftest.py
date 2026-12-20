@@ -26,6 +26,9 @@ os.environ["CDX_CACHE_DIR"] = os.path.join(_SCRATCH, "cdx-cache")
 # file in the temporary directory, shared by every process of the user: two
 # suites run at once took turns on it and their timed tests failed.
 os.environ["WAYTRACE_LOCK_DIR"] = _SCRATCH
+# The command line asks a WayTrace server of this machine (127.0.0.1:8000)
+# which database it works in: never one the developer happens to be running.
+os.environ["WAYTRACE_SERVER_URL"] = "off"
 
 # A client that honours these would reach the outside through a proxy listening
 # on loopback, which the guard below has to allow. Dropping them also makes the

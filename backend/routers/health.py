@@ -23,6 +23,7 @@ def set_start_time() -> None:
 @router.get("/health", response_model=HealthResponse)
 async def health():
     active = await store.active_count()
+    from services import identity
     return HealthResponse(
         status="ok",
         active_jobs=active,
@@ -30,6 +31,7 @@ async def health():
         version=APP_VERSION,
         commit=settings.waytrace_commit,
         built_at=settings.waytrace_built_at,
+        instance=identity.fingerprint(await identity.get_instance_id()),
     )
 
 

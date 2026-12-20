@@ -97,6 +97,18 @@ it runs. Three checks do that, and each has a setting in `.env`:
 The container runs as an unprivileged user with no capabilities, on a
 read-only root filesystem; it writes to the `/data` volume and nowhere else.
 
+One WayTrace at a time talks to archive.org from a machine: processes take
+turns on a lock file beside the database and on one in the temporary
+directory. A server in a container and the command line run from the sources
+on the host have neither in common (the database is in the `/data` volume, the
+temporary directory is the container's own), so both would send at their full
+rate from the same address, above the rate measured as archive.org's refusal
+point. With the server in Docker, run the command line in its container
+(`docker compose run --rm -T waytrace python -m waytrace ...`). The command
+warns when it finds a WayTrace server on `127.0.0.1:8000` working in another
+database; it does not stop, since it cannot tell whether that server shares
+the second lock.
+
 What these checks do not give you: authentication. A scan link is a
 capability, and whoever holds it can read the report and delete it. Reports
 also contain what the archived pages contained, including credentials that
