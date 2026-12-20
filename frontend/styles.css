@@ -1366,11 +1366,20 @@
     .myscans-note > div { margin-top: var(--sp-2); }
     .myscans-list { display: flex; flex-direction: column; overflow: hidden; }
     .myscans-row {
-      display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
+      position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
       align-items: center; gap: var(--sp-2) var(--sp-4);
       min-height: 44px; padding: var(--sp-2) var(--sp-4); cursor: pointer;
       transition: background-color var(--dur-1);
     }
+    /* The domain is the row's link, stretched over the whole row; the delete
+       control sits above it. */
+    .myscans-domain::after { content: ""; position: absolute; inset: 0; }
+    .myscans-domain:focus-visible { outline: none; }
+    .myscans-row:has(.myscans-domain:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .myscans-actions { position: relative; z-index: 1; }
+    .ms-controls-q { border-bottom: 0; }
+    .ms-more { display: flex; justify-content: center; margin-top: var(--sp-4); }
+    .ms-more:empty { display: none; }
     .myscans-row + .myscans-row { border-top: 1px solid var(--border-subtle); }
     .myscans-row:hover { background: var(--surface2); }
     .myscans-domain { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2035,7 +2044,7 @@
       /* A scan of the history: its domain on a line of its own (seven
          columns left it no width at all), then its status, facts and date. */
       .myscans-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
-      .myscans-domain { flex: 1 1 calc(100% - 64px); }
+      .myscans-domain { flex: 1 1 calc(100% - 64px); white-space: normal; overflow-wrap: anywhere; }
       .myscans-actions { order: 1; margin-left: auto; }
       .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
       .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }

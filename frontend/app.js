@@ -1016,6 +1016,10 @@ const I18N_EN = {
   'home.sample.open': "Open the sample report",
   'home.scans.h': "Your scans",
   'home.ago': "{a} ago",
+  // My scans: older scans, a failure to load.
+  'hist.older': "Show older scans",
+  'hist.error': "The list of scans could not be loaded.",
+  'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
 };
 
 const I18N = {
@@ -1998,6 +2002,10 @@ const I18N = {
     'home.sample.open': "Ouvrir le rapport d'exemple",
     'home.scans.h': "Vos scans",
     'home.ago': "il y a {a}",
+    // My scans: older scans, a failure to load.
+    'hist.older': "Afficher les scans plus anciens",
+    'hist.error': "La liste des scans n'a pas pu être chargée.",
+    'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
   },
 };
 
@@ -8124,31 +8132,83 @@ function copyScanLink(uid) {
   copyText(location.origin + '/#/s/' + uid, t('Link copied'));
 }
 
+/* My scans, newest first, 50 at a time from /api/local-scans. A row is a
+   link (its domain, stretched over the row), so it opens from the keyboard
+   and in a new tab (UX-49). A failure to load says so and offers a retry: it
+   used to read "No scans yet" (UX-48). The domain filter asks the server, so
+   it finds a scan past the first 50, and "Show older scans" follows the
+   server's cursor instead of stopping at 50 without a word (UX-51). */
+let _hist = { q: '', next: null, items: [], seq: 0, timer: null };
+async function _histFetch(more) {
+  const seq = _hist.seq;
+  const p = new URLSearchParams({ limit: '50' });
+  if (_hist.q) p.set('q', _hist.q);
+  if (more && _hist.next) p.set('before', _hist.next);
+  try {
+    const r = await fetch(API + '/api/local-scans?' + p.toString());
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (seq !== _hist.seq) return true;        // a newer request took over
+    _hist.items = more ? _hist.items.concat(d.scans || []) : (d.scans || []);
+    _hist.next = d.next_before || null;
+    return true;
+  } catch (_) { return false; }
+}
+function _histRow(s) {
+  const uid = encodeURIComponent(s.url_id);
+  const dur = fmtScanDuration(s.created_at, s.completed_at);
+  return `<div class="myscans-row">`
+    + `<a class="myscans-domain" href="#/s/${uid}">${esc(s.domain)}</a>`
+    + `<span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>`
+    + `<span class="myscans-meta"><span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>`
+    + (dur ? `<span class="myscans-dur">${esc(t('took'))} ${esc(dur)}</span>` : '') + `</span>`
+    + _scanActionsCell(s.url_id, t('Delete scan'))
+    + `</div>`;
+}
+function _histDraw() {
+  const list = $('myscans-list'), more = $('ms-more');
+  if (!list) return;
+  list.innerHTML = _hist.items.length ? _hist.items.map(_histRow).join('')
+    : `<div class="myscans-note">${esc(t('No scan matches that filter.'))}</div>`;
+  if (more) more.innerHTML = _hist.next
+    ? `<button type="button" class="btn" onclick="_histMore(this)">${esc(t('hist.older'))}</button>` : '';
+}
+function _histFilter(v) {
+  clearTimeout(_hist.timer);
+  _hist.timer = setTimeout(async () => {
+    _hist.q = String(v || '').trim().toLowerCase().slice(0, 100);
+    _hist.seq += 1;
+    if (!await _histFetch(false)) { showToast(t('hist.error')); return; }
+    _histDraw();
+  }, 250);
+}
+async function _histMore(btn) {
+  if (btn) btn.disabled = true;
+  if (!await _histFetch(true)) { showToast(t('hist.error')); if (btn) btn.disabled = false; return; }
+  _histDraw();
+}
 async function renderMyScans() {
   const host = $('my-scans');
   if (!host) return;
-
-  // Solo / self-hosted build: list EVERY scan this instance has run - it's a
-  // single-user install, so they are all yours.
   host.innerHTML = '<div class="myscans-note">' + t('Loading your scans…') + '</div>';
-  let items = [];
-  try { const r = await fetch(API + '/api/local-scans?limit=50'); const d = await r.json(); items = d.scans || []; } catch (_) {}
-  if (!items.length) {
+  const q = _hist.q;
+  _hist = { q, next: null, items: [], seq: _hist.seq + 1, timer: null };
+  if (!await _histFetch(false)) {
+    host.innerHTML = `<div class="myscans-note ms-empty" role="alert"><b>${esc(t('hist.error'))}</b>`
+      + `<p>${esc(t('hist.error_p'))}</p>`
+      + `<div><button class="btn" type="button" onclick="renderMyScans()">${esc(t('Try again'))}</button></div></div>`;
+    return;
+  }
+  if (!_hist.items.length && !q) {
     host.innerHTML = '<div class="myscans-note ms-empty"><b>' + esc(t('No scans yet.')) + '</b>'
       + '<p>' + esc(t('ms.empty')) + '</p>'
       + '<div><button class="btn" onclick="location.hash=\'#/\';setTimeout(()=>document.querySelector(\'.home-search-input\')?.focus(),50)">' + t('Run a scan') + '</button></div></div>';
     return;
   }
-  host.innerHTML = '<div class="myscans-list">' + items.map(s => `
-    <div class="myscans-row" onclick="location.hash='#/s/${encodeURIComponent(s.url_id)}'">
-      <span class="myscans-domain">${esc(s.domain)}</span>
-      <span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>
-      <span class="myscans-meta">
-        <span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>
-        ${fmtScanDuration(s.created_at, s.completed_at) ? `<span class="myscans-dur">${esc(t('took'))} ${esc(fmtScanDuration(s.created_at, s.completed_at))}</span>` : ''}
-      </span>
-      ${_scanActionsCell(s.url_id, t('Delete scan'))}
-    </div>`).join('') + '</div>';
+  host.innerHTML = `<div class="ms-controls ms-controls-q"><input class="ms-filter" type="search" id="ms-q" aria-label="${escAttr(t('filter by domain…'))}"`
+    + ` placeholder="${escAttr(t('filter by domain…'))}" value="${escAttr(q)}" spellcheck="false" oninput="_histFilter(this.value)"></div>`
+    + `<div class="myscans-list" id="myscans-list"></div><div class="ms-more" id="ms-more"></div>`;
+  _histDraw();
 }
 
 // Delete affordance for a My-scans row. A scan is not trivially destroyed by a
