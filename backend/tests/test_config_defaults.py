@@ -47,3 +47,21 @@ def test_the_env_example_covers_the_settings_a_self_hoster_needs():
     for k in ("MAX_CONCURRENT_SCRAPES", "ARCHIVE_GLOBAL_CONCURRENCY",
               "SCRAPE_DELAY_MIN", "SCRAPE_DELAY_MAX"):
         assert k in keys, f"{k} is missing from the file people edit"
+
+
+# --- who may reach the instance: closed unless the operator opens it ----------
+
+def test_the_access_defaults_are_the_closed_ones(monkeypatch):
+    for var in ("CORS_ORIGINS", "ALLOWED_HOSTS", "TRUST_PROXY_HEADERS", "TRUST_CLOUDFLARE"):
+        monkeypatch.delenv(var, raising=False)
+    s = Settings(_env_file=None)
+    # The frontend is served by the backend itself: no other origin needs the
+    # API. The old default opened it, DELETE included, to whatever ran on
+    # localhost:5173 and localhost:3000 on the analyst's machine.
+    assert s.cors_origins == "" and s.cors_origin_list == []
+    # Only localhost and literal addresses until a name is declared.
+    assert s.allowed_hosts == ""
+    # A header anybody can type is not believed until a proxy is declared.
+    assert s.trust_proxy_headers is False and s.trust_cloudflare is False
+
+
