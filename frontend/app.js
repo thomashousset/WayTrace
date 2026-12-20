@@ -413,6 +413,31 @@ function _scanTabTitle(prefix, domain) {
   document.title = prefix + ' · ' + (domain || '') + ' · WayTrace';
 }
 
+// The tab of an open report names its domain. Five reports used to be five
+// tabs all called "WayTrace · OSINT recon…", and as many identical lines in
+// the browser history. The scan id never goes in: it is the key to the scan.
+// A scan that ended while the tab was in the background carries a mark until
+// the reader comes back, since the toast announcing it lasted two seconds on
+// a page nobody was looking at.
+let _scanEndedUnseen = false;
+function _reportTabTitle() {
+  const job = _r2.job;
+  if (!job || !job.domain) return;
+  const n = _r2.findings.length;
+  const s = report2State;
+  const where = s.view === 'activity' ? t('Activity')
+    : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
+  const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
+  if (where) parts.push(where);
+  parts.push('WayTrace');
+  document.title = parts.join(' · ');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !_scanEndedUnseen) return;
+  _scanEndedUnseen = false;
+  if (document.getElementById('view-results')?.classList.contains('active')) _reportTabTitle();
+});
+
 function setInstanceName(name) {
   const brand = document.querySelector('.nav-brand');
   const n = (name || '').trim();
@@ -665,6 +690,9 @@ const I18N_EN = {
   'more.all': 'Show all ({n})',
   'more.cooc': 'Show the {n} other values',
   'more.fav': 'Show the {n} other favicons',
+  'filter.in': '{n} results for “{q}” in {c}',
+  'filter.widen': 'Search every category',
+  'filter.clear': 'Clear the filter',
 };
 
 const I18N = {
@@ -1420,6 +1448,9 @@ const I18N = {
     'more.all': 'Tout afficher ({n})',
     'more.cooc': 'Afficher les {n} autres valeurs',
     'more.fav': 'Afficher les {n} autres favicons',
+    'filter.in': '{n} résultats pour « {q} » dans {c}',
+    'filter.widen': 'Chercher dans toutes les catégories',
+    'filter.clear': 'Effacer le filtre',
     'config.exposed': "Cette page n'a pas de mot de passe. Toute personne qui atteint cette adresse peut modifier ces réglages et redémarrer le serveur. Gardez l'instance sur un réseau de confiance.",
   },
 };
@@ -2038,7 +2069,8 @@ function _isRoute(hash) { return !hash || hash === '#' || hash.indexOf('#/') ===
 
 function navigate(hash) {
   if (!_isRoute(hash)) hash = '#/';
-  const parts = (hash || '#/').replace('#/', '').split('/').filter(Boolean);
+  // What follows "?" is the state of the page (see _r2UrlQuery), not a route.
+  const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
   const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog']);
@@ -2058,6 +2090,9 @@ function navigate(hash) {
   stopPublicScanPolling();
   // Clear v2 public mode when navigating away from /s/{url_id}.
   if (view !== 'scan-public') v2PublicMode = false;
+  // The tab kept "42% · example.com" or the name of a report on every page
+  // opened after it.
+  if (view !== 'scan-public') { _scanEndedUnseen = false; _defaultTitle(); }
 
   if (view === 'home') {
     // Not while a dialog is open over the page: the sign-in wall sends people
@@ -2666,6 +2701,9 @@ function renderPublicScan(job) {
   const actions = $('public-scan-actions');
   if (status !== 'running') _runStats = null;   // reset between phases / scans
   if (status === 'queued') _scanTabTitle(t('In queue'), job.domain);
+  // A scan that ends while the tab is in the background says how in its
+  // title. The report sets its own (see _reportTabTitle).
+  else if (status === 'failed' || status === 'cancelled') _scanTabTitle(t(status === 'failed' ? 'Failed' : 'Cancelled'), job.domain);
   else if (status !== 'running') _defaultTitle();
 
   if (status === 'queued') {
@@ -2779,6 +2817,7 @@ function renderPublicScan(job) {
     // to the rich results view via the adapter.
     if (body) body.innerHTML = '';
     if (meta) meta.innerHTML = '';
+    _scanEndedUnseen = (prevStatus === 'running' || prevStatus === 'queued') && document.hidden === true;
     renderV2InLegacyView(job);
     // Completion moment: if this scan was running in this session, a brief,
     // neutral toast on arrival ("Scan complete · N findings, M categories").
@@ -3197,7 +3236,13 @@ function _go(hash) {
   // is not an error. Anything else still reaches the global handler.
   vt.ready.catch(e => { if (e?.name !== 'AbortError') throw e; });
 }
-window.addEventListener('hashchange', () => { if (_isRoute(location.hash)) _go(location.hash); });
+window.addEventListener('hashchange', () => {
+  if (!_isRoute(location.hash)) return;
+  // Back or Forward between two states of the report on screen: apply the
+  // state, do not fetch and rebuild the scan.
+  if (_r2RestoreFromUrl()) return;
+  _go(location.hash);
+});
 
 /* The pair that travels. Only one element on the page may carry a given
    view-transition-name at a time, so the outgoing one is tagged just before the
@@ -4667,6 +4712,7 @@ let report2State = {
   view: 'cats',        // 'cats' | 'activity'
   openCat: null,       // category key, or '__all__' for the flat dump
   filter: '',          // in-category / global value filter
+  filterCat: null,     // while the filter holds text: the one category it is restricted to, or null for all
   showEmpty: false,    // rail: reveal the empty categories
   checkedCats: null,   // Activity view: Set of category keys shown as lanes
   checkedPivots: null, // Activity view: Set of "cat::value" pivots shown as lanes
@@ -4845,10 +4891,12 @@ function report2OutByDomain(on) { report2State.outByDomain = !!on; report2State.
 function report2OutShow(host) {
   report2State.outByDomain = false;
   report2State.filter = host;
+  report2State.filterCat = 'outgoing_links';
   report2State.rows = {};
   const fi = document.getElementById('r2-filter');
   if (fi) fi.value = host;
   report2RenderMain(); report2RenderRail();
+  _r2SyncUrl(true);
 }
 
 function report2FeedAll(on) { report2State.feedAll = !!on; report2Render();
@@ -4894,9 +4942,7 @@ function renderReport2(info, findings, job) {
   _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx };
   _r2Bounds();
 
-  if (!report2State.openCat || (report2State.openCat !== '__all__' && !byCat.has(report2State.openCat))) {
-    report2State.openCat = found[0] || '__all__';
-  }
+  if (!_r2CatOk(report2State.openCat)) report2State.openCat = found[0] || '__all__';
   if (!report2State.checkedCats) report2State.checkedCats = new Set(found.slice(0, 4));
   if (!report2State.checkedPivots) report2State.checkedPivots = new Set();   // opt-in
   _r2SetHeaderFavicon(info && info.name);
@@ -4958,15 +5004,91 @@ function report2RailKey(ev, cat) {
 function report2KeyActivate(ev) {
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); }
 }
-function report2SetView(v) { report2State.view = v; report2State.rows = {}; report2Render(); }
+function report2SetView(v) { report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+// A category that this scan can show: one with findings, one that was
+// searched and came back empty, or the flat list of everything.
+function _r2CatOk(c) { return !!c && (c === '__all__' || _r2.byCat.has(c) || REPORT2_SCOPE.includes(c)); }
 function report2OpenCat(c, fromRail) {
-  report2State.openCat = c; report2State.filter = ''; report2State.view = 'cats'; report2State.rows = {}; report2Render();
+  // While the filter holds text, the rail counts the matches of each category,
+  // which invites a click on one of them. That click used to empty the filter.
+  // It now narrows the search to the category; a second click, or "Show all",
+  // widens it again.
+  if (_r2Query()) report2State.filterCat = (c === '__all__' || report2State.filterCat === c) ? null : c;
+  if (c !== '__all__' || !_r2Query()) report2State.openCat = c;
+  report2State.view = 'cats'; report2State.rows = {}; report2Render();
+  _r2SyncUrl(true);
   // The rail is rebuilt on every render; without this the keyboard user who
   // just chose a category landed back at the top of the page.
   if (fromRail) document.querySelector('#r2-rail .r2-rlink.on, #r2-rail .r2-rall.on')?.focus();
 }
 function report2ToggleEmpty() { report2State.showEmpty = !report2State.showEmpty; report2Render(); }
-function report2Filter(v) { report2State.filter = v || ''; report2State.rows = {}; report2RenderMain(); report2RenderRail(); }
+function report2Filter(v) {
+  report2State.filter = v || '';
+  if (!_r2Query()) report2State.filterCat = null;
+  report2State.rows = {};
+  const fi = document.getElementById('r2-filter');
+  if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
+  report2RenderMain(); report2RenderRail();
+  _r2SyncUrlSoon();
+}
+function report2FilterClear() { report2Filter(''); document.getElementById('r2-filter')?.focus(); }
+
+/* The state of the report lives in its address: #/s/{id}?cat=…&q=…&in=…&p=…&view=…
+   Nothing survived a reload before, a colleague could not be sent "look at
+   the removed subdomains", and Back left the report instead of returning to
+   the previous category. Only what differs from a freshly opened report is
+   written, so a plain link stays plain. The fragment is never sent to the
+   server; it does enter the browser history, filter text included. */
+function _r2UrlQuery() {
+  const s = report2State, p = new URLSearchParams();
+  if (s.view === 'activity') p.set('view', 'activity');
+  if (s.openCat && s.openCat !== (_r2.found[0] || '__all__')) p.set('cat', s.openCat);
+  if (_r2Query()) p.set('q', s.filter.trim());
+  if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
+  if (s.presence !== 'all') p.set('p', s.presence);
+  return p.toString();
+}
+// "#/s/{id}?…" -> { id, query }, or null for any other address.
+function _scanRoute(hash) {
+  const m = /^#\/s\/([^/?]+)\/?(?:\?(.*))?$/.exec(hash || '');
+  if (!m) return null;
+  try { return { id: decodeURIComponent(m[1]), query: m[2] || '' }; } catch (_) { return null; }
+}
+// push: a new entry (category, view, tab), so Back returns to the previous
+// one. Otherwise the current entry is rewritten (typing in the filter).
+function _r2SyncUrl(push) {
+  if (IS_EXPORT || !_r2.job || !publicScanUrlId || _r2.job.url_id !== publicScanUrlId) return;
+  const here = _scanRoute(location.hash);
+  if (!here || here.id !== publicScanUrlId) return;
+  const q = _r2UrlQuery();
+  if (q === here.query) return;
+  try {
+    history[push ? 'pushState' : 'replaceState'](null, '', '#/s/' + encodeURIComponent(publicScanUrlId) + (q ? '?' + q : ''));
+  } catch (_) {}
+}
+const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
+// Reads the state out of a query. Everything is checked before it is kept:
+// the address is typed by anyone, and a category name ends up in handlers.
+function _r2ReadUrlState(query) {
+  const p = new URLSearchParams(query || '');
+  const name = (v) => (/^[a-z0-9_]{1,40}$/.test(v || '') ? v : null);
+  const s = report2State;
+  s.view = p.get('view') === 'activity' ? 'activity' : 'cats';
+  s.openCat = name(p.get('cat'));
+  s.filter = (p.get('q') || '').slice(0, 200);
+  s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
+  s.presence = ['live', 'gone', 'removed'].includes(p.get('p')) ? p.get('p') : 'all';
+  s.rows = {};
+}
+function _r2RestoreFromUrl() {
+  const r = _scanRoute(location.hash);
+  if (!r || IS_EXPORT || r.id !== publicScanUrlId || !_r2.job || _r2.job.url_id !== r.id) return false;
+  if (!document.getElementById('view-results')?.classList.contains('active')) return false;
+  _r2ReadUrlState(r.query);
+  if (!_r2CatOk(report2State.openCat)) report2State.openCat = _r2.found[0] || '__all__';
+  report2Render();
+  return true;
+}
 function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
 function report2ToggleCat(c) {
   const s = report2State.checkedCats;
@@ -5047,7 +5169,7 @@ function wtMenuDismiss(ev) {
 document.addEventListener('click', wtMenuDismiss);
 document.addEventListener('keydown', wtMenuDismiss);
 
-function report2SetPresence(v) { report2State.presence = v; report2State.rows = {}; report2Render(); }
+function report2SetPresence(v) { report2State.presence = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
 
 /* DEMO 2.0 (B). Every finding already carries first_seen and last_seen as month
    indices, so the report can answer a question it has never been asked: what did
@@ -5143,6 +5265,7 @@ function report2Render() {
   report2RenderMain();
   renderScrubber();
   applyScrubToRows();
+  _reportTabTitle();
 }
 
 function report2RenderRail() {
@@ -5194,8 +5317,9 @@ function report2RenderRail() {
     // how many values match in each instead of pointing at one.
     const q = _r2Query();
     if (q) {
-      const hit = all.filter(f => f.value.toLowerCase().includes(q)).length;
-      return `<div class="r2-rlink${hit ? '' : ' scrub-empty'}" role="button" tabindex="0" onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">
+      const hit = _r2CatList(c).length;
+      const only = report2State.filterCat === c;   // the search is narrowed to this category
+      return `<div class="r2-rlink${only ? ' on' : ''}${hit ? '' : ' scrub-empty'}" role="button" tabindex="0"${only ? ' aria-current="true"' : ''} onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">
       <span>${esc(catLabel(c))}</span><span class="r2-c">${hit}</span></div>`;
     }
     return `<div class="r2-rlink${on ? ' on' : ''}${dead ? ' scrub-empty' : ''}" role="button" tabindex="0"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat('${c}', true)" onkeydown="report2RailKey(event,'${c}')">
@@ -5206,7 +5330,7 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-rt"><span>${t('Found')}</span><span>${_r2.found.length}</span></div>` +
     _r2.found.map(link).join('') +
-    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-rall${report2State.openCat === '__all__' && !_r2Query() ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="i">▦</span> ${t('Show all')}</div>` +
+    `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-rall${(_r2Query() ? !report2State.filterCat : report2State.openCat === '__all__') ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="i">▦</span> ${t('Show all')}</div>` +
     `<div role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" onclick="report2ToggleEmpty()"><span>${report2State.showEmpty ? '▾' : '▸'}</span> ${_r2.empty.length} ${t('empty categories (searched)')}</div>` +
     (report2State.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '') +
     `<div class="r2-rt2">${t('Views')}</div>
@@ -5238,9 +5362,14 @@ function report2RenderMain() {
   // some thirty values matched elsewhere.
   const q = _r2Query();
   if (q) {
-    const hits = _r2.found.filter(c => _r2ApplyPresence(_r2.byCat.get(c)).some(f => f.value.toLowerCase().includes(q)));
-    const n = hits.reduce((k, c) => k + _r2ApplyPresence(_r2.byCat.get(c)).filter(f => f.value.toLowerCase().includes(q)).length, 0);
-    const line = `<p class="r2-filterall" role="status">${esc(t('filter.all').replace('{n}', n).replace('{q}', report2State.filter.trim()))}</p>`;
+    const only = report2State.filterCat && _r2CatOk(report2State.filterCat) ? report2State.filterCat : null;
+    const hits = (only ? [only] : _r2.found).filter(c => _r2CatList(c).length);
+    const n = hits.reduce((k, c) => k + _r2CatList(c).length, 0);
+    const said = (only ? t('filter.in').replace('{c}', catLabel(only)) : t('filter.all'))
+      .replace('{n}', n).replace('{q}', report2State.filter.trim());
+    const line = `<p class="r2-filterall" role="status"><span>${esc(said)}</span>`
+      + (only ? ` <button type="button" class="r2-filterbtn" onclick="report2OpenCat('__all__', true)">${esc(t('filter.widen'))}</button>` : '')
+      + ` <button type="button" class="r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`;
     main.innerHTML = line + (hits.length
       ? hits.map(c => report2CatBlock(c, false)).join('')
       : `<div class="r2-emptystate">${t('nothing matches the filter')}</div>`);
@@ -5620,6 +5749,7 @@ window.report2KeyActivate = report2KeyActivate;
 window.report2SetPresence = report2SetPresence;
 window.report2ToggleCooc = report2ToggleCooc;
 window.report2ShowMore = report2ShowMore;
+window.report2FilterClear = report2FilterClear;
 window.renderReport2 = renderReport2;
 
 
@@ -5683,6 +5813,7 @@ function renderV2InLegacyView(job) {
   // Reset per-scan report state so a freshly opened scan starts clean.
   report2State.openCat = null;
   report2State.filter = '';
+  report2State.filterCat = null;
   report2State.showEmpty = false;
   report2State.checkedCats = null;
   report2State.checkedPivots = null;
@@ -5692,6 +5823,10 @@ function renderV2InLegacyView(job) {
   report2State.view = 'cats';
   report2State.rows = {};
   report2State.favAll = false;
+  // A reload, or a link somebody was sent, opens the report where its address
+  // says: category, filter, presence tab and view.
+  { const r = IS_EXPORT ? null : _scanRoute(location.hash);
+    if (r && r.id === job.url_id && r.query) _r2ReadUrlState(r.query); }
   // The scrubber date too: left at another scan's month, it dimmed every row
   // and zeroed every rail count of a scan whose years do not include it,
   // under a label naming that foreign month.

@@ -566,29 +566,38 @@ def _many(n, cat="endpoints"):
              "last_seen": "2024-06", "occurrences": n - i, "metadata": {}} for i in range(n)]
 
 
+def _wait_rows(page, n, timeout_ms=15000):
+    # wait_for_function evaluates a string, which the app's CSP refuses.
+    for _ in range(timeout_ms // 50):
+        if page.evaluate("document.querySelectorAll('#r2-main .r2-row').length") == n:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never reached {n} rows")
+
+
 def test_a_long_category_offers_the_following_rows(live_server, page):
     _open_with(page, live_server, _many(520))
-    rows = page.locator("#r2-main .r2-row")
-    assert rows.count() == 200
+    assert page.locator("#r2-main .r2-row").count() == 200
     bar = page.locator("#r2-main .r2-more[data-kind='rows']")
     assert "200" in bar.inner_text() and "520" in bar.inner_text()
     # The heading says the list is cut, before any scrolling.
     assert "200" in page.locator("#r2-main .r2-dhead .r2-filtered").inner_text()
+    # Mark the first row: appended means it is still the same node afterwards.
+    page.evaluate("document.querySelector('#r2-main .r2-row').__kept = true")
     bar.locator(".r2-morebtn", has_text="Show 200 more").click()
-    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 400")
-    # The rows were appended: the first one is the same node as before.
-    assert page.locator("#r2-main .r2-row").first.inner_text().startswith("⧉")
+    _wait_rows(page, 400)
+    assert page.evaluate("document.querySelector('#r2-main .r2-row').__kept") is True
     page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 120 more").click()
-    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 520")
+    _wait_rows(page, 520)
     assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
     assert "/path/00519" in page.locator("#r2-main").inner_text()
 
 
 def test_show_all_fills_a_huge_category_without_freezing_the_page(live_server, page):
     _open_with(page, live_server, _many(6000))
-    page.evaluate("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f); })()")
+    page.evaluate("() => { window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f); })(); }")
     page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show all").click()
-    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 6000", timeout=15000)
+    _wait_rows(page, 6000)
     # Frames kept coming while the rows were added: the work was sliced.
     assert page.evaluate("window.__frames") > 5
     assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
@@ -609,7 +618,36 @@ def test_the_co_occurrence_panel_opens_without_dropping_appended_rows(live_serve
         f["metadata"] = {"source_page_id": f["id"] // 2}
     _open_with(page, live_server, data)
     page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 200 more").click()
-    page.wait_for_function("document.querySelectorAll('#r2-main .r2-row').length === 400")
+    _wait_rows(page, 400)
     page.locator("#r2-main .r2-row", has_text="/path/00390").locator(".r2-cooc-chip").click()
     assert page.locator("#r2-main .r2-row").count() == 400
     assert "/path/00391" in page.locator("#r2-main .r2-cooc-panel").first.inner_text()
+
+
+# --- the filter and the rail ---
+
+def test_clicking_a_category_while_filtering_narrows_the_search(live_server, page):
+    _open_report(page, live_server)
+    page.fill("#r2-filter", "oteria")
+    # Every category that matches is listed...
+    assert page.locator("#r2-main .r2-catblock").count() > 1
+    page.locator(".r2-rlink", has_text="Subdomains").first.click()
+    # ...and a click on one keeps the text and keeps only that category.
+    assert page.input_value("#r2-filter") == "oteria"
+    assert page.locator("#r2-main .r2-catblock").count() == 1
+    assert "staging.oteria.fr" in page.locator("#r2-main").inner_text()
+    assert "contact@oteria.fr" not in page.locator("#r2-main").inner_text()
+    # The way back to every category is on the page.
+    page.locator("#r2-main .r2-filterbtn", has_text="Search every category").click()
+    assert page.locator("#r2-main .r2-catblock").count() > 1
+    page.locator("#r2-main .r2-filterbtn", has_text="Clear the filter").click()
+    assert page.input_value("#r2-filter") == ""
+
+
+def test_the_tab_names_the_domain_of_the_report(live_server, page):
+    _open_report(page, live_server)
+    title = page.title()
+    assert title.startswith("oteria.fr") and title.endswith("WayTrace")
+    assert "e2etest" not in title            # the scan id is the key to the scan
+    page.locator(".r2-rlink", has_text="Tech stack").first.click()
+    assert "Tech stack" in page.title()

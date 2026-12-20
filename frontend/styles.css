@@ -2926,6 +2926,9 @@
     .r2-dhead .r2-cnt { font-family: var(--mono); font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
     .r2-filtered { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); }
     .r2-filterall { margin: 0 0 14px; font-size: var(--fs-sm); color: var(--text-dim); }
+    .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+    .r2-filterbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-xs); color: var(--accent); cursor: pointer; }
+    .r2-filterbtn:hover { text-decoration: underline; }
     .r2-copycol { margin-left: auto; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); cursor: pointer; border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 9px; transition: color .12s, border-color .12s, background .12s; }
     .r2-copycol:hover { color: var(--accent); border-color: var(--accent); }
     .r2-copycol.copied { color: var(--accent-text); background: var(--green); border-color: var(--green); }
