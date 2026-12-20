@@ -47,6 +47,44 @@ def update_entity(
         entry["_untracked"] = True
 
 
+def jsonld_text(value, _depth: int = 0) -> str:
+    """The text of a JSON-LD value, whatever its shape.
+
+    Schema.org lets a property hold a string, a number, a language-tagged
+    value ({"@value": "Acme", "@language": "fr"}), a node ({"name": ...}) or
+    a list of any of these. The readers called .strip() and len() on what
+    they got: one such value raised, and the blocks after it on the page were
+    lost. A list gives its first textual element; anything else gives "".
+    """
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, (int, float)):
+        return str(value)
+    if _depth >= 4:
+        return ""
+    if isinstance(value, dict):
+        for key in ("@value", "name"):
+            text = jsonld_text(value.get(key), _depth + 1)
+            if text:
+                return text
+        return ""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            text = jsonld_text(item, _depth + 1)
+            if text:
+                return text
+    return ""
+
+
+def jsonld_texts(value) -> list[str]:
+    """Every textual element of a JSON-LD value that may be a list
+    ("telephone": ["+33 1 ...", "+33 6 ..."])."""
+    items = value if isinstance(value, (list, tuple)) else [value]
+    return [t for t in (jsonld_text(v) for v in items) if t]
+
+
 _GIT_HOSTS = {"github.com", "gitlab.com", "bitbucket.org", "ssh.dev.azure.com",
               "vs-ssh.visualstudio.com", "codeberg.org", "git.sr.ht"}
 # 32 hex digits is a Sentry DSN key. Shorter runs are left alone: a
