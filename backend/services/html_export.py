@@ -1,10 +1,10 @@
 """Build a standalone HTML snapshot of a scan.
 
-The frontend is three files: index.html plus /styles.css and /app.js, both
-referenced by absolute path. A downloaded copy has no server under it, so
-those two references resolve to nothing and the page renders as unstyled
-markup with no scan on it. We therefore inline both files into the document,
-then inject the scan data as a
+The page a server sends is index.html, which then asks that server for
+/styles.css, /app.js and its font files under /fonts/. A downloaded copy has
+no server under it, so those references resolve to nothing and the page would
+render as unstyled markup with no scan on it. The stylesheet and the script
+are therefore inlined into the document, and the scan data is injected as a
 `<script>window.__WAYTRACE_PRELOAD__ = {...};</script>` right before
 `</head>`. The frontend JS detects this preload and skips the API round-trip,
 rendering directly from the inlined data.
@@ -12,8 +12,14 @@ rendering directly from the inlined data.
 The result really is self-contained: open it from disk, offline, no server.
 It also stays that way: the file carries its own Content-Security-Policy that
 allows the inlined script and styles and nothing else, so opening a report
-never tells a third party who is reading it. The webfont falls back to the
-system sans in the same stack, and an archived favicon to its placeholder.
+never tells a third party who is reading it. Whatever would reach for the
+network is taken out: links to another host, preload links, and from the
+stylesheet the @import rules and any @font-face that points at a file.
+
+The fonts are not embedded. The page's own font rules sit in index.html,
+switched off, and the page only switches them on when it carries no preload:
+an exported report is set in the system fonts named after them in the same
+stacks. An archived favicon falls back to its placeholder.
 """
 from __future__ import annotations
 
