@@ -49,6 +49,21 @@ _LAT_WINDOW = 300         # seconds: latency samples older than this are ignored
 _LAT_MAX_SAMPLES = 12     # keep at most this many recent samples
 _SLOW_FAIL_THRESHOLD = 2  # this many recent failures also reads as "slow"
 
+# The capture index (CDX) answers in 3 s or in 50 s from one hour to the next,
+# and when it has not answered within the time we allow, that deadline is
+# ours: archive.org refused nothing. Those expiries used to be counted with
+# the failures above, so two slow preflights, or one and a click on "try
+# again", paused every scan of the instance for three minutes. They are now
+# counted apart and pause the index alone, and the pages of a healthy scan go
+# on. Same threshold and same pause, over a longer window: an attempt is now
+# only sent with time to succeed (cdx._MIN_ATTEMPT_SHARE), so expiries come 30
+# to 45 s apart, and one person going through slow domains one after the
+# other would never have had five of them inside two minutes.
+_INDEX_FAIL_WINDOW = 300
+_index_fails: list[float] = []
+_index_open_until: float = 0.0
+_index_timeouts_total: int = 0   # since the process started, for diagnosis
+
 _lock = threading.Lock()
 _fails: list[float] = []
 _recent: list[tuple[float, bool]] = []   # (timestamp, failed), last _RECENT_OUTCOMES
@@ -103,6 +118,43 @@ def record_failure() -> None:
             _open_until = now + _COOLDOWN
             _fails.clear()
             _recent.clear()
+
+
+def record_index_timeout() -> None:
+    """The capture index did not answer within our own deadline. Counted
+    apart from record_failure(): after _FAIL_THRESHOLD of them within
+    _INDEX_FAIL_WINDOW the index is left alone for _COOLDOWN seconds
+    (index_is_open), and nothing else is paused."""
+    global _index_open_until, _index_timeouts_total
+    now = time.time()
+    with _lock:
+        _index_timeouts_total += 1
+        _index_fails[:] = [t for t in _index_fails if t > now - _INDEX_FAIL_WINDOW]
+        _index_fails.append(now)
+        if len(_index_fails) >= _FAIL_THRESHOLD:
+            _index_open_until = now + _COOLDOWN
+            _index_fails.clear()
+
+
+def record_index_success() -> None:
+    """The capture index answered: its run of expiries is over."""
+    global _index_open_until
+    with _lock:
+        _index_fails.clear()
+        if time.time() >= _index_open_until:
+            _index_open_until = 0.0
+
+
+def index_is_open() -> bool:
+    """True while the capture index is left alone after a run of expiries.
+    Index requests must not be sent; page downloads are not concerned."""
+    with _lock:
+        return time.time() < _index_open_until
+
+
+def index_seconds_remaining() -> int:
+    with _lock:
+        return max(0, int(_index_open_until - time.time()))
 
 
 def _note_outcome(now: float, failed: bool) -> None:
@@ -189,7 +241,11 @@ def status() -> dict:
         now = time.time()
         cooldown = max(0, int(_open_until - now))
         hard = _tripped_hard
-        recent_fail = len([t for t in _fails if t > now - _FAIL_WINDOW])
+        # An index that does not answer in time is slowness too, as it was
+        # when its expiries were counted with the failures.
+        recent_fail = len([t for t in _fails if t > now - _FAIL_WINDOW]) + len(
+            [t for t in _index_fails if t > now - _FAIL_WINDOW])
+        index_cooldown = max(0, int(_index_open_until - now))
         fresh = [sec for (t, sec) in _latencies if t > now - _LAT_WINDOW]
         lat = _last_latency if (now - _last_latency_at) < _LAT_WINDOW else 0.0
     med = _median(fresh)
@@ -210,7 +266,7 @@ def status() -> dict:
     # or a run of failures. One jittery spike (a single 15-50s CDX call while
     # archive.org is otherwise fine) must not trip the banner.
     sustained_slow = len(fresh) >= _SLOW_MIN_SAMPLES and med >= _SLOW_LATENCY
-    if recent_fail >= _SLOW_FAIL_THRESHOLD or sustained_slow:
+    if recent_fail >= _SLOW_FAIL_THRESHOLD or sustained_slow or index_cooldown > 0:
         sev = "very slow" if med >= _SLOW_LATENCY * 2 else "slow"
         return {
             "state": "slow", "cooldown_remaining": 0, "last_latency": round(med or lat, 1),
@@ -235,7 +291,13 @@ def snapshot() -> dict:
         now = time.time()
         return {
             "open": now < _open_until,
+            "hard_block": _tripped_hard and now < _open_until,
             "cooldown_remaining": max(0, int(_open_until - now)),
             "recent_failures": len([t for t in _fails if t > now - _FAIL_WINDOW]),
             "last_latency": round(_last_latency if (now - _last_latency_at) < 600 else 0.0, 1),
+            "index_paused": now < _index_open_until,
+            "index_cooldown_remaining": max(0, int(_index_open_until - now)),
+            "index_recent_timeouts": len(
+                [t for t in _index_fails if t > now - _INDEX_FAIL_WINDOW]),
+            "index_timeouts_total": _index_timeouts_total,
         }

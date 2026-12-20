@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from loguru import logger
 
@@ -26,7 +26,7 @@ from models import (
     SnapshotDetail,
     SubdomainGroup,
 )
-from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, fetch_cdx_snapshots
+from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
 from services import archive_health
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -370,7 +370,7 @@ def _index_retries(most: int) -> int:
     return max(0, min(most, settings.archive_retry_count))
 
 
-async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
+async def _fetch_index(domain: str) -> dict:
     """The capture index for a domain, as the preflight and the scan read it.
 
     collapse=timestamp:6 keeps path diversity (one capture per URL+month).
@@ -380,6 +380,13 @@ async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
     over the deadline. Fallback to collapse=urlkey (one per URL) if the
     month-collapse ever stalls; both keep diversity. A refusal (CdxRefused)
     is archive.org's answer about the domain, so it skips the fallback.
+
+    What a failure costs is bounded: one request per query when the index
+    does not answer (a retry is only sent with at least half its time, see
+    cdx._MIN_ATTEMPT_SHARE), 90 s at most, and the failure is then remembered
+    for a few minutes, so asking again sends nothing. Measured on an index
+    that never answers: 2 requests and 75 s, where it was 3 requests, one of
+    them with 4.9 s to answer, and 100 s.
     """
     try:
         # use_cache: a recent CDX result (preflight or scan, < 6h) is reused
@@ -394,12 +401,36 @@ async def _fetch_index(domain: str, *, cache_fallback: bool) -> dict:
     except CdxRefused:
         raise
     except RuntimeError:
-        return await fetch_cdx_snapshots(
-            domain, max_snapshots=12_000,
-            server_limit=int(12_000 * CDX_DILUTION_FACTOR),
-            deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
-            collapse="urlkey", use_cache=cache_fallback,
-        )
+        try:
+            # Cached under its own name (cdx._cache_path): it used to share
+            # the file of the query above when the scan asked, and not to be
+            # kept at all when the preflight did, after three requests.
+            return await fetch_cdx_snapshots(
+                domain, max_snapshots=12_000,
+                server_limit=int(12_000 * CDX_DILUTION_FACTOR),
+                deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
+                collapse="urlkey", use_cache=True,
+            )
+        except CdxRefused:
+            raise
+        except RuntimeError:
+            # Neither query got an answer, or archive.org cannot be asked
+            # right now. An index read earlier for this domain is still
+            # exact, it only lacks the latest captures: better than nothing,
+            # and it costs no request. Marked `stale` when past its six hours.
+            held = await cached_index(domain)
+            if held is None:
+                raise
+            logger.info("Index of {} served from an earlier answer ({}s old)",
+                        domain, int(time.time() - (held.get("cached_at") or 0)))
+            return held
+
+
+def _index_age(cdx_result: dict) -> int | None:
+    """Seconds since this index was read from archive.org, None when it has
+    just been (no cache involved)."""
+    cached_at = cdx_result.get("cached_at")
+    return max(0, int(time.time() - cached_at)) if cached_at else None
 
 
 async def _scan_pipeline(
@@ -417,6 +448,11 @@ async def _scan_pipeline(
         # donc on ne remonte pas de chiffre plutot que d'en inventer un.
         unique_paths = None
         narrow_sample = False
+        # Age of the capture index the scan chose its pages from, when it came
+        # from this server's cache; None when it was just read, or when the
+        # reader chose the captures (the scope page says how old its list is).
+        index_age = None
+        index_stale = False
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
@@ -436,7 +472,9 @@ async def _scan_pipeline(
             await store.update_job(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
-            cdx_result = await _fetch_index(domain, cache_fallback=True)
+            cdx_result = await _fetch_index(domain)
+            index_age = _index_age(cdx_result)
+            index_stale = bool(cdx_result.get("stale"))
 
             # Phase 2: Filtering
             await store.update_job(
@@ -726,6 +764,8 @@ async def _scan_pipeline(
             # quelque chose. Voir filters.is_narrow_sample.
             "unique_paths": unique_paths,
             "narrow_sample": narrow_sample,
+            "index_age_seconds": index_age,
+            "index_stale": index_stale,
             "date_first_seen": date_first,
             "date_last_seen": date_last,
             "scan_duration_seconds": duration,
@@ -846,33 +886,68 @@ def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse
     )
 
 
+# Preflights being assembled at the same time. Grouping 15 000 captures into
+# the answer takes about a second of CPU and tens of MB; eight at once used
+# 334 MB and held the event loop for a second (measured), on a route anyone
+# can call. The others wait their turn.
+_ASSEMBLY_CONCURRENCY = 2
+_assembly_sem: asyncio.Semaphore | None = None
+
+
+def _get_assembly_sem() -> asyncio.Semaphore:
+    # Bound to the running loop, like scraper._get_global_sem.
+    global _assembly_sem
+    loop = asyncio.get_running_loop()
+    if _assembly_sem is None or getattr(_assembly_sem, "_wt_loop", None) is not loop:
+        _assembly_sem = asyncio.Semaphore(_ASSEMBLY_CONCURRENCY)
+        _assembly_sem._wt_loop = loop
+    return _assembly_sem
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
-async def scan_preflight(body: JobCreate, request: Request):
+async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
     fast 502 instead of letting the UI spinner sit for 8 minutes.
+
+    The breaker is no longer looked at first: an index held in the cache
+    costs archive.org nothing and is served while scanning is paused.
+    fetch_cdx_snapshots reads the cache before anything else and refuses to
+    send a request while the breaker is open.
     """
-    if archive_health.is_open():
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "archive_paused", "message": archive_health.status()["message"],
-                    "retry_after": archive_health.seconds_remaining()},
-        )
-    # The urlkey fallback is not cached: a scan launched next must not inherit
-    # the thinner sample.
     try:
-        cdx_result = await _fetch_index(body.domain, cache_fallback=False)
+        cdx_result = await _fetch_index(body.domain)
     except RuntimeError as exc:
         # The code and its sentence, as a failed scan records them. The raw
         # exception used to be the message, archive URL included, followed by
         # advice to launch the scan, which sends the same request with the
         # same budget.
         code, message = classify_failure(exc)
+        if code == "archive_paused":
+            # Nothing was sent. Same answer as before for a paused archive.
+            paused = archive_health.is_open()
+            raise HTTPException(
+                status_code=503,
+                detail={"error": "archive_paused",
+                        "message": archive_health.status()["message"] if paused else message,
+                        "retry_after": archive_health.seconds_remaining() if paused
+                        else archive_health.index_seconds_remaining()},
+            )
         raise HTTPException(status_code=502, detail={"error": code, "message": message})
+
+    # How old the list is, for a page that wants to say so: 0 when it was
+    # just read from archive.org, and "stale" when it is an earlier answer
+    # served because the index did not give a new one.
+    if response is not None:
+        age = _index_age(cdx_result)
+        response.headers["X-Index-Age"] = str(age or 0)
+        response.headers["X-Index-Source"] = (
+            "live" if age is None else "stale-cache" if cdx_result.get("stale") else "cache")
 
     # Building the response (grouping up to 15k snapshots + thousands of Pydantic
     # models) is pure CPU; run it off the event loop so a cache-primed flood of
     # preflights can't pin the single worker.
-    return await asyncio.to_thread(_assemble_preflight, cdx_result["snapshots"], body.domain)
+    async with _get_assembly_sem():
+        return await asyncio.to_thread(_assemble_preflight, cdx_result["snapshots"], body.domain)
 
 
 # ---------------------------------------------------------------------------
