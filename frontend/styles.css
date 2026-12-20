@@ -90,6 +90,15 @@
 
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
+    /* The hidden attribute means hidden. Any rule that sets display (flex,
+       grid, inline-flex) outranks the browser's own [hidden] rule, so each
+       such element needed its own ".x[hidden] { display: none }" and the ones
+       nobody thought of stayed on screen: the category list of the scope page
+       was permanently unfolded that way. */
+    [hidden] { display: none !important; }
+    /* The skip link sends focus to <main>, which is not a control and needs no ring. */
+    #wt-main:focus { outline: none; }
+
     /* Skip link: the one control that makes a landmark worth having. Off
        screen until it takes focus, which is the first Tab on every page. */
     .skip-link {
@@ -276,8 +285,14 @@
       background: var(--accent-dim);
       box-shadow: inset 0 2px 3px rgba(0,0,0,.22);
     }
-    .nav-scan-btn:focus,
+    /* Keyboard focus used to be listed here too, which gave it the very same
+       shadow as no focus at all: the button was the one control of the bar
+       with no visible focus. Keyboard focus now takes the common ring. */
     .nav-scan-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+    }
+    .nav-scan-btn:focus:not(:focus-visible) {
       outline: none;
       box-shadow: inset 0 1px 0 rgba(255,255,255,.16), var(--shadow-sm);
     }
@@ -330,6 +345,8 @@
     .nav-icon svg { width: 17px; height: 17px; display: block; }
     .nav-icon:hover { color: var(--text-bright); border-color: var(--border); }
     .nav-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .nav-icon.active { color: var(--text-bright); border-color: var(--border); }
+    a.nav-icon { text-decoration: none; }
 
     .nav-menu { position: relative; }
     .nav-drop[hidden] { display: none; }
@@ -355,9 +372,12 @@
     .nav-drop-sep { height: 1px; background: var(--border); margin: 5px 8px; }
 
     /* On landing, hide the nav search visually but keep layout + DOM
-       (the hero form writes into #domain-input). */
+       (the hero form writes into #domain-input). visibility, not opacity
+       alone: an invisible field that can still take focus swallowed the
+       first keystrokes and two Tab stops. */
     body:has(#view-home.view.active) .navbar .nav-search {
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
     }
     /* On small screens (any view), the navbar search is too cramped, drop it
@@ -1575,8 +1595,10 @@
       transform: translate(-50%, 8px);
       height: 32px; padding: 0 16px;
       display: inline-flex; align-items: center;
+      /* The label is the page ground, whatever the palette: a fixed cream on
+         a pill that is itself cream in dark mode read at 1.06:1. */
       background: var(--text); border: 1px solid var(--text);
-      border-radius: 999px; color: #F5F1E8;
+      border-radius: 999px; color: var(--bg);
       font-size: var(--fs-sm); font-family: var(--mono);
       letter-spacing: .01em;
       box-shadow: var(--shadow-lg);
@@ -2225,6 +2247,10 @@
     .ms-tab:disabled, .wt-tab:disabled { opacity: .38; cursor: default; }
     .ms-tabn, .wt-tabn { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); }
     .ms-tab.on .ms-tabn, .wt-tab.on .wt-tabn { color: var(--accent); }
+    /* The four presence tabs of a report do not fit a phone, and the page does
+       not scroll sideways: the last one, "Removed", was off screen and out of
+       reach. They go to a second line instead. */
+    .wt-tabs { flex-wrap: wrap; }
 
     .ms-filter {
       flex: 1 1 200px; min-width: 0; background: var(--surface); color: var(--text);
@@ -2972,10 +2998,15 @@
        overrides: it used to sit before it and never applied. */
     @media (max-width: 560px) {
       .r2-colhead { display: none; }
-      .r2-row { grid-template-columns: 1fr; gap: 3px; padding: 10px 8px; }
+      /* A wrapping flex row, not a one-column grid: grid items are always
+         blocks, so "display: inline" on them did nothing and each finding
+         took four lines (value, count, dates, source). */
+      .r2-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 10px 8px; }
+      .r2-row > .r2-val { flex: 0 0 100%; }
       .r2-row .r2-occ, .r2-row .r2-span, .r2-row .r2-src { text-align: left; }
       .r2-row .r2-occ::before { content: "×"; color: var(--text-faint); }
-      .r2-row > .r2-occ, .r2-row > .r2-span, .r2-row > .r2-src { display: inline; margin-right: 12px; font-size: var(--fs-xs); }
+      .r2-row > .r2-occ, .r2-row > .r2-span, .r2-row > .r2-src { font-size: var(--fs-xs); }
+      .r2-row .r2-rm { display: inline; margin: 0 0 0 8px; }
     }
     .r2-occ b { color: var(--text); }
     .r2-span { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }

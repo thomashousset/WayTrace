@@ -1420,6 +1420,7 @@ const I18N = {
     'more.all': 'Tout afficher ({n})',
     'more.cooc': 'Afficher les {n} autres valeurs',
     'more.fav': 'Afficher les {n} autres favicons',
+    'config.exposed': "Cette page n'a pas de mot de passe. Toute personne qui atteint cette adresse peut modifier ces réglages et redémarrer le serveur. Gardez l'instance sur un réseau de confiance.",
   },
 };
 
@@ -1703,6 +1704,10 @@ async function renderConfigPage() {
   const groupsEl = $('config-groups');
   const disabledEl = $('config-disabled');
   if (!groupsEl) return;
+  // The panel has no password. Served on anything but this machine, say so,
+  // now that a link in the bar makes the page easy to find.
+  const exposedEl = $('config-exposed');
+  if (exposedEl) exposedEl.hidden = true;
   try {
     const r = await fetch(API + '/api/config');
     if (!r.ok) throw new Error();
@@ -1713,6 +1718,7 @@ async function renderConfigPage() {
     return;
   }
   disabledEl.hidden = true;
+  if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
   groupsEl.innerHTML = _cfgData.groups.map(g => `
@@ -2003,7 +2009,35 @@ function _legalTocSpy(heads) {
 }
 
 /* ===== ROUTER ===== */
+// The field a domain is typed in. On the home page that is the one in the
+// middle of the page: the bar's own is hidden there, and focus used to go to
+// it all the same, so the first letters typed appeared nowhere.
+function focusDomainField() {
+  // No focus by script on a touch screen: it raises the keyboard over a page
+  // the visitor has not asked to type in yet.
+  if (window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+  const onHome = document.getElementById('view-home')?.classList.contains('active');
+  const el = (onHome && document.querySelector('.home-search-input')) || $('domain-input');
+  if (el) el.focus();
+}
+
+// The skip link names #wt-main, and the router read that as a route: the
+// first Tab then Enter of a keyboard visitor landed on "Page not found". The
+// jump is done here, without touching the address, so a report keeps its URL.
+function skipToMain(ev) {
+  if (ev) ev.preventDefault();
+  const main = document.getElementById('wt-main');
+  if (!main) return;
+  main.focus();
+  main.scrollIntoView();
+}
+
+// A route starts with "#/". Anything else in the hash is an anchor inside the
+// page (or nothing at all) and must never be answered with the 404 view.
+function _isRoute(hash) { return !hash || hash === '#' || hash.indexOf('#/') === 0; }
+
 function navigate(hash) {
+  if (!_isRoute(hash)) hash = '#/';
   const parts = (hash || '#/').replace('#/', '').split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
@@ -2020,6 +2054,7 @@ function navigate(hash) {
   });
 
   $('history-btn')?.classList.toggle('active', view === 'history');
+  $('settings-btn')?.classList.toggle('active', view === 'config');
   stopPublicScanPolling();
   // Clear v2 public mode when navigating away from /s/{url_id}.
   if (view !== 'scan-public') v2PublicMode = false;
@@ -2029,7 +2064,7 @@ function navigate(hash) {
     // home and opens at the same time, and this focus landed after the
     // dialog's, so the first letters of an email went into the search box
     // behind it.
-    if (!document.querySelector('.auth-overlay:not([hidden]), [role="dialog"][aria-modal="true"]:not([hidden]) .auth-card')) $('domain-input').focus();
+    if (!document.querySelector('.auth-overlay:not([hidden]), [role="dialog"][aria-modal="true"]:not([hidden]) .auth-card')) focusDomainField();
     checkServiceStatus();   // refresh the status strip on every return home
   } else if (view === 'scan-public' && parts[1]) {
     const newUrlId = decodeURIComponent(parts[1]);
@@ -3035,10 +3070,17 @@ function lastScanAge(iso) {
 
 function renderHomeStatus(svc, arc) {
   // Settings is a page like the others, so it lives in the account menu. The
-  // build that exposes it is the one without accounts, which has no menu, so
-  // the entry is simply absent there and the page is reached from its own URL.
+  // build that exposes it is the one without accounts, which has no menu: for
+  // a long time the entry was simply absent there and the page could only be
+  // reached by typing its address.
   const menuSettings = $('account-menu-settings');
   if (menuSettings) menuSettings.hidden = !svc.config_panel;
+  // Where there is no account menu to hold it, the bar and the home footer
+  // carry the entry, shown only when the instance exposes the panel.
+  ['settings-btn', 'home-foot-settings'].forEach(id => {
+    const el = $(id);
+    if (el) el.hidden = !svc.config_panel || !!menuSettings;
+  });
   const line = $('home-status-line');
   if (!line) return;
 
@@ -3155,7 +3197,7 @@ function _go(hash) {
   // is not an error. Anything else still reaches the global handler.
   vt.ready.catch(e => { if (e?.name !== 'AbortError') throw e; });
 }
-window.addEventListener('hashchange', () => _go(location.hash));
+window.addEventListener('hashchange', () => { if (_isRoute(location.hash)) _go(location.hash); });
 
 /* The pair that travels. Only one element on the page may carry a given
    view-transition-name at a time, so the outgoing one is tagged just before the
@@ -6531,10 +6573,7 @@ document.addEventListener('keydown', (e) => {
   if (key === 'n' && !IS_EXPORT) {
     e.preventDefault();
     location.hash = '#/';
-    setTimeout(() => {
-      const input = document.getElementById('domain-input');
-      if (input) input.focus();
-    }, 50);
+    setTimeout(focusDomainField, 50);
     return;
   }
 });

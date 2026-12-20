@@ -79,3 +79,19 @@ def test_no_rule_hardcodes_white_on_the_accent_fill():
         f"{len(bad)} rule(s) paint white on the accent fill instead of var(--accent-text); "
         "that is unreadable in whichever theme has a light accent"
     )
+
+
+@pytest.mark.parametrize("palette,name", [(DARK, "dark"), (LIGHT, "light")])
+def test_the_toast_label_is_readable_on_the_toast(palette, name):
+    """The toast is a pill filled with --text. Its label was a fixed cream,
+    which is the colour of --text in dark mode: 1.06 to 1, on the message that
+    confirms every copy and reports every error. The label now takes --bg,
+    the one colour every palette guarantees against --text."""
+    src = CSS.read_text(encoding="utf-8")
+    start = src.index("\n    .toast {")
+    rule = src[start:src.index("}", start)]
+    bg = re.search(r"background:\s*var\((--[a-z0-9-]+)\)", rule).group(1)
+    fg = re.search(r"[;\s]color:\s*var\((--[a-z0-9-]+)\)", rule)
+    assert fg, "the toast label must follow the palette, not a fixed colour"
+    r = contrast(palette[fg.group(1)], palette[bg])
+    assert r >= AA_NORMAL, f"{name}: toast label {fg.group(1)} on {bg} = {r:.2f}"
