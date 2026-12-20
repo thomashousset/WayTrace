@@ -48,8 +48,13 @@ def _log_file_path() -> Path | None:
         return None
 
 
+# The level the sinks were last opened with (see the lifespan).
+_sinks_level: dict[str, str] = {}
+
+
 def _configure_logging() -> None:
     logger.remove()
+    _sinks_level["level"] = settings.log_level
     fmt = (
         "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
         "<level>{level: <8}</level> | "
@@ -102,6 +107,12 @@ async def lifespan(app: FastAPI):
     # Self-host config panel overrides survive restarts too (app_state KV).
     from services import runtime_config
     await runtime_config.load_overrides()
+    # The log sinks were opened while this module was being imported, before
+    # the stored overrides existed: a level saved on the Settings page was
+    # shown as needing a restart, and no restart ever applied it. Opened
+    # again only when the level really differs from the one in force.
+    if settings.log_level != _sinks_level.get("level"):
+        _configure_logging()
 
     # Restart-proof queue: re-enqueue jobs that were queued/running when the
     # previous process died (same job_id/url_id, so links keep working).
