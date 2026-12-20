@@ -59,6 +59,109 @@ async def test_body_size_cap_wired_into_the_app():
     assert r.status_code == 413
 
 
+# --- a body that does not announce its size ---------------------------------
+# Content-Length is a claim. With Transfer-Encoding: chunked there is no claim
+# at all, and the cap above never fired: 6 MB sent in chunks were read in full
+# and only then rejected by validation (422). The bytes are now counted as
+# they arrive.
+
+
+async def _chunks(total: int, size: int = 64 * 1024):
+    sent = 0
+    while sent < total:
+        n = min(size, total - sent)
+        sent += n
+        yield b"x" * n
+
+
+@pytest.mark.asyncio
+async def test_body_size_middleware_counts_what_actually_arrives():
+    sent = []
+    seen = {"bytes": 0}
+    chunks = [b"a" * 60, b"b" * 60, b"c" * 60]          # 180 bytes, cap is 100
+
+    async def send(msg):
+        sent.append(msg)
+
+    async def receive():
+        body = chunks.pop(0)
+        return {"type": "http.request", "body": body, "more_body": bool(chunks)}
+
+    async def inner_app(scope, receive, send):
+        # What a framework does: read until the body ends.
+        while True:
+            message = await receive()
+            seen["bytes"] += len(message["body"])
+            if not message.get("more_body"):
+                break
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    mw = _BodySizeLimitMiddleware(inner_app, max_bytes=100)
+    await mw({"type": "http", "method": "POST", "headers": []}, receive, send)
+    assert [m["status"] for m in sent if m["type"] == "http.response.start"] == [413]
+    # Stopped at the chunk that crossed the line, the third was never pulled.
+    assert seen["bytes"] == 60 and len(chunks) == 1
+
+
+@pytest.mark.asyncio
+async def test_body_size_middleware_lets_a_chunked_body_under_the_cap_through():
+    sent = []
+    chunks = [b"a" * 40, b"b" * 40]
+
+    async def send(msg):
+        sent.append(msg)
+
+    async def receive():
+        body = chunks.pop(0)
+        return {"type": "http.request", "body": body, "more_body": bool(chunks)}
+
+    async def inner_app(scope, receive, send):
+        while (await receive()).get("more_body"):
+            pass
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    await _BodySizeLimitMiddleware(inner_app, max_bytes=100)(
+        {"type": "http", "method": "POST", "headers": []}, receive, send)
+    assert sent[0]["status"] == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", [
+    "/api/scan",              # body parsed by FastAPI into a model
+    "/api/scan/preflight",
+    "/api/config/reset",      # body read by the handler itself (request.json())
+])
+async def test_chunked_body_over_the_cap_is_refused_by_the_app(path, monkeypatch):
+    monkeypatch.setattr(settings, "config_panel_enabled", True)
+    cap = settings.max_request_body_bytes
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.post(path, content=_chunks(cap + 200_000),
+                         headers={"Content-Type": "application/json"})
+        # The request really carried no size, or this proves nothing.
+        assert "content-length" not in r.request.headers
+        assert r.request.headers["transfer-encoding"] == "chunked"
+    assert r.status_code == 413, r.text
+    assert r.json() == {"detail": "Request body too large."}
+
+
+@pytest.mark.asyncio
+async def test_chunked_body_under_the_cap_is_still_read():
+    async def body():
+        yield b'{"domain": '
+        yield b'"not a domain"}'
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.post("/api/scan/preflight", content=body(),
+                         headers={"Content-Type": "application/json"})
+    # Read, parsed and judged on its content: the refusal names the field.
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "domain"]
+
+
 # --- preflight rate limit (hosted build only; ratelimit.py is server-only) ---
 
 

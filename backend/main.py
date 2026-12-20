@@ -123,33 +123,83 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if settings.expose_api_docs else None,
 )
 
+def _scope_header(scope, name: bytes) -> str:
+    for key, value in scope.get("headers", []):
+        if key == name:
+            return value.decode("latin-1")
+    return ""
+
+
+async def _send_plain(send, status: int, body: bytes, content_type: bytes) -> None:
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", content_type),
+                            (b"content-length", str(len(body)).encode()),
+                            (b"x-content-type-options", b"nosniff")]})
+    await send({"type": "http.response.body", "body": body})
+
+
+class _BodyTooLarge(HTTPException):
+    """Raised out of receive() once a body outgrows the cap. An HTTPException on
+    purpose: whoever was reading (FastAPI parsing a model, or a handler calling
+    request.json()) lets it through, and it becomes the 413 instead of a 400
+    "error parsing the body" or a 500."""
+
+    def __init__(self):
+        super().__init__(status_code=413, detail="Request body too large.")
+
+
 class _BodySizeLimitMiddleware:
-    """Reject oversized request bodies (via Content-Length) before the app reads
-    them, so an unauthenticated POST can't buffer hundreds of MB and OOM the
-    single worker. A reverse proxy in front may cap the body too; this covers
-    the app directly (self-hosted / no proxy)."""
+    """Reject oversized request bodies before the app buffers them, so an
+    unauthenticated POST can't hold hundreds of MB and OOM the single worker.
+    A reverse proxy in front may cap the body too; this covers the app directly
+    (self-hosted / no proxy).
+
+    Content-Length is only what the client claims, and a chunked body carries
+    none at all: the announced size is refused up front, and the bytes that
+    actually arrive are counted as they come."""
 
     def __init__(self, app, max_bytes: int):
         self.app = app
         self.max_bytes = max_bytes
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http":
-            for name, value in scope.get("headers", []):
-                if name == b"content-length":
-                    try:
-                        too_big = int(value) > self.max_bytes
-                    except ValueError:
-                        too_big = False
-                    if too_big:
-                        payload = b'{"detail":"Request body too large."}'
-                        await send({"type": "http.response.start", "status": 413,
-                                    "headers": [(b"content-type", b"application/json"),
-                                                (b"content-length", str(len(payload)).encode())]})
-                        await send({"type": "http.response.body", "body": payload})
-                        return
-                    break
-        await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        payload = b'{"detail":"Request body too large."}'
+        try:
+            too_big = int(_scope_header(scope, b"content-length") or 0) > self.max_bytes
+        except ValueError:
+            too_big = False
+        if too_big:
+            await _send_plain(send, 413, payload, b"application/json")
+            return
+
+        received = 0
+        started = False
+
+        async def counting_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracking_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, tracking_send)
+        except _BodyTooLarge:
+            # Only reached when nothing below turned it into a response.
+            if started:
+                raise
+            await _send_plain(send, 413, payload, b"application/json")
 
 
 
