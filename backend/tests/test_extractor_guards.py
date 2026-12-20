@@ -251,7 +251,10 @@ def test_past_the_budget_the_remaining_categories_are_skipped_and_named(monkeypa
     assert len(accum["jwt_tokens"]) == 1
     cut = page["extraction"]
     assert cut["partial"] is True and cut["truncated"] is False and cut["dropped_values"] == {}
-    assert cut["skipped_categories"] == list(extract._RUN_ORDER[4:]) + ["organizations", "addresses"]
+    # The personal-data categories are off here: not run, so not skipped.
+    from services.extractor.registry import switched_off
+    off = switched_off()
+    assert cut["skipped_categories"] == [c for c in extract._RUN_ORDER[4:] if c not in off] + ["organizations", "addresses"]
 
 
 def test_within_the_budget_nothing_is_skipped(monkeypatch, clock):

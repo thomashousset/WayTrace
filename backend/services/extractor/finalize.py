@@ -164,6 +164,10 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
     """
     resolve_presence(accum)
     _reconcile_social_outgoing(accum)
+    # What a category computes from the whole scan (registry ``post``).
+    for spec in registry.REGISTRY.values():
+        if spec.post is not None:
+            spec.post(accum)
 
     def _sort_list(items: list[dict]) -> list[dict]:
         return sorted(items, key=lambda x: x["occurrences"], reverse=True)

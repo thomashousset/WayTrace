@@ -54,7 +54,14 @@ CATEGORY_MODULES: tuple[str, ...] = (
     "source_code_leaks_extract", "url_credentials_extract", "error_messages_extract",
     "server_paths_extract", "sensitive_paths_extract",
     # Technical surface, dated.
-    "cms_components_extract", "js_libraries_extract",
+    "cms_components_extract", "js_libraries_extract", "external_resources_extract", "csp_sources_extract",
+    "related_domains_extract",
+    # Identifiers of accounts and tenants.
+    "microsoft365_tenants_extract", "baas_configs_extract", "cloud_resource_ids_extract", "affiliate_ids_extract",
+    "gravatar_hashes_extract", "usernames_extract", "bank_details_extract",
+    # Channels and shares.
+    "invite_links_extract", "messaging_handles_extract", "shared_documents_extract",
+    "paste_and_file_hosting_extract", "darknet_addresses_extract",
 )
 
 # The setting that turns on the categories marked ``personal`` (config.py,
@@ -136,6 +143,9 @@ class CategorySpec:
     value_doc    the Value column of docs/SCHEMA.md; derived from a tuple
                  ``value`` when empty.
     other_fields the "Other fields" column of docs/SCHEMA.md.
+    post         run on the accumulator of the whole scan before it is
+                 finalized (gravatar_hashes names the addresses behind the
+                 hashes, once every address is known).
     """
 
     name: str
@@ -153,6 +163,7 @@ class CategorySpec:
     run_first: bool = False
     value_doc: str = ""
     other_fields: str = ""
+    post: Callable[[dict], None] | None = None
     _resolved: list = field(default_factory=list, repr=False, compare=False)
 
     # --- the value of a finding ------------------------------------------

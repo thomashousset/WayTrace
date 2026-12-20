@@ -193,3 +193,50 @@ def test_printed_fingerprint_keeps_its_forty_digits():
     assert key["identifier"] == whole
     assert key["key_id"] == whole[-16:]
     assert key["pivot_url"] == f"https://keys.openpgp.org/search?q={whole}"
+
+
+# ---------------------------------------------------------------------------
+# The private-key family of api_keys (audit 05, CAT-01: no category of its own)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("label,kind", [
+    ("RSA PRIVATE KEY", "rsa"), ("EC PRIVATE KEY", "ec"), ("OPENSSH PRIVATE KEY", "openssh"),
+    ("PRIVATE KEY", "pkcs8"), ("ENCRYPTED PRIVATE KEY", "pkcs8_encrypted"),
+])
+def test_a_pem_key_says_its_kind(label, kind):
+    key, = _scan(f"<pre>{fake_secrets.pem_block(label, seed='kind-' + label)}</pre>")["api_keys"]
+    assert key["kind"] == kind
+
+
+def test_a_service_account_file_names_its_account():
+    block = fake_secrets.pem_block("PRIVATE KEY", seed="sa").replace("\n", "\\n")
+    page = ('<pre>{"type": "service_account", "project_id": "acme-prod", "private_key": "' + block + '", '
+            '"client_email": "deploy@acme-prod.iam.gserviceaccount.com"}</pre>')
+    key, = _scan(page)["api_keys"]
+    assert key["service_account"] == "deploy@acme-prod.iam.gserviceaccount.com"
+
+
+def _putty(seed: str) -> str:
+    body = fake_secrets.pem_block("RSA PRIVATE KEY", seed=seed).splitlines()[1:-1]
+    return ("PuTTY-User-Key-File-2: ssh-rsa\nEncryption: none\nComment: rsa-key-20190101\nPublic-Lines: 1\nAAAAB3NzaC1yc2EAAAABJQ\n"
+            f"Private-Lines: {len(body)}\n" + "\n".join(body) + "\nPrivate-MAC: 0123456789abcdef")
+
+
+def test_a_putty_key_file_is_a_secret_key_never_kept():
+    page = f"<pre>{_putty('putty')}</pre>"
+    results = _scan(page)
+    key, = results["api_keys"]
+    assert key["type"] == "PuTTY_Private_Key" and key["tier"] == "secret" and key["kind"] == "putty"
+    assert key["value"].startswith("PuTTY ssh-rsa private key (sha256:")
+    dumped = json.dumps(results)
+    for line in _putty("putty").splitlines()[6:-1]:
+        assert line[:24] not in dumped
+
+
+@pytest.mark.parametrize("html", [
+    "<p>Save it as PuTTY-User-Key-File-2: ssh-rsa then load it.</p>",
+    "<pre>PuTTY-User-Key-File-2: ssh-rsa\nPrivate-Lines: 4\n...\n...\n...\n...</pre>",
+    "<pre>PuTTY-User-Key-File-2: ssh-rsa\nPrivate-Lines: 2\n" + "X" * 64 + "\n" + "X" * 64 + "</pre>",
+])
+def test_a_putty_header_or_a_dummy_body_is_no_key(html):
+    assert _scan(html)["api_keys"] == []

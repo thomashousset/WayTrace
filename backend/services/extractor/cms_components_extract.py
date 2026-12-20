@@ -18,12 +18,12 @@ import re
 from .helpers import update_entity
 from .registry import KEY, CategorySpec, Rule
 
-_QUERY_VER = r"(?:\?(?:[^\"'\s<>#&]{0,200}&(?:amp;|#038;)?){0,10}ver=(?P<ver>[0-9][0-9A-Za-z.\-]{0,20}))?"
+_QUERY_VER = r"(?:\?(?:[^\"'\s<>#&;]{0,200}&(?:amp;|#038;)?){0,10}ver=(?P<ver>[0-9][0-9A-Za-z.\-]{0,20}))?"
 _WP_COMPONENT_RE = re.compile(
     r"/wp-content/(?P<dir>plugins|themes|mu-plugins)/(?P<slug>[A-Za-z0-9_.\-]{2,80})/[^\s\"'<>?#]{0,300}" + _QUERY_VER)
 _WP_CORE_RE = re.compile(
     r"/wp-includes/(?:js/(?:wp-emoji-release\.min|wp-embed\.min|wp-util\.min)|css/dist/block-library/style(?:\.min)?)"
-    r"\.(?:js|css)\?(?:[^\"'\s<>#&]{0,200}&(?:amp;|#038;)?){0,10}ver=(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)\b")
+    r"\.(?:js|css)\?(?:[^\"'\s<>#&;]{0,200}&(?:amp;|#038;)?){0,10}ver=(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)\b")
 _WP_COMMENT_RE = re.compile(
     r"<!--[^>]{0,120}?\b(Yoast SEO(?: Premium)?|All in One SEO(?: Pack)?(?: Pro)?|Rank Math|WP Rocket|W3 Total Cache"
     r"|WP Super Cache|WP Fastest Cache|LiteSpeed Cache|Jetpack|SEOPress|Slider Revolution|Autoptimize)\b"

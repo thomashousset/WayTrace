@@ -67,6 +67,11 @@ def groups(p, text):
     return [m.groups() for m in p.finditer(text)]
 
 
+def first_ids(p, text):
+    """The id of each match, whichever form's group holds it."""
+    return [next((g for g in m.groups() if g), m.group(0)) for m in p.finditer(text)]
+
+
 def first_groups(p, text):
     m = p.search(text)
     return m.groups() if m else None
@@ -256,14 +261,16 @@ def _prefix_cases() -> list[Case]:
     return [
         _regex_case(
             "patterns.TRACKER_PATTERNS[Meta_Pixel]", r"fbq\([^)]*[\"'](\d{14,16})[\"']", 0,
-            patterns.TRACKER_PATTERNS["Meta_Pixel"], groups,
+            patterns.TRACKER_PATTERNS["Meta_Pixel"], first_ids,
             ["fbq(", ")", "'init'", ",", "'123456789012345'", '"1234567890123456"', " ", "x", "'12'", ";"],
             examples=["fbq('init','123456789012345');fbq('track','PageView');",
                       "fbq( 'init', \"1234567890123456\", {em: 'x'} )"],
             # A second "fbq(" before the first one is closed: not JavaScript.
             # The old pattern read across it and kept the last id before the
             # ")"; the new one reads each call on its own.
-            unless=lambda t: re.search(r"fbq\([^)]*fbq\(", t) is not None,
+            # The <noscript> image (facebook.com/tr?id=) is a form the old
+            # pattern did not read (audit 05, CAT-11).
+            unless=lambda t: re.search(r"fbq\([^)]*fbq\(", t) is not None or "facebook.com/tr" in t,
         ),
         Case(
             "patterns.SCRIPT_TECH_PATTERNS[Gatsby]",

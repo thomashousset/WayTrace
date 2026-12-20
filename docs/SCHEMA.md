@@ -329,12 +329,33 @@ interface writes the highlight in another language from its key and its
 | `context.sensitive_paths` | CONTEXT | {count} link(s) to a manifest or version file |
 | `pivot.cms_components` | PIVOT | {count} CMS component(s) and version(s) |
 | `context.js_libraries` | CONTEXT | {count} JavaScript library version(s) |
+| `pivot.external_resources.scripts` | PIVOT | {count} third-party host(s) serving scripts |
+| `context.external_resources` | CONTEXT | {count} third-party host(s) serving styles, images or media |
+| `pivot.csp_sources` | PIVOT | {count} host(s) or report endpoint(s) allowed by the security policy |
+| `context.csp_sources` | CONTEXT | {count} keyword(s) and scheme(s) of the security policy |
+| `pivot.related_domains` | PIVOT | {count} other domain(s) the site declares as its own |
+| `context.related_domains.redirects` | CONTEXT | {count} domain(s) a script redirected to |
+| `pivot.microsoft365_tenants` | PIVOT | {count} Microsoft 365 tenant identifier(s) |
+| `pivot.baas_configs` | PIVOT | {count} backend-as-a-service project identifier(s) |
+| `leak.cloud_resource_ids` | LEAK | {count} AWS account number(s) or developer tunnel(s) |
+| `pivot.cloud_resource_ids` | PIVOT | {count} cloud resource identifier(s) |
+| `pivot.affiliate_ids` | PIVOT | {count} affiliate id(s) |
+| `pivot.gravatar_hashes.matched` | PIVOT | {count} avatar(s) of an address found by the scan |
+| `context.gravatar_hashes` | CONTEXT | {count} avatar hash(es) |
+| `pivot.usernames` | PIVOT | {count} account name(s) of the site |
+| `pivot.bank_details` | PIVOT | {count} bank account number(s) (IBAN, BIC) |
+| `pivot.invite_links` | PIVOT | {count} invitation link(s) to a workspace, a group or a meeting |
+| `pivot.messaging_handles` | PIVOT | {count} messaging account(s) |
+| `pivot.shared_documents` | PIVOT | {count} document(s) or workspace(s) shared by link |
+| `pivot.paste_and_file_hosting` | PIVOT | {count} paste(s) or file drop(s) linked |
+| `pivot.darknet_addresses.declared` | PIVOT | {count} onion service(s) the site declares as its own |
+| `pivot.darknet_addresses` | PIVOT | {count} darknet address(es) or content id(s) linked |
 <!-- END GENERATED: highlight keys -->
 
 ### Categories
 
 <!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
-The 55 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+The 70 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -399,6 +420,25 @@ highlighted), as `python -m waytrace categories` lists them.
 | `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |
 | `cms_components` | `value` | `value`, `cms`, `kind`, `slug`, `version` | | PIVOT |
 | `js_libraries` | `value` | `value`, `library`, `version`, `source`, `host` | | CONTEXT |
+| `external_resources` | `value` | `value`, `kind`, `host`, `sample_url` | `sri`, `insecure`, `known_cdn` | PIVOT |
+| `csp_sources` | `value` | `value`, `directive`, `source`, `kind`, `mode`, `origin` | `report_vendor`, `report_account` | PIVOT |
+| `related_domains` | `value` | `value`, `relation`, `domain`, `strength` | `evidence_url` | PIVOT |
+| `microsoft365_tenants` | `value` | `value`, `kind` | `tenant_name`, `tenant_id` | PIVOT |
+| `baas_configs` | `value` | `value`, `service`, `resource_id` | `region` | PIVOT |
+| `cloud_resource_ids` | `value` | `value`, `provider`, `service`, `resource_id` | `region` | LEAK |
+| `affiliate_ids` | `value` | `value`, `network`, `affiliate_id` | `sample_url` | PIVOT |
+| `gravatar_hashes` | `value` | `value`, `algo`, `matched_email` | | PIVOT |
+| `usernames` | `value` | `value`, `source` | `file`, `revision`, `date` | PIVOT |
+| `bank_details` | `value` | `value`, `kind`, `country` | `bank_code` | PIVOT |
+| `invite_links` | `value` | `value`, `platform`, `code` | `workspace`, `tenant_id`, `has_password` | PIVOT |
+| `messaging_handles` | `value` | `value`, `platform`, `handle`, `kind` | | PIVOT |
+| `shared_documents` | `value` | `value`, `service`, `doc_id` | `doc_type`, `workspace_domain`, `tenant` | PIVOT |
+| `paste_and_file_hosting` | `value` | `value`, `service`, `id` | `has_key` | PIVOT |
+| `darknet_addresses` | `value` | `value`, `network`, `relation` | `validated` | PIVOT |
+
+Off unless the instance sets `PERSONAL_DATA_CATEGORIES=1`, because they
+collect personal data: `usernames`, `bank_details`, `messaging_handles`. A scan run
+without the setting lists them with no finding.
 <!-- END GENERATED: categories -->
 
 ## JSON Lines
