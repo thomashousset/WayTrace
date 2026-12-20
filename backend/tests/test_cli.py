@@ -297,6 +297,22 @@ def _archived_hosts(records) -> set:
             for r in records if r.get("source_url")}
 
 
+def test_a_lock_file_that_cannot_be_opened_is_skipped(archive):
+    _, _, tmp = archive
+    import os
+    import waytrace
+    blocked = tmp / ".waytrace-archive.lock"
+    blocked.write_text("")
+    os.chmod(blocked, 0)
+    try:
+        async def scenario():
+            async with waytrace._archive_turn(lambda e: None):
+                return True
+        assert asyncio.run(scenario())
+    finally:
+        os.chmod(blocked, 0o600)
+
+
 def test_include_subdomain_keeps_only_those_hosts(archive):
     code, out, err = run("scan", ACME, "--include-subdomain", "blog.acme-industries.example", "--cap", "30")
     assert code == 0, err
@@ -331,6 +347,17 @@ def test_preflight_counts_the_pages_the_scan_then_downloads(archive):
     code, out, _ = run("preflight", ACME, "--include-subdomain", "blog.acme-industries.example")
     text = out.decode()
     assert code == 0 and "a scan would download" in text and "estimated duration" in text
+
+
+def test_preflight_says_when_the_instance_ceiling_trims_the_scan(archive, monkeypatch):
+    from config import settings
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 50)
+    code, out, _ = run("preflight", ACME, "--format", "json")
+    scan = json.loads(out)["scan"]
+    assert code == 0 and scan["pages"] == 50 and scan["trimmed_by_ceiling"] is True
+    code, out, _ = run("preflight", ACME, "--cap", "20", "--format", "json")
+    scan = json.loads(out)["scan"]
+    assert scan["pages"] == 20 and scan["trimmed_by_ceiling"] is False
 
 
 def test_preflight_downloads_nothing_but_the_index(archive, monkeypatch):
@@ -481,10 +508,14 @@ def test_a_stop_keeps_what_was_downloaded(archive, monkeypatch):
         return plan(number, url)
     fake = FakeArchive(stopping_plan, latency=0.2).install(monkeypatch, scraper)
 
+    events = []
+
     async def scenario():
         stop["event"] = asyncio.Event()
-        return await waytrace.scan_domain(ACME, cap=60, stop=stop["event"])
+        return await waytrace.scan_domain(ACME, cap=60, stop=stop["event"], on_event=events.append)
     report = asyncio.run(scenario())
+    kinds = [e["event"] for e in events]
+    assert "stopping" in kinds and "stop_unavailable" not in kinds
     meta = report["meta"]
     assert meta["truncated"] is True and meta["truncation_reason"] == "incomplete"
     assert 0 < meta["pages_attempted"] < 60

@@ -233,7 +233,12 @@ async def _archive_turn(emit):
     held = []
     try:
         for path in _lock_paths():
-            handle = open(path, "a+")
+            try:
+                handle = open(path, "a+")
+            except OSError:
+                # Not ours to open (another user's lock file): the other
+                # lock still makes this user's commands take turns.
+                continue
             told = False
             while True:
                 try:
@@ -506,12 +511,16 @@ async def _follow(job_id: str, task: asyncio.Task, emit, stop: asyncio.Event | N
                 downloads = _download_tasks()
                 for download in downloads:
                     download.cancel()
-                # Nothing to cancel for two seconds while the step still says
-                # the download runs: a scraper this function does not know
-                # (a test double). Say so instead of seeming to stop.
-                state["idle"] = 0 if downloads else state.get("idle", 0) + 1
-                if state["idle"] == 8:
-                    emit({"event": "stop_unavailable"})
+                state["cancelled_downloads"] = state.get("cancelled_downloads", 0) + len(downloads)
+                # Nothing ever found to cancel, two seconds on, while the step
+                # still says the download runs: a scraper this function does
+                # not know (a test double). Said, rather than seeming to stop.
+                # Once some were cancelled the step may say "Scraping" a while
+                # longer, while the pages already downloaded are read.
+                if not state["cancelled_downloads"]:
+                    state["idle"] = state.get("idle", 0) + 1
+                    if state["idle"] == 8:
+                        emit({"event": "stop_unavailable"})
         await asyncio.wait({task}, timeout=0.25)
 
 
@@ -687,9 +696,9 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
         exclude_subdomains=exclude_subdomains)
     async with _one_at_a_time():
         async with _archive_turn(emit):
-            _check_machine(emit)
             async with _database(True):
                 await _apply_saved_settings()
+                _check_machine(emit)
                 emit({"event": "step", "step": "Reading the capture index..."})
                 try:
                     index = await _fetch_index(domain)
@@ -697,11 +706,15 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                     raise _failure(exc) from None
                 found = await asyncio.to_thread(_assemble_preflight, index["snapshots"], domain)
                 rows = [r for r in index["snapshots"] if hosts is None or hosts(r.get("url") or "")]
+                # The selection run_scan would make (the ceiling applied to the
+                # options first, as create_scan does), and what it would have
+                # been without the ceiling.
                 bounded, _ = _apply_hosted_ceiling(config, None)
                 pages = len(filter_snapshots(rows, bounded)["selected"])
                 ceiling = settings.hosted_snapshot_ceiling
-                trimmed = bool(ceiling and ceiling > 0 and pages > ceiling)
-                pages = min(pages, ceiling) if trimmed else pages
+                if ceiling and ceiling > 0:
+                    pages = min(pages, ceiling)
+                trimmed = len(filter_snapshots(rows, config)["selected"]) > pages
                 age = _index_age(index)
                 return {
                     "domain": domain,
@@ -1002,7 +1015,9 @@ class Progress:
     def _pages(self, done: int, total: int, findings: int) -> None:
         if self.quiet or not self.live:
             return
-        text = f"pages {done}/{total}  findings {findings}"
+        # The findings are counted as the pages are read, in batches of 25:
+        # none is not "nothing found" before the first batch.
+        text = f"pages {done}/{total}" + (f"  findings {findings}" if findings else "")
         if self.tty:
             self.stream.write(f"\r\033[K[{self._clock()}] {text}")
             self.stream.flush()
