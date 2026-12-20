@@ -2522,6 +2522,9 @@
     }
     @media (prefers-reduced-motion: reduce) { .pub-run-spinner { animation-duration: 4s; } }
     .pub-run-eta { font-size: var(--fs-sm); color: var(--text-faint); margin-top: 10px; font-variant-numeric: tabular-nums; }
+    /* Stop a running scan: one quiet button, then the question in its place. */
+    .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin-top: 18px; }
+    .pub-stop-q { flex: 0 0 100%; font-size: var(--fs-sm); color: var(--text); }
     /* 4-phase stepper on the loading page */
     .pub-phases { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 18px; }
     .pub-phase {

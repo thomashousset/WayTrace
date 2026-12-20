@@ -68,3 +68,32 @@ def test_switching_scans_never_shows_the_previous_one(live_server, page):
     assert "bbb.example" in seen
     assert page.evaluate("window.__polls.A") == 1
     assert page.evaluate("window.__polls.B") <= 3, "two polling chains on B"
+
+
+def test_a_running_scan_shows_one_figure_and_can_be_stopped(live_server, page):
+    stub = FAKE_API.replace(
+        "const m = String(url).match(/\\/api\\/s\\/(A{24}|B{24})$/);",
+        "const m = String(url).match(/\\/api\\/s\\/(A{24}|B{24})$/);\n"
+        "  if (m && opts && opts.method === 'DELETE') { window.__deleted = m[1];"
+        " return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}})); }",
+    ).replace("phase: 'scraping', progress: 40,", "step: 'Scraping page 132/400', progress: 34,")
+    assert "__deleted" in stub and "132/400" in stub
+    page.add_init_script(stub)
+    page.goto(f"{live_server}/#/s/{UID_B}")
+    _wait_polls(page, "B", 2)
+    page.evaluate("() => { if (window.setLang) window.setLang('en'); }")
+    page.wait_for_timeout(1200)
+    # 132 of 400 pages is 33%, and that is the only percentage on screen.
+    assert page.locator(".pub-run-pct").inner_text() == "33%"
+    assert "132" in page.locator(".pub-run-step").inner_text()
+    assert page.title().startswith("33%")
+    # Stop asks first, in place.
+    page.locator(".pub-stop-btn").click()
+    assert "delete" in page.locator(".pub-run-stop").inner_text().lower()
+    page.locator(".pub-stop-no").click()
+    assert page.locator(".pub-stop-btn").count() == 1
+    page.locator(".pub-stop-btn").click()
+    page.locator(".pub-stop-yes").click()
+    page.wait_for_timeout(600)
+    assert page.evaluate("window.__deleted") == UID_B
+    assert page.evaluate("document.querySelector('.view.active')?.id") == "view-home"
