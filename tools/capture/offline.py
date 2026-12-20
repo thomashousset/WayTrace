@@ -50,7 +50,10 @@ if str(HERE) not in sys.path:
 import synthetic  # noqa: E402
 
 PREFIX = "/__capture__/"
-STATES = ("fresh", "empty", "seeded", "live")
+# "commoncrawl" turns the second archive on, scans the main domain from both,
+# and turns it off again before "live": the other screens show a stock
+# instance, where Common Crawl is off.
+STATES = ("fresh", "empty", "seeded", "commoncrawl", "live")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -290,9 +293,15 @@ def _make_doubles(stall_at: int):
         newest = sorted(favicons, key=lambda f: f.get("first_seen") or "", reverse=True)
         limit = getattr(favicon_hash, "_MAX_FAVICONS", 16)
         for item in favicons:
-            source = item.get("source_url") or ""
-            if source.startswith("https://web.archive.org/"):
-                item["source_url"] = PREFIX + source[len("https://"):]
+            # In a scan of both archives the hashing is handed copies, each
+            # pointing at its finding under "_of": that one is rewritten too,
+            # or the report would ask archive.org for the thumbnail.
+            for target in (item, item.get("_of")):
+                if not isinstance(target, dict):
+                    continue
+                source = target.get("source_url") or ""
+                if source.startswith("https://web.archive.org/"):
+                    target["source_url"] = PREFIX + source[len("https://"):]
         for item in newest[:limit]:
             stamp = _WAYBACK_TS_RE.search(item.get("source_url") or "")
             data = synthetic.icon(item.get("url") or "", stamp.group(1) if stamp else "")
@@ -305,6 +314,41 @@ def _make_doubles(stall_at: int):
         return hashed
 
     return fetch_cdx_snapshots, scrape_snapshots, hash_favicons
+
+
+def _make_cc_doubles():
+    """Common Crawl, read from the synthetic second archive: its index as
+    commoncrawl.read_index returns it, and each record as a range request
+    would return it, read by the backend's own reader (page_from_record)."""
+    from services import cc_fetch
+
+    async def read_index(domain: str, **_options) -> dict:
+        return synthetic.cc_index(domain)
+
+    async def read_index_shared(domain: str, **_options) -> dict:
+        return synthetic.cc_index(domain)
+
+    async def fetch_pages(snapshots, job_id, *, on_page=None, stats=None, deadline=None,
+                          budget=None, report_progress=True):
+        if stats is not None:
+            stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots),
+                          "requests": len(snapshots), "connections": 0, "stopped": None})
+        out = []
+        for snap in snapshots:
+            gz = synthetic.cc_record(snap.get("filename") or "", int(snap.get("offset") or 0),
+                                     int(snap.get("length") or 0))
+            if gz is None:
+                page = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None,
+                        "error": "range_ignored", "source": "commoncrawl"}
+            else:
+                page = cc_fetch.page_from_record(snap, gz)
+            out.append(page)
+            if on_page is not None:
+                await on_page(page)
+            await asyncio.sleep(0)
+        return out
+
+    return read_index, read_index_shared, fetch_pages
 
 
 # ---------------------------------------------------------------------------
@@ -554,6 +598,13 @@ class CaptureServer:
         self._set(favicon_hash, "hash_favicons", favicons)
         self._set(scan, "hash_favicons", favicons)
         self._set(store_module, "generate_url_id", _stable_ids())
+        # Common Crawl stays off until the "commoncrawl" state; its doubles are
+        # in place from the start, so nothing could ever reach the real one.
+        from services import cc_fetch, commoncrawl
+        cc_index, cc_index_shared, cc_download = _make_cc_doubles()
+        self._set(commoncrawl, "read_index", cc_index)
+        self._set(commoncrawl, "read_index_shared", cc_index_shared)
+        self._set(cc_fetch, "fetch_pages", cc_download)
 
         # The job store and a few caches are process-wide. Start from a clean
         # one, with a lock no other event loop has ever waited on.
@@ -698,7 +749,7 @@ class CaptureServer:
             raise RuntimeError(f"could not complete the first-run setup (HTTP {status})")
 
     def _scan(self, domain: str, *, cap: int | None = None, ends: str | None = "completed",
-              timeout: float = 180, force: bool = False) -> str:
+              timeout: float = 180, force: bool = False, source: str | None = None) -> str:
         """Submit a scan through the API and wait for it to end as ``ends``
         says (completed, failed), or return at once when ``ends`` is None."""
         if self.spaced:
@@ -707,6 +758,8 @@ class CaptureServer:
         body: dict = {"domain": domain}
         if cap:
             body["config"] = {"cap": cap}
+        if source:
+            body.setdefault("config", {})["source"] = source
         if force:
             # A second scan of a domain already scanned: without it the
             # server hands back the first one (the "already scanned" rule).
@@ -794,7 +847,17 @@ class CaptureServer:
         if not results.get("highlights"):
             self.notes.append("the rich report has no highlight")
 
+    def _enter_commoncrawl(self) -> None:
+        """An instance that offers Common Crawl: the scope page with its
+        choice of archive, and a report made from both."""
+        from config import settings
+        self._set(settings, "commoncrawl_enabled", True)
+        self.ids["merged"] = self._scan(synthetic.DOMAIN, cap=60, force=True, source="both")
+
     def _enter_live(self) -> None:
+        from config import settings
+        # Back to a stock instance for the screens that follow.
+        self._set(settings, "commoncrawl_enabled", False)
         self.ids["running"] = self._scan(synthetic.RUNNING_DOMAIN, ends=None)
         # Stalled, and done extracting what it had: the counts on the running
         # page must be the same on every run, so wait until they stop moving.

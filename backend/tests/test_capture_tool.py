@@ -198,11 +198,26 @@ def test_a_second_scan_of_the_domain_can_be_compared(seeded):
     # scan of the same domain, and the inventory tab has a scan without one.
     server, _ = seeded
     status, listing = server.request("GET", f"/api/s/{server.ids['report']}/comparable")
-    assert status == 200 and [s["url_id"] for s in listing["scans"]] == [server.ids["report2"]]
+    assert status == 200 and server.ids["report2"] in [s["url_id"] for s in listing["scans"]]
     status, both = server.request("GET", f"/api/s/{server.ids['report']}/compare?with={server.ids['report2']}")
     assert status == 200 and both["before"]["url_id"] == server.ids["report"]
     status, none = server.request("GET", f"/api/s/{server.ids['nourls']}")
     assert status == 200 and none["meta"]["urls"] == {"available": False, "reason": "no_index"}
+
+
+def test_an_instance_with_common_crawl_on_scans_both_archives(seeded):
+    # Read from the synthetic Common Crawl through the backend's own record
+    # reader; the switch is off again for the screens that follow.
+    server, _ = seeded
+    status, merged = server.request("GET", f"/api/s/{server.ids['merged']}")
+    assert status == 200 and merged["status"] == "completed"
+    assert set(merged["meta"]["sources"]) == {"wayback", "commoncrawl"}
+    assert merged["meta"]["commoncrawl"]["pages_scraped"] > 0
+    assert any("commoncrawl" in (item.get("sources") or {})
+               for items in merged["results"].values() if isinstance(items, list)
+               for item in items if isinstance(item, dict))
+    status, svc = server.request("GET", "/api/service-status")
+    assert svc["service"]["sources"] == ["wayback"]
 
 
 def test_a_scan_is_in_progress_and_two_wait(seeded):

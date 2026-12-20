@@ -182,6 +182,22 @@ SCREENS = (
     Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-sides",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
 
+    # -- an instance that offers Common Crawl (off by default) ------------------
+    Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
+           note="Common Crawl on: the scope page offers a choice of archive."),
+    Screen("65-scope-both-archives", "/scope/" + _ACME, state="commoncrawl", sizes=EVERY, full=True,
+           do=("click:#scope-src .seg-opt[data-src=both]",), expect="#scope-sources .src-card",
+           note="Both archives: what each holds, Common Crawl's crawls read, the server choosing the captures."),
+    Screen("66-report-merged", "/s/{merged}", state="commoncrawl", sizes=EVERY, scroll="#r2-main@76",
+           expect="#r2-main .src-b", note="A report made from both archives: W and CC beside each value."),
+    Screen("67-report-merged-details", "/s/{merged}", state="commoncrawl", do=("click:.r2-scandetails > summary",),
+           expect=".r2-scandetails[open]", note="Its scan details: the archives read, Common Crawl's pages, duplicates and requests."),
+    Screen("68-report-merged-finding", "/s/{merged}?cat=emails", state="commoncrawl", scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-hero",
+           note="A value seen by both archives: each one's dates and occurrences."),
+    Screen("69-legal-commoncrawl", "/legal", state="commoncrawl", scroll="#legal-cc@160", expect="#legal-cc:not([hidden])",
+           note="The legal page says what Common Crawl reading means, only when it is on."),
+
     # -- the other pages ----------------------------------------------------
     Screen("50-history", "/history", state="live", sizes=EVERY, full=True, expect="#my-scans .myscans-row",
            note="My scans: finished, failed, running and queued."),
