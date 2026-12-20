@@ -18,6 +18,13 @@ from config import settings
 _FAIL_WINDOW = 120        # seconds: failures are counted within this window
 _FAIL_THRESHOLD = 5       # this many soft failures (timeout/429/5xx) trips it
 _COOLDOWN = 180           # seconds the breaker stays open after a soft trip
+# The streak above is cleared by every clean response, so with three requests
+# in flight and half of them failing it almost never reached five in a row: the
+# scan went on at full rate against a service answering 503 every other time,
+# each failure retried. This second rule looks at the last answers, good and
+# bad together, and trips when too many of them failed.
+_RECENT_OUTCOMES = 20     # answers looked at, the most recent ones
+_RECENT_FAIL_THRESHOLD = 6    # this many failed among them (30 %) trips it
 
 # A "hard block" is a TCP-level connection REFUSAL - the signature of archive.org
 # firewalling our IP, not mere throttling. It needs a very different response: a
@@ -41,6 +48,7 @@ _SLOW_FAIL_THRESHOLD = 2  # this many recent failures also reads as "slow"
 
 _lock = threading.Lock()
 _fails: list[float] = []
+_recent: list[tuple[float, bool]] = []   # (timestamp, failed), last _RECENT_OUTCOMES
 _hard_fails: list[float] = []
 _open_until: float = 0.0
 _tripped_hard: bool = False
@@ -86,9 +94,18 @@ def record_failure() -> None:
     with _lock:
         _fails[:] = [t for t in _fails if t > now - _FAIL_WINDOW]
         _fails.append(now)
-        if len(_fails) >= _FAIL_THRESHOLD:
+        _note_outcome(now, True)
+        recent_fails = sum(1 for _t, failed in _recent if failed)
+        if len(_fails) >= _FAIL_THRESHOLD or recent_fails >= _RECENT_FAIL_THRESHOLD:
             _open_until = now + _COOLDOWN
             _fails.clear()
+            _recent.clear()
+
+
+def _note_outcome(now: float, failed: bool) -> None:
+    """Remember one answer for the failure-rate rule. Caller holds _lock."""
+    _recent.append((now, failed))
+    _recent[:] = [o for o in _recent if o[0] > now - _FAIL_WINDOW][-_RECENT_OUTCOMES:]
 
 
 def record_hard_block() -> None:
@@ -117,6 +134,7 @@ def record_hard_block() -> None:
             _last_hard_trip_at = now
             _hard_fails.clear()
             _fails.clear()
+            _recent.clear()
 
 
 def record_success() -> None:
@@ -133,6 +151,7 @@ def record_success() -> None:
     now = time.time()
     with _lock:
         _fails.clear()
+        _note_outcome(now, False)
         if now >= _open_until:
             _open_until = 0.0
             _tripped_hard = False
