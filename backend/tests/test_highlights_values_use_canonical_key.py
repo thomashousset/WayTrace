@@ -29,11 +29,14 @@ def _values_for(results: dict, category: str) -> list:
 
 def test_favicons_are_named_by_url() -> None:
     """favicon_extract writes {"url": ..., "type": ..., "sizes": ...}."""
+    # Two icons, the second one replacing the first: a change (EXT-95).
     results = {"favicons": [
         {"url": "https://example.com/old.ico", "first_seen": "2001-03",
-         "last_seen": "2002-06", "occurrences": 4},
+         "last_seen": "2002-06", "occurrences": 4, "presence": "removed"},
+        {"url": "https://example.com/new.ico", "first_seen": "2002-07",
+         "last_seen": "2009-06", "occurrences": 9},
     ]}
-    assert _values_for(results, "favicons") == ["https://example.com/old.ico"]
+    assert _values_for(results, "favicons") == ["https://example.com/old.ico", "https://example.com/new.ico"]
 
 
 def test_social_profiles_are_named_by_url() -> None:

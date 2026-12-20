@@ -668,14 +668,18 @@ class TestComputeHighlights:
         assert severities.index("PIVOT") < severities.index("CONTEXT")
 
     def test_tech_change_is_pivot(self):
+        # A change is a technology that appears during the scan (EXT-95);
+        # one seen from the first month to the last did not change.
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["technologies"] = [
             {"technology": "WordPress", "version": "5.9", "first_seen": "2020-01", "last_seen": "2023-06", "occurrences": 10},
+            {"technology": "React", "first_seen": "2022-03", "last_seen": "2023-06", "occurrences": 2},
         ]
         highlights = compute_highlights(results, "example.com")
         pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "technologies"]
         assert len(pivot) == 1
         assert "technology change" in pivot[0]["title"]
+        assert pivot[0]["values"] == ["React"]
 
     def test_highlight_structure(self):
         results = {cat: [] for cat in ALL_CATEGORIES}
