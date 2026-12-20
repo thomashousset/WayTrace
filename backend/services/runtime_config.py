@@ -174,8 +174,8 @@ TUNABLES: dict[str, Tunable] = {
     # expose_api_docs, cors_origins and max_request_body_bytes are not here on
     # purpose: see the module docstring.
     # log_level reaches the log sinks through main._configure_logging(), which
-    # has to run again once the overrides are loaded for a level saved here to
-    # apply after the restart.
+    # the lifespan runs again once the overrides are loaded: a level saved
+    # here applies at the next start.
     "log_level": Tunable(
         "advanced", "choice", "Verbosity of the server logs.",
         recommended="INFO", restart=True,
