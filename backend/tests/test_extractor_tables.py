@@ -148,7 +148,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Slack_Token"): ["xox" + "b-" + _d(11, "st1") + "-" + _d(12, "st2") + "-" + token(24, BASE62, "st3")],
     ("api_keys", "GitHub"): ["gh" + "p_" + token(36, BASE62, "github")],
     ("api_keys", "OpenAI"): ["sk-" + "proj-" + token(48, BASE62, "openai")],
-    ("api_keys", "Anthropic"): ["sk-" + "ant-" + "api03-" + token(95, BASE62, "anthropic")],
+    ("api_keys", "Anthropic"): ["sk-" + "ant-" + "api03-" + token(95, BASE62, "ant-key")],
     ("api_keys", "GitLab"): ["glp" + "at-" + token(20, BASE62, "gitlab")],
     ("api_keys", "HuggingFace"): ["hf" + "_" + token(34, BASE62, "hf")],
     ("api_keys", "Notion"): ["secret" + "_" + token(43, BASE62, "notion")],
