@@ -90,6 +90,8 @@ SCREENS = (
            note="An email address typed into the search box."),
     Screen("07-home-scans-in-flight", "/", state="live", expect="#view-home.active #home-status-line .hs-dot",
            note="Status line while one scan runs and two wait."),
+    Screen("08-home-whats-new", "/", do=("click:.home-ver-btn",), expect="#home-ver.open #home-ver-pop li",
+           note="The version badge opened: what is new in this release."),
 
     # -- scope (preflight) --------------------------------------------------
     Screen("10-scope-default", "/scope/" + _ACME, sizes=EVERY, full=True,
@@ -152,12 +154,17 @@ SCREENS = (
            do=("fill:#pagesearch-input=backoffice", "press:#pagesearch-input=Enter"),
            expect="#pagesearch-results mark", note="Search in the text of the archived pages."),
     Screen("45-report-favicons", "/s/{report}?cat=favicons", scroll="#r2-main@76", expect="#r2-main .r2-catblock",
-           note="Favicon category, with the strip of icons over time."),
+           note="Favicon category."),
+    Screen("46-report-same-page-panel", "/s/{report}?cat=api_keys", scroll="#r2-main@76",
+           do=("click:#r2-main .r2-cooc-chip",), expect="#r2-main .r2-cooc-chip.on",
+           note="A row opened on what else was found on the same archived page."),
 
     # -- the other pages ----------------------------------------------------
     Screen("50-history", "/history", state="live", sizes=EVERY, full=True, expect="#my-scans .myscans-row",
            note="My scans: finished, failed, running and queued."),
     Screen("51-settings", "/config", sizes=EVERY, full=True, expect="#config-groups input"),
+    Screen("56-history-delete-asked", "/history", state="live", do=("click:#my-scans .myscans-del",),
+           expect="#my-scans .myscans-del-yes", note="Deleting a scan: the question asked in the row."),
     Screen("52-themes", "/themes", full=True, expect="#themes-grid .theme-card"),
     Screen("53-changelog", "/changelog", full=True, expect="#changelog-list .cl-ver"),
     Screen("54-legal", "/legal", full=True, expect="#view-legal.active"),
