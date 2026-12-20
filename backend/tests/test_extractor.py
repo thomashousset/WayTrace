@@ -1547,8 +1547,8 @@ class TestFrenchBusinessIds:
         )
 
     def test_tva_fr(self):
-        out = self._ids("<p>TVA intra. : FR40552100554</p>")
-        assert any(i["type"] == "tva_fr" and i["value"] == "FR40552100554" for i in out)
+        out = self._ids("<p>TVA intra. : FR96552100554</p>")
+        assert any(i["type"] == "tva_fr" and i["value"] == "FR96552100554" for i in out)
 
     def test_rcs_with_city(self):
         out = self._ids("<p>RCS Paris B 552 100 554 capital social ...</p>")
