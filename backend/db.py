@@ -492,6 +492,24 @@ async def get_job_by_url_id(url_id: str) -> dict | None:
         await db.close()
 
 
+async def get_job_by_job_id(job_id: str) -> dict | None:
+    """A saved job by the id its submitter was handed (ScanCreateResponse.job_id).
+
+    The row is keyed by url_id; job_id is written at submission (see
+    save_queued_job) and kept by the final save. It is what /api/jobs/{id}
+    and its event stream are addressed by, and what lets them answer once
+    the job has left the in-memory queue."""
+    if not job_id:
+        return None
+    db = await get_db()
+    try:
+        cur = await db.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,))
+        row = await cur.fetchone()
+        return _row_to_job(row) if row else None
+    finally:
+        await db.close()
+
+
 async def set_published(url_id: str, published: bool) -> bool:
     """Toggle the is_published flag. Returns True if a row was updated."""
     db = await get_db()
