@@ -121,11 +121,12 @@ timings are measurements, not promises.
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
 
-A completed scan whose index held no usable page has the `meta` of the same
-name with `domain`, `total_snapshots_found`, `snapshots_analyzed`, `pages_scraped`,
-`pages_failed`, `pages_deduped`, `pages_attempted`, `truncated`,
-`truncation_reason`, `date_first_seen`, `date_last_seen`,
-`scan_duration_seconds`, `timings` and `archive` only, and empty `results`.
+A completed scan whose index held no usable page has these fields only in
+its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
+`pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
+`truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
+`scan_duration_seconds`, `timings` and `archive`. Every list of its results
+is empty.
 
 ### meta.extraction
 
