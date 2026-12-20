@@ -122,6 +122,21 @@ class _AdaptiveRate:
                 self._rate = start
                 self._last_increase = now
 
+    def resume(self, rate: float) -> bool:
+        """Take up a rate another process was held to (requests per second),
+        when it is lower than the one in force: as after a refusal, it then
+        climbs back from there. Never raises the rate."""
+        now = time.monotonic()
+        lo, hi = self._bounds()
+        with self._lock:
+            if rate >= min(self._rate, hi) - 1e-9:
+                return False
+            self._rate = max(lo, rate)
+            self._slowed = True
+            self._last_refusal = now
+            self._last_increase = now
+            return True
+
     def reset(self) -> None:
         with self._lock:
             self._rate = settings.archive_rate_per_minute / 60.0
@@ -282,6 +297,42 @@ def reconfigure() -> None:
     _controller.reconfigure(paused=hold_remaining() > 0)
     if _bucket is not None:
         _bucket.resize(settings.archive_rate_burst)
+
+
+def rate_after(cuts: list[float], now: float) -> float:
+    """Requests per minute this governor would run at, at most, at `now`,
+    after rate cuts (a refusal, a 429, a 503 with Retry-After) at these
+    instants, on one clock: each cut by the factor from the rate in force,
+    then one step back up per increase interval, as if every answer since had
+    been clean. The starting rate when there is no cut."""
+    lo, hi = _controller._bounds()
+    interval = max(float(settings.archive_rate_increase_interval), 1e-6)
+    step = settings.archive_rate_step / 60.0
+    rate = min(settings.archive_rate_per_minute / 60.0, hi)
+    last = None
+    for t in sorted(cuts):
+        if last is not None:
+            rate = min(hi, rate + step * int((t - last) // interval))
+        rate = max(lo, rate * settings.archive_rate_decrease_factor)
+        last = t
+    if last is not None:
+        rate = min(hi, rate + step * int(max(0.0, now - last) // interval))
+    return rate * 60.0
+
+
+def resume(rate_per_minute: float | None = None, hold_seconds: float = 0.0) -> bool:
+    """Take up what another process was held to, or this one before a
+    restart (services/archive_events.resume_from_log): a lower rate, and a
+    pause still running. Neither is ever shortened or raised here; the
+    rate is not counted as a cut, since this process did not meet the
+    refusal. Returns whether anything changed."""
+    changed = False
+    if rate_per_minute is not None:
+        changed = _controller.resume(rate_per_minute / 60.0)
+    if hold_seconds > hold_remaining():
+        hold(hold_seconds)
+        changed = True
+    return changed
 
 
 def reset() -> None:

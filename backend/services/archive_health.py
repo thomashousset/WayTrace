@@ -171,26 +171,97 @@ def record_hard_block() -> None:
     (usually temporary rate-limiting that clears in seconds) pauses briefly;
     repeated back-to-back refusals (a real block) pause progressively longer,
     capped at archive_hard_cooldown_max."""
-    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
     now = time.time()
     with _lock:
         _hard_fails[:] = [t for t in _hard_fails if t > now - _FAIL_WINDOW]
         _hard_fails.append(now)
         if len(_hard_fails) >= _HARD_FAIL_THRESHOLD:
-            if _last_hard_trip_at and (now - _last_hard_trip_at) <= settings.archive_hard_streak_reset:
-                _hard_streak += 1
-            else:
-                _hard_streak = 0
-            cooldown = min(
-                settings.archive_hard_cooldown_max,
-                settings.archive_hard_cooldown_base * (2 ** _hard_streak),
-            )
-            _open_until = now + cooldown
+            _trip_hard(now)
+
+
+def _next_streak(now: float, last_trip_at: float, streak: int) -> int:
+    """The streak of a hard trip at `now`: one more when the last trip is
+    recent (archive_hard_streak_reset), 0 for a fresh incident."""
+    if last_trip_at and (now - last_trip_at) <= settings.archive_hard_streak_reset:
+        return streak + 1
+    return 0
+
+
+def _hard_cooldown(streak: int) -> float:
+    return min(
+        settings.archive_hard_cooldown_max,
+        settings.archive_hard_cooldown_base * (2 ** streak),
+    )
+
+
+def _trip_hard(now: float) -> None:
+    """Open the breaker for a hard block at `now`. Caller holds _lock."""
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
+    _hard_streak = _next_streak(now, _last_hard_trip_at, _hard_streak)
+    _open_until = now + _hard_cooldown(_hard_streak)
+    _tripped_hard = True
+    _last_hard_trip_at = now
+    _hard_fails.clear()
+    _fails.clear()
+    _recent.clear()
+
+
+def replay_refusals(times: list[float]) -> dict:
+    """The hard-block state a run of connection refusals leaves, from their
+    time.time() instants, replayed in order through the rule
+    record_hard_block applies: two inside _FAIL_WINDOW trip the breaker,
+    trips close together escalate. Changes nothing.
+
+    The breaker lives in the memory of a process. The refusals it counted
+    are also in the incident log (services/archive_events.py), which every
+    process of the machine reads and writes: replayed, they give the pause
+    that process had decided, and the streak the next trip escalates from,
+    to a server that restarts or to a process taking the turn after it."""
+    pending: list[float] = []
+    open_until, streak, last_trip = 0.0, 0, 0.0
+    for t in sorted(times):
+        pending = [p for p in pending if p > t - _FAIL_WINDOW]
+        pending.append(t)
+        if len(pending) >= _HARD_FAIL_THRESHOLD:
+            streak = _next_streak(t, last_trip, streak)
+            open_until = t + _hard_cooldown(streak)
+            last_trip = t
+            pending = []
+    return {"open_until": open_until, "streak": streak, "last_trip_at": last_trip,
+            "pending": pending}
+
+
+def resume(replayed: dict, others_since: float = 0.0) -> float:
+    """Take up a state replay_refusals() rebuilt from the incident log.
+
+    Only ever lengthens or adds: a pause already longer here is kept, and a
+    refusal is added to the ones counted towards the next trip only when it
+    came after `others_since`, the moment this process last let go of the
+    turn (the ones before are its own, counted already). Returns the seconds
+    the breaker is now open for because of it, 0 when nothing changed."""
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
+    now = time.time()
+    with _lock:
+        if replayed["last_trip_at"] >= _last_hard_trip_at and replayed["last_trip_at"]:
+            # The log saw every trip this process saw, and the others'.
+            _hard_streak = replayed["streak"]
+            _last_hard_trip_at = replayed["last_trip_at"]
+        took = 0.0
+        if replayed["open_until"] > max(now, _open_until):
+            _open_until = replayed["open_until"]
             _tripped_hard = True
-            _last_hard_trip_at = now
-            _hard_fails.clear()
-            _fails.clear()
-            _recent.clear()
+            took = _open_until - now
+        for t in replayed["pending"]:
+            if t > others_since and t > now - _FAIL_WINDOW and t not in _hard_fails:
+                _hard_fails.append(t)
+        if len(_hard_fails) >= _HARD_FAIL_THRESHOLD:
+            # One refusal here and one there: together, the block this
+            # process would have seen had it met both.
+            before = _open_until
+            _trip_hard(now)
+            _open_until = max(before, _open_until)
+            took = _open_until - now
+        return max(0.0, took)
 
 
 def record_success() -> None:
