@@ -37,7 +37,9 @@ def test_the_presence_tabs_wrap_instead_of_leaving_the_screen():
 
 
 def _narrow_rows() -> str:
-    start = CSS.index("@media (max-width: 560px) {\n      .r2-colhead { display: none; }")
+    # 639px since the redesign: the phone rules all sit under one threshold,
+    # where they were spread over 560, 600, 640 and 720.
+    start = CSS.index("@media (max-width: 639px) {\n      .r2-colhead { display: none; }")
     return CSS[start:CSS.index("\n    }\n", start)]
 
 
