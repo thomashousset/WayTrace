@@ -120,3 +120,15 @@ def test_the_running_screen_shows_the_seconds_and_the_scan_s_own_pause():
 def test_a_history_row_says_what_it_found_and_read():
     row = _fn("_histRow")
     assert "s.findings != null" in row and "s.pages" in row
+
+
+def test_a_running_scan_says_which_archive_it_reads(monkeypatch):
+    # The running screen shows Common Crawl's state only to a scan reading it.
+    from models import ScanConfig
+    _calm(monkeypatch)
+    base = {"id": "job-src", "url_id": "u-src", "domain": "ex.com", "status": "queued",
+            "created_at": datetime.now(timezone.utc)}
+    assert public._live_to_payload({**base})["source"] == "wayback"
+    assert public._live_to_payload({**base, "config": ScanConfig()})["source"] == "wayback"
+    both = ScanConfig.model_construct(source="both")
+    assert public._live_to_payload({**base, "config": both})["source"] == "both"
