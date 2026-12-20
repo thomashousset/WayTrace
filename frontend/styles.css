@@ -598,7 +598,7 @@
     .pub-flash.show { opacity: 1; }
 
     /* Card: a bordered panel. Structure comes from borders, not from shadows. */
-    .card, .scope-adv, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
+    .card, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     }
 
@@ -884,6 +884,8 @@
     /* ===== SCOPE PICKER ===== */
     .scope-domain { margin-bottom: var(--sp-1-5); }
     .scope-sub { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); margin-bottom: var(--sp-5); }
+    .scope-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+    .scope-meta b { font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; color: var(--text); }
     /* Waiting out an archive.org pause: calm, a countdown and a bar, and the
        way out. Not an error: nothing went wrong on the reader's side. */
     .scope-wait { margin: var(--sp-3) 0 var(--sp-5); }
@@ -903,17 +905,73 @@
     .scope-loading { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-6) 0; font-size: var(--fs-sm); color: var(--text-dim); }
     .scope-empty-btn { margin-top: var(--sp-3); }
 
-    /* The settings of a scan: one card, a section per setting. */
-    .scope-intro { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
-    .scope-card { padding: var(--sp-4) var(--sp-5); }
-    .scope-card + .scope-card, .scope-custom + .scope-card { border-top: 1px solid var(--border-subtle); }
+    /* The settings of a scan, beside its summary and its button. The summary
+       stays in view while the settings scroll; under 1024 px it is a bar at
+       the bottom of the window. */
+    .scope-page > .scope-adv { max-width: none; }
+    .scope { display: grid; grid-template-columns: minmax(0, var(--w-form)) 320px; gap: var(--sp-6) var(--sp-8); align-items: start; }
+    .scope-main { display: grid; gap: var(--sp-6); min-width: 0; }
+    .scope-intro { font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); max-width: 72ch; }
     .scope-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
     .scope-card-title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
-    .scope-card-meta { margin-left: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
+    .scope-card-meta { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
     .scope-card-tools { display: flex; gap: var(--sp-2); align-items: center; }
     .scope-card-tools .scope-filter { width: 200px; }
     .scope-filter { min-width: 0; }
-    .scope-custom { display: contents; }
+    .scope-field-label { display: block; margin-bottom: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
+
+    /* How deep: three cards, one choice. The chosen one has the accent all
+       round, a stronger ground and the filled radio: no band on one side and
+       no glow (the owner's rule). */
+    .depth { margin: 0; padding: 0; border: 0; min-width: 0; }
+    .depth legend { padding: 0; margin-bottom: var(--sp-2); }
+    .depth-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+    .depth-card {
+      position: relative; display: grid; align-content: start; gap: var(--sp-0-5); padding: 14px 44px var(--sp-4) var(--sp-4);
+      border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); cursor: pointer;
+      transition: border-color var(--dur-1), background-color var(--dur-1);
+    }
+    .depth-card:hover { border-color: var(--border-hover); }
+    .depth-card:has(:checked) { border-color: var(--accent); background: var(--surface2); }
+    .depth-card:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .depth-card input { position: absolute; top: 14px; right: 14px; margin: 0; }
+    .depth-card input:focus-visible { outline: none; }
+    .depth-name { font-size: var(--fs-md); font-weight: var(--fw-semibold); line-height: var(--lh-snug); color: var(--text); }
+    .depth-pages { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .depth-pages b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.3; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .depth-time { font-size: var(--fs-sm); color: var(--text); }
+    .depth-desc { margin-top: var(--sp-2); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
+    .depth-tag { justify-self: start; margin-top: var(--sp-3); }
+    /* Over the ceiling: cannot be picked, and the line under the count says why. */
+    .depth-card.is-over { cursor: not-allowed; }
+    .depth-card.is-over:not(:has(:checked)) .depth-name, .depth-card.is-over:not(:has(:checked)) .depth-pages b { color: var(--text-faint); }
+    .depth-card.is-over .depth-time { color: var(--warn); }
+
+    /* What will be analysed: a line per setting with its value, the setting
+       folded under it. A thin neutral rule between two lines. */
+    .scope-what-h { display: flex; align-items: baseline; gap: var(--sp-1) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+    .scope-what-sub { font-size: var(--fs-xs); color: var(--text-faint); }
+    .scope-custom-toggle { margin-left: auto; }
+    .sets { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    .set + .set { border-top: 1px solid var(--border-subtle); }
+    .set-sum {
+      display: grid; grid-template-columns: 16px 132px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+      min-height: 44px; padding: var(--sp-1-5) var(--sp-4); list-style: none; cursor: pointer; user-select: none;
+      font-size: var(--fs-sm); transition: background-color var(--dur-1);
+    }
+    .set-sum::-webkit-details-marker { display: none; }
+    .set-sum:hover { background: var(--surface2); }
+    .set-sum:focus-visible { outline-offset: -2px; }
+    .set:first-child > .set-sum { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .set:last-child:not([open]) > .set-sum:not([aria-expanded="true"]) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+    .set-chev { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
+    .set[open] > .set-sum .set-chev, .set-sum[aria-expanded="true"] .set-chev { transform: rotate(90deg); }
+    .set-name { font-weight: var(--fw-medium); color: var(--text); }
+    .set-val { min-width: 0; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .set-edit { font-size: var(--fs-xs); color: var(--text-faint); }
+    .set[open] > .set-sum .set-edit, .set-sum[aria-expanded="true"] .set-edit { visibility: hidden; }
+    .set-body { display: grid; gap: var(--sp-4); min-width: 0; padding: var(--sp-2) var(--sp-4) var(--sp-5) calc(var(--sp-4) + 28px); }
+    .scope-cats-body { padding: var(--sp-2) var(--sp-4) var(--sp-5) calc(var(--sp-4) + 28px); }
 
     /* Subdomains. Unticked is the exception worth seeing, so that is what
        changes: the text goes faint, the box stays readable. */
@@ -933,6 +991,10 @@
          left it no width at all. */
       .scope-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 var(--sp-3); }
       .scope-item-name { grid-column: 2 / -1; }
+      /* Count and dates on the second line, under the name: auto-placed, the
+         count fell into the 16 px column of the box and ran over the dates. */
+      .scope-item-count { grid-column: 2; grid-row: 2; }
+      .scope-item-range { grid-column: 3; grid-row: 2; }
       .scope-card-tools { flex-wrap: wrap; width: 100%; }
       .scope-card-tools .scope-filter { flex: 1 1 160px; width: auto; }
       .scope-bar:nth-child(even) .scope-bar-yr { display: none; }
@@ -952,27 +1014,20 @@
     .scope-path.excluded .scope-path-name, .scope-path.excluded .scope-path-pct { color: var(--text-faint); }
     .scope-path.excluded .scope-path-bar > i { background: var(--border-hover); }
 
-    /* Period: archived pages per year. The chosen range is brighter, and
-       underlined in the accent since it is a selection. */
+    /* Period: archived pages per year. The chosen range is brighter; no
+       coloured band under it (the owner's rule against one-sided bands). */
     .scope-tl-hint { font-size: var(--fs-xs); color: var(--text-faint); }
     .scope-tl-bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; padding-bottom: 18px; }
     .scope-bar {
       position: relative; flex: 1 1 0; min-width: 0; height: 100%;
       display: flex; flex-direction: column; justify-content: flex-end;
-      padding: 0; border: 0; border-bottom: 2px solid transparent; background: none;
+      padding: 0; border: 0; background: none;
     }
     .scope-bar-fill { display: block; width: 100%; height: var(--h, 2%); min-height: 1px; border-radius: 2px 2px 0 0; background: var(--surface3); transition: background-color var(--dur-1); }
     .scope-bar:hover .scope-bar-fill { background: var(--border-hover); }
-    .scope-bar.in-range { border-bottom-color: var(--accent); }
     .scope-bar.in-range .scope-bar-fill { background: var(--text-dim); }
     .scope-bar-yr { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--mono); color: var(--text-faint); }
     .scope-bar.in-range .scope-bar-yr { color: var(--text-dim); }
-    .scope-tl-controls { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-2); }
-    .scope-tl-density-label { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .scope-tl-controls input[type="range"] { width: 140px; }
-    .scope-tl-density-val { min-width: 56px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-    .scope-density-hint { font-size: var(--fs-xs); color: var(--text-faint); }
-    .scope-tl-reset { margin-left: auto; }
 
     /* Exact dates: a month of days in a popover. */
     .scal-wrap { position: relative; }
@@ -1005,39 +1060,74 @@
       .mrp-pop { position: fixed; left: 50%; top: auto; bottom: 12px; transform: translateX(-50%); width: 340px; }
     }
 
-    /* Categories: folded behind its heading. */
-    .scope-cats-head { cursor: pointer; user-select: none; margin-bottom: 0; align-items: center; }
-    .scope-cats-caret { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
-    .scope-cats-head[aria-expanded="true"] .scope-cats-caret { transform: rotate(90deg); }
-    .scope-cats-body:not([hidden]) { margin-top: var(--sp-3); }
-
     /* Exclusions: a word typed becomes a token with a cross. */
     .scope-excl-row { display: flex; gap: var(--sp-2); }
     .scope-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); margin-top: var(--sp-3); }
     .scope-chips:empty { display: none; }
     .scope-excl-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-faint); }
 
-    /* What the scan will read, then the launch bar: the count, the way to the
-       settings above, and the one filled button of the page. */
-    .scope-estimate { font-size: var(--fs-sm); color: var(--text-dim); }
-    .scope-est-line { display: block; font-size: var(--fs-md); color: var(--text-dim); }
-    .scope-est-n, .scope-est-t { font: var(--fw-semibold) var(--fs-lg)/1.3 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
-    .scope-est-sep { margin: 0 var(--sp-1); color: var(--text-faint); }
-    .scope-est-sub { display: block; margin-top: var(--sp-1); font-size: var(--fs-sm); color: var(--text-faint); }
-    /* Coverage: a dot whose meaning is always written out in the line under it. */
+    /* The summary of the scan: the count, when it ends and starts, what it
+       reads, then the one filled button of the page. */
+    .scope-output { position: sticky; top: calc(var(--h-nav) + var(--sp-6)); display: grid; gap: var(--sp-3); padding: var(--sp-5); }
+    .scope-output.is-fallback .scope-sum-h { display: none; }
+    .scope-estimate { display: grid; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .sum-big { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text-dim); }
+    .sum-big b { font-size: var(--fs-2xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+    .sum-big b.lvl-capped, .sum-compact .lvl-capped, .sum-compact.lvl-capped { color: var(--warn); }
+    .sum-time { font-size: var(--fs-base); color: var(--text); }
+    .sum-queue { color: var(--text-dim); }
+    .sum-warn { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
+    .sum-warn strong { font-weight: var(--fw-semibold); color: var(--text); }
+    .sum-facts { display: grid; gap: var(--sp-1-5); margin: var(--sp-1) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+    .sum-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .sum-facts dt { flex: none; color: var(--text-faint); }
+    .sum-facts dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; color: var(--text); }
+    .sum-compact { display: none; }
+    /* Coverage: a dot whose meaning is always written out beside it. */
     .scope-est-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); margin-right: var(--sp-2); vertical-align: 1px; }
     .scope-est-dot.lvl-good { background: var(--ok); }
     .scope-est-dot.lvl-thin, .scope-est-dot.lvl-capped { background: var(--warn); }
-    .scope-cap-note { margin-top: var(--sp-3); }
     .scope-cap-note a { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .scope-cap-note a:hover { text-decoration-color: var(--accent); }
     .scope-fit-btn { margin: var(--sp-1) 0 0 var(--sp-1); }
-    .scope-launchbar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-4); }
-    .scope-launchbar .scope-launch { margin-left: auto; }
     /* Notice under the launch button. Deliberately quiet: it states a term,
        it does not ask for a decision, so it must not compete with the button. */
-    .scope-terms { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); max-width: 46ch; }
+    .scope-terms { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
     .scope-terms a { color: var(--text-dim); }
+    .scope-terms-narrow { display: none; }
+
+    @media (max-width: 1023px) {
+      .scope { grid-template-columns: minmax(0, 1fr); }
+      /* A bar at the bottom of the window: the count, the duration and the
+         button on one line, the terms under them (UX-24). */
+      .scope-output {
+        position: sticky; top: auto; bottom: 0; z-index: var(--z-sticky);
+        grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-3);
+        margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter);
+        border-width: 1px 0 0; border-radius: 0;
+      }
+      .scope-sum-h, .scope-estimate > :not(.sum-compact) { display: none; }
+      .scope-estimate { display: block; grid-column: 1; grid-row: 1; }
+      .scope-launch { grid-column: 2; grid-row: 1; width: auto; }
+      .sum-compact { display: block; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
+      .sum-compact b { font-size: var(--fs-md); color: var(--text); }
+      .scope-cap-note { grid-column: 1 / -1; }
+      .scope-cap-note:not(.is-capped) { display: none; }
+      .scope-output .scope-terms { display: none; }
+      .scope-terms-narrow { display: block; max-width: 60ch; }
+    }
+    @media (max-width: 639px) {
+      .depth-cards { grid-template-columns: minmax(0, 1fr); }
+      .depth-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); padding-right: 44px; }
+      .depth-name, .depth-time { grid-column: 1; }
+      .depth-pages { margin-top: 0; grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; }
+      .depth-desc, .depth-tag { grid-column: 1 / -1; }
+      .set-sum { grid-template-columns: 16px auto minmax(0, 1fr); }
+      .set-val { text-align: right; }
+      .set-edit { display: none; }
+      .set-body, .scope-cats-body { padding-left: var(--sp-4); }
+      .scope-output { padding-block: var(--sp-2); }
+    }
 
     /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH ===== */
     .pub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3) var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-6); }
@@ -1811,7 +1901,7 @@
     .themes-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 
     /* Self-host configuration panel */
-    .config-group { margin-top: var(--sp-4); }
+    .config-group { margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
     .config-group > .scope-card-title { font-size: var(--fs-md); }
     .config-rows { display: flex; flex-direction: column; }
     .config-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-subtle); }

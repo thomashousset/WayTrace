@@ -47,7 +47,7 @@ def test_no_subdomain_ticked_blocks_the_launch_and_says_why(live_server, page):
     _open(page, live_server)
     assert page.locator("#scope-launch-btn").is_enabled()
     page.locator("#scope-card-subs .scope-mini-btn", has_text="Select none").click()
-    assert "0/2" in page.locator("#scope-sub-meta").inner_text()
+    assert "0 of 2" in page.locator("#scope-sub-meta").inner_text()
     assert page.locator("#scope-launch-btn").is_disabled()
     assert "Tick at least one subdomain." in page.locator("#scope-estimate").inner_text()
     page.locator("#scope-card-subs .scope-mini-btn", has_text="Select all").click()
@@ -74,3 +74,12 @@ def test_no_category_ticked_blocks_the_launch(live_server, page):
     assert "Tick at least one category." in page.locator("#scope-estimate").inner_text()
     page.locator("#scope-cats [data-catall]").click()
     assert page.locator("#scope-launch-btn").is_enabled()
+
+
+def test_the_page_opens_on_the_standard_depth(live_server, page):
+    # Not the deepest that fits: that was every capture behind "recommended".
+    _open(page, live_server)
+    assert page.locator('#scope-depth-cards input[value="4"]').is_checked()
+    page.locator('#scope-depth-cards .depth-card', has_text="Quick").click()
+    assert page.locator('#scope-depth-cards input[value="2"]').is_checked()
+    assert "Quick" in page.locator("#scope-estimate").inner_text()
