@@ -238,6 +238,38 @@ async def test_the_page_with_injected_defaults_also_revalidates(monkeypatch):
     assert changed.status_code == 200 and "Renamed" in changed.text
 
 
+# --- Fonts are served from here, and the policy no longer names a CDN --------
+
+@pytest.mark.anyio
+async def test_fonts_are_served_with_a_long_cache():
+    fonts = sorted(p.name for p in (_FRONTEND / "fonts").glob("*.woff2"))
+    assert fonts, "frontend/fonts holds no woff2 file"
+    for name in fonts:
+        r = await _get(f"/fonts/{name}", {"Accept-Encoding": "gzip"})
+        assert r.status_code == 200, name
+        assert r.headers["content-type"] == "font/woff2"
+        assert r.content[:4] == b"wOF2"
+        assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
+        # woff2 is already compressed: gzip on top only burns CPU.
+        assert "content-encoding" not in r.headers
+    # And like the icons, a font the browser already has costs a 304.
+    again = await _get(f"/fonts/{fonts[-1]}", {"If-None-Match": r.headers["etag"]})
+    assert again.status_code == 304
+    assert (await _get("/fonts/nope.woff2")).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_the_policy_allows_no_third_party_font_or_style_host():
+    csp = (await _get("/")).headers["content-security-policy"]
+    policy = {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.strip()}
+    assert policy["style-src"] == ["'self'", "'unsafe-inline'"]
+    assert policy["font-src"] == ["'self'", "data:"]
+    assert "googleapis" not in csp and "gstatic" not in csp
+    # The interface still relies on inline handlers; removing this is its own job.
+    assert "'unsafe-inline'" in policy["script-src"]
+    assert policy["connect-src"] == ["'self'"] and policy["frame-ancestors"] == ["'none'"]
+
+
 # --- API responses are compressed too, the progress stream is not -------------
 
 @pytest.mark.anyio
