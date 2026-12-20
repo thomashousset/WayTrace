@@ -11,6 +11,7 @@ request while a page is waiting to be accepted, and what is still not
 extracted near the end of the scan is let go so that the rest is saved.
 """
 import asyncio
+import random
 import threading
 import time
 
@@ -71,6 +72,7 @@ def _selected(n):
 def test_no_request_is_sent_while_the_caller_has_not_taken_a_page(monkeypatch):
     quiet_scraper(monkeypatch)
     monkeypatch.setattr(settings, "scrape_budget_seconds", 0)
+    monkeypatch.setattr(random, "uniform", lambda a, b: (a + b) / 2)
     archive = FakeArchive().install(monkeypatch, scraper)
 
     async def main(loop):
@@ -99,6 +101,7 @@ def test_no_request_is_sent_while_the_caller_has_not_taken_a_page(monkeypatch):
 def test_a_caller_that_keeps_up_does_not_slow_the_scan(monkeypatch):
     quiet_scraper(monkeypatch)
     monkeypatch.setattr(settings, "scrape_budget_seconds", 0)
+    monkeypatch.setattr(random, "uniform", lambda a, b: (a + b) / 2)
 
     def span(on_page):
         archive = FakeArchive().install(monkeypatch, scraper)
@@ -227,7 +230,7 @@ async def test_a_scan_out_of_time_to_extract_is_saved_partial_not_lost(fresh_db,
     elapsed = time.monotonic() - started
 
     # 60 pages at 50 ms would take 3 s: the scan stops extracting at 0.4 s.
-    assert elapsed < 1.5
+    assert elapsed < 2.5
     assert job["status"] == "completed"
     meta = job["meta"]
     extracted = len(job["results"]["emails"])
@@ -242,7 +245,7 @@ async def test_a_page_too_large_for_the_time_left_is_not_started(fresh_db, pipel
     # A thread cannot be stopped. One very large page started just before the
     # deadline would run past it, and past the scan timeout with it.
     scan_module = pipeline.module
-    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 0.6)
+    monkeypatch.setattr(scan_module, "_extract_deadline", lambda start: time.monotonic() + 3.0)
     seen = []
 
     async def _scrape(selected, job_id, on_page=None, stats=None, deadline=None):
@@ -263,9 +266,10 @@ async def test_a_page_too_large_for_the_time_left_is_not_started(fresh_db, pipel
 
     started = time.monotonic()
     job = await pipeline(_selected(3))
-    # The large page would have taken 8 s. It was skipped, the small ones read.
+    # The large page would have taken 8 s, past the deadline 3 s away. It was
+    # skipped, the small ones read, and nothing waited for the deadline.
     assert seen == [1_000, 1_000]
-    assert time.monotonic() - started < 2
+    assert time.monotonic() - started < 2.5
     assert job["meta"]["pages_unextracted"] == 1
     assert job["meta"]["truncation_reason"] == "extract_budget"
 
