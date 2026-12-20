@@ -19,7 +19,9 @@ services:
       - path: .env
         required: false
     environment:
-      - LOG_LEVEL=INFO
+      # Your LOG_LEVEL from .env (or from the shell), INFO when there is none.
+      # A fixed value here used to win over the one in .env.
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DATABASE_URL=/data/waytrace.db
       # SQLite's temporary files go to the volume, not to the in-memory /tmp.
       - SQLITE_TMPDIR=/data
