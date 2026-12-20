@@ -211,6 +211,33 @@ FastAPI, SQLite, aiohttp, selectolax. No JavaScript framework and no build
 step: the frontend is `index.html`, `app.js` and `styles.css`, served as they
 are. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Common Crawl, a second archive (off by default)
+
+Set `COMMONCRAWL_ENABLED=true` (or switch it on in the Settings page) and a
+scan may read [Common Crawl](https://commoncrawl.org) instead of the Wayback
+Machine, or both merged into one report (`"source"` in the scan request: see
+[docs/API.md](docs/API.md)). Off, nothing is ever asked of Common Crawl.
+
+What it adds: an archive independent of archive.org (its own servers, its own
+limits), the full HTTP headers of each response, and pages the Wayback
+Machine may not have. What it does not: it is a sample of the web, not an
+archive of each site, so a domain usually has far fewer captures there; the
+reader takes one crawl a year (the newest of each year), so two captures of a
+page may be a year apart; coverage starts in 2013 (the older collections are
+in a format not read here); there is no page replay to check a finding with,
+only the index record. As general knowledge, not checked from here: Common
+Crawl's crawler follows `robots.txt`, stores mostly HTML, and cuts payloads
+past about a megabyte.
+
+In a report of both archives a capture counts once (a Common Crawl capture of
+a page and month the Wayback selection already has is not downloaded), the
+dates span both, each finding says which archive saw it (`sources`), and
+"Removed" still rests on Wayback captures alone. Common Crawl gets its own
+slow governors and breakers: its index server takes one connection at a time
+from an instance, and a slow-down it asks for never slows archive.org down,
+nor the reverse. Turning it on tells Common Crawl the domains you look up,
+with this instance's address and User-Agent.
+
 ## Configuration
 
 Everything lives in `.env`. The ones worth knowing:
@@ -226,6 +253,7 @@ Everything lives in `.env`. The ones worth knowing:
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
 | `TRUST_PROXY_HEADERS` | `0` | `1` when a reverse proxy you control sets `X-Real-IP` or `X-Forwarded-For`. At `0` those headers are ignored |
 | `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser. It used to default to `http://localhost:5173,http://localhost:3000` |
+| `COMMONCRAWL_ENABLED` | false | Offer Common Crawl as a second archive (see above). Its own settings start with `CC_` |
 | `DATABASE_URL` | unset | SQLite path. Unset, it lands at `waytrace.db` in the repository root |
 
 Full list in [`.env.example`](.env.example), one line per setting.
