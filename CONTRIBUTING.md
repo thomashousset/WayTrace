@@ -47,6 +47,36 @@ CI runs three jobs on every pull request: the lint, the suite on Python 3.12
 and 3.13, and a build of the Docker image followed by a smoke test (the
 container starts and answers on `/api/health`).
 
+## Screenshots of the interface
+
+A change to `frontend/` is easier to review with pictures. `tools/capture`
+takes one of every screen (home, scope, a scan in each state, the report and
+its views, history, settings, the other pages), in both themes and at desktop,
+wide, tablet and mobile sizes:
+
+```bash
+backend/.venv/bin/python tools/capture/capture.py --out /tmp/before
+# ... make your change ...
+backend/.venv/bin/python tools/capture/capture.py --out /tmp/after --compare /tmp/before
+```
+
+Open `index.html` in the output directory; with `--compare` each picture sits
+next to the earlier one. `--only report --theme dark --viewport mobile` narrows
+a run while you iterate.
+
+- **It runs offline, by construction.** The real application is started on
+  loopback against a synthetic archive: its three archive functions are
+  replaced, a guard refuses any connection that is not loopback, and the
+  browser's only way out is a local proxy that refuses everything. No request
+  reaches archive.org or any other host, sandbox or not.
+- **It needs Firefox**, nothing else: a headless Firefox takes screenshots
+  from the command line without a driver or a download, and starts in
+  sandboxes where Chromium does not.
+- The screens are listed at the top of `tools/capture/capture.py`. A new page
+  or a new state of one gets a line there.
+
+`tools/capture/README.md` has the options and the limits.
+
 ## Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/):
