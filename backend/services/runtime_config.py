@@ -173,6 +173,9 @@ TUNABLES: dict[str, Tunable] = {
     # --- advanced ----------------------------------------------------------
     # expose_api_docs, cors_origins and max_request_body_bytes are not here on
     # purpose: see the module docstring.
+    # log_level reaches the log sinks through main._configure_logging(), which
+    # has to run again once the overrides are loaded for a level saved here to
+    # apply after the restart.
     "log_level": Tunable(
         "advanced", "choice", "Verbosity of the server logs.",
         recommended="INFO", restart=True,
@@ -244,13 +247,14 @@ def _run_hooks(hooks: set[str]) -> None:
     if "rate_reset" in hooks:
         from services import archive_rate
         # reset() rebuilds the governor from the settings, and forgets with it
-        # a pause in progress: saving the starting rate or the burst, or
-        # resetting the settings, in the middle of a Retry-After let every
-        # queued request leave at once, at the full starting rate. A pause
-        # archive.org asked for is not a setting. It is put back for the time
-        # it had left, on a bucket that exists so that hold() empties it, and
-        # the refusal behind it is reported again so the rate that follows the
-        # pause is the reduced one.
+        # a pause in progress: after saving the starting rate or the burst,
+        # or resetting the settings, in the middle of a Retry-After, whatever
+        # asked for a token next (another scan, an index request, a favicon)
+        # left at once, on a full bucket and at the full starting rate. A
+        # pause archive.org asked for is not a setting. It is put back for
+        # the time it had left, on a bucket that exists so that hold() empties
+        # it, and the refusal behind it is reported again so the rate that
+        # follows the pause is the reduced one.
         held = archive_rate.hold_remaining()
         archive_rate.reset()
         if held > 0:
