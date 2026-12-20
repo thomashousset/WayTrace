@@ -3133,6 +3133,7 @@
     .config-key { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-bright); letter-spacing: .02em; }
     .config-desc { font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.45; }
     .config-warn { font-size: var(--fs-sm); color: var(--red); }
+    .config-err { font-size: var(--fs-sm); color: var(--red); }
     .config-ctl { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
     /* A control that is a full-width grid cannot share a row with the label:
        flex:none gives it everything and the description collapses to a column
