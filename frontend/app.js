@@ -6226,6 +6226,47 @@ function buildExportData() {
   return source;
 }
 
+// What makes a spreadsheet read a cell as a formula. The same list as
+// _FORMULA_LEAD in backend/routers/public.py, so the CSV built here and the
+// one the server sends neutralise the same cells: = + - @, tab, carriage
+// return, and the full-width = + - @ that some East Asian spreadsheet setups
+// fold to their ASCII twin before deciding what a cell is.
+const _CSV_FORMULA_LEAD = /^[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/;
+
+// A line break of any kind. A Markdown value that keeps one can start a
+// heading, a list or a table of its own on the next line.
+const _MD_LINE_BREAKS = /[\r\n\v\f\u0085\u2028\u2029]+/g;
+
+/* A finding's value in the Markdown export, as inline code. Markdown is the
+   format that gets pasted into a written report, and a value is whatever an
+   archived page contained. Written as is, "![x](https://attacker.example/p.png)"
+   loads a remote image for every reader of that report, "[intranet](https://...)"
+   is a link in disguise, "<img ...>" passes through as HTML, and a line break
+   followed by "| a | b |" draws a table. Inside a code span nothing is markup.
+   The fence is one backtick longer than the longest run in the value, so the
+   value cannot close it, and line breaks become spaces, so it cannot leave
+   its line. Nothing else is touched: what stands between the fences is the
+   value as it was found, ready to be copied. */
+function _mdCode(value) {
+  const text = String(value == null ? '' : value).replace(_MD_LINE_BREAKS, ' ');
+  const longest = (text.match(/`+/g) || []).reduce((n, run) => Math.max(n, run.length), 0);
+  const fence = '`'.repeat(longest + 1);
+  // A code span drops one space on each side when it has one on both: that
+  // is what keeps a value's own first or last backtick apart from the fence,
+  // and it must not eat the spaces of a value that has them.
+  const pad = (text === '' || text[0] === '`' || text.endsWith('`')
+    || (text[0] === ' ' && text.endsWith(' '))) ? ' ' : '';
+  return fence + pad + text + pad + fence;
+}
+
+/* A short label in the Markdown export (domain, category name, date): kept
+   as text, on one line, with the characters Markdown and HTML act on escaped. */
+function _mdText(value) {
+  return String(value == null ? '' : value)
+    .replace(_MD_LINE_BREAKS, ' ')
+    .replace(/[\\`*_{}\[\]<>|~&!#]/g, '\\$&');
+}
+
 function formatExport(findings, format) {
   if (format === 'json') {
     return JSON.stringify(findings, null, 2);
@@ -6272,7 +6313,7 @@ function formatExport(findings, format) {
         // and Sheets, and every value here came out of someone else's archived
         // page. The apostrophe is what a spreadsheet reads as "text follows";
         // one character strips it back to what was on the page.
-        if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+        if (_CSV_FORMULA_LEAD.test(v)) v = "'" + v;
         return /["',\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
       }).join(',');
     });
@@ -6289,21 +6330,21 @@ function formatExport(findings, format) {
     const taken = (job.created_at || '').slice(0, 10);
     const nCats = Object.keys(byCat).length;
     const lines = [];
-    if (job.domain) lines.push(`# ${job.domain}`, '');
+    if (job.domain) lines.push(`# ${_mdText(job.domain)}`, '');
     lines.push([
       'WayTrace',
       `${findings.length} ${t(findings.length === 1 ? 'finding' : 'findings')}`
         + ` · ${nCats} ${t(nCats === 1 ? 'category' : 'categories')}`,
-      taken ? `${t('scan of')} ${taken}` : '',
+      taken ? `${t('scan of')} ${_mdText(taken)}` : '',
     ].filter(Boolean).join(' · '), '');
     for (const cat of Object.keys(byCat).sort()) {
-      lines.push(`## ${catLabel(cat)}`);
+      lines.push(`## ${_mdText(catLabel(cat))}`);
       lines.push('');
       for (const f of byCat[cat]) {
         const sevKey = osintValue(f);
-        const sev = sevKey ? ` \`${sevKey}\`` : '';
-        const range = f.first_seen ? ` _(${f.first_seen}→${f.last_seen})_` : '';
-        lines.push(`- ${f.value}${sev}${range}`);
+        const sev = sevKey ? ` ${_mdCode(sevKey)}` : '';
+        const range = f.first_seen ? ` _(${_mdText(f.first_seen)}→${_mdText(f.last_seen)})_` : '';
+        lines.push(`- ${_mdCode(f.value)}${sev}${range}`);
       }
       lines.push('');
     }
