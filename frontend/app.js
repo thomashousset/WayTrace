@@ -6257,7 +6257,7 @@ function _pageSearchCoverage(d) {
   if (!d || !d.partial) return '';
   const msg = (d.pages_indexed != null && d.pages_scraped)
     ? t('Search covers {n} of the {m} pages fetched, spread over the whole period.')
-        .replace('{n}', _n(d.pages_indexed)).replace('{m}', _n(d.pages_scraped))
+        .replace('{n}', nfmt(d.pages_indexed)).replace('{m}', nfmt(d.pages_scraped))
     : t('Search covers only part of the pages of this scan.');
   return `<div class="ps-note">${esc(msg)}</div>`;
 }
