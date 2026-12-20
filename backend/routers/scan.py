@@ -1032,9 +1032,48 @@ async def create_scan(body: JobCreate, request: Request):
     )
 
 
+async def _finished_job(job_id: str) -> dict | None:
+    """A job that has ended and left the in-memory queue, in the shape of a
+    live one, or None when there is no such saved job.
+
+    A job is dropped from memory the moment it is saved (store.finish_job),
+    and these two routes only ever looked in memory: a client polling
+    /api/jobs/{id} saw its scan turn into a 404 as it completed, and the
+    stream ended on `expired` instead of `complete`. The saved row answers
+    from then on, for as long as the scan is kept."""
+    from db import get_job_by_job_id
+    from routers.public import _is_expired
+    try:
+        row = await get_job_by_job_id(job_id)
+    except Exception as exc:   # no database (tests, a failed start): not found
+        logger.debug("saved job lookup skipped: {}", exc)
+        return None
+    if row is None or _is_expired(row.get("expires_at")):
+        return None
+    if row.get("status") not in ("completed", "failed"):
+        # Queued or running on disk and absent from memory: a job waiting to
+        # be restored after a restart. Nothing final to report.
+        return None
+    done = row["status"] == "completed"
+    return {
+        "id": job_id,
+        "url_id": row["url_id"],
+        "domain": row["domain"],
+        "status": row["status"],
+        "progress": 100 if done else 0,
+        "step": "Scan complete" if done else "Scan failed",
+        "created_at": row["created_at"],
+        "updated_at": row.get("completed_at") or row["created_at"],
+        "meta": row.get("meta"),
+        "results": row.get("results"),
+    }
+
+
 @router.get("/jobs/{job_id}", response_model=JobStatus)
 async def get_job_status(job_id: str):
     job = await store.get_job(job_id)
+    if job is None:
+        job = await _finished_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found or expired")
     pos = store.get_position(job_id) if job.get("status") == "queued" else None
@@ -1063,8 +1102,9 @@ async def get_job_status(job_id: str):
 async def stream_job_status(job_id: str, request: Request):
     """SSE endpoint for real-time job progress updates."""
     job = await store.get_job(job_id)
-    if job is None:
+    if job is None and await _finished_job(job_id) is None:
         raise HTTPException(status_code=404, detail="Job not found or expired")
+    from routers.public import _public_meta
 
     # The id a reconnecting client last saw, so the numbering goes on from
     # there. The header is the client's to write: anything but a number we
@@ -1088,6 +1128,11 @@ async def stream_job_status(job_id: str, request: Request):
 
             job = await store.get_job(job_id)
             if job is None:
+                # Gone from memory: saved and finished, most of the time, in
+                # the half second since the last look. The saved row carries
+                # the end the stream was opened to wait for.
+                job = await _finished_job(job_id)
+            if job is None:
                 event_id += 1
                 yield format_sse_event(event_id, "expired", {"status": "expired"})
                 return
@@ -1106,10 +1151,13 @@ async def stream_job_status(job_id: str, request: Request):
                 event_type = "progress"
                 if status == "completed":
                     event_type = "complete"
-                    event_data["meta"] = job.get("meta")
+                    event_data["meta"] = _public_meta(job.get("meta"))
                     event_data["results"] = job.get("results")
                 elif status == "failed":
                     event_type = "error"
+                    # The failure code (see classify_failure), never the
+                    # exception text behind it.
+                    event_data["error"] = (job.get("meta") or {}).get("error")
 
                 yield format_sse_event(event_id, event_type, event_data)
                 last_progress = progress
