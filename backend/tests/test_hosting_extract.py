@@ -127,3 +127,28 @@ def test_skip_wayback_server_token():
     for r in results:
         assert "wayback" not in r["provider"].lower()
         assert "archive" not in r["provider"].lower()
+
+
+# ---------------------------------------------------------------------------
+# X-Cache names no provider (EXT-62)
+# ---------------------------------------------------------------------------
+
+def test_x_cache_hit_from_cloudfront_is_cloudfront_not_fastly():
+    headers = {"X-Cache": "Hit from cloudfront", "Via": "1.1 abc.cloudfront.net (CloudFront)", "X-Amz-Cf-Id": "abc"}
+    providers = [h["provider"] for h in detect_hosting("<html></html>", headers=headers)]
+    assert providers == ["AWS CloudFront"]
+
+
+def test_a_bare_x_cache_names_nobody():
+    providers = [h["provider"] for h in detect_hosting("<html></html>", headers={"X-Cache": "HIT", "Server": "Apache"})]
+    assert providers == []
+
+
+def test_varnish_behind_a_hit_is_varnish_only():
+    providers = [h["provider"] for h in detect_hosting("<html></html>", headers={"X-Cache": "HIT", "Via": "1.1 varnish"})]
+    assert providers == ["Varnish"]
+
+
+def test_fastly_is_still_recognised_by_its_own_headers():
+    providers = [h["provider"] for h in detect_hosting("<html></html>", headers={"X-Served-By": "cache-fra19156-FRA"})]
+    assert providers == ["Fastly"]
