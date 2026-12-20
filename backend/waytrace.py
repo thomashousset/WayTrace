@@ -524,6 +524,8 @@ async def _follow(job_id: str, task: asyncio.Task, emit, stop: asyncio.Event | N
             if not state.get("stopping"):
                 state["stopping"] = True
                 emit({"event": "stopping", "phase": phase})
+                # Whatever the phase: no favicon is asked for after a stop.
+                await store.update_job(job_id, stop_requested=True)
             if phase == "before" and not state.get("cancelled"):
                 state["cancelled"] = True
                 await store.cancel_job(job_id)

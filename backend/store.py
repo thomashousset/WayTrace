@@ -116,6 +116,9 @@ class JobStore:
                 # already has: undeclared, every count the pipeline published
                 # was dropped and the running-scan screen never showed one.
                 "live_counts": None,
+                # Set by a command-line stop (waytrace --keep-partial): the
+                # download is over, and nothing more is asked of archive.org.
+                "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected_snapshots,
                 "publish_on_complete": publish_on_complete,
@@ -239,6 +242,7 @@ class JobStore:
                 "meta": None,
                 "results": None,
                 "live_counts": None,
+                "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected,
                 "publish_on_complete": bool(row.get("publish_on_complete")),
