@@ -15,7 +15,7 @@ from loguru import logger
 from config import settings
 from services import archive_events, archive_health, archive_rate
 from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get
-from store import store
+from store import job_ref, store
 
 WAYBACK_URL = "https://web.archive.org/web/{timestamp}id_/{url}"
 
@@ -423,7 +423,7 @@ async def _collect(tasks: list, deadline: float | None, stats: dict | None,
                 stats["dropped"] = dropped
             logger.warning(
                 "Scrape deadline reached for job {} (budget {}s or scan timeout): "
-                "kept {} pages, dropped {} slow/pending", job_id, budget, len(results), dropped,
+                "kept {} pages, dropped {} slow/pending", job_ref(job_id), budget, len(results), dropped,
             )
     return results
 
@@ -499,7 +499,7 @@ async def scrape_snapshots(
             logger.warning(
                 "archive.org cut the connection on {} requests of job {} for {} pages "
                 "downloaded: not asking for the pages left",
-                _cuts["cut"], job_id, _cuts["ok"],
+                _cuts["cut"], job_ref(job_id), _cuts["ok"],
             )
 
     async def _respect_global_pause() -> None:

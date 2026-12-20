@@ -42,7 +42,7 @@ from services.filters import (
 )
 from services.ip_utils import get_client_ip
 from services.scraper import scrape_snapshots
-from store import store, PerIpLimitError, QueueFullError
+from store import store, job_ref, PerIpLimitError, QueueFullError
 
 router = APIRouter(prefix="/api", tags=["scan"])
 
@@ -189,7 +189,7 @@ async def run_scan(
     # cancelled -> running (which would run the scan anyway and, worse, let
     # _persist_and_finish re-insert the row delete_scan just hard-deleted).
     if job.get("status") == "cancelled":
-        logger.info("Job {} was cancelled before start; skipping", job_id)
+        logger.info("Job {} was cancelled before start; skipping", job_ref(job_id))
         await store.finish_job(job_id)
         return
     if config is None:
@@ -202,7 +202,7 @@ async def run_scan(
     # From here on cancel_job may cancel this task, so the try/finally that
     # frees the slot must begin with no await in between.
     if not await store.mark_running(job_id, asyncio.current_task()):
-        logger.info("Job {} was cancelled before start; skipping", job_id)
+        logger.info("Job {} was cancelled before start; skipping", job_ref(job_id))
         await store.finish_job(job_id)
         return
     try:
@@ -213,14 +213,14 @@ async def run_scan(
             await update_job_queue_status(job["url_id"], "running")
         except Exception:
             pass
-        logger.info("Scan started for job {}", job_id)
+        logger.info("Scan started for job {}", job_ref(job_id))
 
         await asyncio.wait_for(
             _scan_pipeline(job_id, domain, start, config, selected_snapshots),
             timeout=settings.scan_timeout_seconds,
         )
     except asyncio.TimeoutError as exc:
-        logger.warning("Job {} timed out after {}s", job_id, settings.scan_timeout_seconds)
+        logger.warning("Job {} timed out after {}s", job_ref(job_id), settings.scan_timeout_seconds)
         code, message = classify_failure(exc)
         await store.update_job(
             job_id, status="failed", step=message,
@@ -232,15 +232,20 @@ async def run_scan(
         # defect: log it at warning without the traceback so real bugs stay
         # visible in the log stream.
         if code == "unexpected":
-            logger.exception("Scan failed for job {}: {!r}", job_id, exc)
+            logger.exception("Scan failed for job {}: {!r}", job_ref(job_id), exc)
         else:
-            logger.warning("Scan failed for job {} ({}): {}", job_id, code, exc)
+            logger.warning("Scan failed for job {} ({}): {}", job_ref(job_id), code, exc)
         await store.update_job(
             job_id, status="failed", step=message,
             meta=_failure_meta(domain, code, exc, start),
         )
     finally:
         await _persist_and_finish(job_id, start)
+
+
+# Seconds waited before each try at saving a finished scan (the first is
+# immediate). Each try already waits five seconds for a locked database.
+_SAVE_RETRY_PAUSES = (0, 3, 10)
 
 
 async def _persist_and_finish(job_id: str, start: float) -> None:
@@ -258,7 +263,7 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
             from db import delete_job as _delete_job
             await _delete_job(live["url_id"])
         except Exception:
-            logger.exception("Could not drop cancelled job row {}", job_id)
+            logger.exception("Could not drop cancelled job row {}", job_ref(job_id))
         await store.finish_job(job_id, duration_seconds=time.time() - start)
         return
     now = datetime.now(timezone.utc)
@@ -273,20 +278,29 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
         and live.get("status") == "completed"
     ):
         retention = timedelta(days=365 * 100)
-    try:
-        await _save_job_to_db(
-            url_id=live["url_id"],
-            domain=live["domain"],
-            client_ip=live.get("client_ip", "0.0.0.0"),
-            created_at=live["created_at"],
-            expires_at=now + retention,
-            completed_at=now if live.get("status") in ("completed", "failed") else None,
-            status=live.get("status", "failed"),
-            meta=live.get("meta"),
-            results=live.get("results"),
-        )
-    except Exception:
-        logger.exception("Failed to persist job {} to DB", job_id)
+    # Tried again, after a pause, when it fails: a database that stayed locked
+    # past its timeout, most of the time. One failed write used to be the end
+    # of it: the results of a scan that had just sent its thousands of
+    # requests were dropped from memory, and the row left "running" had the
+    # whole scan run again at the next start.
+    for pause in _SAVE_RETRY_PAUSES:
+        if pause:
+            await asyncio.sleep(pause)
+        try:
+            await _save_job_to_db(
+                url_id=live["url_id"],
+                domain=live["domain"],
+                client_ip=live.get("client_ip", "0.0.0.0"),
+                created_at=live["created_at"],
+                expires_at=now + retention,
+                completed_at=now if live.get("status") in ("completed", "failed") else None,
+                status=live.get("status", "failed"),
+                meta=live.get("meta"),
+                results=live.get("results"),
+            )
+            break
+        except Exception:
+            logger.exception("Failed to persist job {} to DB", job_ref(job_id))
 
     duration = time.time() - start
     await store.finish_job(job_id, duration_seconds=duration)
@@ -673,7 +687,8 @@ async def _scan_pipeline(
                     timeout=favicon_seconds,
                 )
         except asyncio.TimeoutError:
-            logger.info("favicon hashing stopped after {:.0f}s for job {}", favicon_seconds, job_id)
+            logger.info("favicon hashing stopped after {:.0f}s for job {}",
+                        favicon_seconds, job_ref(job_id))
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
@@ -702,7 +717,7 @@ async def _scan_pipeline(
                 pages_indexed = await index_scan_pages(_uid, fts_rows)
                 search_partial = capped
         except Exception as exc:
-            logger.debug("page-text indexing skipped for job {}: {}", job_id, exc)
+            logger.debug("page-text indexing skipped for job {}: {}", job_ref(job_id), exc)
 
         # Coverage. `snapshots_analyzed` has always been the SELECTED count, not
         # the fetched one, so a scan that stopped at the wall-clock budget looked
@@ -718,7 +733,7 @@ async def _scan_pipeline(
             )
             logger.info(
                 "Partial coverage for job {}: {}/{} selected snapshots fetched ({})",
-                job_id, pages_attempted, len(selected), truncation_reason,
+                job_ref(job_id), pages_attempted, len(selected), truncation_reason,
             )
         elif pages_unextracted:
             # Every page was asked for, but the scan ran out of time to read
@@ -727,7 +742,7 @@ async def _scan_pipeline(
             truncation_reason = "extract_budget"
             logger.warning(
                 "Extraction deadline reached for job {}: {} downloaded pages not extracted",
-                job_id, pages_unextracted,
+                job_ref(job_id), pages_unextracted,
             )
         duration = round(time.time() - start, 1)
         meta = {
@@ -788,10 +803,10 @@ async def _scan_pipeline(
             meta=meta,
             results=results,
         )
-        logger.info("Scan completed for job {} in {}s", job_id, duration)
+        logger.info("Scan completed for job {} in {}s", job_ref(job_id), duration)
 
     except Exception as exc:
-        logger.error("Scan pipeline error for job {}: {}", job_id, exc)
+        logger.error("Scan pipeline error for job {}: {}", job_ref(job_id), exc)
         raise
 
 
