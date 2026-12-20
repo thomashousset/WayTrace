@@ -33,7 +33,8 @@ def _print_blocks(css: str) -> list[str]:
 def test_there_is_a_print_block_for_the_report():
     css = (_FRONTEND / "styles.css").read_text(encoding="utf-8")
     blocks = _print_blocks(css)
-    assert len(blocks) >= 2
+    # The legal page no longer needs one: it has nothing to hide in print.
+    assert len(blocks) >= 1
     joined = "\n".join(blocks)
     assert "--text-bright" in joined, "print must repaint the tokens, not one element at a time"
 

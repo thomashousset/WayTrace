@@ -55,6 +55,28 @@ def test_first_page_wins_for_repeated_value():
     assert "/first" in e["source_url"]
 
 
+def test_earliest_capture_wins_whatever_the_processing_order():
+    # Pages are extracted as they finish downloading, and the downloads no
+    # longer run in date order: a value met on a 2024 page first and on a 2012
+    # page later still points at 2012, the month its first_seen shows.
+    pages = [
+        {"html": "<p>alice@acorp.io</p>", "url": "https://acorp.io/new",
+         "timestamp": "20240601120000"},
+        {"html": "<p>bob@acorp.io</p>", "url": "https://acorp.io/old",
+         "timestamp": "20120601120000"},
+        {"html": "<p>alice@acorp.io and bob@acorp.io</p>", "url": "https://acorp.io/old",
+         "timestamp": "20120601120000"},
+    ]
+    emails = extract_all(pages, "acorp.io", categories=["emails"])["emails"]
+    by_val = {e["value"]: e for e in emails}
+    alice, bob = by_val["alice@acorp.io"], by_val["bob@acorp.io"]
+    assert alice["first_seen"] == "2012-06"
+    assert "/20120601120000/" in alice["source_url"]
+    # Same page, same id: the co-occurrence panel groups them.
+    assert alice["source_page_id"] == bob["source_page_id"]
+    assert not any(k.startswith("_") for e in emails for k in e)
+
+
 def test_source_url_prefers_page_supplied_value():
     pages = [{
         "html": "<p>alice@acorp.io</p>",

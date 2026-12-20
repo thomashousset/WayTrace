@@ -2181,88 +2181,18 @@
     @keyframes wt-calm-out { to { opacity: 0; } }
     @keyframes wt-calm-in { from { opacity: 0; } }
 
-    /* Legal / licence page
-       Ten sections in one narrow column with no way in and no way back: the
-       reader could not tell how long it was, where they were, or what mattered.
-       A contents rail, a summary, and real section breaks fix all three without
-       changing a single clause. */
-    .legal-page { max-width: 1060px; margin: 0 auto; padding: 44px 24px 96px; }
-    .legal-head { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; }
-    .legal-head > div:first-child { flex: 1 1 320px; }
-    .legal-head-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-    .legal-page h1 { font-size: var(--fs-xl); color: var(--text-bright); letter-spacing: -.02em; margin-bottom: 6px; }
-    .legal-updated { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); margin: 0; }
-
-    .legal-cols { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
-    .legal-toc { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 1px; }
-    .legal-toc-head {
-      font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .09em; text-transform: uppercase;
-      color: var(--text-faint); padding: 0 9px 7px;
-    }
-    .legal-page .legal-toc a {
-      padding: 6px 9px; border-radius: var(--radius); font-size: var(--fs-sm); line-height: 1.4;
-      color: var(--text-faint); text-decoration: none;
-    }
-    .legal-page .legal-toc a:hover { background: var(--surface2); color: var(--text); }
-    .legal-page .legal-toc a.on { background: var(--surface2); color: var(--text-bright); }
-
-    /* The one block most readers will actually read. */
-    .legal-tldr {
-      border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-      padding: 16px 18px; margin-bottom: 30px;
-    }
-    .legal-tldr-title { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .09em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 10px; }
-    .legal-tldr ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-    .legal-tldr li { position: relative; padding-left: 17px; font-size: var(--fs-sm); line-height: 1.55; margin: 0; }
-    .legal-tldr li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 4px; height: 4px; border-radius: 50%; background: var(--text-faint); }
-
-    .legal-text h2 { font-size: var(--fs-md); color: var(--text-bright); font-weight: 600; margin: 0 0 7px; letter-spacing: -.015em; }
-    .legal-text h2:not(:first-of-type) { margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--border); }
-    .legal-text h2 { scroll-margin-top: 20px; }
-    .legal-page p, .legal-page li { font-size: var(--fs-md); line-height: 1.7; color: var(--text-dim); }
-    .legal-text p { margin: 0 0 13px; }
-    .legal-text p:last-child { margin-bottom: 0; }
-    .legal-page ul { margin: 6px 0 10px 18px; }
-    .legal-page li { margin: 3px 0; }
-    /* Section 6 is the one people come for, so its two items read as a list. */
-    .legal-keeps { list-style: none; margin: 0 0 13px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-    .legal-keeps li { position: relative; padding-left: 19px; margin: 0; }
-    .legal-keeps li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-faint); }
-    .legal-outro {
-      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-      margin-top: 34px; padding: 14px 16px; border: 1px solid var(--border);
-      border-radius: var(--radius-lg); background: var(--surface); font-size: var(--fs-sm); color: var(--text-dim);
-    }
-    .legal-outro .btn { margin-left: auto; }
-    @media (max-width: 900px) {
-      .legal-cols { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-      .legal-toc { position: static; }
-    }
-    @media print {
-      .legal-toc, .legal-head-acts, .legal-outro { display: none; }
-      .legal-cols { grid-template-columns: 1fr; }
-    }
+    /* Legal page: one column, the sections and nothing else. */
+    .legal-page { max-width: 760px; margin: 0 auto; padding: 44px 24px 96px; }
+    .legal-page h1 { font-size: var(--fs-xl); color: var(--text-bright); letter-spacing: -.02em; margin: 0 0 6px; }
+    .legal-updated { font-size: var(--fs-sm); color: var(--text-faint); margin: 0 0 28px; }
+    .legal-text h2 { font-size: var(--fs-md); color: var(--text-bright); font-weight: 600; margin: 30px 0 8px; letter-spacing: -.01em; }
+    .legal-page p, .legal-page li { font-size: var(--fs-base); line-height: 1.7; color: var(--text-dim); }
+    .legal-text p { margin: 0 0 12px; }
+    .legal-intro { color: var(--text) !important; }
+    .legal-page ul { margin: 6px 0 12px 20px; padding: 0; }
+    .legal-page li { margin: 4px 0; }
     .legal-page strong { color: var(--text); font-weight: 600; }
     .legal-page a { color: var(--accent); }
-    .legal-note { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface2); padding: 14px 16px; margin: 14px 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-dim); }
-    /* Acceptance clause: the one binding statement on the page, so it carries a
-       faint accent-tinted ground and a slightly stronger text than the note. */
-    .legal-accept {
-      border: 1px solid var(--border); border-radius: var(--radius-lg);
-      background: var(--accent-glow); padding: 14px 16px; margin: 18px 0 8px;
-      font-size: var(--fs-base); line-height: 1.6; color: var(--text);
-    }
-    .legal-accept strong { color: var(--text-bright); font-weight: 600; }
-    /* The button is an <a> inside .legal-page, so `.legal-page a { color: accent }`
-       (class+element) outranks `.btn-accent` (class only) and painted the label
-       the same orange as its fill: invisible. Match that specificity to restore
-       the dark-on-accent label, and keep the .btn flex centering (inline-block
-       dropped the vertical centering). */
-    .legal-page a.legal-back {
-      display: inline-flex; margin-top: 32px;
-      color: var(--accent-text); text-decoration: none;
-    }
-    .legal-page a.legal-back:hover { color: var(--accent-text); }
 
     /* My scans (account-backed history view) */
     /* One line of text where five cards used to be. A tool states its counts;

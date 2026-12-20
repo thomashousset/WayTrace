@@ -180,8 +180,14 @@
 
     <div class="scope-empty" id="scope-empty" hidden>
       <svg class="feed-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
-      <div class="feed-empty-title" data-i18n="No archived pages for this domain">No archived pages for this domain</div>
-      <div class="feed-empty-sub" data-i18n="The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.">The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.</div>
+      <div class="scope-empty-none">
+        <div class="feed-empty-title" data-i18n="No archived pages for this domain">No archived pages for this domain</div>
+        <div class="feed-empty-sub" data-i18n="The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.">The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.</div>
+      </div>
+      <div class="scope-empty-refused" hidden>
+        <div class="feed-empty-title" data-i18n="Archive.org refuses access to this domain">Archive.org refuses access to this domain</div>
+        <div class="feed-empty-sub" data-i18n="Its archives cannot be read, so there is nothing to scan. Trying again will not change that.">Its archives cannot be read, so there is nothing to scan. Trying again will not change that.</div>
+      </div>
       <button class="btn btn-accent scope-empty-btn" type="button" onclick="location.hash='#/';document.getElementById('domain-input').focus()" data-i18n="New Scan">New Scan</button>
     </div>
 
@@ -410,152 +416,55 @@
 
 <div id="view-legal" class="view">
   <div class="legal-page">
-    <div class="legal-head">
-      <div>
-        <h1 data-i18n="legal.title">Legal, licence & acceptable use</h1>
-        <p class="legal-updated" data-i18n="legal.updated">Last updated 2026-10 · WayTrace</p>
-      </div>
-      <div class="legal-head-acts">
-        <button class="btn" type="button" onclick="window.print()" data-i18n="legal.print">Print</button>
-        <a href="#/" class="btn btn-accent legal-back" data-i18n="legal.back">Back to WayTrace</a>
-      </div>
-    </div>
+    <h1 data-i18n="legal.title">Legal notice and terms of use</h1>
+    <p class="legal-updated" data-i18n="legal.updated">Updated November 2026</p>
+    <div class="legal-text">
+      <p class="legal-intro" data-i18n-html="legal.note">WayTrace is an open-source intelligence (OSINT) research tool. It only reads pages already archived publicly by the <a href="https://web.archive.org" target="_blank" rel="noopener">Internet Archive</a> and sends no request to the site being analysed. By using WayTrace, you accept these terms and the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. This page is not legal advice.</p>
 
-    <div class="legal-cols">
-      <!-- Built by buildLegalToc() from the headings themselves, so it follows
-           the language switch and never drifts from the sections. -->
-      <aside class="legal-toc" id="legal-toc" aria-label="Contents"></aside>
-      <div class="legal-text">
+      <h2 data-i18n="legal.h1">1. The service</h2>
+      <p data-i18n-html="legal.p1">WayTrace rebuilds the public history of a domain from the captures kept by archive.org and extracts information from them (technologies, addresses, links, identifiers) with the dates it was seen. WayTrace is an independent project, not affiliated with the Internet Archive.</p>
 
-    <!-- Ten sections is a lot to read before deciding to trust a tool. The
-         summary is what someone actually needs; the sections are what they
-         come back to. -->
-    <div class="legal-tldr">
-      <div class="legal-tldr-title" data-i18n="legal.tldr.title">The short version</div>
+      <h2 data-i18n="legal.h2">2. Permitted use</h2>
+      <p data-i18n="legal.p2">WayTrace must be used lawfully, for example for:</p>
       <ul>
-        <li data-i18n-html="legal.tldr.1">It reads <strong>only what archive.org already archived</strong>, and never contacts the domain you scan.</li>
-        <li data-i18n-html="legal.tldr.2">Your report is <strong>private</strong>. Sharing it means handing someone the link.</li>
-        <li data-i18n-html="legal.tldr.3">Findings are <strong>deleted after the retention window</strong>. A record that the scan happened is kept.</li>
-        <li data-i18n-html="legal.tldr.4">Use it for research, journalism and authorised security work. <strong>Not against people.</strong></li>
-        <li data-i18n-html="legal.tldr.5">Want none of that? <strong>Run your own copy</strong>, nothing leaves your machine.</li>
+        <li data-i18n="legal.p2.li1">learning and teaching OSINT;</li>
+        <li data-i18n="legal.p2.li2">security research on your own systems, or with permission;</li>
+        <li data-i18n="legal.p2.li3">journalism and investigations you are entitled to carry out;</li>
+        <li data-i18n="legal.p2.li4">historical or academic research on the web.</li>
       </ul>
-    </div>
 
-    <div class="legal-note" data-i18n-html="legal.note">
-      WayTrace is an OSINT recon tool. It reads only what the
-      Internet Archive (Wayback Machine) has <strong>already</strong> publicly
-      archived. It performs <strong>no active scanning, probing or login</strong>
-      against any target site, sends no traffic to the target, and adds nothing
-      that was not already public. This page is written in plain language for
-      transparency; it is not legal advice.
-    </div>
+      <h2 data-i18n="legal.h3">3. Prohibited use</h2>
+      <p data-i18n-html="legal.p3">You may not use WayTrace to:</p>
+      <ul>
+        <li data-i18n="legal.p3.li1">stalk, harass, threaten or expose a person;</li>
+        <li data-i18n="legal.p3.li2">access a system without permission or bypass authentication;</li>
+        <li data-i18n="legal.p3.li3">break privacy, data protection or computer security law;</li>
+        <li data-i18n="legal.p3.li4">monitor or profile a person in breach of their rights;</li>
+        <li data-i18n="legal.p3.li5">carry out any other unlawful activity.</li>
+      </ul>
+      <p data-i18n="legal.p3b">In case of abuse, access may be blocked and the facts reported to the relevant authorities.</p>
 
-    <div class="legal-accept" data-i18n-html="legal.accept">
-      <strong>By accessing or using WayTrace, you agree to these terms and to the
-      <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet
-      Archive's Terms of Use</a>, which govern the source data.</strong> If you do
-      not agree, do not use WayTrace.
-    </div>
+      <h2 data-i18n="legal.h4">4. Your responsibility</h2>
+      <p data-i18n-html="legal.p4">You choose which domains you analyse and what you do with the results, under your sole responsibility. You must comply with the law that applies, including the law of the country your research concerns. If the results contain personal data, you are responsible for any further processing of it.</p>
 
-    <h2 data-i18n="legal.h1">1. What WayTrace does</h2>
-    <p data-i18n-html="legal.p1">WayTrace reconstructs the public history of a domain from snapshots stored
-    by <a href="https://web.archive.org" target="_blank" rel="noopener">archive.org</a>.
-    It fetches a representative sample of those archived pages and extracts signals
-    (technologies, endpoints, links, identifiers, etc.) with the dates they were
-    seen. All source data was already public and archived by a third party before
-    any scan. WayTrace is independent and not affiliated with the Internet Archive.</p>
+      <h2 data-i18n="legal.h5">5. Personal data (GDPR)</h2>
+      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes data already archived publicly, does not enrich it, and keeps scans for a limited time. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask for a scan to be deleted (see Contact).</p>
 
-    <h2 data-i18n="legal.h2">2. Permitted use</h2>
-    <p data-i18n="legal.p2">WayTrace is intended for lawful purposes only, including:</p>
-    <ul>
-      <li data-i18n="legal.p2.li1">education and learning about open-source intelligence;</li>
-      <li data-i18n="legal.p2.li2">authorised security research and defensive security (your own assets, or with permission);</li>
-      <li data-i18n="legal.p2.li3">journalism, investigation, and threat / fraud research you are entitled to conduct;</li>
-      <li data-i18n="legal.p2.li4">historical and academic research on the public web.</li>
-    </ul>
+      <h2 data-i18n="legal.h6">6. Data kept</h2>
+      <p data-i18n-html="legal.p6">Depending on the case, data is kept on this server or only in your browser:</p>
+      <ul>
+        <li data-i18n-html="legal.p6b"><strong>Scan results:</strong> deleted at the end of the retention period shown on the report, together with the archived page content. The report link then stops working.</li>
+        <li data-i18n-html="legal.p6browser"><strong>In your browser:</strong> your theme, your language and, while a scan is being prepared, the domain you typed. This data is never sent to the server.</li>
+      </ul>
 
-    <h2 data-i18n="legal.h3">3. Prohibited use</h2>
-    <p data-i18n-html="legal.p3">You must <strong>not</strong> use WayTrace to:</p>
-    <ul>
-      <li data-i18n="legal.p3.li1">stalk, harass, intimidate, dox or endanger any person;</li>
-      <li data-i18n="legal.p3.li2">attempt unauthorised access, credential abuse, or to circumvent authentication;</li>
-      <li data-i18n="legal.p3.li3">violate privacy, data-protection or anti-hacking laws in any applicable jurisdiction;</li>
-      <li data-i18n="legal.p3.li4">conduct surveillance or profiling that infringes another person's rights;</li>
-      <li data-i18n="legal.p3.li5">any other illegal or abusive activity.</li>
-    </ul>
-    <p data-i18n="legal.p3b">Access used to facilitate any of the above may be blocked, and abuse may be reported to the relevant authorities.</p>
+      <h2 data-i18n="legal.h7">7. Source data</h2>
+      <p data-i18n-html="legal.p7">All captures come from the Internet Archive. WayTrace does not host them and does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
 
-    <h2 data-i18n="legal.h4">4. Your responsibility</h2>
-    <p data-i18n-html="legal.p4">You alone decide what to scan and what to do with the results, and
-    <strong>you bear sole responsibility for that use.</strong> You must comply with
-    every law that applies to you and to the subject of your research, including in
-    the subject's jurisdiction. Where results contain personal data, <strong>you</strong>
-    act as the data controller for any further processing you perform. WayTrace only
-    surfaces data a third party had already made public; it does not make that use
-    lawful in your hands.</p>
+      <h2 data-i18n="legal.h8">8. Licence</h2>
+      <p data-i18n-html="legal.p8">WayTrace is free software under the <strong>MIT licence</strong>. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>
 
-    <h2 data-i18n="legal.h5">5. Personal data (GDPR / RGPD)</h2>
-    <p data-i18n-html="legal.p5">Archived pages can contain personal data (for example email addresses or
-    names). There is no general exemption for publicly available personal data
-    under the GDPR. WayTrace minimises exposure by design: it processes only data
-    already archived publicly, performs no enrichment beyond those pages, retains
-    finished scans for a limited period on the hosted service, and relies on a
-    <strong>legitimate-interest</strong> basis (security research and web
-    transparency) balanced against the rights of data subjects. Data subjects may
-    request removal of a scan (see Contact).</p>
-
-
-    <h2 data-i18n="legal.h6">6. What this instance keeps, and why</h2>
-    <!-- Two things are stored with two different lifetimes, and that is the
-         whole section. Four dense paragraphs buried it; a list does not. -->
-    <!-- No count in this sentence: the list below is shorter in the
-         self-hosted build, which has no accounts, so any number stated here
-         would be wrong in one of the two. -->
-    <p data-i18n-html="legal.p6">What is stored does not have the same lifetime everywhere. Some of it
-    lives on this server. Some never leaves your browser.</p>
-    <ul class="legal-keeps">
-      <li data-i18n-html="legal.p6b"><strong>The results.</strong> Deleted from this instance at the end of
-      the retention window shown on the scan page. The findings, and the archived
-      page content behind them, go for good and the scan link stops working.</li>
-      <!-- The section described the server and said nothing about the visitor's
-           own machine. Saying it plainly is worth more than a consent banner
-           for storage that needs no consent. -->
-      <li data-i18n-html="legal.p6browser"><strong>What stays in your browser.</strong> Your theme, your language
-      and, while a scan is being prepared, the domain you typed. They are yours,
-      they never reach the server, and clearing your browser data removes them.</li>
-    </ul>
-
-    <h2 data-i18n="legal.h7">7. Source data & the Internet Archive</h2>
-    <p data-i18n-html="legal.p7">Every snapshot comes from the Internet Archive. WayTrace neither hosts nor
-    controls that data, and its availability, accuracy and completeness are outside
-    WayTrace's control; results may be partial or out of date (archive gaps).
-    Your use of the archived data is also governed by the
-    <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet
-    Archive's Terms of Use</a>, which you accept by using WayTrace: do not flood
-    requests or attempt to bypass rate limits. To have a page removed from the
-    archive itself, contact the Internet Archive directly.</p>
-
-    <h2 data-i18n="legal.h8">8. Licence</h2>
-    <p data-i18n-html="legal.p8">WayTrace is open source under the <strong>MIT Licence</strong>. You may
-    self-host it; the self-hosted build has no hosted-service snapshot ceiling and
-    can scan a domain in full. The software is provided <strong>"AS IS", without
-    warranty of any kind</strong>, express or implied; see the LICENSE file in the
-    repository.</p>
-
-    <h2 data-i18n="legal.h9">9. Disclaimer & limitation of liability</h2>
-    <p data-i18n-html="legal.p9">WayTrace is provided as a research aid, <strong>"as is" and "as available",
-    without warranty of any kind.</strong> To the maximum extent permitted by law,
-    the author and operator disclaim all liability for any direct, indirect,
-    incidental or consequential damage arising from the use of, misuse of, or
-    reliance on the tool or its output, and for the content of archived pages.
-    <strong>You use WayTrace at your own risk.</strong></p>
-
-    <div class="legal-outro">
-      <span data-i18n="legal.outro">Would rather none of this applied to you?</span>
-      <a class="btn" href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" data-i18n="legal.outro.btn">Run your own copy instead</a>
-    </div>
-
-      </div>
+      <h2 data-i18n="legal.h9">9. Limitation of liability</h2>
+      <p data-i18n-html="legal.p9">WayTrace is provided as a research aid, "as is" and without warranty. To the extent permitted by law, the author and the operator accept no liability for damage arising from the use of the tool or its results, or for the content of archived pages.</p>
     </div>
   </div>
 </div>

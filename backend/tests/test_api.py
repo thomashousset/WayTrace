@@ -183,6 +183,56 @@ async def test_scan_refused_with_503_when_breaker_open(client, monkeypatch):
     assert r.json()["detail"]["error"] == "archive_paused"
 
 
+def test_normalize_domain_accepts_internationalised_names():
+    # The archive indexes these hosts under their punycode form. A visitor who
+    # typed one was refused before, and the interface blamed archive.org.
+    from models import _normalize_domain
+    assert _normalize_domain("café.fr") == "xn--caf-dma.fr"
+    assert _normalize_domain("https://www.пример.рф/page") == "xn--e1afmkfd.xn--p1ai"
+    assert _normalize_domain("xn--e1afmkfd.xn--p1ai") == "xn--e1afmkfd.xn--p1ai"
+    assert _normalize_domain("Bücher.DE") == "xn--bcher-kva.de"
+
+
+def test_normalize_domain_rejects_what_is_still_not_a_host():
+    from models import _normalize_domain
+    for bad in ["under_score.com", "a.xn--", "exa mple.com", "-lead.com",
+                "café", "\u2603\u2603.\u2603", "x" * 64 + ".com"]:
+        with pytest.raises(ValueError):
+            _normalize_domain(bad)
+
+
+def test_frontend_domain_rule_matches_the_server():
+    # app.js checks the domain before the sign-in wall with its own copy of
+    # DOMAIN_RE; if the two drift, a name passes one and fails the other.
+    import pathlib
+    import re
+    from models import DOMAIN_RE
+    js = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "app.js").read_text()
+    m = re.search(r"const _DOMAIN_OK = /(.+)/;", js)
+    assert m, "_DOMAIN_OK not found in app.js"
+    front = re.compile(m.group(1))
+    for host in ["example.com", "a.b.example.co.uk", "xn--caf-dma.fr",
+                 "xn--e1afmkfd.xn--p1ai", "a-b.io", "under_score.com", "-a.com",
+                 "a-.com", "example", "example.c", "1.2.3.4", "a.xn--",
+                 "x" * 63 + ".com", "x" * 64 + ".com", "ex..com"]:
+        assert bool(front.match(host)) == bool(DOMAIN_RE.match(host)), host
+
+
+@pytest.mark.anyio
+async def test_refused_request_is_logged_without_its_value(client):
+    from loguru import logger
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO")
+    try:
+        resp = await client.post("/api/scan/preflight", json={"domain": "secret_value.com"})
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 422
+    logged = [l for l in lines if "422 on POST /api/scan/preflight" in l]
+    assert logged and "domain" in logged[0]
+    assert not any("secret_value" in l for l in lines)
+
+
 @pytest.mark.anyio
 async def test_scan_rejects_ip(client):
     resp = await client.post("/api/scan", json={"domain": "192.168.1.1"})
