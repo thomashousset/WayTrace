@@ -140,3 +140,45 @@ async def test_search_endpoint_says_how_much_it_covers(client):
         body = (await client.get("/api/s/ftscover/search", params={"q": q})).json()
         assert body["partial"] is True
         assert body["pages_indexed"] == 600 and body["pages_scraped"] == 1291
+
+
+@pytest.mark.anyio
+async def test_pages_indexed_by_an_older_version_are_deleted_with_their_scan(fresh_db):
+    """Back on 2.4.1 and up again: migration 22, which writes down where each
+    scan's pages are, had already run, so the scans indexed in between had
+    none, and deleting one left its page text in the base."""
+    import sqlite3
+    await index_scan_pages("v3-scan", PAGES)
+    con = sqlite3.connect(fresh_db)
+    try:
+        # What 2.4.1 writes: the pages, no range.
+        con.executemany("INSERT INTO scan_pages_fts (text, url_id, timestamp, url) VALUES (?, ?, ?, ?)",
+                        [("old secret page", "old-scan", "20200101000000", "http://x.com/a"),
+                         ("old careers page", "old-scan", "20200101000000", "http://x.com/b")])
+        con.commit()
+    finally:
+        con.close()
+    await init_db(fresh_db)                      # the next start of the new version
+    assert len(await search_scan_pages("old-scan", "page")) == 2
+    await delete_job("old-scan")
+    assert await search_scan_pages("old-scan", "page") == []
+    con = sqlite3.connect(fresh_db)
+    try:
+        left = con.execute("SELECT COUNT(*) FROM scan_pages_fts WHERE url_id = 'old-scan'").fetchone()[0]
+    finally:
+        con.close()
+    assert left == 0
+    # The scan of the new version is untouched.
+    assert len(await search_scan_pages("v3-scan", "careers")) == 1
+
+
+@pytest.mark.anyio
+async def test_a_start_with_nothing_to_catch_up_changes_nothing(fresh_db):
+    await index_scan_pages("v3-scan", PAGES)
+    await init_db(fresh_db)
+    import sqlite3
+    con = sqlite3.connect(fresh_db)
+    try:
+        assert con.execute("SELECT COUNT(*) FROM scan_pages_range").fetchone()[0] == 1
+    finally:
+        con.close()
