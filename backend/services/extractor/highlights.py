@@ -9,6 +9,7 @@ Severity labels:
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
@@ -24,10 +25,74 @@ _GENERIC_EMAIL_LOCAL_PARTS = (
     "handicap@", "accessibilite@", "hr@", "recruiting@",
 )
 
+# An admin, API or authentication route. The prefix must end where a path
+# segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
+# /administration-des-ventes, /authors/jean and /login-help-article.
 _INTERESTING_ENDPOINT_RE = re.compile(
-    r"^/(api|admin|login|auth|dashboard|internal|staging|debug|graphql)",
+    r"^/(?:api|admin|administrator|wp-admin|wp-login\.php|login|signin|auth|oauth|sso|dashboard"
+    r"|backoffice|bo|manager|console|internal|intranet|extranet|private|staging|preprod|recette"
+    r"|dev|test|debug|graphql|swagger|api-docs|actuator|cgi-bin)(?:[/.?#]|$)",
     re.IGNORECASE,
 )
+# A file nobody publishes on purpose: configuration, version-control
+# metadata, database tools, dumps and backups, keys. A leak, not a lead.
+_SENSITIVE_PATH_RE = re.compile(
+    r"(?:^|/)(?:\.env|\.git|\.svn|\.hg|\.htpasswd|\.htaccess|\.DS_Store|wp-config|config\.(?:php|inc|ya?ml|json)"
+    r"|phpinfo|phpmyadmin|adminer|server-status|server-info|web\.config|composer\.(?:json|lock)|id_rsa|id_dsa)"
+    r"(?:[./\-_]|$)"
+    # A folder or file named for what it holds; not a word of a slug
+    # (/blog/backup-strategies, /produits/pma-3000).
+    r"|(?:^|/)(?:dumps?|backups?|sauvegardes?|pma)(?:[./]|$)"
+    r"|\.(?:sql|bak|old|orig|swp|log|zip|tar|tgz|gz|7z|kdbx|pem|key|pfx|p12)$",
+    re.IGNORECASE,
+)
+# Third-party hosts whose public API paths (/maps/api/js, /api/player.js)
+# are not the target's routes.
+_PUBLIC_API_HOSTS = (
+    "googleapis.com", "gstatic.com", "google.com", "youtube.com", "ytimg.com", "vimeo.com",
+    "twitter.com", "x.com", "twimg.com", "facebook.com", "facebook.net", "instagram.com",
+    "linkedin.com", "stripe.com", "paypal.com", "cloudflare.com", "jsdelivr.net", "unpkg.com",
+    "jquery.com", "bootstrapcdn.com", "recaptcha.net", "hcaptcha.com", "gravatar.com", "wp.com",
+    "wordpress.org", "wordpress.com", "shopify.com", "hubspot.com", "hsforms.net", "intercom.io",
+    "zendesk.com", "zdassets.com", "mapbox.com", "openstreetmap.org", "apple.com", "microsoft.com",
+    "bing.com", "yandex.ru", "addthis.com", "sharethis.com", "disqus.com", "typekit.net",
+    "fontawesome.com", "cookiebot.com", "onetrust.com", "cookielaw.org", "hotjar.com",
+    "segment.com", "segment.io", "mixpanel.com", "sentry.io", "newrelic.com", "nr-data.net",
+    "algolia.net", "algolianet.com", "pinterest.com", "tiktok.com", "spotify.com", "soundcloud.com",
+    "dailymotion.com", "amazonaws.com", "akamaihd.net", "cloudfront.net",
+)
+
+
+# A route segment anywhere in the path of a script URL: /api/, /v2/internal/.
+_JS_ROUTE_SEGMENT_RE = re.compile(
+    r"(?:^|/)(?:api|admin|internal|staging|debug|graphql)(?:[/.?#]|$)", re.IGNORECASE)
+
+
+def _path_of(url: str) -> str:
+    try:
+        return urlparse(url).path or "/"
+    except ValueError:
+        return ""
+
+
+def _is_public_api_host(url: str, domain: str) -> bool:
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return False
+    if not host or host == domain or host.endswith("." + domain):
+        return False
+    return any(host == h or host.endswith("." + h) for h in _PUBLIC_API_HOSTS)
+
+
+def _first_month(results: dict) -> str:
+    """The first month any finding of the scan was seen: the start of what
+    the scan can tell apart."""
+    months = [
+        item.get("first_seen") for items in results.values() if isinstance(items, list)
+        for item in items if isinstance(item, dict) and item.get("first_seen")
+    ]
+    return min(months) if months else ""
 
 
 # An object no site means to serve: dumps, backups, archives, exports, keys.
@@ -252,7 +317,20 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     endpoints = results.get("endpoints", [])
-    interesting_endpoints = [e for e in endpoints if _INTERESTING_ENDPOINT_RE.match(e.get("path", ""))]
+    for category, key in (("endpoints", "path"), ("assets", "path")):
+        sensitive_paths = [e for e in results.get(category, []) if _SENSITIVE_PATH_RE.search(e.get(key, ""))]
+        if sensitive_paths:
+            _add(
+                "LEAK", category,
+                f"{len(sensitive_paths)} sensitive file path(s) archived",
+                ", ".join(e.get(key, "") for e in sensitive_paths[:5]),
+                "Configuration, dumps and backups: check whether each is still served, and what the archived copy holds",
+                items=sensitive_paths,
+            )
+    interesting_endpoints = [
+        e for e in endpoints
+        if _INTERESTING_ENDPOINT_RE.match(e.get("path", "")) and not _SENSITIVE_PATH_RE.search(e.get("path", ""))
+    ]
     if interesting_endpoints:
         _add(
             "PIVOT", "endpoints",
@@ -282,20 +360,28 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             "Feed into LinkedIn/Intelligence X; confirm role via archive snapshots",
         )
 
-    changed_techs = [
-        t for t in results.get("technologies", [])
-        if t.get("first_seen") != t.get("last_seen")
-    ]
+    # A change is a technology that appeared after the scan's first month or
+    # that was shown removed. "first_seen != last_seen" used to be the test,
+    # which is a technology seen over more than one month: one that did NOT
+    # change. It also put every technology of the category at this level.
+    start = _first_month(results)
+
+    def _change(item) -> str:
+        if item.get("presence") == "removed":
+            return f"removed after {item.get('last_seen', '')}"
+        if start and item.get("first_seen", "") > start:
+            return f"appeared {item.get('first_seen', '')}"
+        return ""
+
+    changed_techs = [t for t in results.get("technologies", []) if _change(t)]
     if changed_techs:
-        details = ", ".join(
-            f"{t.get('technology', '')} ({t.get('first_seen', '')} → {t.get('last_seen', '')})"
-            for t in changed_techs[:3]
-        )
+        details = ", ".join(f"{t.get('technology', '')} ({_change(t)})" for t in changed_techs[:3])
         _add(
             "PIVOT", "technologies",
             f"{len(changed_techs)} technology change(s) over time",
             details,
             "Find the migration window; check old version for CVEs still live on unmerged forks",
+            items=changed_techs,
         )
 
     jwts = results.get("jwt_tokens", [])
@@ -309,10 +395,19 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=plain_jwts,
         )
 
-    changed_favs = [
-        f for f in results.get("favicons", [])
-        if f.get("first_seen") != f.get("last_seen")
-    ]
+    # The icon changed when two different icons were served: two file hashes
+    # when the scan could hash them, else two icon URLs one of which came or
+    # went during the scan. "first_seen != last_seen" used to be the test: an
+    # icon seen over more than one month, which is an icon that did NOT
+    # change.
+    favicons = results.get("favicons", [])
+    hashed = [f for f in favicons if f.get("sha256")]
+    if hashed:
+        icons = len({f["sha256"] for f in hashed})
+        changed_favs = hashed if icons > 1 else []
+    else:
+        icons = len({f.get("url") for f in favicons})
+        changed_favs = [f for f in favicons if _change(f)] if icons > 1 else []
     if changed_favs:
         _add(
             "PIVOT", "favicons",
@@ -365,9 +460,13 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=hidden,
         )
 
+    # Judged on the path only, as a segment of its own ("/api/", not "/apiary"),
+    # and not on a public library's host: maps.googleapis.com/maps/api/js
+    # and player.vimeo.com/api/player.js used to count.
     sensitive_js = [
         u for u in results.get("js_urls", [])
-        if any(p in u.get("url", "").lower() for p in ("/api", "/internal", "/admin", "/staging", "/debug"))
+        if _JS_ROUTE_SEGMENT_RE.search(_path_of(u.get("url", "")))
+        and not _is_public_api_host(u.get("url", ""), domain)
     ]
     if sensitive_js:
         _add(
