@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # archive_rate_per_minute is the STARTING rate; _max is the hard ceiling it
     # may probe up to. Values are requests per minute.
     archive_rate_per_minute: int = 75     # start: 1.25 req/s
-    archive_rate_min: int = 60            # floor: 1 req/s
+    archive_rate_min: int = 20            # floor: 1 request every 3 s (was 60, which left a refusal nothing to cut: 75 -> 60)
     archive_rate_max: int = 80            # ceiling: ~1.33 req/s (below the ~105/min refusal point measured during tuning)
     archive_rate_step: int = 15           # additive increase: +0.25 req/s per bump
     archive_rate_increase_interval: float = 90.0   # seconds clean before a bump

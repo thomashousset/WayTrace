@@ -14,8 +14,12 @@ is dynamic, so we ADAPT it (AIMD, like TCP congestion control):
 
   * start at settings.archive_rate_per_minute,
   * additive-increase by _step after _increase_interval seconds with no refusal,
-  * multiplicative-decrease (halve) on the FIRST connection-refusal,
+  * multiplicative-decrease (halve) on the FIRST connection-refusal, and on a
+    429 or a 503 that carries Retry-After,
   * clamped to [_min, _max].
+
+The bucket also carries the pauses: hold() stops every token, for every caller,
+until archive.org's Retry-After (or our own back-off) is over.
 
 The bias is deliberately slow-up / fast-down: we creep toward the sustainable
 rate and retreat hard the instant archive.org pushes back, so the IP is never
@@ -41,10 +45,23 @@ class _AdaptiveRate:
         self._last_increase = time.monotonic()
 
     def rate_per_sec(self) -> float:
-        return max(self._rate, 1e-6)
+        # The ceiling bounds the rate at every read, not only on the way up:
+        # the starting rate used to escape it (ARCHIVE_RATE_PER_MINUTE=200
+        # under a ceiling of 80 ran at 200), and so did a ceiling lowered
+        # while the process was running.
+        _lo, hi = self._bounds()
+        return max(min(self._rate, hi), 1e-6)
 
     def _bounds(self) -> tuple[float, float]:
-        return settings.archive_rate_min / 60.0, settings.archive_rate_max / 60.0
+        hi = settings.archive_rate_max / 60.0
+        # A floor above factor x ceiling leaves a refusal nothing to cut: with
+        # the floor at 60 under a ceiling of 80, "halve" meant 75 -> 60. The
+        # floor gives way so that one refusal at the ceiling is still cut by
+        # the whole factor. A .env copied from an older .env.example pins
+        # ARCHIVE_RATE_MIN=60, so this cannot rest on the default alone.
+        lo = min(settings.archive_rate_min / 60.0,
+                 hi * settings.archive_rate_decrease_factor)
+        return lo, hi
 
     def report_success(self) -> None:
         """A clean archive.org response. After a long enough quiet streak (no
@@ -62,14 +79,17 @@ class _AdaptiveRate:
                 self._last_increase = now
 
     def report_refusal(self) -> None:
-        """archive.org refused a connection (throttle/block signal). Halve the
-        rate at once and hold off increasing for a full interval."""
+        """archive.org refused a connection or asked us to slow down
+        (throttle/block signal). Halve the rate at once and hold off
+        increasing for a full interval."""
         now = time.monotonic()
-        lo, _hi = self._bounds()
+        lo, hi = self._bounds()
         with self._lock:
             self._last_refusal = now
             self._last_increase = now
-            self._rate = max(lo, self._rate * settings.archive_rate_decrease_factor)
+            # From the rate in force: a start above the ceiling is not what
+            # the bucket was running at.
+            self._rate = max(lo, min(self._rate, hi) * settings.archive_rate_decrease_factor)
 
     def reset(self) -> None:
         with self._lock:
@@ -79,6 +99,9 @@ class _AdaptiveRate:
 
 
 _controller = _AdaptiveRate()
+
+# No token is handed out before this time.monotonic() instant. See hold().
+_hold_until: float = 0.0
 
 
 class TokenBucket:
@@ -95,15 +118,25 @@ class TokenBucket:
         while True:
             async with self._lock:
                 now = time.monotonic()
-                rate = _controller.rate_per_sec()
-                self._tokens = min(
-                    self._capacity, self._tokens + (now - self._updated) * rate
-                )
-                self._updated = now
-                if self._tokens >= 1.0:
-                    self._tokens -= 1.0
-                    return
-                wait = (1.0 - self._tokens) / rate
+                # Checked on every pass, so a hold decided or lengthened
+                # while this caller slept is waited out too.
+                wait = _hold_until - now
+                if wait <= 0:
+                    rate = _controller.rate_per_sec()
+                    # Nothing accrues during a hold: the refill starts where
+                    # the hold ended.
+                    since = max(self._updated, _hold_until)
+                    self._tokens = min(
+                        self._capacity, self._tokens + (now - since) * rate
+                    )
+                    self._updated = now
+                    # A sleep of exactly the missing time can leave the count
+                    # a rounding error short of one token, and the wait then
+                    # asked for too short to move a clock.
+                    if self._tokens >= 1.0 - 1e-9:
+                        self._tokens = max(0.0, self._tokens - 1.0)
+                        return
+                    wait = (1.0 - self._tokens) / rate
             await asyncio.sleep(wait)
 
 
@@ -140,8 +173,36 @@ def report_success() -> None:
 
 
 def report_refusal() -> None:
-    """Feedback: archive.org refused a connection (drives the hard decrease)."""
+    """Feedback: archive.org refused a connection, or answered 429 or a 503
+    with Retry-After (drives the hard decrease)."""
     _controller.report_refusal()
+
+
+def hold(seconds: float) -> None:
+    """Hand out no token for the next `seconds`, to any caller.
+
+    The scraper used to keep its pauses to itself, and each page looked at the
+    pause once, before queueing for a slot: after a 429 with Retry-After: 20
+    the pages already queued still left, 25 requests in those 20 seconds in a
+    simulation. Every archive.org request takes a token here just before it is
+    sent, so a pause kept here holds for the queued pages, for another scan,
+    for the index and for the favicons alike.
+
+    The bucket is emptied as well. It used to fill up during a pause and let
+    six requests leave together at the end of it, towards a server that had
+    just asked us to slow down; now the first one leaves one interval after
+    the hold. A hold is only ever lengthened, never shortened."""
+    global _hold_until
+    until = time.monotonic() + max(0.0, seconds)
+    if until > _hold_until:
+        _hold_until = until
+    if _bucket is not None:
+        _bucket._tokens = 0.0
+
+
+def hold_remaining() -> float:
+    """Seconds left before a token can be handed out again, 0 when no hold."""
+    return max(0.0, _hold_until - time.monotonic())
 
 
 def current_rate_per_minute() -> float:
@@ -152,6 +213,7 @@ def current_rate_per_minute() -> float:
 def reset() -> None:
     """Reset the bucket + controller to the configured start. Used by tests and
     safe to call after a settings change."""
-    global _bucket
+    global _bucket, _hold_until
     _bucket = None
+    _hold_until = 0.0
     _controller.reset()
