@@ -520,18 +520,31 @@ _CSP = (
 ).replace("  ", " ")
 
 
+# Responses that carry a url_id or a job_id, in the URL or in the body. A copy
+# kept by a browser or by a cache in between outlives the scan it describes,
+# and would still be served after the scan was deleted.
+_TOKEN_PREFIXES = ("/s/", "/api/s/", "/api/jobs/")
+_TOKEN_PATHS = ("/api/scan", "/api/local-scans")
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("Content-Security-Policy", _CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     # Anything addressed by a url_id is reached by holding the link, and the
     # link is the credential. Set here rather than per route so an endpoint
     # added later under /s/ cannot be forgotten.
     path = request.url.path
     if path.startswith("/s/") or path.startswith("/api/s/"):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
+        # A page reached through a scan link tells the sites it links to
+        # nothing at all, not even which instance the reader came from.
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if path.startswith(_TOKEN_PREFIXES) or path in _TOKEN_PATHS:
+        # setdefault: the SSE stream sets its own no-cache and keeps it.
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -745,6 +758,9 @@ async def serve_frontend(request: Request):
 # need to serve index.html so the JS router can promote the pathname into
 # its #/s/{url_id} hash route on boot. Without this, pasted/email-stripped
 # links return 404 and the scan is unreachable.
+#
+# no-store, unlike "/": the URL itself is the credential here, and a cached
+# entry is a copy of it that outlives the tab.
 @app.get("/s/{url_id}", include_in_schema=False)
 async def serve_scan_view(url_id: str, request: Request):
-    return _serve_index(request)
+    return _serve_index(request, cache_control="no-store")

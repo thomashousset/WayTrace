@@ -376,3 +376,38 @@ async def test_the_stream_route_bypasses_compression_whatever_its_content_type()
     assert encodings == [b"gzip"] and len(body) < 500
 
 
+# --- Responses that carry a scan token ------------------------------------------
+
+@pytest_asyncio.fixture
+async def empty_db(tmp_path, monkeypatch):
+    import db as dbmod
+    monkeypatch.setattr(settings, "database_url", str(tmp_path / "wt.db"))
+    await dbmod.init_db(str(tmp_path / "wt.db"))
+    yield
+    dbmod._db_path = None
+
+
+@pytest.mark.anyio
+async def test_token_bearing_responses_are_not_stored_and_send_no_referrer(empty_db):
+    for path in ("/s/anyTokenHere123", "/api/s/anyTokenHere123",
+                 "/api/s/anyTokenHere123/export.json", "/api/s/anyTokenHere123/search?q=x"):
+        r = await _get(path)
+        assert r.headers["cache-control"] == "no-store", path
+        assert r.headers["referrer-policy"] == "no-referrer", path
+    for path in ("/api/jobs/00000000-0000-0000-0000-000000000000", "/api/local-scans"):
+        assert (await _get(path)).headers["cache-control"] == "no-store", path
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.post("/api/scan", json={"domain": "not a domain"})
+    assert r.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.anyio
+async def test_pages_without_a_token_keep_their_own_policy(no_instance_defaults):
+    home = await _get("/")
+    assert home.headers["cache-control"] == "no-cache"
+    assert home.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    health = await _get("/api/health")
+    assert "cache-control" not in health.headers
+    icon = await _get("/icons/icon-192.png")
+    assert icon.headers["cache-control"] == "public, max-age=2592000"
