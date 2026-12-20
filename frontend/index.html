@@ -261,7 +261,8 @@
           <div class="scope-card-title"><span data-i18n="Subdomains">Subdomains</span> <span class="scope-card-meta" id="scope-sub-meta"></span></div>
           <div class="scope-card-tools">
             <input class="scope-filter" id="scope-sub-filter" placeholder="filter subdomains…" data-i18n-ph="filter subdomains…" spellcheck="false" oninput="renderScopeSubList()">
-            <button class="scope-mini-btn" type="button" onclick="toggleAllScopes()" data-i18n="All / none">All / none</button>
+            <button class="scope-mini-btn" type="button" onclick="setAllScopes(true)" data-i18n="setup.cat.all">Select all</button>
+            <button class="scope-mini-btn" type="button" onclick="setAllScopes(false)" data-i18n="setup.cat.none">Select none</button>
           </div>
         </div>
         <div class="scope-list" id="scope-list"></div>
