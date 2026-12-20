@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import re
+from itertools import islice
 from urllib.parse import urlparse
 
 from loguru import logger
 
-from . import prefilter
+from . import guards, prefilter
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
@@ -713,12 +714,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
     """Extract ONE page into the shared accumulator (incremental). Same work the
     extract_all loop does per page: category extraction, JWTs, directory
     listings, and stamping source-page provenance onto newly-introduced values.
-    Returns True if the page contributed (html present and parsed)."""
+    Returns True if the page contributed (html present and parsed).
+
+    When a per-page limit cut something (see guards.py), the page says so in
+    ``page["extraction"]``; the key is absent otherwise."""
     if page["html"] is None:
         return False
     counts_before = {cat: len(accum[cat]) for cat in ALL_CATEGORIES}
     touched: list = []
     ctx = TOUCHED.set(touched)
+    guard, guard_token = guards.begin_page(len(page["html"]))
     try:
         processed = extract_page_safe(
             page["html"], page["url"], page["timestamp"], domain, accum,
@@ -726,9 +731,14 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             response_headers=page.get("response_headers"),
         )
 
+        # These two read the page as downloaded, within the same size limit
+        # as the rest. Both are leaks and cheap: they run whatever time the
+        # categories took.
+        html = guards.regex_text(page["html"])
+
         # JWT extraction (searches both URL and HTML)
         if cat_set is None or "jwt_tokens" in cat_set:
-            for jwt_info in extract_jwts(page["html"], page["url"], page["timestamp"]):
+            for jwt_info in extract_jwts(html, page["url"], page["timestamp"]):
                 token = jwt_info["token"]
                 month = ts_to_month(page["timestamp"])
                 update_entity(
@@ -744,7 +754,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
 
         # Directory listing detection
         if cat_set is None or "directory_listings" in cat_set:
-            dirlist = detect_directory_listing(page["html"], page["url"], page["timestamp"])
+            dirlist = detect_directory_listing(html, page["url"], page["timestamp"])
             if dirlist:
                 month = ts_to_month(page["timestamp"])
                 update_entity(
@@ -756,19 +766,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
                     },
                 )
     finally:
+        guards.end_page(guard_token)
         TOUCHED.reset(ctx)
         # The pre-filter keeps the page's texts while it is being read.
         prefilter.forget_texts()
 
-    # Which address carried each value, and when this address was last read.
-    # A page whose extraction failed proves nothing about what it lacked, so
-    # it does not count as a capture.
+    # Which address carried each value. (When this address was last read is
+    # recorded at the end, once it is known whether the page was read whole.)
     if processed:
         addr = _page_address(page["url"])
         ts = page["timestamp"]
-        caps = accum.setdefault("_captures", {})
-        if ts > caps.get(addr, ""):
-            caps[addr] = ts
         for entry in touched:
             on = entry.setdefault("_seen_on", {})
             if ts > on.get(addr, ""):
@@ -785,7 +792,19 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         before = counts_before.get(cat, 0)
         if len(cat_dict) <= before:
             continue
-        for k in list(cat_dict.keys())[before:]:
+        # The keys this page added are the last ones of the dict: take those
+        # only, not a copy of every key the scan has found so far.
+        added = list(islice(reversed(cat_dict), len(cat_dict) - before))
+        added.reverse()
+        # One page may not fill a category on its own: keep the first values
+        # it added and count the rest (guards.MAX_NEW_VALUES_PER_CATEGORY).
+        limit = guards.MAX_NEW_VALUES_PER_CATEGORY
+        if len(added) > limit:
+            for k in added[limit:]:
+                del cat_dict[k]
+            guard.dropped[cat] = len(added) - limit
+            del added[limit:]
+        for k in added:
             entry = cat_dict[k]
             if isinstance(entry, dict) and "source_url" not in entry:
                 entry["source_url"] = src_url
@@ -800,6 +819,23 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
                 entry["source_url"] = src_url
                 entry["source_page_id"] = pid
                 entry["_source_ts"] = ts
+    cut = guard.report()
+    if cut:
+        page["extraction"] = cut
+        logger.warning(
+            "Extraction limits hit on {}: truncated={} skipped={} dropped={}",
+            page["url"], cut["truncated"], cut["skipped_categories"], cut["dropped_values"],
+        )
+    else:
+        page.pop("extraction", None)
+    # When this address was last read. A page whose extraction failed proves
+    # nothing about what it lacked, so it does not count as a capture; neither
+    # does a page a limit cut short: a value it did not get to is not a value
+    # that was removed.
+    if processed and not cut:
+        caps = accum.setdefault("_captures", {})
+        if page["timestamp"] > caps.get(addr, ""):
+            caps[addr] = page["timestamp"]
     return bool(processed)
 
 
