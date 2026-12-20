@@ -26,6 +26,7 @@ failed counter must cost a counter, never a scan.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
 
 import aiohttp
@@ -45,6 +46,67 @@ KINDS = frozenset({
 # Where the request went. Kept coarse on purpose: the useful split is index
 # versus content, not one label per call site.
 ENDPOINTS = frozenset({"cdx", "cdx_resume", "replay", "favicon", "probe"})
+
+
+# --- tallies kept in memory, since the process started -----------------------
+# The table below holds the incidents and nothing else, on purpose. What it
+# cannot answer is "out of how many requests": the one figure the whole
+# project is steered by was counted nowhere. These are that count, and the
+# same incidents again so a scan can be told what happened while it ran
+# without reading the table. Lost at a restart; the per-scan summary that is
+# built from them is written to the log and into the scan's meta.
+_requests: Counter = Counter()        # endpoint -> requests sent
+_incidents: Counter = Counter()       # "endpoint/kind" -> abnormal answers
+_last_incident: dict = {}             # the most recent one: kind, endpoint, at
+_recent_scans: deque = deque(maxlen=10)   # summaries of the last scans
+
+
+def note_request(endpoint: str, count: int = 1) -> None:
+    """Count requests sent to archive.org on an endpoint (see ENDPOINTS)."""
+    if count:
+        _requests[endpoint] += count
+
+
+def totals() -> dict:
+    """Everything counted since the process started: requests per endpoint,
+    incidents per endpoint and kind, and the rate governor's cuts and pauses."""
+    from services import archive_rate
+    return {"requests": dict(_requests), "incidents": dict(_incidents),
+            **archive_rate.counters()}
+
+
+def since(before: dict) -> dict:
+    """What happened between an earlier totals() and now."""
+    now = totals()
+    out: dict = {}
+    for family in ("requests", "incidents"):
+        delta = {key: count - before.get(family, {}).get(key, 0)
+                 for key, count in now[family].items()}
+        out[family] = {key: count for key, count in sorted(delta.items()) if count > 0}
+    for key in ("refusals", "pauses"):
+        out[key] = max(0, now[key] - before.get(key, 0))
+    out["paused_seconds"] = round(max(0.0, now["paused_seconds"] - before.get("paused_seconds", 0.0)), 1)
+    return out
+
+
+def remember_scan(summary: dict) -> None:
+    """Keep the summary of a scan that just ended (the last ten are kept)."""
+    _recent_scans.append(summary)
+
+
+def recent_scans() -> list[dict]:
+    return list(_recent_scans)
+
+
+def last_incident() -> dict | None:
+    return dict(_last_incident) if _last_incident else None
+
+
+def reset_state_for_tests() -> None:
+    _requests.clear()
+    _incidents.clear()
+    _last_incident.clear()
+    _recent_scans.clear()
 
 
 def classify_status(status: int) -> str | None:
@@ -115,6 +177,9 @@ async def record(
     """Persist one incident. Best-effort: never raises on the hot path."""
     if kind not in KINDS:
         raise ValueError(f"unknown archive event kind {kind!r}; expected one of {sorted(KINDS)}")
+    _incidents[f"{endpoint}/{kind}"] += 1
+    _last_incident.update(kind=kind, endpoint=endpoint, http_status=http_status,
+                          at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     try:
         from db import get_db
         conn = await get_db()

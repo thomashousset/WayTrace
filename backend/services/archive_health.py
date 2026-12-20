@@ -75,6 +75,7 @@ _last_hard_trip_at: float = 0.0
 _last_latency: float = 0.0
 _last_latency_at: float = 0.0
 _latencies: list[tuple[float, float]] = []  # (timestamp, seconds), recent only
+_last_success_at: float = 0.0    # time.time() of the last clean answer, 0 = none yet
 
 
 def _median(vals: list[float]) -> float:
@@ -202,9 +203,10 @@ def record_success() -> None:
     exactly what slipped through before. The hard window ages out on its own.
     While a hard pause is in force it is left untouched so its cooldown is
     respected; once the cooldown has elapsed a success clears the hard flag."""
-    global _open_until, _tripped_hard
+    global _open_until, _tripped_hard, _last_success_at
     now = time.time()
     with _lock:
+        _last_success_at = now
         _fails.clear()
         _note_outcome(now, False)
         if now >= _open_until:
@@ -295,6 +297,10 @@ def snapshot() -> dict:
             "cooldown_remaining": max(0, int(_open_until - now)),
             "recent_failures": len([t for t in _fails if t > now - _FAIL_WINDOW]),
             "last_latency": round(_last_latency if (now - _last_latency_at) < 600 else 0.0, 1),
+            # Seconds since archive.org last answered a request cleanly, None
+            # when it has not yet: the first thing to look at after a block.
+            "seconds_since_last_success": (
+                int(now - _last_success_at) if _last_success_at else None),
             "index_paused": now < _index_open_until,
             "index_cooldown_remaining": max(0, int(_index_open_until - now)),
             "index_recent_timeouts": len(

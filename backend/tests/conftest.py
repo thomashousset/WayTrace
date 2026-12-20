@@ -217,6 +217,9 @@ def _reset_archive_singletons():
             _ah._index_fails.clear()
             _ah._index_open_until = 0.0
             _ah._index_timeouts_total = 0
+            _ah._last_success_at = 0.0
+        from services import archive_events as _ae
+        _ae.reset_state_for_tests()
         # What the index client remembers between two calls: the requests in
         # flight and the failures it does not ask about again.
         from services import cdx as _cdx

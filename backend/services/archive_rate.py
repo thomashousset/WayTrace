@@ -135,6 +135,10 @@ _controller = _AdaptiveRate()
 # No token is handed out before this time.monotonic() instant. See hold().
 _hold_until: float = 0.0
 
+# Since the process started, for diagnosis: how many times the rate was cut,
+# how many pauses were decided and how many seconds they added up to.
+_counts = {"refusals": 0, "pauses": 0, "paused_seconds": 0.0}
+
 
 class TokenBucket:
     """Token bucket whose refill rate is read live from the adaptive controller,
@@ -217,6 +221,7 @@ def report_success() -> None:
 def report_refusal() -> None:
     """Feedback: archive.org refused a connection, or answered 429 or a 503
     with Retry-After (drives the hard decrease)."""
+    _counts["refusals"] += 1
     _controller.report_refusal()
 
 
@@ -235,8 +240,13 @@ def hold(seconds: float) -> None:
     just asked us to slow down; now the first one leaves one interval after
     the hold. A hold is only ever lengthened, never shortened."""
     global _hold_until
-    until = time.monotonic() + max(0.0, seconds)
+    now = time.monotonic()
+    until = now + max(0.0, seconds)
     if until > _hold_until:
+        # Only the time this call adds: two pauses that overlap are not two
+        # waits end to end.
+        _counts["pauses"] += 1
+        _counts["paused_seconds"] += until - max(_hold_until, now)
         _hold_until = until
     if _bucket is not None:
         _bucket._tokens = 0.0
@@ -250,6 +260,12 @@ def hold_remaining() -> float:
 def current_rate_per_minute() -> float:
     """Live rate, for logging and the status endpoints."""
     return round(_controller.rate_per_sec() * 60.0, 1)
+
+
+def counters() -> dict:
+    """Rate cuts and pauses since the process started (see _counts)."""
+    return {"refusals": _counts["refusals"], "pauses": _counts["pauses"],
+            "paused_seconds": round(_counts["paused_seconds"], 1)}
 
 
 def reconfigure() -> None:
@@ -275,4 +291,5 @@ def reset() -> None:
     global _bucket, _hold_until
     _bucket = None
     _hold_until = 0.0
+    _counts.update({"refusals": 0, "pauses": 0, "paused_seconds": 0.0})
     _controller.reset()
