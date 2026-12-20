@@ -370,7 +370,8 @@ def is_usable_capture(snap: dict) -> bool:
     return status is None or status == "200"
 
 
-def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None) -> dict:
+def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None,
+                     apply_ceiling: bool = True) -> dict:
     html_only = [s for s in snapshots if is_usable_capture(s)]
 
     # Keyword blacklist: drop URLs containing any excluded substring before
@@ -433,6 +434,13 @@ def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None) ->
         # 'max' preset: keep everything up to the upper bound set by the
         # preset (DEPTH_PRESETS['max']['max_cap']).
         cap = DEPTH_PRESETS["max"]["max_cap"]
+
+    # The instance's snapshot ceiling bounds every depth, and only bounds it:
+    # it used to stand in for a missing cap, so a 'quick' scan on an instance
+    # with a 3000 ceiling read up to 3000 pages instead of its 500.
+    ceiling = settings.hosted_snapshot_ceiling if apply_ceiling else 0
+    if ceiling and ceiling > 0 and (cap is None or cap > ceiling):
+        cap = ceiling
 
     if cap is not None and len(selected) > cap:
         # Year-proportional + floor (temporal coverage, no recency bias),

@@ -319,17 +319,43 @@ async def test_preflight_empty_archive_returns_200(client, monkeypatch):
 
 
 def test_hosted_ceiling_clamps_and_defaults_cap(monkeypatch):
-    """On the hosted service the per-scan cap is bounded by the ceiling, and
-    a scan with no cap is defaulted to it (max-by-default, but bounded)."""
+    """On the hosted service the per-scan cap is bounded by the ceiling. A
+    scan with no cap keeps its depth's own cap, which the selection bounds by
+    the ceiling (see test_every_depth_is_bounded_by_the_ceiling)."""
     from routers.scan import _apply_hosted_ceiling
     from models import ScanConfig
     monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 100)
     cfg, _ = _apply_hosted_ceiling(ScanConfig(cap=999999), None)
     assert cfg.cap == 100                      # clamped down
     cfg2, _ = _apply_hosted_ceiling(None, None)
-    assert cfg2.cap == 100                     # defaulted to ceiling
+    assert cfg2 is None                        # left to the depth
     cfg3, _ = _apply_hosted_ceiling(ScanConfig(cap=40), None)
     assert cfg3.cap == 40                      # already under ceiling, untouched
+
+
+def _many_snapshots(n):
+    return [{"timestamp": f"{2005 + i % 18}0101000000", "url": f"https://e.com/p{i}",
+             "mimetype": "text/html", "statuscode": "200", "digest": f"D{i}"}
+            for i in range(n)]
+
+
+def test_every_depth_is_bounded_by_the_ceiling(monkeypatch):
+    """A quick scan read up to the ceiling (3000 by default) instead of its own
+    500, because the ceiling stood in for the missing cap. Each depth now keeps
+    its cap, and the ceiling only ever lowers it."""
+    from routers.scan import _apply_hosted_ceiling
+    from services.filters import filter_snapshots
+    from models import ScanConfig
+    snaps = _many_snapshots(4000)
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 3000)
+    quick, _ = _apply_hosted_ceiling(ScanConfig(depth="quick"), None)
+    assert len(filter_snapshots(snaps, quick)["selected"]) <= 500
+    full, _ = _apply_hosted_ceiling(ScanConfig(depth="max"), None)
+    assert len(filter_snapshots(snaps, full)["selected"]) <= 3000
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 100)
+    quick, _ = _apply_hosted_ceiling(ScanConfig(depth="quick"), None)
+    assert len(filter_snapshots(snaps, quick)["selected"]) <= 100
+    assert len(filter_snapshots(snaps, quick, apply_ceiling=False)["selected"]) > 100
 
 
 def test_hosted_ceiling_trims_selected_snapshots_representatively(monkeypatch):
