@@ -191,6 +191,9 @@ def test_the_order_rows_arrive_in_does_not_change_anything():
     random.Random(3).shuffle(shuffled)
     first, second = ui.build(D, rows, 100), ui.build(D, shuffled, 100)
     assert first["entries"] == second["entries"] and first["summary"] == second["summary"]
+    # Nothing random and no clock in it: the offline capture tool photographs
+    # the same screens on every run.
+    assert ui.build_packed(D, rows, 100) == ui.build_packed(D, shuffled, 100)
 
 
 def test_one_capture_per_address_says_so():
