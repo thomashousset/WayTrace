@@ -29,6 +29,9 @@ CRAWL_A, CRAWL_B = "CC-MAIN-2019-04", "CC-MAIN-2023-50"
 
 @pytest.fixture(autouse=True)
 def _isolated(monkeypatch, tmp_path):
+    # These modules only run on an instance that turned Common Crawl on, and
+    # every request now checks the switch (cc_politeness.request).
+    monkeypatch.setattr(settings, "commoncrawl_enabled", True)
     monkeypatch.setattr(cdx, "_CACHE_DIR", tmp_path / "cdx-cache")
     monkeypatch.setattr(settings, "cc_index_rate_per_minute", 100000)
     monkeypatch.setattr(settings, "cc_index_rate_max", 100000)
@@ -527,3 +530,42 @@ async def test_a_pause_longer_than_the_deadline_is_not_slept_through(monkeypatch
             await commoncrawl.read_index(DOMAIN, deadline_seconds=10)
         assert time.monotonic() - started < 5
         assert sum(server.counts.values()) == 0
+
+
+# --- the switch -------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_turning_common_crawl_off_stops_a_scan_in_progress(monkeypatch):
+    """COMMONCRAWL_ENABLED was read when the scan started only: turned off on
+    the Settings page, the Common Crawl part of a scan in progress went on to
+    its end, up to its budget of 400 requests."""
+    f = CrawlFile(filename(CRAWL_B))
+    snaps = []
+    for i in range(6):
+        url = f"https://{DOMAIN}/{i}"
+        off, length = f.add(page_record(url, "20231201000000", _html(i)))
+        snaps.append(commoncrawl.normalize_row(index_row(url, "20231201000000", f.name, off, length), CRAWL_B))
+    monkeypatch.setattr(settings, "cc_data_concurrency", 1)
+
+    async def switch_off_after_the_first(page):
+        settings.commoncrawl_enabled = False
+
+    stats: dict = {}
+    async with LocalCommonCrawl({}, {f.name: bytes(f.data)}) as server:
+        _point_at(monkeypatch, server)
+        pages = await cc_fetch.fetch_pages(snaps, "job-cc", stats=stats, on_page=switch_off_after_the_first,
+                                           deadline=time.monotonic() + 30)
+    assert server.counts["data"] == 1 and len(pages) == 1
+    assert stats["stopped"] == "commoncrawl_disabled"
+
+
+@pytest.mark.asyncio
+async def test_the_index_is_not_read_once_common_crawl_is_off(monkeypatch):
+    crawls, files = _archive({CRAWL_B: [(f"https://{DOMAIN}/", "20231201000000", b"x")]})
+    async with LocalCommonCrawl(crawls, files) as server:
+        _point_at(monkeypatch, server)
+        monkeypatch.setattr(settings, "commoncrawl_enabled", False)
+        with pytest.raises(polite.CcError) as caught:
+            await commoncrawl.read_index(DOMAIN, deadline_seconds=30)
+    assert caught.value.code == "commoncrawl_disabled"
+    assert sum(server.counts.values()) == 0

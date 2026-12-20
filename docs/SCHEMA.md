@@ -156,7 +156,7 @@ Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
 | `date_range` | object | `first` and `last` month of those captures, `YYYY-MM`. |
 | `crawls` | list | One object per crawl read: `id` (`CC-MAIN-YYYY-WW`), `from`, `to`, `pages_total` (index pages the crawl has for the domain), `pages_planned`, `pages_read`, `rows`, `usable`, `complete`, `error`. |
 | `partial` | boolean | True when part of the index plan was left unread. |
-| `stopped` | string or null | Why the reading or the download stopped early: `cc_deadline`, `cc_budget`, `commoncrawl_paused`, `blocked`. |
+| `stopped` | string or null | Why the reading or the download stopped early: `cc_deadline`, `cc_budget`, `commoncrawl_paused`, `blocked`, `commoncrawl_disabled` (Common Crawl turned off during the scan). |
 | `selected` | integer | Common Crawl captures selected for download. |
 | `dropped_as_duplicate` | integer | Common Crawl captures of an address and a month the Wayback selection already held, not downloaded, so that a capture counts once. |
 | `pages_scraped` | integer | Common Crawl's share of `pages_scraped` above. |
