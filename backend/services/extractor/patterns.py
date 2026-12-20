@@ -71,21 +71,26 @@ PHONE_RE = re.compile(
     r"(?![\d.])"
 )
 
+# Bounded on both sides, with the same bounds as analytics_ids_extract: the
+# two read the same identifiers and their results are merged by value. With
+# no right bound here, UA-1234567-123 was cut to UA-1234567-12 (another
+# property) and listed next to the whole one; GTM-ABCDEFGHI and a 9-digit
+# Hotjar id the same way.
 TRACKER_PATTERNS = {
-    "GA_Universal": re.compile(r"UA-\d{4,10}-\d{1,2}"),
+    "GA_Universal": re.compile(r"\bUA-\d{4,10}-\d{1,4}\b"),
     # GA4 measurement IDs are always exactly 10 base36 chars after the
     # "G-" prefix. The looser `{8,12}` legacy bound let neighbouring noise
     # (e.g. `G-12345678` from any 8-digit "G-" prefixed string) through
     # while disagreeing with the dedicated extractor in analytics_ids.py.
     "GA4": re.compile(r"\bG-[A-Z0-9]{10}\b"),
-    "GTM": re.compile(r"GTM-[A-Z0-9]{5,8}"),
+    "GTM": re.compile(r"\bGTM-[A-Z0-9]{4,9}\b"),
     "Google_Ads": re.compile(r"AW-\d{9,12}"),
     # The arguments are read up to the next "fbq(" at most: "fbq(" repeated
     # with no ")" used to be rescanned to the end of the page from each one.
     "Meta_Pixel": re.compile(r"fbq\((?:(?!fbq\()[^)])*[\"'](\d{14,16})[\"']"),
-    # Hotjar site IDs are 5-8 digits in practice; the looser `{5,10}` bound
-    # let arbitrary numeric runs through and conflicted with analytics_ids.
-    "Hotjar": re.compile(r"hjid[:\s]*[\"']?(\d{5,8})[\"']?"),
+    # Hotjar site IDs are 5 to 9 digits; a longer run is something else, not
+    # cut to its first digits.
+    "Hotjar": re.compile(r"hjid[:=\s]*[\"']?(\d{5,9})(?!\d)"),
     "Mixpanel": re.compile(r"mixpanel\.init\([\"']([a-f0-9]{32})[\"']"),
     "Yandex_Metrica": re.compile(r"ym\((\d{7,10})\s*,"),
 }

@@ -23,11 +23,12 @@ from .helpers import update_entity
 # Google family
 _GA4_RE = re.compile(r"\bG-[A-Z0-9]{10}\b")
 _UA_RE = re.compile(r"\bUA-\d{4,10}-\d{1,4}\b")
-_GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{6,9}\b")
+_GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{4,9}\b")
 
 # Hotjar: either hjid field or script URL
-_HOTJAR_HJID_RE = re.compile(r"hjid\s*[:=]\s*['\"]?(\d{5,8})['\"]?")
-_HOTJAR_URL_RE = re.compile(r"static\.hotjar\.com/c/hotjar-(\d{5,8})")
+# Same bounds as patterns.TRACKER_PATTERNS["Hotjar"]: a 9-digit id is whole.
+_HOTJAR_HJID_RE = re.compile(r"hjid\s*[:=]\s*['\"]?(\d{5,9})(?!\d)")
+_HOTJAR_URL_RE = re.compile(r"static\.hotjar\.com/c/hotjar-(\d{5,9})(?!\d)")
 
 # Matomo (formerly Piwik)
 # Matches both setSiteId(7) / setSiteId('7') and the _paq.push(["setSiteId","7"])
