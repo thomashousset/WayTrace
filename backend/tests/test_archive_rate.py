@@ -258,3 +258,108 @@ def test_reset_clears_a_hold():
     assert archive_rate.hold_remaining() > 599
     archive_rate.reset()
     assert archive_rate.hold_remaining() == 0
+
+
+# ---- reconfigure(): a settings change is applied to the governor as it stands ----
+
+def test_reconfigure_keeps_a_hold_and_the_bucket(monkeypatch):
+    async def main(loop):
+        bucket = archive_rate._get_bucket()
+        await archive_rate.acquire()                    # 5 of 6 tokens left
+        monkeypatch.setattr(settings, "archive_rate_burst", 3)
+        archive_rate.reconfigure()
+        # Same bucket, its tokens kept, down to the new burst and not refilled.
+        assert archive_rate._get_bucket() is bucket
+        assert bucket._capacity == 3 and bucket._tokens == 3
+        archive_rate.hold(40)
+        monkeypatch.setattr(settings, "archive_rate_burst", 12)
+        archive_rate.reconfigure()
+        assert archive_rate._get_bucket() is bucket
+        assert bucket._capacity == 12 and bucket._tokens == 0
+        return archive_rate.hold_remaining()
+
+    assert _on_virtual_clock(monkeypatch, main) == 40
+
+
+def test_waiting_and_new_callers_share_one_bucket_after_a_reconfigure(monkeypatch):
+    # Rebuilt, the callers already waiting drew from the old bucket and the
+    # next ones from the new: two tokens at once when the pause ended.
+    async def main(loop):
+        await archive_rate.acquire()
+        start = loop.time()
+        archive_rate.hold(30)
+        taken = []
+
+        async def caller():
+            await archive_rate.acquire()
+            taken.append(loop.time() - start)
+
+        waiting = [asyncio.ensure_future(caller()) for _ in range(3)]
+        await asyncio.sleep(10)
+        archive_rate.reconfigure()
+        await asyncio.gather(*waiting, *(caller() for _ in range(3)))
+        return sorted(taken)
+
+    taken = _on_virtual_clock(monkeypatch, main)
+    interval = 60 / 37.5         # the pause counts as a refusal of the start
+    assert taken == pytest.approx([30 + interval * k for k in range(1, 7)], abs=0.01)
+
+
+def test_a_bucket_first_used_during_a_hold_starts_empty(monkeypatch):
+    async def main(loop):
+        archive_rate.hold(15)                           # no bucket yet
+        start = loop.time()
+        taken = []
+        for _ in range(3):
+            await archive_rate.acquire()
+            taken.append(loop.time() - start)
+        return taken
+
+    taken = _on_virtual_clock(monkeypatch, main)
+    interval = 60 / 75
+    assert taken == pytest.approx([15 + interval * k for k in (1, 2, 3)], abs=0.01)
+
+
+def test_reconfigure_applies_a_new_start_when_nothing_slowed_the_rate(monkeypatch):
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 42)
+    archive_rate.reconfigure()
+    assert archive_rate.current_rate_per_minute() == 42
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 70)
+    archive_rate.reconfigure()
+    assert archive_rate.current_rate_per_minute() == 70
+
+
+def test_reconfigure_does_not_undo_a_refusal(monkeypatch):
+    archive_rate.report_refusal()                       # 75 -> 37.5
+    archive_rate.reconfigure()                          # "reset all": start still 75
+    assert archive_rate.current_rate_per_minute() == 37.5
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 80)
+    archive_rate.reconfigure()                          # a higher start changes nothing
+    assert archive_rate.current_rate_per_minute() == 37.5
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 30)
+    archive_rate.reconfigure()                          # a lower one applies
+    assert archive_rate.current_rate_per_minute() == 30
+
+
+def test_a_rate_that_climbed_back_is_no_longer_held_down(monkeypatch):
+    monkeypatch.setattr(settings, "archive_rate_increase_interval", 0.0)
+    archive_rate.report_refusal()                       # 75 -> 37.5
+    for expected in (52.5, 67.5, 80):
+        archive_rate.report_success()
+        assert archive_rate.current_rate_per_minute() == expected
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 78)
+    archive_rate.reconfigure()
+    assert archive_rate.current_rate_per_minute() == 78
+
+
+def test_reconfigure_during_a_hold_cuts_the_new_start(monkeypatch):
+    # A pause with no refusal on record (a cut connection, the breaker waited
+    # out): the rate that follows it is the new start cut by the factor, as
+    # before, and never above the rate in force.
+    archive_rate.hold(300)
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 42)
+    archive_rate.reconfigure()
+    assert archive_rate.current_rate_per_minute() == 21
+    monkeypatch.setattr(settings, "archive_rate_per_minute", 600)
+    archive_rate.reconfigure()
+    assert archive_rate.current_rate_per_minute() == 21
