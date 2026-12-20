@@ -69,7 +69,6 @@ import heapq
 import io
 import json
 import re
-import secrets
 from array import array
 from urllib.parse import unquote, urlsplit
 
@@ -663,7 +662,8 @@ class Builder:
             keep = [n for *_r, n in sorted(chosen, key=lambda r: r[2])]
         buf = io.BytesIO()
         with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=6, mtime=0) as out:
-            head = {"v": FORMAT_VERSION, "id": secrets.token_hex(8), "domain": self.domain,
+            # Nothing random, no clock: the same rows give the same bytes.
+            head = {"v": FORMAT_VERSION, "domain": self.domain,
                     "columns": list(COLUMNS)}
             out.write(json.dumps(head, separators=(",", ":"))[:-1].encode("utf-8"))
             out.write(b',"entries":[')
