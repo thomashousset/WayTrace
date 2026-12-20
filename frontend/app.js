@@ -976,6 +976,27 @@ const I18N_EN = {
   'scope.common': "Common:",
   'est.span': "{a} to {b}",
   'est.h': "{h} h {m}",
+  // A running scan: steps, figures, findings so far, pauses.
+  'run.ph.index': "Reading the index",
+  'run.ph.choose': "Choosing pages",
+  'run.ph.download': "Downloading pages",
+  'run.ph.analyse': "Analysing",
+  'run.progress': "Progress",
+  'run.bar': "Pages downloaded",
+  'run.count': "{done} of {total} pages",
+  'run.rate': "{n} pages a minute",
+  'run.started': "Launched at {t}",
+  'run.for': "running for {d}",
+  'run.pages': "{n} pages to read",
+  'run.close': "You can close this tab: the scan goes on on the server, and this address brings you back to it.",
+  'run.live.label': "Findings so far",
+  'run.live.h': "findings so far, in {c} categories",
+  'run.live.h1': "findings so far, in one category",
+  'run.live.empty': "Findings appear here as the pages are read.",
+  'run.arc.h': "archive.org asked for a pause",
+  'run.arc.p': "The scan waits about {d}, then goes on by itself. Nothing read so far is lost.",
+  'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
+  'run.q.cancel': "Cancel this scan",
 };
 
 const I18N = {
@@ -1918,6 +1939,27 @@ const I18N = {
     'scope.common': "Courants :",
     'est.span': "{a} à {b}",
     'est.h': "{h} h {m}",
+    // A running scan: steps, figures, findings so far, pauses.
+    'run.ph.index': "Lecture de l'index",
+    'run.ph.choose': "Choix des pages",
+    'run.ph.download': "Téléchargement des pages",
+    'run.ph.analyse': "Analyse",
+    'run.progress': "Avancement",
+    'run.bar': "Pages téléchargées",
+    'run.count': "{done} pages sur {total}",
+    'run.rate': "{n} pages par minute",
+    'run.started': "Lancé à {t}",
+    'run.for': "en cours depuis {d}",
+    'run.pages': "{n} pages à lire",
+    'run.close': "Vous pouvez fermer cet onglet : le scan continue sur le serveur, et cette adresse vous y ramène.",
+    'run.live.label': "Trouvailles jusqu'ici",
+    'run.live.h': "trouvailles jusqu'ici, dans {c} catégories",
+    'run.live.h1': "trouvailles jusqu'ici, dans une catégorie",
+    'run.live.empty': "Les trouvailles s'affichent ici à mesure que les pages sont lues.",
+    'run.arc.h': "archive.org a demandé une pause",
+    'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
+    'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
+    'run.q.cancel': "Annuler ce scan",
   },
 };
 
@@ -2930,7 +2972,8 @@ function _fmtEtaSecs(secs) {
 }
 
 // The four honest phases of a scan, mapped from the backend's `step` string.
-const SCAN_PHASES = ['Querying archive.org', 'Selecting snapshots', 'Fetching pages', 'Extracting & cross-referencing'];
+// One verb a step (UX-39), the same words as the report's scan details.
+const SCAN_PHASES = ['run.ph.index', 'run.ph.choose', 'run.ph.download', 'run.ph.analyse'];
 /* The backend writes its progress steps as English prose, and this line used
    to print them verbatim. The frontend rewrites the two phases it recognises
    by shape, the extraction and the N/M scrape, so what leaked through was the
@@ -3207,30 +3250,72 @@ function _scanPhaseIndex(step) {
   if (s.includes('select'))  return 1;
   return 0;   // starting / fetching CDX / using selected snapshots
 }
+// The steps of a scan, top to bottom: done (a check), under way (the ring
+// and the figures), to come (its number).
 function _phasesHTML() {
   return SCAN_PHASES.map((p, i) =>
-    `<span class="pub-phase" data-i="${i}"><span class="d"></span>${esc(t(p))}</span>`).join('');
+    `<li class="step pub-phase" data-i="${i}"><span class="step-mark">${icon('check')}<span class="step-n">${i + 1}</span></span>`
+    + `<div class="step-body"><span class="step-name">${esc(t(p))}</span></div></li>`).join('');
 }
 function _updatePhases(root, idx) {
   root.querySelectorAll('.pub-phase').forEach(el => {
     const i = +el.dataset.i;
     el.classList.toggle('done', i < idx);
     el.classList.toggle('now', i === idx);
+    if (i === idx) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
   });
+  // The figures of the step under way sit under its name and the ring in its
+  // mark: moved, not rebuilt, so the bar keeps its transition.
+  const cur = root.querySelector(`.pub-phase[data-i="${idx}"]`);
+  if (!cur) return;
+  const box = root.querySelector('.step-live'), ring = root.querySelector('.pub-run-spinner');
+  const body = cur.querySelector('.step-body'), mark = cur.querySelector('.step-mark');
+  if (box && box.parentNode !== body) body.appendChild(box);
+  if (ring && ring.parentNode !== mark) mark.appendChild(ring);
+  // A screen reader hears the change of step, not every page (UX-46).
+  const sr = root.querySelector('.pub-run-sr');
+  if (sr && root.dataset.phase !== String(idx)) { root.dataset.phase = String(idx); sr.textContent = t(SCAN_PHASES[idx]); }
 }
 
-// Live findings during the extraction phase: category chips with running counts,
-// most first. Neutral "found so far", not a success verdict.
-function _liveFindingsHTML(counts) {
+/* The findings of a running scan as they come, grouped by tier like the rail
+   of the report it will become. A count that grew since the last answer is
+   brighter. Neutral "so far", not a verdict. */
+let _liveSeen = { id: null, counts: {} };
+function _liveFindingsHTML(counts, id) {
   if (!counts || typeof counts !== 'object') return '';
-  const entries = Object.entries(counts).filter(([, n]) => n > 0)
-    .sort((a, b) => b[1] - a[1]);
+  const entries = Object.entries(counts).filter(([, n]) => n > 0);
   if (!entries.length) return '';
+  if (_liveSeen.id !== id) _liveSeen = { id, counts: {} };
+  const prev = _liveSeen.counts, first = !Object.keys(prev).length;
+  _liveSeen.counts = Object.fromEntries(entries);
   const total = entries.reduce((s, [, n]) => s + n, 0);
-  const chips = entries.slice(0, 14).map(([cat, n]) =>
-    `<span class="pub-live-chip"><b>${n}</b> ${esc(catLabel(cat))}</span>`).join('');
-  return `<div class="pub-live-head">${total} ${esc(t('findings so far'))}</div>`
-    + `<div class="pub-live-chips">${chips}</div>`;
+  const groups = TIERS.map(tier => {
+    const rows = entries.filter(([c]) => _r2Tier(c) === tier).sort((a, b) => b[1] - a[1]);
+    if (!rows.length) return '';
+    return `<div class="live-group tier-${tier.toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="ov">${tier}</span></div>`
+      + rows.map(([c, n]) => `<div class="pub-live-chip live-row${!first && (prev[c] || 0) < n ? ' is-new' : ''}">`
+        + `<span>${esc(catLabel(c))}</span><b>${nfmt(n)}</b></div>`).join('');
+  }).join('');
+  const nc = entries.length;
+  return `<div class="pub-live-head"><b>${nfmt(total)}</b> <span>${esc(t(nc === 1 ? 'run.live.h1' : 'run.live.h').replace('{c}', nc))}</span></div>`
+    + groups;
+}
+
+// The line under the domain of a running scan: when it was launched, for how
+// long it has run, how many pages it reads (UX-38).
+let _runPages = { id: null, n: 0 };
+function _runMetaHTML(job) {
+  const parts = [`<span class="tag st-running"><span class="dot"></span>${esc(t('Running'))}</span>`];
+  const at = job.created_at ? new Date(/Z$|[+-]\d\d:?\d\d$/.test(job.created_at) ? job.created_at : job.created_at + 'Z') : null;
+  if (at && !isNaN(at)) {
+    parts.push(`<span>${esc(t('run.started').replace('{t}', at.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })))}</span>`);
+    const mins = Math.max(1, Math.round((Date.now() - at.getTime()) / 60000));
+    const d = mins < 60 ? t('rp.ago.min').replace('{n}', mins)
+      : t('est.h').replace('{h}', Math.floor(mins / 60)).replace('{m}', String(mins % 60).padStart(2, '0'));
+    parts.push(`<span>${esc(t('run.for').replace('{d}', d))}</span>`);
+  }
+  if (_runPages.id === job.url_id && _runPages.n) parts.push(`<span>${esc(t('run.pages').replace('{n}', nfmt(_runPages.n)))}</span>`);
+  return `<span class="pub-meta-line">${parts.join('')}</span>`;
 }
 
 /* classify_failure writes three or four careful sentences per failure and
@@ -3277,7 +3362,7 @@ function renderPublicScan(job) {
         <div class="pub-state-num">${pos}<span class="total"> / ${total}</span></div>
         <div class="pub-state-eta">${eta ? esc(t('Estimated wait:')) + ' ' + esc(formatEta(eta)) : esc(t('Starting shortly…'))}</div>
         <div class="pub-run-bar indeterminate"><div class="pub-run-bar-fill"></div></div>
-        <button class="btn" onclick="cancelPublicScan()">${esc(t('Cancel my spot'))}</button>
+        <button class="btn" onclick="cancelPublicScan()">${esc(t('run.q.cancel'))}</button>
         ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
       </div>
       ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
@@ -3285,7 +3370,6 @@ function renderPublicScan(job) {
     if (typeof wireCopyShareLink === 'function') wireCopyShareLink();
   } else if (status === 'running') {
     actions.style.display = 'none';
-    meta.textContent = t('Scanning');
     // Percentage from REAL work: pages scraped X/N (the scrape phase is nearly
     // all the wall-clock time). No arbitrary phase floor. Kept monotonic.
     // One figure per phase, and it is the one the sentence above it states:
@@ -3294,7 +3378,8 @@ function renderPublicScan(job) {
     // Where the scan is overall is said by the row of phases.
     const phaseIdx = _scanPhaseIndex(job.step);
     const now = Date.now();
-    let stepTxt, pctTxt = '', etaTxt = '', fillPct = null, liveHTML = '';   // fillPct null => indeterminate
+    let stepTxt, stepHTML = '', pctTxt = '', etaTxt = '', fillPct = null, liveHTML = '';   // fillPct null => indeterminate
+    let done = 0, total = 0;
     if (phaseIdx === 3) {
       // Extraction phase: findings stream in live via job.live_counts. The
       // server has no measure of how far this last pass is, only a fixed
@@ -3306,7 +3391,8 @@ function renderPublicScan(job) {
     } else {
       const m = (job.step || '').match(/(\d+)\s*\/\s*(\d+)/);
       if (m) {
-        const done = +m[1], total = Math.max(+m[2], 1);
+        done = +m[1]; total = Math.max(+m[2], 1);
+        _runPages = { id: job.url_id, n: total };
         let p = Math.round((done / total) * 100);          // the share of the pages, as the sentence says it
         if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: done, lastTime: now };
         p = Math.min(100, Math.max(_runStats.pct, p));     // never regress
@@ -3319,10 +3405,12 @@ function renderPublicScan(job) {
           _runStats.lastDone = done; _runStats.lastTime = now;
         }
         const remaining = Math.max(0, total - done);
-        stepTxt = t('Scraped {done} / {total} archived pages').replace('{done}', done).replace('{total}', total);
+        stepTxt = t('run.count').replace('{done}', nfmt(done)).replace('{total}', nfmt(total));
+        stepHTML = esc(t('run.count')).replace('{done}', `<b>${nfmt(done)}</b>`).replace('{total}', nfmt(total));
         pctTxt = p + '%';
         etaTxt = (_runStats.rate > 0 && remaining > 0)
           ? _fmtEtaSecs(Math.round(remaining / _runStats.rate)) : t('estimating…');
+        if (_runStats.rate > 0 && remaining > 0) etaTxt += ' · ' + t('run.rate').replace('{n}', nfmt(Math.max(1, Math.round(_runStats.rate * 60))));
         fillPct = p;
       } else {
         // Setup phase (querying archive.org, selecting): honest indeterminate bar.
@@ -3331,25 +3419,37 @@ function renderPublicScan(job) {
     }
     // Findings stream in as pages download (extraction overlaps the scrape), so
     // show them from whenever the backend starts pushing live counts.
-    liveHTML = _liveFindingsHTML(job.live_counts);
+    liveHTML = _liveFindingsHTML(job.live_counts, job.url_id);
+    meta.innerHTML = _runMetaHTML(job);
     // Build the running scaffold ONCE, then patch only the dynamic text/width on
     // every poll. Rebuilding innerHTML each tick recreated the spinner node (its
     // rotation restarted from 0deg -> the visible stutter) and reset the bar's
     // width transition. Keeping the nodes alive lets both animate smoothly.
     let live = body.querySelector('.pub-run-live');
     if (!live) {
+      // The steps and their one figure on the left, the findings as they come
+      // on the right. A pause asked by archive.org is said in the card, as a
+      // pause and not as a stall.
       body.innerHTML = `
-        <div class="pub-state-card pub-run-live">
-          <div class="pub-run-spinner" aria-hidden="true"></div>
-          <div class="pub-phases">${_phasesHTML()}</div>
-          <div class="pub-run-step"></div>
-          <div class="pub-run-pct"></div>
-          <div class="pub-run-bar"><div class="pub-run-bar-fill"></div></div>
-          <div class="pub-run-eta"></div>
-          <div class="pub-run-stop">${_stopScanHTML(false)}</div>
-          <div class="pub-live"></div>
-          <div class="pub-run-wb"><span>${esc(t('Pages read from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
-          ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
+        <div class="pub-run pub-run-live">
+          <section class="card pub-run-card" aria-labelledby="pub-run-h">
+            <h2 class="sr-only" id="pub-run-h">${esc(t('run.progress'))}</h2>
+            <p class="sr-only pub-run-sr" aria-live="polite"></p>
+            <div class="callout callout-warn pub-arc" role="status" hidden></div>
+            <ol class="steps pub-phases">${_phasesHTML()}</ol>
+            <div class="pub-run-spinner" aria-hidden="true"></div>
+            <div class="step-live">
+              <div class="step-count"><span class="pub-run-step"></span><span class="pub-run-pct"></span></div>
+              <div class="pub-run-bar" role="progressbar" aria-label="${escAttr(t('run.bar'))}"><div class="pub-run-bar-fill"></div></div>
+              <div class="pub-run-eta"></div>
+            </div>
+            <div class="pub-run-stop">${_stopScanHTML(false)}</div>
+            <p class="pub-run-note">${esc(t('run.close'))}</p>
+            <div class="pub-run-wb"><span>${esc(t('Pages read from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
+          </section>
+          <section class="card pub-run-card pub-live-card" aria-label="${escAttr(t('run.live.label'))}">
+            <div class="pub-live"></div>
+          </section>
         </div>
         ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
       `;
@@ -3362,18 +3462,36 @@ function renderPublicScan(job) {
     const fillEl = live.querySelector('.pub-run-bar-fill');
     const etaEl  = live.querySelector('.pub-run-eta');
     _updatePhases(live, phaseIdx);
-    stepEl.textContent = stepTxt;
+    if (stepHTML) stepEl.innerHTML = stepHTML; else stepEl.textContent = stepTxt;
+    // archive.org asked every client to slow down: the scan waits, then goes
+    // on by itself. Known from the service status the page already polls.
+    const arcEl = live.querySelector('.pub-arc');
+    if (arcEl) {
+      const paused = !!(_lastArc && _lastArc.state === 'paused');
+      arcEl.hidden = !paused;
+      if (paused) {
+        const left = Math.max(0, parseInt(_lastArc.cooldown_remaining, 10) || 0);
+        arcEl.innerHTML = icon('clock') + `<div class="callout-body"><span class="callout-title">${esc(t('run.arc.h'))}</span>`
+          + esc(left ? t('run.arc.p').replace('{d}', _r2Dur(left)) : t('run.arc.p0')) + `</div>`;
+      }
+    }
     _scanTabTitle(pctTxt || t('Running'), job.domain);
     pctEl.textContent = pctTxt;  pctEl.style.display = pctTxt ? '' : 'none';
     etaEl.textContent = etaTxt;  etaEl.style.display = etaTxt ? '' : 'none';
     const liveEl = live.querySelector('.pub-live');
-    if (liveEl) { liveEl.innerHTML = liveHTML; liveEl.style.display = liveHTML ? '' : 'none'; }
+    if (liveEl) liveEl.innerHTML = liveHTML || `<p class="pub-live-empty">${esc(t('run.live.empty'))}</p>`;
     if (fillPct === null) {
       barEl.classList.add('indeterminate');
       fillEl.style.width = '';
+      barEl.removeAttribute('aria-valuenow');
+      barEl.removeAttribute('aria-valuetext');
     } else {
       barEl.classList.remove('indeterminate');
       fillEl.style.width = fillPct + '%';
+      barEl.setAttribute('aria-valuemin', '0');
+      barEl.setAttribute('aria-valuemax', String(total));
+      barEl.setAttribute('aria-valuenow', String(done));
+      barEl.setAttribute('aria-valuetext', stepTxt);
     }
   } else if (status === 'completed') {
     // Clear the loading skeleton (this view is about to be hidden) and switch
@@ -3653,7 +3771,7 @@ async function cancelPublicScan() {
    one stray click must not throw it away. */
 function _stopScanHTML(asking) {
   if (!asking) {
-    return `<button type="button" class="btn btn-ghost pub-stop-btn" onclick="askStopScan(true)">${esc(t('scan.stop'))}</button>`;
+    return `<button type="button" class="btn pub-stop-btn" onclick="askStopScan(true)">${icon('stop')}${esc(t('scan.stop'))}</button>`;
   }
   return `<span class="pub-stop-q">${esc(t('scan.stop_q'))}</span>`
     + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
