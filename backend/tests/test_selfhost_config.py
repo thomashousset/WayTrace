@@ -209,3 +209,36 @@ def test_snapshot_cap_multiplier_scales_adaptive_cap():
     settings.snapshot_cap_multiplier = 1000.0
     full = ScanConfig(depth="full")
     assert _apply_depth_to_cap(1000, full) == DEPTH_PRESETS["full"]["max_cap"]
+
+
+# --- malformed requests are refused, not crashed on ----------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method,path", [("PUT", "/api/config"), ("POST", "/api/config/reset")])
+async def test_a_body_that_is_not_json_is_a_400(client, method, path):
+    for body in (b"not json", b"", b"\xff\xfe"):
+        r = await client.request(method, path, content=body,
+                                 headers={"Content-Type": "application/json"})
+        assert r.status_code == 400, (body, r.status_code)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keys", [[{}], [["scan_retention_days"]], [1], "scan_retention_days",
+                                  {"scan_retention_days": 1}])
+async def test_reset_refuses_keys_that_are_not_setting_names(client, keys):
+    await client.put("/api/config", json={"scan_retention_days": 3})
+    r = await client.post("/api/config/reset", json={"keys": keys})
+    assert r.status_code == 400
+    assert settings.scan_retention_days == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["operator_contact", "instance_name"])
+async def test_text_settings_take_one_line_of_reasonable_length(client, key):
+    before = getattr(settings, key)
+    for bad in ("a@b.c\nCanonical: https://evil.example/", "tab\there", "nul\x00", "x" * 501):
+        r = await client.put("/api/config", json={key: bad})
+        assert r.status_code == 400, repr(bad)
+        assert getattr(settings, key) == before
+    r = await client.put("/api/config", json={key: "Équipe sécurité <sec@example.org>"})
+    assert r.status_code == 200
