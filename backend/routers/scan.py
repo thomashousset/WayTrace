@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
@@ -303,7 +304,32 @@ def resolve_categories(config: ScanConfig | None) -> list[str] | None:
 # What the scan keeps for itself after the download: draining the extraction
 # queue, finalize, highlights, the page index, the save. Measured well under a
 # minute for 3000 pages; five minutes leaves room on a loaded machine.
+# That measure dates from when one network segment of each page was kept. With
+# whole pages the extraction costs 5 to 8 ms per KB and can lag behind the
+# download, so the backlog is bounded (_MAX_PENDING_HTML_CHARS) and what is
+# still not extracted when _FINALIZE_RESERVE_SECONDS are left is let go.
 _POST_SCRAPE_RESERVE_SECONDS = 300
+# The end of the scan, kept free of extraction: finalize, favicons, highlights,
+# the page index. A scan that ran past its timeout in this phase was cancelled
+# and saved as failed with nothing, after downloading everything.
+_FINALIZE_RESERVE_SECONDS = 60
+# HTML downloaded and not yet extracted, in characters, past which the scraper
+# is not given the go-ahead for another request. The queue was unbounded: a
+# slow extraction let every page pile up in memory, 10 MB a page at worst.
+# Eight million characters are about a minute of extraction on one core, and
+# what the reserve above can absorb on a machine three times slower.
+_MAX_PENDING_HTML_CHARS = 8_000_000
+# A batch goes to the extraction thread at 25 pages or at this much HTML,
+# whichever comes first: a batch of large pages used to run for minutes with
+# no count published and no way to stop it. Must stay under the bound above,
+# or a full backlog could sit in a batch that never starts.
+_BATCH_MAX_HTML_CHARS = 2_000_000
+# Extraction pace assumed until one has been measured, on the slow side.
+_ASSUMED_SECONDS_PER_CHAR = 20e-6
+# Favicon hashing is best effort: at most this long, and never into the last
+# seconds of the scan, which the highlights, the page index and the save need.
+_FAVICON_MAX_SECONDS = 120.0
+_AFTER_FAVICONS_RESERVE_SECONDS = 30.0
 
 
 def _scrape_deadline(start: float) -> float:
@@ -315,6 +341,16 @@ def _scrape_deadline(start: float) -> float:
     CDX phase has already spent part of the time."""
     timeout = settings.scan_timeout_seconds
     reserve = min(_POST_SCRAPE_RESERVE_SECONDS, timeout * 0.2)
+    left = start + timeout - reserve - time.time()
+    return time.monotonic() + left
+
+
+def _extract_deadline(start: float) -> float:
+    """time.monotonic() instant past which pages are no longer extracted, so
+    that the scan finalizes and saves inside scan_timeout_seconds. The pages
+    left are counted and the report says it is partial (extract_budget)."""
+    timeout = settings.scan_timeout_seconds
+    reserve = min(_FINALIZE_RESERVE_SECONDS, timeout * 0.05)
     left = start + timeout - reserve - time.time()
     return time.monotonic() + left
 
@@ -443,8 +479,19 @@ async def _scan_pipeline(
         page_seq: dict = {}
         _q: asyncio.Queue = asyncio.Queue()
         _DONE = object()
+        # Back-pressure: HTML handed over and not yet extracted. Past the
+        # bound _on_page does not return, and the scraper sends no new request
+        # until it does (see scrape_snapshots), so a slow extraction slows the
+        # download down instead of filling the memory.
+        _pending = {"chars": 0}
+        _room = asyncio.Event()
+        _room.set()
 
         async def _on_page(p):
+            while _pending["chars"] >= _MAX_PENDING_HTML_CHARS:
+                _room.clear()
+                await _room.wait()
+            _pending["chars"] += len(p.get("html") or "")
             await _q.put(p)
 
         scrape_stats: dict = {}
@@ -454,8 +501,30 @@ async def _scan_pipeline(
         )
         scrape_task.add_done_callback(lambda _t: _q.put_nowait(_DONE))
 
+        extract_deadline = _extract_deadline(start)
+        # Set when the scan is cancelled or fails: the extraction thread
+        # cannot be interrupted, and used to finish its whole batch.
+        _stop = threading.Event()
+        # Pace of the extraction so far, to tell whether a page still fits.
+        _pace = {"chars": 0, "seconds": 0.0}
+
+        def _fits(html: str) -> bool:
+            """Whether this page can be extracted before the deadline, going
+            by the pace measured so far. Checked before the page and not
+            after: a thread cannot be stopped, and one very large page
+            started a few seconds before the deadline overran it."""
+            per_char = (_pace["seconds"] / _pace["chars"]) if _pace["chars"] else _ASSUMED_SECONDS_PER_CHAR
+            return time.monotonic() + len(html) * per_char <= extract_deadline
+
         def _process_batch(batch):
             for p in batch:
+                if _stop.is_set() or not _fits(p["html"]):
+                    # Downloaded, not extracted: counted in the report.
+                    p["unextracted"] = True
+                    p["html"] = ""
+                    continue
+                _t0 = time.monotonic()
+                _chars = len(p["html"])
                 process_page(p, domain, accum, cat_set, page_seq)
                 # The raw page is not needed past this point: keep only the
                 # visible text the page index stores. The scraper's result
@@ -463,16 +532,25 @@ async def _scan_pipeline(
                 # scan used to carry all its HTML to the very end.
                 p["text"] = _visible_text(p["html"])[:FTS_MAX_CHARS_PER_PAGE]
                 p["html"] = ""
+                _pace["chars"] += _chars
+                _pace["seconds"] += time.monotonic() - _t0
 
         batch: list = []
+        batch_chars = 0
         ex_seen = 0
 
         async def _flush():
-            nonlocal ex_seen
+            nonlocal ex_seen, batch_chars
             if not batch:
                 return
             chunk, batch[:] = batch[:], []
-            await asyncio.to_thread(_process_batch, chunk)
+            chunk_chars, batch_chars = batch_chars, 0
+            try:
+                await asyncio.to_thread(_process_batch, chunk)
+            finally:
+                # Extracted or not, these pages no longer hold their HTML.
+                _pending["chars"] -= chunk_chars
+                _room.set()
             ex_seen += len(chunk)
             live_counts = {c: len(accum[c]) for c in ALL_CATEGORIES if accum[c]}
             # Don't fight the scraper's step/progress during the overlap; just
@@ -489,9 +567,13 @@ async def _scan_pipeline(
                     break
                 if item.get("html") is not None:
                     batch.append(item)
-                if len(batch) >= 25:
+                    batch_chars += len(item["html"])
+                if len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS:
                     await _flush()
             await _flush()  # tail
+        except BaseException:
+            _stop.set()
+            raise
         finally:
             if not scrape_task.done():
                 scrape_task.cancel()
@@ -512,6 +594,10 @@ async def _scan_pipeline(
         # connection on nearly every request (scraper._CUTS_TO_GIVE_UP). Not a
         # block of this server and not archive gaps, so counted apart.
         pages_abandoned = sum(1 for p in pages if p.get("error") == "abandoned")
+        # Pages kept without their end: over the size cap, or a transfer that
+        # broke off. And pages downloaded that the extraction had no time for.
+        pages_truncated = sum(1 for p in pages if p.get("truncated"))
+        pages_unextracted = sum(1 for p in pages if p.get("unextracted"))
 
         # Finalize: subdomains from the CDX URLs (cheap), then convert the
         # accumulator to sorted result lists off the event loop.
@@ -520,8 +606,21 @@ async def _scan_pipeline(
         results = await asyncio.to_thread(finalize_accum, accum, categories)
         merge_analytics_ids(results)
         # Best-effort favicon hashing (breaker-gated, capped). Never fatal.
+        # Bounded in time: it waits for rate tokens like any request, so a
+        # pause asked by archive.org at the end of a scan used to be able to
+        # carry the scan past its timeout, and lose it, for a few icon hashes.
+        favicon_seconds = min(
+            _FAVICON_MAX_SECONDS,
+            start + settings.scan_timeout_seconds - time.time() - _AFTER_FAVICONS_RESERVE_SECONDS,
+        )
         try:
-            await hash_favicons(results.get("favicons") or [], domain)
+            if favicon_seconds > 0:
+                await asyncio.wait_for(
+                    hash_favicons(results.get("favicons") or [], domain),
+                    timeout=favicon_seconds,
+                )
+        except asyncio.TimeoutError:
+            logger.info("favicon hashing stopped after {:.0f}s for job {}", favicon_seconds, job_id)
         except Exception as exc:
             logger.debug("favicon hashing skipped: {}", exc)
         results["highlights"] = await asyncio.to_thread(compute_highlights, results, domain)
@@ -568,6 +667,15 @@ async def _scan_pipeline(
                 "Partial coverage for job {}: {}/{} selected snapshots fetched ({})",
                 job_id, pages_attempted, len(selected), truncation_reason,
             )
+        elif pages_unextracted:
+            # Every page was asked for, but the scan ran out of time to read
+            # them all. Saved as partial instead of lost at the timeout.
+            truncated = True
+            truncation_reason = "extract_budget"
+            logger.warning(
+                "Extraction deadline reached for job {}: {} downloaded pages not extracted",
+                job_id, pages_unextracted,
+            )
         duration = round(time.time() - start, 1)
         meta = {
             "domain": domain,
@@ -577,6 +685,12 @@ async def _scan_pipeline(
             "pages_failed": pages_failed,
             "pages_blocked": pages_blocked,
             "pages_abandoned": pages_abandoned,
+            "pages_truncated": pages_truncated,
+            "pages_unextracted": pages_unextracted,
+            # What the download cost archive.org: requests sent, redirect
+            # hops and retries included, and connections opened.
+            "requests_sent": scrape_stats.get("requests"),
+            "connections_opened": scrape_stats.get("connections"),
             "pages_deduped": pages_deduped,
             "pages_attempted": pages_attempted,
             # How many pages the content search covers, and whether the cap
