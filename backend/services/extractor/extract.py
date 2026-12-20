@@ -1657,7 +1657,7 @@ CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = {
     "status_pages": lambda ctx: extract_status_pages(ctx.raw_text, ctx.month, ctx.accum),
     "job_boards": lambda ctx: extract_job_boards(ctx.raw_text, ctx.month, ctx.accum),
     "auth_providers": lambda ctx: extract_auth_providers(ctx.raw_text, ctx.month, ctx.accum),
-    "support_chat": lambda ctx: extract_support_chat(ctx.raw_text, ctx.month, ctx.accum),
+    "support_chat": lambda ctx: extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain),
     "email_marketing": lambda ctx: extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum),
     "payment_processors": lambda ctx: extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum),
     "mobile_apps": lambda ctx: extract_mobile_apps(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
