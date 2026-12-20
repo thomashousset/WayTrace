@@ -266,6 +266,50 @@ def test_one_scan_at_a_time_in_a_process(archive):
     assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
 
 
+def test_a_scan_cancelled_while_its_job_is_written_leaves_nothing(archive, monkeypatch):
+    """Cancelled inside store.create_job, its row written and the connection
+    still closing (a thread round trip, slow on a loaded machine): the row
+    stayed, and the next start of a server on this database restored it and
+    ran the whole scan that had been cancelled."""
+    _, _, tmp = archive
+    import db
+    import waytrace
+    real = db.save_queued_job
+
+    async def scenario():
+        written = asyncio.Event()
+
+        async def save_then_close_slowly(**kw):
+            await real(**kw)
+            written.set()
+            await asyncio.sleep(0.3)
+        monkeypatch.setattr(db, "save_queued_job", save_then_close_slowly)
+        first = asyncio.create_task(waytrace.scan_domain(ACME))
+        await written.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        return await db.load_resumable_jobs()
+    assert asyncio.run(scenario()) == []
+    assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
+
+
+def test_a_job_cancelled_before_it_starts_leaves_no_row(archive):
+    _, calls, tmp = archive
+    import db
+    from routers import scan
+
+    async def scenario():
+        await db.init_db(str(tmp / "waytrace.db"))
+        created = await scan.store.create_job(ACME, client_ip="127.0.0.1")
+        await scan.store.cancel_job(created["job_id"])
+        await scan.run_scan(created["job_id"])
+        return await db.load_resumable_jobs()
+    assert asyncio.run(scenario()) == []
+    assert _rows(tmp / "waytrace.db", "SELECT COUNT(*) FROM jobs") == [(0,)]
+    assert calls["index"] == 0
+
+
 _TURN_SCRIPT = r"""
 import asyncio, sys, time
 sys.path.insert(0, sys.argv[1])

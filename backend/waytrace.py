@@ -609,8 +609,19 @@ async def _run(domain, config, selected, save, emit, stop) -> dict:
     from routers.scan import run_scan
     from store import store
 
-    created = await store.create_job(domain, client_ip="127.0.0.1", config=config,
-                                     selected_snapshots=selected)
+    creating = asyncio.ensure_future(store.create_job(domain, client_ip="127.0.0.1", config=config,
+                                                      selected_snapshots=selected))
+    try:
+        created = await asyncio.shield(creating)
+    except asyncio.CancelledError:
+        # Cancelled while the job was being written: its queued row may be
+        # saved already, the connection still closing. Left there, the next
+        # start of a server on this database restored it and ran the whole
+        # scan the person had just cancelled.
+        with contextlib.suppress(BaseException):
+            made = await creating
+            await _forget_job(made["job_id"], made["url_id"])
+        raise
     job_id, url_id = created["job_id"], created["url_id"]
     if created["position"] != 0:
         await store.cancel_job(job_id)
@@ -628,6 +639,10 @@ async def _run(domain, config, selected, save, emit, stop) -> dict:
             await store.cancel_job(job_id)
             with contextlib.suppress(BaseException):
                 await task
+        # Whichever way run_scan ended, nothing is kept: no queued row for a
+        # server to restore.
+        with contextlib.suppress(Exception):
+            await db.delete_job(url_id)
         raise
     finally:
         follower.cancel()
@@ -644,6 +659,17 @@ async def _run(domain, config, selected, save, emit, stop) -> dict:
     report = _report_from_row(row, url_id if save else None)
     emit({"event": "done", "meta": report.get("meta") or {}})
     return report
+
+
+async def _forget_job(job_id: str, url_id: str) -> None:
+    """A job this process created and will not run: out of the job store and
+    out of the database."""
+    import db
+    from store import store
+    with contextlib.suppress(Exception):
+        await store.finish_job(job_id)
+    with contextlib.suppress(Exception):
+        await db.delete_job(url_id)
 
 
 async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | None = None,
