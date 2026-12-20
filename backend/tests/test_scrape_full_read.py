@@ -322,6 +322,10 @@ async def test_a_real_redirect_is_followed_and_both_requests_are_counted(monkeyp
     from services import net_guard
     # Loopback stands in for archive.org here, for the redirect allow-list too.
     monkeypatch.setattr(net_guard, "_ARCHIVE_HOSTS", ("127.0.0.1",))
+    # The stand-in listens in clear on a port of its own, which the guard
+    # refuses for the real archive (HTTPS, default port). That rule has its own
+    # tests; this one is about following the hop and counting it.
+    monkeypatch.setattr(net_guard, "_https_redirect_target", lambda url: url)
     tokens = []
     real_acquire = archive_rate.acquire
 
