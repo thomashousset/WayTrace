@@ -12,6 +12,7 @@ To add a category:
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import html as _html_unescape
 import json
@@ -20,7 +21,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from loguru import logger
 from selectolax.parser import HTMLParser
@@ -58,7 +59,7 @@ from .connstring_extract import (
 )
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
-from .french_business_ids_extract import extract_french_business_ids
+from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
 from .hidden_fields_extract import extract_hidden_fields
 from .hosting_extract import detect_hosting
 from .iframe_extract import extract_iframe_sources
@@ -525,11 +526,15 @@ _PHONE_REJECT_PATTERNS = [
 # French additions (joindre, appeler, ligne, accueil, standard, num[ée]ro)
 # catch natural prose around French contact pages where the literal
 # "téléphone" rarely appears within the preceding window.
+# "au" alone used to be a keyword ("nous joindre au 01..."), so in "du 01 02
+# 2020 au 03 04 2021" the second date was a phone. The verbs that open such a
+# phrase are keywords themselves.
 _PHONE_CONTEXT_KEYWORDS = re.compile(
     r"(?:phone|tel(?:ephone)?|t[ée]l(?:[ée]phone)?|fax|call|mobile|"
     r"whatsapp|viber|contact|hotline|numero|num[ée]ro|"
-    r"joindre|appeler|ligne|accueil|standard|"
-    r"nous\s+(?:joindre|appeler|contacter)|\bau\s*:?\s*$)",
+    r"joindre|appel(?:er|ez)?|compos(?:er|ez)|ligne|accueil|standard|"
+    r"n[°o]\s*(?:vert|azur|indigo)|"
+    r"nous\s+(?:joindre|appeler|contacter))",
     re.IGNORECASE,
 )
 _PHONE_CONTEXT_WINDOW = 80
@@ -565,6 +570,63 @@ _PHONE_JSON_KV_RE = re.compile(
 _FR_PHONE_DIGITS_RE = re.compile(r"^(?:\+?33|0)[1-79]\d{8}$")
 
 
+# A French number, the way the French write it: 01 42 68 53 00, 01.42.68.53.00,
+# 01-42-68-53-00, 01/42/68/53/00, 0142685300, +33 1 42 68 53 00,
+# +33 (0)1 42 68 53 00, 0033 1 42 68 53 00. The national part is either
+# bare or separated between every pair: "01 02 2020" cannot be read as
+# 01 02 20 20. It runs before the generic pattern, which knew none of the
+# dotted forms (every match holding a dot was dropped as a decimal), read
+# the "(0)" form as its last eight digits, and needs separators.
+_FR_PHONE_RE = re.compile(
+    r"(?<![\w.,+/\-])"
+    r"(?P<prefix>(?:\+|00)33[\s.\-]?(?:\(0\)[\s.\-]?)?|0)"
+    r"[1-9](?P<sep>\d{8}|(?:[\s.\-/]\d{2}){4})"
+    r"(?!\d|[.\-/]\d)"
+)
+# Freephone and shared-cost numbers written in threes: 0 800 123 456.
+_FR_SPECIAL_PHONE_RE = re.compile(r"(?<![\w.,+/\-])0\s?8\d{2}(?:[\s.]\d{3}){2}(?!\d|[.\-/]\d)")
+
+# A dotted number other than French is kept in one shape only, the North
+# American 800.555.1234, and next to a keyword: elsewhere dots are decimals.
+_DOTTED_NANP_RE = re.compile(r"^\(?[2-9]\d{2}\)?\.[2-9]\d{2}\.\d{4}$")
+
+# Rejected whatever the keyword around them.
+_PHONE_NEVER_RE = (
+    # A date: 03 04 2021, 12-05-2021, 2021/05/12, 2023-45-678901 (an order).
+    re.compile(r"^\d{2}[\s\-/.]\d{2}[\s\-/.](?:19|20)\d{2}$"),
+    re.compile(r"^(?:19|20)\d{2}[\s\-/.]\d{1,2}[\s\-/.]"),
+    # No country code starts +0, and a North American area code never starts
+    # with 0 or 1: "+10 20 30 40 points" is a score.
+    re.compile(r"^\+(?:0|1[\s\-.]?\(?[01])"),
+)
+# Identifiers that precede a number: SIREN, SIRET, VAT, company register.
+_BUSINESS_ID_CONTEXT_RE = re.compile(
+    r"\b(?:SIRE[NT]|R\.?\s?C\.?\s?S\.?|TVA|VAT|APE|NAF|capital)\b", re.IGNORECASE)
+_BUSINESS_ID_WINDOW = 40
+
+
+def _placeholder_phone(digits: str) -> bool:
+    """01 23 45 67 89, 06 12 34 56 78, 1234567, 00 00 00 00 00: the numbers
+    a template prints. A counting run of seven or a digit eight times."""
+    run = up = 1
+    for a, b in zip(digits, digits[1:]):
+        run = run + 1 if a == b else 1
+        up = up + 1 if int(b) == int(a) + 1 else 1
+        if run >= 8 or up >= 7:
+            return True
+    return False
+
+
+def _looks_like_business_id(text: str, start: int, digits: str) -> bool:
+    """A SIREN or SIRET printed after its name ("RCS Nîmes B 732 829 320") is
+    not a phone, though it has a phone's shape."""
+    if len(digits) not in (9, 14):
+        return False
+    if not _BUSINESS_ID_CONTEXT_RE.search(text, max(0, start - _BUSINESS_ID_WINDOW), start):
+        return False
+    return _luhn_ok(digits)
+
+
 def _has_phone_context(text: str, match_start: int) -> bool:
     window_start = max(0, match_start - _PHONE_CONTEXT_WINDOW)
     return bool(_PHONE_CONTEXT_KEYWORDS.search(text[window_start:match_start]))
@@ -595,14 +657,28 @@ def _strip_noise_for_phones(html: str) -> str:
     return local.text(separator=" ")
 
 
+# What a phone written in an attribute or a JSON value may hold besides its
+# digits. Anything else (letters, "_", "h" between two digits) means the value
+# is something else that holds digits: "9h00 - 18h00 lundi", "field_5f3c1a9",
+# "Contactez-nous au 12345678 poste".
+_PHONE_EXTENSION_RE = re.compile(r"(?<!\s)\s*(?:ext\.?|x|poste)\s*\d{1,5}$", re.IGNORECASE)
+_PHONE_FOREIGN_CHAR_RE = re.compile(r"[^\d\s.\-()+/]")
+
+
 def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
     """Validate then accumulate a phone candidate from any source."""
     raw = (raw or "").strip()
     if not raw:
         return
+    # The extension is not part of the number ("... poste 12").
+    raw = _PHONE_EXTENSION_RE.sub("", raw).strip()
+    if not raw or _PHONE_FOREIGN_CHAR_RE.search(raw):
+        return
     normalized = normalize_phone(raw)
     digits_only = re.sub(r"[^\d]", "", normalized)
     if len(digits_only) < 7 or len(digits_only) > 15:
+        return
+    if _placeholder_phone(digits_only) or any(p.search(raw) for p in _PHONE_NEVER_RE):
         return
     key = canonicalize_phone_key(digits_only)
     update_entity(
@@ -619,16 +695,72 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # blobs never reach the regex. ctx.visible_text comes from the shared
     # tree.text() which walks every text node, including noise tags.
     text = _strip_noise_for_phones(ctx.html)
+
+    def _record(raw: str) -> None:
+        normalized = normalize_phone(raw)
+        key = canonicalize_phone_key(re.sub(r"[^\d]", "", normalized))
+        update_entity(
+            ctx.accum["phones"], key, ctx.month,
+            {
+                "raw": raw, "normalized": normalized,
+                "value": phone_display(key, normalized),
+            },
+        )
+
+    # French numbers first, in every way they are written; the generic
+    # pattern below skips what they already cover.
+    taken: list[tuple[int, int]] = []
+    for pattern in (_FR_PHONE_RE, _FR_SPECIAL_PHONE_RE):
+        for match in pattern.finditer(text):
+            raw = match.group()
+            digits_only = re.sub(r"[^\d]", "", normalize_phone(raw))
+            if _placeholder_phone(digits_only[-9:]) or _looks_like_business_id(text, match.start(), digits_only):
+                continue
+            # A bare 0142685300, or an 08 number, is also the shape of an
+            # identifier: it needs a keyword. The other forms carry their own
+            # signal (separators, or the +33 prefix).
+            groups = match.groupdict()
+            national = re.sub(r"[^\d]", "", raw)[-9:]
+            separated = pattern is _FR_SPECIAL_PHONE_RE or not (groups.get("sep") or "").isdigit()
+            prefixed = (groups.get("prefix") or "0") != "0"
+            strong = (separated or prefixed) and national[0] != "8"
+            if not strong and not _has_phone_context(text, match.start()):
+                continue
+            taken.append(match.span())
+            _record(raw)
+
+    taken.sort()
+    taken_starts = [a for a, _b in taken]
     for match in PHONE_RE.finditer(text):
         raw = match.group().strip()
+        # Spans already read as French numbers do not overlap one another:
+        # the one that starts last before this match's end is the only one
+        # that can cover it.
+        i = bisect.bisect_left(taken_starts, match.end()) - 1
+        if i >= 0 and taken[i][1] > match.start():
+            continue
         normalized = normalize_phone(raw)
         digits_only = re.sub(r"[^\d]", "", normalized)
         if len(digits_only) < 7 or len(digits_only) > 15:
             continue
-        if any(p.match(raw) or p.search(raw) for p in _PHONE_REJECT_PATTERNS):
+        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only):
             continue
         if "." in raw:
-            # any string containing a decimal point (prices, floats, CSS)
+            # Any string containing a decimal point (prices, floats, CSS,
+            # versions) is dropped, except the North American dotted form
+            # next to a keyword. French dotted numbers were read above.
+            if _DOTTED_NANP_RE.match(raw) and _has_phone_context(text, match.start()):
+                _record(raw)
+            continue
+        if any(p.match(raw) or p.search(raw) for p in _PHONE_REJECT_PATTERNS):
+            continue
+        before = text[max(0, match.start() - 3):match.start()]
+        # "C+11 14 17 20": a "+" glued to a word is not a country code.
+        # "030 / 123 45 67": the area code sits before a slash this pattern
+        # cannot read; the tail alone is a wrong number.
+        if (raw.startswith("+") and before[-1:].isalnum()) or before.rstrip().endswith("/"):
+            continue
+        if _looks_like_business_id(text, match.start(), digits_only):
             continue
         # Accept unconditionally if the match carries its own signal
         # (international prefix, parenthesised area code, or a strict
@@ -654,7 +786,8 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # explicit intent.
     for node in ctx.tree.css('a[href^="tel:"]'):
         href = node.attributes.get("href", "")
-        _emit_phone(ctx, href[4:])
+        # tel:+33%201%2042... : the %20 used to become digits of the number.
+        _emit_phone(ctx, unquote(href[4:]))
 
     # data-phone / data-tel / data-telephone / data-mobile. explicit
     # intent on any element (commonly buttons / spans wired to click-to-

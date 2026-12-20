@@ -116,8 +116,14 @@ def is_email_excluded(email: str) -> bool:
     return False
 
 
+# The trunk "(0)" written after a country code: +33 (0)1 42 68 53 00 is
+# dialled +33 1 42 68 53 00. Kept, it made +330142685300, a number that does
+# not exist and did not merge with the same number written without it.
+_TRUNK_ZERO_RE = re.compile(r"^(\s*\+\d{1,3})[\s.\-]*\(0\)")
+
+
 def normalize_phone(raw: str) -> str:
-    return re.sub(r"[^\d+]", "", raw)
+    return re.sub(r"[^\d+]", "", _TRUNK_ZERO_RE.sub(r"\1", raw))
 
 
 def canonicalize_phone_key(digits_only: str) -> str:
@@ -141,6 +147,9 @@ def canonicalize_phone_key(digits_only: str) -> str:
         return digits_only
     if len(digits_only) == 11 and digits_only.startswith("33"):
         return digits_only
+    # 0033 is +33 dialled from abroad with the international prefix.
+    if len(digits_only) == 13 and digits_only.startswith("0033"):
+        return digits_only[2:]
     if (
         len(digits_only) == 10
         and digits_only.startswith("0")
