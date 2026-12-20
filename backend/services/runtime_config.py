@@ -4,8 +4,16 @@ Overrides live in app_state under one JSON blob (``cfg_overrides``), are
 re-applied at boot (load_overrides, called from the lifespan), and take effect
 hot via setattr on the settings singleton. Two archive.org knobs are frozen at
 boot into live objects and get a re-init hook instead (rate governor reset,
-global semaphore rebuild); the handful of settings truly frozen at boot
-(logging, CORS, middleware, docs) are flagged ``restart``.
+global semaphore rebuild); a setting read once when the server starts is
+flagged ``restart``.
+
+Not every setting can be offered here. main.py builds the application while it
+is being imported, before the stored overrides are loaded, and three settings
+are consumed right there: CORS_ORIGINS (the CORS middleware and the two
+request checks), EXPOSE_API_DOCS (the FastAPI constructor) and
+MAX_REQUEST_BODY_BYTES (the body-size middleware). The panel used to list
+them: the value was saved, shown as needing a restart, and never applied, by
+a restart or otherwise. They are set in the environment only.
 
 Risk zones are advisory only: green below ``orange``, orange below ``red``,
 red beyond (direction ``below`` flips the comparison). Red means a real chance
@@ -137,7 +145,7 @@ TUNABLES: dict[str, Tunable] = {
     # --- snapshot selection ------------------------------------------------
     "hosted_snapshot_ceiling": Tunable(
         "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
-        recommended=0, min=0, max=100000),
+        recommended=0, min=0, max=100000, infinite_at=0),
     "snapshot_cap_multiplier": Tunable(
         "selection", "float", "Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.",
         recommended=1.0, min=0.1, max=50.0, step=0.1,
@@ -163,20 +171,12 @@ TUNABLES: dict[str, Tunable] = {
         "queue", "int", "Pause between expired-scan cleanup passes.",
         recommended=3600, min=60, max=86400, unit="s"),
     # --- advanced ----------------------------------------------------------
-    "expose_api_docs": Tunable(
-        "advanced", "bool", "Serve the interactive Swagger docs at /docs.",
-        recommended=False, restart=True),
+    # expose_api_docs, cors_origins and max_request_body_bytes are not here on
+    # purpose: see the module docstring.
     "log_level": Tunable(
         "advanced", "choice", "Verbosity of the server logs.",
         recommended="INFO", restart=True,
         choices=("DEBUG", "INFO", "WARNING", "ERROR")),
-    "cors_origins": Tunable(
-        "advanced", "str", "Comma-separated origins allowed to call the API.",
-        restart=True),
-    "max_request_body_bytes": Tunable(
-        "advanced", "int", "Largest accepted request body.",
-        recommended=2_000_000, min=100_000, max=50_000_000, unit="bytes",
-        restart=True),
 }
 
 # Boot values, captured before any override lands: what "reset" returns to.
