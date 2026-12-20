@@ -10,10 +10,41 @@
   <meta name="theme-color" content="#151311">
   <meta name="color-scheme" content="dark light">
 
-  <!-- Preconnect to the font CDN so the woff2 fetch can start in parallel
-       with the CSS parse instead of waiting for the @import resolution. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Fonts are served by this instance, from /fonts/, and by nobody else:
+       the page used to import them from Google Fonts on every load, which
+       told a third party about each visit and held the first render until it
+       answered. The rules are here and not in styles.css because the offline
+       export embeds styles.css as it is.
+       Both tags start switched off (no href, media="not all"). The first
+       script of <body> turns them on, unless this document is an exported
+       report: a file on someone's disk has no /fonts/ under it and must not
+       ask for one. Until the files arrive, and in the export, text is set in
+       the system fonts that follow them in --font and --mono. -->
+  <link rel="preload" id="wt-font-preload" as="font" type="font/woff2" crossorigin
+        data-href="/fonts/InterVariable.woff2">
+  <style id="wt-fonts" media="not all">
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url('/fonts/InterVariable.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+    }
+  </style>
 
   <!-- Favicons / app icons -->
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -56,6 +87,18 @@
   </script>
 </head>
 <body>
+<script>
+  // Switch the local fonts on (see #wt-fonts in <head>). The exporter injects
+  // __WAYTRACE_PRELOAD__ at the end of <head>, so it is known by now, and an
+  // exported report leaves both tags off and requests no file.
+  (function () {
+    if (window.__WAYTRACE_PRELOAD__) return;
+    var pre = document.getElementById('wt-font-preload');
+    var css = document.getElementById('wt-fonts');
+    if (pre) pre.href = pre.getAttribute('data-href');
+    if (css) css.media = 'all';
+  })();
+</script>
 <a class="skip-link" href="#wt-main" data-i18n="skip.main">Skip to the main content</a>
 
 <!-- Navbar -->
