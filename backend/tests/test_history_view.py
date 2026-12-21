@@ -28,7 +28,8 @@ def test_a_row_is_a_link_stretched_over_it():
 
 def test_a_failure_to_load_is_not_an_empty_history():
     body = _fn("renderMyScans")
-    assert body.index("if (!await _histFetch(false))") < body.index("No scans yet.")
+    # The last "No scans yet.": the hosted build answers its accounts first.
+    assert body.index("if (!await _histFetch(false))") < body.rindex("No scans yet.")
     assert "hist.error" in body and "renderMyScans()" in body
 
 

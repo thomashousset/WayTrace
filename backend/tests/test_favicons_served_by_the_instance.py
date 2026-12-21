@@ -339,12 +339,20 @@ def test_the_page_builds_no_image_address_on_another_host():
     # _r2FavSrc, and _r2FavSrc only ever builds an instance path or reads an
     # embedded data: image.
     srcs = re.findall(r'<img\b[^>]*\bsrc="([^"]*)"', APP)
+    # A page may also show an image it embeds itself, through _dataImg, which
+    # lets only a data:image address through.
     assert srcs and all(s.startswith("/icons/") or s == "${escAttr(_r2FavSrc(f))}"
-                        or s == "${escAttr(_r2FavSrc(favs[0]))}" for s in srcs), srcs
+                        or s == "${escAttr(_r2FavSrc(favs[0]))}" or s == "${shot}" for s in srcs), srcs
     fav = APP[APP.index("function _r2FavSrc("):]
     fav = fav[:fav.index("\n}\n")]
     assert "web.archive.org" not in fav and "source_url" not in fav
-    assert "new Image" not in APP and not re.search(r"\.src\s*=", APP)
+    # An address set from script on an element made here: a script is the
+    # business of script-src, not of img-src.
+    for m in re.finditer(r"(\w+)\.src\s*=", APP):
+        made = re.search(r"const %s = document\.createElement\('(\w+)'\)" % m.group(1),
+                         APP[max(0, m.start() - 400):m.start()])
+        assert made and made.group(1) == "script", APP[m.start():m.start() + 60]
+    assert "new Image" not in APP
 
 
 def _node():
