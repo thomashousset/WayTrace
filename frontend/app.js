@@ -923,6 +923,10 @@ const I18N_EN = {
   'rp.tl.peak': "most in {y}: {n}",
   'rp.tl.no_removal': "No value of this list was proved removed.",
   'rp.tl.bycat': "By category, values on record per year",
+  'rp.tl.cmp': "Compared categories",
+  'rp.tl.cmp_hint': "Tick categories below to see them here side by side, year by year.",
+  'rp.tl.cmp_box': "Compare {c}",
+  'rp.tl.cmp_clear': "Clear the comparison",
   'rp.tl.followed': "Followed values",
   'rp.tl.follow_hint': "Tick values in the table to follow them here, side by side.",
   'rp.tl.log': "Log, newest first",
@@ -2032,6 +2036,10 @@ const I18N = {
     'rp.tl.peak': "maximum en {y} : {n}",
     'rp.tl.no_removal': "Aucune valeur de cette liste n'a de retrait prouvé.",
     'rp.tl.bycat': "Par catégorie, valeurs relevées par année",
+    'rp.tl.cmp': "Catégories comparées",
+    'rp.tl.cmp_hint': "Cochez des catégories ci-dessous pour les voir ici côte à côte, année par année.",
+    'rp.tl.cmp_box': "Comparer {c}",
+    'rp.tl.cmp_clear': "Effacer la comparaison",
     'rp.tl.followed': "Valeurs suivies",
     'rp.tl.follow_hint': "Cochez des valeurs dans le tableau pour les suivre ici, côte à côte.",
     'rp.tl.log': "Journal, du plus récent au plus ancien",
@@ -6993,6 +7001,7 @@ let report2State = {
   hlAll: false,        // summary: every highlight instead of the first few
   expandedPage: null,  // source_page_id whose co-occurrence panel is open, or null
   feedAll: false,      // timeline log: every event instead of the newest
+  tlCmp: [],           // timeline: categories ticked to be compared on one scale, in the order ticked
   rows: {},            // list -> rows asked for beyond the first page ('lanes:__tl__' for the timeline)
   favAll: false,       // favicon strip: every era instead of the first few
   outByDomain: false,  // outgoing links: one row per linked site instead of per URL
@@ -7324,6 +7333,7 @@ function _r2UrlQuery() {
   if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
+  if (s.view === 'activity' && s.tlCmp.length) p.set('cmp', s.tlCmp.join(','));
   if (s.tier && s.openCat === '__all__') p.set('tier', s.tier);
   if (_r2Query()) p.set('q', s.filter.trim());
   if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
@@ -7362,6 +7372,7 @@ function _r2ReadUrlState(query) {
   s.urls = _urlsReadParams(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
+  s.tlCmp = (p.get('cmp') || '').split(',').map(name).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).slice(0, R2_CMP_MAX);
   s.tier = TIERS.includes(p.get('tier')) ? p.get('tier') : null;
   s.filter = (p.get('q') || '').slice(0, 200);
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
@@ -8865,7 +8876,7 @@ function report2ShowMore(btn) {
     if (job !== _r2MoreJob || !bar.isConnected) return;
     const upto = Math.min(target, shown + R2_CHUNK);
     const part = list.slice(shown, upto);
-    anchor.insertAdjacentHTML('beforebegin', lanes ? part.map(_r2TlLane).join('') : _r2Rows(part));
+    anchor.insertAdjacentHTML('beforebegin', lanes ? part.map(e => _r2TlLane(e)).join('') : _r2Rows(part));
     shown = upto;
     if (count) count.textContent = _r2MoreText(shown, list.length);
     if (shown < target) { requestAnimationFrame(tick); return; }
@@ -9070,16 +9081,46 @@ function _r2TlCats(rows) {
     .map(([cat, list]) => ({ cat, list }));
 }
 let _r2Tl = null;        // the years of the timeline being drawn
-function _r2TlLane(entry) {
+// A category's lane: how many of its values were on record each year, each
+// lane on its own scale (its count says its size). The box ticks it into the
+// comparison above the lanes, what 2.x called composing the activity: the
+// categories one chose, side by side, out of a list of fifty.
+function _r2TlLane(entry, opts) {
+  const o = (opts && typeof opts === 'object') ? opts : {};
   const yc = _r2YearCounts(entry.list);
   const max = Math.max(1, ...yc.alive);
   const w = 100 / yc.n;
   const cells = yc.alive.map((c, i) => c
     ? `<i style="left:${(i * w).toFixed(2)}%;width:${w.toFixed(2)}%;--o:${(0.18 + 0.82 * c / max).toFixed(2)}" title="${yc.lo + i}: ${c}"></i>` : '').join('');
   const tier = _r2Tier(entry.cat).toLowerCase();
-  return `<div class="r2-lane"><span class="r2-lbl lvl tier-${tier}" title="${escAttr(catLabel(entry.cat))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(entry.cat))}</span><span class="r2-c">${nfmt(entry.list.length)}</span></span>`
+  const on = report2State.tlCmp.includes(entry.cat);
+  const box = `<input type="checkbox" class="r2-tlcmp" data-cat="${escAttr(entry.cat)}" data-fk="${o.inCmp ? 'tlcmp-in' : 'tlcmp'}:${escAttr(entry.cat)}"${on ? ' checked' : ''}`
+    + ` aria-label="${escAttr(t('rp.tl.cmp_box').replace('{c}', () => catLabel(entry.cat)))}" onclick="report2TlCompare(this.dataset.cat, this.checked)">`;
+  return `<div class="r2-lane r2-lane-cmp">${box}<span class="r2-lbl lvl tier-${tier}" title="${escAttr(catLabel(entry.cat))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(entry.cat))}</span><span class="r2-c">${nfmt(entry.list.length)}</span></span>`
     + `<div class="r2-track r2-density">${cells}</div></div>`;
 }
+// The ticked categories, side by side, in the order they were ticked.
+function _r2TlCompareHTML(cats) {
+  const picked = report2State.tlCmp.map(c => cats.find(e => e.cat === c)).filter(Boolean);
+  if (!picked.length) return `<p class="meta">${esc(t('rp.tl.cmp_hint'))}</p>`;
+  return `<div class="r2-lanes">${picked.map(e => _r2TlLane(e, { inCmp: true })).join('')}</div>`
+    + `<button type="button" class="btn btn-ghost btn-sm r2-tlcmp-clear" onclick="report2TlCompare(null, false)">${esc(t('rp.tl.cmp_clear'))}</button>`;
+}
+function report2TlCompare(cat, on) {
+  const s = report2State;
+  if (cat == null) s.tlCmp = [];
+  else if (on && !s.tlCmp.includes(cat)) s.tlCmp = s.tlCmp.concat(cat).slice(-R2_CMP_MAX);
+  else if (!on) s.tlCmp = s.tlCmp.filter(c => c !== cat);
+  // The box keeps the focus where it was ticked; one unticked inside the
+  // comparison is gone, and the focus goes to the heading of the comparison.
+  const fk = _r2FocusKey();
+  const y = window.scrollY;
+  report2RenderMain();
+  window.scrollTo(0, y);
+  _r2SyncUrl(false);
+  _r2Refocus(fk, '#r2-main .r2-tlsec-cmp h3');
+}
+const R2_CMP_MAX = 8;    // categories compared at once
 function _r2TlAxis(y0, y1) {
   const n = y1 - y0 + 1;
   const step = n <= 10 ? 1 : n <= 20 ? 2 : 5;
@@ -9131,7 +9172,8 @@ function report2TimelineHTML() {
     + row(t('appeared'), _r2Bars(yc.up, 'r2-bars-up', label(yc.up)), pUp ? t('rp.tl.peak').replace('{y}', pUp.y).replace('{n}', pUp.n) : '')
     + row(t('removed'), yc.down.some(Boolean) ? _r2Bars(yc.down, 'r2-bars-down', label(yc.down)) : `<p class="meta">${esc(t('rp.tl.no_removal'))}</p>`, pDown ? t('rp.tl.peak').replace('{y}', pDown.y).replace('{n}', pDown.n) : '')
     + `</section>`
-    + `<section class="r2-tlsec card"><h3 class="ov">${esc(t('rp.tl.bycat'))}</h3>`
+    + `<section class="r2-tlsec card r2-tlsec-cmp"><h3 class="ov" tabindex="-1">${esc(t('rp.tl.cmp'))}</h3>${_r2TlCompareHTML(cats)}</section>`
+    + `<section class="r2-tlsec card r2-tlsec-bycat"><h3 class="ov">${esc(t('rp.tl.bycat'))}</h3>`
     + `<div class="r2-lanes">${cats.slice(0, nLanes).map(_r2TlLane).join('')}${_r2MoreHTML('lanes', '__tl__', nLanes, cats.length)}</div></section>`
     + `<section class="r2-tlsec card"><h3 class="ov">${esc(t('rp.tl.followed'))}</h3>`
     + (followed.length
@@ -9354,6 +9396,7 @@ function renderV2InLegacyView(job) {
   report2State.filterCat = null;
   report2State.showEmpty = false;
   report2State.outByDomain = false;
+  report2State.tlCmp = [];
   report2State.presence = 'all';
   report2State.period = null;
   report2State.sort = { col: 'occ', dir: 'desc' };

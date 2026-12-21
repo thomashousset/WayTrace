@@ -686,7 +686,8 @@
                      oninput="debouncedPageSearch()">
             </span>
           </label>
-          <button class="btn btn-ghost btn-icon r2-kbhint" type="button" onclick="showKbHelp()" aria-label="keyboard shortcuts" title="keyboard shortcuts" data-i18n-aria="kb.hint" data-i18n-title="kb.hint"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
+          <!-- Said in words, as in 2.x: an icon alone was not found. -->
+          <button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span data-i18n="kb.hint">keyboard shortcuts</span></button>
         </div>
         <div class="rq-row rq-row2" id="r2-summary"></div>
         <div class="rq-tokens" id="r2-tokens" hidden></div>
