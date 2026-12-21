@@ -590,7 +590,7 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 from fastapi.staticfiles import StaticFiles as _StaticFiles
 if (FRONTEND_DIR / "icons").is_dir():
     app.mount("/icons", _StaticFiles(directory=str(FRONTEND_DIR / "icons")), name="icons")
-# Inter and JetBrains Mono, shipped with the app so no page load reaches a
+# Inter and Geist Mono, shipped with the app so no page load reaches a
 # font CDN (see _FONT_CACHE for how long a browser keeps them). Python 3.12
 # has no MIME type for woff2: unregistered, the files go out as
 # application/octet-stream and the gzip middleware recompresses them for nothing.

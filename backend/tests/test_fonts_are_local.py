@@ -57,8 +57,8 @@ def test_both_families_are_declared_from_files_that_ship():
     faces = _faces()
     families = {(f["font-family"].strip("'\""), f["font-weight"]) for f in faces}
     assert ("Inter", "100 900") in families           # one variable file, every weight
-    assert ("JetBrains Mono", "400") in families
-    assert ("JetBrains Mono", "500") in families
+    assert ("Geist Mono", "400") in families
+    assert ("Geist Mono", "500") in families
     for f in faces:
         src = re.search(r"url\('(/fonts/[^']+)'\)\s*format\('woff2'\)", f["src"])
         assert src, f"unexpected src: {f['src']}"
@@ -115,5 +115,5 @@ def test_each_stack_ends_on_fonts_every_system_has():
     mono = re.search(r"--mono:\s*([^;]+);", CSS).group(1)
     assert font.startswith("'Inter',") and font.rstrip().endswith("sans-serif")
     assert "system-ui" in font
-    assert mono.startswith("'JetBrains Mono',") and mono.rstrip().endswith("monospace")
+    assert mono.startswith("'Geist Mono',") and mono.rstrip().endswith("monospace")
     assert "Menlo" in mono and "Consolas" in mono      # macOS and Windows, by name
