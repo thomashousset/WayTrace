@@ -121,6 +121,12 @@ rest of the report (state, span, first and last seen, links), kept in the
 address (`out=domains`). "Copy column" copies the domains it shows, no longer
 the links behind them, and a click on a site lists its links.
 
+**The timeline compares the categories one ticks.** A box on each category
+lane puts it in "Compared categories", side by side, as the 2.x activity view
+composed them (at most eight, kept in the address as `cmp=`). The keyboard
+shortcuts button says so in words again, and domains, dates and counts are
+set in the interface's face: monospace is kept for extracted values and code.
+
 Also: running the tests no longer contacts archive.org (the suite blocks any
 connection that is not local), CI lints the code, tests Python 3.12 and 3.13
 and builds and starts the Docker image, and `tools/capture` photographs every
