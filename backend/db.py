@@ -132,7 +132,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (18, """
         ALTER TABLE jobs ADD COLUMN start_attempts INTEGER NOT NULL DEFAULT 0;
     """),
-    # Numbered 21 and 22: 19 and 20 are not used by this build, and a number
+    # Numbered 21 and 22: 19 and 20 are the hosted service's, and a number
     # must mean the same change on every database that carries it.
     # Indexes for the lookups the application really makes on jobs, written
     # against the queries below and not against the columns:
@@ -172,7 +172,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     # measured, where a table with the indexes its sort orders need would take
     # an estimated 400. Deleted with its scan
     # (delete_job) and swept with the expired ones (delete_expired_jobs).
-    # Numbered 23: 19 and 20 are not used by this build, 21 and 22 are taken.
+    # Numbered 23: 19 and 20 are the hosted service's, 21 and 22 are taken.
     (23, """
         CREATE TABLE IF NOT EXISTS scan_urls (
             url_id     TEXT PRIMARY KEY,
