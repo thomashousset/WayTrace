@@ -5,7 +5,7 @@ step, no third-party host.
 
 - `index.html`, `app.js` and `styles.css`: the whole application. English and
   French texts are in `app.js`.
-- `fonts/`: Inter and JetBrains Mono, served by the instance from `/fonts/`.
+- `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
 What it does:
