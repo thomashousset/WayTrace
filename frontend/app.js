@@ -7405,11 +7405,14 @@ function updateScopeEstimate() {
   // sampled to the cap, so it is never refused.
   const raw = st.raw[scopeDensityIdx];
   const over = raw > _scopeCap;
+  // On a phone it is read under the depths: the bar keeps to one line there.
+  const sameTxt = same ? t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)) : '';
+  if ($('scope-same')) { $('scope-same').textContent = sameTxt; $('scope-same').hidden = !same || over; }
   el.innerHTML = over
     ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
     : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
       + (queueTxt ? ` <span class="sum-queue">${esc(queueTxt)}</span>` : '') + `</p>`
-      + (same ? `<p class="sum-same">${esc(t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)))}</p>` : '')
+      + (same ? `<p class="sum-same">${esc(sameTxt)}</p>` : '')
       // One line under the count, only when there is something to say (UX-28).
       + (n < 25 ? `<p class="sum-warn">${esc(t('scope.thin'))}</p>` : '');
   // The launch button is the honest place to refuse: greyed out, with the two
@@ -9990,8 +9993,10 @@ function _cmpVal(v, uid, urls) {
 }
 function _cmpChange(ch) {
   const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
-  const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && v === 'removed' ? t('rp.st.removed') : String(v);
-  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch">${esc(`${lab(k)} ${val(k, pair[0])} → ${val(k, pair[1])}`)}</span>`).join(', ');
+  // The presence of a value in the words of the report, not of its file.
+  const st = (v) => R2_STATE[R2_PRESENCE[v]];
+  const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && st(v) ? t(st(v).label) : String(v);
+  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch">${esc(`${lab(k)} ${val(k, pair[0])}\u00a0→ ${val(k, pair[1])}`)}</span>`).join(', ');
 }
 // Ten rows a group at first; the others are one click away, already loaded.
 const CMP_FIRST = 10;
