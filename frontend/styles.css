@@ -2336,7 +2336,6 @@
        a secret-tier prefix, the other a public-by-design one. */
     .r2-chip-secret { color: var(--text); }
     .r2-chip-public { color: var(--text-faint); }
-    /* Still there at the last capture: the one date that takes a colour. */
     .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 
     /* The trace: when a value was seen, on the axis of the whole scan. One

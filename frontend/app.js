@@ -11737,7 +11737,7 @@ function openFindingDrawer(findingId, line) {
 }
 
 function closeFindingDrawer() {
-  const drawer = document.getElementById('finding-drawer');
+  const drawer = document.getElementById('finding-drawer'), was = _r2 && _r2.openIdx;
   if (typeof _r2 === 'object' && _r2) _r2.openIdx = null;
   document.querySelectorAll('#r2-main .r2-row.is-open').forEach(r => r.classList.remove('is-open'));
   document.body.classList.remove('fd-open');
@@ -11747,6 +11747,9 @@ function closeFindingDrawer() {
   document.getElementById('fd-backdrop')?.classList.remove('open');
   _releaseFocusTrap(drawer);
   restoreFocus();
+  // The list was drawn again meanwhile: the line of the value, or the list.
+  if (drawer.contains(document.activeElement)) document.activeElement.blur();
+  if (was != null) _r2Refocus(null, document.querySelector(`#r2-main .r2-row[data-i="${Number(was)}"] .r2-open`) || '#r2-main .r2-name');
 }
 // The next or previous row of the table, in the order on screen.
 function report2Step(by) {
@@ -11984,6 +11987,8 @@ function report2Follow(id) {
   openFindingDrawer(id);
   _fdTrail = trail;
   _fdBackShown();
+  // The button pressed went with the detail it stood in: the new value.
+  _r2Refocus(null, '#fd-body .fd-hero-value');
 }
 function report2Back() {
   const trail = _fdTrail.slice(0, -1), id = _fdTrail[_fdTrail.length - 1];
@@ -11991,6 +11996,7 @@ function report2Back() {
   openFindingDrawer(id);
   _fdTrail = trail;
   _fdBackShown();
+  _r2Refocus(null, '#fd-body .fd-hero-value');
 }
 function _fdBackShown() {
   const b = document.getElementById('fd-back');
@@ -11998,6 +12004,7 @@ function _fdBackShown() {
   const f = _fdTrail.length ? (allFindings || []).find(x => x.id === _fdTrail[_fdTrail.length - 1]) : null;
   b.hidden = !f;
   b.textContent = f ? t('pv.back').replace('{v}', () => _r2Short(f.value, 40)) : '';
+  if (b.hidden && document.activeElement === b) b.blur();
 }
 
 /* ---- Where to look a value up ----
