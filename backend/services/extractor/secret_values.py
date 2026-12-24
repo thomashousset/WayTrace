@@ -41,7 +41,8 @@ _IDENTIFIER_RE = re.compile(
     r"|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+(?:\(\))?"  # user.password, form.pwd.value
     r"|[A-Za-z]+(?:\(\)|\[\]))$")
 _PATH_RE = re.compile(r"[/#.~]|(?:https?|data|file|var|function|rgba?)[:(]|\w{1,20}://", re.IGNORECASE)
-_PATTERN_RE = re.compile(r"\^|\(\?|\\[dwsb]|\[[a-z0-9]-[a-z0-9]|\]\{|\.\*")
+_PATTERN_RE = re.compile(r"\^|\(\?|\\[dwsb]|\[[a-z0-9]-[a-z0-9]|\]\{|\.\*"
+                         r"|(?:^|\|)(?:required|nullable|sometimes|confirmed|(?:min|max):\d+)(?:\||$)")  # 'required|min:8'
 _EMAIL_RE = re.compile(r"[\w.+\-]{1,64}@[\w\-]{1,64}(?:\.[\w\-]{1,63}){1,5}")
 _TECH_WORDS = frozenset("html5 css3 utf8 utf-8 es5 es6 php4 php5 php7 php8 md5 sha1 sha256 sha512 base64 bcrypt pbkdf2 "
                         "argon2 argon2id ssha w3c oauth2 http2 ipv4 ipv6 python3 mysql5 win32 x64 x86_64 2fa mp3 mp4 "
