@@ -1252,24 +1252,34 @@ const I18N_EN = {
   'urls.exp.filtered': "with the filters in force",
   'cmp.with': "Compare with…",
   'cmp.pick': "Other scans of this domain",
-  'cmp.title': "Two scans compared",
+  'cmp.title': "Comparison of two scans",
   'cmp.loading': "Comparing the two scans…",
   'cmp.before': "Earlier scan",
   'cmp.after': "Later scan",
   'cmp.pages': "Pages read",
+  'cmp.scan': "Scan",
+  'cmp.date': "Run on",
+  'cmp.addr': "Addresses read",
+  'cmp.alone': "By this scan only",
+  'cmp.every': "All categories",
+  'cmp.sort': "Sort by: {k}",
+  'cmp.col.diff': "Difference",
+  'cmp.col.seen': "Seen",
+  'cmp.col.why': "What can be said",
+  'cmp.one.appeared': "Appeared",
+  'cmp.one.disappeared': "Absent",
+  'cmp.one.changed': "Changed",
+  'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
+  'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
   'cmp.span': "Values seen",
   'cmp.index_last': "Latest capture",
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
-  'cmp.cov': "Pages read",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
-  'cmp.cov.before': "{n} by the earlier one only",
-  'cmp.cov.both': "{n} by both",
-  'cmp.cov.after': "{n} by the later one only",
-  'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: each says what can be told about why.",
-  'cmp.appeared': "appeared",
-  'cmp.disappeared': "absent from the later scan",
-  'cmp.changed': "changed",
-  'cmp.unchanged': "unchanged",
+  'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
+  'cmp.appeared': "Appeared",
+  'cmp.disappeared': "Absent",
+  'cmp.changed': "Changed",
+  'cmp.unchanged': "Unchanged",
   'cmp.same': "No finding differs between the two scans.",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
@@ -2461,24 +2471,34 @@ const I18N = {
     'urls.exp.filtered': "avec les filtres en cours",
     'cmp.with': "Comparer avec…",
     'cmp.pick': "Autres scans de ce domaine",
-    'cmp.title': "Deux scans comparés",
+    'cmp.title': "Comparaison de deux scans",
     'cmp.loading': "Comparaison des deux scans…",
     'cmp.before': "Scan le plus ancien",
     'cmp.after': "Scan le plus récent",
     'cmp.pages': "Pages lues",
+    'cmp.scan': "Scan",
+    'cmp.date': "Fait le",
+    'cmp.addr': "Adresses lues",
+    'cmp.alone': "Par ce scan seulement",
+    'cmp.every': "Toutes les catégories",
+    'cmp.sort': "Trier par : {k}",
+    'cmp.col.diff': "Différence",
+    'cmp.col.seen': "Vue",
+    'cmp.col.why': "Ce qu'on peut en dire",
+    'cmp.one.appeared': "Apparue",
+    'cmp.one.disappeared': "Absente",
+    'cmp.one.changed': "Changée",
+    'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
+    'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
     'cmp.span': "Valeurs vues",
     'cmp.index_last': "Dernière capture",
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
-    'cmp.cov': "Pages lues",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
-    'cmp.cov.before': "{n} par le plus ancien seulement",
-    'cmp.cov.both': "{n} par les deux",
-    'cmp.cov.after': "{n} par le plus récent seulement",
-    'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : chacune dit ce qu'on peut savoir de la raison.",
-    'cmp.appeared': "apparues",
-    'cmp.disappeared': "absentes du scan récent",
-    'cmp.changed': "changées",
-    'cmp.unchanged': "inchangées",
+    'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
+    'cmp.appeared': "Apparues",
+    'cmp.disappeared': "Absentes",
+    'cmp.changed': "Changées",
+    'cmp.unchanged': "Inchangées",
     'cmp.same': "Aucune trouvaille ne diffère entre les deux scans.",
     'cmp.truncated': "Cette liste est coupée à la limite.",
     'cmp.others': "Afficher les {n} autres",
@@ -8930,7 +8950,7 @@ async function _r2LoadComparable(job) {
     const scans = (d.scans || []).filter(s => s && s.url_id);
     if (!scans.length) return;
     const me = encodeURIComponent(job.url_id);
-    pop.innerHTML = `<p class="cmp-pop-h ov">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
+    pop.innerHTML = `<p class="cmp-pop-h">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
       const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
         s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
         s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
@@ -8950,15 +8970,15 @@ function _cmpWhen(iso) {
 const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
-  return `<span class="tag cmp-abs cmp-abs-${k}" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
+  return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
 }
-let _cmp = { a: null, b: null, data: null, seq: 0 };
+let _cmp = { a: null, b: null, data: null, seq: 0, sort: 'level' };
 async function loadCompare(a, b) {
   const host = document.getElementById('cmp-body');
   if (!host) return;
   const seq = ++_cmp.seq;
-  _cmp = { a, b, data: null, seq };
-  host.innerHTML = `<div class="myscans-note">${esc(t('cmp.loading'))}</div>`;
+  _cmp = { a, b, data: null, seq, sort: 'level' };
+  host.innerHTML = `<p class="cmp-note" role="status">${esc(t('cmp.loading'))}</p>`;
   document.title = t('cmp.title') + ' · WayTrace';
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(a) + '/compare?with=' + encodeURIComponent(b));
@@ -8967,44 +8987,45 @@ async function loadCompare(a, b) {
     if (!r.ok) {
       const code = (d.detail && d.detail.error) || (r.status === 404 ? 'not_found' : (r.status === 410 ? 'expired' : 'error'));
       const key = ['same_scan', 'different_domains', 'not_completed', 'not_found', 'expired'].includes(code) ? code : 'error';
-      host.innerHTML = `<div class="empty pub-error">${icon('alert', 'ic-lg pub-error-icon')}<h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.' + key))}</p>`
-        + `<div class="pub-error-acts"><a class="btn" href="#/s/${encodeURIComponent(a)}">${esc(t('cmp.back'))}</a></div></div>`;
+      host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.' + key))}</p>`
+        + `<a class="btn" href="#/s/${encodeURIComponent(a)}">${esc(t('cmp.back'))}</a></div>`;
       return;
     }
     _cmp.data = d;
     document.title = (d.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
     host.innerHTML = _cmpHTML(d);
   } catch (_) {
-    if (seq === _cmp.seq) host.innerHTML = `<div class="empty pub-error"><h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.error'))}</p></div>`;
+    if (seq === _cmp.seq) host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.error'))}</p></div>`;
   }
 }
-function _cmpSide(s, which) {
-  const facts = [
-    s.pages_scraped != null ? `<div><dt>${esc(t('cmp.pages'))}</dt><dd>${nfmt(s.pages_scraped)}</dd></div>` : '',
-    s.date_first_seen ? `<div><dt>${esc(t('cmp.span'))}</dt><dd class="mono">${esc(s.date_first_seen)} → ${esc(s.date_last_seen || '')}</dd></div>` : '',
-    s.index_last ? `<div><dt>${esc(t('cmp.index_last'))}</dt><dd class="mono">${esc(s.index_last)}</dd></div>` : '',
-  ].join('');
-  return `<a class="card cmp-side" href="#/s/${encodeURIComponent(s.url_id)}"><span class="ov">${esc(t('cmp.' + which))}</span>`
-    + `<b class="cmp-when">${esc(_cmpWhen(s.completed_at || s.created_at))}</b>`
-    + `<dl class="r2-facts">${facts}</dl>`
-    + (s.reads_recorded === false ? `<p class="u-note">${esc(t('cmp.noreads'))}</p>` : '')
-    + `</a>`;
+// The two scans, a line each: when, and how far they read the same pages.
+function _cmpScans(d) {
+  const c = d.coverage || {}, known = !!c.known, both = c.read_by_both || 0;
+  // The names of the columns go with the cells: a phone has no room for heads.
+  const td = (key, v, cls) => `<td${cls ? ` class="${cls}"` : ''} data-l="${escAttr(t(key))}">${v}</td>`;
+  const row = (s, which, alone) => `<tr><th scope="row">${esc(t('cmp.' + which))}</th>`
+    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>`)
+    + td('cmp.pages', s.pages_scraped != null ? nfmt(s.pages_scraped) : '·', 't-num')
+    + (known ? td('cmp.addr', nfmt(both + alone), 't-num') + td('cmp.alone', nfmt(alone), 't-num') : '')
+    + td('cmp.span', esc(s.date_first_seen ? `${s.date_first_seen} → ${s.date_last_seen || ''}` : '·'), 't-date') + td('cmp.index_last', esc(s.index_last || '·'), 't-date') + `</tr>`;
+  const b = d.before || {}, a = d.after || {};
+  return `<div class="sc-wide"><table class="dt src-dt cmp-scans"><thead><tr><th scope="col">${esc(t('cmp.scan'))}</th><th scope="col">${esc(t('cmp.date'))}</th><th scope="col" class="t-right">${esc(t('cmp.pages'))}</th>`
+    + (known ? `<th scope="col" class="t-right">${esc(t('cmp.addr'))}</th><th scope="col" class="t-right">${esc(t('cmp.alone'))}</th>` : '')
+    + `<th scope="col">${esc(t('cmp.span'))}</th><th scope="col">${esc(t('cmp.index_last'))}</th></tr></thead><tbody>`
+    + row(b, 'before', c.read_only_before || 0) + row(a, 'after', c.read_only_after || 0) + `</tbody></table></div>`
+    + (known ? '' : `<p class="cmp-note">${esc(t(b.reads_recorded === false || a.reads_recorded === false ? 'cmp.noreads' : 'cmp.cov.unknown'))}</p>`);
 }
-function _cmpCoverage(c) {
-  if (!c || !c.known) return `<p class="u-note">${esc(t('cmp.cov.unknown'))}</p>`;
-  const both = c.read_by_both || 0, b = c.read_only_before || 0, a = c.read_only_after || 0;
-  const n = Math.max(1, both + a + b);
-  return `<div class="cmp-cov"><div class="presbar" aria-hidden="true">`
-    + (b ? `<i class="p-removed" style="flex:${b / n}"></i>` : '') + (both ? `<i class="p-present" style="flex:${both / n}"></i>` : '') + (a ? `<i class="p-undet" style="flex:${a / n}"></i>` : '')
-    + `</div><p class="cmp-cov-l"><span><i class="cmp-key p-removed"></i>${esc(t('cmp.cov.before').replace('{n}', nfmt(b)))}</span>`
-    + `<span><i class="cmp-key p-present"></i><b>${esc(t('cmp.cov.both').replace('{n}', nfmt(both)))}</b></span>`
-    + `<span><i class="cmp-key p-undet"></i>${esc(t('cmp.cov.after').replace('{n}', nfmt(a)))}</span></p></div>`;
+// A value, which opens the report that holds it with the search set on it.
+function _cmpVal(v, uid, urls) {
+  const s = String(v == null ? '' : v), shown = `<code class="cmp-v">${esc(s.slice(0, 300))}</code>`;
+  if (!uid || !s || s.length > 200 || s.includes('"')) return shown;
+  const q = urls ? 'view=urls&uq=' + encodeURIComponent(s) : 'q=' + encodeURIComponent('"' + s + '"');
+  return `<a href="#/s/${encodeURIComponent(uid)}?${q}">${shown}</a>`;
 }
-function _cmpVal(v) { return `<code class="cmp-v">${esc(String(v == null ? '' : v).slice(0, 300))}</code>`; }
 function _cmpChange(ch) {
   const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
-  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch"><span class="dim">${esc(lab(k))}</span> `
-    + `<span class="mono">${esc(String(pair[0] == null ? '–' : pair[0]))}</span> → <span class="mono">${esc(String(pair[1] == null ? '–' : pair[1]))}</span></span>`).join('');
+  const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && v === 'removed' ? t('rp.st.removed') : String(v);
+  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch">${esc(`${lab(k)} ${val(k, pair[0])} → ${val(k, pair[1])}`)}</span>`).join(', ');
 }
 // Ten rows a group at first; the others are one click away, already loaded.
 const CMP_FIRST = 10;
@@ -9018,30 +9039,43 @@ function cmpExpand(btn) {
   // The button is gone with its row: the first line it brought takes the focus.
   _r2Refocus(null, shown[0]);
 }
-function _cmpRows(kind, list, urls) {
+// Absent because the other scan never read the page, or its index never
+// listed the address: that says how the scans differ, not the site.
+const CMP_SILENT = new Set(['not_reread', 'not_listed']);
+function _cmpRows(kind, list, urls, silent) {
   if (!list || !list.length) return '';
-  const g = 'g' + (++_cmpGroup);
-  const rest = list.length - CMP_FIRST;
-  return `<tr class="cmp-grp"><th colspan="3" scope="rowgroup">${esc(t('cmp.' + kind))} <span class="t-num">${nfmt(list.length)}</span></th></tr>`
-    + list.map((x, i) => `<tr data-g="${g}"${i >= CMP_FIRST ? ' hidden' : ''}><td class="cmp-c-v">${_cmpVal(urls ? x.address : x.value)}`
-      + (urls && x.state ? ` <span class="r2-chip">${esc(t('urls.s.' + x.state))}</span>` : '') + `</td>`
-      + `<td class="cmp-c-d mono">${kind === 'changed' ? _cmpChange(x.changes) : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
-      + `<td class="cmp-c-a">${kind === 'changed' ? '' : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
-    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="3"><button type="button" class="btn btn-ghost btn-sm" data-g="${g}" onclick="cmpExpand(this)">${esc(t('cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+  const g = 'g' + (++_cmpGroup), first = silent ? 0 : CMP_FIRST, rest = list.length - first;
+  const uid = kind === 'disappeared' ? _cmp.data && _cmp.data.before && _cmp.data.before.url_id : _cmp.data && _cmp.data.after && _cmp.data.after.url_id;
+  return list.map((x, i) => `<tr data-g="${g}"${i >= first ? ' hidden' : ''}><td class="cmp-c-v">${_cmpVal(urls ? x.address : x.value, uid, urls)}`
+      + (urls && x.state ? ` <span class="u-note-w">${esc(t('urls.s.' + x.state))}</span>` : '') + `</td>`
+      + `<td class="cmp-c-k">${esc(t('cmp.one.' + kind))}</td>`
+      + `<td class="cmp-c-d t-date">${kind === 'changed' ? '' : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
+      + `<td class="cmp-c-a">${kind === 'changed' ? _cmpChange(x.changes) : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
 }
+// What appeared, what is absent with the reasons that say something first,
+// what changed, then in one folded line what the scans did not both read.
+function _cmpTable(c, urls) {
+  const rank = (x) => CMP_ABSENCE.indexOf(x.absence) === CMP_ABSENCE.indexOf('reread_after') ? 0 : 1;
+  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence));
+  return `<table class="dt cmp-dt"><thead><tr><th scope="col">${esc(t(urls ? 'urls.col.addr' : 'rp.col.value'))}</th><th scope="col" class="cmp-c-k">${esc(t('cmp.col.diff'))}</th>`
+    + `<th scope="col" class="cmp-c-d">${esc(t('cmp.col.seen'))}</th><th scope="col" class="cmp-c-a">${esc(t('cmp.col.why'))}</th></tr></thead><tbody>`
+    + _cmpRows('appeared', heard(c.appeared), urls) + _cmpRows('disappeared', heard(c.disappeared).sort((x, y) => rank(x) - rank(y)), urls)
+    + _cmpRows('changed', c.changed, urls)
+    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true) + `</tbody></table>`;
+}
+const CMP_KINDS = ['appeared', 'disappeared', 'changed', 'unchanged'];
 function _cmpTotals(tt) {
-  return ['appeared', 'disappeared', 'changed', 'unchanged'].map(k =>
-    `<span><b>${nfmt((tt || {})[k] || 0)}</b> ${esc(t('cmp.' + k))}</span>`).join('');
+  return CMP_KINDS.map(k => `<span class="cmp-n${(tt || {})[k] ? '' : ' is-zero'}"><span class="cmp-n-l">${esc(t('cmp.' + k))} </span>${nfmt((tt || {})[k] || 0)}</span>`).join('');
 }
 function _cmpCat(cat, c, open) {
   const tt = c.totals || {};
   if (!(tt.appeared || tt.disappeared || tt.changed)) return '';
-  return `<details class="cmp-cat" id="cmp-cat-${escAttr(cat)}"${open ? ' open' : ''}><summary class="cmp-cat-h">`
-    + `${icon('chevron-right', 'ic-sm cmp-chev')}`
-    + `<h3 class="r2-name">${esc(catLabel(cat))}</h3><span class="cmp-tt">${_cmpTotals(tt)}</span></summary>`
-    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', c.appeared)}${_cmpRows('disappeared', c.disappeared)}${_cmpRows('changed', c.changed)}</tbody></table></div>`
-    + (c.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll(${jsArg(cat)}, this)">${esc(t('cmp.all'))}</button></p>` : '')
-    + `</details>`;
+  return `<details class="cmp-cat" id="cmp-cat-${escAttr(cat)}"${open ? ' open' : ''}><summary class="cmp-line">`
+    + `${icon('chevron-right', 'ic-sm cmp-chev')}<h3>${esc(catLabel(cat))}</h3>${_cmpTotals(tt)}</summary>`
+    + `<div class="cmp-in">${_cmpTable(c)}`
+    + (c.truncated ? `<p class="cmp-note">${esc(t('cmp.truncated'))} <button type="button" class="btn-link" onclick="compareAll(${jsArg(cat)}, this)">${esc(t('cmp.all'))}</button></p>` : '')
+    + `</div></details>`;
 }
 // A list cut at the limit is asked for again alone, up to 1000 values.
 async function compareAll(cat, btn) {
@@ -9061,38 +9095,60 @@ async function compareAll(cat, btn) {
     el.outerHTML = cat === 'urls' ? _cmpUrls(d.urls) : _cmpCat(cat, ((d.findings || {}).categories || {})[cat] || {}, true);
     // Drawn again whole, the button with it: the focus goes to its heading.
     const now = document.getElementById(id);
-    if (had && now) _r2Refocus(null, now.querySelector('summary') || now.querySelector('h3'));
+    if (had && now) _r2Refocus(null, now.querySelector('summary') || now.querySelector('h2'));
   } catch (_) { if (btn) btn.removeAttribute('aria-disabled'); }
 }
 function _cmpUrls(u) {
   if (!u) return '';
-  if (!u.available) return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3></div><p class="u-note">${esc(t('cmp.urls.none.' + (['before', 'after', 'both'].includes(u.missing) ? u.missing : 'both')))}</p></section>`;
+  if (!u.available) return `<section class="tl-sec" id="cmp-urls"><div class="r2-dhead"><h2 class="r2-name">${esc(t('urls.h'))}</h2></div><p class="cmp-note">${esc(t('cmp.urls.none.' + (['before', 'after', 'both'].includes(u.missing) ? u.missing : 'both')))}</p></section>`;
+  // An address that went from answering to removed leads the transitions.
   const tr = Object.entries(u.transitions || {}).sort((x, y) => (y[0] === 'live->removed') - (x[0] === 'live->removed') || y[1] - x[1]);
-  const trs = tr.map(([k, n]) => {
-    const [from, to] = k.split('->');
-    return `<span class="cmp-tr${k === 'live->removed' ? ' is-key' : ''}"><b>${nfmt(n)}</b> ${esc(t('urls.s.' + from))} → ${esc(t('urls.s.' + to))}</span>`;
-  }).join('');
-  return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3><span class="cmp-tt">${_cmpTotals(u.totals)}</span></div>`
-    + (trs ? `<p class="cmp-trs">${trs}</p>` : '')
-    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', u.appeared, true)}${_cmpRows('disappeared', u.disappeared, true)}${_cmpRows('changed', u.changed, true)}</tbody></table></div>`
-    + (u.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
+  const trs = !tr.length ? '' : `<table class="dt cmp-trs"><thead><tr><th scope="col">${esc(t('cmp.before'))}</th><th scope="col">${esc(t('cmp.after'))}</th><th scope="col" class="t-right">${esc(t('urls.h'))}</th></tr></thead><tbody>`
+    + tr.map(([k, n]) => { const [from, to] = k.split('->'); return `<tr><td>${esc(t('urls.s.' + from))}</td><td>${esc(t('urls.s.' + to))}</td><td class="t-num">${nfmt(n)}</td></tr>`; }).join('') + `</tbody></table>`;
+  return `<section class="tl-sec" id="cmp-urls"><div class="cmp-line is-head"><h2 class="r2-name" tabindex="-1">${esc(t('urls.h'))}</h2>${_cmpTotals(u.totals)}</div>`
+    + trs + `<div class="cmp-in">${_cmpTable(u, true)}</div>`
+    + (u.truncated ? `<p class="cmp-note">${esc(t('cmp.truncated'))} <button type="button" class="btn-link" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
     + `</section>`;
 }
 function _cmpHTML(d) {
-  const f = d.findings || {}, cats = f.categories || {};
-  // Levels belong to one report's highlights: the categories come here by
-  // how much differs, what appeared or is absent before what only changed.
-  const moved = (c) => { const tt = cats[c].totals || {}; return (tt.appeared || 0) + (tt.disappeared || 0); };
-  const order = Object.keys(cats).sort((x, y) => moved(y) - moved(x)
-    || ((cats[y].totals || {}).changed || 0) - ((cats[x].totals || {}).changed || 0));
-  let opened = 0;
-  const body = order.map(c => { const h = _cmpCat(c, cats[c], opened < 2); if (h) opened += 1; return h; }).join('');
-  return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p class="pub-meta">${esc(t('cmp.title'))}</p></header>`
-    + `<div class="cmp-sides">${_cmpSide(d.before || {}, 'before')}<span class="cmp-arrow" aria-hidden="true">→</span>${_cmpSide(d.after || {}, 'after')}</div>`
-    + `<section class="cmp-sum"><h2 class="ov">${esc(t('cmp.cov'))}</h2>${_cmpCoverage(d.coverage)}<p class="cmp-tt cmp-tt-all">${_cmpTotals(f.totals)}</p>`
-    + `<p class="u-note">${esc(t('cmp.note'))}</p></section>`
-    + (body || `<p class="myscans-note">${esc(t('cmp.same'))}</p>`)
+  _cmp.data = d;
+  const f = d.findings || {};
+  return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
+    + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
+}
+/* The categories, a line each that unfolds, their four counts in columns.
+   The registry's levels come first in the order the report uses, and inside
+   a level the category that differs most; a head sorts by its own count. */
+function _cmpOrder(cats) {
+  const tt = (c) => cats[c].totals || {}, moved = (c) => (tt(c).appeared || 0) + (tt(c).disappeared || 0) + (tt(c).changed || 0);
+  const level = (c) => { const m = CAT_META[c] || {}; return (m.group === 'sensitive' ? 0 : 10) + Math.max(0, TIERS.indexOf(m.level || 'BACKGROUND')); };
+  const by = CMP_KINDS.includes(_cmp.sort) ? (x, y) => (tt(y)[_cmp.sort] || 0) - (tt(x)[_cmp.sort] || 0) : (x, y) => level(x) - level(y);
+  return Object.keys(cats).sort((x, y) => by(x, y) || moved(y) - moved(x));
+}
+function _cmpFindings(f) {
+  const cats = f.categories || {};
+  let opened = 0;
+  const body = _cmpOrder(cats).map(c => { 
+    // Open on the first two that say something, not on what one scan missed.
+    const x = cats[c], says = (x.changed || []).length || [...(x.appeared || []), ...(x.disappeared || [])].some(v => !CMP_SILENT.has(v.absence));
+    const h = _cmpCat(c, x, says && opened < 2);
+    if (h && says) opened += 1;
+    return h;
+  }).join('');
+  if (!body) return `<p class="cmp-note">${esc(t('cmp.same'))}</p>`;
+  const head = (k) => `<span class="cmp-n"><button type="button" class="th-sort" data-fk="cmpsort:${k}" aria-pressed="${_cmp.sort === k}" title="${escAttr(t('cmp.sort').replace('{k}', () => t('cmp.' + k)))}" onclick="cmpSort(${jsArg(k)})">${esc(t('cmp.' + k))}${icon('arrow-up', 'ic-sm')}</button></span>`;
+  return `<div class="cmp-line is-head cmp-heads"><h2 class="r2-name">${esc(t('rp.table'))}</h2>${CMP_KINDS.map(head).join('')}</div>`
+    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body;
+}
+// By one of the counts; the same head again goes back to the levels.
+function cmpSort(k) {
+  if (!_cmp.data) return;
+  _cmp.sort = _cmp.sort === k || !CMP_KINDS.includes(k) ? 'level' : k;
+  const host = document.getElementById('cmp-findings'), fk = _r2FocusKey();
+  if (host) host.innerHTML = _cmpFindings(_cmp.data.findings || {});
+  _r2Refocus(fk);
 }
 
 function report2RenderMain() {
