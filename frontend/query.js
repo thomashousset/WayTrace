@@ -315,7 +315,7 @@ const Query = (() => {
      field that nothing in the report has) is an error the page shows,
      { raw, why, name }; it holds back nothing. ctx says what the report
      knows, and everything in it is optional: { noted: [field names],
-     cats: { key: [names] }, states: [names], levels: [names],
+     cats: { key: [names] }, states: [names], levels: [names], reviews: [names],
      holds(text): whether some value has that text }. */
   function parse(text, ctx) {
     const terms = [], errors = [], c = ctx || {};
@@ -360,6 +360,7 @@ const Query = (() => {
         if (miss) bad('cat', miss); else terms.push({ ...t, keys: new Set(any.flatMap(v => _cats(c.cats, v))) });
       } else if (field === 'state' && unknown(c.states)) bad('state', unknown(c.states));
       else if (field === 'level' && unknown(c.levels)) bad('level', unknown(c.levels));
+      else if (field === 'review' && k.value !== '*' && unknown(c.reviews)) bad('review', unknown(c.reviews));
       else terms.push(t);
     }
     return { terms, errors };
@@ -409,7 +410,9 @@ const Query = (() => {
         case 'note': return note(t);
         case 'val': return (f) => among(t, [read.value(f)]);
         case 'cat': return (f) => (t.keys ? t.keys.has(read.cat(f)[0]) : t.any.some(v => _named(read.cat(f), v)));
-        case 'state': case 'level': case 'review': return (f) => t.any.some(v => _named(read[t.field](f), v));
+        // "*": sorted, whatever the state; the first name of one that is not is "none".
+        case 'review': if (t.any[0] === '*') return (f) => read.review(f)[0] !== 'none'; // falls through
+        case 'state': case 'level': return (f) => t.any.some(v => _named(read[t.field](f), v));
         case 'host': return (f) => read.pages(f).some(u => host(t, u.split('/')[0]));
         case 'page': return (f) => among(t, read.pages(f));
         case 'id': case 'shape': case 'ext': case 'folder': case 'site': case 'net': case 'range': return (f) => among(t, read.facet(f, t.field));
