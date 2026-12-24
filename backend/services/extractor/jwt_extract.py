@@ -50,7 +50,8 @@ def _decode_jwt_part(part: str) -> dict | None:
         return json.loads(decoded)
     # binascii.Error is the actual class urlsafe_b64decode raises on
     # malformed input in Py3; ValueError was only partially correct.
-    except (ValueError, binascii.Error, json.JSONDecodeError, UnicodeDecodeError):
+    # RecursionError: nested deeper than any claim is.
+    except (ValueError, binascii.Error, json.JSONDecodeError, UnicodeDecodeError, RecursionError):
         return None
 
 

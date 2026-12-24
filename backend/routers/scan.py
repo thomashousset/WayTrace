@@ -1231,14 +1231,20 @@ async def _scan_pipeline(
                 _chars = len(p["html"])
                 _html = p["html"]
                 _work.update(page=i, since=_t0)
-                process_page(p, domain,
-                             cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
-                             else accum, cat_set)
-                # The raw page is not needed past this point: keep only the
-                # visible text the page index stores. The scraper's result
-                # list holds every page until the scan ends, so a 3000-page
-                # scan used to carry all its HTML to the very end.
-                _text = _searchable_text(_html)
+                try:
+                    process_page(p, domain,
+                                 cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
+                                 else accum, cat_set)
+                    # The raw page is not needed past this point: keep only the
+                    # visible text the page index stores. The scraper's result
+                    # list holds every page until the scan ends, so a 3000-page
+                    # scan used to carry all its HTML to the very end.
+                    _text = _searchable_text(_html)
+                except Exception as exc:
+                    # One page never costs the scan: counted as not read.
+                    logger.warning("Job {}: page {} not extracted: {!r}", job_ref(job_id), p.get("url"), exc)
+                    p["unextracted"] = True
+                    _text = ""
                 if _work["thread"] != number:
                     return
                 p["text"] = _text
