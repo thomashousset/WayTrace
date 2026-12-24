@@ -91,6 +91,7 @@ META = {
     "index_stale": F(BOOL),
     "date_first_seen": F((STR, NULL)),
     "date_last_seen": F((STR, NULL)),
+    "categories_searched": F(LIST),
     "scan_duration_seconds": F(NUM),
     "total_findings": F(INT),
     "strata": F((OBJ, NULL)),
@@ -131,7 +132,7 @@ META_COMMONCRAWL = {
 # The meta of a completed scan whose index held no usable page.
 META_EMPTY_KEYS = {"domain", "total_snapshots_found", "snapshots_analyzed", "pages_scraped", "pages_failed",
                    "pages_deduped", "pages_attempted", "truncated", "truncation_reason", "date_first_seen",
-                   "date_last_seen", "scan_duration_seconds", "timings", "archive", "urls"}
+                   "date_last_seen", "categories_searched", "scan_duration_seconds", "timings", "archive", "urls"}
 
 META_EXTRACTION = {
     "pages_truncated": F(INT),
@@ -372,6 +373,7 @@ def test_a_full_report_matches_the_schema(reports):
             _agrees_with_its_pages(category, item, report["pages"])
             _says_when_and_why(item, report["pages"], states)
     assert found == meta["total_findings"] > 500
+    assert {c for c in ALL_CATEGORIES if results[c]} <= set(meta["categories_searched"]) < set(ALL_CATEGORIES)
     assert set(states) == set(STATES) and states["present"] > 50 < states["removed"]
     assert len(report["pages"]) == meta["pages_scraped"] + meta["pages_same_content"] > meta["pages_scraped"] > 100
     last = report["pages"][-1][0]

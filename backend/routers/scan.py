@@ -36,6 +36,7 @@ from services import archive_events, archive_health, archive_lock, archive_rate,
 from services import same_content as by_content
 from services import sources as scan_sources
 from services import strata
+from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -46,7 +47,7 @@ from services.extractor import guards
 from services.extractor.favicon_extract import is_image
 from services.extractor.kept import left_out
 from services.extractor.assigned_secrets_extract import mask_secrets
-from services.extractor.page_secrets import secrets_of, without
+from services.extractor.page_secrets import hide_secrets, without
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.captures import (
     capture_table, forget_captures, identical_captures, last_read, pack_table,
@@ -92,10 +93,14 @@ def _searchable_text(html: str | None) -> str:
     back in the results of a search. The secrets are looked for in the page
     itself, where their name and their value still have their tags between
     them ("DB_PASSWORD" in one cell, its value in the next), then in the text."""
-    text = _visible_text(html)
+    if not html:
+        return ""
+    page = guards.regex_text(html)
+    masked, secrets = hide_secrets(page)
+    text = _visible_text(masked + html[len(page):])
     if not text:
         return ""
-    text = without(text, secrets_of(guards.regex_text(html)))
+    text = without(text, secrets)
     return mask_secrets(mask_url_passwords(text))[:FTS_MAX_CHARS_PER_PAGE]
 
 
@@ -997,6 +1002,7 @@ async def _scan_pipeline(
 ) -> None:
     empty_results = {cat: [] for cat in ALL_CATEGORIES}
     categories = resolve_categories(config)
+    searched = categories_searched(categories)
     probe = _probes.get(job_id) or _ScanProbe()
     # Which archives this scan reads (services/sources.py). For a Wayback
     # scan `cc` stays None and every branch below that names Common Crawl
@@ -1103,6 +1109,7 @@ async def _scan_pipeline(
                         "truncation_reason": None,
                         "date_first_seen": None,
                         "date_last_seen": None,
+                        "categories_searched": searched,
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
                         "archive": probe.archive(),
@@ -1606,6 +1613,10 @@ async def _scan_pipeline(
             "index_stale": index_stale,
             "date_first_seen": date_first,
             "date_last_seen": date_last,
+            # An empty category that is not here was not searched. One that
+            # collects personal data can be turned on or off during the scan:
+            # only searched if it was on from its start to its end.
+            "categories_searched": [c for c in categories_searched(categories) if c in searched],
             # The URL inventory: totals by state and kind, per year, and how
             # it was built (see services/url_inventory.py); the addresses are
             # listed by /api/s/{url_id}/urls.

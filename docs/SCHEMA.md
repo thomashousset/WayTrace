@@ -149,6 +149,7 @@ timings are measurements, not promises.
 | `narrow_sample` | boolean | True when that number is too small for the coverage to mean much: the report is a narrow sample of a much larger index. |
 | `index_age_seconds` | integer or null | Age of the capture index the pages were chosen from, when it came from this instance's cache; `null` when it was just read from archive.org, or with selected captures. |
 | `index_stale` | boolean | True when that index was an earlier answer, past its six hours, used because archive.org did not answer. |
+| `categories_searched` | list of strings | The categories this scan searched, in the order of the registry. A category that is not in it has an empty list in `results` because nothing looked for it: the scan was limited to others, or it collects personal data and the instance leaves those out. Absent from a scan saved before it was recorded. |
 | `date_first_seen` | string or null | Month of the earliest page selected, `YYYY-MM`. |
 | `date_last_seen` | string or null | Month of the latest page selected, `YYYY-MM`. |
 | `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. A wait for another WayTrace process of this machine is not part of it (`timings.turn_wait_seconds`). |
@@ -171,7 +172,7 @@ A completed scan whose index held no usable page has these fields only in
 its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
 `pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
 `truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
-`scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
+`categories_searched`, `scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
 is empty.
 
 A scan that read Common Crawl adds its four fields to that list (`source`,

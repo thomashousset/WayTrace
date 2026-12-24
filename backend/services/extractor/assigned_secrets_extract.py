@@ -5,7 +5,8 @@ them is what they are given to: ``"JWT_SECRET":"..."`` in the state of a
 Next.js page, ``consumerSecret:"cs_..."`` in a script, ``DB_PASSWORD`` in the
 environment table of a Laravel, Symfony or phpinfo() page, the third argument
 of ``PDO->__construct(...)`` in a stack trace, an ``Authorization: Basic``
-header, which is a user and a password in base64.
+header, which is a user and a password in base64. Those given without quotes,
+in a configuration file, a print_r or a sentence, are read by clear_secrets.py.
 
 The name is read as words: ``clientSecret`` and ``smtp_pass`` announce a
 secret, ``passwordMinLength``, ``resetPassword``, ``secretariat`` and
@@ -26,7 +27,7 @@ import html as _html
 import re
 from typing import Iterator, NamedTuple
 
-from . import prefilter
+from . import clear_secrets, prefilter
 from .connstring_extract import mask_connection_strings
 from .helpers import update_entity
 from .registry import KEY, CategorySpec, Rule
@@ -36,11 +37,12 @@ from .secret_values import is_example, is_public, plausible_password, plausible_
 class Secret(NamedTuple):
     start: int      # where the secret itself is in the text
     end: int
-    kind: str       # assigned, environment, basic_auth, call_argument
+    kind: str       # assigned, environment, dump, setting, text, basic_auth, call_argument
     name: str
     user: str
     shown: str      # the finding, the secret masked
     secret: str
+    sure: bool = True   # False: masked where the page is quoted, not a finding
 
 
 # As long as a password somebody typed: masked wherever it stands on the page,
@@ -78,6 +80,8 @@ _HEAD_WORDS = frozenset("""
     strength valid validate change update request send save remember enter set get on handle use with without theme
     postmessage oembed embed
 """.split())
+# The names that are also the words of a sentence.
+_BARE = frozenset(("password", "passwd", "passwort", "pass", "pwd", "mdp", "motdepasse"))
 # "dbpass", "ftppwd": these run together with the word; "bypass" does not.
 _SHORT_WORD_HEADS = ("db", "ftp", "smtp", "sql", "bdd", "user", "admin", "ldap", "mail", "root", "my", "the")
 
@@ -197,13 +201,36 @@ def _cell_value(text: str, pos: int) -> re.Match | None:
     return None
 
 
+def _in_clear(page: clear_secrets.Page, lo: int, hi: int, name: str, env: bool) -> tuple[str, clear_secrets.Given] | None:
+    """The secret given to that name without quotes (clear_secrets.py)."""
+    def judge(value: str, sure: bool) -> bool:
+        return _plausible(name, value, sure)
+    given = clear_secrets.dumped(page, hi, judge, env)
+    if given is not None:
+        return "dump", given
+    if name.lower() in _BARE:
+        given = clear_secrets.said(page, lo, hi)
+        if given is None:
+            return None
+        return ("setting" if clear_secrets.is_a_line(page.text, hi, given.start) else "text"), given
+    given = clear_secrets.setting(page, lo, hi, judge, _is_password_name(name))
+    return ("setting", given) if given is not None else None
+
+
 def _assigned(text: str) -> Iterator[Secret]:
     done = -1
+    page = clear_secrets.Page(text)
     for start, end in sorted(m.span() for pattern in _ANCHOR_RES for m in pattern.finditer(text)):
         if start < done:
             continue
         named = _name_at(text, start, end)
         if named is None:
+            words = clear_secrets.label(text, start, end)
+            given = clear_secrets.said(page, *words) if words is not None else None
+            if given is not None:
+                done = given.end
+                name = " ".join(_html.unescape(text[words[0]:words[1]]).split())
+                yield Secret(given.start, given.end, "text", name, "", f"{name}: ****", given.secret, given.sure)
             continue
         name, lo, hi = named
         env = _ENV_NAME_RE.fullmatch(name) is not None and name not in ("PASS", "SECRET")
@@ -220,13 +247,30 @@ def _assigned(text: str) -> Iterator[Secret]:
         if value is None and _XML_NAME_RE.search(text, max(0, lo - 140), lo):
             value, group = _XML_VALUE_RE.match(text, hi), 2
         if value is None:
+            clear = _in_clear(page, lo, hi, name, env)
+            if clear is not None:
+                kind, given = clear
+                done = given.end
+                shown = f"{name}: ****" if kind == "text" else f"{name}=****"
+                yield Secret(given.start, given.end, kind, name, "", shown, given.secret, given.sure)
             continue
         raw = value.group(group)
         secret = _html.unescape(raw).rstrip(".,;") if kind == "environment" else _html.unescape(raw)
         if not _plausible(name, secret, env):
+            if env and _is_password_name(name) and clear_secrets.may_be_one(secret):
+                yield Secret(value.start(group), value.end(group), kind, name, "", f"{name}=****", secret, False)
             continue
         done = value.end(group)
         yield Secret(value.start(group), done, kind, name, "", f"{name}=****", secret)
+
+
+def _said_elsewhere(text: str) -> Iterator[Secret]:
+    page = clear_secrets.Page(text)
+    for m in clear_secrets.FOREIGN_RE.finditer(text):
+        given = clear_secrets.said(page, *m.span())
+        if given is not None:
+            name = _html.unescape(m.group(0))
+            yield Secret(given.start, given.end, "text", name, "", f"{name}: ****", given.secret, given.sure)
 
 
 def _basic(text: str) -> Iterator[Secret]:
@@ -286,32 +330,43 @@ def _call_arguments(text: str) -> Iterator[Secret]:
 
 # Texts one of which is in every secret this module can find.
 _TRIGGERS = ("secret", "pass", "pwd", "mdp", "private", "auth", "encryption", "signing", "app_key", "basic", "btoa(",
-             "pdo", "mysql", "ftp_login", "ldap_bind", "imap_open")
+             "pdo", "mysql", "ftp_login", "ldap_bind", "imap_open", "kennwort", "contrase", "senha", "wachtwoord")
+
+
+def find_all(text: str) -> list[Secret]:
+    """Every secret of ``text`` and what may be one (``sure`` is False), in
+    the order they stand."""
+    found = [*_assigned(text), *_said_elsewhere(text), *_basic(text), *_call_arguments(text)]
+    found.sort(key=lambda s: s.start)
+    return found
 
 
 def find_secrets(text: str) -> list[Secret]:
-    """Every secret of ``text``, in the order they stand."""
-    found = [*_assigned(text), *_basic(text), *_call_arguments(text)]
-    found.sort(key=lambda s: s.start)
-    return found
+    """The secrets of ``text``: those that are a finding."""
+    return [s for s in find_all(text) if s.sure]
 
 
 # "Password=...", with or without quotes, in a string quoted from the page.
 _KEYED_PASSWORD_RE = re.compile(r"\b((?:password|passwd|pwd)\s{0,3}=\s{0,3}[\"']?)([^;&\"'<>\s]{1,200})", re.IGNORECASE)
 
 
+def mask_at(text: str, found: list[Secret]) -> str:
+    """``text`` with ``****`` where each of these stands."""
+    if not found:
+        return text
+    out, last = [], 0
+    for s in found:
+        if s.start >= last:
+            out += (text[last:s.start], "****")
+            last = s.end
+    return "".join(out) + text[last:]
+
+
 def mask_secrets(text: str) -> str:
     """``text`` with every secret in it replaced by ``****``: those of
-    find_secrets, and the passwords of the connection strings. For the
-    categories that quote a piece of the page."""
-    found = find_secrets(text)
-    if found:
-        out, last = [], 0
-        for s in found:
-            if s.start >= last:
-                out += (text[last:s.start], "****")
-                last = s.end
-        text = "".join(out) + text[last:]
+    find_secrets, what may be one, and the passwords of the connection
+    strings. For the categories that quote a piece of the page."""
+    text = mask_at(text, find_all(text))
     if "://" in text:
         text = mask_connection_strings(text)
     return _KEYED_PASSWORD_RE.sub(r"\1****", text)
@@ -358,13 +413,14 @@ CATEGORY = CategorySpec(
     name="assigned_secrets", level="LEAK", group="sensitive",
     label={"en": "Passwords and secrets", "fr": "Mots de passe et secrets"},
     description={
-        "en": "Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the "
-              "environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. "
-              "The value is masked; its fingerprint tells when the same one comes back.",
+        "en": "Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a "
+              "configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a "
+              "stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same "
+              "one comes back.",
         "fr": "Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, "
-              "JWT_SECRET), dans le tableau d'environnement d'une page de débogage (DB_PASSWORD), dans une trace "
-              "d'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la "
-              "même revient.",
+              "JWT_SECRET), dans un fichier de configuration ou les variables qu'imprime une page de débogage "
+              "(DB_PASSWORD), dans une phrase (Mot de passe : ...), dans une trace d'erreur, dans un en-tête "
+              "Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.",
     },
     fields=(("value", KEY), ("kind", ""), ("name", ""), ("user", ""), ("secret_sha8", "")),
     value=("value",),
