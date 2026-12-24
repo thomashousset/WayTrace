@@ -87,7 +87,7 @@ def test_two_keys_are_two_findings_and_one_key_twice_is_one():
     two = fake_secrets.pem_block("RSA PRIVATE KEY", seed="two")
     keys = _scan(f"<pre>{one}</pre><pre>{two}</pre><pre>{one}</pre>")["api_keys"]
     assert len(keys) == 2
-    assert sorted(k["occurrences"] for k in keys) == [1, 2]
+    assert [k["occurrences"] for k in keys] == [1, 1]          # captures, not blocks
 
 
 _D = "-" * 5

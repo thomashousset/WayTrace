@@ -8,9 +8,13 @@ from urllib.parse import urlparse
 from loguru import logger
 
 from . import guards, prefilter, registry
+from . import captures   # after the registry, which loads the module it masks with
+from .captures import capture_table  # noqa: F401
+from .presence import FIELDS as PRESENCE_FIELDS, Known, merge_presence
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
+from .not_the_page import not_the_page
 from .dirlist_extract import detect_directory_listing
 from .helpers import TOUCHED, ts_to_month, update_entity
 from .patterns import SOCIAL_PATTERNS
@@ -103,7 +107,10 @@ def _reconcile_social_outgoing(accum: dict) -> None:
         key_service = "twitter" if service == "x" else service
         skey = f"{key_service}:{handle.lower()}" if handle else f"{key_service}:{url.lower()}"
         if skey in social:
-            drop.append(url_key)  # already a known profile, dedup out of outgoing
+            # Already a known profile, dedup out of outgoing. The captures
+            # that showed the link showed the profile.
+            captures.merge_marks(social[skey], entry)
+            drop.append(url_key)
         elif service not in covered and handle:
             social[skey] = {
                 "first_seen": entry.get("first_seen"),
@@ -113,6 +120,7 @@ def _reconcile_social_outgoing(accum: dict) -> None:
                 "handle": handle,
                 "url": url,
             }
+            captures.merge_marks(social[skey], entry)
             drop.append(url_key)
         # else: covered platform but not a profile (filtered) -> keep in outgoing
     for k in drop:
@@ -132,38 +140,19 @@ def _page_address(url: str) -> str:
     return f"{host}{u.path or '/'}{('?' + u.query) if u.query else ''}"
 
 
-def resolve_presence(accum: dict) -> None:
-    """Mark the values that were removed, as opposed to merely not seen again.
-
-    A value's last_seen alone cannot tell the two apart: a page that was simply
-    never archived again looks the same as a page that dropped the value. The
-    report used to call everything that stopped before the scan's last month
-    "disappeared", which on a real scan was most of it. A value is "removed"
-    only when every page that carried it was captured again later, and that
-    later capture was read without the value. Anything else carries no claim.
-    """
-    last_capture = accum.get("_captures") or {}
-    for cat in ALL_CATEGORIES:
-        for entry in (accum.get(cat) or {}).values():
-            if not isinstance(entry, dict):
-                continue
-            entry.pop("_source_ts", None)
-            seen = entry.pop("_seen_on", None)
-            untracked = entry.pop("_untracked", False)
-            if not seen or untracked:
-                continue
-            if all(last_capture.get(addr, "") > ts for addr, ts in seen.items()):
-                entry["presence"] = "removed"
-
-
-def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
+def finalize_accum(accum: dict, categories: list[str] | None = None,
+                   known: Known | None = None) -> dict:
     """Convert accumulator dicts to sorted result lists.
 
     If *categories* is provided, only included categories are populated;
-    excluded categories return empty lists.
+    excluded categories return empty lists. The captures the ``pages`` of the
+    findings number are then given by capture_table(accum).
+
+    ``known`` is the index the captures were chosen from (presence.Known).
+    Without it nothing is said of whether a value is still there.
     """
-    resolve_presence(accum)
     _reconcile_social_outgoing(accum)
+    captures.settle(accum, ALL_CATEGORIES, known)
     # What a category computes from the whole scan (registry ``post``).
     for spec in registry.REGISTRY.values():
         if spec.post is not None:
@@ -193,6 +182,30 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
                 mask_strings(item)
 
     return result
+
+
+def _merge_captures(existing: dict, a: dict) -> None:
+    """The captures that showed ``a`` showed ``existing``: one value the two
+    extractors read. Its count is that of the captures, its link the first."""
+    if not a.get("pages"):
+        return
+    first, other = existing.get("source_page_id"), a.get("source_page_id")
+    if first is None or (other is not None and other < first):
+        existing["source_url"], existing["source_page_id"] = a.get("source_url"), other
+        existing.pop("appeared", None)
+        if a.get("appeared"):
+            existing["appeared"] = a["appeared"]
+    if a.get("sources"):
+        # Per archive, on a scan of both: the wider dates, the larger count.
+        both = {**a["sources"], **existing.get("sources", {})}
+        for name in set(a["sources"]) & set(existing.get("sources") or ()):
+            one, other = a["sources"][name], existing["sources"][name]
+            both[name] = {"first_seen": min(one["first_seen"], other["first_seen"]),
+                          "last_seen": max(one["last_seen"], other["last_seen"]),
+                          "occurrences": max(one["occurrences"], other["occurrences"])}
+        existing["sources"] = both
+    existing["pages"] = captures.union_pages(existing.get("pages"), a["pages"])
+    existing["occurrences"] = captures.count_pages(existing["pages"])
 
 
 def merge_analytics_ids(result: dict) -> None:
@@ -229,16 +242,17 @@ def merge_analytics_ids(result: dict) -> None:
             if ls and (not existing.get("last_seen") or ls > existing["last_seen"]):
                 existing["last_seen"] = ls
             # Two readings of one id: removed only if both say so.
-            if a.get("presence") != "removed":
-                existing.pop("presence", None)
+            merge_presence(existing, a)
             existing["occurrences"] = max(
                 existing.get("occurrences", 1), a.get("occurrences", 1)
             )
+            _merge_captures(existing, a)
         else:
             item = {"type": a.get("platform", ""), "id": a.get("id_value", ""),
                     "pivot_url": a.get("pivot_url", "")}
             for kk in ("first_seen", "last_seen", "occurrences",
-                       "source_url", "source_page_id", "platform", "presence"):
+                       "source_url", "source_page_id", "pages", "platform", "sources",
+                       *PRESENCE_FIELDS):
                 if kk in a:
                     item[kk] = a[kk]
             by_id[nid] = item
@@ -261,7 +275,11 @@ def _mine_subdomains_from_snapshot_urls(
     existed historically. We sweep ``pages`` once at finalize time and
     record every hostname ending in ``.<domain>`` (apex and ``www.``
     excluded) with provenance ``cdx-url``.
+
+    The capture shows the host whether or not it could be read: it counts,
+    and it is one of the finding's ``pages`` when it was read.
     """
+    log = captures.log_of(accum)
     apex = domain.lower()
     www = f"www.{apex}"
     suffix = "." + apex
@@ -287,13 +305,12 @@ def _mine_subdomains_from_snapshot_urls(
             month = ts_to_month(ts)
         except Exception:
             continue
-        # update_entity counts every call as one occurrence. the CDX
-        # layer already deduplicates per (url, timestamp), so the rank
-        # reflects how many archived snapshots mention each subdomain.
         update_entity(
             accum["subdomains"], host, month,
             {"value": host, "source": "cdx-url"},
         )
+        captures.mark(accum["subdomains"][host],
+                      log.add(ts, url, page.get("source_url"), read=False))
 
 
 def new_accum() -> dict:
@@ -309,18 +326,21 @@ def mine_subdomains(pages: list[dict], domain: str, accum: dict, cat_set: set | 
 
 
 def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
-                 page_seq: dict) -> bool:
+                 page_seq: dict | None = None) -> bool:
     """Extract ONE page into the shared accumulator (incremental). Same work the
     extract_all loop does per page: category extraction, JWTs, directory
-    listings, and stamping source-page provenance onto newly-introduced values.
+    listings, and writing down which values this capture showed.
     Returns True if the page contributed (html present and parsed).
+
+    ``page_seq`` is no longer read: the accumulator numbers its own captures
+    (captures.py). Its place is kept for the callers that still pass one.
 
     When a per-page limit cut something (see guards.py), the page says so in
     ``page["extraction"]``; the key is absent otherwise."""
     if page["html"] is None:
         return False
     counts_before = {cat: len(accum[cat]) for cat in ALL_CATEGORIES}
-    touched: list = []
+    touched: dict[int, dict] = {}
     ctx = TOUCHED.set(touched)
     guard, guard_token = guards.begin_page(len(page["html"]))
     try:
@@ -371,55 +391,26 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         TOUCHED.reset(ctx)
         # The pre-filter keeps the page's texts while it is being read.
         prefilter.forget_texts()
+    # An anti-robot screen, a site down that day, the shell of a JavaScript
+    # application: read, and not what the site published at this address.
+    other = not_the_page(page["html"])
+    if other:
+        page["not_the_page"] = other
+    else:
+        page.pop("not_the_page", None)
 
-    # Which address carried each value. (When this address was last read is
-    # recorded at the end, once it is known whether the page was read whole.)
-    if processed:
-        addr = _page_address(page["url"])
-        ts = page["timestamp"]
-        for entry in touched:
-            on = entry.setdefault("_seen_on", {})
-            if ts > on.get(addr, ""):
-                on[addr] = ts
-
-    # Stamp the page provenance onto the keys this page introduced.
-    src_url = page.get("source_url") or (
-        f"https://web.archive.org/web/{page['timestamp']}/{page['url']}"
-    )
-    pid = page_seq.setdefault(src_url, len(page_seq) + 1)
-    ts = page["timestamp"]
+    # One page may not fill a category on its own: keep the first values it
+    # added and count the rest (guards.MAX_NEW_VALUES_PER_CATEGORY). A value
+    # that is not kept leaves with its captures.
+    limit = guards.MAX_NEW_VALUES_PER_CATEGORY
     for cat in ALL_CATEGORIES:
         cat_dict = accum[cat]
-        before = counts_before.get(cat, 0)
-        if len(cat_dict) <= before:
-            continue
-        # The keys this page added are the last ones of the dict: take those
-        # only, not a copy of every key the scan has found so far.
-        added = list(islice(reversed(cat_dict), len(cat_dict) - before))
-        added.reverse()
-        # One page may not fill a category on its own: keep the first values
-        # it added and count the rest (guards.MAX_NEW_VALUES_PER_CATEGORY).
-        limit = guards.MAX_NEW_VALUES_PER_CATEGORY
-        if len(added) > limit:
-            for k in added[limit:]:
+        extra = len(cat_dict) - counts_before.get(cat, 0) - limit
+        if extra > 0:
+            # The keys this page added are the last ones of the dict.
+            for k in list(islice(reversed(cat_dict), extra)):
                 del cat_dict[k]
-            guard.dropped[cat] = len(added) - limit
-            del added[limit:]
-        for k in added:
-            entry = cat_dict[k]
-            if isinstance(entry, dict) and "source_url" not in entry:
-                entry["source_url"] = src_url
-                entry["source_page_id"] = pid
-                entry["_source_ts"] = ts
-    # Pages arrive in download order, which is not date order: an earlier
-    # capture read later takes the provenance over, so the link matches the
-    # first_seen it sits next to.
-    if processed:
-        for entry in touched:
-            if ts < entry.get("_source_ts", ts):
-                entry["source_url"] = src_url
-                entry["source_page_id"] = pid
-                entry["_source_ts"] = ts
+            guard.dropped[cat] = extra
     cut = guard.report()
     if cut:
         page["extraction"] = cut
@@ -429,14 +420,14 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         )
     else:
         page.pop("extraction", None)
-    # When this address was last read. A page whose extraction failed proves
-    # nothing about what it lacked, so it does not count as a capture; neither
-    # does a page a limit cut short: a value it did not get to is not a value
-    # that was removed.
-    if processed and not cut:
-        caps = accum.setdefault("_captures", {})
-        if page["timestamp"] > caps.get(addr, ""):
-            caps[addr] = page["timestamp"]
+    # The capture, and every value it showed, those it did not bring included.
+    # It proves what it lacks only when it is the page and was read to its
+    # end: not when its extraction failed or hit a limit, nor when its
+    # transfer broke off. A value it did not get to was not removed.
+    whole = bool(processed and not cut and not page.get("truncated") and not other)
+    bit = captures.log_of(accum).add(page["timestamp"], page["url"], page.get("source_url"), whole=whole)
+    for entry in touched.values():
+        captures.mark(entry, bit)
     return bool(processed)
 
 
@@ -444,13 +435,9 @@ def extract_all(pages: list[dict], domain: str, categories: list[str] | None = N
     accum = new_accum()
     cat_set = set(categories) if categories else None
     mine_subdomains(pages, domain, accum, cat_set)
-    # Source-page provenance: update_entity never rewrites an existing key, so a
-    # per-page diff of new accum keys is exactly the page that introduced each
-    # value (see process_page).
-    page_seq: dict[str, int] = {}
     processed = 0
     for page in pages:
-        if process_page(page, domain, accum, cat_set, page_seq):
+        if process_page(page, domain, accum, cat_set):
             processed += 1
     logger.info("Extracted data from {} pages for {}", processed, domain)
-    return finalize_accum(accum, categories=categories)
+    return finalize_accum(accum, categories=categories, known=Known.of_pages(pages, domain))

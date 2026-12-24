@@ -216,7 +216,46 @@ async def test_the_comparable_scans_are_the_ones_the_guardrail_would_give(client
 
 def test_the_absence_of_a_value_without_a_source_page_is_unknown():
     other = {"inventory": {"pages": {}, "summary": {"index_last": "2024-12"}}, "meta": {}}
-    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01"}, other,
+    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01"}, {}, other,
                                  later_side=False) == "unknown"
     assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01",
-                                  "source_url": "not a capture"}, other, later_side=False) == "unknown"
+                                  "source_url": "not a capture"}, {}, other, later_side=False) == "unknown"
+
+
+def _scan(emails, *, pages=None, read=None, judged=True):
+    """A side of a comparison: `read` maps each address read to the last
+    capture of it that was read."""
+    return {"meta": {"last_read": "2024-06-01"} if judged else {}, "results": {"emails": emails}, "pages": pages,
+            "inventory": {"pages": {f"{D}{p}": [ts, ts] for p, ts in (read or {}).items()},
+                          "entries": [], "summary": {"index_last": "2024-12"}}}
+
+
+def _why(scan, other):
+    found = scan_compare.compare(scan, other)["findings"]["categories"]["emails"]["disappeared"]
+    return found[0]["absence"]
+
+
+def test_a_value_is_looked_for_where_it_was_last_seen():
+    # First on /contact in 2012, on /team until 2020.
+    item = {**_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact"), "pages": "1-2"}
+    table = [["20120101000000", f"https://www.{D}/contact", None], ["20200501000000", f"https://www.{D}/team", None]]
+    scan = _scan([item], pages=table)
+    assert _why(scan, _scan([], read={"/contact": 20240101000000})) == "not_reread"
+    assert _why(scan, _scan([], read={"/team": 20190101000000})) == "reread_before"
+    # To the day: a capture of the same month, earlier than the last sighting.
+    assert _why(scan, _scan([], read={"/team": 20200430000000})) == "reread_before"
+    assert _why(scan, _scan([], read={"/team": 20200502000000})) == "reread_after"
+
+
+def test_a_scan_that_counted_otherwise_does_not_change_every_value():
+    def emails(**k):
+        return [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact", **k)]
+    def changes(old, new, **older):
+        out = scan_compare.compare(_scan(old, **older), _scan(new))["findings"]["categories"]["emails"]
+        return out["changed"][0]["changes"] if out["changed"] else None
+    judged = emails(occurrences=2, presence="present", presence_at="2020-05-02")
+    assert changes(emails(occurrences=9), judged, judged=False) is None
+    # What the older scan did claim is still held against the later one.
+    assert changes(emails(presence="removed"), judged, judged=False) == {"presence": ["removed", None]}
+    assert changes(emails(occurrences=1, presence="unread"), judged) == {
+        "occurrences": [1, 2], "presence": ["unread", "present"]}

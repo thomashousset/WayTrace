@@ -55,12 +55,12 @@ async def test_extraction_runs_off_the_event_loop(fresh_db, monkeypatch):
 
     # Deliberately slow, BLOCKING per-page extraction (the streamed path calls
     # process_page in batches via asyncio.to_thread). Two pages * 0.2s = ~0.4s.
-    def _slow_process(page, domain, accum, cat_set, page_seq):
+    def _slow_process(page, domain, accum, cat_set, page_seq=None):
         time.sleep(0.2)
         return True
     monkeypatch.setattr(scan_module, "process_page", _slow_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": []})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": []})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -129,12 +129,12 @@ async def test_live_counts_pushed_during_extraction(fresh_db, monkeypatch):
     monkeypatch.setattr(scan_module, "scrape_snapshots", _fake_scrape)
 
     # process_page adds one distinct email per page into accum["emails"].
-    def _fake_process(page, domain, accum, cat_set, page_seq):
+    def _fake_process(page, domain, accum, cat_set, page_seq=None):
         accum["emails"][page["url"]] = {"first_seen": "2020-01"}
         return True
     monkeypatch.setattr(scan_module, "process_page", _fake_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": list(accum["emails"].values())})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": list(accum["emails"].values())})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -183,12 +183,12 @@ async def test_extraction_overlaps_download(fresh_db, monkeypatch):
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _slow_scrape)
 
-    def _fake_process(page, domain, accum, cat_set, page_seq):
+    def _fake_process(page, domain, accum, cat_set, page_seq=None):
         accum["emails"][page["url"]] = {"first_seen": "2020-01"}
         return True
     monkeypatch.setattr(scan_module, "process_page", _fake_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": list(accum["emails"].values())})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": list(accum["emails"].values())})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -243,7 +243,7 @@ async def test_scan_timeout_cancels_the_scrape_task(fresh_db, monkeypatch):
     # is the timeout firing while the scrape is mid-flight.
     monkeypatch.setattr(scan_module, "process_page", lambda *a: True)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda *a: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {})
 
     res = await fresh.create_job("ex.com", "4.4.4.4")
     selected = [{"timestamp": "20200101000000", "url": "http://ex.com/0"}]

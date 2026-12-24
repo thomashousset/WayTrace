@@ -48,7 +48,7 @@ def test_the_same_name_in_two_folders_is_two_documents():
     docs = {d["address"]: d for d in results["linked_documents"]}
     assert set(docs) == {f"https://{SITE}/rh/bilan.pdf", f"https://{SITE}/presse/bilan.pdf"}
     assert docs[f"https://{SITE}/rh/bilan.pdf"]["presence"] == "removed"
-    assert "presence" not in docs[f"https://{SITE}/presse/bilan.pdf"]
+    assert docs[f"https://{SITE}/presse/bilan.pdf"]["presence"] == "present"
     assert {d["url"] for d in docs.values()} == {"bilan.pdf"}
 
 

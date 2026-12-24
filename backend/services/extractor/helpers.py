@@ -11,11 +11,11 @@ def ts_to_month(timestamp: str) -> str:
     return f"{timestamp[:4]}-{timestamp[4:6]}"
 
 
-# The entries the page being extracted touched. process_page sets it around
-# one page so it can record which archived address carried each value, which
-# is what later lets a report say a value was removed rather than merely
-# "not seen again" (finalize.resolve_presence). None outside a page.
-TOUCHED: ContextVar[list | None] = ContextVar("wt_touched", default=None)
+# The entries the page being extracted touched, by id(). process_page sets it
+# around one page so it can record which capture showed each value, which is
+# what later lets a report say a value was removed rather than merely "not
+# seen again" (presence.py). None outside a page.
+TOUCHED: ContextVar[dict[int, dict] | None] = ContextVar("wt_touched", default=None)
 
 
 def update_entity(
@@ -24,7 +24,10 @@ def update_entity(
     touched = TOUCHED.get()
     if key in store:
         entry = store[key]
-        entry["occurrences"] += 1
+        # Once per capture: a value read by three patterns, or written in
+        # the header and the footer of a page, is one sighting.
+        if touched is None or id(entry) not in touched:
+            entry["occurrences"] += 1
         if month < entry["first_seen"]:
             entry["first_seen"] = month
         if month > entry["last_seen"]:
@@ -39,7 +42,7 @@ def update_entity(
             entry.update(extra)
         store[key] = entry
     if touched is not None:
-        touched.append(entry)
+        touched[id(entry)] = entry
     else:
         # Touched outside a page (subdomains mined from the capture index, a
         # merge): its dates no longer come from pages alone, so no removal is

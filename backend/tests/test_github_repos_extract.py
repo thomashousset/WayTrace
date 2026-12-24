@@ -54,7 +54,8 @@ def test_dedupes_same_repo_across_urls():
     items = _run(html)
     pairs = _pairs(items)
     assert pairs == {"acme/widget"}
-    assert items[0]["occurrences"] >= 2
+    # Three links of one page: one finding, seen on one capture.
+    assert len(items) == 1 and items[0]["occurrences"] == 1
 
 
 def test_strips_dot_git_suffix():
