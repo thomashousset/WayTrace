@@ -20,7 +20,7 @@ from .registry import KEY, LEGACY, CategorySpec
 DISPATCH_ORDER = (
     "http_headers", "endpoints", "emails", "phones", "subdomains", "analytics_trackers",
     "social_profiles", "persons", "technologies", "cloud_buckets", "api_keys", "linked_documents",
-    "html_comments", "meta_info", "hidden_fields", "internal_ips", "adsense_ids",
+    "html_comments", "meta_info", "html_titles", "hidden_fields", "internal_ips", "adsense_ids",
     "verification_tags", "iframe_sources", "js_urls", "connection_strings", "crypto_addresses",
     "favicons", "outgoing_links", "hosting", "french_business_ids", "assets", "analytics_ids",
     "cookie_consent", "rss_feeds", "github_repos", "sitemaps_and_robots", "pgp_keys",
@@ -326,7 +326,7 @@ CORE: tuple[CategorySpec, ...] = (
         },
         fields=(("property", 'title'), ("content", KEY)),
         value=lambda item: item.get("content", "")[:200],
-        extract=None, filled_by="the meta_info extractor, next to meta_info",
+        extract="extract:_cat_html_titles",
         rules=LEGACY, value_doc="`content`, first 200 characters",
         other_fields="`full_length`",
     ),
