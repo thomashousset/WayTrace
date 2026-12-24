@@ -669,14 +669,19 @@
             <span class="field">
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
               <input id="r2-filter" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
-                     placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhelp"
+                     placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhint"
                      aria-label="Filter extracted results" oninput="report2Filter(this.value)">
               <kbd class="kbd" aria-hidden="true">/</kbd>
+              <button type="button" class="r2-filterx" id="r2-filterx" onclick="report2FilterClear()" aria-label="Clear the filter" data-i18n-aria="filter.clear" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></button>
             </span>
           </label>
-          <details class="wt-menu rq-help" id="r2-qmenu">
+          <span class="sr-only" id="r2-qhint" data-i18n="rp.q.hint">Words and fields. The Syntax button lists them.</span>
+          <details class="wt-menu rq-help" id="r2-qmenu" ontoggle="if (this.open) report2QueryFields()">
             <summary class="btn" data-i18n="rp.q.help">Syntax</summary>
-            <div class="wt-menu-pop r2-qhelp" id="r2-qhelp" data-i18n-html="rp.q.help_h"></div>
+            <div class="wt-menu-pop r2-qhelp">
+              <div id="r2-qhelp" data-i18n-html="rp.q.help_h"></div>
+              <div id="r2-qfields"></div>
+            </div>
           </details>
           <details class="wt-menu rq-period" id="r2-period" hidden>
             <summary class="btn"></summary>
