@@ -320,6 +320,17 @@ def test_a_page_nothing_can_be_said_of_forbids_removed(scan):
     assert "presence" not in _jane(scan([*REMOVED, *closed, OTHER])[0])
 
 
+def test_the_page_that_showed_it_last_is_not_spoken_over_by_one_forgotten_before(scan):
+    """"There on the 27th" of a page never captured again, beside a value last
+    seen on the 2nd of the next month on a page that has answered 403 since."""
+    closed = [cap("20160301", W + "/prive", JANE), cap("20190101", W + "/prive", status="403")]
+    forgotten = cap("20160201", W + "/plan", JANE)
+    assert "presence" not in _jane(scan([forgotten, *closed, OTHER])[0])
+    # Captured after that sighting, the forgotten page is the last word.
+    later = cap("20160401", W + "/plan", JANE)
+    assert _said(_jane(scan([later, *closed, OTHER])[0])) == ("quiet", "2016-04-01")
+
+
 # --- the bare domain and www. ------------------------------------------------------------
 
 def test_a_parking_page_on_the_bare_domain_says_nothing_of_www(scan):

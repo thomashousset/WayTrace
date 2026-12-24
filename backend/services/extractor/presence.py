@@ -29,6 +29,9 @@ decides unless another showed the value later: the footer of a site, on every
 page until it was rebuilt in 2017, is gone, though one page the archive forgot
 in 2015 still shows it (``quiet_pages`` counts those). But a name that left
 /contact for /team, itself never captured again, is not: it was last seen there.
+And when nothing can be said of the page that showed it last, nothing is said
+of the value: "there on 27 October" beside a last sighting of 2 November would
+be a riddle.
 
 One page is one address: host, path and query, http or https, with or without
 a final slash. The bare domain and ``www.`` are two sites that can differ (a
@@ -274,20 +277,23 @@ class Judge:
         for state in states:
             by_state.setdefault(state[0], []).append(state)
         quiet = by_state.get(QUIET, ())
+        silent = False      # the page that showed it last says nothing of it
         order: tuple = (PRESENT, UNREAD, None, PAGE_GONE, REMOVED)
         if quiet and PRESENT not in by_state:
             # Shown elsewhere after the last of the quiet pages was captured?
             # Then what became of it is told there. Otherwise they decide.
             last = max(s[4] for s in quiet)
-            if not any(s[4] > last for name in (UNREAD, PAGE_GONE, REMOVED) for s in by_state.get(name, ())):
+            if not any(s[4] > last for name in (UNREAD, None, PAGE_GONE, REMOVED) for s in by_state.get(name, ())):
                 order = (QUIET,)
+            else:
+                silent = any(s[4] > last for s in by_state.get(None, ()))
         for name in order:
             found = by_state.get(name)
             if not found:
                 continue
             if name is None:
                 # Nothing to say of one page: the quiet ones still say theirs.
-                if not quiet:
+                if not quiet or silent:
                     return {}
                 name, found = QUIET, quiet
             # Of several pages in that state, the latest: the last sighting,
