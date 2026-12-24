@@ -109,6 +109,8 @@ _PLACES = {
     "refused": ("/s/{refused}", "seeded"), "expired": ("/s/{expired}", "seeded"), "missing": ("/s/{missing}", "seeded"),
     "report": ("/s/{report}", "seeded"), "sparse": ("/s/{sparse}", "seeded"), "nopage": ("/s/{nopage}", "seeded"),
     "timeline": ("/s/{report}?view=activity", "seeded"), "urls": ("/s/{report}?view=urls", "seeded"),
+    "cards": ("/s/{report}?view=cards", "seeded"), "alike": ("/s/{report}?view=cards&ct=like", "seeded"), "terms": ("/terms", "seeded"),
+    "guide": ("/guide", "seeded"), "sample": ("/s/demo", "seeded"), "imported": ("/s/{imported}", "imported"),
     "text": ("/s/{report}?view=text", "seeded"), "marks": ("/s/{report}?view=marks", "seeded"),
 }
 

@@ -79,7 +79,8 @@ async def history_filter(p):
 down, `order("pause", seconds=60)` makes it ask for a pause, `cut()` kills the
 process and `again()` starts it on what it had kept. `p.second_tab(route)` is
 another tab of the same visitor, `p.download(...)` gives the file an act
-saves, `p.clipboard()` what was copied.
+saves, `p.give_file("#field", path)` chooses one, `p.clipboard()` is what was
+copied.
 
 `explore.py` lists no control: it reads those of each page and presses them
 one by one, on a page opened anew. A control that changes nothing is reported.
