@@ -212,8 +212,13 @@ Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
 | `pages_capped` | integer | Pages that held more new values for a category than one page may add. |
 | `skipped_categories` | object | Category name to the number of pages it was skipped on. |
 | `dropped_values` | object | Category name to the number of values dropped by that ceiling. |
+| `shortened` | object | Category name to the number of findings whose text is cut: it ends with `…`, and the finding has its `full_length`. |
+| `variants_left_out` | object | Category name to the number of contexts, forms, file names or dated copies its findings were met with and do not list. Each finding has its own `variants_left_out`. |
+| `favicons_not_hashed` | integer | Icons without `md5`, `sha256` and `shodan`: archive.org is asked for the 16 newest only, and does not have them all. |
 
-A value last seen on such a page is not proof that it was removed.
+A value last seen on a page that was truncated, partial or capped is not proof
+that it was removed. The last three are about what a finding shows: nothing
+found is missing from the report for them.
 
 ### meta.timings
 
@@ -477,13 +482,13 @@ highlighted), as `python -m waytrace categories` lists them.
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
-| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8` | LEAK |
+| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates) | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
-| `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
-| `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
-| `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
-| `internal_ips` | `ip` | `ip`, `context` | `example` (the page only explains with it) | LEAK |
+| `jwt_tokens` | `token` (its first 50 characters, then its fingerprint) | `token`, `claims`, `sensitive_claims`, `source` | `alg`, `secret_sha8` | LEAK |
+| `directory_listings` | `path` | `path`, `server_type`, `url` | `entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out` | LEAK |
+| `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | `form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), `full_length`, `variants_left_out` | PIVOT |
+| `internal_ips` | `ip` | `ip`, `context` | `contexts` (every context it was read in, when several, 10 at most), `variants_left_out`, `example` (the page only explains with it) | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
@@ -743,7 +748,8 @@ the report itself.
 12. **Four values are shortened** (`html_comments`, `meta_info`,
     `html_titles` at 200 characters, the value of `hidden_fields` at 40), so
     two findings can share a `value` in the CSV and in JSON Lines. The full
-    text stays in the finding (`comment`, `content`), and in `attrs`.
+    text stays in the finding (`comment`, `content`), and in `attrs`. The CSV
+    and JSON Lines end such a value with `…`.
 13. **The categories a scan was asked for are not recorded**: a category
     that was not extracted and one that found nothing are both `[]`.
 14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and

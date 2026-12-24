@@ -137,6 +137,9 @@ META_EXTRACTION = {
     "pages_capped": F(INT),
     "skipped_categories": F(OBJ),
     "dropped_values": F(OBJ),
+    "shortened": F(OBJ),
+    "variants_left_out": F(OBJ),
+    "favicons_not_hashed": F(INT),
 }
 
 META_TIMINGS = {

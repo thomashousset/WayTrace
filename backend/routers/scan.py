@@ -43,7 +43,10 @@ from services.extractor import (
 )
 from services.extractor.helpers import remove_nodes
 from services.extractor import guards
-from services.extractor.assigned_secrets_extract import find_secrets, mask_secrets
+from services.extractor.favicon_extract import is_image
+from services.extractor.kept import left_out
+from services.extractor.assigned_secrets_extract import mask_secrets
+from services.extractor.page_secrets import secrets_of, without
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.captures import (
     capture_table, forget_captures, identical_captures, last_read, pack_table,
@@ -92,9 +95,7 @@ def _searchable_text(html: str | None) -> str:
     text = _visible_text(html)
     if not text:
         return ""
-    known = {s.secret for s in find_secrets(guards.regex_text(html)) if len(s.secret) >= 5}
-    for secret in sorted(known, key=len, reverse=True):
-        text = text.replace(secret, "****")
+    text = without(text, secrets_of(guards.regex_text(html)))
     return mask_secrets(mask_url_passwords(text))[:FTS_MAX_CHARS_PER_PAGE]
 
 
@@ -1318,6 +1319,8 @@ async def _scan_pipeline(
         favicons = results.get("favicons") or []
         if cc is not None:
             favicons = scan_sources.wayback_favicons(favicons) if use_wb else []
+        # A few icons only are asked for: not a manifest in place of one.
+        favicons = [f for f in favicons if is_image(f)]
         # Stopped from the command line (--keep-partial, Ctrl-C): the person
         # asked for the requests to end, and up to sixteen icons, with their
         # redirects, used to be asked for after that.
@@ -1430,7 +1433,9 @@ async def _scan_pipeline(
             # categories skipped when a page ran out of time, values dropped
             # by the per-page ceiling. All zero and empty on an ordinary scan.
             # A value last seen on such a page is not proof that it was removed.
-            "extraction": summarize_extraction_limits(pages),
+            # Then what a report leaves out for its size: texts cut short,
+            # contexts, forms and names past the few kept (extractor/kept.py).
+            "extraction": {**summarize_extraction_limits(pages), **left_out(results)},
             # Captures read that are not the page of the site (an anti-robot
             # screen, an outage, an empty application shell), by kind: they
             # prove nothing about the values they lack.

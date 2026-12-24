@@ -152,6 +152,9 @@ _COMMENT_NOTE_RE = re.compile(
     r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
     re.IGNORECASE,
 )
+_IDENTIFIER_NAME_RE = re.compile(
+    r"(?:^|[_\-.\[])(?:id|uid|gid|pid|sid|ref|num|no|code|key)\]?$|[a-z](?:Id|ID|Ref|Key)$|^(?:client|customer|user|site"
+    r"|compte|account|tenant|shop|store|org|agence|agency|partner)|(?i:debug|admin|impersonat|role|staff)")
 # An admin, API or authentication route. The prefix must end where a path
 # segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
 # /administration-des-ventes, /authors/jean and /login-help-article.
@@ -727,7 +730,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 params={"count": len(pubs)},
             )
 
-    hidden = results.get("hidden_fields", [])
+    # "page=1", "lang=fr": kept in the report, no lead. "client_id=42" is one.
+    hidden = [h for h in results.get("hidden_fields", [])
+              if len(str(h.get("value", ""))) > 2 or _IDENTIFIER_NAME_RE.search(str(h.get("name", "")))]
     if hidden:
         _add(
             "PIVOT", "hidden_fields",
