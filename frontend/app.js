@@ -935,6 +935,24 @@ const I18N_EN = {
   'rp.tl.follow_hint': "Tick values in the table to follow them here, side by side.",
   'rp.tl.log': "Log, newest first",
   'rp.scanned': "Scanned {d}",
+  'rp.cats_of': "{c} of {t} categories",
+  'rp.lead.n': "{n} values",
+  'rp.lead.n1': "1 value",
+  'rp.lead.span': "published between {a} and {b}",
+  'rp.lead.once': "published in {a}",
+  'rp.lead.read': "read in {r} of the {h} captures the archive holds",
+  'rp.lead.read_sel': "read in {r} of the {h} captures chosen",
+  'rp.lead.read_only': "read in {r} captures",
+  'rp.lead.gone': "The site took {x} of them down.",
+  'rp.lead.gone1': "The site took {x} of them down.",
+  'rp.lead.none_gone': "None of them is proven to have been taken down.",
+  'st.title': "The site, year by year",
+  'st.aria': "From {a} to {b}, {n} dated values, one layer per year of first appearance. The thickness of a layer is how many of its values were still on record.",
+  'st.note': "One layer per year: what appeared that year, and how much of it was still on record later. The last months are always thin, most pages have not been captured again yet. Click a year, or drag over several, to keep only those.",
+  'st.note_short': "One layer per period: what appeared then, and how much of it was still on record later. Click or drag to keep only some years.",
+  'st.tip.alive': "{n} values on record",
+  'st.tip.up': "{n} new in {y}",
+  'st.tip.layer': "Layer of {y}: {a} left of {b}",
   'rp.found_in': "{n} findings in {c} of {t} categories",
   'rp.complete': "Completed",
   'rp.partial': "Partial",
@@ -2062,6 +2080,24 @@ const I18N = {
     'rp.tl.follow_hint': "Cochez des valeurs dans le tableau pour les suivre ici, côte à côte.",
     'rp.tl.log': "Journal, du plus récent au plus ancien",
     'rp.scanned': "Scanné le {d}",
+    'rp.cats_of': "{c} catégories sur {t}",
+    'rp.lead.n': "{n} valeurs",
+    'rp.lead.n1': "1 valeur",
+    'rp.lead.span': "publiées entre {a} et {b}",
+    'rp.lead.once': "publiées en {a}",
+    'rp.lead.read': "relevées dans {r} captures sur les {h} que l'archive garde",
+    'rp.lead.read_sel': "relevées dans {r} captures sur les {h} choisies",
+    'rp.lead.read_only': "relevées dans {r} captures",
+    'rp.lead.gone': "Le site en a retiré {x}.",
+    'rp.lead.gone1': "Le site en a retiré {x}.",
+    'rp.lead.none_gone': "Aucun retrait n'est prouvé.",
+    'st.title': "Le site, année par année",
+    'st.aria': "De {a} à {b}, {n} valeurs datées, une couche par année d'apparition. L'épaisseur d'une couche est le nombre de ses valeurs encore relevées.",
+    'st.note': "Une couche par année : ce qui est apparu cette année-là, et ce qu'on en relevait encore ensuite. Les derniers mois sont toujours minces, la plupart des pages n'ont pas encore été recapturées. Cliquez une année, ou glissez sur plusieurs, pour ne garder qu'elles.",
+    'st.note_short': "Une couche par période : ce qui est apparu alors, et ce qu'on en relevait encore ensuite. Cliquez ou glissez pour ne garder que certaines années.",
+    'st.tip.alive': "{n} valeurs relevées",
+    'st.tip.up': "{n} nouvelles en {y}",
+    'st.tip.layer': "Couche {y} : il en reste {a} sur {b}",
     'rp.found_in': "{n} trouvailles dans {c} catégories sur {t}",
     'rp.complete': "Terminé",
     'rp.partial': "Partiel",
@@ -6698,6 +6734,25 @@ function resetSessionState() {
 
 
 /* ---- What the header says about the scan itself ---- */
+// "2004-03" as a reader says it: "mars 2004", "March 2004".
+function _monthName(ym) {
+  const mi = _r2Month(ym);
+  if (mi == null) return String(ym || '');
+  return new Date(Date.UTC(Math.floor(mi / 12), mi % 12, 1)).toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+/* The report in two sentences: how much was published, when, how much of the
+   archive that comes from, and what the site took down since. Every number
+   is the scan's own; a missing one leaves its clause out. */
+function _rpLead(o) {
+  if (!o.total) return '';
+  const b = (x) => `<b>${x}</b>`;
+  const span = o.from && o.to && o.from !== o.to ? t('rp.lead.span').replace('{a}', b(esc(_monthName(o.from)))).replace('{b}', b(esc(_monthName(o.to))))
+    : o.from ? t('rp.lead.once').replace('{a}', b(esc(_monthName(o.from)))) : '';
+  const read = o.read ? t(o.partial ? 'rp.lead.read_sel' : o.held ? 'rp.lead.read' : 'rp.lead.read_only').replace('{r}', nfmt(o.read)).replace('{h}', nfmt(o.held || 0)) : '';
+  const gone = allFindings.filter(_r2IsRemoved).length;
+  return `<p class="rp-lead">${b(t(o.total === 1 ? 'rp.lead.n1' : 'rp.lead.n').replace('{n}', nfmt(o.total)))}${span ? ' ' + span : ''}${read ? ', ' + read : ''}. `
+    + (gone ? t(gone === 1 ? 'rp.lead.gone1' : 'rp.lead.gone').replace('{x}', b(nfmt(gone))) : t('rp.lead.none_gone')) + `</p>`;
+}
 function _r2Day(iso) {
   if (!iso) return '';
   const d = new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
@@ -6886,12 +6941,11 @@ function renderResultsHeader(info) {
     // a report without personal data, or too many the other way round).
     const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
     el.innerHTML =
-      `<div class="meta-list rm-line">`
+      _rpLead({ total: fnd, read: scr, held: partial ? ana : found, partial, from: m.date_first_seen, to: m.date_last_seen })
+      + `<div class="meta-list rm-line">`
       + (day ? `<span>${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
-      + (scr != null ? `<span>${(partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : t('rp.pages_read').replace('{b}', found ? n(found) : '?')).replace('{a}', `<b>${n(scr)}</b>`)}</span>` : '')
       + (paths !== null ? `<span><b>${n(paths)}</b> ${t(paths === 1 ? 'distinct address' : 'distinct addresses')}</span>` : '')
-      + (range ? `<span class="rm-range">${esc(range)}</span>` : '')
-      + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(scope.length))}</span>`
+      + `<span>${t('rp.cats_of').replace('{c}', `<b>${n(cats)}</b>`).replace('{t}', n(scope.length))}</span>`
       + `</div>`
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
@@ -8013,6 +8067,7 @@ function report2Render() {
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
+  report2RenderStrata();
   report2RenderOverview();
   report2RenderSummary();
   report2RenderTokens();
@@ -8115,13 +8170,43 @@ function report2RenderOverview() {
   const fk = _r2FocusKey();
   if (!_r2.findings.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  const open = _r2OverviewOpen();
-  box.classList.toggle('is-open', open);
-  const head = `<div class="r2-ov-h"><h2 class="ov" id="r2-ov-title">${esc(t('rp.summary'))}</h2>`
-    + `<button type="button" class="btn btn-ghost btn-sm btn-icon r2-ov-toggle" data-fk="ov-toggle" aria-expanded="${open}" aria-controls="r2-ov-body" onclick="report2ToggleOverview()" aria-label="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}" title="${escAttr(t(open ? 'rp.summary.hide' : 'rp.summary.show'))}">${icon('chevron-down', 'ic-sm')}</button></div>`;
-  if (!open) { box.innerHTML = head; _r2Refocus(fk); return; }
-  box.innerHTML = head + `<div class="r2-ov-body" id="r2-ov-body">${_r2CoverageCard()}${_r2HighlightsCard()}${_r2PresenceCard()}</div>`;
+  box.innerHTML = storyHTML();
   _r2Refocus(fk);
+}
+/* ---- The strata, under the name of the site ----
+   Drawn once per report and kept: only the veil over the years out of the
+   period changes with the filters, and drawing it again would replay it. */
+let _r2Strata = { of: null, m: null };
+// The last months of a scan are thin by construction: a value counts as on
+// record until the last capture that shows it, and most pages have not been
+// captured again yet. Drawn fainter, and said under the drawing.
+function _strataTail(m) { return Math.min(12, Math.round(m.n * 0.06)); }
+function _strataTip(a) {
+  const l = a.layer;
+  const span = !l ? '' : l.to - l.from >= 11 ? String(Math.floor(l.from / 12)) : firstMonthStr(l.from) + (l.to > l.from ? ' → ' + firstMonthStr(l.to) : '');
+  return `<b>${esc(_monthName(firstMonthStr(a.month)))}</b>`
+    + `<span>${t('st.tip.alive').replace('{n}', `<b>${nfmt(a.onRecord)}</b>`)}</span>`
+    + `<span>${t('st.tip.up').replace('{n}', `<b>${nfmt(a.appeared)}</b>`).replace('{y}', a.year)}</span>`
+    + (l ? `<span class="st-tip-l">${t('st.tip.layer').replace('{y}', esc(span)).replace('{a}', `<b>${nfmt(l.left)}</b>`).replace('{b}', nfmt(l.size))}</span>` : '');
+}
+function report2RenderStrata() {
+  const box = document.getElementById('r2-strata');
+  if (!box) return;
+  const fresh = _r2Strata.of !== _r2.findings;
+  if (fresh) _r2Strata = { of: _r2.findings, m: Strata.compute(_r2.findings.map(f => ({ a: _r2Month(f.first_seen), b: _r2Month(f.last_seen) }))) };
+  const m = _r2Strata.m;
+  box.hidden = !m;
+  if (!m) { box.innerHTML = ''; return; }
+  const pins = storyPins();
+  box.innerHTML = Strata.html(m, {
+    pins, tail: _strataTail(m), period: report2State.period, enter: fresh && _motionOk(),
+    aria: t('st.aria').replace('{a}', _monthName(firstMonthStr(m.lo))).replace('{b}', _monthName(firstMonthStr(m.hi))).replace('{n}', nfmt(m.count)),
+  }) + `<p class="st-note">${esc(t(m.unit === 12 ? 'st.note' : 'st.note_short'))}</p>`;
+  Strata.bind(box, m, { tip: _strataTip, onPin: (i) => storyOpenPin(pins[i]), onPick: (y0, y1) => {
+    const p = report2State.period;
+    // The same year again lifts it.
+    if (p && p.from === y0 && p.to === y1) report2SetPeriod(null, null); else report2SetPeriod(y0, y1);
+  } });
 }
 // Values on record per year: how many of the report's values were seen at
 // some point of each year. The archive's own captures per year are not in a

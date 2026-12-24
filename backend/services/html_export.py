@@ -1,9 +1,9 @@
 """Build a standalone HTML snapshot of a scan.
 
 The page a server sends is index.html, which then asks that server for
-/styles.css, /app.js and its font files under /fonts/. A downloaded copy has
+/styles.css, its scripts and its font files under /fonts/. A downloaded copy has
 no server under it, so those references resolve to nothing and the page would
-render as unstyled markup with no scan on it. The stylesheet and the script
+render as unstyled markup with no scan on it. The stylesheet and the scripts
 are therefore inlined into the document, and the scan data is injected as a
 `<script>window.__WAYTRACE_PRELOAD__ = {...};</script>` right before
 `</head>`. The frontend JS detects this preload and skips the API round-trip,
@@ -37,7 +37,8 @@ _FRONTEND_PATH = (
 )
 
 _CSS_LINK = '<link rel="stylesheet" href="/styles.css">'
-_JS_TAG = '<script src="/app.js"></script>'
+# In the order the page loads them: app.js uses the two others.
+_JS_FILES = ("strata.js", "story.js", "app.js")
 
 
 # What an exported report may do once opened from disk: run the script and the
@@ -156,11 +157,13 @@ def build_standalone_html(job: dict, *, frontend_path: Path | None = None,
         html = html.replace(
             _CSS_LINK, f"<style>\n{_neutralise(css, 'style')}\n</style>", 1
         )
-    js = _read_sibling(path, "app.js")
-    if js is not None and _JS_TAG in html:
-        html = html.replace(
-            _JS_TAG, f"<script>\n{_neutralise(js, 'script')}\n</script>", 1
-        )
+    for name in _JS_FILES:
+        tag = f'<script src="/{name}"></script>'
+        js = _read_sibling(path, name) if tag in html else None
+        if js is not None:
+            html = html.replace(
+                tag, f"<script>\n{_neutralise(js, 'script')}\n</script>", 1
+            )
 
     inline = f"<script>window.__WAYTRACE_PRELOAD__ = {_safe_json(job)};</script>"
     if "</head>" in html:
