@@ -20,6 +20,7 @@ Client (Browser / curl)
 │  │                 comparison, local scans   │
 │  ├── crossscan.py  values shared by scans    │
 │  ├── changes.py    what changed on a page    │
+│  ├── demo.py       captures of the sample    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
@@ -146,6 +147,29 @@ values the other scans have, and the history finds a value in all of them.
 - **Until when.** Deleted with the scan, in the same transaction, and swept with
   the expired ones. An HTML export carries none of it: it would name the other
   domains to whoever the file is given to.
+
+## The sample report
+
+A finished report of a fictitious site ships with the application, so that
+nobody has to wait for a scan, or to have an account, to see what one gives.
+`services/demo.py` holds all that is particular to it.
+
+- **What it is.** Two real scans of the site of the capture tool
+  (`tools/capture/synthetic.py`), made by `tools/demo/build.py` and written in
+  `backend/demo/report.json.gz` (271 KB). Read through the ordinary routes: a
+  view added to the report works on it.
+- **Where it is read.** In a SQLite base of its own, in memory, made at the first
+  reading (about 0.1 s). `db._base_of` picks it for the two ids of the sample;
+  every other query goes to the database of the instance, which has no row of it.
+  So it is in no history, count, index of values or purge, and cannot be deleted.
+- **Its door.** `demo.ReadOnly`, an ASGI wrapper on the paths of the two ids:
+  it refuses to write, and turns the links to `web.archive.org`, where these
+  captures are not, into paths of the instance (`routers/demo.py`).
+- **Whose.** Nobody's, and the same for everybody: it needs no owner filter.
+
+Run `tools/demo/build.py` again when the extractors or the synthetic site
+change; `--check` says whether it is needed. The guide (`frontend/guide.js`)
+quotes figures of this report, and `tests/test_demo_report.py` checks them.
 
 ## What changed on a page
 

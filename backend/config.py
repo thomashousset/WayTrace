@@ -119,8 +119,8 @@ class Settings(BaseSettings):
     cleanup_interval_seconds: int = 3600
     # Optional demo scan. When set (EXAMPLE_SCAN_DOMAIN), a completed scan of
     # this domain is persisted with a far-future expiry (never purged by
-    # retention) and /api/example-scan returns its url_id. Empty (the default)
-    # disables the feature.
+    # retention) and /api/example-scan returns its url_id. Empty (the default),
+    # it names the sample report every instance ships (services/demo.py).
     example_scan_domain: str = ""
 
     # Self-host instance personalization (first-run wizard + Settings panel).

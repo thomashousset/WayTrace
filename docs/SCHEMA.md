@@ -142,6 +142,7 @@ timings are measurements, not promises.
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
 | `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
 | `text_lines` | boolean | The text of the pages is kept with its line breaks, which the comparison of two captures of a page reads. Absent from the scans made before 3.1, whose texts are on one line. |
+| `demo` | boolean | `true` on the sample report, whose data is invented ([API.md](API.md#the-sample-report)). Absent from a scan. |
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
 | `connections_opened` | integer or null | Connections the download opened. |
 | `pages_redated` | integer | Pages archive.org answered with another capture than the one asked for (the nearest it could give). Each is dated by the capture received, not by the one asked for. |
@@ -647,7 +648,7 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.1.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.1.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"demo":null,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
 {"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"quiet_pages":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
 ```
 
@@ -679,6 +680,7 @@ ISO 8601.
 | `limits` | list of strings | Every limit the scan ran into ([enumerations](#enumerations)); empty for a scan that read its whole selection and all of every page. |
 | `duration_seconds` | number or null | `meta.scan_duration_seconds`. |
 | `findings` | integer | The number of finding lines that follow. |
+| `demo` | boolean or null | `true` when the report is the sample one, whose data is invented ([API.md](API.md#the-sample-report)). |
 | `pages` | list or null | The captures the scan read, as in the JSON report ([the captures read](#the-captures-read)). On this line and not on lines of their own, so that every other line stays a finding. `null` when the report has none. |
 
 ### A finding line
