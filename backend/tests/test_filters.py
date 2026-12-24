@@ -229,6 +229,47 @@ def test_year_allocation_proportional_to_volume():
     assert by_year["2022"] > by_year["2021"] > by_year["2020"]
 
 
+def _history(first=2004, last=2025, paths=("/", "/contact", "/equipe", "/blog/a", "/blog/b")):
+    return [_make_snapshot(f"{y}{m:02d}10120000", f"https://example.com{p}")
+            for y in range(first, last + 1) for m, p in enumerate(paths, 2)]
+
+
+@pytest.mark.parametrize("cap", [2, 10, 22, 25, 60])
+def test_a_small_cap_covers_the_whole_period(cap):
+    """The three pages a year were served oldest first: with 25 pages, a site
+    archived until 2025 was read until 2012."""
+    out = filter_snapshots(_history(), ScanConfig(cap=cap))["selected"]
+    years = [int(s["timestamp"][:4]) for s in out]
+    assert len(out) == cap and years == sorted(years)
+    assert (years[0], years[-1]) == (2004, 2025)
+    # No year has two more pages than another, and no long hole.
+    counts = [years.count(y) for y in range(2004, 2026)]
+    assert max(counts) - min(counts) <= 1
+    assert max(b - a for a, b in zip(years, years[1:])) <= max(1, -(-21 // (cap - 1)))
+
+
+@pytest.mark.parametrize("cap", [2, 25, 70, 100])
+def test_the_first_and_last_captures_are_always_read(cap):
+    snaps = _history()
+    # Two pages nobody would choose for their address.
+    first, last = _make_snapshot("20040101000000", "https://example.com/zz"), _make_snapshot("20251231000000", "https://example.com/zz9")
+    out = filter_snapshots([last, *snaps, first], ScanConfig(cap=cap))["selected"]
+    assert len(out) == cap
+    assert (out[0], out[-1]) == (first, last)
+
+
+def test_a_small_cap_does_not_read_the_same_page_every_year():
+    out = filter_snapshots(_history(), ScanConfig(cap=22))["selected"]
+    assert {s["url"].split(".com", 1)[1] for s in out} == {"/", "/contact", "/equipe", "/blog/a", "/blog/b"}
+
+
+def test_a_year_with_little_leaves_its_share_to_the_others():
+    snaps = [_make_snapshot("20050101000000", "https://example.com/seul"), *_history(2010, 2013)]
+    out = _allocate_budget_by_year(snaps, 9)
+    counts = {y: sum(s["timestamp"].startswith(y) for s in out) for y in ("2005", "2010", "2011", "2012", "2013")}
+    assert counts == {"2005": 1, "2010": 2, "2011": 2, "2012": 2, "2013": 2}
+
+
 def test_year_allocation_noop_when_under_cap():
     snaps = [_make_snapshot("20200601120000", f"https://example.com/p{i}") for i in range(10)]
     assert _allocate_budget_by_year(snaps, 50) == snaps
