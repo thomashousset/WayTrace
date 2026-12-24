@@ -1059,7 +1059,7 @@ async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[di
         )
         rows = await cur.fetchall()
         return [
-            {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"]}
+            {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"].replace("\n", " ")}
             for r in rows
         ]
     finally:

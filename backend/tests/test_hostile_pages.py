@@ -12,7 +12,7 @@ import time
 import pytest
 from selectolax.parser import HTMLParser
 
-from routers.scan import _visible_text
+from services.page_lines import with_breaks
 from services.extractor import finalize_accum, new_accum, process_page
 from services.extractor.helpers import MAX_NESTING, limit_nesting
 from services.extractor.url_credentials_extract import mask_url_passwords
@@ -43,7 +43,7 @@ def _read(html):
     page = {"timestamp": "20200101000000", "url": "http://ex.com/", "html": html, "response_headers": {}}
     accum = new_accum()
     process_page(page, "ex.com", accum, None, {})
-    mask_url_passwords(_visible_text(html))
+    mask_url_passwords(with_breaks(html))
     return accum
 
 
@@ -81,7 +81,7 @@ def test_what_is_written_too_deep_is_still_read():
     results = finalize_accum(_read(html), None)
     assert {e["value"] for e in results["emails"]} == {"deep@ex.com", "last@ex.com"}
     assert any("partner.org" in str(link) for link in results["outgoing_links"])
-    text = _visible_text(html)
+    text = with_breaks(html)
     assert "deep@ex.com link last@ex.com" in text
 
 
