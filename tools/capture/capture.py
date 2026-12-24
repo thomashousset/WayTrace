@@ -199,7 +199,7 @@ SCREENS = (
            note="The detail of a block of server code served unprocessed."),
     Screen("72-report-url-credentials", "/s/{report}?cat=url_credentials", sizes=BOTH, scroll="#r2-main@76",
            expect="#r2-main .r2-row", note="A login written in a URL: the password is masked."),
-    Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-sides",
+    Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-scans",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
 
     # -- an instance that offers Common Crawl (off by default) ------------------

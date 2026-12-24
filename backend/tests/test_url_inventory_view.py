@@ -102,3 +102,14 @@ def test_a_cut_list_is_asked_again_alone_up_to_a_thousand():
 
 def test_the_removals_lead_the_transitions():
     assert "'live->removed'" in _fn("_cmpUrls")
+
+
+def test_what_only_one_scan_read_is_folded_and_counted():
+    # Fifty images "page not read again" opened the comparison: a difference of
+    # reading, not of the site. They are the last line of their category.
+    assert "'not_reread', 'not_listed'" in APP[APP.index("const CMP_SILENT"):][:80]
+    table = _fn("_cmpTable")
+    assert table.index("silent(c.appeared), urls, true") > table.index("_cmpRows('changed'")
+    assert "{n}" in _en("cmp.silent") and "says nothing" in _en("cmp.silent")
+    # The four counts of a category are columns, and each head sorts by its own.
+    assert "cmpSort(${jsArg(k)})" in _fn("_cmpFindings") and "_cmp.sort === k" in _fn("cmpSort")
