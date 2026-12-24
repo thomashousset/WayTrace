@@ -382,3 +382,24 @@ def test_a_token_has_its_fingerprint_in_the_later_scan_only():
         return found["appeared"], found["disappeared"]
     assert totals("eyJhbGci...", "eyJhbGci... #f04948c1", judged=False) == (0, 0)
     assert totals("eyJhbGci... #00000000", "eyJhbGci... #f04948c1", judged=True) == (1, 1)
+
+
+@needs_node
+def test_each_count_is_called_by_what_it_counts():
+    item = [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact")]
+    more = [{**item[0], "occurrences": 5}]
+    made = [scan_compare.compare(_scan(item, judged=j), _scan(more, judged=j)) for j in (True, False)]
+    out = page(f"""page.win.__d = {json.dumps(made)};
+      out.en = page.run("__d.map(d => _cmpHTML(d))"); out.fr = page.run("LANG = 'fr'; __d.map(d => _cmpHTML(d))");
+      out.address = page.run("_cmpChange({{ captures: [3, 4] }})");""")
+    def plain(html):
+        return html.replace("&nbsp;", " ").replace("\u00a0", " ")
+    out = {"en": [plain(h) for h in out["en"]], "fr": [plain(h) for h in out["fr"]], "address": plain(out["address"])}
+    # Captures read that show it, the word of the report; in two scans of 3.0,
+    # which counted a value several times a page, the times it was met.
+    assert "captures 1 → 5" in out["en"][0] and "captures 1 → 5" in out["fr"][0]
+    assert "occurrences 1 → 5" in out["en"][1] and "occurrences 1 → 5" in out["fr"][1]
+    assert "captures 3 → 4" in out["address"]
+    assert "occurrence" not in (out["en"][0] + out["fr"][0]).lower()
+    # The months of the pages it chose, which are not those of its values.
+    assert "Period of the pages" in out["en"][0] and "Values seen" not in out["en"][0]

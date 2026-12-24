@@ -1633,7 +1633,7 @@ const I18N_EN = {
   'cmp.one.changed': "Changed",
   'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
   'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
-  'cmp.span': "Values seen",
+  'cmp.span': "Period of the pages",
   'cmp.index_last': "Latest capture",
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
@@ -1671,7 +1671,8 @@ const I18N_EN = {
   'cmp.abs.not_listed_t': "The other scan's index does not list this address: most often outside its window or past its ceiling. The archive seldom deletes captures.",
   'cmp.f.first_seen': "first seen",
   'cmp.f.last_seen': "last seen",
-  'cmp.f.occurrences': "occurrences",
+  'cmp.f.occurrences': "captures",
+  'cmp.f.met': "occurrences",
   'cmp.f.presence': "presence",
   'cmp.f.state': "state",
   'cmp.f.captures': "captures",
@@ -3206,7 +3207,7 @@ const I18N = {
     'cmp.one.changed': "Changée",
     'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
     'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
-    'cmp.span': "Valeurs vues",
+    'cmp.span': "Période des pages",
     'cmp.index_last': "Dernière capture",
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
@@ -3244,7 +3245,8 @@ const I18N = {
     'cmp.abs.not_listed_t': "L'index de l'autre scan ne répertorie pas cette adresse : le plus souvent hors de sa fenêtre ou au-delà de son plafond. L'archive supprime rarement des captures.",
     'cmp.f.first_seen': "première vue",
     'cmp.f.last_seen': "dernière vue",
-    'cmp.f.occurrences': "occurrences",
+    'cmp.f.occurrences': "captures",
+    'cmp.f.met': "occurrences",
     'cmp.f.presence': "présence",
     'cmp.f.state': "état",
     'cmp.f.captures': "captures",
@@ -10071,8 +10073,11 @@ function _cmpVal(v, uid, urls) {
   const q = urls ? 'view=urls&uq=' + encodeURIComponent(s) : 'q=' + encodeURIComponent('"' + s + '"');
   return `<a href="#/s/${encodeURIComponent(uid)}?${q}">${shown}</a>`;
 }
+// A value counts the captures that show it, as in the report. Up to 3.0 it
+// counted the times it was met, several to a page: two such scans say that.
 function _cmpChange(ch) {
-  const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
+  const met = !!_cmp.data && (_cmp.data.before || {}).captures_recorded === false;
+  const lab = (k) => { if (k === 'occurrences' && met) k = 'met'; const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
   // The presence of a value in the words of the report, not of its file.
   const st = (v) => R2_STATE[R2_PRESENCE[v]];
   const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && st(v) ? t(st(v).label) : String(v);
