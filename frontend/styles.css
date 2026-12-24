@@ -764,9 +764,8 @@
        wordmark of the bar starts, so it no longer jumps from one screen to
        the next (there were eight page widths). Inside the frame the content
        takes one of three measures, set left: prose, form, or all of it. The
-       report is the one page that goes wider, to use a large screen; home is
-       the one centred page. The names after .page are the wrappers each view
-       already had. */
+       report is the one page that goes wider, to use a large screen. The
+       names after .page are the wrappers each view already had. */
     .page, .pub-page, .scope-page, .results-page, .history-page, .themes-page, .setup-page, .cl-page, .legal-page, .notfound-page {
       width: min(100% - 2 * var(--gutter), var(--w-app)); margin-inline: auto;
       padding: var(--sp-8) 0 var(--sp-16);
@@ -795,51 +794,76 @@
       color: var(--text); overflow-wrap: anywhere;
     }
 
-    /* ===== HOME ===== */
-    #view-home.active {
-      min-height: calc(100dvh - var(--h-nav));
-      display: flex; flex-direction: column;
-    }
-    .home-hero {
-      flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3);
-      width: min(100% - 2 * var(--gutter), var(--w-form)); margin: 0 auto;
-      /* Held in the upper third rather than on the midline. */
-      padding: clamp(var(--sp-6), 9vh, 112px) 0 var(--sp-6);
-    }
-    .home-title { font-size: var(--fs-2xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: var(--ls-tight); color: var(--text); text-wrap: balance; }
+    /* ===== HOME, A SCAN UNDER WAY, MY SCANS =====
+       Three pages read quickly, by the same few rules. Two weights: 400 for
+       what is read, 500 for a title, the head of a column, a button. Text at
+       15px, tables at 14px. Things of one kind line up in a table whose
+       columns are named. */
+    :root { --rd-text: .9375rem; --rd-title: 1.75rem; --rd-sec: 1.0625rem; }
+    .sec-h { font-size: var(--rd-sec); font-weight: var(--fw-medium); line-height: var(--lh-snug); color: var(--text); }
+    /* Edge to edge: the strata, and nothing else. */
+    .home-ex, .run-strata { position: relative; margin-inline: calc(50% - 50vw); }
 
-    /* The version, above the promise. It is a button: hover (or a tap) opens
-       what is new in it. Still, upright, in the site's sans. */
-    .home-title-wrap { position: relative; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: var(--sp-2); }
-    .home-ver { position: relative; z-index: 1; font-size: var(--fs-sm); }
-    .home-ver-btn { display: inline-flex; align-items: baseline; gap: var(--sp-1-5); padding: var(--sp-0-5) var(--sp-1); border: 0; border-radius: var(--radius-sm); background: none;
-      font: inherit; font-weight: var(--fw-medium); color: var(--text-dim); white-space: nowrap;
+    /* Each line is a grid with the columns of its table (--cols), so a link
+       can cover a whole line and a phone can lay it out another way. The
+       roles are written in the markup: a display other than table can cost
+       them. */
+    .tbl { display: block; width: 100%; font-size: var(--fs-base); line-height: var(--lh-snug); color: var(--text); }
+    .tbl thead, .tbl tbody { display: block; }
+    .tbl tr {
+      position: relative; isolation: isolate; display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: var(--sp-5);
+      min-height: 37px; border-bottom: 1px solid var(--border-subtle);
+    }
+    .tbl thead tr { min-height: 32px; border-bottom-color: var(--border); }
+    .tbl th { font: var(--fw-medium) var(--fs-sm)/var(--lh-snug) var(--font); text-align: left; white-space: nowrap; color: var(--text-dim); }
+    .tbl td { min-width: 0; }
+    .tbl .c-num { text-align: right; }
+    .tbl .c-num, .tbl .c-date, .tbl .c-when, .tbl .c-period { font-variant-numeric: tabular-nums; }
+    .tbl .c-date, .tbl .c-when, .tbl .c-period, .tbl .c-status, .tbl .c-state { white-space: nowrap; }
+    .tbl .c-dom { overflow-wrap: anywhere; }
+    .tbl .c-state { display: flex; align-items: center; gap: var(--sp-2); }
+    .tbl .c-status { display: flex; align-items: center; gap: var(--sp-2); }
+    .tbl .c-status .ring { width: 12px; height: 12px; }
+    /* The link of a line covers it; what can be pressed beside it is above. */
+    .row-link::after { content: ""; position: absolute; inset: 0; }
+    .row-link:focus-visible { outline: none; }
+    .tbl tr:has(.row-link)::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--sp-2) * -1); border-radius: var(--radius-sm); }
+    .tbl tr:has(.row-link):hover::before { background: var(--surface2); }
+    .tbl tr:has(.row-link:focus-visible)::before { outline: 2px solid var(--focus); }
+
+    /* ===== HOME ===== */
+    #view-home.active { min-height: calc(100dvh - var(--h-nav)); display: flex; flex-direction: column; }
+    .home-page, .home-foot { width: min(100% - 2 * var(--gutter), var(--w-app)); margin-inline: auto; }
+    .home-page { flex: 1; padding: var(--sp-6) 0 var(--sp-6); }
+    .home-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-6); }
+    .home-title { font-size: 2rem; font-weight: var(--fw-medium); line-height: var(--lh-tight); color: var(--text); text-wrap: balance; }
+
+    /* The version. It is a button: hover (or a tap) opens what is new in it.
+       Still, upright, in the site's sans. */
+    .home-ver { position: relative; z-index: var(--z-sticky); flex: none; font-size: var(--fs-sm); }
+    .home-ver-btn { display: inline-flex; align-items: baseline; gap: var(--sp-1-5); padding: var(--sp-0-5) 0; border: 0; border-radius: var(--radius-sm); background: none;
+      font: inherit; color: var(--text-dim); white-space: nowrap;
       transition: color var(--dur-1); }
     .home-ver-n { font-variant-numeric: tabular-nums; }
-    .home-ver-new { font-weight: var(--fw-regular); color: var(--text-faint); }
-    .home-ver-new::before { content: '·'; margin-right: var(--sp-1-5); }
+    .home-ver-new { color: var(--text-dim); }
     .home-ver-btn:hover, .home-ver-btn:hover .home-ver-new { color: var(--text); }
-    .home-ver-pop { position: absolute; top: calc(100% + var(--sp-2)); left: 0; width: 330px; padding: var(--sp-3) var(--sp-4);
+    .home-ver-pop { position: absolute; top: calc(100% + var(--sp-2)); right: 0; width: 360px; padding: var(--sp-3) var(--sp-4);
       text-align: left; opacity: 0; visibility: hidden; transition: opacity var(--dur-2), visibility var(--dur-2); }
     .home-ver.open .home-ver-pop { opacity: 1; visibility: visible; }
-    .home-ver-pop .hv-k { margin-bottom: var(--sp-2); font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
-    .home-ver-pop ul { padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
-    .home-ver-pop li { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text); }
-    .home-ver-pop .hv-all { display: inline-block; margin-top: var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text);
+    .home-ver-pop .hv-k { margin-bottom: var(--sp-2); font: var(--fw-medium) var(--fs-base)/var(--lh-snug) var(--font); color: var(--text); }
+    .home-ver-pop ul { padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1-5); }
+    .home-ver-pop li { font-size: var(--fs-base); line-height: var(--lh-snug); color: var(--text); }
+    .home-ver-pop .hv-all { display: inline-block; margin-top: var(--sp-3); font-size: var(--fs-base); color: var(--text);
       text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .home-ver-pop .hv-all:hover { text-decoration-color: var(--accent); }
-    @media (max-width: 639px) {
-      .home-ver-pop { width: min(330px, calc(100vw - 32px)); }
-      .home-title { font-size: var(--fs-xl); }
-    }
 
-    .home-sub { font-size: var(--fs-md); line-height: var(--lh-body); color: var(--text-dim); max-width: 62ch; }
+    .home-sub { max-width: 66ch; margin-top: var(--sp-2); font-size: var(--rd-text); line-height: 1.5; color: var(--text); text-wrap: pretty; }
 
     /* The search field of the home page: the widest field of the interface,
        with the one filled button of the page inside it. */
     .home-search {
       display: flex; align-items: center; gap: var(--sp-2);
-      width: 100%; height: 48px; margin-top: var(--sp-4); padding: 0 var(--sp-1) 0 14px;
+      width: 100%; max-width: 720px; height: 52px; margin-top: var(--sp-4); padding: 0 var(--sp-1-5) 0 14px;
       background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
       transition: border-color var(--dur-1), box-shadow var(--dur-2);
     }
@@ -859,61 +883,76 @@
     .home-search-btn { flex: none; }
     /* The search guide: what WayTrace scans, said when the input is not a
        website. In the flow under the field. */
-    .home-guide { width: 100%; }
+    .home-guide { max-width: 75ch; margin-top: var(--sp-3); padding: 0; border: 0; background: none; font-size: var(--rd-text); line-height: 1.5; }
+    .home-guide b { font-weight: inherit; }
     .home-guide-btn { margin: var(--sp-2) var(--sp-2) 0 0; }
-    .home-hint { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
-    .home-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-5); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text-dim); }
-    .home-facts li { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
-    .home-facts .ic { color: var(--text-faint); }
 
-    /* A report preview, then the scans of this instance. */
-    .home-sec { width: 100%; margin-top: var(--sp-8); }
-    .home-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
-    .home-sec-link { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .home-sec-link:hover { color: var(--text); }
-    .home-sample-rows { padding: var(--sp-1) var(--sp-4); }
-    .home-srow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 112px 128px 100px; align-items: center; gap: var(--sp-3); min-height: 44px; font-size: var(--fs-sm); }
-    .home-srow + .home-srow { border-top: 1px solid var(--border-subtle); }
-    /* The preview's lines take turns (_homeRotate): one fades out, the next
-       slides in and draws its trace from the first sighting to the last. */
-    .home-srow[data-i] { transition: opacity .3s ease, transform .3s ease; }
-    .home-srow.is-out { opacity: 0; transform: translateX(-6px); }
-    .home-srow.is-in { animation: home-row-in .45s ease-out both; }
-    .home-srow.is-in .trace-bar { transform-origin: left center; animation: home-trace-draw .7s .15s ease-out both; }
-    .home-srow.is-in .trace-b { animation: home-row-in .3s .7s ease-out both; }
-    .home-sample-rows .home-srow:not(.is-in) .trace-bar { transform-origin: left center; animation: home-trace-draw .9s ease-out both; }
-    @keyframes home-row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-    @keyframes home-trace-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    @media (prefers-reduced-motion: reduce) {
-      .home-srow[data-i], .home-srow.is-in, .home-srow.is-in .trace-bar, .home-srow.is-in .trace-b,
-      .home-sample-rows .home-srow .trace-bar { transition: none; animation: none; }
+    /* The example: its words stand over its first years, where the ground is
+       still low, and the drawing takes the width of the window. */
+    .home-ex { margin-top: var(--sp-8); }
+    .home-ex-say { position: absolute; z-index: 1; top: 0; left: max(var(--gutter), calc((100% - var(--w-app)) / 2)); width: min(24%, 340px); }
+    .home-ex-say p { margin-top: var(--sp-1); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    .home-ex .strata { --st-h: 180px; padding-top: 52px; }
+    .home-ex .st-pin-l, .home-ex .st-pin-l small { font-size: var(--fs-sm); }
+    .home-ex .st-pin-l small { color: var(--text-dim); }
+    .home-ex .st-pin.is-extra.is-extra .st-pin-l { display: grid; }
+
+    /* Findings, then the scans of this instance: beside each other only where
+       both keep their columns whole. */
+    .home-tables { display: grid; gap: var(--sp-8) var(--sp-12); margin-top: var(--sp-5); }
+    .home-sec { min-width: 0; }
+    .home-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-1); }
+    .home-sec-link { font-size: var(--fs-base); color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .home-sec-link:hover { color: var(--text); text-decoration-color: var(--accent); }
+    /* On its own, no wider than an eye crosses without losing the line. */
+    .home-sample { max-width: 960px; }
+    .home-sample .tbl { --cols: 200px minmax(0, 1fr) 92px 92px 92px; }
+    .home-scans .tbl { --cols: minmax(0, 1fr) 56px 112px 84px; }
+    .home-scans .tbl tr { column-gap: var(--sp-4); }
+    .home-scans .tbl .c-dom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (min-width: 1240px) {
+      .home-tables:has(.home-scans:not([hidden])) { grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); }
     }
-    .home-sval { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
-    /* The category, tinted by its tier: one chip says both. */
-    .home-chip { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      padding: 2px var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.5;
-      color: var(--tier-context); background: var(--tier-context-soft); }
-    .home-chip.tier-leak { color: var(--tier-leak); background: var(--tier-leak-soft); }
-    .home-chip.tier-pivot { color: var(--tier-pivot); background: var(--tier-pivot-soft); }
-    .home-chip.tier-background { color: var(--tier-background); background: var(--tier-background-soft); }
-    .home-top { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-    .home-sdates { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
-    .home-srow > .tag { justify-self: start; }
-    .home-scan-list { overflow: hidden; }
-    .home-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 16px; align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-4); color: var(--text); transition: background-color var(--dur-1); }
-    .home-scan + .home-scan { border-top: 1px solid var(--border-subtle); }
-    .home-scan:hover { background: var(--surface2); }
-    .home-scan-d { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
-    .home-scan-w { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
-    .home-scan-go { color: var(--text-faint); }
+    /* The findings take turns (_homeRotate): one fades out, the next in. */
+    .home-srow[data-i] { transition: opacity .25s ease; }
+    .home-srow.is-out { opacity: 0; }
+    .home-srow.is-in { animation: row-in .35s ease-out both; }
+    @keyframes row-in { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .home-srow[data-i], .home-srow.is-in { transition: none; animation: none; } }
+    .home-sval { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
+    /* A category: the shape of its level, its name in the colour of the text. */
+    .home-chip { display: flex; align-items: center; gap: var(--sp-2); }
+    .home-chip .shape { margin-inline: 1px; }
+    .home-chip.tier-pivot .shape { margin-inline: 0; }
+
+    @media (max-width: 899px) {
+      .home-ex-say { position: static; width: auto; padding-inline: var(--gutter); }
+      .home-ex .strata { --st-h: 170px; }
+    }
+    /* A phone: the value first, then what it is and when it was seen. */
     @media (max-width: 639px) {
-      .home-srow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "chip dates" "val val"; gap: var(--sp-1) var(--sp-2); padding: 10px 0; }
-      .home-chip { grid-area: chip; }
-      .home-sval { grid-area: val; }
-      .home-sdates { grid-area: dates; justify-self: end; }
-      .home-srow > .trace, .home-srow > .tag { display: none; }
-      .home-scan { grid-template-columns: minmax(0, 1fr) auto 16px; }
-      .home-scan-w { grid-column: 1; grid-row: 2; }
+      .home-page { padding-top: var(--sp-5); }
+      .home-top { flex-direction: column-reverse; align-items: flex-start; }
+      .home-title { font-size: 1.5rem; }
+      .home-ver-btn { min-height: 28px; align-items: center; }
+      .home-ver-pop { left: 0; right: auto; width: min(360px, calc(100vw - 2 * var(--gutter))); }
+      .home-search { margin-top: var(--sp-5); }
+      /* The marks keep their words, on the side where there is room, without
+         their dates. */
+      .home-ex .strata { padding-top: 40px; }
+      .home-ex .st-pin.st-pin.st-pin .st-pin-l { display: grid; left: auto; right: 6px; }
+      .home-ex .st-pin-l small { display: none; }
+      .home-sample thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .home-sample .tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "val state" "cat dates"; gap: var(--sp-1) var(--sp-3); padding: 10px 0; }
+      .home-sample .tbl .c-val { grid-area: val; }
+      .home-sample .tbl .c-cat { grid-area: cat; }
+      .home-sample .tbl .c-state { grid-area: state; justify-self: end; }
+      .home-sample .tbl .c-first { grid-area: dates; justify-self: end; padding-right: 78px; }
+      .home-sample .tbl .c-last { grid-area: dates; justify-self: end; }
+      .home-sample .tbl .c-last::before { content: "– "; }
+      .home-scans .tbl { --cols: minmax(0, 1fr) 52px 88px; }
+      .home-scans .tbl tr { min-height: 48px; }
+      .home-scans .tbl .c-when, .home-scans .tbl th:last-child { display: none; }
     }
 
     /* Status dot of the service (and of a setting's risk): colour and, next to
@@ -924,16 +963,15 @@
     .hs-dot.down { background: var(--danger); }
     .hs-dot-none { visibility: hidden; }
     /* One footer line. It carries state first (silent while normal), then the
-       standing facts. Small and faint on purpose: it must be readable without
-       ever competing with the search field above it. */
+       standing facts. Small on purpose: it must be readable without ever
+       competing with the search field above it. */
     .home-foot {
-      display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4);
-      width: min(100% - 2 * var(--gutter), var(--w-form)); margin: 0 auto; padding: var(--sp-4) 0 var(--sp-6);
-      border-top: 1px solid var(--border-subtle);
-      font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint);
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); padding: var(--sp-3) 0 var(--sp-4);
+      font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim);
     }
     .home-foot > :first-child { margin-right: auto; }
-    .home-foot a { color: var(--text-faint); text-decoration: none; border-radius: 2px; }
+    .home-foot #home-status-line .sep { display: inline; margin-inline: var(--sp-1); }
+    .home-foot a { color: var(--text-dim); text-decoration: none; border-radius: 2px; }
     .home-foot a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
     /* The gap separates the links; the dots stay in the markup for a reader
        that has no stylesheet. */
@@ -2369,7 +2407,6 @@
        Under 640px a page is one column. What follows is what no component
        settles by itself. */
     @media (max-width: 639px) {
-      .home-hero { padding-top: var(--sp-8); }
       .pub-head { flex-direction: column; align-items: stretch; }
       .pub-actions .btn { flex: 1; }
       .pub-state-card { padding: var(--sp-4); }
