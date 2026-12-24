@@ -247,6 +247,8 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta`, `pages` and `results` as JSON. A failed scan has `meta.error`, and `{}` for `results`. |
 | `GET /api/s/{url_id}/export.jsonl` | JSON Lines (`application/x-ndjson`): a `scan` record, then one `finding` record per line, with the same keys for every category. The format of `python -m waytrace scan --format jsonl`; fields in [SCHEMA.md](SCHEMA.md). |
 | `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source`, `captures`, `presence`, `presence_at`, `proof`: the first capture that shows the value, the last one, and how many do; then `presence`, `presence_at` and `proof`, whether it is still there, the day that settles it and the address of the capture that proves it (empty where nothing is said, and for a scan saved before they were kept, `presence` aside). A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
+| `GET /api/s/{url_id}/export.waytrace` | The whole scan as a WayTrace archive (gzip), to keep it or import it elsewhere: findings, captures, addresses, text of the pages, icons, in clear. `X-WayTrace-Checksum` has its checksum. `409` with `error: "not_archivable"` for a scan that did not complete. See [ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md). |
+| `POST /api/import` | Store the scan of such a file, sent as the body of the request (50 MB at most), under a new id: `{ "url_id", "domain", "case_ignored" }`, the last one `true` when the file also had a case file, which the server does not read. `422` with an `error` code when it is refused, `404` where the import is off. See [ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md#what-is-refused). |
 | `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
 | `GET /api/s/{url_id}/urls.csv` | The same addresses as CSV, every one the filters keep, formulas neutralised as in `export.csv`. |
 | `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
@@ -276,8 +278,8 @@ empty (the inventory and the changes answer `available: false`).
 and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
 `created_at`, `completed_at`, `findings`, the number of findings, `pages`,
 the pages read, `first` and `last`, the months of the earliest and latest
-page selected, and `strata`, the outline of the site
-([`meta.strata`](SCHEMA.md#meta)), all `null` while a scan has not finished
+page selected, `imported`, whether it was read from a file, and `strata`, the
+outline of the site ([`meta.strata`](SCHEMA.md#meta)), all `null` but `imported` while a scan has not finished
 and `strata` for the scans made before 3.1; newest first) and `next_before`:
 pass it as
 `before` to get the following page; it is `null` on the last one (a page
@@ -751,7 +753,7 @@ one domain do not count, nor do a domain and its own subdomain.
           "url_id": "x0Jm4fJq1cVbYt7uQeWnR2sK", "domain": "meridian-outillage.example",
           "completed_at": "2026-12-20T06:02:44Z", "category": "emails", "at": 1,
           "first_seen": "2009-03", "last_seen": "2016-02",
-          "presence": "present", "presence_at": "2016-02-12"
+          "presence": "present", "presence_at": "2016-02-12", "imported": false
         }
       ]
     }
@@ -765,7 +767,7 @@ one domain do not count, nor do a domain and its own subdomain.
 | `available` | `false` while the scan is not indexed: it has just ended, it was saved by an earlier version and waits its turn, or it is not one of the asker's. `values` and `domains` are then empty. |
 | `values[].category`, `values[].at` | The finding, by its category and its place in `results[category]`, from 0. A value is not repeated here: two findings may be written the same, and a secret is not written at all. |
 | `values[].domains` | How many other domains have it. `scans` lists 50 of them at most, the earliest seen first. |
-| `values[].scans[]` | One entry per other domain, its latest scan that has the value: the finding there (`category`, `at`), over which period and in what state. `presence` has the values of the [JSON Lines field](SCHEMA.md#a-finding-line) of that name. |
+| `values[].scans[]` | One entry per other domain, its latest scan that has the value, one made here before one read from a file (`imported`): the finding there (`category`, `at`), over which period and in what state. `presence` has the values of the [JSON Lines field](SCHEMA.md#a-finding-line) of that name. |
 | `domains` | Every other domain, with how many findings it shares, the most first. |
 
 `/s/{url_id}?at={category}.{at}`, after the `#`, opens a report on that finding.
@@ -825,6 +827,7 @@ answers anybody else as if the scan were not indexed.
 | `snapshot_ceiling` | The ceiling a scan is trimmed to (`HOSTED_SNAPSHOT_CEILING`); `0` means none. |
 | `max_selected_snapshots` | The longest `selected_snapshots` list a scan request may carry (5000). |
 | `sources` | The archives a scan may read here: `["wayback"]`, or `["wayback", "commoncrawl"]` when `COMMONCRAWL_ENABLED` is set. The scan form offers a choice only in the second case. |
+| `scan_import`, `scan_import_max_bytes` | Whether this instance imports scans from a file (`SCAN_IMPORT_ENABLED`, with the Settings page on), and the largest it takes. |
 | `page_cache` | `true` when this instance keeps pages on disk (`PAGE_CACHE_ENABLED`, with the Settings page on): a scan may then take less time than its number of pages says. Absent otherwise. |
 
 `/api/diagnostics`:
@@ -872,7 +875,8 @@ the environment.
   `DELETE`: `PUT /api/config` fails its preflight request, so an interface
   served elsewhere cannot save a setting.
 - **`413`, `Request body too large.`**: the body is longer than
-  `MAX_REQUEST_BODY_BYTES` (2 MB by default).
+  `MAX_REQUEST_BODY_BYTES` (2 MB by default). `POST /api/import` has its own
+  limit, 50 MB.
 
 ## Errors
 

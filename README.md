@@ -121,7 +121,11 @@ curl localhost:8000/api/s/<url_id>
 
 Reports export as JSON, JSON Lines, CSV, or a single HTML file that opens
 offline with no server under it; the addresses of the site export as CSV or
-text. The page also makes a report of the findings you kept, with their dates,
+text. The whole scan can be saved in one `.waytrace` file, to keep it after it
+expires or to open it in another WayTrace with every view and without a request
+to archive.org ("My scans", "Open a file"): the file is not encrypted, and
+nothing proves what a file you are given says
+([docs/ARCHIVE_FORMAT.md](docs/ARCHIVE_FORMAT.md)). The page also makes a report of the findings you kept, with their dates,
 their captures and your notes (Markdown, or on paper), and the same as a STIX
 2.1 bundle or a MISP event; these are built in your browser. Full endpoint
 reference: [docs/API.md](docs/API.md).
@@ -163,6 +167,10 @@ python -m waytrace changes <url_id> --page example.com/team
 
 # Which of the scans have this address, account, phone or company number
 python -m waytrace search jane.doe@example.com
+
+# A saved scan in one file, then opened somewhere else
+python -m waytrace export <url_id> -o example.waytrace
+python -m waytrace import example.waytrace
 ```
 
 With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
@@ -346,8 +354,11 @@ with this instance's address and User-Agent.
   archived pages themselves, whole and unencrypted, with whatever secrets and
   personal data they hold, so that a new scan does not ask archive.org for them
   again. They go with the last scan that read them.
+- **Imported from a file**: what the file holds is kept like a scan made here,
+  and goes the same way. A file you save is yours to delete.
 - **In the browser**: the theme, the language, how you like a report laid out,
-  and your case file. None of it is sent.
+  and your case file. None of it is sent; the page can add the case file to a
+  `.waytrace` file it saves, in your browser, if you tick the box.
 
 Unless you move it, all of it is in the folder of the database (`/data` in
 Docker). A link followed from a report is a visit of yours: to web.archive.org,
@@ -368,6 +379,7 @@ The settings are in `.env`. The ones worth knowing:
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it: a large domain is then read in full, for hours |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
+| `SCAN_IMPORT_ENABLED` | `1` | Open scans saved in a `.waytrace` file. Always off with `CONFIG_PANEL_ENABLED=0` |
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
 | `TRUST_PROXY_HEADERS` | `0` | `1` when a reverse proxy you control sets `X-Real-IP` or `X-Forwarded-For`. At `0` those headers are ignored |
 | `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser |
