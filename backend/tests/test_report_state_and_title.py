@@ -33,7 +33,10 @@ def test_opening_a_category_no_longer_empties_the_filter():
 def test_the_filtered_view_can_be_narrowed_and_widened_again():
     main = _fn("report2RenderMain")
     assert "report2State.filterCat" in main
-    assert "filter.in" in main and "filter.widen" in main and "filter.clear" in main
+    assert "filter.in" in main and "filter.widen" in main
+    # The cross of the field empties it, wherever the list is.
+    index = (Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert re.search(r'id="r2-filterx" onclick="report2FilterClear\(\)"[^>]*data-i18n-aria="filter.clear"', index)
     # An empty filter cannot stay narrowed to a category nobody sees.
     assert "if (!_r2Query()) report2State.filterCat = null;" in _fn("report2Filter")
 
@@ -70,7 +73,7 @@ def test_what_is_read_from_the_address_is_checked():
     # A view and a grouping are taken from the list of those that exist.
     assert "R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats'" in read
     assert "R2_GROUPS.includes(p.get('g')) ? p.get('g') : ''" in read
-    assert ".slice(0, 200)" in read
+    assert ".slice(0, 500)" in read
 
 
 def test_back_and_forward_inside_a_report_do_not_reload_it():

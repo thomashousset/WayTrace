@@ -1811,7 +1811,7 @@
     .strata.is-new .st-fig { animation: st-lay 700ms var(--ease-in-out) both; }
     @keyframes st-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
     @container strata (max-width: 760px) {
-      .st-pin-l, .st-axis .is-minor { display: none; }
+      .st-pin-l, .st-axis .is-minor, .st-axis .is-late { display: none; }
     }
     .strata-mini { padding: 0; }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
@@ -1858,11 +1858,30 @@
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
     .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .r2-qhelp { width: min(560px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
-    .r2-qhelp td { padding: 3px 0; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text); vertical-align: top; }
-    .r2-qhelp td:first-child { padding-right: var(--sp-4); white-space: nowrap; }
-    .r2-qhelp code { font-size: var(--fs-sm); }
-    .r2-qerr { margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--warn); }
+    .r2-qhelp { width: min(660px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
+    .r2-qhelp table { width: 100%; border-collapse: collapse; }
+    .r2-qhelp td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); vertical-align: top; }
+    .r2-qhelp tr:first-child td { border-top: 0; }
+    .r2-qhelp td:first-child { width: 47%; padding-right: var(--sp-4); }
+    .r2-qhelp td code { display: inline-block; margin-right: var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    /* The cross that empties the field stands where its shortcut was. */
+    .r2-filterx { position: absolute; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: calc(100% - 6px); padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--bg); color: var(--text-dim); }
+    .r2-filterx:hover { background: var(--surface3); color: var(--text); }
+    .field > .input:has(~ .r2-filterx:not([hidden])) { padding-right: 34px; }
+    .r2-qhelp { max-height: min(640px, calc(100vh - 220px)); overflow-y: auto; }
+    .r2-qhelp h3 { margin: var(--sp-3) 0 var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+    /* Every field of the report with how many findings have it. */
+    .r2-qfs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 var(--sp-3); }
+    .r2-qfs button { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); min-width: 0; padding: 3px var(--sp-1); border: 0; border-radius: var(--radius-sm); background: none; text-align: left; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-qfs button:hover { background: var(--surface2); }
+    .r2-qfs code { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+    .r2-qerr { margin-bottom: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .r2-qerr ul { list-style: none; }
+    .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
+    /* Why a row is there, when its value does not say so. */
+    .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
+    .r2-why code { font-size: var(--fs-sm); color: var(--text); }
+    .r2-why mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
     #report2.is-alone .r2-rail, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
     #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-alone .r2-main { padding-left: 0; }
@@ -2188,7 +2207,6 @@
     /* A phone: the query bar is not sticky (its rows would take the screen),
        the rail is a sheet opened from it, a finding takes two lines. */
     @media (max-width: 639px) {
-      .rp-query { position: static; }
       .rq-cat { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: space-between; }
       .rq-cat > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
       /* The icon alone on screen; the word stays in the name of the tab
@@ -2198,7 +2216,17 @@
         overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
       }
       .rq-filter { flex: 1 1 100%; max-width: none; }
+      .rq-find { flex: 1 1 100%; flex-wrap: wrap; }
+      .rq-find > .wt-menu { flex: 1 1 0; position: static; }
+      .rq-find > .wt-menu > summary { width: 100%; justify-content: center; }
+      .rp-query { position: relative; top: 0; }
+      .rq-find > .wt-menu > .wt-menu-pop { left: 0; right: 0; top: auto; width: auto; min-width: 0; margin-top: var(--sp-1-5); }
+      .r2-qhelp td { display: block; width: auto; padding: var(--sp-1) 0; }
+      .r2-qhelp td:first-child { width: auto; padding-bottom: 0; }
+      .r2-qhelp td + td { padding-top: 0; border-top: 0; }
+      .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
+      .st-peak { top: 2px; }
       .r2-views { flex: 1 1 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }

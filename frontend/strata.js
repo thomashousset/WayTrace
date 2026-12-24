@@ -146,7 +146,7 @@ const Strata = (() => {
       const i = Math.max(0, y * 12 - m.lo), x = x01(m, i);
       if (y === y0) out.push({ x: 0, t: y, end: 'l' });
       else if (y === y1) out.push({ x: 1, t: y, end: 'r' });
-      else if ((y - y0) % step === 0 && x < 0.95 && x > 0.04) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1 });
+      else if ((y - y0) % step === 0 && x < 0.95 && x > 0.04) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1, late: x > 0.8 });
     }
     return out;
   }
@@ -180,7 +180,7 @@ const Strata = (() => {
     const most = Math.max(1, ...(o.lane || []).map(k => k.n));
     const lane = !o.lane ? '' : `<div class="st-lane">` + o.lane.filter(k => k.m >= m.lo && k.m <= m.hi).map(k =>
       `<button type="button" class="st-mark" data-m="${Number(k.m)}" style="--x:${pct(x01(m, k.m - m.lo))};--n:${(0.35 + 0.65 * k.n / most).toFixed(2)}" aria-label="${esc(k.title)}" title="${esc(k.title)}"></button>`).join('') + `</div>`;
-    const ax = axis(m).map(t => `<span class="${t.end ? 'is-' + t.end : t.minor ? 'is-minor' : ''}" style="--x:${pct(t.x)}">${esc(t.t)}</span>`).join('');
+    const ax = axis(m).map(t => `<span class="${t.end ? 'is-' + t.end : t.minor ? 'is-minor' : t.late ? 'is-late' : ''}" style="--x:${pct(t.x)}">${esc(t.t)}</span>`).join('');
     return `<div class="strata${o.enter ? ' is-new' : ''}">`
       + `<div class="st-plot" role="img" aria-label="${esc(o.aria)}">${svg}`
       + (tail ? `<i class="st-tail" style="width:${pct(tail)}"></i>` : '')
