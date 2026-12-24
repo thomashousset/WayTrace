@@ -39,7 +39,7 @@ from loguru import logger
 
 from config import settings
 from services import archive_events, archive_health, archive_rate, refusals
-from services.net_guard import GuardedResolver, guarded_wayback_get
+from services.net_guard import GuardedResolver, guarded_wayback_get, no_silent_retry
 from services import identity
 from services.scraper import (
     PacedRedirects, _get_global_sem, error_body, escapes_archived_site, read_body,
@@ -305,7 +305,8 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
                 # it, so archive.org nearly always answers with a redirect to
                 # the capture it has: PacedRedirects gives that second request
                 # its own rate token.
-                async with guarded_wayback_get(PacedRedirects(session), url) as resp:
+                paced = PacedRedirects(session, lambda: archive_events.note_request("favicon"))
+                async with guarded_wayback_get(paced, url) as resp:
                     if resp.status != 200:
                         incident = archive_events.classify_status(resp.status)
                         if incident is not None:
@@ -372,6 +373,7 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
 
     connector = aiohttp.TCPConnector(resolver=GuardedResolver(), limit=settings.archive_global_concurrency)
     async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers) as session:
+        no_silent_retry(session)
         tasks.extend(asyncio.ensure_future(_one(session, it, u)) for it, u in targets)
         try:
             await asyncio.gather(*tasks, return_exceptions=True)

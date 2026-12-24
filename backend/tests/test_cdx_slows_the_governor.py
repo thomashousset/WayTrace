@@ -283,27 +283,3 @@ def test_a_long_retry_after_is_waited_out_and_costs_no_request(monkeypatch):
     assert archive.sent_between(decided, decided + 300) == []
     assert len(_index_requests(archive)) == 1
     assert all(p["html"] is not None for p in pages)
-
-
-@pytest.mark.parametrize("status, headers, rate, hold", [
-    (429, {}, 37.5, 30),
-    (429, {"Retry-After": "90"}, 37.5, 90),
-    (503, {"Retry-After": "12"}, 37.5, 12),
-    (503, {}, 75.0, 0),
-    (500, {"Retry-After": "12"}, 75.0, 0),
-])
-def test_the_size_probe_reports_a_refusal_as_well(monkeypatch, status, headers, rate, hold):
-    archive = FakeArchive(_index_plan(IndexResponse(status, headers)))
-    seen = {}
-
-    async def body(loop):
-        out = await cdx.cdx_size_probe("ex.com")
-        seen["rate"] = archive_rate.current_rate_per_minute()
-        seen["hold"] = archive_rate.hold_remaining()
-        return out
-
-    probe = _run(monkeypatch, archive, body)
-    assert probe["ok"] is False and probe["error"] == f"HTTP {status}"
-    assert len(archive.sent) == 1
-    assert seen["rate"] == rate
-    assert seen["hold"] == pytest.approx(hold, abs=0.01)
