@@ -170,3 +170,34 @@ def test_a_public_library_or_a_lookalike_is_not_sensitive(url):
 def test_a_route_of_the_target_or_an_unknown_host_is_a_lead(url):
     results = {"js_urls": [{"url": url, **_seen("2020-01", "2020-01")}]}
     assert [h["values"] for h in _hl(results, "js_urls")] == [[url]]
+
+
+# ---------------------------------------------------------------------------
+# The order of the leaks, and one level per value
+# ---------------------------------------------------------------------------
+
+def test_secrets_come_before_files_and_files_before_the_rest():
+    results = {
+        "assets": [{"path": "/backup/site.zip", **_seen("2020-01", "2020-01")}],
+        "endpoints": [{"path": "/.env", **_seen("2020-01", "2020-01")}],
+        "internal_ips": [{"ip": "10.45.3.12", **_seen("2020-01", "2020-01")}],
+        "linked_documents": [{"url": "/f/mots-de-passe.xlsx", **_seen("2020-01", "2020-01")}],
+        "assigned_secrets": [{"value": "DB_PASSWORD=****", **_seen("2020-01", "2020-01")}],
+        "api_keys": [{"type": "AWS", "value": "x", "tier": "secret", **_seen("2020-01", "2020-01")}],
+        "phones": [{"value": "+33188615589", **_seen("2020-01", "2020-01")}],
+    }
+    assert [h["category"] for h in compute_highlights(results, DOMAIN)] == [
+        "assigned_secrets", "api_keys", "linked_documents", "endpoints", "assets", "internal_ips", "phones"]
+
+
+def test_a_value_keeps_the_most_serious_level_it_is_given():
+    """A row's level is read from the value it shows. Two tokens of one issuer
+    are cut to the same text: the harmless one hid the other."""
+    shown = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz..."
+    results = {"jwt_tokens": [
+        {"token": shown, "alg": "HS256", "sensitive_claims": ["role"], **_seen("2020-01", "2020-01")},
+        {"token": shown, "alg": "HS256", "sensitive_claims": [], **_seen("2020-01", "2020-01")},
+        {"token": "eyJother...", "alg": "HS256", "sensitive_claims": [], **_seen("2020-01", "2020-01")},
+    ]}
+    assert [(h["severity"], h["values"]) for h in _hl(results, "jwt_tokens")] == [
+        ("LEAK", [shown]), ("PIVOT", ["eyJother..."])]
