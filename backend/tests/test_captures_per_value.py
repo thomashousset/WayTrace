@@ -93,6 +93,15 @@ def test_the_dates_and_the_count_say_what_the_pages_say():
     assert _one(results, "endpoints", path="/admin/a")["occurrences"] == 3
 
 
+def test_a_running_scan_counts_a_value_once_per_capture_too():
+    # The count of the accumulator, before the report is made.
+    accum = finalize.new_accum()
+    body = f'<img src="https://cdn.{D}/a.png"><img src="https://cdn.{D}/b.png"><a href="https://cdn.{D}/">c</a>'
+    for year in ("2012", "2014"):
+        finalize.process_page(page_of(year, f"https://www.{D}/", body), D, accum, None)
+    assert accum["subdomains"][f"cdn.{D}"]["occurrences"] == 2
+
+
 def test_the_same_capture_read_twice_is_one_capture():
     page = page_of("2015", f"https://www.{D}/contact", JANE)
     results, table = read([page, dict(page)])

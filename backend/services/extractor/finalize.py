@@ -346,7 +346,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
     if page["html"] is None:
         return False
     counts_before = {cat: len(accum[cat]) for cat in ALL_CATEGORIES}
-    touched: list = []
+    touched: dict[int, dict] = {}
     ctx = TOUCHED.set(touched)
     guard, guard_token = guards.begin_page(len(page["html"]))
     try:
@@ -403,7 +403,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
     if processed:
         addr = _page_address(page["url"])
         ts = page["timestamp"]
-        for entry in touched:
+        for entry in touched.values():
             on = entry.setdefault("_seen_on", {})
             if ts > on.get(addr, ""):
                 on[addr] = ts
@@ -422,7 +422,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             guard.dropped[cat] = extra
     # The capture, and every value it showed, those it did not bring included.
     bit = captures.log_of(accum).add(page["timestamp"], page["url"], page.get("source_url"))
-    for entry in touched:
+    for entry in touched.values():
         captures.mark(entry, bit)
     cut = guard.report()
     if cut:
