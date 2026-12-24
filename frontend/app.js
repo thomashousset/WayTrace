@@ -3962,6 +3962,10 @@ const I18N = {
     'hl.context.error_messages.quoted.tip': "Cité dans un article ou une documentation : il concerne le logiciel, pas forcément ce serveur",
     'hl.leak.server_paths.accounts': "{count} chemin(s) serveur avec un nom de compte",
     'hl.leak.server_paths.accounts.tip': "Le nom de compte d'un hébergement ou de la machine d'un développeur : cherchez-le avec le nom d'hôte, dans les fuites et l'historique de code",
+    'hl.leak.internal_hosts': "{count} nom(s) de machine interne",
+    'hl.leak.internal_hosts.tip': "Le nom d'une machine que personne ne joint de l'extérieur : son rôle, et le domaine interne, que des certificats et d'autres fuites peuvent montrer aussi",
+    'hl.pivot.company_registrations': "{count} numéro(s) d'entreprise dans un registre européen",
+    'hl.pivot.company_registrations.tip': "Cherchez l'entreprise dans le registre de son pays : dirigeants, adresse, anciens noms",
     'hl.pivot.server_paths': "{count} chemin(s) serveur",
     'hl.pivot.server_paths.tip': "L'organisation du serveur : son panneau, sa racine web, l'emplacement de ses fichiers",
     'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou une sauvegarde",
@@ -5856,6 +5860,7 @@ const CAT_LABELS = {
   error_messages: 'Error messages',
   server_paths: 'Server paths',
   sensitive_paths: 'Sensitive files',
+  internal_hosts: 'Internal host names',
   cms_components: 'CMS components',
   js_libraries: 'JavaScript libraries',
   external_resources: 'Third-party resources',
@@ -5868,6 +5873,7 @@ const CAT_LABELS = {
   gravatar_hashes: 'Gravatar hashes',
   usernames: 'Account names',
   bank_details: 'Bank details',
+  company_registrations: 'Company numbers (Europe)',
   invite_links: 'Invitation links',
   messaging_handles: 'Messaging handles',
   shared_documents: 'Shared documents',
@@ -5938,6 +5944,7 @@ const CAT_META = {
   error_messages: {level: 'LEAK', group: 'sensitive', personal: false},
   server_paths: {level: 'LEAK', group: 'sensitive', personal: false},
   sensitive_paths: {level: 'LEAK', group: 'sensitive', personal: false},
+  internal_hosts: {level: 'LEAK', group: 'sensitive', personal: false},
   cms_components: {level: 'PIVOT', group: 'tech', personal: false},
   js_libraries: {level: 'CONTEXT', group: 'tech', personal: false},
   external_resources: {level: 'PIVOT', group: 'tech', personal: false},
@@ -5950,6 +5957,7 @@ const CAT_META = {
   gravatar_hashes: {level: 'PIVOT', group: 'identity', personal: false},
   usernames: {level: 'PIVOT', group: 'identity', personal: true},
   bank_details: {level: 'PIVOT', group: 'identity', personal: true},
+  company_registrations: {level: 'PIVOT', group: 'identity', personal: false},
   invite_links: {level: 'PIVOT', group: 'content', personal: false},
   messaging_handles: {level: 'PIVOT', group: 'identity', personal: true},
   shared_documents: {level: 'PIVOT', group: 'content', personal: false},
@@ -6066,6 +6074,8 @@ const CAT_I18N_FR = {
   'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d\'hébergement, la pile, souvent un nom de compte.',
   'Sensitive files': 'Fichiers sensibles',
   'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d\'environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d\'information, outils d\'administration.',
+  'Internal host names': 'Noms de machines internes',
+  'Names of machines that only exist inside a network (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\server\\share), left in links, errors, comments and configurations: what each machine does, how servers are named, the Active Directory domain.': 'Noms de machines qui n\'existent qu\'à l\'intérieur d\'un réseau (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\serveur\\partage), laissés dans des liens, des erreurs, des commentaires et des configurations : le rôle de chaque machine, la façon de nommer les serveurs, le domaine Active Directory.',
   'CMS components': 'Composants de CMS',
   'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
   'JavaScript libraries': 'Bibliothèques JavaScript',
@@ -6090,6 +6100,8 @@ const CAT_I18N_FR = {
   'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l\'instance active les données personnelles.',
   'Bank details': 'Coordonnées bancaires',
   'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l\'instance active les données personnelles.',
+  'Company numbers (Europe)': 'Numéros d\'entreprise (Europe)',
+  'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.': 'Numéros d\'entreprise des pays européens autres que la France : registres allemands (HRB et son tribunal), CIF espagnol, numéros de TVA, numéros britanniques, IDE suisse. Le registre public donne les dirigeants et l\'adresse.',
   'Invitation links': 'Liens d\'invitation',
   'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.': 'Invitations à un espace de travail, un groupe ou une réunion : Slack, groupes Telegram et WhatsApp privés, Zoom (et si son mot de passe était dans le lien), Teams (avec son locataire), Meet, Webex, Signal, Matrix, groupes Facebook, serveurs Discord.',
   'Messaging handles': 'Identifiants de messagerie',
@@ -6122,8 +6134,8 @@ function catLabel(key) {
    falls into "Other" so the picker always covers the full choice set. */
 // BEGIN GENERATED: category groups (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_GROUPS = [
-  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths']},
-  {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'messaging_handles']},
+  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths', 'internal_hosts']},
+  {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'company_registrations', 'messaging_handles']},
   {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts', 'cms_components', 'js_libraries', 'external_resources', 'csp_sources', 'baas_configs', 'cloud_resource_ids']},
   {key: 'setup.grp.analytics', en: 'Analytics & tracking', cats: ['analytics_trackers', 'adsense_ids', 'verification_tags', 'analytics_ids', 'cookie_consent', 'support_chat', 'email_marketing', 'affiliate_ids']},
   {key: 'setup.grp.content', en: 'Content & metadata', cats: ['linked_documents', 'html_comments', 'meta_info', 'html_titles', 'outgoing_links', 'rss_feeds', 'sitemaps_and_robots', 'bug_bounty_programs', 'job_boards', 'invite_links', 'shared_documents', 'paste_and_file_hosting', 'darknet_addresses']},
@@ -8491,6 +8503,7 @@ const CAT_DESCRIPTIONS = {
   error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
+  internal_hosts: 'Names of machines that only exist inside a network (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\server\\share), left in links, errors, comments and configurations: what each machine does, how servers are named, the Active Directory domain.',
   cms_components: 'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.',
   js_libraries: 'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.',
   external_resources: 'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.',
@@ -8503,6 +8516,7 @@ const CAT_DESCRIPTIONS = {
   gravatar_hashes: 'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.',
   usernames: 'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.',
   bank_details: 'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.',
+  company_registrations: 'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.',
   invite_links: 'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.',
   messaging_handles: 'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.',
   shared_documents: 'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.',
@@ -8519,6 +8533,7 @@ const CAT_VALUE_TERMS = {
   error_messages: ['value'],
   server_paths: ['value'],
   sensitive_paths: ['value'],
+  internal_hosts: ['value'],
   cms_components: ['value'],
   js_libraries: ['value'],
   external_resources: ['value'],
@@ -8531,6 +8546,7 @@ const CAT_VALUE_TERMS = {
   gravatar_hashes: ['value'],
   usernames: ['value'],
   bank_details: ['value'],
+  company_registrations: ['value'],
   invite_links: ['value'],
   messaging_handles: ['value'],
   shared_documents: ['value'],
@@ -8930,7 +8946,7 @@ function renderReport2(info, findings, job) {
   const atTier = (c) => byCat.get(c).filter(_r2RowAtGroup).length;
   // Among the leaks, what opens a door comes before what names a file: a list
   // sorted by size put twelve spreadsheets in front of the keys.
-  const FIRST = ['api_keys', 'assigned_secrets', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_ips', 'server_paths'];
+  const FIRST = ['api_keys', 'assigned_secrets', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_hosts', 'internal_ips', 'server_paths'];
   const first = (c) => { const k = _r2Tier(c) === 'LEAK' ? FIRST.indexOf(c) : -1; return k < 0 ? FIRST.length : k; };
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
     .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || first(a) - first(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length
