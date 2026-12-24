@@ -1346,6 +1346,7 @@ const I18N_EN = {
   'rp.details': "Scan details",
   'rp.d.requests': "Requests to archive.org",
   'rp.d.connections': "Connections opened",
+  'rp.d.kept': "Pages read from this server's disk, not asked for again",
   'rp.d.rate': "Average rate",
   'rp.d.per_min': "{n} requests a minute",
   'rp.d.refusals': "Refusals",
@@ -1402,6 +1403,7 @@ const I18N_EN = {
   'scope.sum.read': "{n} pages to read",
   'scope.sum.read1': "1 page to read",
   'scope.sum.over': "{n} pages: too many for one scan.",
+  'scope.kept': "Less time if an earlier scan left some of these pages on this server's disk.",
   'scope.left.path1': "1 section",
   'scope.left.paths': "{n} sections",
   'scope.left.words': "containing {w}",
@@ -1940,6 +1942,9 @@ const I18N = {
     'restart required': "Demande un redémarrage",
     'days': 'jours',
     'bytes': 'octets',
+    'MB': 'Mo',
+    "Keep the pages read from archive.org on this server's disk, so that scanning a domain again does not ask for them twice. They can hold secrets and personal data: each one is deleted with the last scan that read it.": "Garder sur le disque de ce serveur les pages lues chez archive.org, pour qu'un nouveau scan du même domaine ne les redemande pas. Elles peuvent contenir des secrets et des données personnelles : chacune est supprimée avec le dernier scan qui l'a lue.",
+    'Most disk space the kept pages may take; past it the oldest are deleted.': "Place maximale des pages gardées sur le disque ; au-delà, les plus anciennes sont supprimées.",
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
     'Starting request rate of the adaptive governor.': 'Débit de requêtes de départ du gouverneur adaptatif.',
     'Floor the adaptive rate never drops below.': 'Plancher sous lequel le débit adaptatif ne descend jamais.',
@@ -2899,6 +2904,7 @@ const I18N = {
     'rp.details': "Détails du scan",
     'rp.d.requests': "Requêtes à archive.org",
     'rp.d.connections': "Connexions ouvertes",
+    'rp.d.kept': "Pages lues sur le disque de ce serveur, sans les redemander",
     'rp.d.rate': "Débit moyen",
     'rp.d.per_min': "{n} requêtes par minute",
     'rp.d.refusals': "Refus",
@@ -2954,6 +2960,7 @@ const I18N = {
     'scope.sum.read': "{n} pages à lire",
     'scope.sum.read1': "1 page à lire",
     'scope.sum.over': "{n} pages : trop pour un seul scan.",
+    'scope.kept': "Moins de temps si un scan précédent a laissé une partie de ces pages sur le disque de ce serveur.",
     'scope.left.path1': "1 rubrique",
     'scope.left.paths': "{n} rubriques",
     'scope.left.words': "contenant {w}",
@@ -5063,15 +5070,18 @@ function renderPublicScan(job) {
       if (m) {
         done = +m[1]; total = Math.max(+m[2], 1);
         let p = Math.round((done / total) * 100);          // the share of the pages, as the sentence says it
-        if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: done, lastTime: now };
+        // Pages from this server's disk come all at once: the pace that counts
+        // for the pages left is that of those asked of archive.org.
+        const asked = done - (Number(job.pages_from_cache) || 0);
+        if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: asked, lastTime: now };
         p = Math.min(100, Math.max(_runStats.pct, p));     // never regress
         _runStats.pct = p;
         // Observed page rate (EMA) -> honest ETA.
         const dt = (now - _runStats.lastTime) / 1000;
-        if (done > _runStats.lastDone && dt > 0.25) {
-          const inst = (done - _runStats.lastDone) / dt;
+        if (asked > _runStats.lastDone && dt > 0.25) {
+          const inst = (asked - _runStats.lastDone) / dt;
           _runStats.rate = _runStats.rate ? _runStats.rate * 0.6 + inst * 0.4 : inst;
-          _runStats.lastDone = done; _runStats.lastTime = now;
+          _runStats.lastDone = asked; _runStats.lastTime = now;
         }
         const remaining = Math.max(0, total - done);
         stepTxt = t('run.count').replace('{done}', nfmt(done)).replace('{total}', nfmt(total));
@@ -7404,6 +7414,7 @@ function updateScopeEstimate() {
     ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
     : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
       + (queueTxt ? ` <span class="sum-queue">${esc(queueTxt)}</span>` : '') + `</p>`
+      + (svc.page_cache ? `<p class="sum-same">${esc(t('scope.kept'))}</p>` : '')
       + (same ? `<p class="sum-same">${esc(t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)))}</p>` : '')
       // One line under the count, only when there is something to say (UX-28).
       + (n < 25 ? `<p class="sum-warn">${esc(t('scope.thin'))}</p>` : '');
@@ -7656,6 +7667,7 @@ function _r2ScanDetails(m, explain) {
   if (total) rows.push([t('rp.d.requests'), nfmt(total)
     + (Object.keys(req).length > 1 ? ' (' + Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ') + ')' : '')]);
   if (m.connections_opened != null) rows.push([t('rp.d.connections'), nfmt(m.connections_opened)]);
+  if (m.pages_from_cache != null) rows.push([t('rp.d.kept'), nfmt(m.pages_from_cache)]);
   if (a.rate_avg_per_minute != null) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
   if (a.refusals) rows.push([t('rp.d.refusals'), nfmt(a.refusals)]);
   if (a.pauses) rows.push([t('rp.d.pauses'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);

@@ -743,6 +743,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
     options would download, and for about how long."""
     from config import settings
     from routers.scan import _apply_hosted_ceiling, _assemble_preflight, _fetch_index, _index_age
+    from services import page_cache
     from services.filters import filter_snapshots
 
     emit = _emitter(on_event)
@@ -767,7 +768,8 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                 # options first, as create_scan does), and what it would have
                 # been without the ceiling.
                 bounded, _ = _apply_hosted_ceiling(config, None)
-                pages = len(filter_snapshots(rows, bounded)["selected"])
+                chosen = filter_snapshots(rows, bounded)["selected"]
+                pages = len(chosen)
                 ceiling = settings.hosted_snapshot_ceiling
                 if ceiling and ceiling > 0:
                     pages = min(pages, ceiling)
@@ -788,6 +790,10 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                         "pages": pages,
                         "snapshot_ceiling": ceiling,
                         "trimmed_by_ceiling": trimmed,
+                        # Absent unless the page cache is on. The minutes below
+                        # do not count on them.
+                        **({"pages_in_cache": min(pages, await page_cache.held(chosen))}
+                           if page_cache.enabled() else {}),
                         **_estimate(pages),
                     },
                 }
@@ -1104,6 +1110,8 @@ class Progress:
         parts = [f"{meta.get('pages_scraped', 0)} pages read of {meta.get('snapshots_analyzed', 0)} selected",
                  f"{meta.get('total_findings', 0)} findings",
                  f"{requests} requests to archive.org"]
+        if meta.get("pages_from_cache"):
+            parts.append(f"{meta['pages_from_cache']} pages from this machine's disk")
         if archive.get("pauses"):
             parts.append(f"{archive['pauses']} pause(s), {archive.get('paused_seconds', 0)} s")
         took = meta.get("scan_duration_seconds")
@@ -1487,7 +1495,9 @@ async def _cmd_preflight(args, out, progress: Progress) -> int:
     lines.append(f"  a scan would download {scan['pages']:,} pages"
                  + (f" (trimmed to the instance ceiling, {scan['snapshot_ceiling']:,})" if scan["trimmed_by_ceiling"] else ""))
     lines.append(f"  estimated duration     about {_minutes(scan['minutes_likely'])}, up to "
-                 f"{_minutes(scan['minutes_at_most'])} if archive.org asks us to slow down")
+                 f"{_minutes(scan['minutes_at_most'])} if archive.org asks us to slow down"
+                 + (f"; less, since {scan['pages_in_cache']:,} of these pages are on this machine's disk"
+                    if scan.get("pages_in_cache") else ""))
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
 
