@@ -38,6 +38,7 @@ from services import same_content as by_content
 from services import sources as scan_sources
 from services import page_history, page_lines, site_files, strata
 from services import value_index
+from services.extractor.version import EXTRACTOR
 from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -1150,6 +1151,7 @@ async def _scan_pipeline(
                         "truncation_reason": None,
                         "date_first_seen": None,
                         "date_last_seen": None,
+                        "extractor": EXTRACTOR,
                         "categories_searched": searched,
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
@@ -1663,6 +1665,9 @@ async def _scan_pipeline(
             # it was one long line before, which the comparison of two captures
             # reads another way.
             "text_lines": True,
+            # Which version of the extractors read the pages: two scans made
+            # by two of them differ without the site having changed.
+            "extractor": EXTRACTOR,
             "truncated": truncated,
             "truncation_reason": truncation_reason,
             # Combien d'adresses distinctes ce rapport couvre, et si cette

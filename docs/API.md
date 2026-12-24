@@ -674,6 +674,7 @@ it, from the record of the pages each scan read:
 | `reread_before` | It read that page, at older captures only. |
 | `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
 | `maybe_not_searched` | It read that page, but may not have looked for this value: it has nothing in the category and does not say whether it searched it (`categories_recorded` is `false`), or it did not search another category that also fills this one. |
+| `other_extractor` | It read that page with another version of the extraction, which may not know this value, or no longer take it for one. No change of the site is proved. |
 | `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
 
 A category one of the two scans did not search (its launch or its instance
@@ -692,15 +693,16 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
   "before": { "url_id": "...", "created_at": "...", "completed_at": "...", "pages_scraped": 240,
               "snapshots_analyzed": 240, "date_first_seen": "2004-03", "date_last_seen": "2024-12",
               "index_last": "2024-12", "reads_recorded": true, "captures_recorded": true,
-              "categories_recorded": true },
+              "extractor": 2, "categories_recorded": true },
   "after": { "...": "the same" },
   "coverage": { "known": true, "read_by_both": 180, "read_only_before": 60, "read_only_after": 90 },
   "findings": {
     "totals": { "appeared": 12, "disappeared": 7, "changed": 30, "unchanged": 400,
                 "absence": { "appeared": { "newer_than_scan": 5, "not_reread": 6, "reread_before": 0,
-                                           "reread_after": 1, "maybe_not_searched": 0, "unknown": 0 },
+                                           "reread_after": 1, "maybe_not_searched": 0,
+                                           "other_extractor": 0, "unknown": 0 },
                              "disappeared": { "not_reread": 6, "reread_before": 0, "reread_after": 1,
-                                              "maybe_not_searched": 0, "unknown": 0 } } },
+                                              "maybe_not_searched": 0, "other_extractor": 0, "unknown": 0 } } },
     "compared": 68,
     "dates_compared": true,
     "not_searched": { "before": ["usernames", "bank_details", "messaging_handles"],
@@ -756,6 +758,11 @@ another way. Set against a scan made since, `findings.dates_compared` is
 `changed` only when a capture the earlier scan could not see says so, by its
 `last_seen`, or by a `presence` of `removed` or `page_gone` dated after the
 last capture of that scan's index.
+
+The same holds between two scans made by two versions of the extraction
+(`extractor`, `null` up to 3.1): one may see a value on captures where the other
+did not. A value that only one of them has, on a page both read, is then
+`other_extractor` and never `reread_after`.
 
 Refused: the same scan twice (`422`, `error: "same_scan"`), two domains
 (`422`, `"different_domains"`), a scan not completed (`409`,

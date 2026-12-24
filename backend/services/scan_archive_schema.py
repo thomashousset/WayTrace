@@ -621,6 +621,7 @@ _META: dict[str, Callable] = {
     "scan_duration_seconds": _maybe(lambda v: is_number(v) and v >= 0),
     "extraction": _is_extraction,
     "site_files": _is_site_files,
+    "extractor": lambda v: is_count(v, 10_000) and v > 0,
     "pages_inconclusive": _is_counts,
     "timings": _is_measures,
     "archive": _is_measures,
