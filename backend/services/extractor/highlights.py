@@ -29,6 +29,7 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "leak.cloud_buckets.sensitive": "{count} sensitive cloud storage object(s) or signed URL(s)",
     "pivot.cloud_buckets.referenced": "{count} cloud bucket(s) referenced",
     "leak.connection_strings.credentials": "{count} connection string(s) with credentials ({types})",
+    "pivot.connection_strings.local": "{count} connection string(s) to the server itself (localhost), with a password",
     "leak.directory_listings": "{count} directory listing(s) exposed in archive",
     "leak.jwt_tokens.sensitive_claims": "{count} JWT token(s) with sensitive claims",
     "leak.internal_ips": "{count} internal IP address(es) leaked",
@@ -76,6 +77,7 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "context.iframe_sources": "{count} embedded frame(s)",
     "context.html_titles": "{count} page title(s)",
     "context.internal_ips.loopback": "{count} loopback address(es) in pages",
+    "context.connection_strings.examples": "{count} connection string(s) of a documentation (example host or password)",
     "context.hosting": "Hosting signals: {providers}",
     "context.cookie_consent": "CMP detected: {platforms}",
     "context.rss_feeds": "{count} feed(s) discovered",
@@ -382,7 +384,23 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             params={"count": len(names)},
         )
 
-    cred_conns = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
+    # The strings of a documentation (``sample``, set by the extractor) are
+    # not the site's: below, with the context. One that only opens on the
+    # machine itself is a lead: the password may serve elsewhere.
+    with_credentials = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
+    cred_conns = [c for c in with_credentials if not c.get("sample")]
+    local_conns = [c for c in with_credentials if c.get("sample") == "local"]
+    example_conns = [c for c in with_credentials if c.get("sample") == "example"]
+    if local_conns:
+        _add(
+            "PIVOT", "connection_strings",
+            f"{len(local_conns)} connection string(s) to the server itself (localhost), with a password",
+            ", ".join(c.get("value", "")[:60] for c in local_conns[:3]),
+            "It opens nothing from outside; the same user or password may serve elsewhere on the site",
+            items=local_conns,
+            key="pivot.connection_strings.local",
+            params={"count": len(local_conns)},
+        )
     if cred_conns:
         types = set(c.get("type", "") for c in cred_conns)
         _add(
@@ -939,6 +957,17 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=loopback,
             key="context.internal_ips.loopback",
             params={"count": len(loopback)},
+        )
+
+    if example_conns:
+        _add(
+            "CONTEXT", "connection_strings",
+            f"{len(example_conns)} connection string(s) of a documentation (example host or password)",
+            ", ".join(c.get("value", "")[:60] for c in example_conns[:3]),
+            "Written to be read: the software it documents is the lead, not the login",
+            items=example_conns,
+            key="context.connection_strings.examples",
+            params={"count": len(example_conns)},
         )
 
     hosts = results.get("hosting", [])

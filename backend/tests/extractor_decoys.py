@@ -220,4 +220,7 @@ DECOYS: list[dict] = [
      "forbid": {"analytics_trackers": "*"}, "why": "pixel calls without a literal id", "ref": "CAT-11"},
     {"html": "<p>Your key file starts with PuTTY-User-Key-File-2: ssh-rsa</p>",
      "forbid": {"api_keys": "*"}, "why": "a PuTTY header quoted by a tutorial", "ref": "CAT-01"},
+    {"html": "<pre>postgres://user:password@localhost:5432/mydb mongodb://reader:D1fficultP%40ss@mongodb0.example.com/x"
+             "\npostgresql://postgres:postgres@db:5432/app</pre>",
+     "no_leak": ["connection_strings"], "why": "connection strings of a documentation", "ref": "documentation examples"},
 ]
