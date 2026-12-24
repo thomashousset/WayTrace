@@ -166,7 +166,7 @@ nobody has to wait for a scan, or to have an account, to see what one gives.
 
 - **What it is.** Two real scans of the site of the capture tool
   (`tools/capture/synthetic.py`), made by `tools/demo/build.py` and written in
-  `backend/demo/report.json.gz` (271 KB). Read through the ordinary routes: a
+  `backend/demo/report.json.gz` (314 KB). Read through the ordinary routes: a
   view added to the report works on it.
 - **Where it is read.** In a SQLite base of its own, in memory, made at the first
   reading (about 0.1 s). `db._base_of` picks it for the two ids of the sample;
