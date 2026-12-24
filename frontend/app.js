@@ -8244,6 +8244,7 @@ let report2State = {
   tier: null,          // with openCat '__all__': the one tier listed, or null
   filter: '',          // value filter, over the whole report
   filterCat: null,     // while the filter holds text: the one category it is restricted to, or null for all
+  filterTier: null,    // the same, for the one tier chosen since
   showEmpty: false,    // rail: reveal the empty categories
   presence: 'all',     // 'all', or a key of R2_STATE
   period: null,        // {from, to} in years, or null for the whole span
@@ -8366,6 +8367,7 @@ function report2OutShow(host) {
   report2State.outByDomain = false;
   report2State.filter = host;
   report2State.filterCat = 'outgoing_links';
+  report2State.filterTier = null;
   report2State.rows = {};
   const fi = document.getElementById('r2-filter');
   if (fi) fi.value = host;
@@ -8420,6 +8422,7 @@ function renderReport2(info, findings, job) {
   _r2.states = new Set(findings.map(_r2State));
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
+  _r2PickFromUrl();
   // A field named in the address that nothing in this report has.
   if (report2State.group.startsWith('f:') && !_r2Known().noted.includes(report2State.group.slice(2))) report2State.group = '';
   if (!report2State.selected) report2State.selected = new Set();
@@ -8546,6 +8549,7 @@ function report2OpenCat(c, fromRail, outDomains) {
   // click on it narrows the search to the category, never widens it again.
   const toDomains = !!outDomains && c === 'outgoing_links';
   if (_r2Query()) report2State.filterCat = toDomains ? c : ((c === '__all__' || report2State.filterCat === c) ? null : c);
+  report2State.filterTier = null;
   if (c === 'outgoing_links') report2State.outByDomain = toDomains;
   if (c !== '__all__' || !_r2Query()) report2State.openCat = c;
   if (c !== '__all__') report2State.tier = null;
@@ -8562,8 +8566,9 @@ function report2OpenCat(c, fromRail, outDomains) {
 // A tier heading of the rail: every category of that tier in one table.
 function report2OpenTier(tier) {
   if (!TIERS.includes(tier)) return;
-  report2State.tier = report2State.tier === tier ? null : tier;
-  report2State.openCat = '__all__';
+  // During a search it narrows the matches, and what was open stays put aside.
+  if (_r2Query()) report2State.filterTier = report2State.filterTier === tier ? null : tier;
+  else { report2State.tier = report2State.tier === tier ? null : tier; report2State.openCat = '__all__'; }
   report2State.filterCat = null;
   report2State.pick = null;
   report2State.rows = {}; report2Sheet(false); report2Render();
@@ -8573,11 +8578,12 @@ function report2ToggleEmpty() { report2State.showEmpty = !report2State.showEmpty
 function report2Filter(v) {
   report2State.filter = v || '';
   if (!_r2Query()) report2State.filterCat = null;
+  if (!_r2Query()) report2State.filterTier = null;
   _r2FilterClearShown();
   report2State.rows = {};
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
-  report2RenderSummary(); report2RenderMain(); report2RenderRail();
+  report2RenderSummary(); report2RenderTokens(); report2RenderMain(); report2RenderRail();
   _r2StrataSoon();
   _r2SyncUrlSoon();
 }
@@ -8609,7 +8615,7 @@ function _r2FilterClearShown() {
 function report2FilterClear() { report2Filter(''); document.getElementById('r2-filter')?.focus(); }
 
 /* The state of the report lives in its address:
-   #/s/{id}?cat=…&tier=…&q=…&in=…&p=…&from=…&to=…&sort=…&view=…
+   #/s/{id}?cat=…&hl=…&tier=…&q=…&in=…&p=…&from=…&to=…&sort=…&view=…
    Nothing survived a reload before, a colleague could not be sent "look at
    the removed subdomains", and Back left the report instead of returning to
    the previous category. Only what differs from a freshly opened report is
@@ -8625,7 +8631,9 @@ function _r2UrlQuery() {
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
   if (s.view === 'activity' && s.tlCmp.length) p.set('cmp', s.tlCmp.join(','));
-  if (s.tier && s.openCat === '__all__') p.set('tier', s.tier);
+  const on = _r2InForce();
+  if (on.tier) p.set('tier', on.tier);
+  if (on.pick) p.set('hl', String(on.pick.i));
   if (_r2Query()) p.set('q', s.filter.trim());
   if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
   if (s.presence !== 'all') p.set('p', s.presence);
@@ -8669,6 +8677,10 @@ function _r2ReadUrlState(query) {
   s.tier = TIERS.includes(p.get('tier')) ? p.get('tier') : null;
   s.filter = (p.get('q') || '').slice(0, 500);
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
+  s.filterTier = s.filter.trim() && !s.filterCat ? s.tier : null;
+  // A highlight by its place in the report, looked up once the report is there.
+  s.pick = null;
+  s.hl = /^\d{1,4}$/.test(p.get('hl') || '') ? Number(p.get('hl')) : null;
   // "gone" is the undetermined state: not seen at the last capture, and no
   // proof of removal either.
   s.presence = Object.keys(R2_STATE).includes(p.get('p')) ? p.get('p') : 'all';
@@ -8685,6 +8697,7 @@ function _r2RestoreFromUrl() {
   if (!document.getElementById('view-results')?.classList.contains('active')) return false;
   _r2ReadUrlState(r.query);
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
+  _r2PickFromUrl();
   report2Render();
   return true;
 }
@@ -8888,6 +8901,20 @@ function report2PeriodFromMenu() {
   if (a && b) report2SetPeriod(a.value, b.value);
 }
 
+// The values a highlight names, by its place in the report; null when it
+// names none, and then covers its whole category.
+function _r2PickOf(i) {
+  const h = (_r2.highlights || [])[i], cat = h ? _r2HighlightCat(h) : null;
+  return cat && _r2.byCat.has(cat) && Array.isArray(h.values) && h.values.length
+    ? { i, title: h.title || '', key: h.key, params: h.params, cat, values: new Set(h.values.map(String)) } : null;
+}
+function _r2PickFromUrl() {
+  const s = report2State;
+  if (s.hl == null) return;
+  const pick = _r2PickOf(s.hl);
+  s.pick = pick && pick.cat === s.openCat ? pick : null;
+  s.hl = null;
+}
 // A highlight shown in the table: exactly the values it names.
 function report2Pick(i) {
   const h = (_r2.highlights || [])[i];
@@ -8896,9 +8923,8 @@ function report2Pick(i) {
   if (!cat || !_r2.byCat.has(cat)) return;
   report2State.openCat = cat;
   report2State.tier = null;
-  report2State.filter = ''; report2State.filterCat = null;
-  report2State.pick = (Array.isArray(h.values) && h.values.length)
-    ? { title: h.title || '', cat, values: new Set(h.values.map(String)) } : null;
+  report2State.filter = ''; report2State.filterCat = null; report2State.filterTier = null;
+  report2State.pick = _r2PickOf(i);
   report2State.view = 'cats';
   report2State.rows = {};
   report2Render();
@@ -8908,28 +8934,35 @@ function report2Pick(i) {
   _r2Refocus(null, '#r2-main .r2-name');
 }
 
+/* What narrows the report at this moment, for the list, the tokens, the rail
+   and the address to say the same thing. While the filter holds text it
+   searches the whole report: the category, the tier or the highlight that was
+   open is put aside until the text is gone, and only what was chosen since
+   (filterCat, filterTier) narrows the matches. */
+function _r2InForce() {
+  const s = report2State, q = !!_r2Query();
+  const cat = q ? (s.filterCat && _r2CatOk(s.filterCat) ? s.filterCat : null) : (s.openCat && s.openCat !== '__all__' ? s.openCat : null);
+  return { cat, tier: cat ? null : (q ? s.filterTier : s.tier) || null, pick: q ? null : s.pick };
+}
 // The one list every count, copy, export and table reads: presence, then
 // period, then a highlight's values, then the text filter, sorted.
 function _r2CatList(cat) { return _r2Sort(_r2CatRows(cat)); }
 function _r2CatRows(cat) {
   const all = _r2ApplyPresence(_r2.byCat.get(cat) || []);
   const ok = _r2Query() ? _r2Matcher() : null;
-  const pick = report2State.pick && report2State.pick.cat === cat ? report2State.pick.values : null;
+  const on = _r2InForce().pick, pick = on && on.cat === cat ? on.values : null;
   return all.filter(f => _r2InPeriod(f)
     && (!pick || pick.has(f.value))
     && (!ok || ok(f)));
 }
 // The categories the current view lists, and their rows in order.
 function _r2List() {
-  const s = report2State;
-  let cats;
-  if (_r2Query()) cats = s.filterCat && _r2CatOk(s.filterCat) ? [s.filterCat] : _r2.found;
-  else if (s.openCat && s.openCat !== '__all__') cats = [s.openCat];
-  else cats = s.tier ? _r2.found.filter(c => _r2Tier(c) === s.tier) : _r2.found;
+  const s = report2State, { cat, tier } = _r2InForce();
+  const cats = cat ? [cat] : tier ? _r2.found.filter(c => _r2Tier(c) === tier) : _r2.found;
   let rows = [];
   for (const c of cats) rows = rows.concat(cats.length > 1 && s.sort.col !== 'level' ? _r2CatRows(c) : _r2CatList(c));
   // A group opened lists the rows at its level: what the LEAK heading counts.
-  if (s.tier && !_r2Query() && (!s.openCat || s.openCat === '__all__')) rows = rows.filter(_r2RowAtGroup);
+  if (tier) rows = rows.filter(_r2RowAtGroup);
   // Several categories: sorted as one list when a column is chosen. By level,
   // the values a highlight points at come first, and within a level category
   // after category (each already in its own order).
@@ -9103,9 +9136,10 @@ function report2RenderTokens() {
   const fk = _r2FocusKey();
   const s = report2State, out = [];
   const tok = (k, v, kind) => out.push(`<button type="button" class="token" data-fk="tok:${kind}" onclick="report2DropToken(${jsArg(kind)})" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', () => k + ' ' + v))}"><span class="token-k">${esc(k)}</span>${esc(v)}${icon('x')}</button>`);
-  if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), 'cat');
-  if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), _tierName(s.tier), 'tier');
-  if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'pick');
+  const on = _r2InForce();
+  if (on.cat) tok(t('rp.tok.cat'), catLabel(on.cat), 'cat');
+  if (on.tier) tok(t('rp.tok.tier'), _tierName(on.tier), 'tier');
+  if (on.pick) tok(t('rp.tok.pick'), _r2Short(_r2HlText(on.pick, 'title'), 60), 'pick');
   if (s.presence !== 'all') tok(t('rp.tok.state'), t(R2_STATE[s.presence].label), 'state');
   if (s.period) tok(t('rp.tok.period'), s.period.from === s.period.to ? String(s.period.from) : s.period.from + '–' + s.period.to, 'period');
   box.hidden = !out.length;
@@ -9119,7 +9153,7 @@ function report2DropToken(kind) {
   const was = box ? [...box.querySelectorAll('.token')].findIndex(b => b.dataset.fk === 'tok:' + kind) : -1;
   const s = report2State;
   if (kind === 'cat') report2OpenCat('__all__');
-  else if (kind === 'tier') report2OpenTier(s.tier);
+  else if (kind === 'tier') report2OpenTier(_r2InForce().tier);
   else if (kind === 'pick') report2ClearPick();
   else if (kind === 'state') report2SetPresence('all');
   else if (kind === 'period') report2SetPeriod();
@@ -9129,10 +9163,10 @@ function report2DropToken(kind) {
   const left = box ? box.querySelectorAll('.token') : [];
   _r2Refocus(null, left.length ? left[Math.min(Math.max(was, 0), left.length - 1)] : '#r2-filter');
 }
-function report2ClearPick() { report2State.pick = null; report2State.rows = {}; report2Render(); }
+function report2ClearPick() { report2State.pick = null; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
 function report2ClearAll() {
   const s = report2State;
-  s.openCat = '__all__'; s.tier = null; s.pick = null; s.filter = ''; s.filterCat = null;
+  s.openCat = '__all__'; s.tier = null; s.pick = null; s.filter = ''; s.filterCat = null; s.filterTier = null;
   s.presence = 'all'; s.period = null; s.rows = {};
   report2Render();
   _r2SyncUrl(true);
@@ -9367,7 +9401,10 @@ function report2RenderStrata() {
     + (m.peak.n ? `<span class="st-peak">${esc(t('st.peak').replace('{n}', nfmt(m.peak.n)).replace('{m}', _monthName(firstMonthStr(m.peak.month))))}</span>` : '');
   const pick = (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); };
   Strata.bind(box, m, { tip: _strataTip,
-    onMark: (mi) => { const s = report2State; s.tier = 'LEAK'; s.openCat = '__all__'; s.view = 'cats'; report2SetPeriod(Math.floor(mi / 12), Math.floor(mi / 12)); },
+    onMark: (mi) => { const s = report2State;
+      if (_r2Query()) s.filterTier = 'LEAK'; else { s.tier = 'LEAK'; s.openCat = '__all__'; }
+      s.filterCat = null; s.pick = null; s.view = 'cats';
+      report2SetPeriod(Math.floor(mi / 12), Math.floor(mi / 12)); },
     // The same years again lift the choice.
     onEra: (k) => { const e = eras[k]; if (e) pick(e.y0, e.y1); }, onPick: pick });
 }
@@ -9485,7 +9522,8 @@ function report2RenderRail() {
   const fk = _r2FocusKey();
   const s = report2State;
   if (s.view === 'urls') { _urlsRail(rail); _r2Refocus(fk); return; }
-  const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
+  const force = _r2InForce();
+  const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || force.pick);
   const kept = new Map(_r2.found.map(c => [c, filtering ? _r2CatRows(c) : _r2.byCat.get(c)]));
   const count = (c) => kept.get(c).length;
   // The rows of a category at its group's level, beside its total when only
@@ -9496,7 +9534,7 @@ function report2RenderRail() {
     const k = atLevel(c);
     // While the filter holds text it searches every category, so a click
     // narrows it to one; the line of the category it is narrowed to is on.
-    const here = _r2Query() ? s.filterCat === c : s.openCat === c;
+    const here = force.cat === c;
     const outSub = c === 'outgoing_links';
     const on = here && !(outSub && s.outByDomain);
     return `<div class="r2-rlink${on ? ' on' : ''}${filtering && !n ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">`
@@ -9511,7 +9549,7 @@ function report2RenderRail() {
     return `<div class="r2-rlink r2-rsub${on ? ' on' : ''}${filtering && !d ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}:domains"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true, true)" onkeydown="report2KeyActivate(event)">`
       + `<span class="r2-rname">${esc(t('out.domains'))}</span><span class="r2-c">${nfmt(d)}</span></div>`;
   };
-  const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
+  const emptyLink = (c) => `<div class="r2-rlink zero${force.cat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
   // The states, with what each would show given the other filters.
   const by = Object.fromEntries(Object.keys(R2_STATE).map(k => [k, 0]));
@@ -9519,13 +9557,13 @@ function report2RenderRail() {
     try { for (const f of _r2List().rows) by[_r2State(f)] += 1; } finally { s.presence = p; } }
   const state = (key) => `<button type="button" class="r2-rlink${s.presence === key ? ' on' : ''}${by[key] ? '' : ' scrub-empty'}" data-fk="pres:${key}" aria-pressed="${s.presence === key}" title="${escAttr(t(R2_STATE[key].tip))}" onclick="report2SetPresence(${jsArg(key)})">`
     + `<span class="glyph glyph-${R2_STATE[key].cls}" aria-hidden="true"></span><span class="r2-rname">${esc(t(R2_STATE[key].label))}</span><span class="r2-c">${nfmt(by[key])}</span></button>`;
-  const allOn = _r2Query() ? !s.filterCat : (s.openCat === '__all__' && !s.tier);
+  const allOn = !force.cat && !force.tier;
   const total = filtering ? _r2.found.reduce((k, c) => k + count(c), 0) : _r2.findings.length;
   const groups = TIERS.map(tier => {
     const cats = _r2.found.filter(c => _r2Tier(c) === tier);
     if (!cats.length) return '';
     const n = cats.reduce((k, c) => k + atLevel(c), 0);
-    const on = !_r2Query() && s.openCat === '__all__' && s.tier === tier;
+    const on = force.tier === tier;
     return `<div class="r2-rgroup tier-${tier.toLowerCase()}">`
       + `<div class="r2-rgh${on ? ' on' : ''}" role="button" tabindex="0" data-fk="tier:${tier}" aria-pressed="${on}" onclick="report2OpenTier(${jsArg(tier)})" onkeydown="report2KeyActivate(event)">`
       + `<span class="shape" aria-hidden="true"></span><span class="r2-rgw">${esc(_tierName(tier))}</span>`
@@ -9543,7 +9581,7 @@ function report2RenderRail() {
   // The button that opens the rail as a sheet on a phone names where one is.
   const btn = document.getElementById('r2-catbtn');
   if (btn) {
-    const where = (s.openCat && s.openCat !== '__all__') ? catLabel(s.openCat) : (s.tier ? _tierName(s.tier) : t('rp.filters'));
+    const where = force.cat ? catLabel(force.cat) : (force.tier ? _tierName(force.tier) : t('rp.filters'));
     btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(where)}</span><span class="r2-c">${nfmt(_r2List().rows.length)}</span>${icon('chevron-down', 'ic-sm')}`;
   }
   _r2Refocus(fk);
@@ -10537,12 +10575,18 @@ function report2AddTerm(field, value, only) { report2AddQuery(Query.term(field, 
 // only: alone on the whole report, instead of on top of the filters in force.
 function report2AddQuery(piece, only) {
   const s = report2State;
-  if (only) { s.openCat = '__all__'; s.tier = null; s.pick = null; s.presence = 'all'; s.period = null; }
+  if (only) { s.openCat = '__all__'; s.tier = null; s.pick = null; s.presence = 'all'; s.period = null; s.filterCat = null; s.filterTier = null; }
   if (s.view !== 'activity') s.view = 'cats';
   if (document.body.classList.contains('fd-open') && !_fdDocked()) closeFindingDrawer();
   if (s.group && piece.startsWith(s.group + ':')) s.group = '';
-  report2Filter(only ? piece : Query.toggle(s.filter, piece));
+  // Everything is drawn again, not only the list: the view may have changed,
+  // and with it the tokens, the period and what stands beside the list.
+  s.filter = only ? piece : Query.toggle(s.filter, piece);
+  if (!_r2Query()) { s.filterCat = null; s.filterTier = null; }
+  s.rows = {};
+  report2Render();
   _r2SyncUrl(true);
+  _r2Refocus(null, '#r2-main .r2-name');
 }
 // A table with its head, its first rows, and the bar to the following ones.
 function _r2Table(list, kind, shown, multi) {
@@ -11216,6 +11260,7 @@ function renderV2InLegacyView(job) {
   report2State.tier = null;
   report2State.filter = '';
   report2State.filterCat = null;
+  report2State.filterTier = null;
   report2State.showEmpty = false;
   report2State.outByDomain = false;
   report2State.tlCmp = [];
@@ -11224,6 +11269,7 @@ function renderV2InLegacyView(job) {
   report2State.sort = { col: 'level', dir: 'asc' };
   report2State.selected = new Set();
   report2State.pick = null;
+  report2State.hl = null;
   report2State.hlAll = false;
   report2State.feedAll = false;
   report2State.log = null;
