@@ -622,7 +622,7 @@
     .pub-flash.show { opacity: 1; }
 
     /* Card: a bordered panel. Structure comes from borders, not from shadows. */
-    .card, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
+    .card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     }
 
@@ -1037,7 +1037,6 @@
     .patience { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); min-height: 1.5em; }
     .patience.is-in { animation: patience-in .45s ease-out; }
     .scope-patience { margin-top: calc(-1 * var(--sp-5)); }
-    .pub-patience { margin-top: var(--sp-2); }
     @keyframes patience-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .patience.is-in { animation: none; } }
     .scope-empty-btn { margin-top: var(--sp-3); }
@@ -1266,52 +1265,54 @@
       .scope-output { padding-block: var(--sp-2); }
     }
 
-    /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH ===== */
-    .pub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3) var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-6); }
-    .pub-meta { margin-top: var(--sp-1-5); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
+    /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH =====
+       One column, from the left edge: the domain, the site as it is being
+       read, the steps with their figures in line, the values found. */
+    .pub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3) var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-5); }
+    .pub-domain { font-size: var(--rd-title); font-weight: var(--fw-medium); letter-spacing: normal; }
+    .pub-meta { margin-top: var(--sp-1); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    .pub-meta:empty { display: none; }
     .pub-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 
-    /* Queue and progress share one card, read from the top left like the
-       rest of the page. The ring sits next to the name of the current step. */
-    .pub-state-card {
-      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start;
-      gap: var(--sp-3); max-width: var(--w-form); padding: var(--sp-5);
-    }
-    .pub-state-card > * { grid-column: 1 / -1; }
-    .pub-state-label { font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
-    .pub-state-num { font: var(--fw-semibold) var(--fs-2xl)/1 var(--font); letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
-    .pub-state-num .total { font-weight: var(--fw-regular); color: var(--text-faint); }
-    .pub-state-eta { font-size: var(--fs-base); color: var(--text-dim); }
-    .pub-state-card > .btn { margin-top: var(--sp-2); }
-    /* A running scan: the steps and their one figure on the left, the findings
-       as they come on the right, grouped by tier like the rail of the report. */
-    .pub-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); }
-    .pub-run { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; max-width: 1200px; }
-    .pub-run-card { min-width: 0; padding: var(--sp-2) var(--sp-5) var(--sp-5); }
-    .pub-arc { margin-top: var(--sp-3); }
-    .steps { margin: 0; padding: 0; list-style: none; }
-    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
-    .step-mark { display: grid; place-items: center; width: 24px; height: 20px; color: var(--text-faint); font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; }
+    /* Waiting for its turn: two facts in line, the way out. */
+    .pub-facts > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-4); max-width: 640px; padding: 9px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--rd-text); line-height: var(--lh-snug); }
+    .pub-facts > div:first-child { border-top: 1px solid var(--border-subtle); }
+    .pub-facts dt { color: var(--text-dim); }
+    .pub-facts dd { color: var(--text); font-variant-numeric: tabular-nums; }
+
+    /* The site as it is being read. The room is kept from the start, so that
+       nothing below moves when the first layer comes. Until then the ground
+       is bare and says what will be drawn on it. */
+    .run-strata .strata { --st-h: 200px; padding-top: 0; }
+    .run-strata .is-bare .st-plot { border-bottom: 1px solid var(--border); cursor: default; }
+    .run-strata .is-bare .st-axis { color: var(--text-faint); }
+    .run-say { max-width: calc(75ch + 2 * var(--gutter)); margin-inline: max(0px, calc((100% - var(--w-app)) / 2 - var(--gutter))); padding: var(--sp-1) var(--gutter) 0; font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    .run-fig.is-bare { padding-bottom: 27px; }
+    .run-fig.is-bare + .run-say { position: absolute; left: 0; bottom: 71px; }
+
+    .pub-run-card { margin-top: var(--sp-6); }
+    .pub-arc, .pub-cc { max-width: 900px; margin-bottom: var(--sp-3); font-size: var(--fs-base); }
+    /* The steps: a mark, a name, what it came to, how long it took. */
+    .steps { max-width: 900px; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); list-style: none; }
+    .step { display: grid; grid-template-columns: 20px 220px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: start; padding: 9px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-base); line-height: 20px; }
+    .step-mark { display: grid; place-items: center; width: 20px; height: 20px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
     .step-mark > .ic { display: none; }
-    .step.done .step-mark { color: var(--ok); }
     .step.done .step-mark > .ic { display: block; }
     .step.done .step-n, .step.now .step-n { display: none; }
-    .step-body { min-width: 0; }
-    .step-time { font: var(--fw-regular) var(--fs-xs)/20px var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .step-name { display: block; font-weight: var(--fw-medium); line-height: 20px; color: var(--text-faint); }
+    .step-name { color: var(--text-dim); }
     .step.done .step-name, .step.now .step-name { color: var(--text); }
+    .step-body { min-width: 0; font-variant-numeric: tabular-nums; color: var(--text); }
+    .step-fact:empty { display: none; }
+    .step-time { font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .pub-run-card > .pub-run-spinner, .pub-run-card > .step-live { display: none; }
-    .step-mark .pub-run-spinner { width: 16px; height: 16px; }
-    .step-live { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
-    .step-count { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
-    .pub-run-step { font-size: var(--fs-sm); color: var(--text-dim); }
-    .pub-run-step b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.2; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
+    .step-mark .pub-run-spinner { width: 14px; height: 14px; }
+    .step-live { display: grid; gap: var(--sp-1-5); }
+    .step-count { display: flex; align-items: baseline; gap: var(--sp-4); }
     .pub-run-step:empty, .pub-run-pct:empty, .pub-run-eta:empty { display: none; }
-    .pub-run-pct { font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .pub-run-bar { position: relative; width: 100%; }
+    .pub-run-bar { position: relative; width: 100%; max-width: 420px; }
     .pub-run-bar-fill { transition: width .7s var(--ease-out); }
-    /* Indeterminate (setup phase / queue): a slim segment sweeps across, so we
-       signal work honestly without inventing a percentage. */
+    /* Indeterminate (setup phase): a slim segment sweeps across, so we signal
+       work honestly without inventing a percentage. */
     .pub-run-bar.indeterminate .pub-run-bar-fill {
       position: absolute; inset: 0 auto 0 0; width: 34%;
       transition: none; animation: pub-sweep 1.25s var(--ease-in-out) infinite;
@@ -1320,37 +1321,53 @@
       0%   { transform: translateX(-115%); }
       100% { transform: translateX(315%); }
     }
-    .pub-run-eta { font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+    .pub-patience { margin-top: var(--sp-1); font-size: var(--fs-base); color: var(--text); }
     /* Stop a running scan: one button, then the question in its place. */
     .pub-run-stop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-5); }
-    .pub-stop-q { flex: 0 0 100%; font-size: var(--fs-sm); color: var(--text); }
-    .pub-run-note { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
-    /* Findings so far. */
-    .pub-live-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); }
-    .pub-live-head b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: var(--ls-tight); font-variant-numeric: tabular-nums; color: var(--text); }
-    .pub-live-head span { font-size: var(--fs-sm); color: var(--text-faint); }
-    .live-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 28px; font-size: var(--fs-sm); color: var(--text-dim); }
-    .live-row + .live-row { border-top: 1px solid var(--border-subtle); }
-    .live-row b { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .live-row.is-new, .live-row.is-new b { color: var(--text); }
-    /* The first values of a running scan (_livePreviewHTML), above the counts. */
-    .live-pv { display: flex; flex-direction: column; margin: 0 0 var(--sp-4); }
-    .live-pv-h { padding: var(--sp-1) 0; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); }
-    .live-pv-row { display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: 34px; }
-    .live-pv-row + .live-pv-row { border-top: 1px solid var(--border-subtle); }
+    .pub-stop-q { flex: 0 0 100%; font-size: var(--rd-text); color: var(--text); }
+    .pub-run-note { max-width: 75ch; margin-top: var(--sp-3); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    /* What has been found so far: a line per category. */
+    .pub-live { margin-top: var(--sp-8); }
+    .live-t { --cols: 220px 64px minmax(0, 1fr); margin-top: var(--sp-1); }
+    .live-t .c-some { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); padding-left: var(--sp-5); }
+    .live-t th.c-some { display: block; }
     .live-pv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
-    .live-pv-row.is-in { animation: home-row-in .45s ease-out both; }
-    @media (prefers-reduced-motion: reduce) { .live-pv-row.is-in { animation: none; } }
-    .pub-live-empty { padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
-    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
-    @media (max-width: 1023px) {
-      .pub-run { grid-template-columns: minmax(0, 1fr); }
+    .live-pv-val.is-in { animation: row-in .45s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { .live-pv-val.is-in { animation: none; } }
+    .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-6); font-size: var(--fs-sm); color: var(--text-dim); }
+    @media (max-width: 699px) {
+      .step { grid-template-columns: 20px minmax(0, 1fr) auto; }
+      .step-body { grid-column: 2 / -1; grid-row: 2; }
+      .step-body:not(:has(> .step-live, > .pub-patience)):has(.step-fact:empty) { display: none; }
+    }
+    @media (max-width: 899px) {
+      .live-t { --cols: 180px 56px minmax(0, 1fr); }
+      .live-t .c-some { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .live-t .live-pv-val:nth-child(n + 3) { display: none; }
+    }
+    /* A phone: a category and its count, then its first value under them. */
+    @media (max-width: 639px) {
+      .pub-domain { font-size: 1.5rem; }
+      .run-strata .strata { --st-h: 170px; }
+      .run-fig.is-bare { padding-bottom: 49px; }
+      .run-fig.is-bare + .run-say { bottom: 93px; }
+      .pub-facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+      .live-t { --cols: minmax(0, 1fr) auto; }
+      .live-t thead .c-some { display: none; }
+      .live-t tbody tr { row-gap: 2px; padding: 9px 0; }
+      .live-t .c-some { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+      .live-t .c-some:empty { display: none; }
+      .live-t .live-pv-val:nth-child(n + 2) { display: none; }
     }
     /* Wayback wordmark. The SVG ships in its own colours; on the dark face
        it is flattened to white, on light it keeps them. */
     .wb-logo { height: 20px; vertical-align: middle; filter: brightness(0) invert(.85); }
     [data-theme="light"] .wb-logo { filter: none; }
 
+    /* It did not finish, or it is gone: what happened, what can be done. */
+    .pub-end p { max-width: 75ch; font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    .pub-end .sec-h + p { margin-top: var(--sp-1); }
+    .pub-end-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-5); }
     .pub-error-acts, .notfound-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: center; margin-top: var(--sp-2); }
 
     /* Privacy + share-link card shown under the queued/running scan state. */
@@ -2409,7 +2426,6 @@
     @media (max-width: 639px) {
       .pub-head { flex-direction: column; align-items: stretch; }
       .pub-actions .btn { flex: 1; }
-      .pub-state-card { padding: var(--sp-4); }
       /* A scan of the history: its domain on a line of its own (seven
          columns left it no width at all), then its status, facts and date. */
       .myscans-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }

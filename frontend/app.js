@@ -1044,15 +1044,18 @@ const I18N_EN = {
   'run.bar': "Pages downloaded",
   'run.count': "{done} of {total} pages",
   'run.rate': "{n} pages a minute",
-  'run.started': "Launched at {t}",
-  'run.for': "running for {d}",
-  'run.pages': "{n} pages to read",
+  'run.meta': "Running for {d}, launched at {t}.",
+  'run.f.index': "{n} captures listed",
+  'run.f.choose': "{n} pages, {a} to {b}",
+  'run.first': "Waiting for the first pages.",
+  'run.st.title': "The site so far, year by year",
+  'run.st.wait': "The site is drawn here, one layer per year, as soon as the first pages are read.",
+  'run.st.note': "One layer per year, from the pages read so far. It thickens as the scan goes on.",
+  'run.st.aria': "Drawing under way: {n} values read so far, on pages from {a} to {b}.",
   'run.close': "You can close this tab: the scan goes on on the server, and this address brings you back to it.",
   'run.live.label': "Findings so far",
-  'run.live.h': "findings so far, in {c} categories",
-  'run.live.h1': "findings so far, in one category",
-  'run.live.empty': "Findings appear here as the pages are read.",
-  'run.pv.h': "First values",
+  'run.live.h': "{n} values found so far, in {c} categories",
+  'run.live.h1': "{n} values found so far, in one category",
   'run.arc.h': "archive.org asked for a pause",
   'run.arc.p': "The scan waits about {d}, then goes on by itself. Nothing read so far is lost.",
   'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
@@ -1069,6 +1072,9 @@ const I18N_EN = {
   'wait.dates': "Each finding keeps its dates: when it appeared, when it went away.",
   'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
+  'run.q.pos': "Position in the queue",
+  'run.q.of': "{p} of {n}",
+  'run.q.wait': "Estimated wait",
   // Home: the promise, what it does, the preview, the scans.
   'home.promise': "What a domain published, then removed.",
   'home.sub2': "WayTrace reads the pages the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.",
@@ -1862,8 +1868,6 @@ const I18N = {
     'Download HTML': 'Télécharger HTML', 'Copy link': 'Copier le lien',
     'Scan more': 'Scanner plus',
     'In queue': 'En file d\'attente',
-    'Position in queue': 'Position dans la file',
-    'Estimated wait:': 'Attente estimée :',
     'Starting shortly…': 'Démarrage imminent…',
     'Cancel my spot': 'Annuler ma place',
     'Scanning': 'Analyse en cours',
@@ -2220,15 +2224,18 @@ const I18N = {
     'run.bar': "Pages téléchargées",
     'run.count': "{done} pages sur {total}",
     'run.rate': "{n} pages par minute",
-    'run.started': "Lancé à {t}",
-    'run.for': "en cours depuis {d}",
-    'run.pages': "{n} pages à lire",
+    'run.meta': "En cours depuis {d}, lancé à {t}.",
+    'run.f.index': "{n} captures listées",
+    'run.f.choose': "{n} pages, {a} à {b}",
+    'run.first': "En attente des premières pages.",
+    'run.st.title': "Le site jusqu'ici, année par année",
+    'run.st.wait': "Le site se dessine ici, une couche par année, dès que les premières pages sont lues.",
+    'run.st.note': "Une couche par année, d'après les pages déjà lues. Elle s'épaissit à mesure que le scan avance.",
+    'run.st.aria': "Dessin en cours : {n} valeurs lues jusqu'ici. Période : {a} à {b}.",
     'run.close': "Vous pouvez fermer cet onglet : le scan continue sur le serveur, et cette adresse vous y ramène.",
     'run.live.label': "Trouvailles jusqu'ici",
-    'run.live.h': "trouvailles jusqu'ici, dans {c} catégories",
-    'run.live.h1': "trouvailles jusqu'ici, dans une catégorie",
-    'run.live.empty': "Les trouvailles s'affichent ici à mesure que les pages sont lues.",
-    'run.pv.h': "Premières valeurs",
+    'run.live.h': "{n} valeurs trouvées jusqu'ici, dans {c} catégories",
+    'run.live.h1': "{n} valeurs trouvées jusqu'ici, dans une catégorie",
     'run.arc.h': "archive.org a demandé une pause",
     'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
@@ -2243,6 +2250,9 @@ const I18N = {
     'wait.dates': "Chaque trouvaille garde ses dates : quand elle est apparue, quand elle a disparu.",
     'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
+    'run.q.pos': "Position dans la file",
+    'run.q.of': "{p} sur {n}",
+    'run.q.wait': "Attente estimée",
     // Home: the promise, what it does, the preview, the scans.
     'home.promise': "Ce qu'un domaine a publié, puis retiré.",
     'home.sub2': "WayTrace lit les pages que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a gardées d'un domaine et liste ce qu'elles exposaient : e-mails, comptes, sous-domaines, clés et adresses internes, avec leurs dates. Aucune requête n'atteint le domaine.",
@@ -2791,7 +2801,7 @@ function relocalizeActiveView() {
   if (active.id === 'view-scan-public' && !_lastScanPayload) {
     // Nothing behind this view but the "no such scan" copy, which is built in
     // JS like the rest and so kept the language it first rendered in.
-    renderPublicScanNotFound();
+    (_noScanShown || renderPublicScanNotFound)();
     return;
   }
   if ((active.id === 'view-results' || active.id === 'view-scan-public')
@@ -4058,7 +4068,15 @@ function _scanPhaseIndex(step) {
 function _phasesHTML() {
   return SCAN_PHASES.map((p, i) =>
     `<li class="step pub-phase" data-i="${i}"><span class="step-mark">${icon('check')}<span class="step-n">${i + 1}</span></span>`
-    + `<div class="step-body"><span class="step-name">${esc(t(p))}</span></div><span class="step-time"></span></li>`).join('');
+    + `<span class="step-name">${esc(t(p))}</span><div class="step-body"><span class="step-fact"></span></div><span class="step-time"></span></li>`).join('');
+}
+// What the first two steps came to, beside their name: how many captures the
+// index listed, which pages were chosen among them (job.live_history).
+function _stepFacts(root, h) {
+  const put = (i, txt) => { const el = root.querySelector(`.pub-phase[data-i="${i}"] .step-fact`); if (el) el.textContent = txt; };
+  put(0, h && h.captures ? t('run.f.index').replace('{n}', nfmt(h.captures)) : '');
+  put(1, h && h.pages && h.from && h.to
+    ? t('run.f.choose').replace('{n}', nfmt(h.pages)).replace('{a}', _monthName(h.from)).replace('{b}', _monthName(h.to)) : '');
 }
 // The seconds of each step, from the scan's own record (job.timings): a
 // step over says how long it took. Choosing pages has no record of its own:
@@ -4102,77 +4120,55 @@ function _updatePhases(root, idx, timings) {
   if (sr && root.dataset.phase !== String(idx)) { root.dataset.phase = String(idx); sr.textContent = t(SCAN_PHASES[idx]); }
 }
 
-/* The findings of a running scan as they come, the largest first. The levels
-   come from the highlights, which are made at the end of the scan, so they
-   are not guessed here. A count that grew since the last answer is
-   brighter. Neutral "so far", not a verdict. */
-let _liveSeen = { id: null, counts: {} };
-function _liveFindingsHTML(counts, id, preview) {
-  if (!counts || typeof counts !== 'object') return '';
-  const entries = Object.entries(counts).filter(([, n]) => n > 0);
-  if (!entries.length) return '';
-  if (_liveSeen.id !== id) _liveSeen = { id, counts: {} };
-  const prev = _liveSeen.counts, first = !Object.keys(prev).length;
-  _liveSeen.counts = Object.fromEntries(entries);
-  const total = entries.reduce((s, [, n]) => s + n, 0);
-  const groups = entries.slice().sort((a, b) => b[1] - a[1])
-    .map(([c, n]) => `<div class="pub-live-chip live-row${!first && (prev[c] || 0) < n ? ' is-new' : ''}">`
-      + `<span>${esc(catLabel(c))}</span><b>${nfmt(n)}</b></div>`).join('');
-  const nc = entries.length;
-  return `<div class="pub-live-head"><b>${nfmt(total)}</b> <span>${esc(t(nc === 1 ? 'run.live.h1' : 'run.live.h').replace('{c}', nc))}</span></div>`
-    + _livePreviewHTML(preview, id) + groups;
-}
-/* The first values found (job.live_preview), leaks first, a few per category,
-   LIVE_PV_ROWS at most. The server computes them as the report will: masked
-   and filtered. A value not shown at the previous poll slides in. The report
-   at the end sorts, dates and explains them all. */
-const LIVE_PV_ROWS = 8;
+/* What a running scan has found so far: a line per category, its count and
+   its first values (job.live_preview), a few per category. The server
+   computes those as the report will: masked and filtered. Secrets come first,
+   then the categories that can hold a leak, then the largest. No level is
+   shown: levels come from the highlights, made at the end of the scan, so
+   they are not guessed here. A value not shown at the previous poll fades in. */
+const LIVE_PV_COLS = 3;
 const LIVE_TIER_ORDER = { LEAK: 0, PIVOT: 1, CONTEXT: 2, BACKGROUND: 3 };
 let _livePvSeen = { id: null, keys: new Set() };
-function _livePreviewHTML(pv, id) {
-  if (!pv || typeof pv !== 'object') return '';
-  const lvl = c => (CAT_META[c] || {}).level || 'CONTEXT';
-  const cats = Object.keys(pv).filter(c => pv[c] && Array.isArray(pv[c].top) && pv[c].top.length)
-    .sort((a, b) => (LIVE_TIER_ORDER[lvl(a)] ?? 9) - (LIVE_TIER_ORDER[lvl(b)] ?? 9) || (pv[b].n || 0) - (pv[a].n || 0));
-  const rows = [];
-  // One value of each category first, then a second, so no category takes
-  // every line.
-  for (let round = 0; round < 3 && rows.length < LIVE_PV_ROWS; round++) {
-    for (const c of cats) {
-      const it = pv[c].top[round];
-      if (!it || rows.length >= LIVE_PV_ROWS) continue;
-      const v = String(_v2ItemValue(c, it) || '').trim();
-      if (v) rows.push([c, v]);
-    }
-  }
-  if (!rows.length) return '';
+function _liveRank(c) {
+  const m = CAT_META[c] || {};
+  return m.group === 'sensitive' && m.level === 'LEAK' ? -1 : LIVE_TIER_ORDER[m.level] ?? 2;
+}
+function _liveFindingsHTML(counts, id, preview) {
+  if (!counts || typeof counts !== 'object') return '';
+  const entries = Object.entries(counts).filter(([, n]) => n > 0)
+    .sort((a, b) => _liveRank(a[0]) - _liveRank(b[0]) || b[1] - a[1]);
+  if (!entries.length) return '';
   if (_livePvSeen.id !== id) _livePvSeen = { id, keys: new Set() };
   const seen = _livePvSeen.keys, first = !seen.size;
-  const html = rows.map(([c, v]) => {
-    const key = c + '\u0000' + v;
-    const fresh = !first && !seen.has(key);
+  const rows = entries.map(([c, n]) =>
+    `<tr role="row" class="live-row"><td role="cell" class="c-cat">${esc(catLabel(c))}</td><td role="cell" class="c-num">${nfmt(n)}</td>`
+    + `<td role="cell" class="c-some">${_livePreviewHTML(preview && preview[c], c, seen, first)}</td></tr>`).join('');
+  const total = entries.reduce((s, [, n]) => s + n, 0), nc = entries.length;
+  return `<h2 class="sec-h">${esc(t(nc === 1 ? 'run.live.h1' : 'run.live.h').replace('{n}', nfmt(total)).replace('{c}', nc))}</h2>`
+    + `<table role="table" class="tbl live-t"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">${esc(t('tb.cat'))}</th><th role="columnheader" scope="col" class="c-num">${esc(t('tb.values'))}</th>`
+    + `<th role="columnheader" scope="col" class="c-some">${esc(t('tb.some'))}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table>`;
+}
+function _livePreviewHTML(pv, c, seen, first) {
+  if (!pv || !Array.isArray(pv.top)) return '';
+  return pv.top.slice(0, LIVE_PV_COLS).map(it => {
+    const v = it ? String(_v2ItemValue(c, it) || '').trim() : '';
+    if (!v) return '';
+    const key = c + '\u0000' + v, fresh = !first && !seen.has(key);
     seen.add(key);
-    return `<div class="live-pv-row${fresh ? ' is-in' : ''}"><span class="home-chip tier-${lvl(c).toLowerCase()}">${esc(catLabel(c))}</span>`
-      + `<code class="live-pv-val" title="${escAttr(v)}">${esc(v)}</code></div>`;
+    return `<code class="live-pv-val${fresh ? ' is-in' : ''}" title="${escAttr(v)}">${esc(v)}</code>`;
   }).join('');
-  return `<div class="live-pv" aria-label="${escAttr(t('run.pv.h'))}"><div class="live-pv-h">${esc(t('run.pv.h'))}</div>${html}</div>`;
 }
 
-// The line under the domain of a running scan: when it was launched, for how
-// long it has run, how many pages it reads (UX-38).
-let _runPages = { id: null, n: 0 };
+// The line under the domain of a running scan: for how long it has run and
+// when it was launched (UX-38).
 function _runMetaHTML(job) {
-  const parts = [`<span class="tag st-running"><span class="dot"></span>${esc(t('Running'))}</span>`];
   const at = job.created_at ? new Date(/Z$|[+-]\d\d:?\d\d$/.test(job.created_at) ? job.created_at : job.created_at + 'Z') : null;
-  if (at && !isNaN(at)) {
-    parts.push(`<span>${esc(t('run.started').replace('{t}', at.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })))}</span>`);
-    const mins = Math.max(1, Math.round((Date.now() - at.getTime()) / 60000));
-    const d = mins < 60 ? t('rp.ago.min').replace('{n}', mins)
-      : t('est.h').replace('{h}', Math.floor(mins / 60)).replace('{m}', String(mins % 60).padStart(2, '0'));
-    parts.push(`<span>${esc(t('run.for').replace('{d}', d))}</span>`);
-  }
-  if (_runPages.id === job.url_id && _runPages.n) parts.push(`<span>${esc(t('run.pages').replace('{n}', nfmt(_runPages.n)))}</span>`);
-  return `<span class="pub-meta-line">${parts.join('')}</span>`;
+  if (!at || isNaN(at)) return esc(t('Running'));
+  const mins = Math.max(1, Math.round((Date.now() - at.getTime()) / 60000));
+  const d = mins < 60 ? t('rp.ago.min').replace('{n}', mins)
+    : t('est.h').replace('{h}', Math.floor(mins / 60)).replace('{m}', String(mins % 60).padStart(2, '0'));
+  return esc(t('run.meta').replace('{d}', d)
+    .replace('{t}', at.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })));
 }
 
 /* classify_failure writes three or four careful sentences per failure and
@@ -4214,12 +4210,13 @@ function renderPublicScan(job) {
     const total = Math.max(job.total_in_queue || pos, pos);
     meta.textContent = t('In queue');
     body.innerHTML = `
-      <div class="pub-state-card">
-        <div class="pub-state-label">${esc(t('Position in queue'))}</div>
-        <div class="pub-state-num">${pos}<span class="total"> / ${total}</span></div>
-        <div class="pub-state-eta">${eta ? esc(t('Estimated wait:')) + ' ' + esc(formatEta(eta)) : esc(t('Starting shortly…'))}</div>
-        <div class="pub-run-bar indeterminate"><div class="pub-run-bar-fill"></div></div>
-        <button class="btn" onclick="cancelPublicScan()">${esc(t('run.q.cancel'))}</button>
+      <div class="pub-queue">
+        <dl class="pub-facts">
+          <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num">${esc(t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total)))}</dd></div>
+          <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta">${esc(eta ? formatEta(eta) : t('Starting shortly…'))}</dd></div>
+        </dl>
+        <div class="pub-run-stop"><button type="button" class="btn" onclick="cancelPublicScan()">${esc(t('run.q.cancel'))}</button></div>
+        <p class="pub-run-note">${esc(t('run.close'))}</p>
         ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
       </div>
       ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
@@ -4235,7 +4232,7 @@ function renderPublicScan(job) {
     // Where the scan is overall is said by the row of phases.
     const phaseIdx = _scanPhaseIndex(job.step);
     const now = Date.now();
-    let stepTxt, stepHTML = '', pctTxt = '', etaTxt = '', fillPct = null, liveHTML = '';   // fillPct null => indeterminate
+    let stepTxt, pctTxt = '', etaTxt = '', fillPct = null;   // fillPct null => indeterminate
     let done = 0, total = 0;
     if (phaseIdx === 3) {
       // Extraction phase: findings stream in live via job.live_counts. The
@@ -4249,7 +4246,6 @@ function renderPublicScan(job) {
       const m = (job.step || '').match(/(\d+)\s*\/\s*(\d+)/);
       if (m) {
         done = +m[1]; total = Math.max(+m[2], 1);
-        _runPages = { id: job.url_id, n: total };
         let p = Math.round((done / total) * 100);          // the share of the pages, as the sentence says it
         if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: done, lastTime: now };
         p = Math.min(100, Math.max(_runStats.pct, p));     // never regress
@@ -4263,7 +4259,6 @@ function renderPublicScan(job) {
         }
         const remaining = Math.max(0, total - done);
         stepTxt = t('run.count').replace('{done}', nfmt(done)).replace('{total}', nfmt(total));
-        stepHTML = esc(t('run.count')).replace('{done}', `<b>${nfmt(done)}</b>`).replace('{total}', nfmt(total));
         pctTxt = p + '%';
         etaTxt = (_runStats.rate > 0 && remaining > 0)
           ? _fmtEtaSecs(Math.round(remaining / _runStats.rate)) : t('estimating…');
@@ -4271,12 +4266,11 @@ function renderPublicScan(job) {
         fillPct = p;
       } else {
         // Setup phase (querying archive.org, selecting): honest indeterminate bar.
-        stepTxt = _stepText(job.step) || t('Preparing scan…');
+        // The pages are chosen and none has come yet: how many they are is said
+        // one line above.
+        stepTxt = phaseIdx === 2 ? t('run.first') : _stepText(job.step) || t('Preparing scan…');
       }
     }
-    // Findings stream in as pages download (extraction overlaps the scrape), so
-    // show them from whenever the backend starts pushing live counts.
-    liveHTML = _liveFindingsHTML(job.live_counts, job.url_id, job.live_preview);
     meta.innerHTML = _runMetaHTML(job);
     // Build the running scaffold ONCE, then patch only the dynamic text/width on
     // every poll. Rebuilding innerHTML each tick recreated the spinner node (its
@@ -4284,12 +4278,16 @@ function renderPublicScan(job) {
     // width transition. Keeping the nodes alive lets both animate smoothly.
     let live = body.querySelector('.pub-run-live');
     if (!live) {
-      // The steps and their one figure on the left, the findings as they come
-      // on the right. A pause asked by archive.org is said in the card, as a
-      // pause and not as a stall.
+      // One column: the site as it is being read, the steps with their figures,
+      // then the values as they come. A pause asked by archive.org is said
+      // with the steps, as a pause and not as a stall.
       body.innerHTML = `
         <div class="pub-run pub-run-live">
-          <section class="card pub-run-card" aria-labelledby="pub-run-h">
+          <section class="run-strata" aria-label="${escAttr(t('run.st.title'))}">
+            <div class="run-fig"></div>
+            <p class="run-say"></p>
+          </section>
+          <section class="pub-run-card" aria-labelledby="pub-run-h">
             <h2 class="sr-only" id="pub-run-h">${esc(t('run.progress'))}</h2>
             <p class="sr-only pub-run-sr" aria-live="polite"></p>
             <div class="callout callout-warn pub-arc" role="status" hidden></div>
@@ -4303,11 +4301,9 @@ function renderPublicScan(job) {
             </div>
             <div class="pub-run-stop">${_stopScanHTML(false)}</div>
             <p class="pub-run-note">${esc(t('run.close'))}</p>
-            <div class="pub-run-wb"><span>${esc(t('Pages analysed from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
           </section>
-          <section class="card pub-run-card pub-live-card" aria-label="${escAttr(t('run.live.label'))}">
-            <div class="pub-live"></div>
-          </section>
+          <section class="pub-live" aria-label="${escAttr(t('run.live.label'))}" hidden></section>
+          <p class="pub-run-wb"><span>${esc(t('Pages analysed from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></p>
         </div>
         ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
       `;
@@ -4320,7 +4316,13 @@ function renderPublicScan(job) {
     const fillEl = live.querySelector('.pub-run-bar-fill');
     const etaEl  = live.querySelector('.pub-run-eta');
     _updatePhases(live, phaseIdx, job.timings);
-    if (stepHTML) stepEl.innerHTML = stepHTML; else stepEl.textContent = stepTxt;
+    _stepFacts(live, job.live_history);
+    stepEl.textContent = stepTxt;
+    // The site as it is being read. Before the first page there is nothing to
+    // draw, and the line under it says so.
+    const fig = live.querySelector('.run-fig'), say = live.querySelector('.run-say');
+    const drawn = Scenes.live(fig, job, phaseIdx === 3 ? 1 : total ? done / total : 0);
+    if (say) say.textContent = t(drawn ? 'run.st.note' : 'run.st.wait');
     // Common Crawl, when the instance offers it: its own state, apart from
     // archive.org's. A scan that reads it waits a pause out.
     const ccEl = live.querySelector('.pub-cc');
@@ -4352,8 +4354,15 @@ function renderPublicScan(job) {
     _scanTabTitle(pctTxt || t('Running'), job.domain);
     pctEl.textContent = pctTxt;  pctEl.style.display = pctTxt ? '' : 'none';
     etaEl.textContent = etaTxt;  etaEl.style.display = etaTxt ? '' : 'none';
+    // Drawn again only when it changed: a value someone is selecting to copy
+    // must not be taken away every second.
     const liveEl = live.querySelector('.pub-live');
-    if (liveEl) liveEl.innerHTML = liveHTML || `<p class="pub-live-empty">${esc(t('run.live.empty'))}</p>`;
+    const liveKey = JSON.stringify([LANG, job.live_counts, job.live_preview]);
+    if (liveEl && liveEl.dataset.key !== liveKey) {
+      liveEl.dataset.key = liveKey;
+      liveEl.innerHTML = _liveFindingsHTML(job.live_counts, job.url_id, job.live_preview);
+      liveEl.hidden = !liveEl.innerHTML;
+    }
     if (fillPct === null) {
       barEl.classList.add('indeterminate');
       fillEl.style.width = '';
@@ -4390,14 +4399,13 @@ function renderPublicScan(job) {
     return;
   } else if (status === 'failed' || status === 'cancelled') {
     actions.style.display = 'none';
-    meta.textContent = status === 'cancelled' ? t('Cancelled') : t('Failed');
+    meta.textContent = '';
     const why = (job.meta && job.meta.error) || '';
     body.innerHTML = `
-      <div class="pub-error">
-        ${_PUB_ERROR_ICON}
-        <h2>${status === 'cancelled' ? t('Scan cancelled') : t('Scan failed')}</h2>
+      <div class="pub-end">
+        <h2 class="sec-h">${status === 'cancelled' ? t('Scan cancelled') : t('Scan failed')}</h2>
         <p>${esc(_failureText(why, job.step))}</p>
-        <div class="pub-error-acts">
+        <div class="pub-end-acts">
           ${why === 'cdx_refused' ? '' : `<a href="#/scope/${encodeURIComponent(job.domain || '')}" class="btn btn-primary">${t('Try again')}</a>`}
           <a href="#/" class="btn">${t('Back to homepage')}</a>
         </div>
@@ -4834,45 +4842,27 @@ function flashMsg(msg) {
   el._t = setTimeout(() => el.classList.remove('show'), 1400);
 }
 
-/* Empty-page icons for error / expired states. SVG inline so they tint with
-   the surrounding text color and don't require an extra round-trip. */
-const _PUB_ERROR_ICON = `
-  <svg class="pub-error-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10"></circle>
-    <line x1="12" y1="8" x2="12" y2="12"></line>
-    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-  </svg>`;
-const _PUB_EXPIRED_ICON = `
-  <svg class="pub-error-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10"></circle>
-    <polyline points="12 6 12 12 16 14"></polyline>
-  </svg>`;
-
+let _noScanShown = null;       // which of the two is on screen, for a language switch
 function renderPublicScanNotFound() {
-  _lastScanPayload = null;     // this view has no scan behind it
-  $('public-scan-domain').textContent = '';
-  $('public-scan-meta').textContent = '';
-  $('public-scan-actions').style.display = 'none';
-  $('public-scan-body').innerHTML = `
-    <div class="pub-error">
-      ${_PUB_ERROR_ICON}
-      <h2>${esc(t('Scan not found'))}</h2>
-      <p>${esc(t('The URL is incorrect or the scan has already expired.'))}</p>
-      <a href="#/" class="btn btn-primary">${esc(t('Back to homepage'))}</a>
-    </div>
-  `;
+  _noScanShown = renderPublicScanNotFound;
+  _noScan('Scan not found', 'The URL is incorrect or the scan has already expired.', 'Back to homepage');
 }
 
 function renderPublicScanExpired() {
-  $('public-scan-domain').textContent = '';
+  _noScanShown = renderPublicScanExpired;
+  _noScan('This scan has expired', 'A finished scan is kept for a limited time, then deleted with everything it contained. If you downloaded the HTML report, you can still open it.', 'Run a new scan');
+}
+// An address with no scan behind it: there is no domain to name, so the page
+// is headed by what is the case.
+function _noScan(title, why, action) {
+  _lastScanPayload = null;     // nor is there one to come back to
+  $('public-scan-domain').textContent = t(title);
   $('public-scan-meta').textContent = '';
   $('public-scan-actions').style.display = 'none';
   $('public-scan-body').innerHTML = `
-    <div class="pub-error">
-      ${_PUB_EXPIRED_ICON}
-      <h2>${esc(t('This scan has expired'))}</h2>
-      <p>${esc(t('A finished scan is kept for a limited time, then deleted with everything it contained. If you downloaded the HTML report, you can still open it.'))}</p>
-      <a href="#/" class="btn btn-primary">${esc(t('Run a new scan'))}</a>
+    <div class="pub-end">
+      <p>${esc(t(why))}</p>
+      <div class="pub-end-acts"><a href="#/" class="btn btn-primary">${esc(t(action))}</a></div>
     </div>
   `;
 }
