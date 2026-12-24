@@ -3678,17 +3678,23 @@ function relocalizeActiveView() {
     if (runLive) runLive.remove();
     // Put the reader back exactly where they were: same open category, same
     // filter, same presence tab. A relabel must not also lose their place.
-    const keep = Object.assign({}, report2State);
+    const keep = Object.assign({}, report2State), detail = _r2.job && document.body.classList.contains('fd-open') ? _r2.openIdx : null;
     renderPublicScan(_lastScanPayload);
     if (_r2 && _r2.job) {
       Object.assign(report2State, keep);
       renderReport2(_r2.info, _r2.findings, _r2.job);
+      // The detail beside the list too: it closes with the report drawn again.
+      if (detail != null && _r2.findings[detail]) { openFindingDrawer(_r2.findings[detail].id); _lastFocusBeforeDrawer = null; }
     }
     return;
   }
   if (active.id === 'view-history' && typeof renderMyScans === 'function') {
     renderMyScans();
   }
+  // Drawn by JS, and never on this list: they kept their first language.
+  if (active.id === 'view-themes') { const l = $('themes-display'); if (l) l.innerHTML = Display.form(t); }
+  if (active.id === 'view-compare') { if (_cmp.data) _cmpShow(); else if (_cmp.a) loadCompare(_cmp.a, _cmp.b); }
+  if (active.id === 'view-config' && _cfgData) _cfgRedraw();
 }
 
 function toggleLang() { setLang(LANG === 'fr' ? 'en' : 'fr'); }
@@ -3867,6 +3873,28 @@ async function renderConfigPage() {
   if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
+  _cfgDraw();
+}
+// The page in another language: drawn again from what was read, with what is
+// typed in its fields and not saved.
+function _cfgRedraw() {
+  const rows = () => [...document.querySelectorAll('#config-groups .config-row')];
+  const typed = new Map(rows().map(r => { const el = _cfgControlEl(r, _cfgFlat[r.dataset.key]);
+    return [r.dataset.key, { on: el.checked, text: el.value, cats: el._catSelected && [...el._catSelected], open: !!r.querySelector('details')?.open }]; }));
+  _cfgDraw();
+  rows().forEach(r => {
+    const el = _cfgControlEl(r, _cfgFlat[r.dataset.key]), was = typed.get(r.dataset.key);
+    if (!was) return;
+    if (was.open) r.querySelector('details').open = true;
+    // Only what was changed: a line nobody touched is not judged.
+    if (was.cats ? was.cats.slice().sort().join() === [...el._catSelected].sort().join() : el.checked === was.on && el.value === was.text) return;
+    if (was.cats) { el._catSelected.clear(); was.cats.forEach(c => el._catSelected.add(c)); _catPickerSync(el); }
+    else if (el.type === 'checkbox') el.checked = was.on; else el.value = was.text;
+    _cfgRefreshRow(r);
+  });
+}
+function _cfgDraw() {
+  const groupsEl = $('config-groups');
   const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
   groupsEl.innerHTML = _cfgOrder(_cfgData.groups).map(g => `
     <section class="config-group">
@@ -6725,21 +6753,27 @@ function _scopeHead(n, subs) {
 /* A report of this domain already kept here (UX-34): said before the choice,
    with the way to it, so a second scan is a decision and not an accident. The
    hosted build refuses this route, and then nothing is shown. */
+let _scopePrev = null;      // the scan the line is about, for a change of language
+function _scopePreviousShow() {
+  const box = $('scope-prev'), s = _scopePrev;
+  if (!box || !s) return;
+  const at = s.completed_at || s.created_at || '';
+  const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
+  const ago = (Date.now() - when.getTime()) / 1000;
+  const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
+  box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
+  box.hidden = false;
+}
 async function _scopePrevious(domain) {
-  const box = $('scope-prev');
-  if (!box) return;
+  _scopePrev = null;
   try {
     const r = await fetch(API + '/api/local-scans?limit=5&q=' + encodeURIComponent(domain));
     if (!r.ok || scopeDomain !== domain) return;
     const d = await r.json();
     const s = (d.scans || []).find(x => x.domain === domain && x.status === 'completed');
     if (!s || scopeDomain !== domain) return;
-    const at = s.completed_at || s.created_at || '';
-    const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
-    const ago = (Date.now() - when.getTime()) / 1000;
-    const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
-    box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
-    box.hidden = false;
+    _scopePrev = s;
+    _scopePreviousShow();
   } catch (_) {}
 }
 
@@ -7519,6 +7553,7 @@ function _scopeRelabel() {
   renderScopeTimeline();
   _scopeSyncToggle();
   _scopeLaunchLabel();
+  if (!$('scope-prev')?.hidden) _scopePreviousShow();
 }
 function _scopeCustomPref() { try { return localStorage.getItem('wt_scope_custom') === '1'; } catch (_) { return false; } }
 
@@ -10166,6 +10201,10 @@ function _cmpAbsence(a) {
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
 }
 let _cmp = { a: null, b: null, data: null, seq: 0, sort: 'level' };
+function _cmpShow() {
+  document.title = (_cmp.data.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
+  document.getElementById('cmp-body').innerHTML = _cmpHTML(_cmp.data);
+}
 async function loadCompare(a, b) {
   const host = document.getElementById('cmp-body');
   if (!host) return;
@@ -10185,8 +10224,7 @@ async function loadCompare(a, b) {
       return;
     }
     _cmp.data = d;
-    document.title = (d.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
-    host.innerHTML = _cmpHTML(d);
+    _cmpShow();
   } catch (_) {
     if (seq === _cmp.seq) host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.error'))}</p></div>`;
   }

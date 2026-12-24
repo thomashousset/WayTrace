@@ -174,3 +174,24 @@ for (const [name, answer] of [['cut', null], ['broken', 502], ['off', 404]]) {
 }
 """)
     assert out == {"cut": [False, True], "broken": [False, True], "off": [True, False]}
+
+
+@needs_node
+def test_a_change_of_language_reaches_the_pages_drawn_by_the_script():
+    # language-everywhere: the comparison, the settings, the layout of the
+    # appearance page and the line about an earlier scan kept their language,
+    # and the open detail of a report was closed.
+    out = page("""
+page.run("LANG = 'fr'");
+const drawn = {}, on = (id) => { page.win.document.querySelector = (css) => (css === '.view.active' ? { id } : null); page.run('relocalizeActiveView()'); };
+page.run("_cmpHTML = (d) => t('cmp.title') + d.domain; _cmp.data = { domain: 'a.example' }; _cfgDraw = () => { window.__drawn = LANG; }; _cfgData = { groups: [] };");
+on('view-compare'); out.compare = page.el('cmp-body').innerHTML;
+on('view-themes'); out.themes = page.el('themes-display').innerHTML.includes('Colonnes');
+on('view-config'); out.config = page.win.__drawn;
+page.run("_scopePrev = { url_id: 'x', completed_at: '2026-01-01T00:00:00Z' }; _scopePreviousShow()"); out.before = page.text('scope-prev');
+""")
+    assert out["compare"].endswith("a.example") and "ompar" in out["compare"]
+    assert out["themes"] is True and out["config"] == "fr"
+    assert out["before"].startswith("Vous avez analysé ce domaine")
+    report = _fn("relocalizeActiveView")
+    assert report.index("renderReport2(") < report.index("openFindingDrawer(_r2.findings[detail].id)")
