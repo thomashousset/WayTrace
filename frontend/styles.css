@@ -1757,6 +1757,10 @@
     .cmp-ch { font-variant-numeric: tabular-nums; }
     .cmp-morerow .btn-link { font-size: var(--fs-base); text-align: left; }
     .cmp-trs { width: auto; min-width: min(100%, 560px); margin-bottom: var(--sp-4); }
+    /* The categories a scan did not search: names to read, not a list to scan. */
+    .cmp-ns { margin-top: var(--sp-2); }
+    .cmp-ns th { width: 240px; padding: 8px var(--sp-2); border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; font-weight: var(--fw-regular); line-height: 1.5; color: var(--text); }
+    .dt.cmp-ns tbody td { height: auto; padding-block: 8px; line-height: 1.5; white-space: normal; color: var(--text); }
     .cmp-pop-h { padding: var(--sp-1-5) var(--sp-2) var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
     @media (max-width: 1023px) {
       .cmp-line { grid-template-columns: 16px minmax(0, 1fr) repeat(4, 88px); }
@@ -1777,6 +1781,9 @@
       .dt.cmp-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; }
       .cmp-dt .cmp-c-v, .cmp-dt .cmp-c-a { flex: 1 1 100%; }
       .cmp-dt td:empty { display: none; }
+      .cmp-ns :is(tbody, tr, th, td) { display: block; width: auto; }
+      .cmp-ns th { padding: 8px 0 0; border: 0; font-weight: var(--fw-medium); }
+      .dt.cmp-ns tbody td { padding: 0 0 8px; }
       /* What changed follows the word that says it did. */
       .cmp-dt .cmp-c-d:empty + .cmp-c-a { flex: 1 1 0; min-width: 0; }
     }

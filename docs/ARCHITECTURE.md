@@ -112,7 +112,8 @@ nothing: the rows are the ones the index request brings anyway.
 - **Comparing two scans** (`services/scan_compare.py`) reads both stored
   inventories: the record of the pages each scan read is what tells "this
   page was not read again" from "this page was read again without the
-  value".
+  value". The categories each scan searched (`meta.categories_searched`,
+  `services/scan_scope.py`) are what tells "not found" from "not looked for".
 
 ## Downloading the pages
 
