@@ -54,6 +54,18 @@ def test_the_words_of_a_button_are_not_a_name():
     assert "named" not in entry and not any(k.startswith("_") for k in entry)
 
 
+def test_the_name_on_a_link_and_the_name_in_the_text_are_one():
+    """A name is written with its title on a link, in capitals in a legal
+    notice, family name first in a table: one person, under one writing."""
+    found = _run('<p>Directrice : Mme Chantal Desmoulières</p>',
+                 '<a href="mailto:direction@acme.example">Mme DESMOULIERES Chantal</a> <a href="mailto:c.desmoulieres@acme.example">Dr. Chantal Desmoulières, MBA</a>',
+                 "<p>Présidente : CHANTAL DESMOULIÈRES</p><p>Directeur : M. Pierre Martin</p>", "<p>Trésorier : M. Martin Pierre</p>",
+                 '<a href="mailto:service.comptabilite@acme.example">Service Comptabilité</a>')
+    assert sorted(p["name"] for p in found["persons"]) == ["Chantal Desmoulières", "Martin Pierre", "Pierre Martin"]
+    assert _mail(found, "direction@acme.example")["named"] == _mail(found, "c.desmoulieres@acme.example")["named"] == ["Chantal Desmoulières"]
+    assert "named" not in _mail(found, "service.comptabilite@acme.example")
+
+
 def test_what_is_kept_is_bounded_and_a_hostile_node_costs_nothing():
     t0 = time.perf_counter()
     found = _run(_ld(email=[f"a{i}@acme.example" for i in range(5000)] + ["x" * 100_000 + "@"], sameAs=["https://x.example/" + "a" * 5000] * 50, jobTitle={"name": {"name": None}},
