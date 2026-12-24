@@ -189,6 +189,8 @@ SCREENS = (
            note="Hidden fields gathered by the form they were sent to, any noted field being a group."),
     Screen("83-report-category-column", "/s/{report}?cat=meta_info", sizes=BOTH, expect="#r2-main td.c-note",
            note="A category open: the column that tells its rows apart, here the property of the meta tag."),
+    Screen("99-report-internal-hosts", "/s/{report}?cat=internal_hosts", sizes=BOTH, expect="#r2-main td.c-note",
+           note="The names of machines of the internal network, with where each was read."),
     Screen("84-report-case-file", "/s/{report}?cat=api_keys", sizes=BOTH, scroll="#r2-main@76",
            do=("click:#r2-main .r2-row:nth-child(3) .r2-open", "click:[data-fk='case:aside']", "click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:check']",
                "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']", "fill:#fd-case-n=Same account as the 2012 dump. Ask the client."),
