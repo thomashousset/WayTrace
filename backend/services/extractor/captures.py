@@ -51,7 +51,7 @@ AT = "_at"
 # Set by helpers.update_entity on what a page did not show: a subdomain known
 # from an address. Its presence is not judged.
 UNTRACKED = "_untracked"
-TABLE, IDENTICAL, READINGS = "_table", "_identical", "_readings"
+TABLE, IDENTICAL, READINGS, TWINS = "_table", "_identical", "_readings", "_twins"
 _RUN_RE = re.compile("1+")
 
 
@@ -297,6 +297,8 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
                      mask_url_passwords(rows[i].address) if rows[i].address else None] for i in read]
     accum[READINGS] = [(rows[i].url, rows[i].timestamp) for i in read
                        if rows[i].same_as is not None and rows[i].whole and rows[i].archive == "wayback"]
+    accum[TWINS] = [(rows[i].url, rows[i].timestamp, rows[rows[i].same_as].url, rows[rows[i].same_as].timestamp)
+                    for i in read if rows[i].same_as is not None and rows[i].archive == "wayback"]
 
 
 def _sightings(first: str, last: str, count: int) -> dict:
@@ -351,6 +353,12 @@ def identical_captures(accum: dict) -> tuple[int, list[tuple[str, str]]]:
     the content of one that was, and the (url, timestamp) of those that prove
     what they lack."""
     return accum.get(IDENTICAL) or 0, accum.get(READINGS) or []
+
+
+def same_captures(accum: dict) -> list[tuple[str, str, str, str]]:
+    """Of a finalized accumulator: each capture that counts as read for having
+    the content of another, (url, timestamp, url of that one, its timestamp)."""
+    return accum.get(TWINS) or []
 
 
 def last_read(table: list) -> str | None:

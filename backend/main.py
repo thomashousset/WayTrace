@@ -25,7 +25,7 @@ from loguru import logger
 
 from config import settings, APP_VERSION
 from db import init_db
-from routers import health, scan
+from routers import changes, health, scan
 from routers import public as public_router
 from services import log_files
 from services.background_tasks import queue_worker_loop, cleanup_loop
@@ -568,6 +568,7 @@ app.add_middleware(_HostGuardMiddleware)
 app.include_router(scan.router)
 app.include_router(health.router)
 app.include_router(public_router.router)
+app.include_router(changes.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 

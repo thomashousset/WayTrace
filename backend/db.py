@@ -1018,6 +1018,41 @@ async def _next_page_rowid(db: aiosqlite.Connection) -> int:
     return int((await cur.fetchone())[0]) + 1
 
 
+async def list_scan_pages(url_id: str) -> list[tuple[int, str, str]]:
+    """The pages of a scan whose text is kept: (where, timestamp, url), `where`
+    being what read_scan_pages takes."""
+    db = await get_db()
+    try:
+        cur = await db.execute(
+            "SELECT first_rowid, last_rowid FROM scan_pages_range WHERE url_id = ?", (url_id,))
+        span = await cur.fetchone()
+        if span is None:
+            return []
+        # Within the scan's own run of rowids, as in search_scan_pages.
+        cur = await db.execute(
+            "SELECT rowid, timestamp, url FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
+            (span[0], span[1], url_id))
+        return [(int(r[0]), r[1] or "", r[2] or "") for r in await cur.fetchall()]
+    finally:
+        await db.close()
+
+
+async def read_scan_pages(url_id: str, where: list[int]) -> dict[int, str]:
+    """The text kept of these pages of the scan (list_scan_pages), by `where`."""
+    db = await get_db()
+    try:
+        out: dict[int, str] = {}
+        for i in range(0, len(where), 200):
+            some = where[i:i + 200]
+            cur = await db.execute(
+                f"SELECT rowid, text FROM scan_pages_fts WHERE rowid IN ({','.join('?' * len(some))}) AND url_id = ?",
+                (*some, url_id))
+            out.update((int(r[0]), r[1] or "") for r in await cur.fetchall())
+        return out
+    finally:
+        await db.close()
+
+
 async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[dict]:
     """Full-text search within a scan's pages. Returns url/timestamp + a
     highlighted snippet, ranked by relevance (bm25)."""
