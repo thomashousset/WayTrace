@@ -1672,6 +1672,18 @@
        the filters it opens, the values seen with it, its captures. */
     .fd-pos { margin-left: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .fd-val { display: grid; justify-items: start; gap: var(--sp-2); }
+    .fd-val { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+    .fd-val > .fd-hero-value { grid-column: 1 / -1; }
+    /* The buttons beside "Copy", the note and what is said of it across. */
+    .fd-case { display: contents; }
+    .fd-case > * { grid-column: 1 / -1; }
+    .fd-case > .fd-case-b { grid-column: 2; }
+    .fd-case-b { display: flex; flex-wrap: wrap; gap: var(--sp-0-5); }
+    .fd-case-b .btn { padding: 0 var(--sp-2); }
+    .fd-case-b .btn[aria-pressed="true"], .fd-case-b .btn[aria-expanded="true"] { background: var(--surface3); color: var(--text); }
+    .fd-case-n { width: 100%; height: auto; padding: var(--sp-2); resize: vertical; font: var(--fw-regular) var(--fs-base)/var(--lh-body) var(--font); }
+    .fd-case .fd-note { margin: 0; }
+    .fd-note.is-warn { color: var(--warn); }
     .fd-hero-value { font: var(--fw-regular) 1rem/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
     .fd-dl { margin-top: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); }
     .fd-dl > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
@@ -1906,6 +1918,12 @@
     .r2-qerr { margin-bottom: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
     .r2-qerr ul { list-style: none; }
     .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
+    /* What the reader decided of a row. */
+    .r2-rev { margin-left: var(--sp-1); font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
+    .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
+    .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .wt-menu-tick { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text); }
     /* Why a row is there, when its value does not say so. */
     .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
     .r2-why code { font-size: var(--fs-sm); color: var(--text); }
@@ -2056,7 +2074,7 @@
     .dt .c-links { width: 96px; white-space: nowrap; }
     .dt .c-copy { width: 62px; padding-top: 3px; padding-left: 0; text-align: right; white-space: nowrap; }
     @container dt (max-width: 1040px) { .dt.findings .c-trace, .dt.findings .c-first { display: none; } }
-    @container dt (max-width: 760px) { .dt.findings .c-state { display: none; } }
+    @container dt (max-width: 760px) { .dt.findings .c-state { display: none; } .dt .c-note, .dt .c-page { width: 140px; } }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
        cut, selectable for copy-paste. What qualifies it follows as words. */

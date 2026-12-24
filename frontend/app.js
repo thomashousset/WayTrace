@@ -1020,6 +1020,29 @@ const I18N_EN = {
   'note.provider_id': "Provider number",
   'note.sizes': "Sizes",
   'note.yes': "yes",
+  'cf.title': "Case file",
+  'cf.check': "To check",
+  'cf.kept': "Kept",
+  'cf.aside': "Set aside",
+  'cf.none': "Not sorted",
+  'cf.noted': "With a note",
+  'cf.but_aside': "All but those set aside",
+  'cf.note': "Note",
+  'cf.note_l': "Note on this finding",
+  'cf.where': "Kept in this browser only, for this domain. Nothing is sent, and a shared link does not carry it.",
+  'cf.given': "Written in this file when it was exported.",
+  'cf.refused': "This browser refused to keep it: private window, or no room left.",
+  'cf.sel': "Sort as",
+  'cf.sel_none': "not sorted",
+  'cf.said': "{v}: {s}",
+  'cf.export': "Add my case file ({n})",
+  'cf.export_d': "The state and the note of each finding, added in this browser.",
+  'cf.export_err': "The export could not be downloaded.",
+  'rp.g.review': "case file",
+  'qe.review': "to check, kept, set aside, none or note is expected",
+  'kb.review': "To check, keep, set aside: the open finding or the selection",
+  'kb.c': "Write a note on the open finding",
+  'note.note': "My note",
   'note.slug': "Identifier",
   'note.url': "Address",
   'note.pivot_url': "Pivot",
@@ -1172,7 +1195,7 @@ const I18N_EN = {
   'rp.rail.of': "of",
   'rp.filters': "Filters",
   'rp.text.label': "Any word of the archived pages, extracted or not",
-  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr></tbody></table>",
+  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
@@ -2400,6 +2423,29 @@ const I18N = {
     'note.provider_id': "Numéro du fournisseur",
     'note.sizes': "Tailles",
     'note.yes': "oui",
+    'cf.title': "Dossier",
+    'cf.check': "À vérifier",
+    'cf.kept': "Retenue",
+    'cf.aside': "Écartée",
+    'cf.none': "Non triée",
+    'cf.noted': "Avec une note",
+    'cf.but_aside': "Toutes sauf les écartées",
+    'cf.note': "Note",
+    'cf.note_l': "Note sur cette trouvaille",
+    'cf.where': "Gardé dans ce navigateur seulement, pour ce domaine. Rien n'est envoyé, et un lien partagé ne l'emporte pas.",
+    'cf.given': "Inscrit dans ce fichier au moment de l'export.",
+    'cf.refused': "Ce navigateur a refusé de le garder : fenêtre privée, ou plus de place.",
+    'cf.sel': "Classer",
+    'cf.sel_none': "non triée",
+    'cf.said': "{v} : {s}",
+    'cf.export': "Y joindre mon dossier ({n})",
+    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur.",
+    'cf.export_err': "L'export n'a pas pu être téléchargé.",
+    'rp.g.review': "dossier",
+    'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
+    'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
+    'kb.c': "Écrire une note sur la trouvaille ouverte",
+    'note.note': "Ma note",
     'note.slug': "Identifiant",
     'note.url': "Adresse",
     'note.pivot_url': "Pivot",
@@ -2552,7 +2598,7 @@ const I18N = {
     'rp.rail.of': "sur",
     'rp.filters': "Filtres",
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
-    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr></tbody></table>",
+    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
     'rp.v.text': "Texte des pages",
@@ -7782,15 +7828,15 @@ function _r2Chip(f) {
   // Said when it is public or a test one; a secret key already sits among the
   // leaks, and its detail names it.
   if (m.tier === 'secret' || m.tier === 'public' || m.tier === 'test') {
-    return (m.type && col !== 'type' ? `<span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
-      + (m.tier === 'secret' ? '' : `<span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
+    return (m.type && col !== 'type' ? ` <span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
+      + (m.tier === 'secret' ? '' : ` <span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
   }
   const c = m.version || m.type || m.platform || m.provider || m.service || m.kind
     || (f.category === 'subdomains' && /(^|\.)(dev|staging|test|preprod|uat|api|admin|internal)\b/.test(f.value) ? f.value.split('.')[0] : '');
   if (!c || (col && String(c) === _r2NoteText(f, col))) return '';
   // A word of the extractor's own vocabulary is translated; a vendor name is not.
   const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : String(c);
-  return `<span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
+  return ` <span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
 }
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
@@ -7926,6 +7972,7 @@ function renderReport2(info, findings, job) {
   findings.forEach((f, i) => idx.set(f, i));
   _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx, highlights, openIdx: null, multi: false };
   _r2.cc = _r2CcScan(info && info.scanMeta);
+  _r2.case = _caseOpen(job && job.domain);
   _r2Bounds();
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
@@ -8161,7 +8208,7 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext'];
+const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
 const R2_SORTS = ['occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
@@ -8216,8 +8263,10 @@ function _r2CatNames(c) {
 }
 const _r2Read = {
   value: (f) => String(f.value || ''),
-  text: (f) => f._txt != null ? f._txt : (f._txt = Query.fold(f.value + '\n' + _r2Notes(f).map(x => x[1]).join('\n'))),
-  notes: (f) => _r2Notes(f),
+  text: (f) => f._txt != null ? f._txt : (f._txt = Query.fold(f.value + '\n' + _r2Read.notes(f).map(x => x[1]).join('\n'))),
+  // The reader's own note is searched like the rest.
+  notes: (f) => { const x = _caseOf(f); return x && x.n ? _r2Notes(f).concat([['note', x.n, [x.n]]]) : _r2Notes(f); },
+  review: (f) => _caseWords(f),
   cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
@@ -8243,10 +8292,10 @@ function _r2PivotCtx() { return { notes: _r2Notes, pages: _r2Read.pages, domain:
 function _r2Known() {
   if (_r2.known) return _r2.known;
   const noted = new Map();
-  for (const f of _r2.findings) for (const [k] of _r2Notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
+  for (const f of _r2.findings) for (const [k] of _r2Read.notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
   const cats = {};
   for (const c of new Set([...REPORT2_SCOPE, ..._r2.byCat.keys()])) cats[c] = _r2CatNames(c);
-  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(),
+  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(),
     holds: (text) => _r2.findings.some(f => _r2Read.text(f).includes(text)) });
 }
 /* What the search keeps, worked out once per query and read by every count,
@@ -8945,6 +8994,7 @@ function report2RenderRail() {
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${state('live')}${state('removed')}${state('gone')}</div>`
+    + _caseRail(kept)
     + groups
     + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
@@ -8955,6 +9005,20 @@ function report2RenderRail() {
     btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(where)}</span><span class="r2-c">${nfmt(_r2List().rows.length)}</span>${icon('chevron-down', 'ic-sm')}`;
   }
   _r2Refocus(fk);
+}
+// The case file in the rail, once there is one: each line is a term of the
+// search, added or taken back.
+function _caseRail(kept) {
+  if (!_caseUsed()) return '';
+  const n = { check: 0, kept: 0, aside: 0, note: 0, all: 0 };
+  for (const rows of kept.values()) for (const f of rows) { const x = _caseOf(f); n.all += 1; if (x && x.s) n[x.s] += 1; if (x && x.n) n.note += 1; }
+  const has = (report2State.filter || '').trim().split(/\s+/);
+  const line = (piece, label, k) => { const on = has.includes(piece);
+    return `<button type="button" class="r2-rlink${on ? ' on' : ''}${k ? '' : ' scrub-empty'}" data-fk="case-r:${piece.replace(/[^a-z]/g, '-')}" aria-pressed="${on}" onclick="report2AddQuery(${jsArg(piece)})"><span class="r2-rname">${esc(t(label))}</span><span class="r2-c">${nfmt(k)}</span></button>`; };
+  const w = LANG === 'fr' ? { f: 'dossier:', check: 'verifier', kept: 'retenue', aside: 'ecartee' } : { f: 'review:', check: 'check', kept: 'kept', aside: 'aside' };
+  return `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('cf.title'))}"><div class="r2-rgt" title="${escAttr(t('cf.where'))}">${esc(t('cf.title'))}</div>`
+    + CaseFile.STATES.map(s => line(w.f + w[s], 'cf.' + s, n[s])).join('') + (n.note ? line(w.f + 'note', 'cf.noted', n.note) : '')
+    + (n.aside ? line('-' + w.f + w.aside, 'cf.but_aside', n.all - n.aside) : '') + `</div>`;
 }
 /* On a phone the rail is a sheet over the page, opened from the query bar.
    A dialog while it is open: Escape closes it, Tab stays inside it (the page
@@ -9694,7 +9758,7 @@ function _r2Head() {
 const _R2_TD = {
   cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
   note: (f) => { const v = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), w = _r2Short(v, 160);
-    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(w)}</td>`; },
+    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
   page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
   last: (f) => `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`,
@@ -9716,9 +9780,9 @@ function _r2Rows(list, from) {
     const g = at && at[start + k], head = g && g !== at[start + k - 1] ? _r2GroupRow(g) : '';
     const i = _r2.idx.get(f), sel = report2State.selected.has(i);
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
-    return head + `<tr class="r2-row${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
+    return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -9766,6 +9830,7 @@ function _r2GroupsOf(f, by) {
   if (by === 'cat') return [{ key: f.category, label: catLabel(f.category), query: ['cat', f.category] }];
   if (by === 'state') { const k = _r2State(f); return [{ key: k, label: t(R2_STATE[k].label), query: ['state', k] }]; }
   if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
+  if (by === 'review') { const s = (_caseOf(f) || {}).s; return s ? [{ key: s, label: t('cf.' + s), query: ['review', s] }] : [{ key: '~', label: t('cf.none'), last: true, query: ['review', 'none'] }]; }
   if (by === 'shape') return facet('shape', 'rp.g.nofield');
   if (by === 'ext') return facet('ext', 'rp.g.noext');
   if (by === 'site') return facet('site', 'rp.g.nosite');
@@ -10075,6 +10140,7 @@ function report2RenderSelbar() {
     + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('csv')">${icon('download', 'ic-sm')} CSV</button>`
     + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('json')">${icon('download', 'ic-sm')} JSON</button>`
     + (report2State.view === 'activity' ? '' : `<button type="button" class="btn btn-sm" onclick="report2SetView('activity')">${icon('gantt', 'ic-sm')} ${esc(t('rp.sel.follow'))}</button>`)
+    + (_r2.case && !_r2.case.readOnly ? `<label class="selbar-case">${esc(t('cf.sel'))} <select class="input input-sm" data-fk="sel-case" onchange="report2CaseSel(this.value)"><option value="">…</option>${CaseFile.STATES.map(s => `<option value="${s}">${esc(t('cf.' + s).toLowerCase())}</option>`).join('')}<option value="none">${esc(t('cf.sel_none'))}</option></select></label>` : '')
     + `<button type="button" class="btn btn-ghost btn-sm" onclick="report2SelectNone()">${esc(t('rp.sel.clear'))}</button>`;
 }
 function report2CopySelection(ev) {
@@ -10427,10 +10493,11 @@ function renderV2InLegacyView(job) {
       <details class="wt-menu" id="v2-export-menu">
         <summary class="btn" id="v2-download-btn">${icon('download')} ${t('Export')} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
         <div class="wt-menu-pop">
-          <a href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
-          <a href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
-          <a href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
-          <a href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
+          <label class="wt-menu-tick" id="v2-exp-case" title="${escAttr(t('cf.export_d'))}" hidden><input type="checkbox" id="v2-exp-case-on" checked> <span id="v2-exp-case-l"></span></label>
+          <a href="/api/s/${uid}/export.html" download onclick="report2CaseExport(event, 'html')"><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
+          <a href="/api/s/${uid}/export.json" download onclick="report2CaseExport(event, 'json')"><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
+          <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
+          <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
           <a id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
         </div>
@@ -10481,6 +10548,7 @@ function renderV2InLegacyView(job) {
   _r2Quiet = true;
   try { renderReport2(info, findings, job); } finally { _r2Quiet = false; }
   _urlsExportLinks();
+  _caseExportLine();
   if (!IS_EXPORT) _r2LoadComparable(job);
 
   // Switch active view
@@ -10652,8 +10720,12 @@ function _mdText(value) {
 }
 
 function formatExport(findings, format) {
+  // The case file goes with the findings, once there is one.
+  const review = (f) => { const x = _caseUsed() ? _caseOf(f) : null; return { review: (x && x.s) || '', review_note: (x && x.n) || '' }; };
   if (format === 'json') {
-    return JSON.stringify(findings, null, 2);
+    // The fields of a finding, not what the page worked out beside them.
+    return JSON.stringify(findings.map(f => ({ id: f.id, category: f.category, value: f.value, first_seen: f.first_seen, last_seen: f.last_seen,
+      occurrences: f.occurrences, severity: f.severity, ...(_caseUsed() ? review(f) : {}), metadata: f.metadata })), null, 2);
   }
   if (format === 'csv') {
     // Columns ordered for jq / awk pipelines: identity first, then timing,
@@ -10666,6 +10738,7 @@ function formatExport(findings, format) {
       'type', 'provider', 'service', 'domain',
       'source_url', 'source_page_id', 'md5', 'sha256', 'shodan',
     ];
+    if (_caseUsed()) cols.push('review', 'review_note');
     const flatten = (f) => {
       const m = f.metadata || {};
       return {
@@ -10686,6 +10759,7 @@ function formatExport(findings, format) {
         md5: m.md5 || '',
         sha256: m.sha256 || '',
         shodan: (m.shodan === undefined || m.shodan === null) ? '' : m.shodan,
+        ...review(f),
       };
     };
     const header = cols.join(',');
@@ -10728,7 +10802,9 @@ function formatExport(findings, format) {
         const sevKey = osintValue(f);
         const sev = sevKey ? ` ${_mdCode(sevKey)}` : '';
         const range = f.first_seen ? ` _(${_mdText(f.first_seen)}→${_mdText(f.last_seen)})_` : '';
-        lines.push(`- ${_mdCode(f.value)}${sev}${range}`);
+        const x = review(f);
+        const said = (x.review ? ', ' + _mdText(t('cf.' + x.review).toLowerCase()) : '') + (x.review_note ? '. ' + _mdText(x.review_note) : '');
+        lines.push(`- ${_mdCode(f.value)}${sev}${range}${said}`);
       }
       lines.push('');
     }
@@ -10920,6 +10996,151 @@ function report2Step(by) {
   row.scrollIntoView({ block: 'nearest' });
 }
 
+/* ---- The case file ----
+   A state and a note per finding (casefile.js), kept in this browser for the
+   domain. Out of sight until used: the words on a row, the group of the rail,
+   the fields review: and note: come with the first decision. */
+const CASE_WORDS = { check: ['check', 'to-check', 'verifier', 'a-verifier'], kept: ['kept', 'keep', 'retenue', 'retenir'], aside: ['aside', 'set-aside', 'ecartee', 'ecarter'], none: ['none', 'sans', 'non-triee'], note: ['note', 'noted'] };
+function _caseOpen(domain) {
+  let store = null;
+  try { store = window.localStorage; } catch (_) {}
+  const given = IS_EXPORT ? (window.__WAYTRACE_CASE__ || { v: 1, e: {} }) : null;
+  return CaseFile.open(domain, store || { getItem: () => null, setItem: () => { throw new Error('no storage'); }, removeItem: () => {} }, given);
+}
+const _caseOf = (f) => (_r2.case ? _r2.case.get(f.category, f.value) : null);
+const _caseUsed = () => !!(_r2.case && _r2.case.size());
+function _caseWords(f) { const x = _caseOf(f); return CASE_WORDS[(x && x.s) || 'none'].concat(x && x.n ? CASE_WORDS.note : []); }
+// Beside the value: what was decided of it, and that a note says more.
+function _caseMark(f) {
+  const x = _caseUsed() ? _caseOf(f) : null;
+  if (!x) return '';
+  // A space before: the line breaks there, not inside the value.
+  return ` <span class="r2-rev"${x.n ? ` title="${escAttr(_r2Short(x.n, 300))}"` : ''}>${esc([x.s ? t('cf.' + x.s) : '', x.n ? t('cf.note') : ''].filter(Boolean).join(', ').toLowerCase())}</span>`;
+}
+function _caseHTML(f) {
+  const c = _r2.case, x = _caseOf(f);
+  if (!c || (c.readOnly && !x)) return '';
+  if (c.readOnly) return `<p class="fd-say">${esc([x.s ? t('cf.' + x.s) : '', x.n || ''].filter(Boolean).join('. '))}</p><p class="fd-note">${esc(t('cf.given'))}</p>`;
+  const i = _r2.idx.get(f), open = _r2.noteOpen === i || !!(x && x.n);
+  const b = (s) => `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:${s}" aria-pressed="${!!(x && x.s === s)}" onclick="report2Case(${jsArg(s)})">${esc(t('cf.' + s))}</button>`;
+  return `<div class="fd-case-b" role="group" aria-label="${escAttr(t('cf.title'))}">${CaseFile.STATES.map(b).join('')}`
+    + `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:note" aria-expanded="${open}" onclick="report2CaseNoteOpen()">${esc(t('cf.note'))}</button></div>`
+    + (open ? `<textarea class="input fd-case-n" id="fd-case-n" data-i="${Number(i)}" rows="3" maxlength="${CaseFile.NOTE_MAX}" aria-label="${escAttr(t('cf.note_l'))}" oninput="report2CaseNoteSoon(this)" onblur="report2CaseNote(this)" onkeydown="report2CaseNoteKey(event)">${esc((x && x.n) || '')}</textarea>` : '')
+    + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(t('cf.refused'))}</p>` : '')
+    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>` : '');
+}
+function _caseDraw() {
+  const f = _r2.findings[_r2.openIdx], box = document.getElementById('fd-case');
+  if (!f || !box) return;
+  const fk = _r2FocusKey();
+  box.innerHTML = _caseHTML(f);
+  _r2Refocus(fk);
+}
+/* After a decision: the detail, the lines of these findings and the rail. The
+   table is drawn again only when it is filtered or gathered by the case file. */
+function _caseChanged(list) {
+  _r2.known = null; _r2Q.text = null;
+  for (const f of list || _r2.findings) f._txt = null;
+  _caseDraw();
+  _caseExportLine();
+  if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
+  for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
+    r.querySelector('.r2-rev')?.remove();
+    r.querySelector('.c-val')?.insertAdjacentHTML('beforeend', _caseMark(f));
+    r.classList.toggle('is-aside', (_caseOf(f) || {}).s === 'aside');
+  });
+  if (!list) report2RenderMain();
+  report2RenderRail();
+}
+function _caseSet(list, change) {
+  const c = _r2.case;
+  if (!c || c.readOnly || !list.length) return false;
+  _r2.caseRefused = !c.setAll(list, change);
+  _caseChanged(list);
+  return !_r2.caseRefused;
+}
+// The same state again takes it back.
+function report2Case(state) {
+  const list = _caseTarget();
+  if (!list.length) return;
+  const same = list.every(f => (_caseOf(f) || {}).s === state);
+  if (_caseSet(list, { state: same ? null : state })) _r2Announce(t('cf.said').replace('{v}', () => list.length === 1 ? _r2Short(list[0].value, 60) : nfmt(list.length)).replace('{s}', t(same ? 'cf.none' : 'cf.' + state)));
+}
+// What a key or a button is about: the open finding, else the ticked ones,
+// else the line the keyboard is on.
+function _caseTarget() {
+  const open = _r2.openIdx != null ? _r2.findings[_r2.openIdx] : null;
+  if (open) return [open];
+  const ticked = _r2Selected();
+  if (ticked.length) return ticked;
+  const row = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#r2-main .r2-row[data-i]') : null;
+  return row ? [_r2.findings[Number(row.dataset.i)]].filter(Boolean) : [];
+}
+function report2CaseSel(v) {
+  const list = _r2Selected();
+  if (v && list.length) _caseSet(list, { state: v === 'none' ? null : v });
+  report2RenderSelbar();
+  if (_r2.caseRefused) showToast(t('cf.refused'));
+}
+function report2CaseNoteOpen() {
+  if (_r2.openIdx == null) { const f = _caseTarget()[0]; if (!f) return; openFindingDrawer(f.id); }
+  _r2.noteOpen = _r2.noteOpen === _r2.openIdx ? null : _r2.openIdx;
+  _caseDraw();
+  document.getElementById('fd-case-n')?.focus();
+}
+function report2CaseNote(el) {
+  const f = _r2.findings[Number(el.dataset.i)];
+  if (!f || ((_caseOf(f) || {}).n || '') === el.value.trim()) return;
+  // The field stays as it is while it is written in: only the lines follow.
+  const box = document.getElementById('fd-case'), c = _r2.case;
+  _r2.caseRefused = !c.setAll([f], { note: el.value });
+  if (_r2.caseRefused) { if (box) _caseDraw(); return; }
+  _r2.noteOpen = _r2.idx.get(f);
+  const at = _r2.openIdx; _r2.openIdx = null;
+  try { _caseChanged([f]); } finally { _r2.openIdx = at; }
+}
+const report2CaseNoteSoon = _debounce((el) => report2CaseNote(el), 500);
+function report2CaseNoteKey(ev) {
+  if (ev.key !== 'Escape') return;
+  ev.stopPropagation();
+  document.querySelector('[data-fk="case:note"]')?.focus();
+}
+window.addEventListener('storage', (ev) => {
+  if (!_r2.case || ev.key !== _r2.case.key) return;
+  _r2.case.reload();
+  if (document.activeElement && document.activeElement.id === 'fd-case-n') return;
+  _caseChanged(null);
+});
+/* The exports of the menu come from the server, which knows nothing of the
+   case file: with the box ticked, the page downloads the file and writes the
+   states and the notes in it before saving it. */
+function _caseExportLine() {
+  const box = document.getElementById('v2-exp-case');
+  if (!box) return;
+  const n = _caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0;
+  box.hidden = !n;
+  const label = document.getElementById('v2-exp-case-l');
+  if (label) label.textContent = t('cf.export').replace('{n}', nfmt(n));
+}
+async function report2CaseExport(ev, format) {
+  const box = document.getElementById('v2-exp-case'), tick = document.getElementById('v2-exp-case-on');
+  if (!box || box.hidden || !tick || !tick.checked) return;
+  ev.preventDefault();
+  const href = ev.currentTarget.getAttribute('href');
+  try {
+    const r = await fetch(href);
+    if (!r.ok) throw new Error(String(r.status));
+    const name = /filename="([\w.-]+)"/.exec(r.headers.get('Content-Disposition') || '');
+    const text = CaseFile.annotate(await r.text(), format, _r2.case, _r2.findings);
+    const url = URL.createObjectURL(new Blob([text], { type: format === 'html' ? 'text/html' : format === 'csv' ? 'text/csv' : 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name ? name[1] : `waytrace.${format}`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (_) { showToast(t('cf.export_err')); }
+}
+
 /* ---- What was seen with a value ----
    The values that share captures with it, the closest first: how many
    captures they share out of all those either was seen on. A footer is on
@@ -11068,7 +11289,7 @@ function renderFindingDrawer(finding) {
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
 
   let out = `<div class="fd-val"><code class="fd-hero-value">${esc(String(f.value || ''))}</code>`
-    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button></div>`
+    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button><div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
@@ -11558,6 +11779,20 @@ document.addEventListener('keydown', (e) => {
       && report2State.view === 'cats' && !(document.activeElement && document.activeElement.closest('#finding-drawer, [role="tablist"], .wt-menu, .r2-rail'))) {
     e.preventDefault();
     report2Step(key === 'j' || key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
+
+  if ((key === 'v' || key === 'r' || key === 'x') && onResults && report2State.view === 'cats') {
+    if (!_caseTarget().length) return;
+    e.preventDefault();
+    report2Case(key === 'v' ? 'check' : key === 'r' ? 'kept' : 'aside');
+    return;
+  }
+
+  if (key === 'c' && onResults && report2State.view === 'cats') {
+    if (!_caseTarget().length || !_r2.case || _r2.case.readOnly) return;
+    e.preventDefault();
+    if (document.getElementById('fd-case-n')) document.getElementById('fd-case-n').focus(); else report2CaseNoteOpen();
     return;
   }
 

@@ -741,14 +741,15 @@ async def serve_app_js(request: Request):
 
 
 # What app.js is built on, loaded before it, revalidated and compressed like it:
-# the drawing of the strata, the language of the search field, the pivots.
+# the drawing of the strata, the language of the search field, the pivots, the
+# case file the reader keeps in the browser.
 def _serve_module(name: str):
     async def serve(request: Request):
         return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
     return serve
 
 
-for _name in ("strata.js", "query.js", "pivots.js"):
+for _name in ("strata.js", "query.js", "pivots.js", "casefile.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
