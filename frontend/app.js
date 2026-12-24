@@ -1526,7 +1526,6 @@ const I18N = {
     'Ceiling of the escalating refusal pause.': "Plafond de la pause qui s'allonge à chaque refus.",
     'Quiet gap that resets the refusal escalation.': "Accalmie qui remet l'escalade des refus à zéro.",
     'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Plafond dur de snapshots par scan. 0 retire le plafond et scanne le domaine en entier.',
-    'Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.': 'Multiplie le plafond adaptatif de snapshots avant les préréglages de profondeur. Au-delà de 1.0, les scans récupèrent plus de pages et durent plus longtemps.',
     'Scans running at the same time; the rest wait in queue.': 'Scans exécutés en même temps; les autres patientent en file.',
     'Hard cap on running plus waiting scans.': 'Plafond dur des scans en cours et en attente.',
     'Hard wall-clock limit of a single scan.': "Durée maximale d'un scan.",

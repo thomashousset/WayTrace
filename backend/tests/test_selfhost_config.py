@@ -289,18 +289,16 @@ async def test_rate_governor_hook_applies_new_start_rate(client):
     assert archive_rate.current_rate_per_minute() == 42.0
 
 
-def test_snapshot_cap_multiplier_scales_adaptive_cap():
-    from models import ScanConfig
-    from services.filters import DEPTH_PRESETS, _apply_depth_to_cap
-    cfg = ScanConfig(depth="standard")
-    settings.snapshot_cap_multiplier = 1.0
-    base = _apply_depth_to_cap(1000, cfg)
-    settings.snapshot_cap_multiplier = 2.0
-    assert _apply_depth_to_cap(1000, cfg) == base * 2
-    # Preset clamps still win over the multiplier.
-    settings.snapshot_cap_multiplier = 1000.0
-    full = ScanConfig(depth="full")
-    assert _apply_depth_to_cap(1000, full) == DEPTH_PRESETS["full"]["max_cap"]
+@pytest.mark.asyncio
+async def test_a_setting_that_no_longer_exists_is_forgotten(client):
+    # SNAPSHOT_CAP_MULTIPLIER was on the page, in orange and red zones, and
+    # nothing read it any more.
+    await dbmod.set_app_state("cfg_overrides", json.dumps({"snapshot_cap_multiplier": 5.0, "max_queue_total": 9}))
+    await runtime_config.load_overrides()
+    assert settings.max_queue_total == 9
+    assert json.loads(await dbmod.get_app_state("cfg_overrides")) == {"max_queue_total": 9}
+    shown = {s["key"] for g in (await client.get("/api/config")).json()["groups"] for s in g["settings"]}
+    assert "snapshot_cap_multiplier" not in shown
 
 
 # --- malformed requests are refused, not crashed on ----------------------------
