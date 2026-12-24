@@ -211,3 +211,12 @@ at('r2-main', -900, 700); page.run('_r2SyncUrl(false)'); out.same = went.splice(
 at('r2-main', 480, 2000); page.run('_r2SyncUrl(true)'); out.above = went.splice(0);
 """)
     assert out == {"below": [3970], "same": [], "above": []}
+
+
+def test_deleting_a_scan_keeps_the_keyboard_in_the_list():
+    # history: the question took the place of the button and the list was drawn
+    # again after the answer; the focus fell on nothing three times over.
+    assert _fn("askDeleteMyScan").rstrip().endswith("box.querySelector('.myscans-del-no')?.focus();")
+    assert _fn("cancelDeleteMyScan").rstrip().endswith("box.querySelector('.myscans-del')?.focus();")
+    done = _fn("confirmDeleteMyScan")
+    assert done.index("await renderMyScans();") < done.index("_r2FocusLost()")
