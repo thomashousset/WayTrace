@@ -89,3 +89,18 @@ out.running = page.run('_stopScanHTML(true)');
     # Built once, then only its figures are written.
     queued = APP[APP.index("  if (status === 'queued') {\n    actions"):APP.index("} else if (status === 'running') {")]
     assert queued.count("body.innerHTML") == 1 and queued.index("if (!queue) {") < queued.index("body.innerHTML")
+
+
+@needs_node
+def test_the_keys_work_on_the_values_just_ticked():
+    # report-selection: the box ticked last has the focus, and it was taken for
+    # a field one types in. The panel promises v, r and x "on the selection".
+    out = page("""
+page.run("allFindings = []");
+for (const [tag, type] of [['INPUT', 'checkbox'], ['INPUT', 'radio'], ['BUTTON', 'button'], ['INPUT', 'text'], ['INPUT', 'search'], ['TEXTAREA', ''], ['SELECT', '']]) {
+  page.win.__at = { tagName: tag, type }; out[tag + ' ' + type] = page.run('_isTyping(__at)');
+}
+out.nothing = page.run('_isTyping(null)');
+""")
+    assert [k for k, typing in out.items() if typing] == ["INPUT text", "INPUT search", "TEXTAREA ", "SELECT "]
+    assert "const isTyping = _isTyping(document.activeElement);" in APP
