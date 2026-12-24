@@ -26,19 +26,23 @@ const Strata = (() => {
   }
 
   /* rows: { a, b } first and last month of each value, b optional. Rows with
-     no first month are not dated and are left out. null when nothing is dated
-     or when everything fits in one month: there is no history to draw. */
-  function compute(rows) {
-    let lo = Infinity, hi = -Infinity;
+     no first month are not dated and are left out. span: { lo, hi } months to
+     draw whatever the rows cover, so a filtered set keeps the axis and the
+     colours of the whole. null when there is no history to draw: nothing
+     dated, or everything in one month. */
+  function compute(rows, span) {
+    let lo = span ? span.lo : Infinity, hi = span ? span.hi : -Infinity;
     const list = [];
     for (const r of rows || []) {
       if (!r || !Number.isFinite(r.a)) continue;
       const b = Number.isFinite(r.b) && r.b >= r.a ? r.b : r.a;
-      list.push([r.a, b]);
+      if (span && (b < lo || r.a > hi)) continue;
+      list.push(span ? [Math.max(lo, r.a), Math.min(hi, b)] : [r.a, b]);
+      if (span) continue;
       if (r.a < lo) lo = r.a;
       if (b > hi) hi = b;
     }
-    if (!list.length || hi <= lo) return null;
+    if ((!list.length && !span) || hi <= lo) return null;
     const unit = _unit(lo, hi), first = Math.floor(lo / unit), n = hi - lo + 1;
     const nL = Math.floor(hi / unit) - first + 1;
     const diff = Array.from({ length: nL }, () => new Float64Array(n + 1));
@@ -56,10 +60,13 @@ const Strata = (() => {
     // sampling, not history. The figures read under the pointer are exact.
     const soft = (a) => { const o = new Float64Array(n); for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let d = -1; d <= 1; d++) if (i + d >= 0 && i + d < n) { s += a[i + d]; c++; } o[i] = s / c; } return o; };
     const smooth = alive.map(soft), surface = soft(total);
-    let max = 1; for (const v of surface) if (v > max) max = v;
+    let max = 0, peak = 0;
+    for (let i = 0; i < n; i++) { if (surface[i] > max) max = surface[i]; if (total[i] > total[peak]) peak = i; }
+    max = max || 1;
     const layers = [];
     for (let k = 0; k < nL; k++) if (size[k]) layers.push({ k, from: (first + k) * unit, to: (first + k) * unit + unit - 1, size: size[k] });
-    return { lo, hi, n, unit, nL, first, layers, alive, smooth, total, surface, up, max, count: list.length };
+    return { lo, hi, n, unit, nL, first, layers, alive, smooth, total, surface, up, max, count: list.length,
+      peak: { month: lo + peak, n: total[peak] } };
   }
 
   const x01 = (m, i) => i / (m.n - 1);
@@ -151,6 +158,8 @@ const Strata = (() => {
      opts.tail    months at the right end drawn fainter: too recent to tell a
                   value that left from one not captured again yet
      opts.period  { from, to } years in force: the rest is veiled
+     opts.lane    [{ m, n }] marks under the drawing, one per month: where
+                  the values of one kind first appeared; opts.laneTitle says it
      opts.enter   true to lay the layers down from left to right, once
      opts.mini    the drawing alone: no axis, no pins */
   function html(m, opts) {
@@ -168,12 +177,15 @@ const Strata = (() => {
       const a = Math.max(0, x01(m, o.period.from * 12 - m.lo)), b = Math.min(1, x01(m, o.period.to * 12 + 12 - m.lo));
       veil = `<i class="st-veil" style="left:0;width:${pct(Math.max(0, a))}"></i><i class="st-veil" style="left:${pct(b)};right:0"></i>`;
     }
+    const most = Math.max(1, ...(o.lane || []).map(k => k.n));
+    const lane = !o.lane ? '' : `<div class="st-lane">` + o.lane.filter(k => k.m >= m.lo && k.m <= m.hi).map(k =>
+      `<button type="button" class="st-mark" data-m="${Number(k.m)}" style="--x:${pct(x01(m, k.m - m.lo))};--n:${(0.35 + 0.65 * k.n / most).toFixed(2)}" aria-label="${esc(k.title)}" title="${esc(k.title)}"></button>`).join('') + `</div>`;
     const ax = axis(m).map(t => `<span class="${t.end ? 'is-' + t.end : t.minor ? 'is-minor' : ''}" style="--x:${pct(t.x)}">${esc(t.t)}</span>`).join('');
     return `<div class="strata${o.enter ? ' is-new' : ''}">`
       + `<div class="st-plot" role="img" aria-label="${esc(o.aria)}">${svg}`
       + (tail ? `<i class="st-tail" style="width:${pct(tail)}"></i>` : '')
       + veil + `<i class="st-cur" hidden></i></div>`
-      + pins + `<div class="st-axis" aria-hidden="true">${ax}</div><div class="st-tip" hidden></div></div>`;
+      + pins + lane + `<div class="st-axis" aria-hidden="true">${ax}</div><div class="st-tip" hidden></div></div>`;
   }
 
   // What is under a point of the drawing: the month, its year, and the layer.
@@ -191,7 +203,8 @@ const Strata = (() => {
 
   /* opts.tip(point)      the words of the tooltip, as HTML the caller escaped
      opts.onPick(from,to) years chosen: a click gives one, a drag a range
-     opts.onPin(rank)     a pin pressed, by its rank in opts.pins */
+     opts.onPin(rank)     a pin pressed, by its rank in opts.pins
+     opts.onMark(month)   a mark of the lane pressed */
   function bind(root, m, opts) {
     const box = root && root.querySelector('.strata'), plot = box && box.querySelector('.st-plot');
     if (!plot || !m) return;
@@ -229,6 +242,7 @@ const Strata = (() => {
         o.onPick(y(Math.min(s, p.fx)), y(Math.max(s, p.fx)));
       });
     }
+    if (o.onMark) box.querySelectorAll('.st-mark').forEach(b => b.addEventListener('click', () => o.onMark(Number(b.dataset.m))));
     if (o.onPin) box.querySelectorAll('.st-pin').forEach(b => b.addEventListener('click', () => o.onPin(Number(b.dataset.pin))));
   }
 

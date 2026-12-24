@@ -651,52 +651,54 @@
     <!-- The section of the site, edge to edge: what it published each year,
          and what was left of it later (strata.js). -->
     <section class="rp-strata" id="r2-strata" aria-label="The site, year by year" data-i18n-aria="st.title" hidden></section>
-    <!-- What to read first, what is left, the eras: the thirty-second reading. -->
-    <section class="r2-ov" id="r2-overview" hidden></section>
     <div id="report2">
       <!-- One query bar, sticky: the view, the filter, the period, the page
            text search; the presence tabs; the filters in force as tokens. -->
       <div class="rp-query" id="r2-query">
         <div class="rq-row rq-row1">
-          <div class="seg r2-views" role="tablist" aria-label="Report view" onkeydown="report2ViewKey(event)">
-            <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
-            <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
-            <button id="r2-vbtn-urls" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> <span class="seg-lbl" data-i18n="urls.tab">URLs</span></button>
+          <div class="r2-views" role="tablist" aria-label="Report view" onkeydown="report2ViewKey(event)">
+            <button id="r2-vbtn-cats" class="r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')" data-i18n="rp.table">Findings</button>
+            <button id="r2-vbtn-activity" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')" data-i18n="Timeline">Timeline</button>
+            <button id="r2-vbtn-urls" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')" data-i18n="urls.tab">URLs</button>
+            <button id="r2-vbtn-text" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('text')" data-i18n="rp.v.text">Page text</button>
+            <button id="r2-vbtn-marks" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('marks')"><span data-i18n="rp.highlights">Highlights</span> <span class="r2-vn" id="r2-nmarks"></span></button>
           </div>
-          <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
+          <div class="rq-find">
           <label class="r2-search rq-filter">
             <span class="sr-only" data-i18n="Filter extracted results">Filter extracted results</span>
             <span class="field">
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-              <input id="r2-filter" class="input" type="text" autocomplete="off" spellcheck="false"
-                     placeholder="email, subdomain, tech…" data-i18n-ph="email, subdomain, tech…"
+              <input id="r2-filter" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                     placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhelp"
                      aria-label="Filter extracted results" oninput="report2Filter(this.value)">
               <kbd class="kbd" aria-hidden="true">/</kbd>
             </span>
           </label>
+          <details class="wt-menu rq-help" id="r2-qmenu">
+            <summary class="btn" data-i18n="rp.q.help">Syntax</summary>
+            <div class="wt-menu-pop r2-qhelp" id="r2-qhelp" data-i18n-html="rp.q.help_h"></div>
+          </details>
           <details class="wt-menu rq-period" id="r2-period" hidden>
             <summary class="btn"></summary>
             <div class="wt-menu-pop r2-period-pop"></div>
           </details>
-          <label class="r2-search r2-search-server rq-pages">
-            <span class="sr-only" data-i18n="Search the archived pages">Search the archived pages</span>
-            <span class="field">
-              <svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg>
-              <input type="search" id="pagesearch-input" class="input" autocomplete="off"
-                     placeholder="any word in the archived HTML…"
-                     data-i18n-ph="any word in the archived HTML…"
-                     aria-label="Search the archived page content"
-                     onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
-                     oninput="debouncedPageSearch()">
-            </span>
-          </label>
-          <!-- Said in words, as in 2.x: an icon alone was not found. -->
-          <button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span data-i18n="kb.hint">keyboard shortcuts</span></button>
+          </div>
+          <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
         </div>
-        <div class="rq-row rq-row2" id="r2-summary"></div>
+        <div class="sr-only" id="r2-summary"></div>
         <div class="rq-tokens" id="r2-tokens" hidden></div>
       </div>
-      <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
+      <!-- Every word of the archived pages, not only what was extracted. -->
+      <section class="r2-pagesearch" id="r2-pagesearch" hidden>
+        <label class="label" for="pagesearch-input" data-i18n="rp.text.label">A word of the archived pages, extracted or not</label>
+        <span class="field">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="pagesearch-input" class="input" autocomplete="off"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
+                 oninput="debouncedPageSearch()">
+        </span>
+        <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
+      </section>
       <div class="r2-body">
         <aside class="r2-rail" id="r2-rail" aria-label="Categories" data-i18n-aria="Categories"></aside>
         <div class="r2-main" id="r2-main" role="tabpanel" aria-labelledby="r2-vbtn-cats"></div>
@@ -759,6 +761,9 @@
 <aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details">
   <header class="fd-header">
     <h2 class="fd-title" data-i18n="fd.title">Finding</h2>
+    <span class="fd-pos" id="fd-pos"></span>
+    <button type="button" class="tl-btn btn-icon" onclick="report2Step(-1)" aria-label="Previous" data-i18n-aria="fd.prev"><svg class="ic" aria-hidden="true" style="transform:rotate(180deg)"><use href="#i-chevron-down"/></svg></button>
+    <button type="button" class="tl-btn btn-icon" onclick="report2Step(1)" aria-label="Next" data-i18n-aria="fd.next"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
     <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close details"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <div class="fd-body" id="fd-body"></div>
@@ -773,6 +778,7 @@
       <span class="kb-key">/</span><span class="kb-desc" data-i18n="kb.slash">Focus the search field</span>
       <span class="kb-key">h</span><span class="kb-desc" data-i18n="kb.h">Go to scan History</span>
       <span class="kb-key">n</span><span class="kb-desc" data-i18n="kb.n">New scan (home)</span>
+      <span class="kb-key">j k</span><span class="kb-desc" data-i18n="kb.j">Next or previous finding</span>
       <span class="kb-key">Esc</span><span class="kb-desc" data-i18n="kb.esc">Close any open drawer or overlay</span>
       <span class="kb-key">?</span><span class="kb-desc" data-i18n="kb.help">Show this help overlay</span>
     </div>
@@ -783,7 +789,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/strata.js"></script>
-<script src="/story.js"></script>
+<script src="/query.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
