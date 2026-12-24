@@ -1,0 +1,51 @@
+"""Run JavaScript of the page under Node: a module of frontend/ alone, or the
+whole page on tests/fake_page.js. Shared by the tests of the report."""
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+FRONTEND = ROOT / "frontend"
+PAGE = Path(__file__).resolve().parent / "fake_page.js"
+
+
+def _node():
+    for cand in (os.environ.get("WT_NODE"), shutil.which("node")):
+        if not cand:
+            continue
+        try:
+            if subprocess.run([cand, "-e", "0"], capture_output=True, timeout=20).returncode == 0:
+                return cand
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return None
+
+
+NODE = _node()
+needs_node = pytest.mark.skipif(not NODE, reason="no node binary (set WT_NODE to run the page's own code)")
+
+
+def run_node(script: str):
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def module(name: str, body: str):
+    """body sets ``out``; the module is ``M``."""
+    return run_node(f"const M = require({json.dumps(str(FRONTEND / name))}); let out;\n{body}\nconsole.log(JSON.stringify(out));")
+
+
+def page(body: str, job: dict | None = None, lang: str = "en"):
+    """body sets ``out``; ``page`` is the page, the report of *job* open on it."""
+    app = FRONTEND / "app.js"
+    head = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(app))}, {{}});\n"
+            f"page.run(\"LANG = {json.dumps(lang)[1:-1]!r}\");\n"
+            "let out = {};\n")
+    if job is not None:
+        head += f"page.win.__job = {json.dumps(job)};\npage.run('renderV2InLegacyView(__job)');\n"
+    return run_node(head + body + "\npage.done(out);")

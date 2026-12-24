@@ -67,7 +67,9 @@ def test_what_is_read_from_the_address_is_checked():
     pattern = re.search(r"/\^(\[[^/]+)\$/", read).group(1)
     assert pattern == "[a-z0-9_]{1,40}"
     assert "['live', 'gone', 'removed'].includes(" in read
-    assert "=== 'activity' ? 'activity' : 'cats'" in read
+    # A view and a grouping are taken from the list of those that exist.
+    assert "R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats'" in read
+    assert "R2_GROUPS.includes(p.get('g')) ? p.get('g') : ''" in read
     assert ".slice(0, 200)" in read
 
 

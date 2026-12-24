@@ -28,7 +28,7 @@ def _en(key: str) -> str:
 
 def test_the_inventory_is_a_view_of_the_report_kept_in_the_address():
     assert 'id="r2-vbtn-urls"' in INDEX and "report2SetView('urls')" in INDEX
-    assert "p.get('view') === 'urls' ? 'urls'" in _fn("_r2ReadUrlState")
+    assert "['r2-vbtn-urls', 'urls']" in APP and "R2_VIEWS.some(" in _fn("_r2ReadUrlState")
     assert "_urlsWriteParams(p)" in _fn("_r2UrlQuery")
     read = _fn("_urlsReadParams")
     # What comes from the address is checked before it reaches a handler.

@@ -57,7 +57,7 @@ def test_the_report_says_which_archive_saw_a_value():
     assert "if (!_r2.cc) return '';" in _fn("_r2SrcBadges")
     assert "f.metadata && f.metadata.sources" in _fn("_r2SrcBadges")
     assert "_r2SrcBadges(f)" in _fn("_r2Rows")
-    assert "_r2SrcDetail(finding)" in APP
+    assert "_r2SrcDetail(f)" in _fn("renderFindingDrawer")
     # A Common Crawl provenance is an index lookup, labelled as such.
     assert "index\\.commoncrawl\\.org" in APP and "'cc.record'" in APP
     details = _fn("_r2ScanDetails")
