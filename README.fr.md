@@ -124,7 +124,9 @@ curl localhost:8000/api/s/<url_id>
 
 Les rapports s'exportent en JSON, en JSON Lines, en CSV, ou en un fichier HTML
 qui s'ouvre hors ligne sans serveur dessous ; les adresses du site s'exportent
-en CSV ou en texte. Référence complète des points d'entrée :
+en CSV ou en texte. La page fait aussi un rapport des trouvailles que vous avez
+retenues, avec leurs dates, leurs captures et vos notes (en Markdown ou sur
+papier), fabriqué dans votre navigateur. Référence complète des points d'entrée :
 [docs/API.md](docs/API.md).
 
 ## Ligne de commande
