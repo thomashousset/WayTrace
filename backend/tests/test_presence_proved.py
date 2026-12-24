@@ -150,6 +150,26 @@ def test_a_capture_the_index_only_calls_a_repetition_counts_by_its_digest(scan):
     assert _said(jane) == ("unread", "2018-06-01") and jane["unread"] == 1
 
 
+def test_what_an_address_says_is_not_said_by_a_copy_of_the_page_elsewhere(scan):
+    """A host known by the address of its captures, and a token written in one,
+    are not in the content two captures share. vieux.acme-atelier.fr, gone
+    since 2014, was "last seen in 2023", on a capture of the new site."""
+    token = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0"
+             ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c")
+    old = f"http://vieux.{D}"
+    caps = [cap("20120601", old + "/", JANE), cap("20140601", old + ":80/", JANE), cap("20230601", W + "/", JANE),
+            cap("20130601", W + f"/reset?t={token}", "nouveau"), cap("20130901", W + f"/reset?t={token}", "nouveau"),
+            cap("20220601", W + "/reset?t=1", "nouveau")]
+    results, job, sent = scan(caps)
+    assert len(sent) == 2 and job["meta"]["pages_same_content"] == 4
+    host, = [s for s in results["subdomains"] if s["value"] == f"vieux.{D}"]
+    assert (host["first_seen"], host["last_seen"], host["occurrences"], host["pages"]) == ("2012-06", "2014-06", 2, "1,4")
+    found, = results["jwt_tokens"]
+    assert (found["first_seen"], found["last_seen"], found["pages"]) == ("2013-06", "2013-09", "2-3")
+    # What the page itself says is on all of them.
+    assert _jane(results)["pages"] == "1,4,6"
+
+
 def test_what_was_not_asked_for_does_not_count_as_read(scan):
     results, job, _ = scan([*YEARS, OTHER], date_to="2015-12")
     jane = _jane(results)
