@@ -6066,6 +6066,25 @@ function showVersionMark(version) {
 // User-facing release notes, newest first. `hosted` notes concern the hosted
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
+  { v: '3.2', date: '2026-12', fr: [
+      "Nouvelle vue Fiches : ce que les pages donnent d'une même personne, d'une organisation ou d'une machine est réuni, et chaque ligne dit pourquoi elle y est. Les noms qui se ressemblent sont listés à part, et c'est vous qui tranchez.",
+      "Termes suivis : une liste de noms, d'e-mails, de numéros et de domaines, gardée dans votre navigateur. Chaque rapport marque les trouvailles qui en contiennent un, et peut les chercher dans le texte de ses pages. Une recherche se garde aussi sous un nom.",
+      "Un scan peut aussi lire les scripts, robots.txt et sitemaps du site, à la place de quelques pages et sans une requête de plus.",
+      "Un scan entier s'enregistre dans un fichier .waytrace et s'ouvre dans un autre WayTrace. Le fichier n'est pas chiffré, et un scan importé le dit partout.",
+      "Plus de personnes, d'adresses, de numéros et de comptes sont reconnus, avec moins d'inventions. Deux nouvelles catégories : les noms de machines internes et les numéros d'entreprise européens.",
+      "Face à un scan fait avant la 3.2, une valeur peut paraître nouvelle parce que WayTrace la reconnaît maintenant, et non parce que le site a changé. La comparaison le dit, et replie ces valeurs.",
+      "Un rapport d'exemple s'ouvre depuis l'accueil, sans scan, avec un guide qui y suit une enquête pas à pas.",
+      "Un rapport explique ses états, propose des recherches tirées de ses propres données, et dit quel filtre vide une liste.",
+    ], en: [
+      "A new view, Cards: what the pages give of one person, one organisation or one machine is put together, and each line says why it is there. Names that look alike are listed apart, and you decide.",
+      "Watched terms: a list of names, e-mails, numbers and domains, kept in your browser. Each report marks the findings that hold one, and can look for them in the text of its pages. A search can be kept under a name too.",
+      "A scan can also read the scripts, robots.txt and sitemaps of the site, in place of a few pages and without one more request.",
+      "A whole scan is saved in a .waytrace file and opens in another WayTrace. The file is not encrypted, and an imported scan says so everywhere.",
+      "More people, addresses, numbers and accounts are recognised, with fewer inventions. Two new categories: internal host names and European company numbers.",
+      "Against a scan made before 3.2, a value can look new because WayTrace now recognises it, and not because the site changed. The comparison says so, and folds these values.",
+      "A sample report opens from the home page, without a scan, with a guide that follows an investigation in it step by step.",
+      "A report explains its states, offers searches made from its own data, and says which filter leaves a list empty.",
+    ] },
   { v: '3.1', date: '2026-12', fr: [
       "Le rapport s'ouvre sur ses trouvailles : un tableau, une recherche par champs, des regroupements, et depuis chaque valeur celles qui partagent le même identifiant.",
       "Une valeur qu'un autre de vos scans a aussi le dit, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
