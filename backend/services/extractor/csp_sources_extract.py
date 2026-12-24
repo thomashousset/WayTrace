@@ -92,7 +92,7 @@ CATEGORY = CategorySpec(
               "dated.",
         "fr": "Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, "
               "connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels "
-              "l’exploitant faisait confiance, datés.",
+              "l'exploitant faisait confiance, datés.",
     },
     fields=(("value", KEY), ("directive", ""), ("source", ""), ("kind", ""), ("mode", ""), ("origin", "")),
     value=("value",),

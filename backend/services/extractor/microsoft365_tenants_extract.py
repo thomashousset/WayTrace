@@ -75,7 +75,7 @@ CATEGORY = CategorySpec(
     description={
         "en": "Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams "
               "invitations, public Power BI reports), SharePoint, B2C and Bookings names.",
-        "fr": "Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l’identifiant de locataire (URL de "
+        "fr": "Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l'identifiant de locataire (URL de "
               "connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.",
     },
     fields=(("value", KEY), ("kind", "")),

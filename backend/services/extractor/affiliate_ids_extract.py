@@ -56,11 +56,11 @@ def extract_affiliate_ids(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="affiliate_ids", level="PIVOT", group="analytics",
-    label={"en": "Affiliate ids", "fr": "Identifiants d’affiliation"},
+    label={"en": "Affiliate ids", "fr": "Identifiants d'affiliation"},
     description={
         "en": "Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, "
               "Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.",
-        "fr": "Identifiants d’affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, "
+        "fr": "Identifiants d'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, "
               "ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs "
               "désigne le même bénéficiaire.",
     },
