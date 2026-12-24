@@ -461,6 +461,17 @@
           </div>
         </details>
 
+        <!-- Its scripts, robots.txt and sitemaps, in place of some pages. Off
+             unless asked for, on every scan (sitefiles.js). -->
+        <details class="set" id="scope-set-files" ontoggle="_scopeSyncToggle()">
+          <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="sf.title">Files of the site</span><span class="set-val" id="scope-val-files" aria-live="polite">Not read</span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
+          <div class="set-body sc-filesbody">
+            <label class="sc-check"><input type="checkbox" id="scope-files-on" aria-describedby="scope-files-help" onchange="SiteFiles.toggle(this.checked)"><span data-i18n="sf.box">Also read the scripts, robots.txt and sitemaps of the site</span></label>
+            <p id="scope-files-help" data-i18n="sf.help">API routes, internal hosts and keys are often written there. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.</p>
+            <div class="sc-filesplan" id="scope-files-plan"></div>
+          </div>
+        </details>
+
         <!-- Categories (per-scan override, seeded from the instance default).
              Its own fold, kept from before: tests and the setup wizard share
              the picker. -->
@@ -487,6 +498,7 @@
         <button class="btn btn-primary btn-lg scope-launch" id="scope-launch-btn" onclick="launchScopedScan()">Launch scan</button>
         <div class="scope-say">
           <div class="scope-estimate" id="scope-estimate" aria-live="polite"></div>
+          <p class="sum-same" id="scope-files-sum" role="status" hidden></p>
           <!-- Notice, not a checkbox: the legal page already states that using
                WayTrace is acceptance, so a tick box here would add friction to
                every scan without adding consent that is not already given. -->
@@ -668,7 +680,7 @@
       <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes what was already archived publicly and asks no other source about it, but it does bring together, with their dates, values that were spread over many pages. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask whoever runs this instance to delete a scan.</p>
 
       <h2 data-i18n="legal.h6">6. What is sent and what is kept</h2>
-      <p data-i18n-html="legal.p6">The domain you type is sent to this server as soon as you press Scan, before any scan is launched; so are the choices of the scan. The server asks the Internet Archive for the list of captures of that domain, then for the pages chosen and a few icons. The Internet Archive sees the domain, the address of this server and a signature that names WayTrace and this instance. It sees your own address only if WayTrace runs on your connection, or when you open an archived page yourself.</p>
+      <p data-i18n-html="legal.p6">The domain you type is sent to this server as soon as you press Scan, before any scan is launched; so are the choices of the scan. The server asks the Internet Archive for the list of captures of that domain, then for the pages chosen, or files of the site (scripts, robots.txt, sitemaps) in their place if you ask for it, and a few icons. The Internet Archive sees the domain, the address of this server and a signature that names WayTrace and this instance. It sees your own address only if WayTrace runs on your connection, or when you open an archived page yourself.</p>
       <p data-i18n="legal.p6k">What is kept, and where:</p>
       <ul>
         <li data-i18n-html="legal.p6b">With each scan, on this server: the domain, the date, the choices made, the IP address it was asked from, the findings, the addresses of the site, the text of the pages read (600 at most), their icons, and an index of the values that name somebody or something (e-mails, phone numbers, accounts, company numbers), which finds those that several scans have in common; a secret is in it by its fingerprint only. Deleted on the date shown on the report, or at once if you delete the scan. The report link then stops working.</li>
@@ -901,6 +913,7 @@
 <script src="/crossscan.js"></script>
 <script src="/caseexport.js"></script>
 <script src="/pagehistory.js"></script>
+<script src="/sitefiles.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

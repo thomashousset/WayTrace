@@ -744,7 +744,7 @@ def _serve_module(name: str):
 
 
 for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
-              "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js"):
+              "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js", "sitefiles.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 

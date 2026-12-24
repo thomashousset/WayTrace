@@ -91,6 +91,13 @@ what the archive holds, year by year, and lets you choose the depth, the
 period, the subdomains, the pages to leave out and the categories. No page is
 downloaded before you launch the scan.
 
+A scan reads HTML pages. On that page, "Files of the site" (off by default)
+also has it read the scripts, `robots.txt` and sitemaps the archive kept, where
+API routes and internal hosts are often written. They take the place of pages,
+one in five at most, so archive.org gets no more requests; known libraries and
+third-party packages are left out. In the report, `read_in:script` lists the
+values a script gave. On the command line: `--site-files`.
+
 | Depth | Captures read |
 |---|---|
 | Quick | 12 a year at most, evenly spread |
@@ -327,7 +334,8 @@ with this instance's address and User-Agent.
 - **To your instance**: the domain, as soon as you press Scan, before any scan
   is launched; then the choices of the scan.
 - **To archive.org**: the domain, to list its captures, then the pages chosen
-  and 16 icons at most. archive.org sees the address of the machine WayTrace
+  (or scripts, robots.txt and sitemaps in the place of some, if you ask for
+  it) and 16 icons at most. archive.org sees the address of the machine WayTrace
   runs on and a User-Agent: the version of WayTrace, `OPERATOR_CONTACT` or the
   address of this project, and an identifier of the instance that never
   changes. Common Crawl sees the same when a scan reads it.

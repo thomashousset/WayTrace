@@ -94,6 +94,14 @@ suivante montre ce que contient l'archive, année par année, et laisse choisir 
 profondeur, la période, les sous-domaines, les pages à écarter et les
 catégories. Aucune page n'est téléchargée avant que vous lanciez le scan.
 
+Un scan lit des pages HTML. Sur cette page, « Fichiers du site » (désactivé par
+défaut) lui fait lire aussi les scripts, le `robots.txt` et les sitemaps gardés
+par l'archive, où l'on trouve souvent des routes d'API et des hôtes internes.
+Ils prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas
+une requête de plus. Les bibliothèques connues et les paquets de tiers sont
+écartés. Dans le rapport, `read_in:script` liste les valeurs données par un
+script. En ligne de commande : `--site-files`.
+
 | Profondeur | Captures lues |
 |---|---|
 | Rapide | 12 par an au plus, réparties régulièrement |
@@ -341,7 +349,8 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
 - **À votre instance** : le domaine, dès que vous cliquez sur Analyser, avant
   même qu'un scan soit lancé ; puis les choix du scan.
 - **À archive.org** : le domaine, pour lister ses captures, puis les pages
-  choisies et 16 icônes au plus. archive.org voit l'adresse de la machine où
+  choisies (ou des scripts, robots.txt et sitemaps à la place de certaines, si
+  vous le demandez) et 16 icônes au plus. archive.org voit l'adresse de la machine où
   tourne WayTrace et un User-Agent : la version de WayTrace, `OPERATOR_CONTACT`
   ou l'adresse de ce projet, et un identifiant de l'instance qui ne change
   jamais. Common Crawl voit la même chose quand un scan le lit.
