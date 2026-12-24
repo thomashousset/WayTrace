@@ -4124,21 +4124,17 @@ function _updatePhases(root, idx, timings) {
 
 /* What a running scan has found so far: a line per category, its count and
    its first values (job.live_preview), a few per category. The server
-   computes those as the report will: masked and filtered. Secrets come first,
-   then the categories that can hold a leak, then the largest. No level is
+   computes those as the report will: masked and filtered. Keys, passwords and
+   the like come first, then the largest, an order one can see. No level is
    shown: levels come from the highlights, made at the end of the scan, so
    they are not guessed here. A value not shown at the previous poll fades in. */
 const LIVE_PV_COLS = 3;
-const LIVE_TIER_ORDER = { LEAK: 0, PIVOT: 1, CONTEXT: 2, BACKGROUND: 3 };
 let _livePvSeen = { id: null, keys: new Set() };
-function _liveRank(c) {
-  const m = CAT_META[c] || {};
-  return m.group === 'sensitive' && m.level === 'LEAK' ? -1 : LIVE_TIER_ORDER[m.level] ?? 2;
-}
+function _liveSecret(c) { const m = CAT_META[c] || {}; return m.group === 'sensitive' && m.level === 'LEAK' ? 1 : 0; }
 function _liveFindingsHTML(counts, id, preview) {
   if (!counts || typeof counts !== 'object') return '';
   const entries = Object.entries(counts).filter(([, n]) => n > 0)
-    .sort((a, b) => _liveRank(a[0]) - _liveRank(b[0]) || b[1] - a[1]);
+    .sort((a, b) => _liveSecret(b[0]) - _liveSecret(a[0]) || b[1] - a[1]);
   if (!entries.length) return '';
   if (_livePvSeen.id !== id) _livePvSeen = { id, keys: new Set() };
   const seen = _livePvSeen.keys, first = !seen.size;

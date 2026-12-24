@@ -61,7 +61,8 @@ page.done({a, b});
     # Every category counted, one line each; one at zero is not a finding.
     assert len(rows) == 6 and "Asset files" not in a
     names = [re.search(r'c-cat">([^<]+)<', r).group(1) for r in rows]
-    assert names[:2] == ["API keys", "Endpoints"]        # secrets, then what can hold a leak
+    # Secrets, then the largest: an order the reader can see.
+    assert names == ["API keys", "Endpoints", "Meta tags", "Subdomains", "Emails", "Phone numbers"]
     assert [re.search(r'c-num">([^<]+)<', r).group(1) for r in rows][:2] == ["1", "70"]
     assert "AKIA****EXAMPLE" in rows[0]
     # A category whose values have not come yet still has its count.
