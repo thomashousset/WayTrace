@@ -4,6 +4,3 @@
 
 pytest>=8.0.0
 pytest-asyncio>=0.24.0
-
-# E2E (opt-in: WT_E2E=1 pytest tests/e2e, after `playwright install chromium`)
-pytest-playwright>=0.5.0
