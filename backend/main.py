@@ -732,7 +732,7 @@ async def serve_app_js(request: Request):
 # the reader's display (first, so that a report is drawn with it),
 # the drawing of the strata, the bars per year, the language of the search
 # field, the drawings outside a report, the pivots, the case file the reader
-# keeps in the browser, the eras of a site.
+# keeps in the browser, the eras of a site, what the scans have in common.
 def _serve_module(name: str):
     async def serve(request: Request):
         return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
@@ -740,7 +740,7 @@ def _serve_module(name: str):
 
 
 for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
-              "pivots.js", "casefile.js", "eras.js"):
+              "pivots.js", "casefile.js", "eras.js", "crossscan.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
