@@ -85,6 +85,7 @@ META = {
     "date_last_seen": F((STR, NULL)),
     "scan_duration_seconds": F(NUM),
     "total_findings": F(INT),
+    "strata": F((OBJ, NULL)),
     "timings": F(OBJ),
     "archive": F(OBJ),
     "urls": F(OBJ),

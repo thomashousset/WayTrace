@@ -118,6 +118,7 @@ timings are measurements, not promises.
 | `date_last_seen` | string or null | Month of the latest page selected, `YYYY-MM`. |
 | `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. A wait for another WayTrace process of this machine is not part of it (`timings.turn_wait_seconds`). |
 | `total_findings` | integer | Findings in `results`, highlights excluded. |
+| `strata` | object or null | The outline of the site, drawn in the list of scans: how many values were first seen in one period and last seen in another. `from` and `to`, months (`YYYY-MM`); `step`, the months in a cell (1, 3, 6 or 12, calendar ones); `rows`, lists of `[first cell, last cell, number of values]`, cells counted from the one `from` falls in, 200 rows at most. `null` when nothing is dated; absent from the reports made before 3.1. |
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
 | `urls` | object | Summary of the URL inventory built from the capture index: counts by state and kind, years, what was kept. Its fields, and the inventory itself (`/api/s/{url_id}/urls`), are described in [docs/API.md](API.md). Built from the Wayback index only: a scan of Common Crawl alone has `{"available": false, "reason": "commoncrawl"}`. |
