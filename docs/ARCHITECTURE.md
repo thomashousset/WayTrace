@@ -54,7 +54,9 @@ archive.org (CDX API + Wayback Machine)
    of snapshots within the cap (`quick`: 500 pages; `standard` and `full`: the
    instance ceiling; `max`: the same, identical captures kept). A scan started
    from the interface skips this step: the scope page picks a number of
-   captures per year and hands them over (`selected_snapshots`).
+   captures per year and hands them over (`selected_snapshots`). The index that
+   page read, still in the cache, tells which are the same bytes at the same
+   URL, and one of each is asked for (`services/same_content.py`).
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.

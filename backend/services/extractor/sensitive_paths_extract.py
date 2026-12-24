@@ -19,8 +19,9 @@ import re
 from urllib.parse import unquote, urlparse
 
 from .helpers import is_on_domain, page_links, update_entity
+from .link_keys import base_of, resolve
 from .registry import KEY, CategorySpec, Rule
-from .sensitive_names import ARCHIVE_RE, archive_level
+from .sensitive_names import ARCHIVE_RE, archive_level, document_level
 
 # (kind, level, rule), first rule that matches wins. A rule ends where the
 # path does: at the end of the text, or before a space or a quote (a path read
@@ -80,11 +81,23 @@ def classify(path: str) -> tuple[str, str] | None:
     return None
 
 
+def file_level(path: str, rule: str) -> tuple[str, str]:
+    """``(kind, level)`` of a file the capture index lists under a sensitive
+    name, ``rule`` being the one it matched (url_inventory.sensitive_of): a
+    document counts here too, where the report has linked_documents for those
+    a page links to."""
+    found = classify(path)
+    if found is not None and found[1] != "CONTEXT":
+        return found
+    return rule, "PIVOT" if rule != "export" else document_level(path) or "PIVOT"
+
+
 def _record(ctx, raw: str, source: str) -> None:
     raw = raw.strip()
     if not raw or raw.startswith(("#", "javascript:", "mailto:", "tel:", "data:")):
         return
-    candidate = "https:" + raw if raw.startswith("//") else raw
+    # On the host of the page, and from its folder: "backup/site.sql" too.
+    candidate = resolve(base_of(ctx), raw) or raw
     try:
         parsed = urlparse(candidate)
     except ValueError:
@@ -104,7 +117,8 @@ def _record(ctx, raw: str, source: str) -> None:
     main = not host or host in (ctx.domain, f"www.{ctx.domain}")
     value = path if main else f"{host}{path}"
     update_entity(ctx.accum["sensitive_paths"], value, ctx.month,
-                  {"value": value, "kind": kind, "tier": level, "source": source, "host": host or ctx.domain})
+                  {"value": value, "kind": kind, "tier": level, "source": source,
+                   "host": ctx.domain if main else host})
 
 
 def extract_sensitive_paths(ctx) -> None:
@@ -136,6 +150,8 @@ CATEGORY = CategorySpec(
     },
     fields=(("value", KEY), ("kind", ""), ("tier", ""), ("source", ""), ("host", "")),
     value=("value",),
+    other_fields="`index_answer` (`copy` or `never_ok`), `copy_at`, `copy_url`, `copy_kind`, `index_codes` "
+                 "([what the index answers](#what-the-index-answers))",
     extract=extract_sensitive_paths,
     rules=(
         Rule("LEAK", "{count} link(s) to a secret or backup file (repository, .env, dump, key)",

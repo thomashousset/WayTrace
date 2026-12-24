@@ -238,6 +238,48 @@ def _allocate_budget_by_score(selected: list[dict], cap: int) -> list[dict]:
 _YEAR_FLOOR = 3
 
 
+def _spread_small_budget(years: dict[str, list[dict]], cap: int) -> list[dict]:
+    """*cap* snapshots when there are not enough for the floor of every year:
+    the same number in each year, and what is left in years evenly spaced from
+    the first to the last. The floors used to be served oldest first: 25 pages
+    of a site archived from 2004 to 2025 all came from before 2013.
+
+    One page a year would be the same one every year, the best scored: a path
+    already taken comes after those that are not."""
+    ykeys = sorted(years)
+    alloc = dict.fromkeys(ykeys, 0)
+    left = cap
+    while left > 0:
+        room = [y for y in ykeys if alloc[y] < len(years[y])]
+        for y in _evenly_spaced(room, left):
+            alloc[y] += 1
+            left -= 1
+
+    picked: list[dict] = []
+    taken: dict[str, int] = {}
+    for y in ykeys:
+        groups: dict[str, list[dict]] = {}
+        for snap in years[y]:
+            groups.setdefault(_normalize_path(snap["url"]), []).append(snap)
+        for _ in range(alloc[y]):
+            path = min((p for p in groups if groups[p]),
+                       key=lambda p: (taken.get(p, 0), -_score_path(p), -len(groups[p]), p))
+            taken[path] = taken.get(path, 0) + 1
+            picked.append(groups[path].pop(0))
+    return picked
+
+
+def _with_both_ends(selected: list[dict], picked: list[dict]) -> list[dict]:
+    """*picked* in time order, its first and last snapshots being those of
+    *selected*: how far a report sees is the period the site was archived."""
+    picked = sorted(picked, key=lambda s: s["timestamp"])
+    if len(picked) > 1:
+        for end in (0, -1):
+            if picked[end]["timestamp"] != selected[end]["timestamp"]:
+                picked[end] = selected[end]
+    return picked
+
+
 def _allocate_budget_by_year(
     selected: list[dict], cap: int, floor: int = _YEAR_FLOOR
 ) -> list[dict]:
@@ -248,30 +290,30 @@ def _allocate_budget_by_year(
     Why two levels: proportional-by-year gives temporal coverage without a
     recency bias (a year with 8000 captures doesn't eat the whole budget),
     while the floor guarantees rare/old years stay represented. Inside a year
-    the existing score allocation still favours high-OSINT paths.
+    the existing score allocation still favours high-OSINT paths. A cap too
+    small for the floors is spread over the whole period instead
+    (``_spread_small_budget``). The first and last snapshots are always kept.
     """
     if cap >= len(selected):
         return selected
 
+    # By address at the same instant: the choice must not depend on the order
+    # the index gave its rows in.
+    selected = sorted(selected, key=lambda s: (s["timestamp"], s["url"]))
     years: dict[str, list[dict]] = {}
     for snap in selected:
         years.setdefault(snap["timestamp"][:4], []).append(snap)
     if len(years) <= 1:
-        return _allocate_budget_by_score(selected, cap)
+        return _with_both_ends(selected, _allocate_budget_by_score(selected, cap))
 
     ykeys = sorted(years)
     counts = {y: len(years[y]) for y in ykeys}
-    alloc = {y: 0 for y in ykeys}
 
-    # Pass 1: reserve the floor per year (oldest first, so early history is
-    # never the part that gets dropped when the cap can't cover every floor).
-    budget = cap
-    for y in ykeys:
-        give = min(counts[y], floor, budget)
-        alloc[y] = give
-        budget -= give
-        if budget <= 0:
-            break
+    # Pass 1: reserve the floor per year.
+    alloc = {y: min(counts[y], floor) for y in ykeys}
+    budget = cap - sum(alloc.values())
+    if budget < 0:
+        return _with_both_ends(selected, _spread_small_budget(years, cap))
 
     # Pass 2: hand out the rest proportional to each year's remaining headroom
     # (Hamilton / largest-remainder so the total lands exactly on the budget).
@@ -299,8 +341,7 @@ def _allocate_budget_by_year(
     for y in ykeys:
         if alloc[y] > 0:
             picked.extend(_allocate_budget_by_score(years[y], alloc[y]))
-    picked.sort(key=lambda s: s["timestamp"])
-    return picked
+    return _with_both_ends(selected, picked)
 
 
 # Distinct paths per 1000 usable captures, below which what we fetched is a

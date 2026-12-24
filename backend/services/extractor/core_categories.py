@@ -302,7 +302,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("comment", "")[:200],
         extract="extract:_cat_html_comments",
         rules=LEGACY, value_doc="`comment`, first 200 characters",
-        other_fields="`has_credentials`, `secret_sha8`",
+        other_fields="`has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates)",
     ),
     CategorySpec(
         name="meta_info", level="BACKGROUND", group="content",
@@ -339,8 +339,8 @@ CORE: tuple[CategorySpec, ...] = (
         fields=(("token", KEY), ("claims", dict), ("sensitive_claims", list), ("source", "")),
         value=lambda item: item.get("token") or item.get("value"),
         extract=None, filled_by="finalize.process_page, on the page as downloaded",
-        rules=LEGACY, value_doc="`token`",
-        other_fields="`alg`",
+        rules=LEGACY, value_doc="`token` (its first 50 characters, then its fingerprint)",
+        other_fields="`alg`, `secret_sha8`",
     ),
     CategorySpec(
         name="directory_listings", level="LEAK", group="sensitive",
@@ -353,6 +353,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("path") or item.get("url") or item.get("value"),
         extract=None, filled_by="finalize.process_page, on the page as downloaded",
         rules=LEGACY, value_doc="`path`",
+        other_fields="`entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out`",
     ),
     CategorySpec(
         name="hidden_fields", level="PIVOT", group="sensitive",
@@ -365,6 +366,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: f"{item.get('name', '')}:{item.get('value', '')[:40]}",
         extract="extract:_cat_hidden_fields",
         rules=LEGACY, value_doc="`name:value`, the value cut at 40 characters",
+        other_fields="`form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), "
+                     "`full_length`, `variants_left_out`",
     ),
     CategorySpec(
         name="internal_ips", level="LEAK", group="sensitive",
@@ -377,7 +380,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("ip") or item.get("value"),
         extract="extract:_cat_internal_ips",
         rules=LEGACY, value_doc="`ip`",
-        other_fields="`example` (the page only explains with it)",
+        other_fields="`contexts` (every context it was read in, when several, 10 at most), `variants_left_out`, "
+                     "`example` (the page only explains with it)",
     ),
     CategorySpec(
         name="adsense_ids", level="PIVOT", group="analytics",

@@ -623,7 +623,7 @@ def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
     """`pages_raw` is the table of the captures, as JSON text: without it, on
     an old scan, `last_source` and `captures` are empty."""
     # Imported here to avoid a circular import at module load.
-    from services.extractor.item_values import item_value as _item_value
+    from services.extractor.item_values import written_value
     results = (json.loads(results_raw) if results_raw else None) or {}
     table = json.loads(pages_raw) if pages_raw else None
     output = io.StringIO()
@@ -638,7 +638,7 @@ def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            value = _item_value(cat, item)
+            value = written_value(cat, item)
             if value is None:
                 continue
             writer.writerow([_csv_safe(c) for c in (

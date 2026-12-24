@@ -152,6 +152,9 @@ _COMMENT_NOTE_RE = re.compile(
     r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
     re.IGNORECASE,
 )
+_IDENTIFIER_NAME_RE = re.compile(
+    r"(?:^|[_\-.\[])(?:id|uid|gid|pid|sid|ref|num|no|code|key)\]?$|[a-z](?:Id|ID|Ref|Key)$|^(?:client|customer|user|site"
+    r"|compte|account|tenant|shop|store|org|agence|agency|partner)|(?i:debug|admin|impersonat|role|staff)")
 # An admin, API or authentication route. The prefix must end where a path
 # segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
 # /administration-des-ventes, /authors/jean and /login-help-article.
@@ -186,6 +189,12 @@ def _path_level(path: str) -> str:
     if ARCHIVE_RE.search(path):
         return archive_level(path) or ""
     return "PIVOT" if _TELLING_PATH_RE.search(path) and not is_label(path) else ""
+
+
+def _less_if_never_served(item: dict, level: str | None) -> str | None:
+    """A file the capture index never saw answered 200 is a name to check
+    (index_files.py), not a leak."""
+    return "PIVOT" if level == "LEAK" and item.get("index_answer") == "never_ok" else level
 
 
 # Third-party hosts whose public API paths (/maps/api/js, /api/player.js)
@@ -551,7 +560,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
     # What proves the archive holds the file is in the index, not here: these
     # are paths the pages link to.
     endpoints = results.get("endpoints", [])
-    path_levels = {c: [(e, _path_level(e.get("path", ""))) for e in results.get(c, [])] for c in ("endpoints", "assets")}
+    path_levels = {c: [(e, _less_if_never_served(e, _path_level(e.get("path", "")))) for e in results.get(c, [])]
+                   for c in ("endpoints", "assets")}
     for category, what in (("endpoints", "path(s)"), ("assets", "archive(s)")):
         sensitive_paths = [e for e, level in path_levels[category] if level == "LEAK"]
         telling_paths = [e for e, level in path_levels[category] if level == "PIVOT"]
@@ -727,7 +737,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 params={"count": len(pubs)},
             )
 
-    hidden = results.get("hidden_fields", [])
+    # "page=1", "lang=fr": kept in the report, no lead. "client_id=42" is one.
+    hidden = [h for h in results.get("hidden_fields", [])
+              if len(str(h.get("value", ""))) > 2 or _IDENTIFIER_NAME_RE.search(str(h.get("name", "")))]
     if hidden:
         _add(
             "PIVOT", "hidden_fields",
@@ -972,7 +984,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     documents = results.get("linked_documents", [])
-    doc_levels = [(d, document_level(_path_of(d.get("address") or d.get("url", "")) or d.get("url", ""))) for d in documents]
+    doc_levels = [(d, _less_if_never_served(d, document_level(
+        _path_of(d.get("address") or d.get("url", "")) or d.get("url", "")))) for d in documents]
     sensitive_docs = [d for d, level in doc_levels if level == "LEAK"]
     telling_docs = [d for d, level in doc_levels if level == "PIVOT"]
     if sensitive_docs:

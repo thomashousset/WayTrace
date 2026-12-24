@@ -57,6 +57,7 @@ async def test_an_ordinary_scan_reports_nothing_cut(fresh_db, monkeypatch):
     assert meta["extraction"] == {
         "pages_truncated": 0, "pages_partial": 0, "pages_capped": 0,
         "skipped_categories": {}, "dropped_values": {},
+        "shortened": {}, "variants_left_out": {}, "favicons_not_hashed": 0,
     }
 
 

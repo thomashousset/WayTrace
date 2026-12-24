@@ -9,15 +9,18 @@ from loguru import logger
 
 from . import guards, prefilter, registry
 from . import captures   # after the registry, which loads the module it masks with
+from . import index_files
 from .captures import capture_table  # noqa: F401
 from .presence import FIELDS as PRESENCE_FIELDS, Known, merge_presence
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
+from .kept import add_names, settle_kept
 from .not_the_page import not_the_page
 from .dirlist_extract import detect_directory_listing
 from .helpers import TOUCHED, ts_to_month, update_entity
 from .patterns import SOCIAL_PATTERNS
+from .secret_values import sha8
 from .url_credentials_extract import mask_strings
 
 # Every category, in the order of the report (registry.py declares them).
@@ -153,6 +156,9 @@ def finalize_accum(accum: dict, categories: list[str] | None = None,
     """
     _reconcile_social_outgoing(accum)
     captures.settle(accum, ALL_CATEGORIES, known)
+    settle_kept(accum, ALL_CATEGORIES)
+    if known is not None and known.files is not None:
+        index_files.apply(accum, known.files, known.domain)
     # What a category computes from the whole scan (registry ``post``).
     for spec in registry.REGISTRY.values():
         if spec.post is not None:
@@ -359,11 +365,16 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         if cat_set is None or "jwt_tokens" in cat_set:
             for jwt_info in extract_jwts(html, page["url"], page["timestamp"]):
                 token = jwt_info["token"]
+                # Its beginning is that of every token of the same issuer (the
+                # two keys of a Supabase project): the fingerprint tells them
+                # apart.
+                mark = sha8(token)
                 month = ts_to_month(page["timestamp"])
                 update_entity(
                     accum["jwt_tokens"], token, month,
                     {
-                        "token": token[:50] + "..." if len(token) > 50 else token,
+                        "token": f"{token[:50]}... #{mark}" if len(token) > 50 else token,
+                        "secret_sha8": mark,
                         "alg": jwt_info["alg"],
                         "claims": jwt_info["claims"],
                         "sensitive_claims": list(jwt_info["sensitive_claims"].keys()),
@@ -380,12 +391,13 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
                     "path": dirlist["path"],
                     "server_type": dirlist["server_type"],
                     "url": dirlist["url"],
-                    # The names the listing showed, which are the finding.
-                    "entries": dirlist["entries"],
+                    # The names the listing showed, which are the finding:
+                    # those of every capture of it.
+                    "entries": [],
                 }
-                if dirlist.get("sensitive_entries"):
-                    info["sensitive_entries"] = dirlist["sensitive_entries"]
-                update_entity(accum["directory_listings"], dirlist["path"], month, info)
+                store = accum["directory_listings"]
+                update_entity(store, dirlist["path"], month, info)
+                add_names("directory_listings", store[dirlist["path"]], dirlist)
     finally:
         guards.end_page(guard_token)
         TOUCHED.reset(ctx)

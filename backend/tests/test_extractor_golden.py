@@ -187,7 +187,7 @@ GOLDEN = {
     "highlights:internal_ips": "aa07c9b2b512bec2",
     "highlights:job_boards": "93f7a302d1b40938",
     "highlights:js_urls": "d3ea1f2936194a61",
-    "highlights:jwt_tokens": "faaa8c17cd05280d",
+    "highlights:jwt_tokens": "375015b75b231cf9",
     "highlights:linked_documents": "9617bb552523157d",  # a telling name (exports/2023.csv) is a lead
     "highlights:mobile_apps": "0730c5559aa471f6",
     "highlights:organizations": "eecdafe3e2a41e1c",
@@ -211,7 +211,7 @@ GOLDEN = {
     "internal_ips": "24bed71250bac3b3",
     "job_boards": "2bd5a7c7b7df1e81",
     "js_urls": "3b46b5fc8b241f99",
-    "jwt_tokens": "c02d979f0c9c3f6d",
+    "jwt_tokens": "c8a0233e331c7813",
     "linked_documents": "5f9c56cf2136e334",
     "meta_info": "f5b460bd7a312f4e",
     "mobile_apps": "7ff9ac7507b8cf2c",

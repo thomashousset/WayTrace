@@ -116,6 +116,9 @@ class SnapshotDetail(BaseModel):
     timestamp: str
     url: str
     digest: str | None = None
+    # Number of its content among those of the domain: captures that share it
+    # are one page to download (services/same_content.py). None: not known.
+    content: int | None = None
 
 
 class PathGroup(BaseModel):

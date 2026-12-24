@@ -237,6 +237,13 @@ def _months(first: tuple[int, int], last: tuple[int, int], every: int, salt: str
     return out
 
 
+def digest_of(html: str) -> str:
+    """The digest an index gives a body: its SHA-1, in base 32. A file this
+    archive has no body for (a style sheet, a PDF, an error page) has one made
+    from its address and date instead."""
+    return base64.b32encode(hashlib.sha1(html.encode("utf-8")).digest()).decode()
+
+
 # The last crawl of the main site: what it carries is "still there".
 LAST_CRAWL = (2025, 6)
 
@@ -325,9 +332,6 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
         for ts in stamps:
             scheme = "https" if int(ts[:4]) >= 2017 else "http"
             url = f"{scheme}://{host}{path}"
-            # A page reads the same all year (see _body), so the captures of
-            # one year share a digest and a scan downloads one of them.
-            digest = hashlib.sha1(f"{host}{path}{ts[:4]}".encode()).hexdigest()[:32].upper()
             again = int(hashlib.md5((url + ts).encode()).hexdigest(), 16)
             stamps_this_year = [ts] + [
                 _stamp(int(ts[:4]), month, url + str(k))
@@ -335,8 +339,11 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
             for stamp in stamps_this_year:
                 if (int(stamp[:4]), int(stamp[4:6])) > LAST_CRAWL:
                     continue
-                rows.append({"timestamp": stamp, "url": url, "status": "200",
-                             "mimetype": "text/html", "digest": digest})
+                # The digest is that of the page itself, as in a real index: two
+                # captures share one when they read the same, whatever the date
+                # and the address, and only then.
+                rows.append({"timestamp": stamp, "url": url, "status": "200", "mimetype": "text/html",
+                             "digest": digest_of(_acme_html(host, path, stamp)[0])})
                 known[(url, stamp)] = (host, path)
     # What an index also holds and a scan never reads: style sheets, scripts,
     # images, documents, redirects and dead links.
@@ -418,7 +425,7 @@ def _acme_inventory_rows() -> list[dict]:
 
 def _simple_index(domain: str, stamps: list[str], mime: str = "text/html") -> list[dict]:
     return [{"timestamp": ts, "url": f"http://{domain}/", "status": "200", "mimetype": mime,
-             "digest": hashlib.sha1((domain + ts).encode()).hexdigest()[:32].upper()} for ts in stamps]
+             "digest": digest_of(_sparse_html(ts) if mime == "text/html" else domain + ts)} for ts in stamps]
 
 
 def _running_index(domain: str) -> list[dict]:
@@ -426,9 +433,9 @@ def _running_index(domain: str) -> list[dict]:
     for i in range(400):
         ts = _stamp(2009 + i % 16, 1 + (i * 7) % 12, f"{domain}{i}")
         path = "/" if i % 9 == 0 else f"/services/{PRODUCT_WORDS[i % 15]}-{i}"
-        rows.append({"timestamp": ts, "url": f"https://www.{domain}{path}", "status": "200",
-                     "mimetype": "text/html",
-                     "digest": hashlib.sha1(f"{domain}{i}".encode()).hexdigest()[:32].upper()})
+        url = f"https://www.{domain}{path}"
+        rows.append({"timestamp": ts, "url": url, "status": "200", "mimetype": "text/html",
+                     "digest": digest_of(_running_html(domain, url, ts))})
     rows.sort(key=lambda r: (r["timestamp"], r["url"]))
     return rows
 
@@ -1066,7 +1073,7 @@ def _running_html(domain: str, url: str, ts: str) -> str:
             "<a href=\"https://www.%s.example/\">partner</a></body></html>") % (
         name, url.rsplit("/", 1)[-1] or "Home", n % 9, n % 40, name,
         ("contact", "sales", "dispatch", "claims", "billing", "hr")[n % 6], domain, n % 500,
-        domain.split(".")[0], n % 60, n % 300, n % 25, ts[:6], PARTNERS[n % len(PARTNERS)])
+        domain.split(".")[0], n % 60, n % 300, n % 25, ts[:8], PARTNERS[n % len(PARTNERS)])
 
 
 # One capture in this many cannot be served any more, as on the real archive.
@@ -1213,7 +1220,7 @@ def _cc_archive() -> tuple[tuple[dict, ...], dict[str, bytes], dict[tuple[str, s
             data += member
             places[(url, ts)] = (name, offset, len(member))
             rows.append({"timestamp": ts, "url": url, "status": "200", "mimetype": "text/html",
-                         "digest": hashlib.sha1(f"cc{host}{path}{year}".encode()).hexdigest()[:32].upper(),
+                         "digest": digest_of(html),
                          "crawl": crawl["id"], "filename": name, "offset": offset,
                          "length": len(member), "source": "commoncrawl"})
     rows.sort(key=lambda r: (r["timestamp"], r["url"]))

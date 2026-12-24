@@ -289,7 +289,8 @@ def kind_of(ok_mime: str | None, any_mime: str | None, path: str) -> str:
 # Paths whose name alone says that the file should not have been public.
 # Ordered: the first rule that matches names it. Matched on the path, decoded
 # and in lower case, never on the content (nothing is downloaded for this).
-_ARCHIVE_EXT = r"(?:zip|tar|tar\.gz|tgz|gz|bz2|xz|7z|rar)"
+# The archives and the documents, whose names are words, are read as the
+# report reads them (extractor/sensitive_names.py).
 _SENSITIVE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ("vcs", re.compile(r"/\.(?:git|svn|hg|bzr)(?:/|$)|/cvs/(?:entries|root)$")),
     ("env", re.compile(r"/\.env(?:\.[a-z0-9_-]+)?$|/\.htpasswd$|/\.npmrc$|/\.pgpass$|/\.netrc$"
@@ -298,8 +299,6 @@ _SENSITIVE_RULES: tuple[tuple[str, re.Pattern], ...] = (
                                 r"|/id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?$"
                                 r"|/[^/]*(?:private|server|ssl|tls|cert|domain)[^/]*\.key$")),
     ("db_dump", re.compile(r"\.(?:sql|sqlite|sqlite3|mdb|accdb|dump)(?:\.(?:gz|zip|bz2|xz|7z))?$")),
-    ("backup_archive", re.compile(r"/[^/]*(?:backup|dump|sauvegarde|public_html|htdocs|wwwroot|"
-                                  r"database|site|www|full|export)[^/]*\." + _ARCHIVE_EXT + r"$")),
     ("config_backup", re.compile(r"/[^/]*(?:config|configuration|settings|database|db|local|"
                                  r"web|app|wp-config|parameters|secrets?)[^/]*"
                                  r"\.(?:php|inc|ini|json|ya?ml|xml|conf|config|cfg|py|rb|js|env)"
@@ -309,9 +308,6 @@ _SENSITIVE_RULES: tuple[tuple[str, re.Pattern], ...] = (
                                r"appsettings(?:\.[a-z]+)?\.json|application\.(?:properties|ya?ml)|"
                                r"docker-compose\.ya?ml|\.gitlab-ci\.yml|config\.(?:ya?ml|ini|json))$")),
     ("logs", re.compile(r"\.log(?:\.\d+)?(?:\.gz)?$|/(?:error|access|debug)_log$")),
-    ("export", re.compile(r"/[^/]*(?:export|extract|dump)[^/]*\.(?:csv|tsv|xls|xlsx|json|xml|txt)$"
-                          r"|/[^/]*(?:clients?|customers?|users?|members?|contacts?|emails?|"
-                          r"subscribers?|leads?|adherents?)[^/]*\.(?:csv|tsv|xls|xlsx)$")),
     ("info_page", re.compile(r"/(?:phpinfo|info|php_info)\.php$|/server-(?:status|info)$"
                              r"|/(?:elmah|trace)\.axd$")),
     ("os_artifact", re.compile(r"/\.ds_store$|/thumbs\.db$|/desktop\.ini$")),
@@ -326,7 +322,8 @@ _GATE_EXTENSIONS = frozenset((
     "pem pfx p12 ppk jks keystore kdbx ovpn key pub sql sqlite sqlite3 mdb accdb dump "
     "gz zip bz2 xz 7z rar tar tgz bak old orig save swp backup copy tmp dist log "
     "csv tsv xls xlsx json xml txt ini config yml yaml py properties inc conf cfg rb js "
-    "env db axd php").split())
+    "env db axd php pdf doc docx ods odt rtf ppt pptx").split())
+_DOCUMENT_EXTENSIONS = frozenset("csv tsv xls xlsx ods json xml txt pdf doc docx odt rtf ppt pptx".split())
 _GATE_NAMES = frozenset(("id_rsa id_dsa id_ecdsa id_ed25519 error_log access_log debug_log "
                          "server-status server-info entries root").split())
 
@@ -335,7 +332,8 @@ def sensitive_of(path: str) -> str | None:
     """Name of the rule a path matches, or None. Only obvious names: a flag
     that fires on half the site says nothing."""
     try:
-        p = unquote(path.split("?", 1)[0]).lower()
+        name = unquote(path.split("?", 1)[0])
+        p = name.lower()
     except Exception:          # a path unquote cannot read is not flagged
         return None
     if not p or p == "/":
@@ -345,10 +343,14 @@ def sensitive_of(path: str) -> str | None:
     if not ("/." in p or last.endswith("~") or last in _GATE_NAMES
             or ext in _GATE_EXTENSIONS or ext.isdigit()):
         return None
-    for name, pattern in _SENSITIVE_RULES:
+    for rule, pattern in _SENSITIVE_RULES:
         if pattern.search(p):
-            return name
-    return None
+            return rule
+    # Imported here: the package reads this module while it is being loaded.
+    from services.extractor import sensitive_names
+    if sensitive_names.ARCHIVE_RE.search(p):
+        return "backup_archive" if sensitive_names.archive_level(name) == "LEAK" else None
+    return "export" if ext in _DOCUMENT_EXTENSIONS and sensitive_names.is_sensitive_document(name) else None
 
 
 # --- building ---------------------------------------------------------------

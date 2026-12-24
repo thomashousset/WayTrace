@@ -12,8 +12,21 @@ from __future__ import annotations
 
 from services import url_inventory
 from services.extractor.finalize import _page_address
+from services.extractor.index_files import IndexFiles
 from services.extractor.presence import Known
 from services.filters import in_scope, is_usable_capture
+
+
+def _wanted(config, selected: list[dict] | None):
+    """Whether a capture of a file is part of what the scan was asked about:
+    its keywords and its dates and, for a scan handed its captures, a host
+    that has one of them."""
+    hosts = {_page_address(s["url"]).split("/", 1)[0] for s in selected} if selected else None
+
+    def wanted(capture: dict) -> bool:
+        return (hosts is None or _page_address(capture["url"]).split("/", 1)[0] in hosts) \
+            and bool(in_scope([capture], config))
+    return wanted
 
 
 def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[dict] | None = None,
@@ -48,15 +61,17 @@ def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[
         theirs, _ = drop_overlap(theirs, asked)
         rows += [{**s, "archive": COMMONCRAWL, "address": cc_address(s)} for s in theirs]
         counted |= {(s["timestamp"], s["url"]) for s in theirs}
-    inventory = None
+    inventory = files = None
     if packed is not None and index is not None:
         inventory = url_inventory.unpack(packed)
+        files = IndexFiles(inventory, _wanted(config, selected))
         near = set()
         for url in read:
             address = url_inventory.address_of(url) or ""
             near |= {address, address.rstrip("/"), address + "/"}
         inventory["entries"] = [e for e in inventory["entries"] if e[0] in near]
     known = Known(rows, inventory, lambda row: (row["timestamp"], row["url"]) in counted)
+    known.files = files
     if index is None or index.get("collapse") == "urlkey":
         known.dated = False
     return known
