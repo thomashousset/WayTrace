@@ -1,0 +1,19 @@
+{
+ "domain": "grenier-des-livres.example",
+ "tld": "fr",
+ "path": "/livre/9782070360024",
+ "date": "20201115",
+ "about": "A 'not found' page of a bookshop with recommendations: authors, ISBN, prices and dates, almost nothing to extract.",
+ "expect": {
+  "emails": ["libraire@grenier-des-livres.example"],
+  "phones": ["+33465710155"]
+ },
+ "either": {
+  "persons": ["Aurélien Montfaucon", "Judith Szabolcs"]
+ },
+ "never": {
+  "persons": ["Page Introuvable", "Livre Poche", "Mon Panier", "La Peste"],
+  "phones": ["9782070360024", "978-2-07-036002-4", "02 07 03 60 02", "15 11 20 20 18"],
+  "french_business_ids": ["siren:207036002"]
+ }
+}

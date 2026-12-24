@@ -1,0 +1,20 @@
+{
+ "domain": "mirror.tallowbrook.example",
+ "tld": "net",
+ "path": "/server-status",
+ "date": "20170318",
+ "about": "Apache status page left open: client addresses, virtual hosts of the same owner, internal names.",
+ "expect": {
+  "internal_ips": ["10.0.12.4", "192.168.3.21"],
+  "subdomains": ["git.tallowbrook.example", "preprod.tallowbrook.example"],
+  "internal_hosts": ["web04.int.tallowbrook.lan"]
+ },
+ "either": {
+  "subdomains": ["mirror.tallowbrook.example"]
+ },
+ "never": {
+  "internal_ips": ["2.4.10.1", "127.0.0.1", "203.0.113.77"],
+  "phones": ["203.0.113.77", "1489827600"],
+  "persons": ["Server Version"]
+ }
+}

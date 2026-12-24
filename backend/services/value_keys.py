@@ -239,6 +239,21 @@ def _company(item: dict) -> Iterable[Key]:
             yield "company", norm
 
 
+def _registration(item: dict) -> Iterable[Key]:
+    # A register number means nothing without its court, which is in the value.
+    norm = re.sub(r"[^a-z0-9]", "", fold(item.get("value")))
+    if item.get("country") and named(norm, 6):
+        yield "company", f"{fold(item['country'])}:{norm}"
+
+
+def _machine(item: dict) -> Iterable[Key]:
+    # "srv-files01" is in many offices; under the name of their domain
+    # (srv-files01.corp.acme.local) it is in one.
+    labels = fold(item.get("value")).split(".")
+    if item.get("kind") == "suffix" and len(labels) > 2 and labels[-2] not in ("cluster", "svc", "corp", "int", "prod", "internal"):
+        yield "host", ".".join(labels)
+
+
 def _account(platform: str, ident: str, least: int = 3) -> Iterable[Key]:
     ident = fold(unquote(_text(ident))).strip("/@ ")
     if platform and named(ident, least) and ident.split("/")[-1] not in _PUBLISHERS:
@@ -434,7 +449,7 @@ def _api_key(item: dict) -> Iterable[Key]:
 READERS: dict[str, Callable[[dict], Iterable[Key]]] = {
     # People and companies.
     "emails": _email, "phones": _phone, "persons": _person, "organizations": _organization, "addresses": _postal,
-    "french_business_ids": _company, "bank_details": _bank, "gravatar_hashes": _avatar,
+    "french_business_ids": _company, "company_registrations": _registration, "bank_details": _bank, "gravatar_hashes": _avatar,
     "usernames": lambda item: _login(item.get("value")), "server_paths": lambda item: _login(item.get("os_user")),
     # Accounts: the same one on another site is the same operator.
     "social_profiles": _social, "messaging_handles": _messaging, "github_repos": _repository,
@@ -446,6 +461,7 @@ READERS: dict[str, Callable[[dict], Iterable[Key]]] = {
     "job_boards": _of("platform", "slug"), "bug_bounty_programs": _of("platform", "handle"), "mobile_apps": _app,
     # Machines, projects and storage.
     "cloud_buckets": _bucket, "cloud_resource_ids": _cloud, "baas_configs": _cloud, "connection_strings": _database,
+    "internal_hosts": _machine,
     # Keys and secrets, by their fingerprint.
     "api_keys": _api_key, "assigned_secrets": _marked, "url_credentials": _marked, "jwt_tokens": _marked,
     "html_comments": _marked, "hidden_fields": _marked, "pgp_keys": _pgp,

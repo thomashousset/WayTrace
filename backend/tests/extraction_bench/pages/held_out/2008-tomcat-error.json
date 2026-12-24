@@ -1,0 +1,25 @@
+{
+ "domain": "booking.pellworth-ferries.example",
+ "tld": "co.uk",
+ "path": "/engine/quote.do",
+ "date": "20080729",
+ "about": "Java stack trace on a ferry booking site: Oracle host, deploy path, a comment signed by a developer.",
+ "expect": {
+  "internal_hosts": ["orapfl2.pellworth.internal", "build-agent-3"],
+  "internal_ips": ["10.8.0.45"],
+  "server_paths": ["/opt/apps/pfl/quote-engine/conf/rates.xml"],
+  "emails": ["mthornbury@pellworth-ferries.example"],
+  "persons": ["Martin Thornbury"]
+ },
+ "either": {
+  "subdomains": ["booking.pellworth-ferries.example"],
+  "usernames": ["mthornbury"],
+  "server_paths": ["/home/mthornbury/work"]
+ },
+ "never": {
+  "internal_ips": ["5.5.26.0", "6.0.16.4"],
+  "persons": ["Apache Tomcat", "Http Servlet"],
+  "phones": ["1217323740"],
+  "internal_hosts": ["java.net"]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "domain": "alpargatas-morcuera.example",
+ "tld": "com",
+ "path": "/policies/legal-notice",
+ "date": "20220907",
+ "about": "Spanish shop on a hosted platform: sole trader's company, WhatsApp, a product full of numbers.",
+ "expect": {
+  "persons": ["Nieves Morcuera Tapia"],
+  "organizations": ["Alpargatas Morcuera, S.A."],
+  "company_ids": ["ES:A99730160"],
+  "emails": ["hola@alpargatas-morcuera.example"],
+  "phones": ["+34910000199"],
+  "messaging_handles": ["whatsapp:34600000155"],
+  "addresses": ["Polígono El Raposal, nave 12 26580"],
+  "social_profiles": ["instagram:alpargatasmorcuera", "tiktok:alpargatasmorcuera"],
+  "analytics_trackers": ["G-4XW2KQ7TBN"]
+ },
+ "either": {
+  "phones": ["+34600000155"]
+ },
+ "never": {
+  "persons": ["Añadir Carrito", "Azul Marino", "Envío Gratis"],
+  "phones": ["42513377214658", "6789012345678"]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "domain": "mobilites-aubrane.example",
+ "tld": "fr",
+ "path": "/",
+ "date": "20190605",
+ "about": "French transport app: minified bundle inlined, configuration with internal services, contact split in variables.",
+ "expect": {
+  "emails": ["relation.client@mobilites-aubrane.example", "dpo@mobilites-aubrane.example"],
+  "phones": ["+33353010190"],
+  "subdomains": ["api.mobilites-aubrane.example", "recette.mobilites-aubrane.example"],
+  "internal_hosts": ["keycloak.aubrane.intra", "srv-carto-02"],
+  "internal_ips": ["10.33.4.12"],
+  "analytics_trackers": ["GTM-PX8L2VD"]
+ },
+ "either": {
+  "organizations": ["Mobilités Aubrane"]
+ },
+ "never": {
+  "persons": ["Object Assign", "Itinéraire Horaires"],
+  "phones": ["0612345678", "1559692800"],
+  "emails": ["vue-router@3.0.6", "exemple@domaine.fr"]
+ }
+}

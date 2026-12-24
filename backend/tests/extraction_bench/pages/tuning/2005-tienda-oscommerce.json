@@ -1,0 +1,21 @@
+{
+ "domain": "ferreteria-lozoya.example",
+ "tld": "es",
+ "path": "/tienda/shipping.php",
+ "date": "20050927",
+ "about": "Spanish hardware shop on osCommerce: CIF, phones in the Spanish grouping, bank account.",
+ "expect": {
+  "emails": ["pedidos@ferreteria-lozoya.example"],
+  "phones": ["+34910000142", "+34910000143", "+34600000178"],
+  "persons": ["Tomás Lozoya Barrientos"],
+  "organizations": ["Ferretería Lozoya S.L."],
+  "addresses": ["Calle de la Fragua, 22 28901"],
+  "company_ids": ["ES:B99412074"],
+  "bank_details": ["ES9199990001310000048213"]
+ },
+ "either": {},
+ "never": {
+  "phones": ["8412345678905", "1310000048213"],
+  "persons": ["Condiciones Generales", "Mi Cuenta"]
+ }
+}

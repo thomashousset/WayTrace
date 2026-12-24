@@ -1,0 +1,22 @@
+{
+ "domain": "bufete-arizmendi.example",
+ "tld": "es",
+ "path": "/aviso-legal/",
+ "date": "20230214",
+ "about": "Spanish legal notice: NIF of a limited company, mercantile register, data-protection officer, address in capitals.",
+ "expect": {
+  "organizations": ["ARIZMENDI Y ASOCIADOS ABOGADOS, S.L.P."],
+  "company_ids": ["ES:B99550824"],
+  "persons": ["Leire Arizmendi Uriarte", "Gonzalo Pastrana Vidal"],
+  "emails": ["dpd@bufete-arizmendi.example", "info@bufete-arizmendi.example"],
+  "phones": ["+34910000188"],
+  "addresses": ["Calle Velarde, 9 48009"],
+  "social_profiles": ["linkedin:bufete-arizmendi"]
+ },
+ "either": {},
+ "never": {
+  "persons": ["Aviso Legal", "Protección Datos", "Registro Mercantil", "Reglamento General"],
+  "phones": ["2016/679"],
+  "company_ids": ["ES:B1234567"]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "domain": "mairie-orvillac.example",
+ "tld": "fr",
+ "path": "/spip.php?article14",
+ "date": "20080304",
+ "about": "Town hall on SPIP: list of elected members with titles, opening hours, two PDF minutes.",
+ "expect": {
+  "emails": ["accueil@mairie-orvillac.example", "urbanisme@mairie-orvillac.example"],
+  "phones": ["+33536490100", "+33536490101", "+33536490112"],
+  "persons": ["Chantal Desmoulières", "Robert Vignancour", "Marie-Pierre Lacaze", "Yves Le Goarant", "Étienne d'Aubrac"],
+  "linked_documents": ["cr_conseil_2008-02-12.pdf", "plu_reglement.pdf"],
+  "addresses": ["1 place du Général Leclerc 81140"]
+ },
+ "either": {
+  "organizations": ["Mairie d'Orvillac"]
+ },
+ "never": {
+  "persons": ["Général Leclerc", "Conseil Municipal", "Jules Ferry", "Jean Moulin"],
+  "phones": ["81140"]
+ }
+}

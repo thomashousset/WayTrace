@@ -1,0 +1,26 @@
+{
+ "domain": "cs.northmere.example",
+ "tld": "edu",
+ "path": "/~rhalvers/",
+ "date": "19990520",
+ "about": "Personal page on a university server: home directory account, PGP, obfuscated address in words.",
+ "expect": {
+  "emails": ["rhalvers@cs.northmere.example", "halvers@pinecone-list.example"],
+  "phones": ["+14155550134"],
+  "persons": ["Roland Halverson"],
+  "usernames": ["rhalvers"],
+  "linked_documents": ["thesis-draft.ps", "cv.pdf"],
+  "messaging_handles": ["icq:4471820"]
+ },
+ "either": {
+  "persons": ["Miriam Osgood"],
+  "subdomains": ["cs.northmere.example", "ftp.cs.northmere.example"],
+  "addresses": ["1200 College Loop"],
+  "usernames": ["mosgood"],
+  "organizations": ["Northmere"]
+ },
+ "never": {
+  "phones": ["0-19-853453-1"],
+  "persons": ["Emacs Lisp"]
+ }
+}
