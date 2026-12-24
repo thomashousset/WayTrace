@@ -143,7 +143,7 @@ CATEGORY = CategorySpec(
         "en": "Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, "
               "/Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.",
         "fr": "Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, "
-              "C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d’hébergement, la pile, souvent "
+              "C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d'hébergement, la pile, souvent "
               "un nom de compte.",
     },
     fields=(("value", KEY), ("os", ""), ("panel", "")),

@@ -131,8 +131,8 @@ CATEGORY = CategorySpec(
         "en": "Links of the site to files nobody publishes on purpose: version control (/.git/), environment files "
               "(.env), configuration backups, database dumps, keys, logs, info pages, admin tools.",
         "fr": "Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers "
-              "d’environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages "
-              "d’information, outils d’administration.",
+              "d'environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages "
+              "d'information, outils d'administration.",
     },
     fields=(("value", KEY), ("kind", ""), ("tier", ""), ("source", ""), ("host", "")),
     value=("value",),

@@ -79,7 +79,7 @@ CATEGORY = CategorySpec(
         "en": "Other hosts the pages load scripts, styles, images and media from: the site's supply chain over "
               "time, whether a script came with an integrity hash, whether it was loaded over plain http.",
         "fr": "Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne "
-              "d’approvisionnement du site au fil du temps, avec ou sans empreinte d’intégrité, en http simple ou non.",
+              "d'approvisionnement du site au fil du temps, avec ou sans empreinte d'intégrité, en http simple ou non.",
     },
     fields=(("value", KEY), ("kind", ""), ("host", ""), ("sample_url", "")),
     value=("value",),

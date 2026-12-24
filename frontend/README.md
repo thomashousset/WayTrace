@@ -7,14 +7,15 @@ step, no third-party host.
   French texts are in `app.js`.
 - `strata.js`, the drawing of a site's history, one layer per year;
   `scenes.js`, where it appears outside a report (home, a scan under way, the
-  list of scans); `query.js`, the reading of a report.
+  list of scans); `years.js`, the bars per year and the choice of a period;
+  `query.js`, the language of the search field. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
 What it does:
 
-- Home, scope (subdomains, dates and snapshot density before launching), scan
-  history, and a Settings page on a self-hosted instance. Views are hash
+- Home, scope (years, depth, subdomains and pages left out before launching),
+  scan history, and a Settings page on a self-hosted instance. Views are hash
   routes (`#/scope`, `#/history`, `#/config`, `#/s/<url_id>`).
 - Follows a scan by polling `GET /api/s/{url_id}`: every second while it
   runs, every two seconds while it waits in the queue. The same address

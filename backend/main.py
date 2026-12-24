@@ -726,11 +726,16 @@ async def serve_app_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
 
 
-# The drawing of the strata and the language of the search field, loaded before
-# app.js, revalidated and compressed like it.
+# The drawing of the strata, the bars per year and the language of the search
+# field, loaded before app.js, revalidated and compressed like it.
 @app.get("/strata.js", include_in_schema=False)
 async def serve_strata_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "strata.js"), "text/javascript")
+
+
+@app.get("/years.js", include_in_schema=False)
+async def serve_years_js(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "years.js"), "text/javascript")
 
 
 @app.get("/query.js", include_in_schema=False)

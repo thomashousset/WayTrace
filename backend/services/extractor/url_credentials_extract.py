@@ -206,7 +206,7 @@ def extract_url_credentials(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="url_credentials", level="LEAK", group="sensitive",
-    label={"en": "Credentials in URLs", "fr": "Identifiants dans les adresses web"},
+    label={"en": "Credentials in URLs", "fr": "Identifiants dans une URL"},
     description={
         "en": "Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, "
               "api_key=, client_secret=). The password is masked here and in every other category; its fingerprint "
