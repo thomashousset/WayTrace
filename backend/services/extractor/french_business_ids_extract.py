@@ -20,9 +20,12 @@ strictly archive-only OSINT tool.
 from __future__ import annotations
 
 import re
+from itertools import chain
 
+from . import prefilter
 from .patterns import (
     QUALIOPI_RE,
+    RCS_DOTTED_RE,
     RCS_RE,
     RNCP_BARE_RE,
     RNCP_URL_RE,
@@ -46,6 +49,11 @@ _FR_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 
+
+# What each of its alternatives holds.
+_FR_CONTEXT_NEEDLES = prefilter.needles((
+    "siren", "siret", "kbis", "insee", "pappers", "infogreffe", "qualiopi", "tva", "rcs", "raison", "social", "immatricul",
+    "entrepreneur"))
 
 _TVA_CONTEXT_RE = re.compile(r"TVA|VAT|intra[\s\-]?com|USt", re.IGNORECASE)
 _TVA_CONTEXT_WINDOW = 40
@@ -136,11 +144,12 @@ def extract_french_business_ids(html: str) -> list[dict]:
 
     # Cheap doc-wide pre-check: skip the expensive near-window scan when
     # the page contains zero French legal terms at all.
-    fr_context_doc = bool(_FR_CONTEXT_RE.search(html))
+    fr_context_doc = prefilter.may_hold(html, _FR_CONTEXT_NEEDLES) and bool(_FR_CONTEXT_RE.search(html))
 
     # SIRET first so a 14-digit run is not also captured as a 9-digit SIREN.
     siret_spans: list[tuple[int, int]] = []
-    for m in SIRET_RE.finditer(html):
+    # Neither number is kept without that context, in any form.
+    for m in SIRET_RE.finditer(html) if fr_context_doc else ():
         digits = _norm(m.group(0))
         if len(digits) != 14:
             continue
@@ -167,7 +176,7 @@ def extract_french_business_ids(html: str) -> list[dict]:
         out.append({"type": "siret", "value": digits, "raw": m.group(0), "validated": True})
         siret_spans.append((m.start(), m.end()))
 
-    for m in SIREN_RE.finditer(html):
+    for m in SIREN_RE.finditer(html) if fr_context_doc else ():
         # Skip when this 9-digit run is part of a SIRET we already captured.
         if any(start <= m.start() < end for start, end in siret_spans):
             continue
@@ -215,7 +224,7 @@ def extract_french_business_ids(html: str) -> list[dict]:
         seen.add(key)
         out.append({"type": "tva_fr", "value": normalized, "raw": raw, "validated": validated})
 
-    for m in RCS_RE.finditer(html):
+    for m in chain(RCS_RE.finditer(html), RCS_DOTTED_RE.finditer(html)):
         city = m.group(1).strip()
         siren_raw = m.group(2)
         siren_digits = _norm(siren_raw)

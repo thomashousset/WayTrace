@@ -27,6 +27,7 @@ import re
 from loguru import logger
 from selectolax.parser import HTMLParser
 
+from . import prefilter
 from .helpers import limit_nesting, remove_nodes
 from .patterns import (
     BTC_LEGACY_RE,
@@ -518,6 +519,10 @@ def extract_crypto_addresses(html: str) -> list[dict]:
     # Shapes with no checksum (ETH in one case, Monero, Solana) are kept only
     # in visible text, away from hash and id vocabulary, and, for the last
     # two, next to their chain's name.
+    # None of the three without an "0x" or that name: most pages stop here,
+    # before a parse of their own.
+    if "0x" not in html and not any(hint in prefilter.lowered(html) for hint in _XMR_HINTS + _SOL_HINTS):
+        return results
     cleaned = _strip_noise_tags(html)
 
     # ETH gets its own loop because it has its own validator with sentinel
