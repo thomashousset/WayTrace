@@ -1117,6 +1117,20 @@ const I18N_EN = {
   'cf.export_d': "The state and the note of each finding, added in this browser.",
   'cf.export_err': "The export could not be downloaded.",
   'rp.g.review': "case file",
+  // What the other scans have too (crossscan.js).
+  'xs.title': "In your other scans",
+  'xs.any': "Any of them",
+  'xs.none': "In no other scan",
+  'xs.mark1': "also on {d}",
+  'xs.mark': "also on {n} other sites",
+  'xs.seen': "Seen",
+  'xs.open': "Open the report of {d} on this value",
+  'xs.common': "List all this report has in common with {d}",
+  'xs.common_h': "Values in common",
+  'xs.more': "And {n} more domains.",
+  'rp.g.scan': "other scan that has it",
+  'qe.scan': "a saved copy does not know your other scans",
+  'qe.scan_name': "no other scan with that name has a value in common with this one",
   'qe.review': "to check, kept, set aside, none or note is expected",
   'kb.review': "To check, keep, set aside: the open finding or the selection",
   'kb.c': "Write a note on the open finding",
@@ -1317,7 +1331,7 @@ const I18N_EN = {
   'rp.text.label': "Any word of the archived pages, extracted or not",
   'rp.text.n1': "1 page",
   'rp.text.n': "{n} pages",
-  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr></tbody></table>",
+  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>also found in another of your scans, in the scan of that domain</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
@@ -2708,6 +2722,20 @@ const I18N = {
     'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur.",
     'cf.export_err': "L'export n'a pas pu être téléchargé.",
     'rp.g.review': "dossier",
+    // What the other scans have too (crossscan.js).
+    'xs.title': "Dans vos autres scans",
+    'xs.any': "N'importe lequel",
+    'xs.none': "Dans aucun autre scan",
+    'xs.mark1': "aussi sur {d}",
+    'xs.mark': "aussi sur {n} autres sites",
+    'xs.seen': "Vue",
+    'xs.open': "Ouvrir le rapport de {d} sur cette valeur",
+    'xs.common': "Lister tout ce que ce rapport a en commun avec {d}",
+    'xs.common_h': "Valeurs communes",
+    'xs.more': "Et {n} autres domaines.",
+    'rp.g.scan': "autre scan qui l'a",
+    'qe.scan': "une copie enregistrée ne connaît pas vos autres scans",
+    'qe.scan_name': "aucun autre scan de ce nom n'a de valeur en commun avec celui-ci",
     'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
     'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
     'kb.c': "Écrire une note sur la trouvaille ouverte",
@@ -2915,7 +2943,7 @@ const I18N = {
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
     'rp.text.n1': "1 page",
     'rp.text.n': "{n} pages",
-    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr></tbody></table>",
+    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
     'rp.v.text': "Texte des pages",
@@ -8727,7 +8755,7 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
+const R2_GROUPS = ['', 'cat', 'id', 'scan', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
 const R2_SORTS = ['level', 'occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
@@ -8748,6 +8776,9 @@ function _r2ReadUrlState(query) {
   // A highlight by its place in the report, looked up once the report is there.
   s.pick = null;
   s.hl = /^\d{1,4}$/.test(p.get('hl') || '') ? Number(p.get('hl')) : null;
+  // One value, by its category and its place in it: how another report links
+  // to it (Crossscan.openAt).
+  s.at = p.get('at');
   // "gone" is the undetermined state: not seen at the last capture, and no
   // proof of removal either.
   s.presence = Object.keys(R2_STATE).includes(p.get('p')) ? p.get('p') : 'all';
@@ -8766,6 +8797,7 @@ function _r2RestoreFromUrl() {
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
   _r2PickFromUrl();
   report2Render();
+  Crossscan.openAt();
   return true;
 }
 function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
@@ -8793,6 +8825,7 @@ const _r2Read = {
   // The reader's own note is searched like the rest.
   notes: (f) => { const x = _caseOf(f); return x && x.n ? _r2Notes(f).concat([['note', x.n, [x.n]]]) : _r2Notes(f); },
   review: (f) => _caseWords(f),
+  scans: (f) => Crossscan.domains(f),
   cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
@@ -8822,7 +8855,7 @@ function _r2Known() {
   for (const f of _r2.findings) for (const [k] of _r2Read.notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
   const cats = {};
   for (const c of new Set([...REPORT2_SCOPE, ..._r2.byCat.keys()])) cats[c] = _r2CatNames(c);
-  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(),
+  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(), scans: Crossscan.known(),
     holds: (text) => _r2.findings.some(f => _r2Read.text(f).includes(text)) });
 }
 /* What the search keeps, worked out once per query and read by every count,
@@ -9644,6 +9677,7 @@ function report2RenderRail() {
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>` : '')
+    + Crossscan.rail(kept)
     + _caseRail(kept)
     + groups
     + (_r2.empty.length && !_r2NothingRead() ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
@@ -10536,7 +10570,7 @@ function _r2Rows(list, from) {
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${Crossscan.mark(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -10585,6 +10619,7 @@ function _r2GroupsOf(f, by) {
   if (by === 'state') { const k = _r2State(f); return [{ key: k, label: t(R2_STATE[k].label), query: ['state', k] }]; }
   if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
   if (by === 'review') { const s = (_caseOf(f) || {}).s; return s ? [{ key: s, label: t('cf.' + s), query: ['review', s] }] : [{ key: '~', label: t('cf.none'), last: true, query: ['review', 'none'] }]; }
+  if (by === 'scan') return Crossscan.groups(f);
   if (by === 'shape') return facet('shape', 'rp.g.nofield');
   if (by === 'ext') return facet('ext', 'rp.g.noext');
   if (by === 'site') return facet('site', 'rp.g.nosite');
@@ -10656,7 +10691,7 @@ function _r2GroupOptions(kind) {
   for (const f of rows) for (const [k] of _r2Notes(f)) has.set(k, (has.get(k) || 0) + 1);
   const fields = [...has].filter(([k, n]) => n > 1 && _r2GroupOk('f:' + k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   if (now.startsWith('f:') && !fields.includes(now.slice(2))) fields.unshift(now.slice(2));
-  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__')).map(g => opt(g, t('rp.g.' + g))).join('')
+  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__') && (g !== 'scan' || now === g || Crossscan.any())).map(g => opt(g, t('rp.g.' + g))).join('')
     + (fields.length ? `<optgroup label="${escAttr(t('rp.g.fields'))}">${fields.map(k => opt('f:' + k, _noteName(k))).join('')}</optgroup>` : '');
 }
 // A term added to the search from anywhere in the report, or taken out when
@@ -11372,6 +11407,7 @@ function renderV2InLegacyView(job) {
   report2State.selected = new Set();
   report2State.pick = null;
   report2State.hl = null;
+  report2State.at = null;
   report2State.hlAll = false;
   report2State.feedAll = false;
   report2State.log = null;
@@ -11394,10 +11430,12 @@ function renderV2InLegacyView(job) {
   _urlsExportLinks();
   _caseExportLine();
   if (!IS_EXPORT) _r2LoadComparable(job);
+  Crossscan.load(job);
 
   // Switch active view
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
   document.getElementById('view-results').classList.add('active');
+  Crossscan.openAt();
 }
 
 /* ===== FINDINGS TABLE ===== */
@@ -11871,7 +11909,7 @@ function _caseChanged(list, writing) {
   _caseExportLine();
   if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
   for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
-    r.querySelector('.r2-rev')?.remove();
+    r.querySelector('.r2-rev:not(.r2-across)')?.remove();
     r.querySelector('.c-val')?.insertAdjacentHTML('beforeend', _caseMark(f));
     r.classList.toggle('is-aside', (_caseOf(f) || {}).s === 'aside');
   });
@@ -12141,7 +12179,9 @@ function renderFindingDrawer(finding) {
       + line('Shodan', shodan !== null ? `<code class="fd-hash-v">${esc(String(shodan))}</code>` : '') + `</dl></section>`;
   }
 
-  // What links it to others, then where to look it up, then what stood beside it.
+  // The other scans that have it, what links it to others in this one, then
+  // where to look it up, then what stood beside it.
+  out += Crossscan.section(f, _fdAll);
   const groups = _fdGroups(f), ids = groups.filter(g => g.kind === 'id'), rest = groups.filter(g => g.kind !== 'id');
   _r2.fdGroups = ids.concat(rest);
   if (ids.length) out += `<section>${h('pv.id')}${_fdGroupsHTML(ids, 0, true)}</section>`;

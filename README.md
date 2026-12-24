@@ -258,6 +258,12 @@ The timeline sets the categories side by side, year by year, and logs each
 appearance and each removal with its capture. The case file keeps what you
 decided of each finding (to check, kept, set aside, a note) in your browser.
 
+A value that another of your scans has too, under another domain, says so: an
+address, an account, a company number, the fingerprint of a password. Its detail
+gives the domain, the period and the state there, and opens that report on it;
+`scan:*` in the search field lists them all. What is compared, and what is not, is in
+[docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
+
 ## How it works
 
 ```
