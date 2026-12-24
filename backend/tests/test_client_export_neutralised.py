@@ -21,7 +21,10 @@ from pathlib import Path
 
 from routers.public import _FORMULA_LEAD
 
-APP = (Path(__file__).resolve().parents[2] / "frontend" / "app.js").read_text(encoding="utf-8")
+_FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+APP = (_FRONTEND / "app.js").read_text(encoding="utf-8")
+# The two Markdown functions, which the investigation report uses too.
+EXPORTS = (_FRONTEND / "caseexport.js").read_text(encoding="utf-8")
 
 
 def _fn(name: str) -> str:
@@ -29,9 +32,15 @@ def _fn(name: str) -> str:
     return APP[start:APP.index("\n}\n", start)]
 
 
-def _regex(name: str) -> str:
-    m = re.search(r"^const " + re.escape(name) + r" = /(.+)/g?;$", APP, re.M)
-    assert m, f"{name} not found in app.js"
+def _md(name: str) -> str:
+    assert f"{name} = CaseExport.{name[1:]}" in APP
+    start = EXPORTS.index(f"function {name[1:]}(")
+    return EXPORTS[start:EXPORTS.index("\n  }\n", start)]
+
+
+def _regex(name: str, source: str = APP) -> str:
+    m = re.search(r"^ *const " + re.escape(name) + r" = /(.+)/g?;$", source, re.M)
+    assert m, f"{name} not found"
     return m.group(1)
 
 
@@ -88,7 +97,7 @@ def test_nothing_from_the_scan_reaches_the_markdown_unescaped():
 
 
 def test_the_code_fence_is_longer_than_any_run_of_backticks_in_the_value():
-    body = _fn("_mdCode")
+    body = _md("_mdCode")
     assert "text.match(/`+/g)" in body
     assert "'`'.repeat(longest + 1)" in body
     assert "return fence + pad + text + pad + fence;" in body
@@ -97,16 +106,16 @@ def test_the_code_fence_is_longer_than_any_run_of_backticks_in_the_value():
 
 
 def test_a_value_cannot_leave_its_line():
-    assert ".replace(_MD_LINE_BREAKS, ' ')" in _fn("_mdCode")
-    assert ".replace(_MD_LINE_BREAKS, ' ')" in _fn("_mdText")
-    breaks = re.compile(_regex("_MD_LINE_BREAKS"))
+    assert ".replace(LINE_BREAKS, ' ')" in _md("_mdCode")
+    assert ".replace(LINE_BREAKS, ' ')" in _md("_mdText")
+    breaks = re.compile(_regex("LINE_BREAKS", EXPORTS))
     for ch in ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x0b", "\x0c", "\x85"):
         assert breaks.fullmatch(ch), repr(ch)
     assert not breaks.search("a value on one line, with spaces\tand a tab")
 
 
 def test_a_label_has_its_markup_characters_escaped():
-    body = _fn("_mdText")
+    body = _md("_mdText")
     # .replace(/[...]/g, '\\$&'): each character of the class gets a backslash.
     tail = "/g, '\\\\$&')"
     assert tail in body, "the escaping replace was not found in _mdText"

@@ -546,7 +546,7 @@
 
     /* Callout: something to know before going on. Neutral, or one of three
        tones whose tint is the ground and whose colour is only on the icon. */
-    .callout, .scope-cap-note, .home-guide, .scope-wait, .error-msg, .exp-filters-hint, .fd-empty-note {
+    .callout, .scope-cap-note, .home-guide, .scope-wait, .error-msg, .fd-empty-note {
       padding: var(--sp-3) 14px;
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
       font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text);
@@ -609,14 +609,14 @@
     @media (prefers-reduced-motion: reduce) {
       .menu, .wt-menu-pop, .nav-drop, .mrp-pop, .home-ver-pop { transition: none; transform: none; }
     }
-    .menu-item, .wt-menu-pop a, .nav-drop-item {
+    .menu-item, .wt-menu-pop :is(a, .wt-menu-b), .nav-drop-item {
       display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--h-md); padding: var(--sp-1-5) var(--sp-2);
       border: 0; border-radius: var(--radius); background: none; color: var(--text);
       font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--font); text-align: left; text-decoration: none; cursor: pointer;
       transition: background-color var(--dur-1);
     }
-    .menu-item:hover, .wt-menu-pop a:hover, .nav-drop-item:hover { background: var(--surface3); }
-    .menu-item:focus-visible, .wt-menu-pop a:focus-visible, .nav-drop-item:focus-visible { outline-offset: -2px; }
+    .menu-item:hover, .wt-menu-pop :is(a, .wt-menu-b):hover, .nav-drop-item:hover { background: var(--surface3); }
+    .menu-item:focus-visible, .wt-menu-pop :is(a, .wt-menu-b):focus-visible, .nav-drop-item:focus-visible { outline-offset: -2px; }
 
     .toast {
       position: fixed; left: 50%; bottom: var(--sp-6); z-index: var(--z-toast);
@@ -1454,9 +1454,9 @@
     .wt-menu-caret { transition: transform var(--dur-2) var(--ease-out); }
     .wt-menu[open] .wt-menu-caret { transform: rotate(180deg); }
     .wt-menu-pop { position: absolute; right: 0; top: calc(100% + var(--sp-1-5)); min-width: 270px; display: flex; flex-direction: column; }
-    .wt-menu-pop a { flex-direction: column; align-items: flex-start; gap: var(--sp-0-5); }
-    .wt-menu-pop a b { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-    .wt-menu-pop a span { font-size: var(--fs-xs); color: var(--text-dim); }
+    .wt-menu-pop :is(a, .wt-menu-b) { flex-direction: column; align-items: flex-start; gap: var(--sp-0-5); }
+    .wt-menu-pop :is(a, .wt-menu-b) b { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+    .wt-menu-pop :is(a, .wt-menu-b) span { font-size: var(--fs-xs); color: var(--text-dim); }
     @media (max-width: 639px) {
       .results-page { padding-top: var(--sp-4); }
       .results-header { flex-flow: column nowrap; align-items: stretch; gap: var(--sp-2); }
@@ -1826,13 +1826,24 @@
     /* ===== EXPORT DRAWER ===== */
     .exp-section { margin-bottom: var(--sp-5); }
     .exp-section-label { margin-bottom: var(--sp-2); font-size: var(--fs-base); font-weight: var(--fw-medium); color: var(--text); }
-    .exp-format-group { display: flex; }
-    .exp-format-opt { flex: 1; }
+    fieldset.exp-section { min-width: 0; padding: 0; border: 0; }
+    legend.exp-section-label { padding: 0; }
+    .exp-opts { display: flex; flex-direction: column; }
+    .exp-opt { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text); cursor: pointer; }
+    .exp-opt > input { flex: none; align-self: flex-start; margin-top: 1px; }
+    .exp-opt small { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
+    .exp-opt-n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .exp-field { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
+    .exp-field > span { flex: 0 0 9.5em; }
+    .exp-field > .input { flex: 1; min-width: 0; }
+    .exp-none { padding: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     .exp-cat-list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
     .exp-cat-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 0 var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text); cursor: pointer; transition: background-color var(--dur-1); }
     .exp-cat-item:hover { background: var(--surface2); }
     .exp-cat-item-count { margin-left: auto; font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .exp-filters-hint, .fd-empty-note { color: var(--text-dim); }
+    .fd-empty-note { color: var(--text-dim); }
+
+    #print-sheet { display: none; }
 
     /* ===== FINDING DETAIL DRAWER ===== */
     /* The detail of a finding: the value, what is known of it line by line,
@@ -2150,6 +2161,8 @@
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
     .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
     .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .wt-menu-sep:has(+ [hidden]) { display: none; }
+    .wt-menu-sep { height: 1px; margin: var(--sp-1) var(--sp-2); background: var(--border-subtle); }
     .wt-menu-tick { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text); }
     /* Why a row is there, when its value does not say so. */
     .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
@@ -2743,6 +2756,7 @@
       .tl-sec .r2-groupby { flex: 1; }
       .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
+      .selbar-fmt { display: none; }   /* both are in the drawer its Export button opens */
     }
 
     /* ===== Themes page (Appearance) ===== */
@@ -2918,6 +2932,8 @@
       .r2-scandetails > summary { display: inline-block; padding-block: 10px; margin-block: -10px; }
       .r2-sortby select, .r2-groupby select, .selbar-case select { font-size: var(--fs-md); }
       .home-ver-btn, .home-sec-link, .mk-go { min-height: 40px; }
+      .exp-opt { min-height: 44px; padding-block: 12px; }
+      .exp-cat-item { min-height: 44px; }
       .r2-grow .btn-link, .r2-filterbtn, .fd-h .btn-link, .r2-emptystate .btn-link { padding-block: 10px; margin-block: -10px; }
       .u-cap, .cmp-page td a { padding-block: 10px; margin-block: -10px; }   /* taller to the finger, not to the eye */
       .r2-filterx { right: 1px; width: 40px; }
@@ -3003,4 +3019,20 @@
       .trace, .shape, .glyph, .tl-bar i, .r2-density i, .yr i, .st-l, .tag {
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
+
+      /* The report of the export drawer, printed instead of the page: text,
+         and the address of each capture after its link, which paper loses. */
+      body.is-sheet > :not(#print-sheet) { display: none !important; }
+      body.is-sheet > #print-sheet { display: block; font-size: 10.5pt; line-height: 1.45; color: #000; }
+      #print-sheet h1 { font-size: 17pt; margin: 0 0 10pt; }
+      #print-sheet h2 { font-size: 13pt; margin: 18pt 0 6pt; }
+      #print-sheet h3 { font-size: 11.5pt; margin: 14pt 0 4pt; }
+      #print-sheet h4 { font-size: 10.5pt; font-weight: var(--fw-regular); margin: 10pt 0 2pt; }
+      #print-sheet ul { margin: 0; padding-left: 14pt; list-style: disc; }
+      #print-sheet li { break-inside: avoid; }
+      #print-sheet :is(code, pre) { font: 9.5pt/1.4 var(--mono); overflow-wrap: anywhere; }
+      #print-sheet pre { white-space: pre-wrap; margin: 3pt 0; padding: 5pt; border: 1px solid var(--border); }
+      #print-sheet blockquote { margin: 4pt 0 0 14pt; }
+      #print-sheet a { color: #000; text-decoration: none; }
+      #print-sheet a::after { content: " " attr(href); font: 8pt/1.3 var(--mono); overflow-wrap: anywhere; }
     }
