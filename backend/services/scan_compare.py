@@ -12,7 +12,8 @@ URL inventory, see services/url_inventory.attach_pages):
                        seen after the latest capture the earlier scan could
                        see. The earlier scan could not have found it.
 * ``not_reread``       the other scan did not read the page where the value
-                       was first found (its `source_url`). The absence says
+                       was last seen (where it was first found, for a scan
+                       that kept no list of its captures). The absence says
                        nothing about the value.
 * ``reread_before``    the other scan read that page, but only at captures
                        older than the last sighting of the value.
@@ -25,7 +26,12 @@ URL inventory, see services/url_inventory.attach_pages):
                        from before this record existed).
 
 "Read" means downloaded and extracted in full; a page cut by a limit of the
-extractor does not count (same rule as resolve_presence).
+extractor does not count (same rule as extractor/presence.py).
+
+A scan from before each value was judged on the index (no ``last_read`` in its
+meta) counted a value several times a page and only ever said "removed". Held
+against a later one, every finding would have changed: its count is not
+compared, and its presence only as removed or not.
 
 The URL inventories are compared the same way: an address one index lists
 and the other does not was most often outside the other index's window (a
@@ -35,6 +41,7 @@ since the archive seldom deletes captures. Nothing here sends a request.
 from __future__ import annotations
 
 from services import url_inventory as ui
+from services.extractor.captures import capture_address, last_page
 from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.item_values import item_value
 
@@ -54,16 +61,15 @@ def _month(value) -> str | None:
     return value[:7] if isinstance(value, str) and len(value) >= 7 else None
 
 
-def _source_address(item: dict) -> tuple[str | None, int | None]:
-    """(address, timestamp) of the archived page a finding was first seen on."""
-    src = item.get("source_url")
+def _source_address(item: dict, table: list | None) -> tuple[str | None, str | None]:
+    """(address, day) of the page a finding was last seen on, from the
+    captures of its scan; or that of its first capture, and no day."""
+    src = capture_address(table, last_page(item.get("pages"))) or item.get("source_url")
     if not isinstance(src, str) or "/web/" not in src:
         return None, None
-    rest = src.split("/web/", 1)[1]
-    stamp, _, original = rest.partition("/")
-    digits = "".join(ch for ch in stamp if ch.isdigit())[:14]
-    ts = int(digits.ljust(14, "0")) if len(digits) >= 4 else None
-    return (ui.address_of(original) if original else None), ts
+    stamp, _, original = src.split("/web/", 1)[1].partition("/")
+    day = ui._date(ui._ts14(stamp)) if item.get("pages") and table else None
+    return (ui.address_of(original) if original else None), day
 
 
 def _index_last_month(scan: dict) -> str | None:
@@ -77,9 +83,9 @@ def _index_last_month(scan: dict) -> str | None:
     return _month((scan.get("meta") or {}).get("date_last_seen"))
 
 
-def _absence(item: dict, other: dict, *, later_side: bool) -> str:
-    """Why `other` lacks this finding of the other scan, as far as can be
-    told (see the module docstring)."""
+def _absence(item: dict, scan: dict, other: dict, *, later_side: bool) -> str:
+    """Why `other` lacks this finding of `scan`, as far as can be told (see
+    the module docstring)."""
     if later_side:
         cutoff = _index_last_month(other)
         first = _month(item.get("first_seen"))
@@ -88,15 +94,15 @@ def _absence(item: dict, other: dict, *, later_side: bool) -> str:
     pages = (other.get("inventory") or {}).get("pages")
     if pages is None:
         return "unknown"
-    address, _ts = _source_address(item)
+    address, day = _source_address(item, scan.get("pages"))
     if address is None:
         return "unknown"
     mark = pages.get(address)
     if not mark or not mark[1]:
         return "not_reread"
-    read_month = _month(ui._date(mark[1]))
-    last = _month(item.get("last_seen"))
-    if read_month and last and read_month >= last:
+    read = ui._date(mark[1])
+    last = day or _month(item.get("last_seen"))
+    if read and last and read[:len(last)] >= last:
         return "reread_after"
     return "reread_before"
 
@@ -105,6 +111,7 @@ def _finding_view(item: dict, value: str) -> dict:
     view = {"value": value}
     for field in _FINDING_FIELDS:
         view[field] = item.get(field)
+    view["presence_at"] = item.get("presence_at")
     view["source_url"] = item.get("source_url")
     return view
 
@@ -139,6 +146,14 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
     results_b = before.get("results") or {}
     results_a = after.get("results") or {}
     totals = _empty_totals()
+    fields = _FINDING_FIELDS
+    judged = [bool((side.get("meta") or {}).get("last_read")) for side in (before, after)]
+    if judged[0] != judged[1]:
+        fields = tuple(f for f in fields if f != "occurrences")
+
+    def field(item: dict, name: str):
+        said = item.get(name)
+        return None if name == "presence" and judged[0] != judged[1] and said != "removed" else said
     categories: dict[str, dict] = {}
     for cat in ALL_CATEGORIES:
         if only and cat != only:
@@ -150,8 +165,8 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
         appeared, disappeared, changed = [], [], []
         for value, item in new.items():
             if value in old:
-                diff = {f: [old[value].get(f), item.get(f)] for f in _FINDING_FIELDS
-                        if old[value].get(f) != item.get(f)}
+                diff = {f: [field(old[value], f), field(item, f)] for f in fields
+                        if field(old[value], f) != field(item, f)}
                 if diff:
                     part["changed"] += 1
                     if len(changed) < limit:
@@ -160,7 +175,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                 else:
                     part["unchanged"] += 1
                 continue
-            why = _absence(item, before, later_side=True)
+            why = _absence(item, after, before, later_side=True)
             part["appeared"] += 1
             part["absence"]["appeared"][why] += 1
             if len(appeared) < limit:
@@ -168,7 +183,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
         for value, item in old.items():
             if value in new:
                 continue
-            why = _absence(item, after, later_side=False)
+            why = _absence(item, before, after, later_side=False)
             part["disappeared"] += 1
             part["absence"]["disappeared"][why] += 1
             if len(disappeared) < limit:
@@ -279,7 +294,7 @@ def _coverage(before: dict, after: dict) -> dict:
 def compare(before: dict, after: dict, *, limit: int = 50, only: str | None = None) -> dict:
     """The comparison of two completed scans of one domain, `before` being
     the older. Each is {url_id, created_at, completed_at, meta, results,
-    inventory (dict or None)}. `only` restricts it to one category, or to
+    pages (the captures it read, or None), inventory (dict or None)}. `only` restricts it to one category, or to
     "urls" for the inventories alone; each list holds `limit` items at most,
     the totals count them all."""
     out = {
