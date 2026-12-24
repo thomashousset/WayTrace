@@ -4311,6 +4311,9 @@ function navigate(hash) {
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
   const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
   if (!valid.has(view)) view = 'notfound';
+  // An address cut before what it was about (a link copied by half): these
+  // pages had nothing to draw, and stayed blank or waiting for good.
+  if ((view === 'scan-public' || view === 'scope') && !parts[1] || view === 'compare' && !(parts[1] && parts[2])) view = 'notfound';
   // An address with a broken escape ("#/s/%E0%A4%A") is an address this
   // page does not know: decodeURIComponent threw in the middle of the view
   // change, which showed "Something went wrong" over the previous view.
