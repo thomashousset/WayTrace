@@ -206,7 +206,7 @@
       </div>
     </div>
     <p class="home-sub" data-i18n-html="home.sub2">WayTrace reads the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.</p>
-    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
+    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
              aria-label="Domain to scan" data-i18n-aria="home.field" aria-describedby="home-guide" oninput="homeGuideClear()">
