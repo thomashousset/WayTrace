@@ -31,6 +31,8 @@ import zlib
 from functools import lru_cache
 from urllib.parse import urlsplit
 
+import synthetic_files
+
 DOMAIN = "acme-industries.example"
 SPARSE_DOMAIN = "quiet-harbour.example"       # three captures, a handful of findings
 NO_PAGE_DOMAIN = "paper-archive.example"      # captures, none of them a page
@@ -360,8 +362,11 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
               ("/sitemap.xml", "text/xml"), ("/feed/", "application/rss+xml")]
     for path, mime in extras:
         for ts in _months((2004 + rng.randrange(8), 1 + rng.randrange(12)), (2025, 5), 1 + rng.randrange(3), path):
-            rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}{path}", "status": "200",
-                         "mimetype": mime, "digest": hashlib.sha1((path + ts).encode()).hexdigest()[:32].upper()})
+            text = synthetic_files.body(path, ts, DOMAIN)
+            rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}{path}", "status": "200", "mimetype": mime,
+                         "digest": (hashlib.sha1((path + ts).encode()).hexdigest()[:32].upper() if text is None
+                                    else synthetic_files.digest(text))})
+    rows.extend(synthetic_files.rows(DOMAIN))
     for i in range(260):
         ts = _stamp(2005 + i % 20, 1 + i % 12, f"gone{i}")
         rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}/old/page-{i}.php",
@@ -1141,6 +1146,9 @@ def page(url: str, timestamp: str) -> dict:
     if int(hashlib.md5((url + timestamp).encode()).hexdigest(), 16) % GAP_EVERY == 0 and path not in ("/", "/checkout"):
         return {**result, "html": None, "error": "http_404"}
     if host == DOMAIN or host.endswith("." + DOMAIN):
+        text = synthetic_files.body(path, timestamp, DOMAIN)
+        if text is not None:
+            return {**result, "html": text, "response_headers": {}}
         if (url, timestamp) not in _acme_index()[1]:
             return {**result, "html": None, "error": "http_404"}
         html, headers = _acme_html(host, path, timestamp)

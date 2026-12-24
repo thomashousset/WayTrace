@@ -281,6 +281,18 @@ SCREENS = (
     Screen("97-history-value-not-found", "/history", state="related", do=("fill:#ms-q=nobody@nowhere.example",), expect="#ms-found .find-note",
            note="A value no scan has: what was searched is said."),
 
+    # -- the scripts and other files of a site --------------------------------
+    Screen("100-scope-site-files", "/scope/" + _ACME, sizes=EVERY, full=True,
+           do=("click:#scope-set-files > summary", "click:#scope-files-on"), expect="#scope-files-plan .sc-files tbody tr",
+           note="Its scripts, robots.txt and sitemaps asked for: which will be read, in place of how many pages, what is left out."),
+    Screen("101-report-site-files", "/s/{files}?q=read_in%3Ascript", state="files", sizes=EVERY, scroll="#r2-main@76",
+           expect="#r2-main .r2-infile", note="The values a script gave, found by read_in:script, each saying where it was read."),
+    Screen("102-report-site-files-detail", "/s/{files}?q=read_in%3Ascript&in=api_keys", state="files", sizes=BOTH, scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-val",
+           note="The detail of a key read in a script: where it was read, and the capture of the script that shows it."),
+    Screen("103-report-site-files-cost", "/s/{files}", state="files", do=("click:.r2-scandetails > summary",),
+           expect=".r2-scandetails[open]", note="The scan details: how many files were read, in place of how many pages."),
+
     # -- an instance that offers Common Crawl (off by default) ------------------
     Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
            note="Common Crawl on: the scope page offers a choice of archive."),

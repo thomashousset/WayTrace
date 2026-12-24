@@ -53,7 +53,7 @@ PREFIX = "/__capture__/"
 # "commoncrawl" turns the second archive on, scans the main domain from both,
 # and turns it off again before "starting": the other screens show a stock
 # instance, where Common Crawl is off.
-STATES = ("fresh", "empty", "seeded", "related", "commoncrawl", "starting", "live")
+STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -237,7 +237,7 @@ def _make_doubles(stall_at: int, before_the_first=lambda: False):
     page the download of the running scan never gets past; while
     ``before_the_first()`` holds, it does not even get that first page."""
     from config import settings
-    from services import cdx, favicon_hash, url_inventory
+    from services import cdx, favicon_hash, site_files, url_inventory
     from services.cdx import CdxRefused
     from services.filters import is_usable_capture
     from services.scraper import _spread_order
@@ -256,7 +256,7 @@ def _make_doubles(stall_at: int, before_the_first=lambda: False):
         except synthetic.IndexTimeout:
             raise RuntimeError("CDX API unreachable after 2 attempts: TimeoutError()")
         usable = [row for row in rows if is_usable_capture(row)]
-        answer = {"snapshots": usable, "total_found": len(usable),
+        answer = {"snapshots": usable, "total_found": len(usable), "files": site_files.rows_of(rows),
                   "urls_packed": url_inventory.build_packed(domain, rows, settings.url_inventory_max)}
         cdx._save_cache_sync(domain, answer)
         return answer
@@ -762,7 +762,8 @@ class CaptureServer:
             raise RuntimeError(f"could not complete the first-run setup (HTTP {status})")
 
     def _scan(self, domain: str, *, cap: int | None = None, ends: str | None = "completed",
-              timeout: float = 180, force: bool = False, source: str | None = None) -> str:
+              timeout: float = 180, force: bool = False, source: str | None = None,
+              site_files: bool = False) -> str:
         """Submit a scan through the API and wait for it to end as ``ends``
         says (completed, failed), or return at once when ``ends`` is None."""
         if self.spaced:
@@ -773,6 +774,8 @@ class CaptureServer:
             body["config"] = {"cap": cap}
         if source:
             body.setdefault("config", {})["source"] = source
+        if site_files:
+            body.setdefault("config", {})["site_files"] = True
         if force:
             # A second scan of a domain already scanned: without it the
             # server hands back the first one (the "already scanned" rule).
@@ -869,6 +872,11 @@ class CaptureServer:
                               "screens have nothing to show")
         if not results.get("highlights"):
             self.notes.append("the rich report has no highlight")
+
+    def _enter_files(self) -> None:
+        """A report that read the scripts, robots.txt and sitemap of the site
+        in place of some of its pages."""
+        self.ids["files"] = self._scan(synthetic.DOMAIN, cap=120, force=True, site_files=True)
 
     def _enter_commoncrawl(self) -> None:
         """An instance that offers Common Crawl: the scope page with its
