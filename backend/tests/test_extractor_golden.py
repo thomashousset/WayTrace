@@ -219,7 +219,7 @@ GOLDEN = {
     "organizations": "c5a58e6353328fce",  # and the company the legal notice names
     "outgoing_links": "bb52713e464266d5",  # the password of a URL login masked (url_credentials)
     "payment_processors": "2886baec37d9529c",
-    "persons": "0a30972c0f33bd73",
+    "persons": "247dcbc848ef3b97",  # what the JSON-LD of a person gives beside the name (declared)
     "pgp_keys": "e3f976910c97df0f",
     "phones": "8dc0e0bc158b6ed4",
     "rss_feeds": "8e8e8055c816afe3",

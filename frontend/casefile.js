@@ -11,10 +11,14 @@
      const c = CaseFile.open('acme.example', localStorage);
      c.set(category, value, { state: 'kept', note: '…' });   false: refused
      c.get(category, value);                                 { s, n, t } or null
+     c.link([[a, b, 1]]);                                    two findings, by their
+         fingerprints: 1 the reader says they are one (cards.js), -1 they are
+         not, 0 forgets it
+     c.links();                                              [[a, b, 1 or -1]]
      CaseFile.annotate(text, 'csv', c, findings);            an export with it */
 const CaseFile = (() => {
   const STATES = ['check', 'kept', 'aside'];
-  const NOTE_MAX = 2000, ENTRIES_MAX = 5000;
+  const NOTE_MAX = 2000, ENTRIES_MAX = 5000, LINKS_MAX = 2000;
 
   // 53 bits (cyrb53), at once and without crypto.subtle, which an instance
   // opened over plain http does not have.
@@ -38,22 +42,31 @@ const CaseFile = (() => {
     }
     return out;
   }
+  const _PAIR = /^([a-z0-9]{1,12})\.([a-z0-9]{1,12})$/;
+  function _cleanLinks(o) {
+    const out = {};
+    if (o && o.v === 1 && o.l && typeof o.l === 'object') for (const [k, x] of Object.entries(o.l).slice(0, LINKS_MAX)) {
+      if ((x === 1 || x === -1) && _PAIR.test(k)) out[k] = x;
+    }
+    return out;
+  }
 
   /* given: the case file an exported report carries; it is then read only. */
   function open(domain, storage, given) {
     const key = 'wt_case:' + String(domain || '').toLowerCase();
-    let e = {};
+    let e = {}, l = {};
     const read = () => {
-      if (given) { e = _clean(given); return; }
+      if (given) { e = _clean(given); l = _cleanLinks(given); return; }
       let o = null;
       try { o = JSON.parse(storage.getItem(key) || 'null'); } catch (_) {}
-      e = _clean(o);
+      e = _clean(o); l = _cleanLinks(o);
     };
+    const data = () => (Object.keys(l).length ? { v: 1, e, l } : { v: 1, e });
     // false when the browser refuses (a private window, no room left): the
     // page says so rather than pretend.
     const write = () => {
       try {
-        if (Object.keys(e).length) storage.setItem(key, JSON.stringify({ v: 1, e })); else storage.removeItem(key);
+        if (Object.keys(e).length || Object.keys(l).length) storage.setItem(key, JSON.stringify(data())); else storage.removeItem(key);
         return true;
       } catch (_) { return false; }
     };
@@ -75,8 +88,24 @@ const CaseFile = (() => {
       set: (category, value, change) => setAll([{ category, value }], change),
       setAll: (list, change) => setAll(list, change),
       size: () => Object.keys(e).length,
-      data: () => ({ v: 1, e }),
+      data,
+      links: () => Object.entries(l).map(([k, x]) => [...k.split('.'), x]),
+      link,
     };
+    // All of them or none, as setAll.
+    function link(list) {
+      if (given) return false;
+      read();
+      const before = JSON.stringify(l);
+      for (const [a, b, x] of list) {
+        const k = a < b ? a + '.' + b : b + '.' + a;
+        if (a === b || !_PAIR.test(k)) continue;
+        if (x === 1 || x === -1) l[k] = x; else delete l[k];
+      }
+      const ok = Object.keys(l).length <= LINKS_MAX && write();
+      if (!ok) l = JSON.parse(before);
+      return ok;
+    }
     function setAll(list, change) {
       if (given) return false;
       const before = JSON.stringify(e);

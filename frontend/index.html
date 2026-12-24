@@ -677,7 +677,7 @@
         <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
         <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
         <li data-i18n-html="legal.p6pages">Only if whoever runs this instance has turned it on, on this server: the archived pages themselves, whole, so that a new scan does not ask the Internet Archive for them again. They go with the last scan that read them.</li>
-        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, filed under the name of the domain). None of it is sent to the server.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, the cards you put together or apart, filed under the name of the domain). None of it is sent to the server.</li>
       </ul>
       <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
 
@@ -720,6 +720,7 @@
         <div class="rq-row rq-row1">
           <div class="r2-views" role="tablist" aria-label="Report view" data-i18n-aria="Report view" onkeydown="report2ViewKey(event)">
             <button id="r2-vbtn-cats" class="r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')" data-i18n="rp.table">Findings</button>
+            <button id="r2-vbtn-cards" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('cards')" data-i18n="cd.tab">Cards</button>
             <button id="r2-vbtn-activity" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')" data-i18n="Timeline">Timeline</button>
             <button id="r2-vbtn-urls" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')" data-i18n="urls.tab">URLs</button>
             <button id="r2-vbtn-text" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('text')" data-i18n="rp.v.text">Page text</button>
@@ -903,6 +904,8 @@
 <script src="/crossscan.js"></script>
 <script src="/caseexport.js"></script>
 <script src="/pagehistory.js"></script>
+<script src="/cards.js"></script>
+<script src="/cardview.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

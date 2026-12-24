@@ -26,6 +26,7 @@ from loguru import logger
 from selectolax.parser import HTMLParser
 
 from . import guards, prefilter
+from .declared_links import note_mail_links
 from .helpers import (
     first_group,
     canonicalize_phone_key,
@@ -548,6 +549,7 @@ def _cat_emails(ctx: ExtractionContext) -> None:
         _emit(address)
     # The names these addresses spell are looked for in the text.
     ctx.cache["emails"] = seen
+    note_mail_links(ctx)
 
 
 # Raw regex rejections for the visible-text phone regex. Each pattern
