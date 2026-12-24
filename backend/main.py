@@ -25,7 +25,7 @@ from loguru import logger
 
 from config import settings, APP_VERSION
 from db import init_db
-from routers import changes, health, scan
+from routers import changes, health, scan, watched
 from routers import public as public_router
 from routers import crossscan as crossscan_router
 from services import log_files
@@ -571,6 +571,7 @@ app.include_router(health.router)
 app.include_router(public_router.router)
 app.include_router(crossscan_router.router)
 app.include_router(changes.router)
+app.include_router(watched.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
