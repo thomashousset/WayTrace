@@ -267,6 +267,11 @@ journal de chaque apparition et de chaque retrait, avec sa capture. Le dossier
 garde dans votre navigateur ce que vous avez décidé de chaque trouvaille (à
 vérifier, retenue, écartée, une note).
 
+La vue Pages modifiées compare les captures lues de chaque page, d'une à la
+suivante : les lignes retirées et ajoutées, entre quelles dates, et les
+trouvailles parties avec elles. Une date, un compteur ou une ligne seulement
+déplacée sont montrés, sans être comptés.
+
 ## Fonctionnement
 
 ```

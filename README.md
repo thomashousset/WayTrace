@@ -259,6 +259,11 @@ The timeline sets the categories side by side, year by year, and logs each
 appearance and each removal with its capture. The case file keeps what you
 decided of each finding (to check, kept, set aside, a note) in your browser.
 
+The view Page changes compares the captures of each page that were read, from
+one to the next: the lines removed and added, between which dates, and the
+findings that went with them. A date, a counter or a line that only moved is
+shown and not counted.
+
 ## How it works
 
 ```
