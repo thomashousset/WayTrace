@@ -1257,6 +1257,8 @@ const I18N_EN = {
   'fd.prev': "Previous",
   'exp.fmt.report': "Report",
   'exp.fmt.report_d': "Markdown: each finding with its dates, its captures and your note",
+  'exp.fmt.stix_d': "JSON bundle for a threat intelligence platform",
+  'exp.fmt.misp_d': "JSON event to import, nothing flagged for detection",
   'exp.fmt.markdown': "Markdown list",
   'exp.fmt.markdown_d': "One line per finding, to paste",
   'exp.what': "Findings",
@@ -1271,6 +1273,8 @@ const I18N_EN = {
   'exp.tlp.none': "None",
   'exp.org': "Your organisation",
   'exp.org_p': "Not given",
+  'exp.say.stix': "A domain, an address (email, IP, URL), an account, a piece of software or an icon becomes a dated observation; any other value, a note on the domain. No indicator is made: having been on an archived page is not a sign of compromise.",
+  'exp.say.misp': "One attribute per value, with its dates, and its captures in the comment. None is flagged for detection (to_ids), and the event is limited to your organisation until you publish it.",
   'exp.print': "Print",
   'exp.busy': "Preparing…",
   'exp.failed': "The file could not be made.",
@@ -1335,6 +1339,11 @@ const I18N_EN = {
   'ce.limit5': "That a value was on a page says neither that it was in use, nor that it still is. Nothing was asked of the site, and nothing was tried.",
   'ce.limit6': "Four asterisks stand for a password the scan masked. Other keys are written as they were found: protect this document accordingly.",
   'ce.limit7': "The links open the archive, which can withdraw a capture at any time: keep a copy of those you rely on.",
+  'ce.what': "Values read in archived pages. That a value is here does not make it an indicator of compromise.",
+  'ce.stix.name': "{d}: findings in archived pages, scan of {s}",
+  'ce.stix.rel': "The pages of {d} give this domain as their own ({r}).",
+  'ce.misp.info': "{d}: findings in archived pages, scan of {s}",
+  'ce.misp.site': "Domain scanned.",
   'st.lane': "Leaks, by the month they first appear",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
@@ -2923,6 +2932,8 @@ const I18N = {
     'fd.prev': "Précédente",
     'exp.fmt.report': "Rapport",
     'exp.fmt.report_d': "Markdown : chaque trouvaille avec ses dates, ses captures et votre note",
+    'exp.fmt.stix_d': "Paquet JSON pour une plateforme de renseignement sur la menace",
+    'exp.fmt.misp_d': "Événement JSON à importer, rien n'est signalé pour la détection",
     'exp.fmt.markdown': "Liste Markdown",
     'exp.fmt.markdown_d': "Une ligne par trouvaille, à coller",
     'exp.what': "Trouvailles",
@@ -2937,6 +2948,8 @@ const I18N = {
     'exp.tlp.none': "Aucun",
     'exp.org': "Votre organisation",
     'exp.org_p': "Non précisée",
+    'exp.say.stix': "Un domaine, une adresse (e-mail, IP, URL), un compte, un logiciel ou une icône devient une observation datée ; toute autre valeur, une note sur le domaine. Aucun indicateur n'est créé : avoir été sur une page archivée n'est pas un signe de compromission.",
+    'exp.say.misp': "Un attribut par valeur, avec ses dates, et ses captures dans le commentaire. Aucun n'est signalé pour la détection (to_ids), et l'événement reste limité à votre organisation tant que vous ne le publiez pas.",
     'exp.print': "Imprimer",
     'exp.busy': "Préparation…",
     'exp.failed': "Le fichier n'a pas pu être fabriqué.",
@@ -3001,6 +3014,11 @@ const I18N = {
     'ce.limit5': "Qu'une valeur ait été sur une page ne dit ni qu'elle servait, ni qu'elle sert encore. Rien n'a été demandé au site, et rien n'a été essayé.",
     'ce.limit6': "Quatre astérisques remplacent un mot de passe que le scan a masqué. Les autres clés sont écrites telles qu'elles ont été trouvées : protégez ce document en conséquence.",
     'ce.limit7': "Les liens ouvrent l'archive, qui peut retirer une capture à tout moment : gardez une copie de celles sur lesquelles vous vous appuyez.",
+    'ce.what': "Valeurs lues dans des pages archivées. Qu'une valeur figure ici n'en fait pas un indicateur de compromission.",
+    'ce.stix.name': "{d} : trouvailles dans les pages archivées, scan du {s}",
+    'ce.stix.rel': "Les pages de {d} donnent ce domaine pour le leur ({r}).",
+    'ce.misp.info': "{d} : trouvailles dans les pages archivées, scan du {s}",
+    'ce.misp.site': "Domaine scanné.",
     'Source on GitHub': "Code source sur GitHub",
     'Light or dark': "Clair ou sombre",
     'Report view': "Vues du rapport",
@@ -4939,7 +4957,7 @@ const CHANGELOG_NOTES = [
       "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
       "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
       "Un dossier par domaine, gardé dans votre navigateur : à vérifier, retenue, écartée, et une note.",
-      "Les trouvailles retenues sortent en rapport Markdown ou imprimé, avec leurs captures et vos notes.",
+      "Les trouvailles retenues sortent en rapport Markdown ou imprimé, avec leurs captures et vos notes, ou en fichier STIX 2.1 ou MISP.",
       "Menu Affichage : tableau, liste, valeurs seules, colonnes, taille du texte. Nouveau thème par défaut ; l'ancien s'appelle Ambre.",
       "Moins de requêtes vers archive.org : une page identique n'est téléchargée qu'une fois, et un scan s'arrête quand l'accès est refusé.",
       "Une page qui bloque la lecture ne fait plus perdre le scan, et un scan qui atteint sa limite de durée garde ce qu'il a lu.",
@@ -4951,7 +4969,7 @@ const CHANGELOG_NOTES = [
       "The site is drawn year by year; clicking a year filters the whole report.",
       "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
       "A case file per domain, kept in your browser: to check, kept, set aside, and a note.",
-      "The findings you kept go out as a report, in Markdown or on paper, with their captures and your notes.",
+      "The findings you kept go out as a report, in Markdown or on paper, with their captures and your notes, or as a STIX 2.1 or MISP file.",
       "A Display menu: table, list, values only, columns, size of the text. A new default theme; the former one is called Ambre.",
       "Fewer requests to archive.org: an identical page is downloaded once, and a scan stops when access is refused.",
       "A page that blocks the reading no longer loses the scan, and a scan that reaches its time limit keeps what it has read.",
@@ -11500,7 +11518,7 @@ function renderV2InLegacyView(job) {
           <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <span class="wt-menu-sep"></span>
-          <button type="button" class="wt-menu-b" onclick="openExportDrawer('report')"><b>${esc(t('exp.fmt.report'))}…</b><span>${esc(t('exp.fmt.report_d'))}</span></button>
+          ${[['report', t('exp.fmt.report'), t('exp.fmt.report_d')], ['stix', 'STIX 2.1', t('exp.fmt.stix_d')], ['misp', 'MISP', t('exp.fmt.misp_d')]].map(([k, name, d]) => `<button type="button" class="wt-menu-b" onclick="openExportDrawer(${jsArg(k)})"><b>${esc(name)}…</b><span>${esc(d)}</span></button>`).join('')}
           <span class="wt-menu-sep"></span>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
           <a id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
@@ -11592,7 +11610,7 @@ function makeSourceLink(f) {
 let exportFormat = 'report';
 let exportSkipCats = new Set();      // the categories unticked, for the time of a report
 let exportPick = null;               // which findings, once chosen; else what _exportPick() says
-let exportTlp = '';                  // the marking of a report
+let exportTlp = null;                // the marking, once chosen; else AMBER for an exchange, none for a report
 let exportOrg = '';                  // the author's organisation, for the time of the page
 const EXPORT_PRINT_MAX = 2000;
 
@@ -11607,7 +11625,7 @@ function _exportPicks() {
   return { kept: _caseUsed() ? all.filter(f => (_caseOf(f) || {}).s === 'kept') : [], ticked: s.selected ? _r2Selected() : [], listed: narrowed ? _r2List().rows : null, all };
 }
 // What was chosen, as long as there is something in it. By default the kept
-// findings for a report, and what the report lists for a list.
+// findings for a report or an exchange, and what the report lists for a list.
 function _exportPick(picks) {
   if (exportPick && (exportPick === 'all' || exportPick === 'listed' ? picks[exportPick] : picks[exportPick].length)) return exportPick;
   return _exportCase() && picks.kept.length ? 'kept' : picks.listed ? 'listed' : 'all';
@@ -11668,19 +11686,26 @@ function renderExportPicks() {
     <label class="exp-opt"><input type="radio" name="exp-pick" value="${k}" ${k === on ? 'checked' : ''} onchange="selectExportPick(this.value)">
       <span>${esc(t('exp.pick.' + k))}</span><span class="exp-opt-n">${nfmt(rows.length)}</span></label>`).join('');
 }
-// What goes with the findings: their marking, who signs, the notes.
+// What goes with the findings: their marking, who signs, the notes. Only what
+// the format has a place for.
 function renderExportOptions() {
   const on = _exportCase(), el = (id) => document.getElementById(id);
   const show = (id, yes) => { const b = el(id); if (b) b.hidden = !yes; };
   show('exp-opts', on);
+  const say = el('exp-say'), said = exportFormat === 'stix' || exportFormat === 'misp';
+  show('exp-say', said);
+  if (say && said) say.textContent = t('exp.say.' + exportFormat);
   const { rows, aside } = _exportRows(), notes = on ? rows.filter(f => (_caseOf(f) || {}).n).length : 0;
   show('exp-aside-row', on && aside);
   show('exp-notes-row', on && notes);
+  // An event of MISP is created by the organisation that imports it.
+  show('exp-org-row', on && exportFormat !== 'misp');
   if (el('exp-aside-l')) el('exp-aside-l').textContent = _plural(t('exp.no_aside').replace('{n}', nfmt(aside)));
   if (el('exp-notes-l')) el('exp-notes-l').textContent = t('exp.notes').replace('{n}', nfmt(notes));
-  if (el('exp-tlp')) el('exp-tlp').value = exportTlp;
+  if (el('exp-tlp')) el('exp-tlp').value = _exportTlp();
   show('exp-print', exportFormat === 'report');
 }
+const _exportTlp = () => (exportTlp !== null ? exportTlp : exportFormat === 'report' ? '' : 'amber');
 
 function renderExportCategories() {
   const list = document.getElementById('exp-cat-list');
@@ -11727,7 +11752,7 @@ function _exportInput() {
   const states = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
   return {
     scan: job, list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
-    by: exportOrg.trim(), tlp: exportTlp, notes: !!(document.getElementById('exp-notes') || {}).checked,
+    by: exportFormat === 'misp' ? '' : exportOrg.trim(), tlp: _exportTlp(), notes: !!(document.getElementById('exp-notes') || {}).checked,
     review: _caseOf, value: _wholeValue, label: catLabel, proof: _r2Proof, say: _r2StateSay,
     // Not what only means something in WayTrace (how it was found, its level),
     // nor the text and the length of a value that is written whole.

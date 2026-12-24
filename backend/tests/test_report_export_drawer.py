@@ -43,12 +43,14 @@ def test_a_report_takes_the_kept_findings_and_a_list_what_is_listed():
       page.el('exp-aside').checked = true; const go = (f, p) => { page.win.__f = f; page.win.__p = p; if (p) page.run('selectExportPick(__p)'); page.run('selectExportFormat(__f)');
         return [page.run('buildExportData().map(f => f.value)'), picks(page).map(x => x[0] + (x[2] ? '*' : '')).join(), page.el('exp-notes-row').hidden, page.el('exp-aside-row').hidden, page.el('exp-org-row').hidden, page.el('exp-tlp').value]; };
       out.before = go('report'); keep('a@a.example', 'kept', 'call her'); keep('b@a.example', 'aside', '');
-      out.report = go('report'); out.json = go('json'); out.all = go('report', 'all'); out.still = go('csv');
-      page.run("report2State.selected = new Set([2]); openExportDrawer('report', 'ticked')"); out.ticked = go('report');""", JOB)
+      out.report = go('report'); out.json = go('json'); out.stix = go('stix'); out.misp = go('misp'); out.all = go('report', 'all'); out.still = go('csv');
+      page.run("report2State.selected = new Set([2]); openExportDrawer('stix', 'ticked')"); out.ticked = go('stix');""", JOB)
     assert out["before"] == [["a@a.example", "b@a.example", "x.a.example"], "all*", True, True, False, ""]
     # The kept ones, with the note to add; a list stays what it was.
     assert out["report"] == [["a@a.example"], "kept*,all", False, True, False, ""]
-    assert out["json"][:2] == [["a@a.example", "b@a.example", "x.a.example"], "kept,all*"] and out["json"][2:4] == [True, True]
+    assert out["json"][:2] == [["a@a.example", "b@a.example", "x.a.example"], "kept,all*"] and out["json"][2:5] == [True, True, True]
+    # An exchange is marked unless one says otherwise; MISP has no author to give.
+    assert out["stix"][5] == out["misp"][5] == "amber" and out["stix"][4] is False and out["misp"][4] is True
     # What was set aside stays out of a report of everything, and the box says so.
     assert out["all"] == [["a@a.example", "x.a.example"], "kept,all*", False, False, False, ""]
     assert out["still"][0] == ["a@a.example", "b@a.example", "x.a.example"]
@@ -60,7 +62,8 @@ def test_the_ways_in_are_on_the_page_not_only_under_a_key():
     """The drawer opened with "e" and nothing else: out of reach of a phone."""
     out = page("""out.menu = page.win.document.querySelector('#view-results .results-actions').innerHTML;
       page.run("report2State.selected = new Set([0]); report2RenderSelbar()"); out.bar = page.el('r2-selbar').innerHTML;""", JOB)
-    assert "openExportDrawer('report')" in out["menu"]
+    for name in ("report", "stix", "misp"):
+        assert f"openExportDrawer(&quot;{name}&quot;)" in out["menu"]
     assert "report2ExportTicked()" in out["bar"]
     head = "const page = require(%r).load(%r, { preload: %s });\npage.run('renderPublicScan(window.__WAYTRACE_PRELOAD__)');\n"
     saved = run_node(head % (str(PAGE), str(FRONTEND / "app.js"), json.dumps(JOB))

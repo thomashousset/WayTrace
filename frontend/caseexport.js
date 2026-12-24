@@ -1,14 +1,19 @@
 'use strict';
 /* ===== THE WORK, TAKEN ELSEWHERE =====
-   What the reader chose, written for a report: Markdown, or a sheet to print.
-   What a value is, when it was first and last read, in how many captures, what
-   became of it, the captures that show it, and the reader's own note.
+   What the reader chose, written for a report (Markdown, or a sheet to print)
+   or for the two formats threat intelligence is exchanged in: a STIX 2.1
+   bundle, a MISP event. The same facts in all of them: what a value is, when
+   it was first and last read, in how many captures, what became of it, the
+   captures that show it.
 
-   Built here and nowhere else: the file carries the notes of the case file,
+   Built here and nowhere else: these files carry the notes of the case file,
    which never leave the browser, and a report saved as one HTML file has no
-   server to ask.
+   server to ask. docs/SCHEMA.md says what each kind of value becomes.
 
-     const made = await CaseExport.build('report', x);
+   A value read in an archived page is an observation, not a sign of
+   compromise: no indicator, no malicious-activity, to_ids is false.
+
+     const made = await CaseExport.build('stix', x);
      new Blob(made.parts)
 
    x: { scan, list, total, pick, by, tlp, notes, review(f), value(f), label(cat),
@@ -16,6 +21,7 @@
         noted(f), t, plural, num, lang, version, now, pause } (_exportInput in app.js) */
 const CaseExport = (() => {
   const LINE_BREAKS = /[\r\n\v\f\u0085\u2028\u2029]+/g;
+  const MASKED = /\*{4}/;          // a secret the scan masked: no address, no account
 
   // Text any reader of JSON accepts: a NUL and half of a character, which many
   // refuse, become the mark of what could not be written.
@@ -25,6 +31,53 @@ const CaseExport = (() => {
   // turn the direction of a line.
   const visible = (v) => _whole(v).replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, c => `[U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
   const say = (x, key, vars) => x.plural(x.t(key).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m)));
+
+  /* ---- Identifiers ----
+     UUIDv5 (RFC 4122): SHA-1 of a namespace and a name. Worked out here, for
+     crypto.subtle is missing from an instance opened over plain http. */
+  function utf8(s) {
+    const out = [];
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | c >> 6, 0x80 | c & 63);
+      else if (c < 0x10000) out.push(0xe0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63);
+      else out.push(0xf0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63);
+    }
+    return out;
+  }
+  function sha1(bytes) {
+    const n = bytes.length, words = new Int32Array(((n + 8 >> 6) + 1) * 16), w = new Int32Array(80);
+    for (let i = 0; i < n; i++) words[i >> 2] |= bytes[i] << 24 - (i & 3) * 8;
+    words[n >> 2] |= 0x80 << 24 - (n & 3) * 8;
+    words[words.length - 1] = n * 8;
+    const h = [0x67452301, 0xefcdab89 | 0, 0x98badcfe | 0, 0x10325476, 0xc3d2e1f0 | 0];
+    for (let at = 0; at < words.length; at += 16) {
+      let [a, b, c, d, e] = h;
+      for (let i = 0; i < 80; i++) {
+        if (i < 16) w[i] = words[at + i];
+        else { const x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = x << 1 | x >>> 31; }
+        const f = i < 20 ? (b & c | ~b & d) + 0x5a827999 : i < 40 ? (b ^ c ^ d) + 0x6ed9eba1
+          : i < 60 ? (b & c | b & d | c & d) + 0x8f1bbcdc : (b ^ c ^ d) + 0xca62c1d6;
+        const next = (a << 5 | a >>> 27) + f + e + w[i] | 0;
+        e = d; d = c; c = b << 30 | b >>> 2; b = a; a = next;
+      }
+      [a, b, c, d, e].forEach((v, i) => { h[i] = h[i] + v | 0; });
+    }
+    return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const _ns = new Map();
+  function uuid5(namespace, name) {
+    if (!_ns.has(namespace)) _ns.set(namespace, namespace.replace(/-/g, '').match(/../g).map(p => parseInt(p, 16)));
+    const h = sha1(_ns.get(namespace).concat(utf8(name)));
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${(parseInt(h[16], 16) & 3 | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
+  // The namespace STIX 2.1 sets for its observables, and WayTrace's own for
+  // everything else: the standard forbids the first one there.
+  const OBSERVABLE_NS = '00abedb4-aa42-466c-9c01-fed23315a9b7', OWN_NS = 'f277ccc9-c88b-420b-93d5-88891f197f43';
+  // The canonical JSON the standard hashes (RFC 8785): keys sorted, no space.
+  const canonical = (v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}' : JSON.stringify(v));
 
   /* ---- Dates ---- */
   // "20120823001148" as an instant, or '' when it is not one.
@@ -96,6 +149,81 @@ const CaseExport = (() => {
   const LINKED = /^https:\/\/(?:web\.archive\.org|index\.commoncrawl\.org)\//;
   // As RFC 3986 writes them: what a page left raw is percent-encoded.
   const encoded = (u) => clean(u).replace(/%(?![0-9a-f]{2})/gi, '%25').replace(/[^A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]/gu, c => encodeURIComponent(c));
+  const _HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  function host(v) {
+    let h = clean(v).trim().toLowerCase().replace(/\.$/, '');
+    if (/[^\x00-\x7f]/.test(h)) try { h = new URL('http://' + h).hostname; } catch (_) { return ''; }
+    return _HOST.test(h) ? h : '';
+  }
+  function url(v) {
+    const m = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#\s]+)([^\s]*)$/i.exec(clean(v).trim());
+    if (!m || MASKED.test(v)) return '';
+    let at = m[2];
+    try { const u = new URL(m[0]); if (/[^\x00-\x7f]/.test(at)) at = u.host; if (!u.host) return ''; } catch (_) { return ''; }
+    if (/[^A-Za-z0-9\-._~:@!$&'()*+,;=%[\]]/.test(at)) return '';
+    const k = m[3].indexOf('#'), rest = k < 0 ? m[3] : m[3].slice(0, k + 1) + m[3].slice(k + 1).replace(/#/g, '%23');
+    return m[1].toLowerCase() + at + encoded(rest);
+  }
+  function email(v) {
+    const m = /^([A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*)@(.+)$/.exec(clean(v).trim());
+    return m && !MASKED.test(v) && host(m[2]) ? m[1] + '@' + m[2] : '';
+  }
+  const _V4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/;
+  function ip(v) {
+    const a = clean(v).trim();
+    if (_V4.test(a)) return { k: 'ipv4', v: a };
+    if (/^[0-9a-f:.]+$/i.test(a) && a.includes(':')) try { new URL('http://[' + a + ']/'); return { k: 'ipv6', v: a.toLowerCase() }; } catch (_) {}
+    return null;
+  }
+
+  /* ---- What a finding is ----
+     The things it names that both standards have a word for. Nothing for most
+     categories: a tag id, a comment, a key, a path without its host are text.
+     Nothing either where the thing would be a guess: the login "admin" of one
+     site is not the "admin" of another, and an address WayTrace built to look
+     something up was not read on the page. */
+  const _address = {
+    outgoing_links: (f) => f.value, iframe_sources: (f) => f.value, js_urls: (f) => f.value, rss_feeds: (f) => f.value,
+    sitemaps_and_robots: (f) => f.value, social_profiles: (f) => f.value, favicons: (f) => f.value,
+    github_repos: (f, m) => m.raw_url || f.value,
+    // A path is an address once its page, or the index, says on which host.
+    linked_documents: (f, m, s) => original(m.copy_url) || m.address || (/^\/(?!\/)/.test(f.value) && s.whole ? _origin(s.first.url) + f.value : f.value),
+    sensitive_paths: (f, m) => original(m.copy_url),
+  };
+  const original = (archived) => (/^https:\/\/web\.archive\.org\/web\/\d+[a-z_]*\/(.+)$/.exec(archived || '') || [])[1] || '';
+  const _origin = (u) => { try { return new URL(/^[a-z]+:\/\//i.test(u) ? u : 'http://' + u).origin; } catch (_) { return ''; } };
+  function things(f, x, s) {
+    const m = f.metadata || {}, v = String(f.value || ''), out = [];
+    const add = (k, value, more) => { if (value) out.push({ k, v: value, ...more }); };
+    if (MASKED.test(v)) return out;
+    switch (f.category) {
+      case 'emails': add('email', email(v)); break;
+      case 'subdomains': add('host', host(v)); break;
+      case 'darknet_addresses': if (/\.(?:onion|i2p)$/i.test(v)) add('host', host(v)); break;
+      case 'external_resources': add('host', host(m.host)); break;
+      // A policy allows a host, whatever the scheme and the port beside it.
+      case 'csp_sources':
+        if (m.kind === 'host') add('host', host(String(m.source || '').replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/:]/)[0]));
+        else if (m.kind === 'report_endpoint') add('url', url(m.source));
+        break;
+      case 'related_domains': add('host', host(m.domain), { own: true, said: m.strength === 'declared' ? m.relation : '' }); break;
+      // The bucket is in the host, or the host says nothing of whose it is.
+      case 'cloud_buckets': { const h = host(v.split('/')[0]), name = String(m.bucket || '').split(':').pop().toLowerCase(); if (h && name && (h.startsWith(name + '.') || name.startsWith(h))) add('host', h); break; }
+      case 'internal_ips': { const a = ip(v); if (a) out.push(a); break; }
+      case 'technologies': add('software', clean(m.technology || v), { version: clean(m.version || '') }); break;
+      case 'js_libraries': add('software', clean(m.library), { version: clean(m.version || '') }); break;
+      case 'cms_components': add('software', clean(m.slug), { version: clean(m.version || '') }); break;
+      case 'messaging_handles': add('account', clean(m.handle), { on: clean(m.platform) }); break;
+      default: if (_address[f.category]) add('url', url(_address[f.category](f, m, s)));
+    }
+    if (f.category === 'social_profiles' && out.length && m.handle && m.platform) {
+      // The address of an account and nothing more: not a company page, not an invitation.
+      const p = /^[a-z]+:\/\/[^/]+\/@?([^/?#]+)\/?$/i.exec(v);
+      if (p && p[1] === m.handle && !['discord', 'youtube'].includes(m.platform)) add('account', clean(m.handle), { on: m.platform === 'x' ? 'twitter' : clean(m.platform) });
+    }
+    if (f.category === 'favicons' && /^[0-9a-f]{32}$/i.test(m.md5 || '') && /^[0-9a-f]{64}$/i.test(m.sha256 || '')) out.push({ k: 'file', md5: m.md5.toLowerCase(), sha256: m.sha256.toLowerCase() });
+    return out;
+  }
 
   /* ---- The scan: what was read, and what was not ----
      Lists of lines, a line being text and pieces: { c } is written as code,
@@ -147,6 +275,8 @@ const CaseExport = (() => {
     }
     return out;
   }
+  const plain = (line) => line.map(p => (typeof p === 'string' ? p : p.c != null ? p.c : `${p.s}: ${p.a}`)).join('');
+  const scopeText = (x) => [x.t('ce.what'), ...scope(x).map(plain), ...unread(x).map(plain)].join('\n');
 
   /* ===== The report =====
      Blocks: [heading, level, line], [list, lines], [text, line], [value, text]
@@ -249,8 +379,155 @@ const CaseExport = (() => {
   };
   const written = (as, end) => function* (x) { for (const [kind, ...rest] of report(x)) yield as[kind](...rest) + end; };
 
-  // The markings of TLP 2.0.
-  const TLP = Object.fromEntries(['clear', 'green', 'amber', 'amber+strict', 'red'].map(k => [k, { name: 'TLP:' + k.toUpperCase() }]));
+  /* ===== Markings =====
+     The names of TLP 2.0. STIX 2.1 has four TLP markings of its own, from TLP
+     1.0, and says that no other may be made: they are used for the four levels
+     they cover (CLEAR was called WHITE). AMBER+STRICT came later: it is the
+     object OASIS published with its TLP 2.0 extension. */
+  const _tlp1 = (color, id) => ({ type: 'marking-definition', spec_version: '2.1', id: 'marking-definition--' + id, created: '2017-01-20T00:00:00.000Z',
+    definition_type: 'tlp', name: 'TLP:' + color.toUpperCase(), definition: { tlp: color } });
+  const TLP = {
+    clear: { name: 'TLP:CLEAR', stix: _tlp1('white', '613f2e26-407d-48c7-9eca-b8e91df99dc9') },
+    green: { name: 'TLP:GREEN', stix: _tlp1('green', '34098fce-860f-48ae-8e50-ebd3cc5e41da') },
+    amber: { name: 'TLP:AMBER', stix: _tlp1('amber', 'f88d31f6-486f-44da-b317-01333bde0b82') },
+    'amber+strict': { name: 'TLP:AMBER+STRICT', stix: { type: 'marking-definition', spec_version: '2.1', id: 'marking-definition--939a9414-2ddd-4d32-a0cd-375ea402b003',
+      created: '2022-10-01T00:00:00.000Z', name: 'TLP:AMBER+STRICT',
+      extensions: { 'extension-definition--60a3c5c5-0d10-413e-aab3-9e08dde9e88d': { extension_type: 'property-extension', tlp_2_0: 'amber+strict' } } } },
+    red: { name: 'TLP:RED', stix: _tlp1('red', '5e57c739-391a-4eb3-b6be-7d15ca92d5ed') },
+  };
+
+  /* ===== STIX 2.1 =====
+     A value the standard has an observable for is one, inside an observed-data
+     that says when the archive saw it and how many times. Any other is a note
+     on the scanned domain. A note of the reader is a note on what it is about.
+     A grouping holds them together with what the scan read and did not.
+
+     Observables have the identifier the standard computes from their value.
+     The others are named after their whole content: the same export twice gives
+     the same objects, and no identifier ever stands for two contents. */
+  const _observable = {
+    email: (g) => ['email-addr', { value: g.v }],
+    host: (g) => ['domain-name', { value: g.v }],
+    url: (g) => ['url', { value: g.v }],
+    ipv4: (g) => ['ipv4-addr', { value: g.v }],
+    ipv6: (g) => ['ipv6-addr', { value: g.v }],
+    software: (g) => ['software', g.version ? { name: g.v, version: g.version } : { name: g.v }],
+    account: (g) => ['user-account', { user_id: g.v, account_login: g.v, account_type: g.on }],
+    // One hash names the file: the standard takes MD5 first.
+    file: (g) => ['file', { hashes: { MD5: g.md5, 'SHA-256': g.sha256 } }, { hashes: { MD5: g.md5 } }],
+  };
+  function* stix(x) {
+    const made = new Set(), mark = TLP[x.tlp], fresh = [], by = clean(x.by).trim();
+    const when = moment(x.scan.completed_at || x.scan.created_at) || moment(x.now);
+    const marks = mark ? { object_marking_refs: [mark.stix.id] } : {};
+    const put = (o) => { if (!made.has(o.id)) { made.add(o.id); fresh.push(JSON.stringify(o)); } return o.id; };
+    const sco = (type, props, named) => put({ type, spec_version: '2.1', id: `${type}--${uuid5(OBSERVABLE_NS, canonical(named || props))}`, ...props, ...marks });
+    let author = null;
+    const sdo = (type, props, created) => {
+      const o = { created: created || when, modified: created || when, ...(author ? { created_by_ref: author } : {}), ...props, lang: x.lang, ...marks };
+      return put({ type, spec_version: '2.1', id: `${type}--${uuid5(OWN_NS, type + canonical(o))}`, ...o });
+    };
+    const flush = () => fresh.splice(0).map(t => ',\n' + t).join('');
+    if (mark) put(mark.stix);
+    // The author has no date of its own: one that never moves, so that every
+    // export of the same organisation has the same object.
+    if (by) author = sdo('identity', { name: by, identity_class: 'organization' }, '2026-12-24T00:00:00.000Z');
+    const site = sco('domain-name', { value: x.scan.domain }), kept = made.size;
+    yield flush().slice(2);
+    for (const f of x.list) {
+      const s = seen(f, x), list = things(f, x, s), refs = list.map(g => sco(..._observable[g.k](g)));
+      const links = captures(f, x, s).map(c => ({ source_name: c.href.startsWith('https://index.commoncrawl.org/') ? 'Common Crawl' : 'Wayback Machine',
+        description: say(x, 'ce.c.' + c.role) + (c.at || c.day ? ', ' + (c.at ? readable(c.at) : c.day) : ''), url: encoded(c.href) }));
+      const about = { labels: ['waytrace:' + f.category, 'waytrace:' + x.state(f)], ...(links.length ? { external_references: links } : {}) };
+      const also = noted(f, x), text = [`${x.label(f.category)}: ${clean(x.value(f))}`, seenSay(f, x, s), stateSay(f, x), ...(also ? [plain(also)] : [])];
+      const g = list.find(q => q.own), one = !!(s.first && s.first.at);
+      let subject;
+      if (g && g.said && refs[0] !== site) {
+        // The one relation the pages state themselves, and for as long as they did.
+        const until = s.whole && s.last.at > s.first.at ? { stop_time: s.last.at } : {};
+        refs.push(sdo('relationship', { relationship_type: 'related-to', source_ref: site, target_ref: refs[0],
+          description: say(x, 'ce.stix.rel', { d: x.scan.domain, r: clean(g.said) }), ...(one ? { start_time: s.first.at, ...until } : {}) }));
+      }
+      // Dated to the second, or not an observation: a month is not an instant.
+      if (refs.length && one) subject = sdo('observed-data', { first_observed: s.first.at, last_observed: s.whole ? s.last.at : s.first.at, number_observed: s.whole ? s.n : 1, object_refs: refs, ...about });
+      else subject = sdo('note', { content: text.join('\n'), object_refs: refs.length ? refs : [site], ...about });
+      const r = x.notes && x.review(f);
+      if (r && r.n) {
+        sdo('note', { abstract: text[0].replace(LINE_BREAKS, ' ').slice(0, 200).replace(/[\ud800-\udbff]$/, ''), content: clean(r.n), ...(by ? { authors: [by] } : {}), object_refs: [subject, ...(refs.length ? refs : [site])],
+          ...(r.s ? { labels: ['waytrace:review-' + r.s] } : {}) }, moment(r.t));
+      }
+      yield flush();
+    }
+    const all = [...made].filter(id => id !== author && !(mark && id === mark.stix.id));
+    if (made.size > kept) sdo('grouping', { name: say(x, 'ce.stix.name', { d: x.scan.domain, s: _day(when) }), description: scopeText(x), context: 'unspecified', object_refs: all });
+    yield flush();
+    return { head: `{"type":"bundle","id":"bundle--${uuid5(OWN_NS, [...made].join())}","objects":[\n`, tail: '\n]}\n' };
+  }
+
+  /* ===== MISP =====
+     One event, one attribute a value, none for detection. MISP takes a value
+     once per event: the findings that give the same one share its attribute. */
+  const _attribute = {
+    email: (g) => ['email', 'Social network', g.v],
+    host: (g) => [g.own ? 'domain' : 'hostname', 'Network activity', g.v],
+    url: (g) => ['url', 'Network activity', g.v],
+    ipv4: (g) => ['ip-dst', 'Network activity', g.v],
+    ipv6: (g) => ['ip-dst', 'Network activity', g.v],
+    software: (g) => ['text', 'Other', g.version ? `${g.v} ${g.version}` : g.v],
+    account: (g) => [{ twitter: 'twitter-id', xmpp: 'jabber-id' }[g.on] || 'text', 'Social network', g.v],
+    file: (g) => ['sha256', 'External analysis', g.sha256],
+  };
+  // What MISP has a type for and STIX has not.
+  const _typed = {
+    phones: (f, m) => ['phone-number', 'Other', m.value || f.value],
+    persons: (f) => ['full-name', 'Person', f.value],
+    crypto_addresses: (f, m) => (['btc', 'xmr', 'dash'].includes(m.type) ? [m.type, 'Financial fraud', f.value] : null),
+    bank_details: (f, m) => (['iban', 'bic'].includes(m.kind) ? [m.kind, 'Financial fraud', f.value] : null),
+  };
+  function* misp(x) {
+    const kept = new Map(), mark = TLP[x.tlp], at = moment(x.now), stamp = String(Math.floor(new Date(at) / 1000));
+    const when = moment(x.scan.completed_at || x.scan.created_at) || at;
+    const put = (type, category, value, comment, s, more) => {
+      const v = clean(value).trim(), key = [category, type, v].join('\n'), had = kept.get(key);
+      if (!v) return;
+      if (!had) { kept.set(key, { type, category, value: v, comments: [comment], first: s && s.whole ? s.first.at : '', last: s && s.whole ? s.last.at : '', ...more }); return; }
+      had.comments.push(comment);
+      if (s && s.whole) { if (!had.first || s.first.at < had.first) had.first = s.first.at; if (s.last.at > had.last) had.last = s.last.at; }
+    };
+    put('domain', 'Network activity', x.scan.domain, x.t('ce.misp.site'));
+    put('comment', 'Other', scopeText(x), '');
+    for (const f of x.list) {
+      const s = seen(f, x), m = f.metadata || {}, list = things(f, x, s), typed = !list.length && _typed[f.category] && _typed[f.category](f, m);
+      const r = x.notes && x.review(f), also = noted(f, x);
+      const comment = [`${x.label(f.category)}. ${seenSay(f, x, s)}`, stateSay(f, x), ...(also ? [plain(also)] : []),
+        ...captures(f, x, s).map(c => `${x.t('ce.c.' + c.role)}${c.day ? ', ' + c.day : ''}: ${encoded(c.href)}`),
+        ...(r && r.n ? [`${x.t('ce.note')} ${clean(r.n)}`] : [])].join('\n');
+      if (typed) put(...typed, comment, s);
+      else if (!list.length) put('text', 'Other', x.value(f), comment, s);
+      // A private address is on every network: MISP would link this event to all of them.
+      for (const g of list) put(..._attribute[g.k](g), comment, s, g.k === 'ipv4' || g.k === 'ipv6' ? { alone: true } : null);
+      yield '';
+    }
+    const event = { info: say(x, 'ce.misp.info', { d: x.scan.domain, s: _day(when) }), date: _day(when), threat_level_id: '4', analysis: '0', distribution: '0', published: false,
+      ...(mark ? { Tag: [{ name: mark.name.toLowerCase() }] } : {}) };
+    // The event is named after what it holds: another choice of findings is
+    // another event, the same choice the same one.
+    let sum = canonical(event);
+    const attributes = [];
+    for (const a of kept.values()) {
+      const o = { type: a.type, category: a.category, value: a.value, comment: a.comments.join('\n\n'), to_ids: false, distribution: '5', disable_correlation: !!a.alone, deleted: false,
+        ...(a.first ? { first_seen: a.first.replace('.000Z', '.000000+00:00'), last_seen: a.last.replace('.000Z', '.000000+00:00') } : {}) };
+      sum = sha1(utf8(sum + canonical(o)));
+      attributes.push(o);
+      yield '';
+    }
+    const uuid = uuid5(OWN_NS, 'event' + sum);
+    for (let i = 0; i < attributes.length; i++) {
+      const o = attributes[i];
+      yield (i ? ',\n' : '') + JSON.stringify({ uuid: uuid5(OWN_NS, [uuid, o.category, o.type, o.value].join('\n')), timestamp: stamp, ...o });
+    }
+    return { head: `{"Event":${JSON.stringify({ uuid, timestamp: stamp, ...event }).slice(0, -1)},"Attribute":[\n`, tail: '\n]}}\n' };
+  }
 
   /* ---- Building a file ----
      A few milliseconds at a time: twenty thousand values take a second or two,
@@ -258,6 +535,8 @@ const CaseExport = (() => {
   const FORMATS = {
     report: { make: written(MARKDOWN, '\n\n'), ext: 'md', mime: 'text/markdown' },
     sheet: { make: written(HTML, '\n'), ext: 'html', mime: 'text/html' },
+    stix: { make: stix, ext: 'json', mime: 'application/json' },
+    misp: { make: misp, ext: 'json', mime: 'application/json' },
   };
   const SLICE_MS = 12;
   async function build(format, x) {
@@ -265,12 +544,12 @@ const CaseExport = (() => {
     let t0 = clock();
     for (;;) {
       const r = steps.next();
-      if (r.done) return { parts: body, ext: FORMATS[format].ext, mime: FORMATS[format].mime };
+      if (r.done) return { parts: r.value ? [r.value.head].concat(body, r.value.tail) : body, ext: FORMATS[format].ext, mime: FORMATS[format].mime };
       if (r.value) body.push(r.value);
       if (clock() - t0 > SLICE_MS) { await x.pause(); t0 = clock(); }
     }
   }
 
-  return { build, mdCode, mdText, FORMATS };
+  return { build, mdCode, mdText, uuid5, canonical, things, seen, TLP, FORMATS, OBSERVABLE_NS, OWN_NS };
 })();
 if (typeof module !== 'undefined') module.exports = CaseExport;
