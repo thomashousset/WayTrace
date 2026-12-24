@@ -61,6 +61,8 @@ _FILE_NAMES = frozenset(("env", "docker-compose", "settings", "config", "applica
 
 
 def _in_script(ctx, at: int) -> bool:
+    if ctx.file is not None:
+        return ctx.file == "script"
     marks = ctx.cache.get("script_marks")
     if marks is None:
         found = [(m.start(), not m.group(1)) for m in _SCRIPT_RE.finditer(ctx.raw_text)]
