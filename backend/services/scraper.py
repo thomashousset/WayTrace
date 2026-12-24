@@ -29,6 +29,9 @@ from services import identity
 # (services/background_tasks.py) and the scope page answers at once
 # (archive_rate.PausedTooLong).
 _RETRY_AFTER_CAP_SECONDS = 3600
+# A pause longer than this that ends after the scan ends it. A shorter one at
+# the very end is an ordinary scan meeting its deadline.
+_LONG_PAUSE_SECONDS = 120.0
 # Floor for any back-off wait. keeps us from retrying immediately on a
 # Retry-After: 0 or on a delayed clock skew.
 _BACKOFF_MIN_SECONDS = 2.0
@@ -597,13 +600,13 @@ async def scrape_snapshots(
         page will be asked for any more, and waiting for it, up to an hour
         with nothing to do, would only hold the queue up. The pages left are
         reported blocked."""
-        left = _time_left()
-        if left is not None and not _cuts["given_up"] and archive_rate.hold_remaining() >= left:
+        left, held = _time_left(), archive_rate.hold_remaining()
+        if (left is not None and not _cuts["given_up"]
+                and held > _LONG_PAUSE_SECONDS and held >= left):
             _cuts.update(given_up=True, why="blocked")
             logger.warning(
                 "archive.org asked for {:.0f}s without a request, more than job {} has left: "
-                "it ends with the {} pages downloaded",
-                archive_rate.hold_remaining(), job_ref(job_id), _cuts["ok"])
+                "it ends with the {} pages downloaded", held, job_ref(job_id), _cuts["ok"])
         return _cuts["given_up"]
 
     async def _respect_global_pause() -> None:
