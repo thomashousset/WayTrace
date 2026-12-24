@@ -87,7 +87,7 @@ const Crossscan = (() => {
     if (!x) return '';
     const list = all ? x.scans : x.scans.slice(0, SHOWN);
     const row = (s) => { const k = R2_STATE[state(s.presence)], piece = Query.term('scan', s.domain, true), say = t('xs.common').replace('{d}', () => s.domain);
-      return `<tr><td><a href="${escAttr(link(s))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${s.category !== f.category ? `<span class="fd-why">${esc(catLabel(s.category))}</span>` : ''}</td>`
+      return `<tr><td><a href="${escAttr(link(s))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${s.imported ? `<span class="fd-why">${esc(t('arc.imported_l'))}</span>` : ''}${s.category !== f.category ? `<span class="fd-why">${esc(catLabel(s.category))}</span>` : ''}</td>`
         + `<td class="t-date">${esc(period(s) || '·')}</td><td><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
         + `<td><button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(say)}" aria-label="${escAttr(say)}">${esc(t('pv.filter'))}</button></td></tr>`; };
     // Domain and filter on a line, period and state under them: a domain is
@@ -184,7 +184,7 @@ const Crossscan = (() => {
     const row = (v, s, i) => { const k = R2_STATE[state(s.presence)], at = String(s.completed_at || '');
       return `<tr role="row" class="find-row${i ? ' is-again' : ''}"><td role="cell" class="c-val">${i ? `<span class="sr-only">${esc(v.value)}</span>` : `<code>${_r2MarkIn(v.value, words)}</code>`}</td>`
         + `<td role="cell" class="c-cat">${i && s.category === v.scans[i - 1].category ? '' : esc(catLabel(s.category))}</td>`
-        + `<td role="cell" class="c-dom"><a class="row-link" href="${escAttr(link(s))}">${esc(s.domain)}</a></td><td role="cell" class="c-period">${esc(period(s))}</td>`
+        + `<td role="cell" class="c-dom"><a class="row-link" href="${escAttr(link(s))}">${esc(s.domain)}</a>${s.imported ? ` (${esc(t('arc.imported_l'))})` : ''}</td><td role="cell" class="c-period">${esc(period(s))}</td>`
         + `<td role="cell" class="c-state"><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
         + `<td role="cell" class="c-when"><span class="find-u">${esc(t('xs.scanned'))} </span>${esc(_r2Day(at))} <span class="hist-h">${esc(hour(at))}</span></td></tr>`; };
     return head + `<table role="table" class="tbl find-t"><thead role="rowgroup"><tr role="row">${th('tb.value', 'c-val')}${th('tb.cat', 'c-cat')}${th('tb.domain', 'c-dom')}${th('xs.seen', 'c-period')}${th('tb.state', 'c-state')}${th('tb.date', 'c-when')}</tr></thead>`

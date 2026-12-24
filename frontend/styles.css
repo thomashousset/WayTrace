@@ -1524,7 +1524,8 @@
     .find-t tr:has(+ .is-again) { border-bottom-color: transparent; }
     .find-t .find-u { display: none; }
     /* The page already says where to start: not twice. */
-    .history-page:has(.hist-empty .btn-primary) .history-header .btn { display: none; }
+    .history-page:has(.hist-empty .btn-primary) .history-header .hist-new { display: none; }
+    .history-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
     .hist-empty p { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-5); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
     .hist-t { --cols: minmax(0, 1fr) 200px 108px 72px 64px 124px 156px 132px; }
@@ -1872,6 +1873,15 @@
     .exp-field { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
     .exp-field > span { flex: 0 0 9.5em; }
     .exp-field > .input { flex: 1; min-width: 0; }
+    /* A scan saved in a file, or opened from one (scanarchive.js). */
+    .arc-body p { margin-bottom: var(--sp-3); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .arc-body .exp-opt { margin-bottom: var(--sp-3); }
+    .arc-file { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-4); font-size: var(--fs-sm); color: var(--text); }
+    .arc-file input { width: 100%; min-height: 44px; padding: var(--sp-2) 0; font: inherit; color: var(--text); }
+    .arc-say.is-error p:first-child { color: var(--danger); }
+    .arc-sum { font-size: var(--fs-sm); overflow-wrap: anywhere; color: var(--text); }
+    .arc-note { color: var(--text); }
+    .arc-sumline { overflow-wrap: anywhere; }
     .exp-none { padding: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     .exp-cat-list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
     .exp-cat-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 0 var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text); cursor: pointer; transition: background-color var(--dur-1); }

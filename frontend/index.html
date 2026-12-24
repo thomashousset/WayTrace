@@ -675,7 +675,8 @@
         <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
         <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
         <li data-i18n-html="legal.p6pages">Only if whoever runs this instance has turned it on, on this server: the archived pages themselves, whole, so that a new scan does not ask the Internet Archive for them again. They go with the last scan that read them.</li>
-        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, filed under the name of the domain). None of it is sent to the server.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, filed under the name of the domain). None of it is sent to the server, even when you add your case file to a file you save.</li>
+        <li data-i18n-html="legal.p6file">If you open a scan saved in a file, what the file holds is kept on this server like any other scan, and deleted the same way. A file you save yourself stays where you put it: deleting it is up to you.</li>
       </ul>
       <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
 
@@ -790,7 +791,10 @@
   <div class="history-page">
     <div class="history-header">
       <h1 class="history-title" data-i18n="My scans">My scans</h1>
-      <button class="btn" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
+      <span class="history-acts">
+        <button class="btn" id="hist-import" type="button" onclick="ScanArchive.load()" data-i18n="arc.import" hidden>Open a file</button>
+        <button class="btn hist-new" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
+      </span>
     </div>
     <div id="my-scans"></div>
   </div>
@@ -853,6 +857,18 @@
   </div>
 </aside>
 
+<!-- A scan saved in one file, or opened from one (scanarchive.js). -->
+<aside id="archive-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-labelledby="arc-title">
+  <header class="exp-header">
+    <h2 class="exp-title" id="arc-title"></h2>
+    <button class="tl-btn tl-close-btn" onclick="ScanArchive.close()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="exp-body arc-body" id="arc-body"></div>
+  <div class="exp-footer">
+    <button class="btn btn-primary" id="arc-go" onclick="ScanArchive.go()"></button>
+  </div>
+</aside>
+
 <div class="fd-backdrop" id="fd-backdrop" aria-hidden="true" onclick="closeFindingDrawer()"></div>
 
 <aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details" data-i18n-aria="Finding details">
@@ -901,6 +917,7 @@
 <script src="/crossscan.js"></script>
 <script src="/caseexport.js"></script>
 <script src="/pagehistory.js"></script>
+<script src="/scanarchive.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
