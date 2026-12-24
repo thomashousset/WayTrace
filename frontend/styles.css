@@ -3112,6 +3112,75 @@
       .ph-fold { min-height: 44px; }
     }
 
+    /* ===== The cards (cardview.js) ===== */
+    .cd .r2-ddesc { max-width: 90ch; margin-bottom: var(--sp-3); }
+    .cd-state { padding: var(--sp-6) 0; font-size: var(--fs-base); color: var(--text); }
+    .cd-back { margin-bottom: var(--sp-2); }
+    .cd-back .btn-link { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); font-size: var(--fs-base); }
+    .cd-title { overflow-wrap: anywhere; }
+    .cd-facts { max-width: 90ch; margin-top: var(--sp-1); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .cd-h3 { margin: var(--sp-6) 0 var(--sp-1); font-size: 17px; font-weight: var(--fw-medium); }
+    .cd-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .cd-where { margin-top: var(--sp-3); }
+    .cd-years { font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+    .cd-find { flex: 0 1 340px; }
+    .cd-find .input { width: 100%; }
+    .cd-more, .cd-rest { margin-top: var(--sp-3); font-size: var(--fs-base); }
+    .cd-more .btn { margin-left: var(--sp-3); }
+    .dt.cd-dt { table-layout: fixed; }
+    .cd-mem thead th, .cd-rel thead th, .cd-pg thead th, .cd .cd-h3 ~ .cd-pairs thead th { position: static; }
+    .cd-dt td, .dt.cd-dt :is(.t-num, .t-date) { color: var(--text); }
+    .cd-dt td { overflow-wrap: anywhere; vertical-align: top; }
+    .cd-dt td[data-zero] { color: var(--text-faint); }
+    .cd-dt .cd-row:hover { --row-bg: var(--surface2); }
+    .cd-dt th.t-right .th-sort { flex-direction: row-reverse; margin-right: -6px; }
+    .cd-dt .cd-c-kind { width: 200px; }
+    .cd-dt .cd-c-date { width: 118px; }
+    .cd-dt .cd-c-num { width: 92px; }
+    .cd-dt .cd-c-like { width: 124px; }
+    .cd-all .cd-c-name { width: 26%; }
+    .cd-dt .cd-c-act { width: 268px; }
+    .cd-mem .cd-c-act { width: 104px; }
+    .cd-mem .cd-m-val { width: 34%; }
+    .cd-pairs .cd-c-num { width: 164px; }
+    .cd-rel .cd-c-name { width: 34%; }
+    .cd-name, .cd-f { max-width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+    .cd-name { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .cd-all .cd-name { text-decoration: none; }
+    .cd-name:hover, .cd-f:hover code { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
+    .cd-dt code, .cd-f code { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    .cd-ids { display: flex; gap: var(--sp-3); overflow: hidden; white-space: nowrap; }
+    .cd-ids > span { flex: none; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .cd-ids code { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+    .dt.cd-all tbody td { padding-block: 3px; }
+    .cd-sub { font-size: var(--fs-sm); color: var(--text-dim); }
+    .cd-dt td > .cd-sub { display: block; }
+    .cd-c-act .btn { margin: 0 var(--sp-1) 0 0; }
+    .cd-p-page a { color: var(--text); }
+    .cd-p-page a:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .cd-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .cd-apart, .cd-offers { list-style: none; max-width: 900px; font-size: var(--fs-base); }
+    .cd-apart li, .cd-offers li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
+    .cd-offers li > span { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+    .cd-unite .input { max-width: 420px; margin-bottom: var(--sp-2); }
+    .cd-unite label { display: block; }
+    .cd-of { margin-right: var(--sp-3); text-align: left; overflow-wrap: anywhere; }
+    @media (max-width: 1023px) {
+      .cd-find { flex: 1 1 100%; }
+      .cd .u-sort { display: inline-flex; }
+      .cd-dt, .cd-dt tbody { display: block; }
+      .cd-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .cd-dt .cd-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
+      .dt.cd-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: left; }
+      .dt.cd-dt tbody :is(.cd-c-name, .cd-c-ids, .cd-m-val, .cd-m-why, .cd-c-how, .cd-p-page, .cd-c-act) { flex: 1 1 100%; }
+      .dt.cd-dt tbody td:is([data-zero], :empty) { display: none; }
+      .cd-lbl { position: static; width: auto; height: auto; clip-path: none; font-size: var(--fs-sm); color: var(--text-dim); }
+      .cd-name, .cd-f, .cd-p-page a { display: inline-block; min-height: 44px; padding-block: 10px; }
+      .cd-sub .cd-name { min-height: 0; }
+      .cd-c-act .btn { min-height: 44px; margin-block: var(--sp-1); }
+      .cd-back .btn-link, .cd-of { min-height: 44px; }
+    }
+
     @media print {
       /* !important is not decoration here. The themes page applies a palette
          as inline styles on documentElement, and an inline style beats any
@@ -3151,7 +3220,7 @@
       .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
-      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools { display: none !important; }
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools, .cd-tools, .cd-back, .cd-unite, .cd-c-act, .cd-more { display: none !important; }
       /* The words searched and the filters in force stay: a sheet that lists
          a part of the report says which. */
 

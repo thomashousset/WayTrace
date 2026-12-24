@@ -507,7 +507,7 @@ highlighted), as `python -m waytrace categories` lists them.
 
 | Category | Value | Always present | Other fields | Level |
 |---|---|---|---|---|
-| `emails` | `value` | `value` | | PIVOT |
+| `emails` | `value` | `value` | `named` (the names on the links that give the address) | PIVOT |
 | `subdomains` | `value` | `value` | `source` (`html`, `cdx-url`...) | PIVOT |
 | `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`) | LEAK |
 | `cloud_buckets` | `value` | `value` | `bucket` | LEAK |
@@ -516,7 +516,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `assets` | `path` | `path`, `type` | | LEAK |
 | `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
 | `technologies` | `technology` | `technology`, `version` | | PIVOT |
-| `persons` | `name` | `name`, `context` | | PIVOT |
+| `persons` | `name` | `name`, `context` | `declared` (what the JSON-LD of the person gives: `email`, `phone`, `url`, `job`, `org`) | PIVOT |
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |

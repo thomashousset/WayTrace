@@ -11,6 +11,7 @@ registry.py).
 """
 from __future__ import annotations
 
+from .declared_links import settle_names
 from .registry import KEY, LEGACY, CategorySpec
 
 # The order the older categories run on a page, before the leaks are moved
@@ -127,6 +128,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("value"),
         extract="extract:_cat_emails",
         rules=LEGACY, value_doc="`value`",
+        other_fields="`named` (the names on the links that give the address)",
+        post=settle_names,
     ),
     CategorySpec(
         name="subdomains", level="PIVOT", group="identity",
@@ -239,6 +242,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("name") or item.get("value"),
         extract="extract:_cat_persons",
         rules=LEGACY, value_doc="`name`",
+        other_fields="`declared` (what the JSON-LD of the person gives: `email`, `phone`, `url`, `job`, `org`)",
     ),
     CategorySpec(
         name="phones", level="PIVOT", group="identity",

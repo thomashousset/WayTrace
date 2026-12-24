@@ -11,6 +11,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
+from .declared_links import note_person
 from .helpers import jsonld_text, update_entity
 from .persons_in_text import persons_in_text
 
@@ -167,6 +168,7 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
                     accum["persons"], name.lower(), month,
                     {"name": name, "context": "json-ld:Person"},
                 )
+                note_person(accum["persons"][name.lower()], data)
         author = data.get("author")
         if isinstance(author, str) and author.strip():
             text = _name_before_role(author.strip(), domain)

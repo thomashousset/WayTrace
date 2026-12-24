@@ -277,6 +277,14 @@ one to the next: the lines removed and added, between which dates, and the
 findings that went with them. A date, a counter or a line that only moved is
 shown and not counted.
 
+The view Cards gathers what designates the same person or account, the same
+organisation or the same piece of infrastructure (an advertising account, a
+bucket, a host), with its dates, its pages and its captures. Each finding on a
+card says why it is there: the same identifier, or the word of a page (the
+structured data of a person, the text of a mail link). Two names that look
+alike are only shown side by side: you put them together or not, and that stays
+in your case file.
+
 ## How it works
 
 ```

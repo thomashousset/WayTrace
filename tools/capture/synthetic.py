@@ -720,8 +720,10 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
         if e == 3:
             ld = '<script type="application/ld+json">' + json.dumps([
                 {"@context": "https://schema.org", "@type": "Person", "name": name, "jobTitle": role,
-                 "worksFor": {"@type": "Organization", "name": "Acme Industries SA"}}
-                for name, role, _box, _a, _b in people]) + "</script>"
+                 "worksFor": {"@type": "Organization", "name": "Acme Industries SA"},
+                 # Some give their address there, the others only beside their name.
+                 **({"email": f"mailto:{box}@{DOMAIN}"} if first % 2 else {})}
+                for name, role, box, first, _b in people]) + "</script>"
         return f"L'équipe - {brand}" if e < 3 else f"Leadership team · {brand}", "", f"<h1>Team</h1>{cards}{ld}"
 
     if kind == "about":
@@ -759,7 +761,7 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
                f'<a href="/docs/rapport-annuel-{year - 1}.pdf">Rapport annuel {year - 1}</a>')
         who = next((p for p in PEOPLE if p[1] == "Press Officer" and _on_site(p[3], p[4], year)), None)
         contact = (f'<p class="byline">Contact presse : <span class="author">{who[0]}</span>, '
-                   f'<a href="mailto:{who[2]}@{DOMAIN}">{who[2]}@{DOMAIN}</a>, {PHONES_INTL[2]}</p>' if who else
+                   f'<a href="mailto:{who[2]}@{DOMAIN}">{who[0]}</a>, {PHONES_INTL[2]}</p>' if who else
                    f'<p>Contact presse : <a href="mailto:presse@{DOMAIN}">presse@{DOMAIN}</a></p>')
         return f"Espace presse - {brand}" if e < 3 else f"Newsroom · {brand}", "", f"<h1>Press</h1><ul>{docs}</ul>{kit}{contact}"
 
