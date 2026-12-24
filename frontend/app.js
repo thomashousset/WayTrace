@@ -12672,16 +12672,22 @@ function _pageSearchCoverage(d) {
   return `<div class="ps-note">${esc(msg)}</div>`;
 }
 
+// Each search takes a number: an answer that comes after another search was
+// made is dropped, or the pages of the first word stood under the second.
+let _pageSearchSeq = 0;
 async function runPageSearch() {
   const box = document.getElementById('pagesearch-results');
   const q = (document.getElementById('pagesearch-input').value || '').trim();
+  const seq = ++_pageSearchSeq, late = () => seq !== _pageSearchSeq;
   if (!box) return;
   if (!q || !publicScanUrlId) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="ps-note">${esc(t('Searching…'))}</div>`;
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId) + '/search?q=' + encodeURIComponent(q));
+    if (late()) return;
     if (!r.ok) { box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`; return; }
     const d = await r.json();
+    if (late()) return;
     const cover = _pageSearchCoverage(d) + _ccSearchNote();
     if (!d.results || !d.results.length) {
       box.innerHTML = `<div class="ps-note">${esc(t('No pages matched.'))}</div>` + cover;
@@ -12697,7 +12703,7 @@ async function runPageSearch() {
         + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
     }).join('');
   } catch (e) {
-    box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`;
+    if (!late()) box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`;
   }
 }
 

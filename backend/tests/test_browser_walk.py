@@ -220,3 +220,18 @@ def test_deleting_a_scan_keeps_the_keyboard_in_the_list():
     assert _fn("cancelDeleteMyScan").rstrip().endswith("box.querySelector('.myscans-del')?.focus();")
     done = _fn("confirmDeleteMyScan")
     assert done.index("await renderMyScans();") < done.index("_r2FocusLost()")
+
+
+@needs_node
+def test_a_late_answer_does_not_write_over_the_search_made_after_it():
+    # answers-out-of-order: the pages of the first word came back under the
+    # second one.
+    out = _later("""
+const waiting = {}; page.run("publicScanUrlId = 'r'");
+page.win.fetch = (u) => new Promise(done => { waiting[/q=(.*)$/.exec(u)[1]] = (n) => done({ ok: true, json: async () => ({ results: Array(n).fill({ url: 'http://a.example/', timestamp: '20120101000000', snippet: 'x' }) }) }); });
+const field = page.el('pagesearch-input'), box = page.el('pagesearch-results');
+field.value = 'first'; const one = page.run('runPageSearch()'); field.value = 'second'; const two = page.run('runPageSearch()');
+waiting.second(1); await two; out.shown = (box.innerHTML.match(/ps-hit"/g) || []).length;
+waiting.first(3); await one; out.after = (box.innerHTML.match(/ps-hit"/g) || []).length;
+""")
+    assert out == {"shown": 1, "after": 1}
