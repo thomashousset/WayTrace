@@ -717,6 +717,23 @@ async def get_job_raw(url_id: str) -> dict | None:
         await db.close()
 
 
+async def get_scan_categories(url_id: str) -> list[str] | None:
+    """The categories a scan was launched with, for one that did not record
+    those it searched (services/scan_scope.py). None when its launch named
+    none, which left them to the settings of the instance that day."""
+    db = await get_db()
+    try:
+        cur = await db.execute("SELECT config_json FROM jobs WHERE url_id = ?", (url_id,))
+        row = await cur.fetchone()
+    finally:
+        await db.close()
+    try:
+        asked = (_json.loads(row["config_json"]) if row and row["config_json"] else {}).get("categories")
+    except (ValueError, AttributeError):
+        return None
+    return [c for c in asked if isinstance(c, str)] if isinstance(asked, list) and asked else None
+
+
 async def get_job_by_job_id(job_id: str) -> dict | None:
     """A saved job by the id its submitter was handed (ScanCreateResponse.job_id).
 

@@ -1633,16 +1633,25 @@ const I18N_EN = {
   'cmp.one.changed': "Changed",
   'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
   'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
-  'cmp.span': "Values seen",
+  'cmp.span': "Period of the pages",
   'cmp.index_last': "Latest capture",
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
   'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
+  'cmp.older.before': "The earlier scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture that scan could not yet see says so. Some values may appear only because the newer version recognises them.",
+  'cmp.older.after': "The later scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture the earlier scan could not yet see says so. Some values may be absent only because the older version does not recognise them.",
   'cmp.appeared': "Appeared",
   'cmp.disappeared': "Absent",
   'cmp.changed': "Changed",
   'cmp.unchanged': "Unchanged",
   'cmp.same': "No finding differs between the two scans.",
+  'cmp.same_in': "No finding differs in the categories both scans searched.",
+  'cmp.nocommon': "The two scans searched no category in common.",
+  'cmp.ns.h': "Categories not searched",
+  'cmp.ns.note': "Their values are neither compared nor counted above.",
+  'cmp.ns.before': "By the earlier scan",
+  'cmp.ns.after': "By the later scan",
+  'cmp.ns.both': "By either scan",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
   'cmp.all': "Show up to 1,000",
@@ -1654,13 +1663,16 @@ const I18N_EN = {
   'cmp.abs.reread_before_t': "The other scan read that page, but only at captures older than this value's sightings.",
   'cmp.abs.reread_after': "page read again without the value",
   'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
+  'cmp.abs.maybe_not_searched': "perhaps not searched",
+  'cmp.abs.maybe_not_searched_t': "The other scan found nothing in this category and did not record whether it searched it, or it did not search another category that also fills this one.",
   'cmp.abs.unknown': "cannot tell",
   'cmp.abs.unknown_t': "No source page, or a scan from before the pages read were recorded.",
   'cmp.abs.not_listed': "not listed by the other index",
   'cmp.abs.not_listed_t': "The other scan's index does not list this address: most often outside its window or past its ceiling. The archive seldom deletes captures.",
   'cmp.f.first_seen': "first seen",
   'cmp.f.last_seen': "last seen",
-  'cmp.f.occurrences': "occurrences",
+  'cmp.f.occurrences': "captures",
+  'cmp.f.met': "occurrences",
   'cmp.f.presence': "presence",
   'cmp.f.state': "state",
   'cmp.f.captures': "captures",
@@ -3195,16 +3207,25 @@ const I18N = {
     'cmp.one.changed': "Changée",
     'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
     'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
-    'cmp.span': "Valeurs vues",
+    'cmp.span': "Période des pages",
     'cmp.index_last': "Dernière capture",
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
     'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
+    'cmp.older.before': "Le scan le plus ancien a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que ce scan ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'apparaître que parce que la nouvelle version les reconnaît.",
+    'cmp.older.after': "Le scan le plus récent a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'être absentes que parce que la version antérieure ne les reconnaît pas.",
     'cmp.appeared': "Apparues",
     'cmp.disappeared': "Absentes",
     'cmp.changed': "Changées",
     'cmp.unchanged': "Inchangées",
     'cmp.same': "Aucune trouvaille ne diffère entre les deux scans.",
+    'cmp.same_in': "Aucune trouvaille ne diffère dans les catégories cherchées par les deux scans.",
+    'cmp.nocommon': "Les deux scans n'ont cherché aucune catégorie en commun.",
+    'cmp.ns.h': "Catégories non cherchées",
+    'cmp.ns.note': "Leurs valeurs ne sont ni comparées ni comptées ci-dessus.",
+    'cmp.ns.before': "Par le scan le plus ancien",
+    'cmp.ns.after': "Par le scan le plus récent",
+    'cmp.ns.both': "Par aucun des deux",
     'cmp.truncated': "Cette liste est coupée à la limite.",
     'cmp.others': "Afficher les {n} autres",
     'cmp.all': "Afficher jusqu'à 1 000",
@@ -3216,13 +3237,16 @@ const I18N = {
     'cmp.abs.reread_before_t': "L'autre scan a lu cette page, mais seulement à des captures plus anciennes que celles où la valeur apparaît.",
     'cmp.abs.reread_after': "page relue sans la valeur",
     'cmp.abs.reread_after_t': "L'autre scan a lu cette page à une capture aussi récente que la dernière où la valeur apparaît, ou plus tard, et ne l'y a pas trouvée.",
+    'cmp.abs.maybe_not_searched': "peut-être pas cherchée",
+    'cmp.abs.maybe_not_searched_t': "L'autre scan n'a rien trouvé dans cette catégorie et n'a pas enregistré s'il l'a cherchée, ou il n'a pas cherché une autre catégorie qui la remplit aussi.",
     'cmp.abs.unknown': "impossible à dire",
     'cmp.abs.unknown_t': "Pas de page source, ou un scan d'avant l'enregistrement des pages lues.",
     'cmp.abs.not_listed': "absente de l'autre index",
     'cmp.abs.not_listed_t': "L'index de l'autre scan ne répertorie pas cette adresse : le plus souvent hors de sa fenêtre ou au-delà de son plafond. L'archive supprime rarement des captures.",
     'cmp.f.first_seen': "première vue",
     'cmp.f.last_seen': "dernière vue",
-    'cmp.f.occurrences': "occurrences",
+    'cmp.f.occurrences': "captures",
+    'cmp.f.met': "occurrences",
     'cmp.f.presence': "présence",
     'cmp.f.state': "état",
     'cmp.f.captures': "captures",
@@ -5535,7 +5559,7 @@ const CAT_I18N_FR = {
   'Credentials in URLs': 'Identifiants dans une URL',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
   'Passwords and secrets': 'Mots de passe et secrets',
-  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans le tableau d\'environnement d\'une page de débogage (DB_PASSWORD), dans une trace d\'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
+  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans un fichier de configuration ou les variables qu\'imprime une page de débogage (DB_PASSWORD), dans une phrase (Mot de passe : ...), dans une trace d\'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
   'Error messages': 'Messages d\'erreur',
   'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d\'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
@@ -7960,7 +7984,7 @@ const CAT_DESCRIPTIONS = {
   cdn_accounts: 'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.',
   source_code_leaks: 'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.',
   url_credentials: 'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.',
-  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
+  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
   error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
@@ -9994,7 +10018,7 @@ function _cmpWhen(iso) {
   if (isNaN(d)) return '';
   return d.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'unknown', 'not_listed'];
+const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
@@ -10049,8 +10073,11 @@ function _cmpVal(v, uid, urls) {
   const q = urls ? 'view=urls&uq=' + encodeURIComponent(s) : 'q=' + encodeURIComponent('"' + s + '"');
   return `<a href="#/s/${encodeURIComponent(uid)}?${q}">${shown}</a>`;
 }
+// A value counts the captures that show it, as in the report. Up to 3.0 it
+// counted the times it was met, several to a page: two such scans say that.
 function _cmpChange(ch) {
-  const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
+  const met = !!_cmp.data && (_cmp.data.before || {}).captures_recorded === false;
+  const lab = (k) => { if (k === 'occurrences' && met) k = 'met'; const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
   // The presence of a value in the words of the report, not of its file.
   const st = (v) => R2_STATE[R2_PRESENCE[v]];
   const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && st(v) ? t(st(v).label) : String(v);
@@ -10144,6 +10171,7 @@ function _cmpHTML(d) {
   const f = d.findings || {};
   return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
     + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + (f.dates_compared === false ? `<p class="cmp-note">${esc(t((d.before || {}).captures_recorded === false ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : '')
     + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
 }
@@ -10166,10 +10194,23 @@ function _cmpFindings(f) {
     if (h && says) opened += 1;
     return h;
   }).join('');
-  if (!body) return `<p class="cmp-note">${esc(t('cmp.same'))}</p>`;
+  const left = _cmpNotSearched(f.not_searched);
+  if (!body) return `<p class="cmp-note">${esc(t(f.compared === 0 ? 'cmp.nocommon' : left ? 'cmp.same_in' : 'cmp.same'))}</p>` + left;
   const head = (k) => `<span class="cmp-n"><button type="button" class="th-sort" data-fk="cmpsort:${k}" aria-pressed="${_cmp.sort === k}" title="${escAttr(t('cmp.sort').replace('{k}', () => t('cmp.' + k)))}" onclick="cmpSort(${jsArg(k)})">${esc(t('cmp.' + k))}${icon('arrow-up', 'ic-sm')}</button></span>`;
   return `<div class="cmp-line is-head cmp-heads"><h2 class="r2-name">${esc(t('rp.table'))}</h2>${CMP_KINDS.map(head).join('')}</div>`
-    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body;
+    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body + left;
+}
+// The categories one of the scans did not look for: named, and nothing more.
+function _cmpNotSearched(ns) {
+  const list = (k) => ((ns || {})[k] || []).filter(c => !MERGED_AWAY_CATS.has(c));
+  const b = list('before'), a = list('after');
+  const rows = [['before', b.filter(c => !a.includes(c))], ['after', a.filter(c => !b.includes(c))], ['both', b.filter(c => a.includes(c))]]
+    .filter(([, cats]) => cats.length);
+  if (!rows.length) return '';
+  return `<section class="tl-sec" id="cmp-notsearched"><div class="cmp-line is-head"><h2 class="r2-name">${esc(t('cmp.ns.h'))}</h2></div>`
+    + `<p class="cmp-note">${esc(t('cmp.ns.note'))}</p><table class="dt cmp-ns"><tbody>`
+    + rows.map(([k, cats]) => `<tr><th scope="row">${esc(t('cmp.ns.' + k))}</th><td>${esc(cats.map(catLabel).sort((x, y) => x.localeCompare(y, LANG)).join(', '))}</td></tr>`).join('')
+    + `</tbody></table></section>`;
 }
 // By one of the counts; the same head again goes back to the levels.
 function cmpSort(k) {
