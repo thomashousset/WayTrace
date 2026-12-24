@@ -5670,24 +5670,26 @@ function _scopeSourcesHTML(src) {
   if (!src) return '';
   const wb = src.wayback || {}, cc = src.commoncrawl || {};
   const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '·';
-  const row = (name, o) => `<tr><th scope="row">${esc(name)}</th><td class="t-num">${nfmt(o.html_snapshots || 0)}</td>`
-    + `<td class="t-num">${nfmt(o.unique_paths || 0)}</td><td class="t-num">${nfmt(o.hosts || 0)}</td><td class="t-date">${esc(span(o.date_range))}</td></tr>`;
+  // The names of the columns go with the cells: a phone has no room for heads.
+  const td = (key, v, cls) => `<td class="${cls}" data-l="${escAttr(t(key))}">${v}</td>`;
+  const row = (name, o) => `<tr><th scope="row">${esc(name)}</th>` + td('cc.f.pages', nfmt(o.html_snapshots || 0), 't-num')
+    + td('cc.f.paths', nfmt(o.unique_paths || 0), 't-num') + td('Subdomains', nfmt(o.hosts || 0), 't-num') + td('cc.f.span', esc(span(o.date_range)), 't-date') + `</tr>`;
   const crawls = Array.isArray(cc.crawls) ? cc.crawls : [];
   return `<section class="sc-sec" aria-labelledby="scope-srcs-h"><div class="sc-h"><h2 id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2></div>`
-    + `<div class="sc-wide"><table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.src.h'))}</th><th scope="col" class="t-right">${esc(t('cc.f.pages'))}</th>`
+    + `<div class="sc-wide"><table class="dt src-dt dt-stack"><thead><tr><th scope="col">${esc(t('cc.src.h'))}</th><th scope="col" class="t-right">${esc(t('cc.f.pages'))}</th>`
     + `<th scope="col" class="t-right">${esc(t('cc.f.paths'))}</th><th scope="col" class="t-right">${esc(t('Subdomains'))}</th><th scope="col">${esc(t('cc.f.span'))}</th></tr></thead><tbody>`
     + row(t('cc.src.wayback'), wb)
     + (cc.available === false
-      ? `<tr><th scope="row">${esc(t('cc.src.commoncrawl'))}</th><td colspan="4">${esc(_failureText(cc.error))}</td></tr>`
+      ? `<tr><th scope="row">${esc(t('cc.src.commoncrawl'))}</th><td colspan="4" data-l="">${esc(_failureText(cc.error))}</td></tr>`
       : row(t('cc.src.commoncrawl'), cc))
     + `</tbody></table></div>`
     + (cc.available !== false && cc.partial ? `<p class="sc-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '')
     + (cc.available !== false && crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
-      + `<div class="sc-wide"><table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
+      + `<div class="sc-wide"><table class="dt src-dt dt-stack"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
       + `<th scope="col" class="t-right">${esc(t('cc.read'))}</th><th scope="col" class="t-right">${esc(t('cc.usable'))}</th><th scope="col">${esc(t('rp.col.state'))}</th></tr></thead><tbody>`
-      + crawls.map(c => `<tr><th scope="row">${esc(c.id || '')}</th><td class="t-date">${esc((c.from || '') + ' → ' + (c.to || ''))}</td>`
-        + `<td class="t-num">${esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0)))}</td>`
-        + `<td class="t-num">${nfmt(c.usable || 0)}</td><td>${c.error ? esc(_ccStoppedText(c.error)) : ''}</td></tr>`).join('')
+      + crawls.map(c => `<tr><th scope="row">${esc(c.id || '')}</th>` + td('cc.f.span', esc((c.from || '') + ' → ' + (c.to || '')), 't-date')
+        + td('cc.read', esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0))), 't-num')
+        + td('cc.usable', nfmt(c.usable || 0), 't-num') + td('rp.col.state', c.error ? esc(_ccStoppedText(c.error)) : '', '') + `</tr>`).join('')
       + `</tbody></table></div></details>` : '')
     + `</section>`;
 }
@@ -9065,7 +9067,7 @@ function _cmpScans(d) {
     + (known ? td('cmp.addr', nfmt(both + alone), 't-num') + td('cmp.alone', nfmt(alone), 't-num') : '')
     + td('cmp.span', esc(s.date_first_seen ? `${s.date_first_seen} → ${s.date_last_seen || ''}` : '·'), 't-date') + td('cmp.index_last', esc(s.index_last || '·'), 't-date') + `</tr>`;
   const b = d.before || {}, a = d.after || {};
-  return `<div class="sc-wide"><table class="dt src-dt cmp-scans"><thead><tr><th scope="col">${esc(t('cmp.scan'))}</th><th scope="col">${esc(t('cmp.date'))}</th><th scope="col" class="t-right">${esc(t('cmp.pages'))}</th>`
+  return `<div class="sc-wide"><table class="dt src-dt dt-stack cmp-scans"><thead><tr><th scope="col">${esc(t('cmp.scan'))}</th><th scope="col">${esc(t('cmp.date'))}</th><th scope="col" class="t-right">${esc(t('cmp.pages'))}</th>`
     + (known ? `<th scope="col" class="t-right">${esc(t('cmp.addr'))}</th><th scope="col" class="t-right">${esc(t('cmp.alone'))}</th>` : '')
     + `<th scope="col">${esc(t('cmp.span'))}</th><th scope="col">${esc(t('cmp.index_last'))}</th></tr></thead><tbody>`
     + row(b, 'before', c.read_only_before || 0) + row(a, 'after', c.read_only_after || 0) + `</tbody></table></div>`
