@@ -1481,12 +1481,12 @@
     .page-search-results { display: flex; flex-direction: column; gap: var(--sp-1-5); margin-top: var(--sp-3); }
     .page-search-results:empty { display: none; }
     .ps-note { padding: var(--sp-1-5) 0; font-size: var(--fs-sm); color: var(--text-dim); }
-    .ps-count { font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
+    .ps-count { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
     .ps-hit { display: block; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: background-color var(--dur-1), border-color var(--dur-1); }
     .ps-hit:hover { background: var(--surface2); border-color: var(--border-hover); }
     .ps-hit-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
-    .ps-hit-url { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ps-hit-date { flex: none; font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .ps-hit-url { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    .ps-hit-date { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .ps-hit-snippet { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
     .ps-hit-snippet mark { padding: 0 2px; border-radius: 2px; background: var(--surface3); color: var(--text); }
 
@@ -1692,6 +1692,12 @@
       /* The domain of the report is over every line: its own pages show their
          path, another host is named. */
       .u-host.is-own { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      /* The state and both dates in one line of 340px. */
+      .u-dt .u-row { column-gap: var(--sp-2); }
+      .dt.u-dt .u-row > .u-last { margin-left: 0; }
+      .dt.u-dt .u-row > :is(.u-first, .u-last) { font-size: var(--fs-sm); }
+      .dt.u-dt .u-row > .u-first { margin-left: auto; }
+      .u-row2 { gap: var(--sp-2) var(--sp-3); }
       .u-q { flex: 1 1 100%; }
       .u-sel, .u-span { flex: 1 1 auto; }
       .u-sel select.input { flex: 1; min-width: 0; }
@@ -2059,6 +2065,16 @@
     .mk-v code { display: block; font-size: var(--fs-sm); overflow-wrap: anywhere; }
     .mk-n { font-size: var(--fs-sm); color: var(--text-dim); }
     .mk-d { width: 26%; color: var(--text-dim); }
+    /* On a phone a highlight is a block: its level and what it says, its
+       values, then what to check. */
+    @media (max-width: 639px) {
+      .mk, .mk tbody, .mk tbody tr { display: block; }
+      .mk thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .mk tbody tr { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-subtle); }
+      .dt.mk tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; }
+      .dt.mk tbody td + td { margin-top: var(--sp-1); }
+      .mk td.c-lvl { font-size: var(--fs-sm); color: var(--text-dim); }
+    }
 
     /* The three states of a value, by their shape: a disc (present), a ring
        (removed), a dashed stub (undetermined). */
@@ -2679,11 +2695,13 @@
       .tl-axis .is-minor { display: none; }
       .tl-axis i:first-child { left: 0 !important; transform: none; }
       .tl-axis i:last-child { left: auto !important; right: 0; transform: none; }
-      .tl-dt .r2-grow > th { flex: 1; height: auto; border: 0; }
+      .tl-dt .r2-grow > th { flex: 1; height: auto; padding-inline: 0; border: 0; }
       .tl-log, .tl-log tbody { display: block; }
       .tl-log thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .tl-log tr { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
       .dt.tl-log tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+      .tl-log .lvl { align-items: baseline; height: auto; }
+      .tl-log .lvl-w { white-space: normal; }
       .dt.tl-log .c-val { flex: 1 1 100%; }
       .tl-log .tl-cat { flex: 1; min-width: 0; }
       /* The day of the capture says the month of the event. */
