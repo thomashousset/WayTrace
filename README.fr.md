@@ -158,6 +158,9 @@ python -m waytrace scan example.com --include-subdomain shop.example.com \
 # Les scans déjà enregistrés, puis l'un d'eux en page autonome
 python -m waytrace list
 python -m waytrace export <url_id> -o report.html
+
+# Ceux qui ont cette adresse, ce compte, ce téléphone ou ce numéro d'entreprise
+python -m waytrace search jeanne.martin@example.com
 ```
 
 Avec Docker : `docker compose run --rm -T waytrace python -m waytrace scan
@@ -263,6 +266,14 @@ journal de chaque apparition et de chaque retrait, avec sa capture. Le dossier
 garde dans votre navigateur ce que vous avez décidé de chaque trouvaille (à
 vérifier, retenue, écartée, une note).
 
+Une valeur qu'un autre de vos scans a aussi, sous un autre domaine, le dit : une
+adresse, un compte, un numéro d'entreprise, l'empreinte d'un mot de passe. Sa
+fiche donne le domaine, la période et l'état là-bas, et ouvre l'autre rapport
+sur elle ; `scan:*` dans le champ de recherche les liste toutes. La page Mes
+scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
+l'est pas, est dans
+[docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
+
 ## Fonctionnement
 
 ```
@@ -324,7 +335,9 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   jamais. Common Crawl voit la même chose quand un scan le lit.
 - **Conservé avec un scan** : le domaine, la date, les options, l'adresse IP qui
   l'a demandé, les trouvailles, les adresses du site, le texte de 600 pages au
-  plus, et les icônes. Supprimés après `SCAN_RETENTION_DAYS` (14), ou tout de
+  plus, les icônes, et un index des valeurs qui désignent quelqu'un ou quelque
+  chose, qui dit ce que vos scans ont en commun (un secret n'y est que par son
+  empreinte). Supprimés après `SCAN_RETENTION_DAYS` (14), ou tout de
   suite quand vous supprimez le scan.
 - **Conservé à côté** : la liste des captures de chaque domaine consulté, même
   sans scan, 14 jours au plus, et supprimée avec le dernier scan du domaine ; le

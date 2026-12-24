@@ -18,6 +18,7 @@
      shape:/docs/report-#.pdf   that value, whatever its numbers      forme:
      ext:sql  site:cdn.example  folder:/backup/                       repertoire:
      review:kept                what the reader decided of it         dossier:
+     scan:*  scan:acme.example  also in another scan, in that one
      form_action:formmail       that text in a field the extractor noted
      version:*                  the field is there
 
@@ -55,6 +56,7 @@ const Query = (() => {
     net: ['net', 'reseau'],
     range: ['range', 'tranche'],
     review: ['review', 'dossier', 'statut'],
+    scan: ['scan', 'scans'],
   };
   const ALIAS = {};
   for (const [k, names] of Object.entries(FIELDS)) for (const n of names) ALIAS[n] = k;
@@ -326,6 +328,8 @@ const Query = (() => {
      { raw, why, name }; it holds back nothing. ctx says what the report
      knows, and everything in it is optional: { noted: [field names],
      cats: { key: [names] }, states: [names], levels: [names], reviews: [names],
+     scans: [the domains that share a value with it], or false where the other
+     scans cannot be asked,
      holds(text): whether some value has that text }. */
   function parse(text, ctx) {
     const terms = [], errors = [], c = ctx || {};
@@ -371,6 +375,8 @@ const Query = (() => {
       } else if (field === 'state' && unknown(c.states)) bad('state', unknown(c.states));
       else if (field === 'level' && unknown(c.levels)) bad('level', unknown(c.levels));
       else if (field === 'review' && k.value !== '*' && unknown(c.reviews)) bad('review', unknown(c.reviews));
+      else if (field === 'scan' && c.scans === false) bad('scan');
+      else if (field === 'scan' && c.scans && !re && any[0] !== '*' && !any.some(v => c.scans.some(d => (k.exact ? d === v : d.includes(v))))) bad('scan_name');
       else terms.push(t);
     }
     return { terms, errors };
@@ -379,7 +385,7 @@ const Query = (() => {
   /* read: how to read a finding. value(f) the value, text(f) the folded text
      to search, notes(f) what was noted beside it as [name, text, [parts]],
      cat(f) state(f) level(f) review(f) the folded names each answers to, the
-     key first, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
+     key first, scans(f) the domains whose scan has it too, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
      its months or null, captures(f) their number, numbers(f) the captures it
      was seen on, facet(f, name) what is worked out from the value (id, shape,
      ext, folder, site, net, range), sharing(words) the set of the captures
@@ -423,6 +429,8 @@ const Query = (() => {
         // "*": sorted, whatever the state; the first name of one that is not is "none".
         case 'review': if (t.any[0] === '*') return (f) => read.review(f)[0] !== 'none'; // falls through
         case 'state': case 'level': return (f) => t.any.some(v => _named(read[t.field](f), v));
+        // "*": another scan has it, whichever.
+        case 'scan': return (f) => (t.any[0] === '*' ? read.scans(f).length > 0 : among(t, read.scans(f)));
         case 'host': return (f) => read.hosts(f).some(h => host(t, h));
         case 'page': return (f) => among(t, read.pages(f));
         case 'id': case 'shape': case 'ext': case 'folder': case 'site': case 'net': case 'range': return (f) => among(t, read.facet(f, t.field));

@@ -233,6 +233,40 @@ MIGRATIONS: list[tuple[int, str]] = [
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS idx_scan_kept_pages_scan ON scan_kept_pages(url_id);
     """),
+    # The values of each scan that name somebody or something, for a report to
+    # say which of them the other scans have (services/value_index.py). The
+    # rows of a scan are kept together, under a number of its own rather than
+    # its url_id, which would be written twice in each of its thousands of
+    # rows. The index holds all that a search compares. No owner here: it is
+    # read in jobs. A secret is there by its fingerprint only. Filled by the
+    # scans to come, and by value_index.catch_up for those already stored: the
+    # migration itself reads none, so that a large base starts at once.
+    # Deleted with its scan (delete_job) and swept with the expired ones
+    # (delete_expired_jobs).
+    (28, """
+        CREATE TABLE IF NOT EXISTS scan_index (
+            id       INTEGER PRIMARY KEY,
+            url_id   TEXT NOT NULL UNIQUE,
+            version  INTEGER NOT NULL,
+            kept     INTEGER NOT NULL,
+            left_out INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS scan_values (
+            scan        INTEGER NOT NULL,
+            n           INTEGER NOT NULL,
+            kind        TEXT NOT NULL,
+            norm        TEXT NOT NULL,
+            category    TEXT NOT NULL,
+            at          INTEGER NOT NULL,
+            shown       TEXT,
+            first_seen  TEXT,
+            last_seen   TEXT,
+            presence    TEXT,
+            presence_at TEXT,
+            PRIMARY KEY (scan, n)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS idx_scan_values_norm ON scan_values(norm, kind);
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -247,7 +281,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26, 27}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26, 27, 28}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -787,6 +821,7 @@ async def delete_job(url_id: str) -> bool:
         await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_kept_pages WHERE url_id = ?", (url_id,))
+        await delete_scan_values(db, url_id)
         await db.commit()
         removed = cur.rowcount > 0
     finally:
@@ -811,6 +846,13 @@ async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
         "DELETE FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
         (span[0], span[1], url_id))
     await db.execute("DELETE FROM scan_pages_range WHERE url_id = ?", (url_id,))
+
+
+async def delete_scan_values(db: aiosqlite.Connection, url_id: str) -> None:
+    """Remove a scan from the index of the values the scans share, inside the
+    caller's transaction (services/value_index.py)."""
+    await db.execute("DELETE FROM scan_values WHERE scan IN (SELECT id FROM scan_index WHERE url_id = ?)", (url_id,))
+    await db.execute("DELETE FROM scan_index WHERE url_id = ?", (url_id,))
 
 
 async def save_scan_urls(url_id: str, version: int, data: bytes) -> None:
@@ -1230,6 +1272,10 @@ async def delete_expired_jobs() -> int:
         # And what they say of the pages on disk, which page_cache.sweep()
         # deletes next.
         await db.execute("DELETE FROM scan_kept_pages WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And the values that made them findable from the other scans.
+        await db.execute("DELETE FROM scan_values WHERE scan IN"
+                         " (SELECT id FROM scan_index WHERE url_id NOT IN (SELECT url_id FROM jobs))")
+        await db.execute("DELETE FROM scan_index WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:

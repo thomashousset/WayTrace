@@ -9,7 +9,10 @@ stops when it is refused.
 
 **If you run your own instance, read this before updating.**
 
-- Nothing has to change in `.env`. Database migrations 26 and 27 run at start.
+- Nothing has to change in `.env`. Database migrations 26 to 28 run at start.
+  The scans already saved are then read one by one, beside the server, for what
+  they have in common: with hundreds of them it takes a few minutes, during which
+  a search says how many are left.
 - If you start uvicorn with a command of your own, add `--no-proxy-headers`:
   without it, uvicorn believes the `X-Forwarded-For` of a request that comes
   from the same machine even with `TRUST_PROXY_HEADERS=0`. The image, the
@@ -59,6 +62,18 @@ string, a database and its dump), then what is worth comparing for its kind.
 "Look elsewhere" names the outside services where a value can be searched and
 what each one learns by it; nothing opens without a click, nothing is offered
 for a secret, and an address of the target is copied rather than opened.
+
+**From one scan to the others.** An address, an account, a company number, the
+same Google Analytics, the same icon, the fingerprint of the same password: what
+a report has in common with your scans of other domains is written beside the
+value. Its detail gives the period and the state there, and opens the other
+report on it. The filters have a line for each of those domains, `scan:*` lists
+everything shared, and the table can be gathered by the other scan. My scans
+looks a value up in every scan, and so do `POST /api/search` and
+`python -m waytrace search`. Only what names somebody or something is compared,
+never the libraries, the fonts or the paths; a secret is known by its fingerprint
+alone. The index stays in the database of the instance, sends nothing, and goes
+with the scan.
 
 **The site drawn year by year.** One layer per year of first appearance, as
 thick as what is left of it: at the top of the report, where it chooses the
