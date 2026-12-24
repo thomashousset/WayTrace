@@ -1483,17 +1483,18 @@
     }
 
     /* Search in the archived pages: what matched, page by page. */
-    .page-search-results { display: flex; flex-direction: column; gap: var(--sp-1-5); margin-top: var(--sp-3); }
+    .page-search-results { display: flex; flex-direction: column; margin-top: var(--sp-3); }
     .page-search-results:empty { display: none; }
     .ps-note { padding: var(--sp-1-5) 0; font-size: var(--fs-sm); color: var(--text-dim); }
     .ps-count { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
-    .ps-hit { display: block; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: background-color var(--dur-1), border-color var(--dur-1); }
-    .ps-hit:hover { background: var(--surface2); border-color: var(--border-hover); }
+    .ps-hit { display: block; padding: var(--sp-2); border-top: 1px solid var(--border-subtle); transition: background-color var(--dur-1); }
+    .ps-hit:last-child { border-bottom: 1px solid var(--border-subtle); }
+    .ps-hit:hover { background: var(--surface2); }
     .ps-hit-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
     .ps-hit-url { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
     .ps-hit-date { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .ps-hit-snippet { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
-    .ps-hit-snippet mark { padding: 0 2px; border-radius: 2px; background: var(--surface3); color: var(--text); }
+    .ps-hit-snippet mark { border-radius: 2px; background: var(--mark); color: var(--text); }
 
     /* The link from a finding to the archived page it was read on. */
     .src-link { color: var(--text-dim); font-size: var(--fs-xs); border-radius: 2px; cursor: pointer; }
@@ -2730,6 +2731,8 @@
       .dt.tl-log .c-val { order: -2; }
       .dt.tl-log .tl-open { position: absolute; }
       .tl-sec .r2-dtools { flex: 1 1 100%; }
+      .tl-sec .r2-dtools > .r2-groupby { flex: 1 1 0; }
+      .tl-sec .r2-dtools > .r2-groupby:first-child { flex-grow: 1.15; }
       .tl-sec .r2-groupby { flex: 1; }
       .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
