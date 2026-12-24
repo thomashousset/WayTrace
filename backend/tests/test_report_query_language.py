@@ -117,8 +117,8 @@ def test_no_expression_can_hold_the_tab():
 
 @needs_node
 def test_a_search_that_takes_too_long_stops_and_says_so():
-    out = page("""page.run("_r2Read.text = (f) => { const t = Date.now(); while (Date.now() - t < 100); return ''; }");
-      page.run("report2State.filter = 'jane'"); page.run('report2Render()');
+    out = page("""page.run("_r2Read.first = (f) => { const t = Date.now(); while (Date.now() - t < 100); return null; }");
+      page.run("report2State.filter = 'before:2012'"); page.run('report2Render()');
       out.read = page.run('_r2Q.read'); out.html = page.el('r2-main').innerHTML;""", JOB)
     assert 0 < out["read"] < 6
     assert f"it stopped after {out['read']} of the 6 findings" in out["html"]

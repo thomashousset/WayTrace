@@ -1032,7 +1032,7 @@ const I18N_EN = {
   'cf.where': "Kept in this browser only, for this domain. Nothing is sent, and a shared link does not carry it.",
   'cf.given': "Written in this file when it was exported.",
   'cf.refused': "This browser refused to keep it: private window, or no room left.",
-  'cf.sel': "Sort as",
+  'cf.sel': "Mark as",
   'cf.sel_none': "not sorted",
   'cf.said': "{v}: {s}",
   'cf.export': "Add my case file ({n})",
@@ -8305,7 +8305,7 @@ function _r2ReadUrlState(query) {
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
   // "gone" is the undetermined state: not seen at the last capture, and no
   // proof of removal either.
-  s.presence = ['live', 'gone', 'removed'].includes(p.get('p')) ? p.get('p') : 'all';
+  s.presence = Object.keys(R2_STATE).includes(p.get('p')) ? p.get('p') : 'all';
   const y = (v) => (/^\d{4}$/.test(v || '') ? parseInt(v, 10) : null);
   const from = y(p.get('from')), to = y(p.get('to'));
   s.period = (from != null && to != null && from <= to) ? { from, to } : null;
@@ -8348,7 +8348,8 @@ const _r2Read = {
   cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
-  pages: (f) => f._addr || (f._addr = _r2PagesOf(f).map(p => Query.fold(String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1')))),
+  pages: (f) => f._addr || (f._addr = [...new Set(_r2PagesOf(f).map(p => p.addr || (p.addr = Query.fold(String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1')))))]),
+  hosts: (f) => f._hosts || (f._hosts = [...new Set(_r2Read.pages(f).map(u => u.split('/')[0]))]),
   first: (f) => _r2Month(f.first_seen), last: (f) => _r2Month(f.last_seen),
   captures: (f) => _r2Captures(f),
   numbers: (f) => _r2PagesOf(f).map(p => p.n),
@@ -8365,7 +8366,7 @@ const _r2Read = {
 let _r2CatWords = {};
 // What links the findings to one another, worked out once, when first asked for.
 function _r2Links() { return _r2.links || (_r2.links = Pivots.index(_r2.findings, _r2PivotCtx())); }
-function _r2PivotCtx() { return { notes: _r2Notes, pages: _r2Read.pages, domain: String((_r2.job && _r2.job.domain) || '').toLowerCase() }; }
+function _r2PivotCtx() { return { notes: _r2Notes, pages: _r2Read.pages, hosts: _r2Read.hosts, domain: String((_r2.job && _r2.job.domain) || '').toLowerCase() }; }
 // What this report knows, for the search field to say what it does not.
 function _r2Known() {
   if (_r2.known) return _r2.known;
@@ -8384,7 +8385,10 @@ let _r2Q = { text: null, of: null, hits: new Map(), errors: [], words: [], read:
 function _r2Matcher() {
   const text = (report2State.filter || '').trim();
   if (_r2Q.text !== text || _r2Q.of !== _r2.findings) {
-    const q = Query.parse(text, _r2Known()), fits = Query.matcher(q, _r2Read), hits = new Map(), t0 = performance.now();
+    const q = Query.parse(text, _r2Known()), fits = Query.matcher(q, _r2Read), hits = new Map();
+    // What is worked out once for a report is not counted against the search.
+    _r2.findings.forEach((f, i) => { _r2Read.text(f); if (!i) fits(f); });
+    const t0 = performance.now();
     let read = 0;
     for (const f of _r2.findings) {
       if (performance.now() - t0 > R2_SEARCH_MS) break;
@@ -8415,9 +8419,12 @@ function _r2PagesOf(f) {
   }
   return (f._pg = out);
 }
+// One object per capture, whatever the number of values it shows.
 function _r2PageAt(n) {
+  const all = _r2.captures || (_r2.captures = []);
+  if (all[n]) return all[n];
   const r = _r2.job.pages[n - 1];
-  return { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
+  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
 }
 function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).length : (f.occurrences || 1); }
 
@@ -8437,10 +8444,13 @@ function _r2ApplyPresence(list) {
 }
 // A level by its word in the reader's language; the key stays LEAK, PIVOT...
 function _tierName(tier) { return t('lvl.' + String(tier).toLowerCase()); }
+// Every state a value can be in, in the order of the rail: its shape, its word,
+// what it means, its rank in a sort. R2_STATE_WORDS holds the words the search
+// takes for each; _r2State() decides which one a value is in.
 const R2_STATE = {
-  live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t' },
-  removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t' },
-  gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t' },
+  live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t', rank: 1 },
+  removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t', rank: 0 },
+  gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t', rank: 2 },
 };
 function _r2StateTag(f) {
   const s = R2_STATE[_r2State(f)];
@@ -8534,7 +8544,7 @@ function _r2SortKey(f, col) {
   switch (col) {
     case 'value': return f.value.toLowerCase();
     case 'cat': return _r2TierRank(f.category) * 100 + _r2.found.indexOf(f.category);
-    case 'state': return ({ removed: 0, live: 1, gone: 2 })[_r2State(f)];
+    case 'state': return R2_STATE[_r2State(f)].rank;
     case 'first': return f.first_seen || '';
     case 'last': return f.last_seen || '';
     case 'src': return _r2SrcDate(f) || '';
@@ -9081,7 +9091,7 @@ function report2RenderRail() {
   const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
   // The states, with what each would show given the other filters.
-  const by = { removed: 0, live: 0, gone: 0 };
+  const by = Object.fromEntries(Object.keys(R2_STATE).map(k => [k, 0]));
   { const p = s.presence; s.presence = 'all';
     try { for (const f of _r2List().rows) by[_r2State(f)] += 1; } finally { s.presence = p; } }
   const state = (key) => `<button type="button" class="r2-rlink${s.presence === key ? ' on' : ''}${by[key] ? '' : ' scrub-empty'}" data-fk="pres:${key}" aria-pressed="${s.presence === key}" title="${escAttr(t(R2_STATE[key].tip))}" onclick="report2SetPresence(${jsArg(key)})">`
@@ -9102,7 +9112,7 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
-    + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${state('live')}${state('removed')}${state('gone')}</div>`
+    + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).map(state).join('')}</div>`
     + _caseRail(kept)
     + groups
     + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
@@ -9838,7 +9848,8 @@ function _r2Axis() {
   const mid = Math.round((y0 + y1) / 2);
   const at = (y) => _r2Pct(y * 12).toFixed(1) + '%';
   return `<span class="axis"><span class="axis-in"><i class="ax-l" style="--x:0%">${y0}</i>`
-    + (mid > y0 && mid < y1 ? `<i style="--x:${at(mid)}">${mid}</i>` : '')
+    // Not when a short history puts it against one of the two others.
+    + (mid > y0 && mid < y1 && Math.abs(_r2Pct(mid * 12) - 50) <= 6 ? `<i style="--x:${at(mid)}">${mid}</i>` : '')
     + `<i class="ax-r" style="--x:100%">${y1}</i></span></span>`;
 }
 function _r2Th(col, label, cls, full) {
@@ -10023,6 +10034,7 @@ function report2AddQuery(piece, only) {
   const s = report2State;
   if (only) { s.openCat = '__all__'; s.tier = null; s.pick = null; s.presence = 'all'; s.period = null; }
   if (s.view !== 'activity') s.view = 'cats';
+  if (document.body.classList.contains('fd-open') && !_fdDocked()) closeFindingDrawer();
   if (s.group && piece.startsWith(s.group + ':')) s.group = '';
   report2Filter(only ? piece : Query.toggle(s.filter, piece));
   _r2SyncUrl(true);
@@ -11158,10 +11170,10 @@ function _caseDraw() {
 }
 /* After a decision: the detail, the lines of these findings and the rail. The
    table is drawn again only when it is filtered or gathered by the case file. */
-function _caseChanged(list) {
+function _caseChanged(list, writing) {
   _r2.known = null; _r2Q.text = null;
   for (const f of list || _r2.findings) f._txt = null;
-  _caseDraw();
+  if (!writing) _caseDraw();
   _caseExportLine();
   if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
   for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
@@ -11211,13 +11223,11 @@ function report2CaseNoteOpen() {
 function report2CaseNote(el) {
   const f = _r2.findings[Number(el.dataset.i)];
   if (!f || ((_caseOf(f) || {}).n || '') === el.value.trim()) return;
+  _r2.caseRefused = !_r2.case.setAll([f], { note: el.value });
+  if (_r2.caseRefused) { _caseDraw(); return; }
   // The field stays as it is while it is written in: only the lines follow.
-  const box = document.getElementById('fd-case'), c = _r2.case;
-  _r2.caseRefused = !c.setAll([f], { note: el.value });
-  if (_r2.caseRefused) { if (box) _caseDraw(); return; }
   _r2.noteOpen = _r2.idx.get(f);
-  const at = _r2.openIdx; _r2.openIdx = null;
-  try { _caseChanged([f]); } finally { _r2.openIdx = at; }
+  _caseChanged([f], true);
 }
 const report2CaseNoteSoon = _debounce((el) => report2CaseNote(el), 500);
 function report2CaseNoteKey(ev) {
@@ -11298,7 +11308,7 @@ function _fdGroups(f) {
     const n = _r2.findings.reduce((k, g) => k + (g !== f && fits(g) ? 1 : 0), 0);
     if (n) list.push({ kind, key, idx: { length: n }, wide: true, query: [query] });
   };
-  for (const h of [...new Set(_r2Read.pages(f).map(u => u.split('/')[0]))].slice(0, 3)) more('host', h, ['host', h, true], g => _r2Read.pages(g).some(u => u.split('/')[0] === h));
+  for (const h of _r2Read.hosts(f).slice(0, 3)) more('host', h, ['host', h, true], g => _r2Read.hosts(g).includes(h));
   const m = String(f.first_seen || '').slice(0, 7);
   if (/^\d{4}-\d{2}$/.test(m)) more('month', m, ['new', m, false], g => String(g.first_seen || '').slice(0, 7) === m);
   return list;

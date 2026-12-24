@@ -33,7 +33,7 @@ SITE = [
     _f("hidden_fields", "subject:Hello", form_action="/cgi-bin/formmail.pl", name="subject"),
 ]
 RUN = f"""const F = {json.dumps(SITE)};
-  const ctx = {{ domain: 'acme.example', notes: (f) => M.notes(f.metadata), pages: () => ['acme.example/debug.php'] }};
+  const ctx = {{ domain: 'acme.example', notes: (f) => M.notes(f.metadata), pages: () => ['acme.example/debug.php'], hosts: () => ['acme.example'] }};
   const ix = M.index(F, ctx), at = (v) => F.findIndex(f => f.value.startsWith(v));
   const groups = (v) => M.inside(at(v), F, ix, ctx).map(g => [g.kind, g.sort || g.name || '', g.key, g.idx.map(i => F[i].value)]);
 """
@@ -80,7 +80,7 @@ def test_the_other_groups_follow_the_table():
 def test_what_the_whole_site_carries_links_nothing_and_a_wide_group_says_so():
     out = module("pivots.js", """
       const F = Array.from({ length: 60 }, (_, i) => ({ category: 'assets', value: `/x/${i % 2 ? 'a' : 'b'}-${i}.js`, metadata: { note: 'theme_acme' } }));
-      const ctx = { domain: 'a.example', notes: (f) => M.notes(f.metadata), pages: () => ['a.example/'] }, ix = M.index(F, ctx);
+      const ctx = { domain: 'a.example', notes: (f) => M.notes(f.metadata), pages: () => ['a.example/'], hosts: () => ['a.example'] }, ix = M.index(F, ctx);
       out = [ix.by.size, M.inside(0, F, ix, ctx).map(g => [g.kind, g.idx.length, g.wide])];""")
     assert out == [0, [["folder", 59, True], ["shape", 29, False]]]
 
@@ -170,7 +170,7 @@ def test_a_long_hostile_value_is_read_in_a_moment():
     out = module("pivots.js", """
       const long = ['a'.repeat(50000), 'a.'.repeat(25000), 'a-1'.repeat(16000), 'a_'.repeat(25000), '1'.repeat(50000), 'a@'.repeat(25000), 'x.sql'.repeat(10000) + 'x', '//a:'.repeat(12000)];
       const F = long.flatMap(v => ['html_comments', 'persons', 'emails', 'endpoints'].map(category => ({ category, value: v, metadata: { url: v, note: v, list: [v, v] } })));
-      const ctx = { domain: 'a.example', notes: (f) => M.notes(f.metadata), pages: () => [] }, t = performance.now();
+      const ctx = { domain: 'a.example', notes: (f) => M.notes(f.metadata), pages: () => [], hosts: () => [] }, t = performance.now();
       const ix = M.index(F, ctx); F.forEach((f, i) => { M.inside(i, F, ix, ctx); M.outside(f, ctx); });
       out = performance.now() - t;""")
     assert out < 4000
