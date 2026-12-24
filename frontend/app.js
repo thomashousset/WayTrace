@@ -1145,6 +1145,116 @@ const I18N_EN = {
   'xs.waiting1': "{n} older scan is still being read and is not searched yet.",
   'xs.cut': "{n} scans have more values than are kept for this search: some may be missing.",
   'xs.cut1': "{n} scan has more values than are kept for this search: some may be missing.",
+  // The watched terms and the saved searches (terms.js, watch.js).
+  'tm.title': "Watched terms",
+  'tm.lead': "Names, e-mails, phone numbers, domains, identifiers. Each report says which of them its findings hold and, when you ask, which are in the text of its pages.",
+  'tm.kept': "The list stays in this browser: it is never sent to the server. Anyone who uses this browser can read it, and it goes when the data of this site is erased.",
+  'tm.in': "Terms to add, one per line",
+  'tm.in_d': "Semicolons and tabs separate terms too. A line that starts with “# ” names the case of the lines after it.",
+  'tm.group': "Case",
+  'tm.group_ph': "optional",
+  'tm.add': "Add",
+  'tm.added': "{n} terms added.",
+  'tm.added1': "{n} term added.",
+  'tm.added_s': "{n} searches added.",
+  'tm.added_s1': "{n} search added.",
+  'tm.had': "{n} were already there.",
+  'tm.had1': "{n} was already there.",
+  'tm.short': "{n} left out: under three letters or digits, a term is found everywhere.",
+  'tm.short1': "{n} left out: under three letters or digits, a term is found everywhere.",
+  'tm.long': "{n} left out: over {m} characters.",
+  'tm.long1': "{n} left out: over {m} characters.",
+  'tm.full': "The list is full: {n} terms and 200 cases at most.",
+  'tm.refused': "This browser refused to keep the change: private window, or no room left. Nothing was changed.",
+  'tm.damaged': "What this browser had stored could not be read, in whole or in part. It stays as it is until you add, change or erase something here.",
+  'tm.list': "The list",
+  'tm.empty': "No term yet.",
+  'tm.nogroup': "No case",
+  'tm.n': "{n} terms",
+  'tm.n1': "{n} term",
+  'tm.on': "Compare with the reports",
+  'tm.rename': "Rename",
+  'tm.rename_ok': "Save the name",
+  'tm.del': "Delete {t}",
+  'tm.del_g': "Delete “{g}” and its {n} terms?",
+  'tm.del_g1': "Delete “{g}” and its term?",
+  'tm.gone': "Deleted: {t}",
+  'tm.term': "Term",
+  'tm.kind': "Compared as",
+  'tm.k.email': "e-mail",
+  'tm.k.domain': "domain",
+  'tm.k.url': "address",
+  'tm.k.number': "number",
+  'tm.k.name': "name",
+  'tm.k.phrase': "phrase",
+  'tm.k.id': "identifier",
+  'tm.k.word': "word",
+  'tm.s': "Saved searches",
+  'tm.s_btn': "Searches",
+  'tm.s_name': "Name",
+  'tm.s_q': "Search",
+  'tm.s_how': "In a report, the Searches menu beside the search field runs them, and keeps the one in the field under a name. The same name again replaces it.",
+  'tm.s_keep_l': "Keep this search under a name",
+  'tm.s_keep': "Keep",
+  'tm.s_none': "Type a search in the field to keep it here under a name.",
+  'tm.s_kept': "Search kept: {s}",
+  'tm.s_full': "200 searches at most: delete one first.",
+  'tm.menu_d': "The list, the saved searches, import and export",
+  'tm.file': "File",
+  'tm.file_d': "The exported file holds the terms, the cases and the searches in clear. Importing adds to what is here: a file exported from this page, or a text with a term per line.",
+  'tm.export': "Export",
+  'tm.import': "Import",
+  'tm.imp_bad': "This is neither a list exported from this page nor a text file under 4 MB.",
+  'tm.clear': "Erase everything",
+  'tm.clear_q': "Erase every term, case and saved search from this browser?",
+  'tm.cleared': "Everything was erased from this browser.",
+  'tm.how': "How terms are compared",
+  'tm.how_h': "<ul><li>Case and accents are ignored, except the accents of a domain or an e-mail.</li><li>A term stands for whole words: “ann” is not found in “annual”.</li><li>A name of two to five words is found in any order, with a comma, a hyphen or a line break between them.</li><li>A phone number is found however it is grouped. The French form 01… and the international form +33 1… are the same; for other countries, add both.</li><li>A domain is found in its subdomains and e-mails, not in a longer domain that starts with it.</li><li>The addresses of the pages are not compared, only the findings and the texts.</li></ul>",
+  'tm.any': "Any of them",
+  'tm.none': "No watched term",
+  'tm.mark': "watched: {t}",
+  'tm.markn': "watched: {t} and {n} more",
+  'tm.mark_in': "watched: {t}, in {w}",
+  'tm.mark_own': "watched term",
+  'tm.where': "Where",
+  'tm.in_value': "in the value",
+  'tm.in_key': "same identifier, written another way",
+  'tm.only': "List the findings that hold {t}",
+  'tm.rail': "{k} of your {n} terms are in the findings.",
+  'tm.rail1': "Your term is in the findings.",
+  'tm.rail0': "None of your {n} terms is in the findings.",
+  'tm.rail01': "Your term is not in the findings.",
+  'tm.nokeys': "Identifiers written another way could not be compared: the server did not answer.",
+  'tm.to_text': "Look in the page texts",
+  'tm.edit': "Edit the list",
+  'tm.make': "Make the list",
+  'tm.follow': "Watch",
+  'tm.follow_d': "Add this value to your watched terms, in this browser",
+  'tm.followed': "Added to your watched terms",
+  'tm.followed_in': "Added to your watched terms, in “{g}”",
+  'tm.t_empty': "Your list of names, e-mails, numbers and domains can be looked for in all these texts at once.",
+  'tm.t_what': "The text kept of the pages is brought from the server to this browser, which looks for the terms in it. The terms are not sent.",
+  'tm.t_go': "Look for my {n} terms",
+  'tm.t_go1': "Look for my term",
+  'tm.t_stop': "Stop",
+  'tm.t_run': "{n} pages read of {m}",
+  'tm.t_failed': "The texts could not all be read. Check that the server is running, then try again.",
+  'tm.t_none_kept': "This scan kept no text of its pages.",
+  'tm.t_found': "{n} terms found.",
+  'tm.t_found1': "{n} term found.",
+  'tm.t_read': "The texts of {n} captures were read.",
+  'tm.t_read1': "The text of {n} capture was read.",
+  'tm.t_cut': "The first {n} places are listed, there are more.",
+  'tm.t_pages': "{n} pages",
+  'tm.t_pages1': "{n} page",
+  'tm.t_all': "Show the {n} terms",
+  'tm.t_all1': "Show the term",
+  'tm.t_not': "{n} terms are not in these texts",
+  'tm.t_not1': "{n} term is not in these texts",
+  'tm.t_open': "Open the latest capture that has it, on web.archive.org",
+  'rp.g.term': "watched term",
+  'qe.term': "a saved copy does not hold your watched terms",
+  'qe.term_name': "no watched term or case has that name",
   'qe.review': "to check, kept, set aside, none or note is expected",
   'kb.review': "To check, keep, set aside: the open finding or the selection",
   'kb.c': "Write a note on the open finding",
@@ -1433,7 +1543,7 @@ const I18N_EN = {
   'rp.text.label': "Any word of the archived pages, extracted or not",
   'rp.text.n1': "1 page",
   'rp.text.n': "{n} pages",
-  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>also found in another of your scans, in the scan of that domain</td></tr></tbody></table>",
+  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>also found in another of your scans, in the scan of that domain</td></tr><tr class='q-scan'><td><code>term:*</code> <code>term:\"jane doe\"</code></td><td>holds one of your watched terms, that one or one of the case of that name</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
@@ -2414,7 +2524,7 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage et votre dossier (les statuts et les notes que vous donnez aux trouvailles, rangés sous le nom du domaine). Rien de tout cela n'est envoyé au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage, votre dossier (les statuts et les notes que vous donnez aux trouvailles, rangés sous le nom du domaine), vos termes suivis et vos recherches enregistrées. Pour chercher ces termes, votre navigateur reçoit du serveur le texte des pages et compare lui-même. Rien de tout cela n'est envoyé au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
@@ -2967,6 +3077,116 @@ const I18N = {
     'xs.cut': "{n} scans ont plus de valeurs que cette recherche n'en garde : il peut en manquer.",
     'xs.cut1': "{n} scan a plus de valeurs que cette recherche n'en garde : il peut en manquer.",
     'No scan of a domain with that name.': "Aucun scan d'un domaine de ce nom.",
+    // Les termes suivis et les recherches enregistrées (terms.js, watch.js).
+    'tm.title': "Termes suivis",
+    'tm.lead': "Noms, e-mails, téléphones, domaines, identifiants. Chaque rapport dit lesquels figurent dans ses trouvailles et, à votre demande, dans le texte de ses pages.",
+    'tm.kept': "La liste reste dans ce navigateur : elle n'est jamais envoyée au serveur. Quiconque utilise ce navigateur peut la lire, et elle disparaît si les données de ce site sont effacées.",
+    'tm.in': "Termes à ajouter, un par ligne",
+    'tm.in_d': "Le point-virgule et la tabulation séparent aussi les termes. Une ligne qui commence par « # » suivi d'un espace nomme l'affaire des lignes suivantes.",
+    'tm.group': "Affaire",
+    'tm.group_ph': "facultatif",
+    'tm.add': "Ajouter",
+    'tm.added': "{n} termes ajoutés.",
+    'tm.added1': "{n} terme ajouté.",
+    'tm.added_s': "{n} recherches ajoutées.",
+    'tm.added_s1': "{n} recherche ajoutée.",
+    'tm.had': "{n} y étaient déjà.",
+    'tm.had1': "{n} y était déjà.",
+    'tm.short': "{n} écartés : sous trois lettres ou chiffres, un terme se trouve partout.",
+    'tm.short1': "{n} écarté : sous trois lettres ou chiffres, un terme se trouve partout.",
+    'tm.long': "{n} écartés : plus de {m} caractères.",
+    'tm.long1': "{n} écarté : plus de {m} caractères.",
+    'tm.full': "La liste est pleine : {n} termes et 200 affaires au plus.",
+    'tm.refused': "Ce navigateur a refusé de garder la modification : fenêtre privée, ou plus de place. Rien n'a été modifié.",
+    'tm.damaged': "Ce que ce navigateur avait enregistré n'a pas pu être lu, en tout ou en partie. Rien n'y est touché tant que vous n'ajoutez, ne modifiez ou n'effacez rien ici.",
+    'tm.list': "La liste",
+    'tm.empty': "Aucun terme pour l'instant.",
+    'tm.nogroup': "Sans affaire",
+    'tm.n': "{n} termes",
+    'tm.n1': "{n} terme",
+    'tm.on': "Comparer aux rapports",
+    'tm.rename': "Renommer",
+    'tm.rename_ok': "Garder ce nom",
+    'tm.del': "Supprimer {t}",
+    'tm.del_g': "Supprimer « {g} » et ses {n} termes ?",
+    'tm.del_g1': "Supprimer « {g} » et son terme ?",
+    'tm.gone': "Supprimé : {t}",
+    'tm.term': "Terme",
+    'tm.kind': "Comparé comme",
+    'tm.k.email': "e-mail",
+    'tm.k.domain': "domaine",
+    'tm.k.url': "adresse",
+    'tm.k.number': "numéro",
+    'tm.k.name': "nom",
+    'tm.k.phrase': "expression",
+    'tm.k.id': "identifiant",
+    'tm.k.word': "mot",
+    'tm.s': "Recherches enregistrées",
+    'tm.s_btn': "Recherches",
+    'tm.s_name': "Nom",
+    'tm.s_q': "Recherche",
+    'tm.s_how': "Dans un rapport, le menu Recherches, à côté du champ, les relance et garde sous un nom celle qui est dans le champ. Le même nom la remplace.",
+    'tm.s_keep_l': "Garder cette recherche sous un nom",
+    'tm.s_keep': "Garder",
+    'tm.s_none': "Tapez une recherche dans le champ pour la garder ici sous un nom.",
+    'tm.s_kept': "Recherche gardée : {s}",
+    'tm.s_full': "200 recherches au plus : supprimez-en une d'abord.",
+    'tm.menu_d': "La liste, les recherches enregistrées, l'import et l'export",
+    'tm.file': "Fichier",
+    'tm.file_d': "Le fichier exporté contient en clair les termes, les affaires et les recherches. L'import s'ajoute à ce qui est ici : un fichier exporté de cette page, ou un texte avec un terme par ligne.",
+    'tm.export': "Exporter",
+    'tm.import': "Importer",
+    'tm.imp_bad': "Ce n'est ni une liste exportée de cette page, ni un fichier texte de moins de 4 Mo.",
+    'tm.clear': "Tout effacer",
+    'tm.clear_q': "Effacer de ce navigateur tous les termes, affaires et recherches enregistrées ?",
+    'tm.cleared': "Tout a été effacé de ce navigateur.",
+    'tm.how': "Comment les termes sont comparés",
+    'tm.how_h': "<ul><li>Majuscules et accents ne comptent pas, sauf les accents d'un domaine ou d'un e-mail.</li><li>Un terme désigne des mots entiers : « ann » n'est pas trouvé dans « annuel ».</li><li>Un nom de deux à cinq mots est trouvé dans n'importe quel ordre, avec une virgule, un tiret ou un retour à la ligne entre eux.</li><li>Un numéro de téléphone est trouvé quel que soit son découpage. La forme française 01… et la forme internationale +33 1… sont la même ; pour les autres pays, ajoutez les deux.</li><li>Un domaine est trouvé dans ses sous-domaines et ses e-mails, pas dans un domaine plus long qui commence comme lui.</li><li>Les adresses des pages ne sont pas comparées, seulement les trouvailles et les textes.</li></ul>",
+    'tm.any': "L'un d'eux",
+    'tm.none': "Aucun terme suivi",
+    'tm.mark': "suivi : {t}",
+    'tm.markn': "suivi : {t} et {n} de plus",
+    'tm.mark_in': "suivi : {t}, dans {w}",
+    'tm.mark_own': "terme suivi",
+    'tm.where': "Où",
+    'tm.in_value': "dans la valeur",
+    'tm.in_key': "même identifiant, écrit autrement",
+    'tm.only': "Lister les trouvailles qui contiennent {t}",
+    'tm.rail': "{k} de vos {n} termes sont dans les trouvailles.",
+    'tm.rail1': "Votre terme est dans les trouvailles.",
+    'tm.rail0': "Aucun de vos {n} termes n'est dans les trouvailles.",
+    'tm.rail01': "Votre terme n'est pas dans les trouvailles.",
+    'tm.nokeys': "Les identifiants écrits autrement n'ont pas pu être comparés : le serveur n'a pas répondu.",
+    'tm.to_text': "Chercher dans les pages",
+    'tm.edit': "Modifier la liste",
+    'tm.make': "Dresser la liste",
+    'tm.follow': "Suivre",
+    'tm.follow_d': "Ajouter cette valeur à vos termes suivis, dans ce navigateur",
+    'tm.followed': "Ajouté à vos termes suivis",
+    'tm.followed_in': "Ajouté à vos termes suivis, dans « {g} »",
+    'tm.t_empty': "Votre liste de noms, d'e-mails, de numéros et de domaines peut être cherchée d'un coup dans tous ces textes.",
+    'tm.t_what': "Le texte gardé des pages est apporté du serveur à ce navigateur, qui y cherche les termes. Les termes ne sont pas envoyés.",
+    'tm.t_go': "Chercher mes {n} termes",
+    'tm.t_go1': "Chercher mon terme",
+    'tm.t_stop': "Arrêter",
+    'tm.t_run': "{n} pages lues sur {m}",
+    'tm.t_failed': "Les textes n'ont pas tous pu être lus. Vérifiez que le serveur tourne, puis recommencez.",
+    'tm.t_none_kept': "Ce scan n'a gardé aucun texte de ses pages.",
+    'tm.t_found': "{n} termes trouvés.",
+    'tm.t_found1': "{n} terme trouvé.",
+    'tm.t_read': "Les textes de {n} captures ont été lus.",
+    'tm.t_read1': "Le texte de {n} capture a été lu.",
+    'tm.t_cut': "Les {n} premiers emplacements sont listés, il y en a d'autres.",
+    'tm.t_pages': "{n} pages",
+    'tm.t_pages1': "{n} page",
+    'tm.t_all': "Afficher les {n} termes",
+    'tm.t_all1': "Afficher le terme",
+    'tm.t_not': "{n} termes ne sont pas dans ces textes",
+    'tm.t_not1': "{n} terme n'est pas dans ces textes",
+    'tm.t_open': "Ouvrir la dernière capture qui le contient, sur web.archive.org",
+    'rp.g.term': "terme suivi",
+    'qe.term': "une copie enregistrée ne contient pas vos termes suivis",
+    'qe.term_name': "aucun terme suivi ni aucune affaire de ce nom",
     'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
     'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
     'kb.c': "Écrire une note sur la trouvaille ouverte",
@@ -3262,7 +3482,7 @@ const I18N = {
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
     'rp.text.n1': "1 page",
     'rp.text.n': "{n} pages",
-    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr></tbody></table>",
+    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr><tr class='q-scan'><td><code>terme:*</code> <code>terme:\"jane doe\"</code></td><td>contient un de vos termes suivis, celui-ci ou un terme de l'affaire de ce nom</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
     'rp.v.text': "Texte des pages",
@@ -4151,6 +4371,7 @@ function relocalizeActiveView() {
   if (active.id === 'view-history' && typeof renderMyScans === 'function') {
     renderMyScans();
   }
+  if (active.id === 'view-terms') Watch.page();
 }
 
 function toggleLang() { setLang(LANG === 'fr' ? 'en' : 'fr'); }
@@ -4774,7 +4995,7 @@ function navigate(hash) {
   const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
-  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
+  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms']);
   if (!valid.has(view)) view = 'notfound';
   // An address with a broken escape ("#/s/%E0%A4%A") is an address this
   // page does not know: decodeURIComponent threw in the middle of the view
@@ -4784,7 +5005,7 @@ function navigate(hash) {
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
-  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'notfound'];
+  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'notfound'];
 
   views.forEach(v => {
     const el = $('view-' + v);
@@ -4825,6 +5046,8 @@ function navigate(hash) {
     loadCompare(ids[1], ids[2]);
   } else if (view === 'history') {
     loadHistory();
+  } else if (view === 'terms') {
+    Watch.page();
   } else if (view === 'legal') {
     buildLegalToc();
   } else if (view === 'themes') {
@@ -9174,8 +9397,10 @@ function _r2UrlQuery() {
   const on = _r2InForce();
   if (on.tier) p.set('tier', on.tier);
   if (on.pick) p.set('hl', String(on.pick.i));
-  if (_r2Query()) p.set('q', s.filter.trim());
-  if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
+  // A watched term is not written in an address, which gets copied and sent.
+  const q = Query.without(s.filter, 'term').trim();
+  if (q) p.set('q', q);
+  if (q && s.filterCat) p.set('in', s.filterCat);
   if (s.presence !== 'all') p.set('p', s.presence);
   if (s.period) { p.set('from', String(s.period.from)); p.set('to', String(s.period.to)); }
   if (s.sort && !(s.sort.col === 'level' && s.sort.dir === 'asc')) p.set('sort', (s.sort.dir === 'desc' ? '-' : '') + s.sort.col);
@@ -9200,7 +9425,7 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'id', 'scan', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
+const R2_GROUPS = ['', 'cat', 'id', 'scan', 'term', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
 const R2_SORTS = ['level', 'occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
@@ -9272,6 +9497,7 @@ const _r2Read = {
   notes: (f) => { const x = _caseOf(f); return x && x.n ? _r2Notes(f).concat([['note', x.n, [x.n]]]) : _r2Notes(f); },
   review: (f) => _caseWords(f),
   scans: (f) => Crossscan.domains(f),
+  terms: (f) => Watch.names(f),
   cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
@@ -9301,7 +9527,7 @@ function _r2Known() {
   for (const f of _r2.findings) for (const [k] of _r2Read.notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
   const cats = {};
   for (const c of new Set([...REPORT2_SCOPE, ..._r2.byCat.keys()])) cats[c] = _r2CatNames(c);
-  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(), scans: Crossscan.known(),
+  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(), scans: Crossscan.known(), terms: Watch.known(),
     holds: (text) => _r2.findings.some(f => _r2Read.text(f).includes(text)) });
 }
 /* What the search keeps, worked out once per query and read by every count,
@@ -10124,6 +10350,7 @@ function report2RenderRail() {
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>` : '')
+    + Watch.rail(kept)
     + Crossscan.rail(kept)
     + _caseRail(kept)
     + groups
@@ -10796,7 +11023,7 @@ function report2RenderMain() {
   const fk = _r2FocusKey();
   if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); _r2Refocus(fk); return; }
   if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); _r2Refocus(fk); return; }
-  if (report2State.view === 'text') { main.innerHTML = ''; return; }
+  if (report2State.view === 'text') { main.innerHTML = ''; Watch.drawTexts(); return; }
   if (report2State.view === 'changes') { PageHistory.render(); return; }
   if (report2State.view === 'marks') { main.innerHTML = report2MarksHTML(); _r2Refocus(fk); return; }
 
@@ -11021,7 +11248,7 @@ function _r2Rows(list, from) {
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${Crossscan.mark(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${Crossscan.mark(f)}${Watch.mark(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -11071,6 +11298,7 @@ function _r2GroupsOf(f, by) {
   if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
   if (by === 'review') { const s = (_caseOf(f) || {}).s; return s ? [{ key: s, label: t('cf.' + s), query: ['review', s] }] : [{ key: '~', label: t('cf.none'), last: true, query: ['review', 'none'] }]; }
   if (by === 'scan') return Crossscan.groups(f);
+  if (by === 'term') return Watch.groups(f);
   if (by === 'shape') return facet('shape', 'rp.g.nofield');
   if (by === 'ext') return facet('ext', 'rp.g.noext');
   if (by === 'site') return facet('site', 'rp.g.nosite');
@@ -11142,7 +11370,7 @@ function _r2GroupOptions(kind) {
   for (const f of rows) for (const [k] of _r2Notes(f)) has.set(k, (has.get(k) || 0) + 1);
   const fields = [...has].filter(([k, n]) => n > 1 && _r2GroupOk('f:' + k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   if (now.startsWith('f:') && !fields.includes(now.slice(2))) fields.unshift(now.slice(2));
-  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__') && (g !== 'scan' || now === g || Crossscan.any())).map(g => opt(g, t('rp.g.' + g))).join('')
+  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__') && (g !== 'scan' || now === g || Crossscan.any()) && (g !== 'term' || now === g || Watch.any())).map(g => opt(g, t('rp.g.' + g))).join('')
     + (fields.length ? `<optgroup label="${escAttr(t('rp.g.fields'))}">${fields.map(k => opt('f:' + k, _noteName(k))).join('')}</optgroup>` : '');
 }
 // A term added to the search from anywhere in the report, or taken out when
@@ -11891,6 +12119,7 @@ function renderV2InLegacyView(job) {
   _caseExportLine();
   if (!IS_EXPORT) _r2LoadComparable(job);
   Crossscan.load(job);
+  Watch.load(job);
 
   // Switch active view
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -12454,7 +12683,7 @@ function _caseChanged(list, writing) {
   _caseExportLine();
   if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
   for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
-    r.querySelector('.r2-rev:not(.r2-across)')?.remove();
+    r.querySelector('.r2-rev:not(.r2-across, .r2-watch)')?.remove();
     r.querySelector('.c-val')?.insertAdjacentHTML('beforeend', _caseMark(f));
     r.classList.toggle('is-aside', (_caseOf(f) || {}).s === 'aside');
   });
@@ -12711,7 +12940,7 @@ function renderFindingDrawer(finding) {
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
 
   let out = `<div class="fd-val"><code class="fd-hero-value">${esc(_writtenValue(f))}</code>`
-    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button><div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
+    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button>${Watch.button(f)}<div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
@@ -12732,9 +12961,9 @@ function renderFindingDrawer(finding) {
       + line('Shodan', shodan !== null ? `<code class="fd-hash-v">${esc(String(shodan))}</code>` : '') + `</dl></section>`;
   }
 
-  // The other scans that have it, what links it to others in this one, then
+  // The watched terms it holds, the other scans that have it, what links it to others in this one, then
   // where to look it up, then what stood beside it.
-  out += Crossscan.section(f, _fdAll);
+  out += Watch.section(f, _fdAll) + Crossscan.section(f, _fdAll);
   const groups = _fdGroups(f), ids = groups.filter(g => g.kind === 'id'), rest = groups.filter(g => g.kind !== 'id');
   _r2.fdGroups = ids.concat(rest);
   if (ids.length) out += `<section>${h('pv.id')}${_fdGroupsHTML(ids, 0, true)}</section>`;

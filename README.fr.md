@@ -281,6 +281,14 @@ scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
 l'est pas, est dans
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
 
+La page Termes suivis, ouverte depuis Mes scans, garde les noms, e-mails,
+téléphones, domaines et identifiants qui vous intéressent, par affaire. Chaque
+rapport marque les trouvailles qui en contiennent un et dit lequel ; `terme:*`
+les liste, et un bouton de la vue Texte des pages les cherche tous dans le texte
+des pages archivées. La liste reste dans votre navigateur, qui compare lui-même :
+aucun terme n'est envoyé au serveur. Des recherches peuvent aussi y être gardées
+sous un nom et relancées sur n'importe quel rapport.
+
 La vue Pages modifiées compare les captures lues de chaque page, d'une à la
 suivante : les lignes retirées et ajoutées, entre quelles dates, et les
 trouvailles parties avec elles. Une date, un compteur ou une ligne seulement
@@ -362,7 +370,8 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   scan ne les redemande pas à archive.org. Elles disparaissent avec le dernier
   scan qui les a lues.
 - **Dans le navigateur** : le thème, la langue, vos choix d'affichage d'un
-  rapport et votre dossier. Rien n'en est envoyé.
+  rapport, votre dossier, vos termes suivis et vos recherches enregistrées. Rien
+  n'en est envoyé.
 
 Sauf si vous le déplacez, tout est dans le dossier de la base (`/data` sous
 Docker). Un lien suivi depuis un rapport est une visite de votre part : vers
