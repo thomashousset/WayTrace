@@ -75,6 +75,17 @@ const CaseFile = (() => {
       set: (category, value, change) => setAll([{ category, value }], change),
       setAll: (list, change) => setAll(list, change),
       size: () => Object.keys(e).length,
+      // The entries of another case file (an archive that is opened): how many
+      // were added, or false when the browser refused. What is here stays.
+      merge(other) {
+        if (given) return false;
+        const before = JSON.stringify(e);
+        read();
+        let n = 0;
+        for (const [k, x] of Object.entries(_clean(other))) if (!Object.hasOwn(e, k) && Object.keys(e).length < ENTRIES_MAX) { e[k] = x; n++; }
+        if (n && !write()) { e = JSON.parse(before); return false; }
+        return n;
+      },
       data: () => ({ v: 1, e }),
     };
     function setAll(list, change) {
@@ -140,6 +151,6 @@ const CaseFile = (() => {
     return text;
   }
 
-  return { open, annotate, fingerprint, rows, STATES, NOTE_MAX };
+  return { open, annotate, fingerprint, rows, count: (o) => Object.keys(_clean(o)).length, STATES, NOTE_MAX };
 })();
 if (typeof module !== 'undefined') module.exports = CaseFile;
