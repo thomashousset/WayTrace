@@ -1643,6 +1643,13 @@ const I18N_EN = {
   'cmp.changed': "Changed",
   'cmp.unchanged': "Unchanged",
   'cmp.same': "No finding differs between the two scans.",
+  'cmp.same_in': "No finding differs in the categories both scans searched.",
+  'cmp.nocommon': "The two scans searched no category in common.",
+  'cmp.ns.h': "Categories not searched",
+  'cmp.ns.note': "Their values are neither compared nor counted above.",
+  'cmp.ns.before': "By the earlier scan",
+  'cmp.ns.after': "By the later scan",
+  'cmp.ns.both': "By either scan",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
   'cmp.all': "Show up to 1,000",
@@ -1654,6 +1661,8 @@ const I18N_EN = {
   'cmp.abs.reread_before_t': "The other scan read that page, but only at captures older than this value's sightings.",
   'cmp.abs.reread_after': "page read again without the value",
   'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
+  'cmp.abs.maybe_not_searched': "perhaps not searched",
+  'cmp.abs.maybe_not_searched_t': "The other scan found nothing in this category and did not record whether it searched it, or it did not search another category that also fills this one.",
   'cmp.abs.unknown': "cannot tell",
   'cmp.abs.unknown_t': "No source page, or a scan from before the pages read were recorded.",
   'cmp.abs.not_listed': "not listed by the other index",
@@ -3205,6 +3214,13 @@ const I18N = {
     'cmp.changed': "Changées",
     'cmp.unchanged': "Inchangées",
     'cmp.same': "Aucune trouvaille ne diffère entre les deux scans.",
+    'cmp.same_in': "Aucune trouvaille ne diffère dans les catégories cherchées par les deux scans.",
+    'cmp.nocommon': "Les deux scans n'ont cherché aucune catégorie en commun.",
+    'cmp.ns.h': "Catégories non cherchées",
+    'cmp.ns.note': "Leurs valeurs ne sont ni comparées ni comptées ci-dessus.",
+    'cmp.ns.before': "Par le scan le plus ancien",
+    'cmp.ns.after': "Par le scan le plus récent",
+    'cmp.ns.both': "Par aucun des deux",
     'cmp.truncated': "Cette liste est coupée à la limite.",
     'cmp.others': "Afficher les {n} autres",
     'cmp.all': "Afficher jusqu'à 1 000",
@@ -3216,6 +3232,8 @@ const I18N = {
     'cmp.abs.reread_before_t': "L'autre scan a lu cette page, mais seulement à des captures plus anciennes que celles où la valeur apparaît.",
     'cmp.abs.reread_after': "page relue sans la valeur",
     'cmp.abs.reread_after_t': "L'autre scan a lu cette page à une capture aussi récente que la dernière où la valeur apparaît, ou plus tard, et ne l'y a pas trouvée.",
+    'cmp.abs.maybe_not_searched': "peut-être pas cherchée",
+    'cmp.abs.maybe_not_searched_t': "L'autre scan n'a rien trouvé dans cette catégorie et n'a pas enregistré s'il l'a cherchée, ou il n'a pas cherché une autre catégorie qui la remplit aussi.",
     'cmp.abs.unknown': "impossible à dire",
     'cmp.abs.unknown_t': "Pas de page source, ou un scan d'avant l'enregistrement des pages lues.",
     'cmp.abs.not_listed': "absente de l'autre index",
@@ -9994,7 +10012,7 @@ function _cmpWhen(iso) {
   if (isNaN(d)) return '';
   return d.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'unknown', 'not_listed'];
+const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
@@ -10166,10 +10184,23 @@ function _cmpFindings(f) {
     if (h && says) opened += 1;
     return h;
   }).join('');
-  if (!body) return `<p class="cmp-note">${esc(t('cmp.same'))}</p>`;
+  const left = _cmpNotSearched(f.not_searched);
+  if (!body) return `<p class="cmp-note">${esc(t(f.compared === 0 ? 'cmp.nocommon' : left ? 'cmp.same_in' : 'cmp.same'))}</p>` + left;
   const head = (k) => `<span class="cmp-n"><button type="button" class="th-sort" data-fk="cmpsort:${k}" aria-pressed="${_cmp.sort === k}" title="${escAttr(t('cmp.sort').replace('{k}', () => t('cmp.' + k)))}" onclick="cmpSort(${jsArg(k)})">${esc(t('cmp.' + k))}${icon('arrow-up', 'ic-sm')}</button></span>`;
   return `<div class="cmp-line is-head cmp-heads"><h2 class="r2-name">${esc(t('rp.table'))}</h2>${CMP_KINDS.map(head).join('')}</div>`
-    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body;
+    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body + left;
+}
+// The categories one of the scans did not look for: named, and nothing more.
+function _cmpNotSearched(ns) {
+  const list = (k) => ((ns || {})[k] || []).filter(c => !MERGED_AWAY_CATS.has(c));
+  const b = list('before'), a = list('after');
+  const rows = [['before', b.filter(c => !a.includes(c))], ['after', a.filter(c => !b.includes(c))], ['both', b.filter(c => a.includes(c))]]
+    .filter(([, cats]) => cats.length);
+  if (!rows.length) return '';
+  return `<section class="tl-sec" id="cmp-notsearched"><div class="cmp-line is-head"><h2 class="r2-name">${esc(t('cmp.ns.h'))}</h2></div>`
+    + `<p class="cmp-note">${esc(t('cmp.ns.note'))}</p><table class="dt cmp-ns"><tbody>`
+    + rows.map(([k, cats]) => `<tr><th scope="row">${esc(t('cmp.ns.' + k))}</th><td>${esc(cats.map(catLabel).sort((x, y) => x.localeCompare(y, LANG)).join(', '))}</td></tr>`).join('')
+    + `</tbody></table></section>`;
 }
 // By one of the counts; the same head again goes back to the levels.
 function cmpSort(k) {

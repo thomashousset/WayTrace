@@ -21,12 +21,20 @@ URL inventory, see services/url_inventory.attach_pages):
                        the last sighting of the value, or later, and did not
                        find it there. The closest this comparison comes to
                        "it was taken off that page".
+* ``maybe_not_searched``  the other scan read that page, but may not have
+                       looked for this value: it has nothing in the category
+                       and does not say whether it searched it (a scan from
+                       before that was recorded), or it did not search a
+                       category that also fills this one (scan_scope.py).
 * ``unknown``          nothing to tell it by: the value has no source page, or
                        the other scan has no record of what it read (a scan
                        from before this record existed).
 
 "Read" means downloaded and extracted in full; a page cut by a limit of the
 extractor does not count (same rule as extractor/presence.py).
+
+A category one of the two scans did not search is not compared: it is listed
+in ``not_searched``, by scan, and nothing of its values is said or counted.
 
 A scan from before each value was judged on the index (no ``last_read`` in its
 meta) counted a value several times a page and only ever said "removed". Held
@@ -43,6 +51,7 @@ from __future__ import annotations
 import re
 
 from services import url_inventory as ui
+from services import scan_scope
 from services.extractor.captures import capture_address, last_page
 from services.extractor.extract import _STAMP_RE
 from services.extractor.finalize import ALL_CATEGORIES
@@ -59,7 +68,7 @@ _URL_FIELDS = (("state", lambda e: e[ui.COL["state"]]),
                ("captures", lambda e: e[ui.COL["captures"]]),
                ("last_ok", lambda e: ui._date((e[ui.COL["last_ok"]] or (None,))[0])))
 
-ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "unknown")
+ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "maybe_not_searched", "unknown")
 
 
 def _month(value) -> str | None:
@@ -88,9 +97,9 @@ def _index_last_month(scan: dict) -> str | None:
     return _month((scan.get("meta") or {}).get("date_last_seen"))
 
 
-def _absence(item: dict, scan: dict, other: dict, *, later_side: bool) -> str:
+def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: bool = True) -> str:
     """Why `other` lacks this finding of `scan`, as far as can be told (see
-    the module docstring)."""
+    the module docstring). `sure`: `other` is known to have looked for it."""
     if later_side:
         cutoff = _index_last_month(other)
         first = _month(item.get("first_seen"))
@@ -105,6 +114,8 @@ def _absence(item: dict, scan: dict, other: dict, *, later_side: bool) -> str:
     mark = pages.get(address)
     if not mark or not mark[1]:
         return "not_reread"
+    if not sure:
+        return "maybe_not_searched"
     read = ui._date(mark[1])
     last = day or _month(item.get("last_seen"))
     if read and last and read[:len(last)] >= last:
@@ -185,9 +196,18 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
         said = item.get(name)
         return None if name == "presence" and judged[0] != judged[1] and said != "removed" else said
     categories: dict[str, dict] = {}
+    not_searched: dict[str, list[str]] = {"before": [], "after": []}
+    compared = 0
     for cat in ALL_CATEGORIES:
         if only and cat != only:
             continue
+        looked_b, looked_a = scan_scope.searched(before, cat), scan_scope.searched(after, cat)
+        if looked_b is False or looked_a is False:
+            not_searched["before"] += [cat] if looked_b is False else []
+            not_searched["after"] += [cat] if looked_a is False else []
+            continue
+        compared += 1
+        alike = scan_scope.searched_alike(before, after, cat)
         old, new = (_by_value(cat, results.get(cat), domain, all(judged)) for results in (results_b, results_a))
         if not old and not new:
             continue
@@ -206,7 +226,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                 else:
                     part["unchanged"] += 1
                 continue
-            why = _absence(item, after, before, later_side=True)
+            why = _absence(item, after, before, later_side=True, sure=alike and looked_b is True)
             part["appeared"] += 1
             part["absence"]["appeared"][why] += 1
             if len(appeared) < limit:
@@ -214,7 +234,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
         for known, (value, item) in old.items():
             if known in new:
                 continue
-            why = _absence(item, before, after, later_side=False)
+            why = _absence(item, before, after, later_side=False, sure=alike and looked_a is True)
             part["disappeared"] += 1
             part["absence"]["disappeared"][why] += 1
             if len(disappeared) < limit:
@@ -225,7 +245,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                           or part["changed"] > len(changed)),
         }
         _add_totals(totals, part)
-    return {"totals": totals, "categories": categories}
+    return {"totals": totals, "compared": compared, "not_searched": not_searched, "categories": categories}
 
 
 def _url_view(e: list) -> dict:
@@ -308,6 +328,8 @@ def _side(scan: dict) -> dict:
         # Whether this scan recorded which pages it read: without it, the
         # absences on the other side are "unknown".
         "reads_recorded": bool(inv) and inv.get("pages") is not None,
+        # Whether it recorded which categories it searched.
+        "categories_recorded": isinstance(meta.get("categories_searched"), list),
     }
 
 
@@ -325,9 +347,11 @@ def _coverage(before: dict, after: dict) -> dict:
 def compare(before: dict, after: dict, *, limit: int = 50, only: str | None = None) -> dict:
     """The comparison of two completed scans of one domain, `before` being
     the older. Each is {url_id, created_at, completed_at, meta, results,
-    pages (the captures it read, or None), inventory (dict or None)}. `only` restricts it to one category, or to
-    "urls" for the inventories alone; each list holds `limit` items at most,
-    the totals count them all."""
+    pages (the captures it read, or None), inventory (dict or None),
+    categories_asked (those it was launched with, for a scan that did not
+    record what it searched; None when it names none)}. `only` restricts it to
+    one category, or to "urls" for the inventories alone; each list holds
+    `limit` items at most, the totals count them all."""
     out = {
         "domain": (before.get("meta") or {}).get("domain") or (after.get("meta") or {}).get("domain"),
         "before": _side(before),

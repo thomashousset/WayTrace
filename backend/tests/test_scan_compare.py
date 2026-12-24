@@ -226,7 +226,7 @@ def test_the_absence_of_a_value_without_a_source_page_is_unknown():
 def _scan(emails, *, pages=None, read=None, judged=True):
     """A side of a comparison: `read` maps each address read to the last
     capture of it that was read."""
-    return {"meta": {"last_read": "2024-06-01"} if judged else {}, "results": {"emails": emails}, "pages": pages,
+    return {"meta": {"last_read": "2024-06-01", "categories_searched": ["emails"]} if judged else {}, "results": {"emails": emails}, "pages": pages,
             "inventory": {"pages": {f"{D}{p}": [ts, ts] for p, ts in (read or {}).items()},
                           "entries": [], "summary": {"index_last": "2024-12"}}}
 

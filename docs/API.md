@@ -457,22 +457,36 @@ it, from the record of the pages each scan read:
 | `not_reread` | The other scan did not read the page the value was last seen on (the one it was first found on, `source_url`, for a scan that kept no list of its captures). The absence says nothing. |
 | `reread_before` | It read that page, at older captures only. |
 | `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
+| `maybe_not_searched` | It read that page, but may not have looked for this value: it has nothing in the category and does not say whether it searched it (`categories_recorded` is `false`), or it did not search another category that also fills this one. |
 | `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
+
+A category one of the two scans did not search (its launch or its instance
+limited it to others, or the category collects personal data and the instance
+leaves those out) is not compared. It is named in `findings.not_searched`,
+under the scan that did not search it, or under both; it is not in
+`findings.categories`, and none of its values is listed or counted.
+`findings.compared` is how many categories were compared. A scan records the
+categories it searched in `meta.categories_searched`; one saved before that is
+read from the categories it was launched with, when it names them, and from
+those its version had. What these do not tell is said by `maybe_not_searched`.
 
 ```json
 {
   "domain": "example.com",
   "before": { "url_id": "...", "created_at": "...", "completed_at": "...", "pages_scraped": 240,
               "snapshots_analyzed": 240, "date_first_seen": "2004-03", "date_last_seen": "2024-12",
-              "index_last": "2024-12", "reads_recorded": true },
+              "index_last": "2024-12", "reads_recorded": true, "categories_recorded": true },
   "after": { "...": "the same" },
   "coverage": { "known": true, "read_by_both": 180, "read_only_before": 60, "read_only_after": 90 },
   "findings": {
     "totals": { "appeared": 12, "disappeared": 7, "changed": 30, "unchanged": 400,
                 "absence": { "appeared": { "newer_than_scan": 5, "not_reread": 6, "reread_before": 0,
-                                           "reread_after": 1, "unknown": 0 },
-                             "disappeared": { "not_reread": 6, "reread_before": 0,
-                                              "reread_after": 1, "unknown": 0 } } },
+                                           "reread_after": 1, "maybe_not_searched": 0, "unknown": 0 },
+                             "disappeared": { "not_reread": 6, "reread_before": 0, "reread_after": 1,
+                                              "maybe_not_searched": 0, "unknown": 0 } } },
+    "compared": 68,
+    "not_searched": { "before": ["usernames", "bank_details", "messaging_handles"],
+                      "after": ["usernames", "bank_details", "messaging_handles"] },
     "categories": {
       "emails": {
         "totals": { "...": "as above, for this category" },

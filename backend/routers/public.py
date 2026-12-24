@@ -27,6 +27,7 @@ from db import (
     get_db,
     get_job_head,
     get_job_raw,
+    get_scan_categories,
     get_scan_favicon,
     get_scan_favicons,
     get_scan_urls,
@@ -874,6 +875,9 @@ async def _compared_side(head: dict) -> dict:
     """A completed scan as scan_compare.compare reads it."""
     raw = await get_job_raw(head["url_id"])
     blob = await get_scan_urls(head["url_id"])
+    asked = None
+    if "categories_searched" not in (head.get("meta") or {}):
+        asked = await get_scan_categories(head["url_id"])
 
     def _read() -> dict:
         inventory = None
@@ -885,7 +889,7 @@ async def _compared_side(head: dict) -> dict:
         return {"url_id": head["url_id"], "created_at": head.get("created_at"),
                 "completed_at": head.get("completed_at"), "meta": head.get("meta") or {},
                 "results": _parsed(raw or {}) or {}, "pages": _capture_table(raw or {}),
-                "inventory": inventory}
+                "inventory": inventory, "categories_asked": asked}
     return await asyncio.to_thread(_read)
 
 
@@ -896,8 +900,10 @@ async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
     one domain, by category of findings and in the URL inventory, the older
     scan being `before`. Holding both url_ids is what it takes: each one is
     the capability to read its own scan, and the comparison shows nothing
-    that reading both would not. See services/scan_compare.py for what the
-    `absence` of each value says, and does not say."""
+    that reading both would not, save the categories a scan was launched with
+    when it recorded nowhere else which ones it searched. See
+    services/scan_compare.py for what the `absence` of each value says, and
+    does not say."""
     if other == url_id:
         raise HTTPException(status_code=422, detail={
             "error": "same_scan", "message": "A scan compared with itself shows no change."})
