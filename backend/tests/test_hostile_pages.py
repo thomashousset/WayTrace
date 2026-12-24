@@ -26,6 +26,16 @@ SHAPES = {
     "logins-in-a-row": "https://a:b@c.d/",
     "users-in-a-row": "https://a@c.d/",
     "secrets-in-a-row": "https://c.d/?api_key=abcdef12345&",
+    "open-ruby": "<rt>",
+    "open-svg-titles": "<svg><title>",
+}
+# What comes before the tags never closed, so that they are not where they seem.
+OPENINGS = {
+    "application-shell": ('<div id="root">', "<div>"),      # not_the_page.py parses it too
+    "svg-title": ("<svg><title>", "<div>"),
+    "svg-title-closed-far-away": ("<svg><title></title></svg><svg><desc><svg></desc><title>", "<div>"),
+    "math-style": ("<math><style>", "<div>"),
+    "out-of-the-svg": ("<svg><p>", "<div/>"),
 }
 
 
@@ -48,6 +58,16 @@ def test_twice_the_page_takes_about_twice_the_time(unit):
     small, large = ("<html><body>" + unit * (size // len(unit)) for size in (75_000, 300_000))
     # Four times the page: 4 is linear, 16 quadratic. Judged on the ratio,
     # and measured again before failing, as in test_extractor_linearity.
+    for attempt in range(3):
+        ratio = _seconds(large) / max(_seconds(small), 0.02)
+        if ratio < 8:
+            return
+    pytest.fail(f"{ratio:.1f} times the time for four times the page")
+
+
+@pytest.mark.parametrize("opening,unit", OPENINGS.values(), ids=OPENINGS.keys())
+def test_no_opening_hides_the_tags_never_closed(opening, unit):
+    small, large = (opening + unit * (size // len(unit)) for size in (60_000, 240_000))
     for attempt in range(3):
         ratio = _seconds(large) / max(_seconds(small), 0.02)
         if ratio < 8:
@@ -80,7 +100,11 @@ def _depth(html):
     "<DIV class='a'>" * 3000 + "</div>" * 100 + "<section>" * 3000,
     "<svg>" + "<g>" * 3000,
     "<!-- <div> -->" + "<div><!-- x --><span>" * 2000,
-], ids=["open", "closed", "mixed", "svg", "comments"])
+    "<rt>" * 3000,
+    "<template>" + "<form>" * 3000,
+    "<svg><title>" + "<div>" * 9000,
+    "<svg><title>" * 9000,
+], ids=["open", "closed", "mixed", "svg", "comments", "ruby", "template-forms", "svg-title", "svg-titles"])
 def test_a_page_is_never_parsed_deeper_than_the_limit(html):
     assert _depth(limit_nesting(html)) <= MAX_NESTING + 10
 
@@ -96,7 +120,10 @@ def test_a_page_is_never_parsed_deeper_than_the_limit(html):
     "<div title='a > b'>x</div>" * 2000,
     "<ul><li>a<ul><li>b</ul></ul>" * 1000,
     "1 < 2 " * 2000,
-], ids=["paragraphs", "rows", "blocks", "svg", "one-svg", "script", "comment", "quoted", "lists", "text"])
+    "<svg><title>logo</title><path d='M0'/></svg><script>" + "if(a<b&&c>d)e();" * 2000 + "</script><p>x</p>",
+    "<ruby>a<rp>(</rp><rt>b</rt><rp>)</rp></ruby><ruby>a<rt>b<rt>c</ruby>" * 1000,
+], ids=["paragraphs", "rows", "blocks", "svg", "one-svg", "script", "comment", "quoted", "lists", "text",
+        "svg-then-script", "ruby"])
 def test_an_ordinary_page_is_left_exactly_as_it_is(html):
     assert limit_nesting(html) is html
 

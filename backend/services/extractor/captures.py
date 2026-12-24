@@ -46,6 +46,8 @@ from .url_credentials_extract import mask_url_passwords
 
 LOG = "_log"
 ON = "_on"
+# The same, for a value read in the address of the capture and not in the page.
+AT = "_at"
 # Set by helpers.update_entity on what a page did not show: a subdomain known
 # from an address. Its presence is not judged.
 UNTRACKED = "_untracked"
@@ -170,18 +172,18 @@ def log_of(accum: dict) -> CaptureLog:
     return log
 
 
-def mark(entry: dict, bit: int) -> None:
-    """This capture showed this value."""
-    on = entry.get(ON)
-    entry[ON] = bit if on is None else on | bit
+def mark(entry: dict, bit: int, how: str = ON) -> None:
+    """This capture showed this value (``how``: ON, or AT by its address)."""
+    on = entry.get(how)
+    entry[how] = bit if on is None else on | bit
 
 
 def merge_marks(into: dict, entry: dict) -> None:
     """The captures of ``entry`` are captures of ``into`` too: two entries
     that turn out to be one value."""
-    on = entry.get(ON)
-    if on:
-        mark(into, on)
+    for how in (ON, AT):
+        if entry.get(how):
+            mark(into, entry[how], how)
     if entry.get(UNTRACKED):
         into[UNTRACKED] = True
 
@@ -195,6 +197,7 @@ def forget_captures(accum: dict) -> None:
         for entry in entries.values() if isinstance(entries, dict) else ():
             if isinstance(entry, dict):
                 entry.pop(ON, None)
+                entry.pop(AT, None)
 
 
 # ---------------------------------------------------------------------------
@@ -233,6 +236,12 @@ def _from_headers(category: str, entry: dict) -> bool:
     return category in ("related_domains", "darknet_addresses") and entry.get("relation") in _HEADER_RELATIONS
 
 
+def _same_address(one: Capture, other: Capture) -> bool:
+    """Whatever the scheme."""
+    from services.same_content import page_of
+    return page_of(one.url).partition("://")[2] == page_of(other.url).partition("://")[2]
+
+
 def _sorted_rows(log: CaptureLog, read: bool) -> list[int]:
     rows = log.rows
     return sorted((i for i, row in enumerate(rows) if row.read is read),
@@ -250,6 +259,9 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
     # A capture that has the content of another shows what the other shows.
     shown = _Picker([i if rows[i].same_as is None else rows[i].same_as for i in read], len(rows))
     only_named = _Picker(named, len(rows))
+    # Of what its address says, only when that is the same address.
+    addressed = _Picker([i if rows[i].same_as is None or not _same_address(rows[i], rows[rows[i].same_as])
+                         else rows[i].same_as for i in read], len(rows))
     judge = Judge([rows[i] for i in read], known)
     # The same two for a value of the headers, which a capture does not share
     # with the one whose content it has. Made if there is one.
@@ -261,21 +273,25 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
         for entry in (accum.get(category) or {}).values():
             if not isinstance(entry, dict):
                 continue
-            on, untracked = entry.pop(ON, None), entry.pop(UNTRACKED, False)
-            if not on:
+            on, at, untracked = entry.pop(ON, 0), entry.pop(AT, 0), entry.pop(UNTRACKED, False)
+            if category == "jwt_tokens" and entry.get("source") == "url":
+                on, at = 0, on
+            if not (on or at):
                 continue
             headers = _from_headers(category, entry)
             if headers and header_shown is None:
                 header_shown = _Picker(read, len(rows))
                 header_judge = Judge([rows[i] if rows[i].same_as is None else replace(rows[i], whole=False)
                                       for i in read], known)
-            facts = said.get((on, untracked, headers))
+            facts = said.get((on, at, untracked, headers))
             if facts is None:
                 seen = (header_shown if headers else shown)(on)
-                facts = _facts(log, read, seen, named, only_named(on))
+                if at:
+                    seen = "".join(map(max, seen, addressed(at)))
+                facts = _facts(log, read, seen, named, only_named(on | at))
                 if "1" in seen and not untracked:
                     facts.update((header_judge if headers else judge)(seen))
-                said[on, untracked, headers] = facts
+                said[on, at, untracked, headers] = facts
             entry.update(facts)
     accum[TABLE] = [[rows[i].timestamp, mask_url_passwords(rows[i].url),
                      mask_url_passwords(rows[i].address) if rows[i].address else None] for i in read]
@@ -393,7 +409,7 @@ def capture_address(table, number) -> str | None:
 # ---------------------------------------------------------------------------
 
 def pack_table(table: list) -> bytes:
-    return gzip.compress(json.dumps(table, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6, mtime=0)
+    return gzip.compress(json.dumps(table, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace"), 6, mtime=0)
 
 
 def table_json(packed: bytes | None) -> bytes | None:

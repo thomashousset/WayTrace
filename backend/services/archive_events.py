@@ -187,12 +187,16 @@ def retry_after_seconds(value: str | None) -> float | None:
     except ValueError:
         try:
             when = parsedate_to_datetime(text)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if when.tzinfo is None:
             when = when.replace(tzinfo=timezone.utc)
         seconds = (when - datetime.now(timezone.utc)).total_seconds()
     return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
+# Longest wait written down, 68 years: past 63 bits SQLite refuses the row.
+_STORED_WAIT_MAX = 2**31 - 1
 
 
 def parse_retry_after(value: str | None) -> int | None:
@@ -204,7 +208,7 @@ def parse_retry_after(value: str | None) -> int | None:
     unparsed" instead of silently counting as "they never send one".
     """
     seconds = retry_after_seconds(value)
-    return None if seconds is None else math.ceil(seconds)
+    return None if seconds is None else math.ceil(min(seconds, _STORED_WAIT_MAX))
 
 
 async def record(

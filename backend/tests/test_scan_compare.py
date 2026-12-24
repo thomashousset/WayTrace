@@ -18,6 +18,7 @@ from httpx import ASGITransport, AsyncClient
 
 import db
 from services import scan_compare, url_inventory
+from services.extractor import finalize
 from store import store
 
 D = "cmp.example"
@@ -259,3 +260,67 @@ def test_a_scan_that_counted_otherwise_does_not_change_every_value():
     assert changes(emails(presence="removed"), judged, judged=False) == {"presence": ["removed", None]}
     assert changes(emails(occurrences=1, presence="unread"), judged) == {
         "occurrences": [1, 2], "presence": ["unread", "present"]}
+
+
+def test_a_value_written_in_two_ways_is_one_value():
+    """A finding shows the first writing it was met in, and two scans do not
+    read the same first page. The link a site had in http then in https, the
+    phone number written two ways, the comment a cache dates anew were each
+    "taken off", on proof of a later reading, and "new"."""
+    def body(link, home, phone, at):
+        return (f'<html><head><link rel="canonical" href="{home}/contact">'
+                f'<link rel="alternate" type="application/rss+xml" href="{home}/feed.xml"></head><body>'
+                f'<a href="{link}://partner.org/page">p</a><a href="{home}/docs/bilan.pdf">bilan</a>'
+                f'<iframe src="{link}://player.partner.org/v"></iframe><p>Tel : <a href="tel:{phone}">{phone}</a></p>'
+                f'<!-- Performance optimized by W3 Total Cache. Learn more about it on its own page, served from disk, '
+                f'generated {at} --></body></html>')
+    old = {"timestamp": "20120601000000", "url": f"http://{D}/contact",
+           "html": body("http", f"http://{D}", "01 42 68 53 00", "2012-06-01 10:11:12")}
+    new = {"timestamp": "20200601000000", "url": f"https://www.{D}/contact",
+           "html": body("https", f"https://www.{D}", "+33 1 42 68 53 00", "2020-06-01 08:09:10")}
+
+    def side(*pages):
+        inventory = url_inventory.build(D, [_row(p["timestamp"], "/contact") for p in (old, new)], 100)
+        accum = finalize.new_accum()
+        read = [dict(p) for p in pages]
+        for page in read:
+            finalize.process_page(page, D, accum, None)
+        results = finalize.finalize_accum(accum)
+        return {"meta": {"domain": D, "last_read": "2020-06-01"}, "results": results,
+                "pages": finalize.capture_table(accum), "inventory": url_inventory.attach_pages(inventory, read)}
+    both, last = side(old, new), side(new)
+    for before, after in ((both, last), (last, both)):
+        found = scan_compare.compare(before, after)["findings"]
+        for category in ("outgoing_links", "linked_documents", "iframe_sources", "rss_feeds", "phones", "html_comments"):
+            totals = found["categories"][category]["totals"]
+            assert (totals["appeared"], totals["disappeared"]) == (0, 0), category
+        assert found["totals"]["appeared"] == found["totals"]["disappeared"] == 0
+    # And shown as the later scan writes it.
+    changed = scan_compare.compare(both, last)["findings"]["categories"]["outgoing_links"]["changed"]
+    assert [c["value"] for c in changed] == ["https://partner.org/page"]
+
+
+def test_a_document_has_its_host_in_the_later_scan_only():
+    def document(**k):
+        return {"url": "/robots.txt", "first_seen": "2015-01", "last_seen": "2015-01", "occurrences": 1, **k}
+
+    def appeared(judged):
+        before, after = _scan([], judged=judged), _scan([])
+        before["results"] = {"linked_documents": [document()]}
+        after["results"] = {"linked_documents": [document(), document(address=f"http://blog.{D}/robots.txt")]}
+        return scan_compare.compare(before, after)["findings"]["totals"]["appeared"]
+    assert appeared(judged=False) == 0
+    assert appeared(judged=True) == 1
+
+
+def test_a_token_has_its_fingerprint_in_the_later_scan_only():
+    def token(value):
+        return {"token": value, "first_seen": "2015-01", "last_seen": "2015-01", "occurrences": 1}
+
+    def totals(old, new, judged):
+        before, after = _scan([], judged=judged), _scan([])
+        before["results"], after["results"] = {"jwt_tokens": [token(old)]}, {"jwt_tokens": [token(new)]}
+        found = scan_compare.compare(before, after)["findings"]["totals"]
+        return found["appeared"], found["disappeared"]
+    assert totals("eyJhbGci...", "eyJhbGci... #f04948c1", judged=False) == (0, 0)
+    assert totals("eyJhbGci... #00000000", "eyJhbGci... #f04948c1", judged=True) == (1, 1)

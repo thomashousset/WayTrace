@@ -18,7 +18,7 @@ from .jwt_extract import extract_jwts
 from .kept import add_names, settle_kept
 from .not_the_page import not_the_page
 from .dirlist_extract import detect_directory_listing
-from .helpers import TOUCHED, ts_to_month, update_entity
+from .helpers import TOUCHED, ts_to_month, update_entity, writable
 from .patterns import SOCIAL_PATTERNS
 from .secret_values import sha8
 from .url_credentials_extract import mask_strings
@@ -183,8 +183,10 @@ def finalize_accum(accum: dict, categories: list[str] | None = None,
     # shows up (an outgoing link, a script URL, a comment, a hidden field),
     # as url_credentials and connection_strings show it themselves.
     for name, items in result.items():
-        if name not in _MASK_THEIR_OWN:
-            for item in items:
+        for item in items:
+            for field, value in item.items():
+                item[field] = writable(value)
+            if name not in _MASK_THEIR_OWN:
                 mask_strings(item)
 
     return result
@@ -242,13 +244,13 @@ def merge_analytics_ids(result: dict) -> None:
                 existing["pivot_url"] = a["pivot_url"]
             if not existing.get("platform") and a.get("platform"):
                 existing["platform"] = a["platform"]
+            # Two readings of one id: removed only if both say so.
+            merge_presence(existing, a)
             fs, ls = a.get("first_seen"), a.get("last_seen")
             if fs and (not existing.get("first_seen") or fs < existing["first_seen"]):
                 existing["first_seen"] = fs
             if ls and (not existing.get("last_seen") or ls > existing["last_seen"]):
                 existing["last_seen"] = ls
-            # Two readings of one id: removed only if both say so.
-            merge_presence(existing, a)
             existing["occurrences"] = max(
                 existing.get("occurrences", 1), a.get("occurrences", 1)
             )
@@ -316,7 +318,7 @@ def _mine_subdomains_from_snapshot_urls(
             {"value": host, "source": "cdx-url"},
         )
         captures.mark(accum["subdomains"][host],
-                      log.add(ts, url, page.get("source_url"), read=False))
+                      log.add(ts, url, page.get("source_url"), read=False), captures.AT)
 
 
 def new_accum() -> dict:
