@@ -8368,13 +8368,12 @@ function _r2DomainRows(list) {
     + `</tr></thead>`;
   const rows = groups.map(g => {
     const f = { first_seen: g.first, last_seen: g.last, metadata: { presence: said[R2_OUT_STATES.find(k => g.states.has(k))] || null } };
-    const live = _r2IsLive(f);
     return `<tr class="r2-row r2-domrow" data-host="${escAttr(g.host)}">`
       + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(g.host)}</span></div></td>`
       + `<td class="c-state">${_r2StateTag(f)}</td>`
       + `<td class="c-trace">${_r2Trace(f)}</td>`
       + `<td class="c-first t-date">${esc(g.first || '·')}</td>`
-      + `<td class="c-last t-date">${live ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(g.last)}</span>` : esc(g.last || '·')}</td>`
+      + `<td class="c-last t-date">${esc(g.last || '·')}</td>`
       + `<td class="c-occ t-num">${nfmt(g.on.size + g.occ)}</td>`
       + `<td class="c-links"><button type="button" class="btn-link r2-outlinks" onclick="report2OutShow(this.closest('tr').dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></td>`
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button></td>`
@@ -10303,9 +10302,9 @@ function report2RenderMain() {
   _r2Fade(main);
   _r2Refocus(fk);
 }
-// Why a term of the search was left out, with the names close to one that no
 // A scan that read no page at all: nothing was searched in it.
 function _r2NothingRead() { return !_r2.findings.length && ((_r2.info && _r2.info.scanMeta) || {}).pages_scraped === 0; }
+// Why a term of the search was left out, with the names close to one that no
 // field has.
 function _r2QueryError(e) {
   if (e.why === 'date' && /^-?(before|after|avant|apr[eè]s):/i.test(e.raw)) return t('qe.month');
