@@ -6,32 +6,41 @@
        default theme. Nothing below these blocks states a colour, a text size,
        a radius, a shadow or a duration of its own. */
     :root {
-      /* Graphite, dark face: the default. Neutrals share one cool hue; the
-         amber is kept for the main action, the selection and the focus. */
-      --bg: #0D0E11;
-      --surface: #141619;
-      --surface2: #1D1F23;
-      --surface3: #272A2F;
-      --border-subtle: #222428;
-      --border: #303338;
-      --border-hover: #4C5057;
-      --border-strong: #72767D;
-      --text: #EDEEF1;
-      --text-bright: #EDEEF1;
-      --text-dim: #B7BBC1;
-      --text-faint: #9499A0;
-      --text-disabled: #656970;
+      /* Echelle, dark face: the default. The interface is neutral, its main
+         action and its selection told by contrast; colour is left to the
+         data (the scale below, the red of a leak) and to the focus ring. */
+      --bg: #101113;
+      --surface: #17191B;
+      --surface2: #202225;
+      --surface3: #2B2E32;
+      --border-subtle: #25272A;
+      --border: #34373B;
+      --border-hover: #50545A;
+      --border-strong: #7C8188;
+      --text: #ECEDEF;
+      --text-bright: #ECEDEF;
+      --text-dim: #B9BDC2;
+      --text-faint: #969BA1;
+      --text-disabled: #666A70;
 
-      --accent: #F68C36;
-      --accent-fill: #F68C36;
-      --accent-fill-hover: #FFA04E;
-      --accent-fill-active: #E37725;
-      --accent-fg: #190C04;
-      --accent-text: #190C04;
-      --accent-dim: #E37725;
-      --accent-soft: #392111;
-      --accent-line: #754118;
-      --focus: #F68C36;
+      --accent: #ECEDEF;
+      --accent-fill: #ECEDEF;
+      --accent-fill-hover: #FFFFFF;
+      --accent-fill-active: #D4D6D9;
+      --accent-fg: #101113;
+      --accent-text: #101113;
+      --accent-dim: #D4D6D9;
+      --accent-soft: #2B2E32;
+      --accent-line: #50545A;
+      --focus: #8FC7E8;
+
+      /* The scale of time, oldest to latest, as a geological map colours its
+         ages: violet, blue, teal, green, yellow, each lighter than the last,
+         so the order also reads without the hues. The strata, the traces and
+         the mark take it; the interface around them has no hue of its own.
+         --trace is the scale said in one colour, --mark what a search found. */
+      --st-0: #4B3B78; --st-1: #3A5C95; --st-2: #2C868B; --st-3: #6BAA68; --st-4: #E6CF5A;
+      --trace: #5BA3A8;  --mark: #5A4C16;
 
       /* The four tiers of a finding and the three states of its presence.
          They keep these values under every theme: a tier is read by its
@@ -39,11 +48,11 @@
       --tier-leak: #FF6367;        --tier-leak-soft: #401A1A;
       --tier-pivot: #B995F6;       --tier-pivot-soft: #2F2243;
       --tier-context: #6EBDF3;     --tier-context-soft: #132D3E;
-      --tier-background: #9499A0;  --tier-background-soft: #272A2F;
+      --tier-background: #969BA1;  --tier-background-soft: #2B2E32;
 
       --state-present: #59D38C;    --state-present-soft: #102F1D;
-      --state-absent: #9499A0;
-      --state-removed: #EDEEF1;
+      --state-absent: #969BA1;
+      --state-removed: #ECEDEF;
 
       --green: #59D38C;
       --ok: #59D38C;       --ok-soft: #102F1D;
@@ -56,43 +65,44 @@
       --shadow-modal: 0 24px 64px -12px rgb(0 0 0 / .7);
     }
 
-    /* Graphite, light face. The filled button keeps the vivid amber of the
-       dark face, with a dark label; amber set as text or as a line needs a
-       darker one to stay readable on white, hence two tokens. */
+    /* Echelle, light face. */
     [data-theme="light"] {
-      --bg: #F8F8FA;
+      --bg: #FBFBFA;
       --surface: #FFFFFF;
-      --surface2: #F0F2F4;
-      --surface3: #E4E6EA;
-      --border-subtle: #E3E5E8;
-      --border: #D0D3D7;
-      --border-hover: #A7ABB1;
-      --border-strong: #7C8088;
-      --text: #15181E;
-      --text-bright: #15181E;
-      --text-dim: #464B52;
-      --text-faint: #5F646B;
-      --text-disabled: #8F9298;
+      --surface2: #F1F2F2;
+      --surface3: #E5E7E8;
+      --border-subtle: #E6E7E8;
+      --border: #D2D5D7;
+      --border-hover: #A9AEB2;
+      --border-strong: #767C81;
+      --text: #16191C;
+      --text-bright: #16191C;
+      --text-dim: #454B50;
+      --text-faint: #5E6469;
+      --text-disabled: #8D9296;
 
-      --accent: #AA3F00;
-      --accent-fill: #F58028;
-      --accent-fill-hover: #E56F17;
-      --accent-fill-active: #D2600C;
-      --accent-fg: #190C04;
+      --accent: #16191C;
+      --accent-fill: #16191C;
+      --accent-fill-hover: #2D3236;
+      --accent-fill-active: #000000;
+      --accent-fg: #FFFFFF;
       --accent-text: #FFFFFF;
-      --accent-dim: #913100;
-      --accent-soft: #FFEAD8;
-      --accent-line: #F0AD7F;
-      --focus: #AA3F00;
+      --accent-dim: #000000;
+      --accent-soft: #E5E7E8;
+      --accent-line: #A9AEB2;
+      --focus: #1C6FA3;
+
+      --st-0: #57467F; --st-1: #3F699F; --st-2: #33898C; --st-3: #6BA65C; --st-4: #D8B531;
+      --trace: #33898C;  --mark: #FBE79A;
 
       --tier-leak: #BB061E;        --tier-leak-soft: #FFE7E5;
       --tier-pivot: #6E34B3;       --tier-pivot-soft: #F1EAFF;
       --tier-context: #005CA5;     --tier-context-soft: #E0F1FE;
-      --tier-background: #5F646B;  --tier-background-soft: #E4E6EA;
+      --tier-background: #5E6469;  --tier-background-soft: #E5E7E8;
 
       --state-present: #006C35;    --state-present-soft: #DAF7E3;
-      --state-absent: #5F646B;
-      --state-removed: #15181E;
+      --state-absent: #5E6469;
+      --state-removed: #16191C;
 
       --green: #006C35;
       --ok: #006C35;       --ok-soft: #DAF7E3;
@@ -197,7 +207,7 @@
     b, strong { font-weight: var(--fw-semibold); color: var(--text); }
     button, input, select, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
-    ::selection { background: var(--accent-soft); color: var(--text); }
+    ::selection { background: var(--mark); color: var(--text); }
 
     /* One focus ring for the whole interface: the same outline on a button, a
        field, a link or a row, shown for the keyboard only. There were five
@@ -704,10 +714,10 @@
     body:has(#view-results.active) .navbar { --w-app: var(--w-report); }
     /* The wordmark: the one amber thing in the bar. */
     .nav-brand {
-      display: inline-flex; align-items: baseline; flex: none; cursor: pointer; border-radius: var(--radius-sm);
+      display: inline-flex; align-items: center; flex: none; cursor: pointer; border-radius: var(--radius-sm);
       font: var(--fw-semibold) var(--fs-md)/1 var(--font); letter-spacing: var(--ls-tight); color: var(--text);
     }
-    .nav-brand span { color: var(--accent); }
+    .brand-mark { width: 20px; height: 20px; margin-right: var(--sp-2); }
     .nav-search { display: flex; align-items: center; gap: var(--sp-2); flex: 1; max-width: 520px; margin: 0 auto; }
     .nav-scan-btn { flex: none; }
     .nav-actions { display: flex; align-items: center; gap: var(--sp-1); flex: none; }
@@ -1864,8 +1874,7 @@
 
     /* The strata: the site as a section through the ground, edge to edge
        under its name, and the control of the period. One hue, the accent
-       mixed into the ground of the page: the older the layer, the closer to
-       the ground. The drawing is an SVG stretched to its box, the words
+        The drawing is an SVG stretched to its box, the words
        around it are HTML and are not. */
     .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; }
     .st-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-6); padding-inline: var(--gutter); }
@@ -1877,12 +1886,12 @@
     .st-plot { position: relative; height: var(--st-h); cursor: crosshair; touch-action: pan-y; }
     .st-fig { display: block; width: 100%; height: 100%; }
     .st-l {
-      fill: var(--accent-fill); fill: color-mix(in oklab, var(--bg), var(--accent-fill) var(--p));
+      fill: var(--f);
       stroke: var(--bg); stroke-width: .75px; vector-effect: non-scaling-stroke;
       transition: fill var(--dur-2);
     }
-    .strata.is-lit .st-l { fill: color-mix(in oklab, var(--bg), var(--accent-fill) calc(var(--p) * .55)); }
-    .strata.is-lit .st-l.on { fill: var(--accent-fill); }
+    .strata.is-lit .st-l { fill: color-mix(in oklab, var(--bg), var(--f) 45%); }
+    .strata.is-lit .st-l.on { fill: var(--f); }
     .st-tail, .st-veil { position: absolute; top: 0; bottom: 0; pointer-events: none; }
     .st-tail { right: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
     .st-veil { background: color-mix(in srgb, var(--bg) 82%, transparent); }
@@ -2124,7 +2133,7 @@
     /* The value is what the reader came for: in full, wrapped rather than
        cut, selectable for copy-paste. What qualifies it follows as words. */
     .r2-val-text { font: var(--fw-regular) .84375rem/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
-    .r2-val-text mark, .c-val mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
+    .r2-val-text mark, .c-val mark { background: var(--mark); color: var(--text); border-radius: 2px; }
     .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
     /* A state as a word, after its shape. */
     .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
@@ -2161,13 +2170,13 @@
     .trace { position: relative; display: block; height: 16px; min-width: 56px; --b: 100%; }
     .trace-in { position: absolute; inset: 0 5px; }
     .trace-in::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--border-subtle); }
-    .trace-in > i { position: absolute; top: 5px; height: 6px; min-width: 3px; background: color-mix(in oklab, var(--row-bg, var(--bg)), var(--accent-fill) 72%); }
+    .trace-in > i { position: absolute; top: 5px; height: 6px; min-width: 3px; background: var(--trace); }
     .trace-b { position: absolute; z-index: 2; left: var(--b); top: 4px; width: 8px; height: 8px; margin-left: -3px; border-radius: var(--radius-full); }
     .trace.is-present .trace-b { background: var(--state-present); }
     .trace.is-removed .trace-b { background: var(--row-bg, var(--bg)); border: 1.5px solid var(--state-removed); }
     .trace.is-undet .trace-b, .trace.is-unread .trace-b, .trace.is-pagegone .trace-b { display: none; }
     /* The sample of the home page draws its span as one bar. */
-    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 5px; height: 6px; background: color-mix(in oklab, var(--bg), var(--accent-fill) 72%); }
+    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 5px; height: 6px; background: var(--trace); }
     .axis { position: relative; display: block; height: 14px; }
     .axis-in { position: absolute; inset: 0 5px; }
     .axis i { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: var(--fw-regular) var(--fs-xs)/14px var(--font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-dim); }

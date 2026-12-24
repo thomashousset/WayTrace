@@ -99,9 +99,12 @@ const Strata = (() => {
     return out.reverse();
   }
 
-  // The age of a layer, 0 for the oldest to 1 for the latest, as the share of
-  // the accent in its colour: one hue, from the ground of the page to amber.
-  function shade(m, k) { return Math.round(16 + 84 * (m.nL > 1 ? k / (m.nL - 1) : 1)); }
+  // The colour of a layer by its age, on the scale of the stylesheet: --st-0
+  // for the oldest year of the drawing, --st-4 for the latest.
+  function shade(m, k) {
+    const x = (m.nL > 1 ? k / (m.nL - 1) : 1) * 4, i = Math.min(3, Math.floor(x)), w = Math.round((x - i) * 100);
+    return w === 0 ? `var(--st-${i})` : w === 100 ? `var(--st-${i + 1})` : `color-mix(in oklab, var(--st-${i}), var(--st-${i + 1}) ${w}%)`;
+  }
 
   /* Where each pin's label goes: beside its line, on the side with room, as
      low as the surface and the labels already placed allow. Worked out for a
@@ -155,7 +158,7 @@ const Strata = (() => {
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const _figs = (m, paths) => paths.map(({ l, d }) => `<path class="st-l" data-k="${l.k}" d="${d}" style="--p:${shade(m, l.k)}%"/>`).join('');
+  const _figs = (m, paths) => paths.map(({ l, d }) => `<path class="st-l" data-k="${l.k}" d="${d}" style="--f:${shade(m, l.k)}"/>`).join('');
 
   /* opts.pins    [{ m, label, sub, tone: 'leak' | 'mark' }], most telling first
      opts.aria    the drawing said in words
