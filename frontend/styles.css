@@ -113,7 +113,7 @@
       --fs-2xs: .6875rem;  --fs-xs: .75rem;   --fs-sm: .8125rem;  --fs-base: .875rem;
       --fs-md: 1rem;       --fs-lg: 1.25rem;  --fs-xl: 1.75rem;   --fs-2xl: 2.25rem;
       --fs-domain: 1.5rem;
-      --fw-regular: 400;   --fw-medium: 500;  --fw-semibold: 600;
+      --fw-regular: 400;   --fw-medium: 500;  --fw-semibold: 500;   /* two weights: only the name in the bar goes past 500 */
       --lh-tight: 1.2;     --lh-snug: 1.4;    --lh-body: 1.55;
       --ls-tight: -.015em; --ls-normal: 0;    --ls-caps: .06em;
 
@@ -273,12 +273,7 @@
 
     /* The current language, shown on the language button. Text, not a flag:
        a flag names a country and French is spoken well beyond France. */
-    .nav-lang {
-      font-size: var(--fs-2xs); font-weight: var(--fw-medium);
-      letter-spacing: var(--ls-caps); color: var(--text-faint); margin-left: 5px;
-    }
-    #pref-btn { width: auto; padding-left: 8px; padding-right: 9px; gap: 0; }
-    #pref-btn:hover .nav-lang, #pref-btn[aria-expanded="true"] .nav-lang { color: var(--text); }
+    .nav-lang { font-size: var(--fs-sm); font-weight: var(--fw-regular); margin-left: 5px; }
 
     /* ===== COMPONENTS =====
        One implementation of each control, under a generic class. Where a rule
@@ -297,7 +292,7 @@
     .ic-fill { fill: currentColor; stroke: none; }
 
     /* Overline: the only style set in capitals. */
-    .ov, .exp-section-label, .fd-section-label, .themes-custom-head, .setup-id-label, .ms-group, .nav-drop-head {
+    .ov, .exp-section-label, .fd-section-label, .ms-group, .nav-drop-head {
       font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font);
       letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint);
     }
@@ -382,7 +377,7 @@
     .field > .ic { position: absolute; left: 10px; color: var(--text-faint); pointer-events: none; }
     .field > .ic ~ .input { padding-left: 34px; }
     .field > .kbd { position: absolute; right: var(--sp-2); pointer-events: none; }
-    .label, .r2-search .cap, .setup-field-label {
+    .label, .r2-search .cap {
       display: block; margin-bottom: var(--sp-1);
       font: var(--fw-medium) var(--fs-xs)/var(--lh-snug) var(--font); color: var(--text-dim);
     }
@@ -531,7 +526,7 @@
 
     /* Callout: something to know before going on. Neutral, or one of three
        tones whose tint is the ground and whose colour is only on the icon. */
-    .callout, .scope-cap-note, .home-guide, .scope-wait, .notfound-note, .error-msg, .exp-filters-hint, .fd-empty-note {
+    .callout, .scope-cap-note, .home-guide, .scope-wait, .error-msg, .exp-filters-hint, .fd-empty-note {
       padding: var(--sp-3) 14px;
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
       font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text);
@@ -622,7 +617,7 @@
     .pub-flash.show { opacity: 1; }
 
     /* Card: a bordered panel. Structure comes from borders, not from shadows. */
-    .card, .pub-state-card, .myscans-list, .themes-custom, .config-group, .catpick-groups, .pub-privacy-card, .r2-act, .r2-composer {
+    .card, .pub-state-card, .myscans-list, .pub-privacy-card, .r2-act, .r2-composer {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     }
 
@@ -637,7 +632,7 @@
       font: var(--fw-semibold) var(--fs-md)/var(--lh-snug) var(--font); color: var(--text);
     }
     .empty p, .feed-empty-sub, .pub-error p, .ms-empty p, .r2-noresults-sub { max-width: 46ch; }
-    .empty-page, .pub-error { justify-items: center; text-align: center; padding: var(--sp-16) var(--sp-4); }
+    .pub-error { padding: var(--sp-3) 0; }
 
     /* Drawer: a panel from the right edge, square corners, a 48px header with
        its title and its close button, the actions at the foot. */
@@ -705,10 +700,12 @@
     /* The wordmark: the one amber thing in the bar. */
     .nav-brand {
       display: inline-flex; align-items: baseline; flex: none; cursor: pointer; border-radius: var(--radius-sm);
-      font: var(--fw-semibold) var(--fs-md)/1 var(--font); letter-spacing: var(--ls-tight); color: var(--text);
+      font: 600 var(--fs-md)/1 var(--font); letter-spacing: var(--ls-tight); color: var(--text);
     }
     .nav-brand span { color: var(--accent); }
-    .nav-search { display: flex; align-items: center; gap: var(--sp-2); flex: 1; max-width: 520px; margin: 0 auto; }
+    .nav-search { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; max-width: 520px; margin: 0 auto; }
+    .nav-input { font-size: var(--fs-base); }
+    .nav-sm, .nav-icon.nav-sm { display: none; }
     .nav-scan-btn { flex: none; }
     .nav-actions { display: flex; align-items: center; gap: var(--sp-1); flex: none; }
     /* Stable widths so switching EN/FR (History<->Historique, Sign in<->Connexion)
@@ -737,17 +734,23 @@
       visibility: hidden;
       pointer-events: none;
     }
-    /* On small screens (any view), the navbar search is too cramped, drop it
-       from layout entirely. Scans can still be launched from the home page
-       hero form or by navigating back to /. */
+    /* On a phone the field has no room beside the controls: a button puts it
+       over them (navFind). */
     @media (max-width: 639px) {
-      .navbar .nav-search { display: none !important; }
+      .navbar .nav-search { display: none; }
       .navbar { gap: var(--sp-2); }
-      /* Mode and language stay; palettes and source are a tap away in the
-         footer of the home page, and five 44px targets do not fit a phone. */
-      .nav-actions { margin-left: auto; gap: 0; }
-      .nav-hide-sm { display: none; }
-      #history-btn { min-width: 0; }
+      /* Five icons of 44px beside the name; palettes and source are a tap
+         away in the footer of the home page. */
+      .nav-actions { margin-left: auto; margin-right: calc(var(--sp-2) * -1); gap: 0; }
+      .nav-hide-sm, .nav-lbl, .nav-icon:has(.nav-lang) > .ic { display: none; }
+      .nav-lang { margin-left: 0; }
+      .nav-icon.nav-sm { display: inline-flex; }
+      .ic.nav-sm { display: block; }
+      #history-btn, .nav-icon:has(.nav-lang) { min-width: 0; width: var(--h-md); padding: 0; }
+      /* The field, over the bar: the whole width, and a cross to leave it. */
+      .navbar.is-finding .nav-search { position: absolute; inset: 0; z-index: 1; display: flex; max-width: none; padding: 0 var(--sp-1) 0 var(--gutter); background: var(--bg); }
+      .navbar.is-finding .nav-input, .navbar.is-finding .nav-scan-btn { height: 40px; }
+      body:has(#view-home.view.active) #nav-find, body.wt-export #nav-find { display: none; }
     }
 
     /* ===== VIEWS ===== */
@@ -772,23 +775,23 @@
       padding: var(--sp-8) 0 var(--sp-16);
     }
     .page-wide, .results-page { --w-app: var(--w-report); }
-    .page-prose > *, .legal-page > * { max-width: var(--w-prose); }
-    .page-form > *, .themes-page > *, .setup-page > *, .cl-page > *, .notfound-page > * { max-width: var(--w-form); }
+    .page-prose > *, .legal-page > *, .cl-page > * { max-width: 75ch; }
+    .page-form > *, .setup-page > *, .notfound-page > * { max-width: var(--w-form); }
     @media (max-width: 639px) {
       .page, .pub-page, .scope-page, .results-page, .history-page, .themes-page, .setup-page, .cl-page, .legal-page, .notfound-page {
         padding: var(--sp-5) 0 var(--sp-12);
       }
       /* A domain heading a page: one step down on a phone. */
-      :root { --fs-domain: 1.25rem; }
+      :root { --fs-domain: 1.25rem; --fs-xl: 1.5rem; }
     }
 
     /* Page titles and their lead: one treatment on every page. */
     .page-title, .cl-h, .history-title, .setup-title, .notfound-title, .themes-page h1, .legal-page h1 {
-      font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight);
-      letter-spacing: var(--ls-tight); color: var(--text);
+      font-size: var(--fs-xl); font-weight: var(--fw-medium); line-height: var(--lh-tight);
+      letter-spacing: -.01em; color: var(--text);
     }
     .page-lead, .cl-sub, .themes-sub, .setup-lead, .notfound-sub, .legal-updated {
-      margin-top: var(--sp-1-5); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); max-width: var(--w-prose);
+      margin-top: var(--sp-1-5); font-size: 15px; line-height: 1.5; color: var(--text); max-width: 75ch;
     }
     .domain, .scope-domain, .results-domain, .pub-domain {
       font: var(--fw-medium) var(--fs-domain)/var(--lh-tight) var(--font);
@@ -943,17 +946,11 @@
     .home-foot .hs-state.down { color: var(--danger); }
 
     /* ===== CHANGELOG ===== */
-    .cl-sub { margin-bottom: var(--sp-8); }
-    .cl-ver { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-6); padding: var(--sp-5) 0; border-top: 1px solid var(--border-subtle); }
-    .cl-side h2 { font-size: var(--fs-md); line-height: var(--lh-snug); }
-    .cl-date { display: block; margin-top: var(--sp-0-5); font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .cl-now { margin-top: var(--sp-2); }
-    .cl-notes { padding-left: 18px; display: flex; flex-direction: column; gap: var(--sp-2); }
-    .cl-notes li { color: var(--text-dim); text-decoration: none; }
-    .cl-notes li.cl-extra { display: none; }
-    .cl-notes.open li.cl-extra { display: list-item; }
-    .cl-more { margin: var(--sp-3) 0 0 var(--sp-2); }
-    @media (max-width: 639px) { .cl-ver { grid-template-columns: 1fr; gap: var(--sp-2); } }
+    .cl-sub { margin-bottom: var(--sp-6); }
+    .cl-ver { padding: var(--sp-4) 0 var(--sp-5); border-top: 1px solid var(--border-subtle); }
+    .cl-ver h2 { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
+    .cl-notes { display: grid; gap: var(--sp-1-5); margin-top: var(--sp-2); padding-left: 18px; }
+    .cl-notes li { font-size: 15px; line-height: 1.5; color: var(--text); }
 
     /* ===== SCOPE PICKER =====
        What the archive holds, how much of it is read, how long it takes:
@@ -1305,7 +1302,7 @@
     .wb-logo { height: 20px; vertical-align: middle; filter: brightness(0) invert(.85); }
     [data-theme="light"] .wb-logo { filter: none; }
 
-    .pub-error-acts, .notfound-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: center; margin-top: var(--sp-2); }
+    .pub-error-acts, .notfound-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); }
 
     /* Privacy + share-link card shown under the queued/running scan state. */
     .pub-privacy-card { max-width: 560px; margin-top: var(--sp-8); padding: var(--sp-4) var(--sp-5); }
@@ -1383,6 +1380,10 @@
       .results-actions .btn { min-width: 0; }
       .results-actions .wt-menu, .results-actions .wt-menu > summary { width: 100%; }
       .results-actions > span { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
+      /* Each menu opens across the page: hung from its own half of it, the
+         first one ran off the left edge. */
+      .results-actions .wt-menu-pop { width: calc(100vw - 2 * var(--gutter)); }
+      #v2-export-menu .wt-menu-pop { left: 0; right: auto; }
     }
 
     /* Search in the archived pages: what matched, page by page. */
@@ -1549,7 +1550,6 @@
       .u-q { flex: 1 1 100%; }
       .u-sel, .u-span { flex: 1 1 auto; }
       .u-sel select.input { flex: 1; min-width: 0; }
-      .u-proofbtn { min-height: 36px; }
     }
 
     /* ===== TWO SCANS COMPARED ===== */
@@ -1711,10 +1711,8 @@
     /* Admin informational notice: everything works, just setting expectations */
     .archive-banner.notice { background: var(--info-soft); }
 
-    .notfound-code { margin-bottom: var(--sp-2); font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--mono); color: var(--text-faint); }
     .notfound-sub { margin-bottom: var(--sp-5); }
-    .notfound-acts { justify-content: flex-start; }
-    .notfound-note { max-width: 46ch; margin-top: var(--sp-8); color: var(--text-dim); }
+    .notfound-note { max-width: 75ch; margin-top: var(--sp-6); font-size: 15px; line-height: 1.5; color: var(--text); }
 
     /* ===== VIEW TRANSITIONS =====
        A view fades into the next one: opacity only, no translation, since
@@ -1732,11 +1730,10 @@
     ::view-transition-new(wt-domain) { animation-duration: .5s; height: 100%; }
 
     /* Legal page: one column, the sections and nothing else. */
-    .legal-updated { margin-bottom: var(--sp-6); font-size: var(--fs-sm); color: var(--text-faint); }
-    .legal-text h2 { margin: var(--sp-8) 0 var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-snug); }
-    .legal-page p, .legal-page li { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
+    .legal-updated { margin-bottom: var(--sp-5); color: var(--text-dim); }
+    .legal-text h2 { margin: var(--sp-6) 0 var(--sp-1); font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
+    .legal-page p:not(.legal-updated), .legal-page li { font-size: 15px; line-height: 1.5; color: var(--text); }
     .legal-text p { margin-bottom: var(--sp-3); }
-    .legal-page .legal-intro { color: var(--text); }
     .legal-page ul { margin: var(--sp-1-5) 0 var(--sp-3) var(--sp-5); }
     .legal-page li { margin: var(--sp-1) 0; }
 
@@ -2240,108 +2237,137 @@
 
     /* ===== Themes page (Appearance) ===== */
     .themes-sub { margin-bottom: var(--sp-5); }
-    .themes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-10); }
+    .themes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-8); }
     .theme-card {
       display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2);
       border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
       text-align: left; transition: border-color var(--dur-1);
     }
     .theme-card:hover { border-color: var(--border-hover); }
-    /* The theme in use: its border in the accent, a stronger ground and a
-       heavier name, so it reads without the colour too. */
-    .theme-card.active, .themes-custom.active { border-color: var(--accent); background: var(--surface2); }
-    .theme-card.active .theme-card-name { font-weight: var(--fw-semibold); }
-    /* Both faces of a theme: its ground, a line of surface, its button. */
-    .theme-prev { display: flex; height: 52px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+    /* The theme in use: its border in the accent and a stronger ground, so it
+       reads without the colour too. */
+    .theme-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    /* Both versions of a theme: its ground, a line of surface, its button. */
+    .theme-prev { display: flex; height: 48px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
     .theme-prev-half { position: relative; flex: 1; }
     .theme-prev-bar { position: absolute; left: 7px; right: 7px; top: 9px; height: 8px; border-radius: 2px; }
     .theme-prev-dot { position: absolute; left: 7px; bottom: 8px; width: 22px; height: 10px; border-radius: 3px; }
-    .theme-card-name { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-    .themes-custom-title { font-size: var(--fs-lg); line-height: 1.3; }
-    .themes-custom { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); padding: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-4); }
-    .themes-custom-col { display: flex; flex-direction: column; gap: var(--sp-2); }
-    .themes-pick { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
+    .theme-card-name { font-size: var(--fs-base); color: var(--text); }
+    .themes-custom-title { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
+    .themes-custom-title + .themes-sub { margin: var(--sp-0-5) 0 var(--sp-3); }
+    .themes-custom { max-width: var(--w-form); border-top: 1px solid var(--border); }
+    .themes-custom.active { border-top-color: var(--accent); }
+    .themes-custom-col { display: grid; grid-template-columns: minmax(120px, 1fr) repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--sp-2) var(--sp-4); min-height: 48px; border-bottom: 1px solid var(--border-subtle); }
+    .themes-custom-head, .themes-pick { font-size: var(--fs-base); color: var(--text); }
+    .themes-pick { display: flex; align-items: center; gap: var(--sp-2); }
     .themes-pick input[type="color"] { width: 44px; height: var(--h-md); padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); cursor: pointer; }
-    .themes-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+    .themes-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-5); }
 
-    /* Self-host configuration panel */
-    .config-group { margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
-    .config-group > .scope-card-title { font-size: var(--fs-md); }
-    .config-rows { display: flex; flex-direction: column; }
-    .config-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-subtle); }
-    .config-row:last-child { border-bottom: 0; padding-bottom: 0; }
-    .config-info { display: flex; flex-direction: column; gap: var(--sp-0-5); min-width: 0; }
-    .config-key { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
-    .config-desc { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
-    .config-ctl { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); flex: none; }
-    /* A control that is a full-width grid cannot share a row with the label:
-       flex:none gives it everything and the description collapses to a column
-       of single letters behind it. */
-    .config-row-block { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
-    .config-row-block .config-ctl { align-items: stretch; width: 100%; }
-    .config-row-block .config-ctl-line { display: block; }
-    .config-row-block .config-rec { align-self: flex-start; }
-    .config-row-block .hs-dot, .config-row-block .config-unit { display: none; }
+    /* ===== Settings of a self-hosted instance =====
+       A table a group, on the same columns from one to the next: what it
+       does and its name in the .env, its value, the recommended one, and
+       what can be done with the line. */
+    .config-find { display: block; max-width: 320px; margin-bottom: var(--sp-2); }
+    .config-none { font-size: 15px; color: var(--text); }
+    .config-group { margin-top: var(--sp-6); }
+    .config-group > h2 { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
+    .dt.config-dt { table-layout: fixed; }
+    .dt.config-dt thead th { position: static; }
+    .config-dt tbody td { padding-block: 5px; vertical-align: middle; color: var(--text); }
+    .config-dt .config-ctl { width: 240px; }
+    .config-dt .config-rec { width: 120px; font-variant-numeric: tabular-nums; }
+    .config-dt td.config-rec { color: var(--text-dim); }
+    .config-dt .config-acts { width: 230px; }
+    td.config-acts { text-align: right; }
+    .config-acts .btn { vertical-align: middle; }
+    .config-id { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: baseline; gap: 0 var(--sp-4); }
+    .config-desc { display: block; line-height: 1.5; }
+    .config-key { font-size: var(--fs-sm); color: var(--text-dim); overflow-wrap: anywhere; }
+    .config-restart { grid-column: 1; font-size: var(--fs-sm); color: var(--text-dim); }
     .config-ctl-line { display: flex; align-items: center; gap: var(--sp-2); }
-    .config-num { width: 96px; text-align: right; }
-    .config-text { width: 220px; }
+    .config-num { width: 110px; text-align: right; }
+    .config-text { width: 100%; }
     .config-select { width: auto; }
-    /* The control line is right-aligned, so a row without a risk dot or
-       without a unit pulled its input sideways. Both slots are always present
-       and always the same width, so the inputs line up whatever a given
-       setting happens to carry. */
-    .config-unit { width: 4.6em; flex: none; font-size: var(--fs-sm); color: var(--text-faint); }
-    .config-rec { font-size: var(--fs-xs); color: var(--text-faint); }
-    .config-row.dirty .config-key { font-weight: var(--fw-medium); }
+    .config-unit { flex: none; font-size: var(--fs-base); color: var(--text-dim); }
+    .config-unit:empty { display: none; }
+    .config-warn, .config-err { display: block; margin-top: var(--sp-1); font-size: var(--fs-sm); color: var(--danger); }
+    .config-dt tr.dirty { --row-bg: var(--accent-soft); }
+    .config-fold { margin: var(--sp-1) 0; }
+    .config-fold > summary { display: inline-block; list-style: none; cursor: pointer; }
+    .config-fold > summary::-webkit-details-marker { display: none; }
+    .config-fold[open] > .catpick { max-width: 980px; padding-block: var(--sp-3); }
+    .config-row-block .config-acts { width: auto; text-align: left; }
     /* :not([hidden]) so the hidden attribute still wins. */
     .config-restart-bar:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-    @media (max-width: 639px) {
-      .config-row { flex-direction: column; align-items: stretch; }
-      .config-ctl { align-items: flex-start; }
-      /* Stacked, the inputs start at the left edge: the empty slot of the
-         risk dot no longer has anything to line up. */
-      .config-ctl-line .hs-dot-none { display: none; }
+    #view-config .scope-cap-note { max-width: 75ch; margin-bottom: var(--sp-3); }
+    @media (max-width: 1279px) { .config-id { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1023px) {
+      .config-dt .config-ctl { width: 230px; }
+      .config-dt .config-rec { width: 110px; }
+      .config-dt .config-acts { width: 130px; }
+      .config-acts .btn { margin: 2px 0; }
     }
-    /* Config panel: the multichoice row spans the full width, not the narrow
-       right-aligned control column the number/text inputs use. */
-    .config-row .config-multichoice { width: 100%; margin-top: var(--sp-1-5); }
-    .config-ctl:has(.config-multichoice) { align-items: stretch; width: 100%; }
+    @media (max-width: 639px) {
+      /* A setting takes the width: what it does, then its value with the
+         recommended one beside it, then its buttons. */
+      .config-find { max-width: none; }
+      .config-dt, .config-dt tbody { display: block; }
+      .config-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .config-dt tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) 0; background: var(--row-bg); border-bottom: 1px solid var(--border-subtle); }
+      .dt.config-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+      .dt.config-dt tbody .config-info, .config-row-block > td { flex: 1 1 100%; }
+      .dt.config-dt tbody .config-ctl { flex: 0 1 auto; min-width: 0; }
+      .config-ctl:has(.config-text) { flex: 1 1 100% !important; }
+      .config-rec:not(:empty)::before { content: attr(data-l) " "; }
+      .config-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+      .config-acts:not(:has(.btn:not([hidden]))) { display: none !important; }
+      .themes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .themes-custom-col { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-2) 0; }
+      .themes-custom-head { grid-column: 1 / -1; }
+    }
 
     /* ===== Shared category picker (wizard, per-scan step, config panel) ===== */
     .catpick { display: flex; flex-direction: column; gap: var(--sp-3); }
     .catpick-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
-    .catpick-count { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .catpick-count { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
     .catpick-tools { display: flex; gap: var(--sp-2); }
-    .catpick-groups { display: flex; flex-direction: column; padding: 0 var(--sp-4); background: var(--bg); }
-    .catpick-group { padding: var(--sp-3) 0 var(--sp-2); }
-    .catpick-group + .catpick-group { border-top: 1px solid var(--border-subtle); }
-    .catpick-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
-    .catpick-grouptoggle { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--text); cursor: pointer; }
-    .catpick-group-count { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .catpick-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-1) var(--sp-4); }
-    .catpick-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 24px; font-size: var(--fs-sm); color: var(--text); cursor: pointer; }
-    .catpick-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .catpick-group { padding: var(--sp-3) 0; border-top: 1px solid var(--border-subtle); }
+    .catpick-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-1); }
+    .catpick-grouptoggle { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-base); font-weight: var(--fw-medium); color: var(--text); cursor: pointer; }
+    .catpick-group-count { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .catpick-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--sp-4); }
+    .catpick-item { display: flex; align-items: center; gap: var(--sp-3); min-height: 30px; font-size: var(--fs-base); color: var(--text); cursor: pointer; }
+    .catpick-item span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+    @media (pointer: coarse) { .catpick-item, .catpick-grouptoggle { min-height: 40px; } }
 
     /* ===== First-run setup wizard =====
-       Sections separated by a rule, like every other page: the large card
-       around the form is gone. */
-    .setup-head { position: relative; margin-bottom: var(--sp-6); }
+       Sections separated by a rule, like every other page. */
+    .setup-head { position: relative; margin-bottom: var(--sp-6); padding-right: 200px; }
     .setup-skip { position: absolute; top: 0; right: 0; }
     .setup-section { padding: var(--sp-5) 0; border-top: 1px solid var(--border-subtle); }
-    .setup-h2 { margin-bottom: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-snug); }
-    .setup-desc { margin-bottom: var(--sp-3); max-width: 62ch; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); }
-    .setup-input { width: 100%; max-width: 340px; }
-    .setup-brand-preview { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); }
-    .setup-brand-label { font-size: var(--fs-sm); color: var(--text-faint); }
-    .setup-mode { margin-bottom: var(--sp-4); }
-    .setup-themes { margin-bottom: 0; }
-    .setup-id-row, .setup-ua-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-3); }
-    .setup-ua-row { margin: var(--sp-3) 0 0; }
-    .setup-id-val, .setup-ua-val { padding: 2px var(--sp-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
-    .setup-hint { display: block; margin-top: var(--sp-1-5); max-width: 62ch; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
-    .setup-footer { display: flex; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-5); border-top: 1px solid var(--border-subtle); }
+    .setup-h2 { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
+    .setup-desc { margin: var(--sp-0-5) 0 var(--sp-3); max-width: 75ch; font-size: 15px; line-height: 1.5; color: var(--text); }
+    .setup-input { width: 100%; max-width: 360px; }
+    #setup-name { font-family: var(--font); font-size: var(--fs-base); }
+    .setup-field-label { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-base); color: var(--text); }
+    .setup-brand-preview, .setup-id-row, .setup-ua-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); }
+    .setup-id-row { margin: 0 0 var(--sp-3); }
+    .setup-brand-label, .setup-id-label { font-size: var(--fs-base); color: var(--text-dim); }
+    .setup-mode { margin-bottom: var(--sp-3); }
+    /* The themes of the wizard, a line each: a glimpse and the name. */
+    .setup-themes { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-2); margin-bottom: 0; }
+    .setup-themes .theme-card { flex-direction: row; align-items: center; gap: var(--sp-3); padding: var(--sp-1-5); }
+    .setup-themes .theme-prev { flex: none; width: 60px; height: 30px; }
+    .setup-themes .theme-prev-bar { left: 4px; right: 4px; top: 5px; height: 5px; }
+    .setup-themes .theme-prev-dot { left: 4px; bottom: 5px; width: 12px; height: 7px; }
+    .setup-id-val, .setup-ua-val { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+    .setup-hint { display: block; margin-top: var(--sp-1-5); max-width: 75ch; font-size: var(--fs-base); line-height: 1.5; color: var(--text-dim); }
+    .setup-footer { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-5); border-top: 1px solid var(--border-subtle); }
     @media (max-width: 639px) {
-      .setup-skip { position: static; margin-top: var(--sp-2); }
+      .setup-head { padding-right: 0; }
+      .setup-skip { position: static; margin-top: var(--sp-3); }
+      .setup-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .setup-footer .btn-primary { flex: 1; }
     }
 
     /* ===== PHONE =====
@@ -2360,6 +2386,14 @@
       .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
       .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
       .ms-filter { flex: 1 1 100%; }
+    }
+
+    /* A finger: what is pressed in a line is as tall as the line. */
+    @media (pointer: coarse) {
+      .sc-dt label, .tl-go { min-height: 44px; }
+      .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .src-crawls > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .scope-chip { height: 36px; }
+      .scope-chip button { padding: var(--sp-2); }
     }
 
     /* ===== PRINT =====
