@@ -1678,20 +1678,48 @@
     .fd-dl dt { color: var(--text-dim); }
     .fd-dl dd { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-variant-numeric: tabular-nums; }
     .fd-dl code { font-size: var(--fs-sm); }
-    .fd-dl .shape { margin-right: var(--sp-2); }
     .fd-why { display: block; color: var(--text-dim); }
-    .fd-dl a, .fd-caps a, .fd-body .fd-srcs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .fd-dl a:hover, .fd-caps a:hover { text-decoration-color: var(--accent); }
+    .fd-dl a, .fd-caps a, .fd-out a, .fd-body .fd-srcs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .fd-dl a:hover, .fd-caps a:hover, .fd-out a:hover { text-decoration-color: var(--accent); }
     .fd-body section { margin-top: var(--sp-6); }
     .fd-body h3 { margin-bottom: var(--sp-1); font-size: 1rem; font-weight: var(--fw-medium); }
+    .fd-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .fd-h .btn-link { font-size: var(--fs-sm); }
     .fd-n { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .fd-gos, .fd-caps { list-style: none; font-size: var(--fs-base); line-height: var(--lh-body); }
-    .fd-gos li, .fd-caps li { border-top: 1px solid var(--border-subtle); }
-    .fd-go { display: grid; width: 100%; padding: var(--sp-1-5) 0; border: 0; background: none; text-align: left; color: var(--text); }
-    .fd-go:hover { background: var(--surface2); }
-    .fd-go code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-dim); }
+    .fd-gs, .fd-caps { list-style: none; font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-gs > li, .fd-caps li { border-top: 1px solid var(--border-subtle); }
+    /* What is in common, its value, how many others, the filter: four columns
+       that hold from one group to the next. */
+    .fd-gs > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    .fd-gt {
+      display: grid; grid-template-columns: 14px 112px minmax(0, 1fr) 40px; align-items: baseline; gap: 0 var(--sp-2); min-width: 0;
+      padding: var(--sp-1-5) 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text);
+    }
+    .fd-gt > .ic { align-self: start; margin-top: 4px; color: var(--text-dim); transition: transform var(--dur-1); }
+    span.fd-gt > .ic { visibility: hidden; }
+    .fd-gt[aria-expanded="true"] > .ic { transform: rotate(90deg); }
+    button.fd-gt:hover { background: var(--surface2); }
+    .fd-gl { overflow-wrap: anywhere; }
+    .fd-gk { overflow-wrap: anywhere; font-size: var(--fs-sm); }
+    .fd-gn { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .fd-gf { padding: var(--sp-1-5) 0 var(--sp-1-5) var(--sp-3); font-size: var(--fs-sm); line-height: 1.6; }
+    .fd-gs .fd-near { grid-column: 1 / -1; width: calc(100% - 22px); margin: 0 0 var(--sp-2) 22px; }
+    /* Where to look it up, and what that tells. */
+    .fd-out { width: 100%; border-collapse: collapse; font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-out th { padding: var(--sp-1) 0; text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
+    .fd-out td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); vertical-align: baseline; color: var(--text); }
+    .fd-out th:first-child, .fd-out td:first-child { width: 172px; padding-right: var(--sp-3); }
+    .fd-out .btn-link { font-size: inherit; }
+    .fd-say { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .fd-back { align-self: stretch; flex: none; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border-subtle); border-radius: 0; text-align: left; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A noted value: a filter on itself, and its copy. */
+    .fd-nv { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+    .fd-nv code { overflow-wrap: anywhere; white-space: pre-wrap; }
+    .fd-nv .r2-copy { width: 24px; height: 22px; margin-left: auto; }
+    .fd-only { min-width: 0; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text); }
+    .fd-only:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
     .fd-near { width: 100%; border-collapse: collapse; font-size: var(--fs-base); line-height: var(--lh-snug); }
-    .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: baseline; }
+    .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: top; line-height: 1.5; }
     .fd-near td:nth-child(2) { width: 112px; padding-inline: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .fd-near td:nth-child(3) { width: 1%; text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
     .fd-near + .btn { margin-top: var(--sp-2); }

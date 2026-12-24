@@ -30,9 +30,11 @@ needs_node = pytest.mark.skipif(not NODE, reason="no node binary (set WT_NODE to
 
 
 def run_node(script: str):
-    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+    # On its standard input: a report as an argument soon exceeds what one may hold.
+    out = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
-    return json.loads(out.stdout.strip().splitlines()[-1])
+    # Not splitlines(): a value may hold a U+2028, which JSON leaves as it is.
+    return json.loads(out.stdout.strip().split("\n")[-1])
 
 
 def module(name: str, body: str):
