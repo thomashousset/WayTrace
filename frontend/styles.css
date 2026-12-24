@@ -1472,104 +1472,84 @@
     .myscans-state { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text); white-space: nowrap; }
     .myscans-eta { font-size: var(--fs-sm); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 
-    /* ===== URL INVENTORY (a view of the report) ===== */
-    #report2.is-urls .r2-rail, #report2.is-urls #r2-summary, #report2.is-urls #r2-tokens,
-    #report2.is-urls .rq-period, #report2.is-urls .rq-filter, #report2.is-urls #r2-catbtn,
-    #report2.is-urls #r2-selbar { display: none; }
-    #report2.is-urls .r2-body { grid-template-columns: minmax(0, 1fr); }
-    .u-view { display: grid; gap: var(--sp-4); min-width: 0; }
-    .u-view .r2-ddesc { margin: 0; }
-    .u-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); color: var(--text-dim); }
-    .u-facts b { font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; color: var(--text); }
-    .u-note { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
-    /* Captures per year, then on a row of their own and their own scale the
-       addresses removed or last answering that year: two counts of different
-       things, never drawn against one axis. */
-    .u-years { display: grid; gap: var(--sp-1); max-width: 920px; }
-    .u-ybars, .u-ylows { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; gap: 2px; }
-    .u-ybars { height: 64px; }
-    .u-ybars i { display: block; height: var(--h); min-height: 1px; border-radius: 2px 2px 0 0; background: var(--text-faint); }
-    .u-ylows { height: 22px; }
-    .u-ylows span { display: flex; align-items: flex-end; gap: 1px; height: 100%; }
-    .u-ylows i { flex: 1; height: var(--h); border-radius: 1px; }
-    .u-yr, .u-lr { background: var(--state-removed); }
-    .u-yq, .u-lq { background: var(--border-strong); }
-    .u-lc { background: var(--text-faint); }
-    .u-yaxis { display: flex; justify-content: space-between; font: var(--fw-regular) var(--fs-2xs)/1.3 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .u-ylegend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--text-dim); }
-    .u-ylegend span { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
-    .u-ylegend i { display: inline-block; width: 10px; height: 8px; border-radius: 1px; }
-    /* Filters: toggles that carry their count, then a line of fields. */
-    .u-filters { display: grid; gap: var(--sp-2); }
-    .u-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
-    .chip-btn {
-      display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--h-sm); padding: 0 10px;
-      border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface); color: var(--text-dim);
-      font-size: var(--fs-sm); transition: background-color var(--dur-1), color var(--dur-1), border-color var(--dur-1);
-    }
-    .chip-btn:hover { color: var(--text); border-color: var(--border-hover); }
-    .chip-btn.on { background: var(--surface3); border-color: var(--border-strong); color: var(--text); font-weight: var(--fw-medium); }
-    .chip-btn .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .u-row2 { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2) var(--sp-3); }
-    .u-q { flex: 1 1 240px; }
-    .u-sel { display: grid; gap: var(--sp-0-5); font-size: var(--fs-xs); color: var(--text-faint); }
-    .u-sel select { height: var(--h-md); padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: var(--fs-sm); }
-    .u-count { font-size: var(--fs-sm); color: var(--text-faint); }
-    .u-count:empty { display: none; }
-    .u-tablewrap { overflow-x: auto; }
-    .u-dt { width: 100%; }
-    /* Not sticky here: a header held under the query bar landed in the
-       middle of an opened proof and hid it. The inventory's columns are few
-       and named once. */
-    .dt.u-dt thead th { position: static; }
-    .u-dt td { vertical-align: top; }
-    .u-dt .u-state { width: 170px; }
-    .u-dt .u-period { width: 200px; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
-    .u-dt .u-frieze { width: 180px; }
-    .u-dt .u-caps { width: 80px; }
-    .u-dt .u-links { width: 210px; text-align: right; white-space: nowrap; }
-    .u-addr { min-width: 0; }
-    .u-a { display: block; font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
-    .u-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
-    .u-sens { background: var(--warn-soft); color: var(--warn); gap: 3px; }
-    .u-read { gap: 3px; }
-    .u-cap { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
-    .u-cap:hover { color: var(--text); }
+    /* ===== URL INVENTORY (a view of the report) =====
+       The table, the rail and the years are those of the findings; only the
+       columns differ. */
+    #report2.is-urls #r2-summary, #report2.is-urls #r2-tokens, #report2.is-urls .rq-period,
+    #report2.is-urls .rq-filter, #report2.is-urls #r2-selbar, #report2.is-norail .r2-rail, #report2.is-norail #r2-catbtn { display: none; }
+    #report2.is-norail .r2-body { grid-template-columns: minmax(0, 1fr); }
+    #report2.is-norail .r2-main { padding-left: 0; }
+    .u-years { padding: var(--sp-2) var(--gutter) 0; }
+    .u-years .yrs { --yr-h: 95px; }
+    .u-view .r2-ddesc { max-width: none; margin-bottom: var(--sp-2); }
+    .u-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .u-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
+    .u-q { flex: 0 1 320px; }
+    .u-sel { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text-dim); white-space: nowrap; }
+    .u-sel select.input { width: auto; padding-left: var(--sp-2); }
+    .u-sort { display: none; }
+    .u-span { display: inline-flex; gap: var(--sp-2); }
+    .u-key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
+    .u-key span { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
+    .u-key i { width: 12px; height: 6px; }
+    .dt.u-dt { table-layout: fixed; }
+    .u-dt .u-kind { width: 124px; }
+    .u-dt .u-state { width: 176px; white-space: nowrap; }
+    .u-dt .u-first, .u-dt .u-last { width: 102px; }
+    .u-dt .u-frieze { width: 164px; }
+    .u-dt .u-caps { width: 92px; }
+    .u-dt td { color: var(--text); }
+    .u-dt tbody .u-frieze { padding-top: 9px; }
+    .u-dt .u-row:hover { --row-bg: var(--surface2); }
+    .u-host { color: var(--text-dim); }
+    .u-note-w { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap; }
+    .u-sens { color: var(--text); }
+    .u-cap { color: inherit; }
+    .u-dt .u-cap:hover, .u-dt .u-proofrow .u-cap { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .u-proofbtn { margin-left: var(--sp-2); }
-    .u-row.is-open > td { background: var(--surface2); }
-    .u-proofrow > td { background: var(--surface2); }
-    .u-proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); padding: var(--sp-2) 0; }
-    .u-pside { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: var(--fs-sm); }
-    .u-pside .u-cap { margin-left: 0; }
-    .u-empty { padding: var(--sp-6) var(--sp-4); text-align: center; color: var(--text-dim); }
-    .u-more { display: flex; justify-content: center; }
+    .dt tbody tr.u-row.is-open, .dt tbody tr.u-proofrow { --row-bg: var(--surface2); }
+    .dt tbody .u-row.is-open > td { border-bottom-color: transparent; }
+    .u-proofrow p { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
+    .dt .u-proofrow > td { padding-bottom: var(--sp-3); }
+    .dt .u-empty { padding: var(--sp-4) var(--sp-2); }
+    .u-more { padding-top: var(--sp-3); }
     .u-more:empty { display: none; }
-    /* The answers of an address on the axis of the whole index. */
-    .sfz { position: relative; display: block; height: 10px; margin-top: 5px; border-radius: 2px; background: var(--surface3); }
-    .sfz i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 1px; }
-    .sf-ok { background: var(--state-present); }
-    .sf-redir { background: var(--info); }
-    .sf-gone { background: var(--state-removed); }
-    .sf-err { background: var(--warn); }
-    .sf-none { background: var(--border-strong); }
+    .glyph-never { height: 0; border-radius: 0; border-top: 1.5px solid var(--text-faint); }
+    /* The answers of an address on the axis of the whole index: 200 in the
+       accent like any trace, a redirect pale, a 404 or 410 in the ink of a
+       removal, anything else hatched. */
+    .sfz .trace-in > i, .u-key i { background: color-mix(in oklab, var(--row-bg, var(--bg)), var(--accent-fill) 72%); }
+    .sfz .trace-in > .sf-redir, .u-key .sf-redir { background: var(--border-hover); }
+    .sfz .trace-in > .sf-gone, .u-key .sf-gone { background: var(--state-removed); }
+    .sfz .trace-in > .sf-err, .sfz .trace-in > .sf-none, .u-key .sf-err { background: repeating-linear-gradient(90deg, var(--text-dim) 0 1px, transparent 1px 3px); }
+    @media (max-width: 1199px) {
+      .u-dt .u-kind, .u-dt .u-frieze, .u-key { display: none; }
+    }
     @media (max-width: 1023px) {
-      .u-dt thead { display: none; }
-      .u-dt, .u-dt tbody, .u-dt tr, .u-dt td { display: block; width: auto !important; }
-      .u-dt .u-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
-      .u-dt .u-row > td { padding: 0; border: 0; background: none; }
-      /* A cell laid out as a block keeps the table's fixed height and spills
-         onto the next row: let it be as tall as its content. */
-      .dt.u-dt tbody td, .dt.cmp-dt tbody td { height: auto; }
-      .u-dt .u-row.is-open { background: var(--surface2); }
-      .u-dt .u-proofrow > td { padding: var(--sp-2) 0; }
-      .u-dt .u-addr { grid-column: 1 / -1; grid-row: 1; }
-      .u-dt .u-state { grid-column: 1; }
-      .u-dt .u-caps { grid-column: 2; grid-row: 2; text-align: right; }
-      .u-dt .u-period { grid-column: 1 / -1; }
-      .u-dt .u-frieze { grid-column: 1 / -1; }
-      .u-dt .u-links { grid-column: 1 / -1; text-align: left; }
-      .u-dt .u-links .u-cap:first-child { margin-left: 0; }
-      .u-proof { grid-template-columns: minmax(0, 1fr); }
+      .u-sort { display: inline-flex; }
+      .u-dt, .u-dt tbody { display: block; }
+      .u-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .u-dt .u-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); padding: var(--sp-2) 0; background: var(--row-bg); border-bottom: 1px solid var(--border-subtle); }
+      .u-dt .u-row.is-open { border-bottom-color: transparent; }
+      .dt.u-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+      .dt.u-dt .u-row > .u-kind, .dt.u-dt .u-row > .u-frieze { display: none; }
+      .dt.u-dt .u-row > .u-state { display: flex; align-items: center; }
+      .dt.u-dt .u-addr { flex: 1 1 calc(100% - 64px); min-width: 0; }
+      .dt.u-dt .u-row > td:not(.u-addr, .u-caps) { order: 1; }
+      .u-dt .u-last::before { content: "\2192\00a0"; }
+      .dt.u-dt .u-row > .u-last { margin-left: calc(var(--sp-2) * -1); }
+      .dt.u-dt .u-row > .u-caps { margin-left: auto; }
+      .u-dt .u-caps::before { content: "\00d7"; }
+      .dt.u-dt .u-proofrow { display: block; padding-bottom: var(--sp-3); background: var(--row-bg); border-bottom: 1px solid var(--border-subtle); }
+    }
+    @media (max-width: 639px) {
+      /* The domain of the report is over every line: its own pages show their
+         path, another host is named. */
+      .u-host.is-own { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .u-q { flex: 1 1 100%; }
+      .u-sel, .u-span { flex: 1 1 auto; }
+      .u-sel select.input { flex: 1; min-width: 0; }
+      .u-proofbtn { min-height: 36px; }
     }
 
     /* ===== TWO SCANS COMPARED ===== */
@@ -1599,7 +1579,6 @@
     .cmp-key.p-removed { background: var(--state-removed); }
     .cmp-key.p-present { background: var(--state-present); }
     .cmp-key.p-undet { background: var(--border-strong); }
-    #report2.is-urls .r2-main { padding-left: 0; }
     .cmp-dt { width: 100%; }
     .cmp-dt td { vertical-align: top; }
     .cmp-grp th { padding: var(--sp-3) var(--sp-2) var(--sp-1); text-align: left; font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint); }
@@ -1804,15 +1783,6 @@
     }
     .strata-mini { padding: 0; }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    /* Bars per year. A year at zero is hatched: the dashed pattern is kept
-       for the one empty area of a chart. */
-    .r2-bars { display: flex; align-items: flex-end; gap: 2px; height: 40px; border-bottom: 1px solid var(--border); }
-    .r2-bars i { flex: 1 1 0; min-width: 2px; height: var(--h); border-radius: 2px 2px 0 0; background: var(--text-faint); }
-    .r2-bars i.is-gap { height: 100%; border-radius: 0; background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 5px); }
-    .r2-bars-up i:not(.is-gap) { background: var(--text-dim); }
-    .r2-bars-down i:not(.is-gap) { background: none; box-shadow: inset 0 0 0 1.5px var(--state-removed); }
-    .r2-bars-axis { display: flex; justify-content: space-between; gap: var(--sp-2); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-bars-axis span:nth-child(2) { font-family: var(--font); }
     /* The highlights, one line each. */
     .mk td { vertical-align: top; }
     .mk .c-lvl { width: 116px; white-space: nowrap; }
@@ -1867,8 +1837,6 @@
     .r2-period-row .label { margin: 0; }
     .r2-period-row select { margin-top: var(--sp-1); }
 
-    .r2-txt a { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .r2-txt a:hover { color: var(--text); text-decoration-color: var(--accent); }
 
     /* The rail and the table. A tablet held upright keeps the two columns,
        with a narrower rail; a phone gets the rail as a sheet. */
@@ -1924,7 +1892,7 @@
     .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-filterbtn, .r2-outlinks, .r2-feedmore { font-size: var(--fs-sm); }
+    .r2-filterbtn, .r2-outlinks { font-size: var(--fs-sm); }
     .r2-copycol.copied { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
     /* The freshly rendered panel fades in (a category opened, a view changed). */
     .r2-anim > .r2-catblock, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
@@ -2063,54 +2031,56 @@
     .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
     .selbar-n b { font-variant-numeric: tabular-nums; }
 
-    /* The timeline. */
-    .r2-tl .r2-dhead { margin-bottom: var(--sp-1); }
-    .r2-tlsec { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
-    .r2-tlsec > h3 { margin-bottom: var(--sp-1); }
-    .r2-tlrow { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: end; gap: var(--sp-3); }
-    .r2-tlrow + .r2-tlrow { margin-top: var(--sp-1); }
-    .r2-tlrow-h { display: grid; gap: var(--sp-0-5); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .r2-tlrow-h small { font-weight: var(--fw-regular); color: var(--text-faint); }
-    .r2-tlaxis { align-items: center; }
-    .r2-years { position: relative; display: block; height: 14px; }
-    .r2-years i { position: absolute; left: var(--x); transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/14px var(--font); font-variant-numeric: tabular-nums; font-style: normal; color: var(--text-faint); }
-    .r2-lanes, .r2-follow { display: grid; }
-    .r2-lane { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: 28px; border-bottom: 1px solid var(--border-subtle); }
-    .r2-lane:last-child { border-bottom: 0; }
-    /* A box before the name, the track where it was: the box and the name
-       share the column of the label, so the lanes stay under the axis. */
-    .r2-lane.r2-lane-cmp { grid-template-columns: 18px calc(150px - 18px - var(--sp-3)) minmax(0, 1fr); }
-    .r2-tlcmp { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-    .r2-tlcmp-clear { margin-top: var(--sp-2); }
-    .r2-lbl { min-width: 0; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .r2-lbl .r2-c { margin-left: var(--sp-1-5); }
-    .r2-track { position: relative; display: block; height: 100%; min-height: 16px; }
-    .r2-density i { position: absolute; top: 6px; bottom: 6px; border-radius: 2px; background: var(--text-dim); opacity: var(--o); }
-    .r2-evleg { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-evleg span { display: flex; align-items: center; gap: var(--sp-1-5); }
-    .r2-evleg i, .r2-mk { width: 8px; height: 8px; border-radius: var(--radius-full); }
-    .r2-evleg .up, .r2-ev.up .r2-mk { background: var(--text-dim); }
-    .r2-evleg .down, .r2-ev.down .r2-mk { background: var(--surface); border: 1.5px solid var(--state-removed); }
-    .r2-ev { display: grid; grid-template-columns: 72px 14px minmax(0, 1fr); gap: var(--sp-3); align-items: start; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
-    .r2-ev:last-of-type { border-bottom: 0; }
-    .r2-when { text-align: right; font: var(--fw-regular) var(--fs-xs)/1.6 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .r2-mk { margin: 6px auto 0; }
-    .r2-txt { font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-verb { color: var(--text); }
-    .r2-txt .r2-sub { font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-txt a { font-size: var(--fs-xs); }
-    .r2-feedmore { justify-self: start; }
+    /* The timeline: one table whose last column is an axis of the years.
+       What moved first, then a line a category, then the log. */
+    .tl-dt { table-layout: fixed; }
+    .tl-dt .tl-name { width: 270px; }
+    .tl-dt .tl-n { width: 104px; padding-right: var(--sp-5); }
+    .tl-dt tbody td { vertical-align: middle; }
+    .dt.tl-dt tbody .c-sel { padding-block: 0; }
+    .r2-tlcmp { display: block; }
+    .tl-dt .r2-lane:hover { --row-bg: var(--surface2); }
+    .tl-dt .tl-track { padding-block: 0; }
+    .tl-axis, .r2-density, .tl-bars { position: relative; display: block; }
+    .tl-axis { height: 16px; }
+    .tl-axis i { position: absolute; transform: translateX(-50%); font: var(--fw-regular) var(--fs-xs)/16px var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .tl-moves .tl-name { color: var(--text); }
+    .tl-moves .glyph { margin: 0 11px 0 1px; }
+    .glyph-up { background: var(--accent-fill); border-radius: 1px; }
+    .tl-bars { height: 44px; }
+    .tl-bar { position: absolute; top: 4px; bottom: 0; padding: 0; border: 0; background: none; }
+    .tl-bar i { position: absolute; left: 1px; right: 1px; bottom: 0; }
+    .tl-bar.is-up i { background: color-mix(in oklab, var(--bg), var(--accent-fill) 72%); }
+    .tl-bar.is-down i { border: 1.5px solid var(--state-removed); border-bottom: 0; }
+    .tl-bar:hover i, .tl-bar.is-on i { background: var(--accent-fill); }
+    .tl-bar.is-down:hover i, .tl-bar.is-down.is-on i { background: var(--border-hover); }
+    .tl-go { max-width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+    .tl-go:hover .lvl-w { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-density { height: 22px; cursor: pointer; }
+    .r2-density i { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--row-bg); background: color-mix(in oklab, var(--row-bg), var(--accent-fill) var(--o)); }
+    .r2-density i:hover { box-shadow: inset 0 0 0 1.5px var(--text); }
+    .tl-sec { margin-top: var(--sp-8); }
+    .tl-sec > .r2-dhead { margin-bottom: var(--sp-1); }
+    .tl-hint { margin-top: var(--sp-4); max-width: 75ch; font-size: var(--fs-base); color: var(--text-dim); }
+    .tl-log .tl-when { width: 84px; }
+    .tl-log .tl-what { width: 116px; }
+    .tl-log .tl-cat { width: 230px; }
+    .tl-log .tl-proof { width: 112px; }
+    .tl-log .tl-open { width: 40px; padding: 2px 0; }
+    .tl-log tbody .tl-open { position: relative; }
+    .tl-log .down .tl-what { color: var(--text); }
+    .tl-log td a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .tl-log td a:hover { text-decoration-color: var(--accent); }
+    .r2-feedmore, .r2-favmore { margin-top: var(--sp-3); }
 
     /* The favicons the site had, oldest first. */
-    .r2-favrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+    .r2-favrow { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-8); margin-top: var(--sp-3); list-style: none; }
     .r2-favera { display: flex; align-items: center; gap: var(--sp-2); }
-    .r2-favico { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); }
+    .r2-favico { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); }
     .r2-favimg { width: 100%; height: 100%; object-fit: contain; image-rendering: -webkit-optimize-contrast; }
     .r2-favph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--text-faint); }
-    .r2-favm { font: var(--fw-regular) var(--fs-2xs)/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-favm b { display: block; font-weight: var(--fw-regular); color: var(--text-dim); }
-    .r2-favarr { color: var(--text-faint); }
-    .r2-favmore { flex: none; }
+    .r2-favm { font-size: var(--fs-sm); line-height: var(--lh-snug); font-variant-numeric: tabular-nums; color: var(--text); }
+    .r2-favm code { display: block; color: var(--text-dim); }
     /* A tile is a link to the archived icon, opened by a click only. */
     a.r2-favico:hover { border-color: var(--border-hover); }
     .fd-fav { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
@@ -2209,9 +2179,37 @@
       .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
       .findings .trace { min-width: 36px; }
       .r2-dtools { margin-left: 0; }
-      .r2-tlrow, .r2-lane { grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-2); }
-      .r2-lane.r2-lane-cmp { grid-template-columns: 18px calc(96px - 18px - var(--sp-2)) minmax(0, 1fr); }
-      .r2-tlrow-h small { display: none; }
+      /* A line of the timeline takes two: the category and its count, then
+         its years under them. The axis stays, alone, as the head. */
+      .tl-dt, .tl-dt thead, .tl-dt tbody { display: block; }
+      .tl-dt tr { display: flex; flex-wrap: wrap; align-items: center; }
+      .tl-dt thead th { position: static; height: auto; border: 0; }
+      .tl-dt thead th:not(.tl-track) { display: none; }
+      .tl-dt tbody tr { padding: var(--sp-1) 0; border-bottom: 1px solid var(--border-subtle); }
+      .dt.tl-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; }
+      .dt.tl-dt tbody .c-sel { width: 32px; }
+      .tl-moves .c-sel { display: none; }
+      .tl-dt .tl-name { flex: 1; min-width: 0; }
+      .dt.tl-dt .tl-track { flex: 1 1 100%; width: 100%; padding: 0; }
+      .tl-go { min-height: 36px; }
+      .tl-dt .r2-density, .tl-bars { margin-bottom: var(--sp-1); }
+      .tl-bars { height: 32px; }
+      .tl-axis .is-minor { display: none; }
+      .tl-dt .r2-grow > th { flex: 1; height: auto; border: 0; }
+      .tl-log, .tl-log tbody { display: block; }
+      .tl-log thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .tl-log tr { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
+      .dt.tl-log tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+      .dt.tl-log .c-val { flex: 1 1 100%; }
+      .tl-log .tl-cat { flex: 1; min-width: 0; }
+      /* The day of the capture says the month of the event. */
+      .tl-log .tl-when:has(~ .tl-proof a) { display: none !important; }
+      .tl-log .tl-proof { order: -1; }
+      .dt.tl-log .c-val { order: -2; }
+      .dt.tl-log .tl-open { position: absolute; }
+      .tl-sec .r2-dtools { flex: 1 1 100%; }
+      .tl-sec .r2-groupby { flex: 1; }
+      .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
     }
 
@@ -2401,13 +2399,13 @@
       }
       .r2-body { display: block !important; }
       .r2-rail { width: auto !important; margin-bottom: 18px; }
-      .r2-row, .r2-tlsec, .r2-lane { break-inside: avoid; }
+      .r2-row, .r2-lane { break-inside: avoid; }
       .dt thead th { position: static !important; }
       h1, h2, h3, .r2-dhead { break-after: avoid; }
 
       /* The traces carry the dates, the shapes the tiers and the states: they
          are worth the ink a browser otherwise strips from a print. */
-      .trace, .shape, .glyph, .r2-bars, .st-l, .tag {
+      .trace, .shape, .glyph, .tl-bar i, .r2-density i, .yr i, .st-l, .tag {
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
     }

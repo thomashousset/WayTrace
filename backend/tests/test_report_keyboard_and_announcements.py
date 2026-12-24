@@ -94,8 +94,9 @@ def test_the_controls_drawn_inside_the_panels_carry_a_key():
     assert 'data-fk="prow:' in _fn("_r2PresenceCard")
     assert 'data-fk="hl:' in _fn("_r2HighlightsCard")
     assert 'data-fk="uchip:' in _fn("_urlsChips")
+    assert 'data-fk="uchip:${name}"' in _fn("_urlsRail") and 'data-fk="uth:' in _fn("_urlTh")
     urls = _fn("report2UrlsHTML")
-    for key in ('data-fk="uchip:sensitive"', 'data-fk="usel:status"', 'data-fk="usel:from"',
+    for key in ('data-fk="usel:status"', 'data-fk="usel:from"',
                 'data-fk="usel:to"', 'data-fk="usel:sort"', 'data-fk="uclear"', 'id="u-q"'):
         assert key in urls, key
     assert 'data-fk="uproof:' in _fn("_urlRow")
