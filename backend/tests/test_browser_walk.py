@@ -69,3 +69,23 @@ on(true); page.run("navigate('#/legal')"); out.gone = asked.splice(0);
 on(false); page.run("navigate('#/themes')"); out.bar = asked.splice(0);
 """)
     assert out == {"gone": ["main"], "bar": []}
+
+
+@needs_node
+def test_giving_up_a_waiting_scan_is_asked_in_the_page():
+    # queued-scan: the page was drawn again every two seconds, which took the
+    # keyboard off its button, and the question was a dialog of the browser,
+    # the only one of the interface.
+    out = page("""
+page.run('publicScanLastStatus = "queued"');
+out.first = page.run('_stopScanHTML(false)'); out.asked = page.run('_stopScanHTML(true)');
+page.run('publicScanLastStatus = "running"');
+out.running = page.run('_stopScanHTML(true)');
+""")
+    assert "Cancel this scan" in out["first"] and "askStopScan(true)" in out["first"]
+    assert "Cancel this scan?" in out["asked"] and "Keep waiting" in out["asked"] and "confirmStopScan(this)" in out["asked"]
+    assert "Stop and delete what was fetched?" in out["running"]
+    assert not re.search(r"(?<![\w.])(confirm|alert|prompt)\(", re.sub(r"//.*", "", APP))
+    # Built once, then only its figures are written.
+    queued = APP[APP.index("  if (status === 'queued') {\n    actions"):APP.index("} else if (status === 'running') {")]
+    assert queued.count("body.innerHTML") == 1 and queued.index("if (!queue) {") < queued.index("body.innerHTML")
