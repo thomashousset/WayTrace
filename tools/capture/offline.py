@@ -53,7 +53,7 @@ PREFIX = "/__capture__/"
 # "commoncrawl" turns the second archive on, scans the main domain from both,
 # and turns it off again before "starting": the other screens show a stock
 # instance, where Common Crawl is off.
-STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live")
+STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -896,6 +896,19 @@ class CaptureServer:
             if time.monotonic() > deadline:
                 raise RuntimeError("the starting scan never chose its pages")
             time.sleep(0.1)
+
+    def _enter_imported(self) -> None:
+        """A scan opened from a file, the rich report itself: the last state,
+        since the lists have one more scan from then on."""
+        import io
+        from services import scan_archive
+
+        async def _round_trip() -> str:
+            file = io.BytesIO()
+            await scan_archive.write(self.ids["report"], file)
+            file.seek(0)
+            return await scan_archive.store(scan_archive.read(file), None)
+        self.ids["imported"] = self._call(_round_trip())
 
     def _enter_live(self) -> None:
         self.request("DELETE", f"/api/s/{self.ids['starting']}")

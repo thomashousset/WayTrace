@@ -53,6 +53,8 @@ EXIT_UNAVAILABLE = 5  # archive.org did not answer, or asks this machine to wait
 EXIT_INTERRUPTED = 130  # Ctrl-C (143 for SIGTERM: 128 plus the signal number)
 
 FORMATS = ("json", "jsonl", "csv", "html")
+# A saved scan whole, to be kept or imported elsewhere (services/scan_archive.py).
+ARCHIVE = "waytrace"
 
 
 class WayTraceError(Exception):
@@ -851,6 +853,7 @@ async def list_scans(limit: int = 20, domain: str | None = None) -> list[dict]:
                 "created_at": row["created_at"], "completed_at": row["completed_at"],
                 "findings": meta.get("total_findings"), "pages_scraped": meta.get("pages_scraped"),
                 "truncated": meta.get("truncated"), "error": meta.get("error"),
+                "imported": bool(meta.get("imported")),
             })
         if len(page) < want:
             break
@@ -1025,12 +1028,15 @@ def render(report: dict, fmt: str) -> Iterator[bytes]:
         yield piece.encode("utf-8")
 
 
-def _format_for(output: str | None, fmt: str | None) -> str:
+def _format_for(output: str | None, fmt: str | None, formats: tuple[str, ...] = FORMATS) -> str:
     if fmt:
         return fmt
     suffix = Path(output).suffix.lower().lstrip(".") if output and output != "-" else ""
     suffix = {"ndjson": "jsonl", "htm": "html"}.get(suffix, suffix)
-    return suffix if suffix in FORMATS else "jsonl"
+    if suffix == ARCHIVE and suffix not in formats:
+        raise InvalidInput("an archive is written from a saved scan: python -m waytrace export <url_id> "
+                           f"-o {output}")
+    return suffix if suffix in formats else "jsonl"
 
 
 def _check_output(output: str) -> None:
@@ -1057,12 +1063,19 @@ def write(report: dict, fmt: str, output: str, stdout=None) -> None:
             stream.write(piece)
         stream.flush()
         return
+    with _whole_file(output) as handle:
+        for piece in render(report, fmt):
+            handle.write(piece)
+
+
+@contextlib.contextmanager
+def _whole_file(output: str):
+    """A file that takes its name once it is written to its end."""
     path = Path(output)
     fd, partial = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent or ".")
     try:
         with os.fdopen(fd, "wb") as handle:
-            for piece in render(report, fmt):
-                handle.write(piece)
+            yield handle
         os.replace(partial, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -1227,6 +1240,8 @@ examples:
   python -m waytrace export <url_id> --format csv -o example.csv
   python -m waytrace search jane.doe@example.com
   python -m waytrace changes <url_id>
+  python -m waytrace export <url_id> -o example.waytrace
+  python -m waytrace import example.waytrace
 
 exit status:
   0    the report is complete
@@ -1353,14 +1368,28 @@ def _parser() -> argparse.ArgumentParser:
                                    "or the API's export.json), or a scan of the database by its id.",
                        epilog="examples:\n  python -m waytrace export example.json --format jsonl\n"
                               "  python -m waytrace export a1b2c3d4e5f6a7b8c9d0e1f2 -o report.html\n"
+                              "  python -m waytrace export a1b2c3d4e5f6a7b8c9d0e1f2 -o example.waytrace\n"
                               "  python -m waytrace export -o report.html -- -1b2c3d4e5f6a7b8c9d0e1f2\n"
                               "  curl -s localhost:8000/api/s/<url_id>/export.json "
                               "| python -m waytrace export - --format csv\n\n"
-                              "JSON Lines is written, not read: convert from the JSON report.")
+                              "JSON Lines is written, not read: convert from the JSON report.\n"
+                              "A .waytrace file is the scan whole, for `import`: it takes a scan id, and it holds\n"
+                              "secrets and personal data as they were read.")
     e.add_argument("source", help="a JSON file, - for stdin, or a scan id (url_id)")
     e.add_argument("-o", "--output", default="-", metavar="FILE", help="- for stdout (the default)")
-    e.add_argument("-f", "--format", choices=FORMATS,
-                   help="json, jsonl, csv or html (default: from the file name, else jsonl)")
+    e.add_argument("-f", "--format", choices=(*FORMATS, ARCHIVE),
+                   help="json, jsonl, csv, html or waytrace (default: from the file name, else jsonl)")
+
+    im = sub.add_parser("import", parents=[common, reporting], formatter_class=formatter,
+                        help="open a scan written in a file by another instance",
+                        description="Store the scan of a WayTrace archive (.waytrace) in the database, under a new "
+                                    "id, which is printed. Nothing is asked of archive.org. The file is checked "
+                                    "from end to end and refused whole if anything in it is not what a scan "
+                                    "writes; that does not prove what it says, and the report is marked as "
+                                    "imported. It is then kept as long as any other scan.",
+                        epilog="examples:\n  python -m waytrace import example.waytrace\n"
+                               "  python -m waytrace changes $(python -m waytrace import -q example.waytrace)")
+    im.add_argument("source", metavar="FILE", help="a .waytrace file; - reads it from stdin")
 
     ls = sub.add_parser("list", parents=[common], formatter_class=formatter,
                         help="the scans saved in the database",
@@ -1499,8 +1528,10 @@ async def _main(args, out, stderr) -> int:
         if args.command == "preflight":
             return await _cmd_preflight(args, out, progress)
         if args.command == "export":
-            fmt = _format_for(args.output, args.format)
+            fmt = _format_for(args.output, args.format, (*FORMATS, ARCHIVE))
             _check_output(args.output)
+            if fmt == ARCHIVE:
+                return await _cmd_archive(args, out, progress)
             report = await load_report(args.source)
             write(report, fmt, args.output, out)
             return EXIT_OK
@@ -1510,6 +1541,8 @@ async def _main(args, out, stderr) -> int:
             return await _cmd_search(args, out, progress)
         if args.command == "changes":
             return await _cmd_changes(args, out)
+        if args.command == "import":
+            return await _cmd_import(args, out, progress)
     except WayTraceError as exc:
         progress.say(f"error: {exc.message}", always=True)
         if exc.detail and getattr(args, "verbose", 0):
@@ -1659,16 +1692,96 @@ async def _cmd_list(args, out) -> int:
         _emit_text(out, f"No scan in {_database_path()}.\n")
         return EXIT_OK
     width = max(len(r["domain"]) for r in rows)
-    lines = [f"{'created':<20}  {'status':<9}  {'domain':<{width}}  {'findings':>8}  {'pages':>6}  url_id"]
+    lines = [f"{'created':<20}  {'status':<11}  {'domain':<{width}}  {'findings':>8}  {'pages':>6}  url_id"]
     for r in rows:
-        status = r["status"] + ("*" if r.get("truncated") else "")
+        status = r["status"] + ("*" if r.get("truncated") else "") + ("+" if r.get("imported") else "")
         findings = "" if r["findings"] is None else str(r["findings"])
         pages = "" if r["pages_scraped"] is None else str(r["pages_scraped"])
-        lines.append(f"{r['created_at'] or '':<20}  {status:<9}  {r['domain']:<{width}}  {findings:>8}  "
+        lines.append(f"{r['created_at'] or '':<20}  {status:<11}  {r['domain']:<{width}}  {findings:>8}  "
                      f"{pages:>6}  {r['url_id']}")
     if any(r.get("truncated") for r in rows):
         lines.append("* partial: the scan covers part of its selection")
+    if any(r.get("imported") for r in rows):
+        lines.append("+ imported from a file: nothing proves what it says")
     _emit_text(out, "\n".join(lines) + "\n")
+    return EXIT_OK
+
+
+async def _cmd_archive(args, out, progress: Progress) -> int:
+    """`export <url_id> -f waytrace`."""
+    from services import scan_archive
+    if not _URL_ID_RE.match(args.source) or Path(args.source).is_file():
+        raise InvalidInput("an archive is written from a saved scan: give its id (python -m waytrace list)")
+    row = await _stored_scan(args.source)
+    if row.get("status") != "completed":
+        raise InvalidInput(f"scan {args.source} failed: there is nothing to keep of it")
+    try:
+        if args.output == "-":
+            made = await scan_archive.write(args.source, out)
+            out.flush()
+        else:
+            with _whole_file(args.output) as handle:
+                made = await scan_archive.write(args.source, handle)
+    except scan_archive.NotArchivable as exc:
+        raise InvalidInput(f"no archive: {exc}") from None
+    progress.say("The file holds what the scan found as it was read, secrets and personal data included, "
+                 "and the text of the pages. It is not encrypted.")
+    if made["left_out"]:
+        progress.say(f"{made['left_out']} values could not be written and are not in it.")
+    progress.say(f"checksum  {made['sha256']}")
+    return EXIT_OK
+
+
+async def import_archive(source: str) -> tuple[str, "object"]:
+    """Store the scan of a WayTrace archive ("-": standard input) in the
+    configured database. Returns its new id and what the file said."""
+    import db
+    from services import runtime_config, scan_archive
+    # The values saved on the Settings page say whether, and for how long.
+    await db.init_db(str(_database_path()))
+    await runtime_config.load_overrides()
+    if not scan_archive.import_enabled():
+        raise InvalidInput("this instance does not import scans (SCAN_IMPORT_ENABLED, CONFIG_PANEL_ENABLED)")
+    with tempfile.TemporaryFile() as held:
+        if source == "-":
+            size = 0
+            while piece := sys.stdin.buffer.read(256 * 1024):
+                size += len(piece)
+                if size > scan_archive.MAX_FILE_BYTES:
+                    raise InvalidInput(scan_archive.Refused.MESSAGES["too_large"])
+                held.write(piece)
+            held.seek(0)
+            handle = held
+        else:
+            path = Path(source)
+            if not path.is_file():
+                raise InvalidInput(f"no file {source}")
+            if path.stat().st_size > scan_archive.MAX_FILE_BYTES:
+                raise InvalidInput(f"{source}: {scan_archive.Refused.MESSAGES['too_large']}")
+            try:
+                handle = path.open("rb")
+            except OSError as exc:
+                raise InvalidInput(f"cannot read {source}: {exc.strerror}") from None
+        with handle:
+            try:
+                found = await asyncio.to_thread(scan_archive.read, handle)
+                return await scan_archive.store(found, None), found
+            except scan_archive.Refused as exc:
+                raise InvalidInput(f"{source}: {exc}") from None
+
+
+async def _cmd_import(args, out, progress: Progress) -> int:
+    url_id, found = await import_archive(args.source)
+    progress.say(f"Imported the scan of {found.domain} made on {found.completed_at[:10]}, from a file that says it was "
+                 f"written by WayTrace {found.written_by} on {found.exported_at[:10]}.")
+    progress.say("Nothing proves what it says: whoever wrote the file could write anything in it.")
+    progress.say(f"checksum  {found.sha256}")
+    if found.left_out:
+        progress.say(f"{found.left_out} values of the scan could not be written in the file.")
+    if found.has_case:
+        progress.say("The file also has notes on its findings. They are kept in a browser only: "
+                     "import it from the interface to have them.")
+    _emit_text(out, url_id + "\n")
     return EXIT_OK
 
 
@@ -1693,6 +1806,7 @@ async def _cmd_search(args, out, progress: Progress) -> int:
         for s in v["scans"]:
             seen = f"{(s['first_seen'] or '?')[:7]} to {(s['last_seen'] or '?')[:7]}"
             other = f"  as {s['category']}" if s["category"] != v["category"] else ""
+            other += "  (imported from a file)" if s["imported"] else ""
             lines.append(f"  {s['domain']:<{width}}  {seen:<18}  {_PRESENCE_WORDS.get(s['presence'], 'no proof'):<18}"
                          f"  {s['url_id']}{other}")
     if found["truncated"]:

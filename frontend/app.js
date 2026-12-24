@@ -126,6 +126,8 @@ async function checkServiceStatus() {
   _lastArc = arc;
   _lastCc = (d && d.commoncrawl) || null;
   _ccSync();
+  const opener = $('hist-import');
+  if (opener) opener.hidden = !svc.scan_import;
   // First-run gate (self-host only): a fresh instance with the config panel on
   // and setup not yet completed lands the operator in the wizard once. The
   // guard makes this a one-shot so a later manual navigation never bounces.
@@ -2017,6 +2019,50 @@ const I18N_EN = {
   'ph.sr.removed': "Removed:",
   'ph.t.aside': "Not counted as a change",
   'ph.t.first': "First capture read",
+  // A scan kept in one file (scanarchive.js).
+  'arc.name': "WayTrace archive",
+  'arc.name_d': "The whole scan, to keep it or open it in another WayTrace",
+  'arc.save_h': "Save the whole scan",
+  'arc.save_p': "One file with the findings, the captures, the addresses, the text of the pages and the icons. Opened in a WayTrace, this one or another, it gives this report back with every view, and asks archive.org for nothing.",
+  'arc.save_clear': "The file is not encrypted. The secrets and the personal data this scan found are in it as they were read, and so is the text of the pages. Give it only to people who may read them.",
+  'arc.case': "Add my case file ({n})",
+  'arc.case_d': "Your states, your notes and what you decided of the cards on this domain, those of its other scans included. Anyone who has the file can read them. They are added in this browser and not sent to the server.",
+  'arc.saved': "The file is saved.",
+  'arc.saved_case': "The file is saved, with your case file.",
+  'arc.sum': "Its checksum. Given by another way than the file, it lets whoever opens it check that it is the one you saved (it is in the scan details of the imported report):",
+  'arc.import': "Open a file",
+  'arc.open_h': "Open a saved scan",
+  'arc.open_p': "A .waytrace file, saved by this instance or another. It is sent to this server, which checks it and stores it as a new scan, kept as long as the others. Archive.org is asked for nothing.",
+  'arc.open_trust': "Nothing proves what such a file says: whoever wrote it could put anything in it. The report will say that it was imported.",
+  'arc.file': "File",
+  'arc.open': "Open",
+  'arc.take': "Add its case file to mine ({n})",
+  'arc.take_d': "States, notes and decisions about the cards. They stay in this browser and are not sent to the server. Yours are not replaced.",
+  'arc.lost': "This file also carries a case file, which could not be read. The scan can still be opened.",
+  'arc.case_added': "{n} addition(s) to your case file",
+  'arc.checking': "Checking the file…",
+  'arc.unread': "This browser could not read the file.",
+  'arc.failed': "The server did not answer. Nothing was imported.",
+  'arc.at': "In the file: {w}",
+  'arc.imported': "Imported",
+  'arc.imported_l': "imported",
+  'arc.n.from': "Imported on {d} from a file, which says it was written by WayTrace {v} on {e}. Nothing proves what it says, the findings included.",
+  'arc.n.again': "The scan it was written from was itself imported.",
+  'arc.n.left': "{n} value(s) of the scan could not be written in the file.",
+  'arc.n.off': "Left out, because this instance does not collect these personal data: {c}.",
+  'arc.n.sum': "Checksum of the file",
+  'ce.imported': "Read from a file imported on {d}, not from the archive: nothing proves what it says. Checksum of the file: {s}",
+  'api.not_archivable': "This scan cannot be saved as an archive.",
+  'api.import_busy': "Another file is being opened on this server. Try again in a moment.",
+  'api.upload_timeout': "The file took too long to arrive. Nothing was imported.",
+  'api.not_allowed': "Sign in to open a saved scan.",
+  'api.not_an_archive': "This is not a WayTrace archive. The files that open here end in .waytrace; a JSON or HTML export does not.",
+  'api.older_format': "This archive has an old format this version no longer reads.",
+  'api.newer_format': "This archive was written by a newer version of WayTrace. Update this instance to open it.",
+  'api.damaged': "This archive is damaged or cut short. Ask for it again. Nothing was imported.",
+  'api.too_large': "This file is larger than this instance accepts.",
+  'api.unknown_category': "This archive holds a category of findings this version does not know: it was written by another version of WayTrace. Nothing was imported.",
+  'api.invalid': "This archive holds something no scan writes. Nothing was imported.",
   'ph.tab': "Page changes",
   'ph.u': "versions",
   'ph.u_t': "What changed on this page, capture by capture",
@@ -2486,6 +2532,7 @@ const I18N = {
     'bytes': 'octets',
     'MB': 'Mo',
     "Keep the pages read from archive.org on this server's disk, so that scanning a domain again does not ask for them twice. They can hold secrets and personal data: each one is deleted with the last scan that read it.": "Garder sur le disque de ce serveur les pages lues chez archive.org, pour qu'un nouveau scan du même domaine ne les redemande pas. Elles peuvent contenir des secrets et des données personnelles : chacune est supprimée avec le dernier scan qui l'a lue.",
+    "Accept scans from a WayTrace archive, a file written by this instance or another. Its findings cannot be verified: the report says it was imported.": "Accepter les scans d'une archive WayTrace, un fichier écrit par cette instance ou une autre. Ses trouvailles ne peuvent pas être vérifiées : le rapport dit qu'il a été importé.",
     'Most disk space the kept pages may take; past it the oldest are deleted.': "Place maximale des pages gardées sur le disque ; au-delà, les plus anciennes sont supprimées.",
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
     'Starting request rate of the adaptive governor.': 'Débit de requêtes de départ du gouverneur adaptatif.',
@@ -2697,7 +2744,8 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage, votre dossier (les statuts et les notes que vous donnez aux trouvailles, les fiches que vous réunissez ou séparez, rangés sous le nom du domaine), vos termes suivis et vos recherches enregistrées. Pour chercher ces termes, votre navigateur reçoit du serveur le texte des pages et compare lui-même. Rien de tout cela n'est envoyé au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage, votre dossier (les statuts et les notes que vous donnez aux trouvailles, les fiches que vous réunissez ou séparez, rangés sous le nom du domaine), vos termes suivis et vos recherches enregistrées. Pour chercher ces termes, votre navigateur reçoit du serveur le texte des pages et compare lui-même. Rien de tout cela n'est envoyé au serveur, y compris quand vous joignez votre dossier à un fichier que vous enregistrez.",
+    'legal.p6file': "Si vous ouvrez un scan enregistré dans un fichier, ce que contient le fichier est gardé sur ce serveur comme tout autre scan, et supprimé de même. Un fichier que vous enregistrez vous-même reste où vous le mettez : le supprimer vous revient.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
@@ -4124,6 +4172,50 @@ const I18N = {
     'ph.sr.removed': "Retirée :",
     'ph.t.aside': "Pas compté comme un changement",
     'ph.t.first': "Première capture lue",
+    // A scan kept in one file (scanarchive.js).
+    'arc.name': "Archive WayTrace",
+    'arc.name_d': "Le scan entier, pour le garder ou l'ouvrir dans un autre WayTrace",
+    'arc.save_h': "Enregistrer le scan entier",
+    'arc.save_p': "Un seul fichier avec les trouvailles, les captures, les adresses, le texte des pages et les icônes. Ouvert dans un WayTrace, celui-ci ou un autre, il redonne ce rapport avec toutes ses vues, sans rien demander à archive.org.",
+    'arc.save_clear': "Le fichier n'est pas chiffré. Les secrets et les données personnelles trouvés par ce scan y sont tels qu'ils ont été lus, et le texte des pages aussi. Ne le donnez qu'à des personnes qui ont le droit de les lire.",
+    'arc.case': "Y joindre mon dossier ({n})",
+    'arc.case_d': "Vos statuts, vos notes et vos décisions sur les fiches de ce domaine, ceux de ses autres scans compris. Toute personne qui a le fichier peut les lire. Ils sont ajoutés dans ce navigateur, pas envoyés au serveur.",
+    'arc.saved': "Le fichier est enregistré.",
+    'arc.saved_case': "Le fichier est enregistré, avec votre dossier.",
+    'arc.sum': "Sa somme de contrôle. Donnée par un autre moyen que le fichier, elle permet à la personne qui l'ouvre de vérifier que c'est bien celui que vous avez enregistré (elle est dans les détails du scan importé) :",
+    'arc.import': "Ouvrir un fichier",
+    'arc.open_h': "Ouvrir un scan enregistré",
+    'arc.open_p': "Un fichier .waytrace, enregistré par cette instance ou une autre. Il est envoyé à ce serveur, qui le vérifie et le range comme un nouveau scan, gardé aussi longtemps que les autres. Rien n'est demandé à archive.org.",
+    'arc.open_trust': "Rien ne prouve ce que dit un tel fichier : la personne qui l'a écrit a pu y mettre n'importe quoi. Le rapport dira qu'il a été importé.",
+    'arc.file': "Fichier",
+    'arc.open': "Ouvrir",
+    'arc.take': "Ajouter son dossier au mien ({n})",
+    'arc.take_d': "Statuts, notes et décisions sur les fiches. Ils restent dans ce navigateur et ne sont pas envoyés au serveur. Les vôtres ne sont pas remplacés.",
+    'arc.lost': "Ce fichier porte aussi un dossier, qui n'a pas pu être lu. Le scan peut quand même être ouvert.",
+    'arc.case_added': "{n} ajout(s) à votre dossier",
+    'arc.checking': "Vérification du fichier…",
+    'arc.unread': "Ce navigateur n'a pas pu lire le fichier.",
+    'arc.failed': "Le serveur n'a pas répondu. Rien n'a été importé.",
+    'arc.at': "Dans le fichier : {w}",
+    'arc.imported': "Importé",
+    'arc.imported_l': "importé",
+    'arc.n.from': "Importé le {d} d'un fichier, qui dit avoir été écrit par WayTrace {v} le {e}. Rien ne prouve ce qu'il dit, trouvailles comprises.",
+    'arc.n.again': "Le scan dont il est tiré était lui-même importé.",
+    'arc.n.left': "{n} valeur(s) du scan n'ont pas pu être écrites dans le fichier.",
+    'arc.n.off': "Laissées de côté, parce que cette instance ne collecte pas ces données personnelles : {c}.",
+    'arc.n.sum': "Somme de contrôle du fichier",
+    'ce.imported': "Lu dans un fichier importé le {d}, et non dans l'archive : rien ne prouve ce qu'il dit. Somme de contrôle du fichier : {s}",
+    'api.not_archivable': "Ce scan ne peut pas être enregistré comme archive.",
+    'api.import_busy': "Un autre fichier est en cours d'ouverture sur ce serveur. Réessayez dans un instant.",
+    'api.upload_timeout': "Le fichier a mis trop de temps à arriver. Rien n'a été importé.",
+    'api.not_allowed': "Connectez-vous pour ouvrir un scan enregistré.",
+    'api.not_an_archive': "Ce n'est pas une archive WayTrace. Les fichiers qui s'ouvrent ici finissent par .waytrace ; un export JSON ou HTML ne s'ouvre pas.",
+    'api.older_format': "Cette archive a un format ancien que cette version ne lit plus.",
+    'api.newer_format': "Cette archive a été écrite par une version plus récente de WayTrace. Mettez cette instance à jour pour l'ouvrir.",
+    'api.damaged': "Cette archive est abîmée ou incomplète. Redemandez-la. Rien n'a été importé.",
+    'api.too_large': "Ce fichier est plus gros que ce que cette instance accepte.",
+    'api.unknown_category': "Cette archive contient une catégorie de trouvailles que cette version ne connaît pas : elle a été écrite par une autre version de WayTrace. Rien n'a été importé.",
+    'api.invalid': "Cette archive contient quelque chose qu'aucun scan n'écrit. Rien n'a été importé.",
     'ph.tab': "Pages modifiées",
     'ph.u': "versions",
     'ph.u_t': "Ce qui a changé sur cette page, capture par capture",
@@ -7136,11 +7228,13 @@ function _homeScanRow(s) {
   return `<tr role="row" class="home-scan">`
     + `<td role="cell" class="c-dom"><a class="row-link" href="#/s/${encodeURIComponent(s.url_id)}" title="${escAttr(s.domain || '')}">${esc(s.domain || '')}</a></td>`
     + `<td role="cell" class="c-num">${s.findings != null ? nfmt(s.findings) : ''}</td>`
-    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status, s.imported)}</td>`
     + `<td role="cell" class="c-when">${isFinite(ago) && ago >= 0 ? esc(t('home.ago').replace('{a}', _r2Ago(ago))) : ''}</td></tr>`;
 }
 // The state of a scan in a table: a word. Only the one that is running moves.
-function _scanStatusHTML(status) {
+function _scanStatusHTML(status, imported) {
+  // Opened from a file: finished, elsewhere, and nobody here saw it done.
+  if (imported) return esc(t('arc.imported'));
   const key = { running: 'Running', queued: 'In queue', completed: 'rp.complete', failed: 'Failed', cancelled: 'Cancelled' }[status];
   return (status === 'running' ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(key ? t(key) : status || '');
 }
@@ -8950,6 +9044,7 @@ function _r2ScanDetails(m, explain, fold) {
   }
   if (m.scan_duration_seconds != null) rows.push([t('rp.d.total'), _r2Dur(m.scan_duration_seconds)]);
   if (m.pages_indexed != null) rows.push([t('rp.d.indexed'), nfmt(m.pages_indexed) + (m.search_partial ? ' ' + t('rp.d.indexed_partial') : '')]);
+  if (ScanArchive.sum(m)) rows.push([t('arc.n.sum'), ScanArchive.sum(m)]);
   // Common Crawl, kept apart from the archive.org figures above.
   rows.push(..._r2CcDetails(m));
   const failed = _r2SourcesFailed(m);
@@ -9077,6 +9172,7 @@ function renderResultsHeader(info) {
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
       + second
       + `</div>`
+      + ScanArchive.note(m)
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
       + _r2CutNote(m) + _r2StaleNote(m)
@@ -9089,7 +9185,7 @@ function renderResultsHeader(info) {
     if (crawl.total_snapshots) parts.push(crawl.total_snapshots + ' snapshots');
     if (crawl.pages_downloaded) parts.push(crawl.pages_downloaded + ' pages');
     if (info.total_findings) parts.push(info.total_findings + ' findings');
-    el.innerHTML = esc(parts.join('  .  ')) + (info.kept || '');
+    el.innerHTML = esc(parts.join('  .  ')) + (info.kept || '') + ScanArchive.note(m, true);
   }
 }
 
@@ -11275,7 +11371,7 @@ async function _r2LoadComparable(job) {
     if (!scans.length) return;
     const me = encodeURIComponent(job.url_id);
     pop.innerHTML = `<p class="cmp-pop-h">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
-      const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
+      const facts = [s.imported ? t('arc.imported_l') : '', s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
         s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
         s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
       return `<a href="#/compare/${me}/${encodeURIComponent(s.url_id)}"><b>${esc(_cmpWhen(s.completed_at || s.created_at))}</b><span>${esc(facts)}</span></a>`;
@@ -11331,7 +11427,7 @@ function _cmpScans(d) {
   // The names of the columns go with the cells: a phone has no room for heads.
   const td = (key, v, cls) => `<td${cls ? ` class="${cls}"` : ''} data-l="${escAttr(t(key))}">${v}</td>`;
   const row = (s, which, alone) => `<tr><th scope="row">${esc(t('cmp.' + which))}</th>`
-    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>`)
+    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>${s.imported ? ` (${esc(t('arc.imported_l'))})` : ''}`)
     + td('cmp.pages', s.pages_scraped != null ? nfmt(s.pages_scraped) : '·', 't-num')
     + (known ? td('cmp.addr', nfmt(both + alone), 't-num') + td('cmp.alone', nfmt(alone), 't-num') : '')
     + td('cmp.span', esc(s.date_first_seen ? `${s.date_first_seen} → ${s.date_last_seen || ''}` : '·'), 't-date') + td('cmp.index_last', esc(s.index_last || '·'), 't-date') + `</tr>`;
@@ -12540,6 +12636,8 @@ function renderV2InLegacyView(job) {
           <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <span class="wt-menu-sep"></span>
+          <button type="button" class="wt-menu-b" onclick="ScanArchive.save()"><b>${esc(t('arc.name'))}…</b><span>${esc(t('arc.name_d'))}</span></button>
+          <span class="wt-menu-sep"></span>
           ${[['report', t('exp.fmt.report'), t('exp.fmt.report_d')], ['stix', 'STIX 2.1', t('exp.fmt.stix_d')], ['misp', 'MISP', t('exp.fmt.misp_d')]].map(([k, name, d]) => `<button type="button" class="wt-menu-b" onclick="openExportDrawer(${jsArg(k)})"><b>${esc(name)}…</b><span>${esc(d)}</span></button>`).join('')}
           <span class="wt-menu-sep"></span>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
@@ -13737,7 +13835,7 @@ function _histRow(s, again, axis) {
     // How much each scan found and read (/api/local-scans, from its meta).
     + `<td role="cell" class="c-num c-values">${num(s.findings == null && s.pages === 0 && s.status === 'completed' ? 0 : s.findings, 'tb.u_values')}</td>`
     + `<td role="cell" class="c-num c-pages">${num(s.pages, 'tb.u_pages')}</td>`
-    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status, s.imported)}</td>`
     + `<td role="cell" class="c-when"${dur ? ` title="${escAttr(t('took') + ' ' + dur)}"` : ''}>${esc(day)} <span class="hist-h">${esc(hour)}</span></td>`
     + `<td role="cell" class="c-act">${s.status === 'failed' ? `<a class="btn btn-ghost btn-sm" href="#/scope/${encodeURIComponent(s.domain || '')}">${esc(t('Try again'))}</a>` : ''}`
     + _scanActionsCell(s.url_id, t('Delete scan')) + `</td></tr>`;

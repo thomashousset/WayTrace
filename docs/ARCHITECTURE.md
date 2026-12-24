@@ -22,6 +22,7 @@ Client (Browser / curl)
 │  ├── changes.py    what changed on a page    │
 │  ├── watched.py    what terms are compared   │
 │  │                 with, in the browser      │
+│  ├── scan_archive.py   a scan in one file    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
@@ -214,6 +215,30 @@ made there. The server gives what it is compared with (`routers/watched.py`).
 - **What leaves the browser.** Nothing but a file the reader exports. A term in
   the search field is left out of the address of the report, an HTML export
   holds none, and the marks are not printed.
+
+## A scan in one file
+
+`services/scan_archive.py` writes a stored scan as a file and reads one back;
+[ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md) describes it.
+
+- **One stream, not a folder.** JSON Lines in a gzip member: no names, so no path
+  to escape from, and no size announced that would have to be believed. It is
+  read a line at a time, with a bound on what it expands to, on a line, on the
+  number of lines and of each thing, and on the time it takes.
+- **One description of what may be in it**, `services/scan_archive_schema.py`, a
+  closed list of fields with the type and the bounds of each. The writer goes
+  through it too and leaves out what does not fit, counted in the file, so that
+  what is written can be read. A field added to a finding or to `meta` has to be
+  added there: a test runs every category through it.
+- **Stored at once or not at all** (`db.insert_imported_scan`): one transaction,
+  under an id drawn here, and `INSERT` only. The highlights, the totals and the
+  outline are computed from the findings, not read.
+- **Whose it is**: that of `crossscan._asker`, the one place that says who asks.
+- **Never taken for a scan made here**: `meta.imported` marks it, and `db.IMPORTED`
+  keeps it out of the reuse of a recent scan, of the example scan and of the date
+  of the last scan.
+- **The case file** never reaches the server: `frontend/scanarchive.js` adds it
+  behind the file that is saved, and takes it off a file before it is sent.
 
 ## Downloading the pages
 

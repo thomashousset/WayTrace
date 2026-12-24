@@ -558,7 +558,8 @@ async def last_scan_created_at() -> str | None:
     """
     db = await get_db()
     try:
-        cur = await db.execute("SELECT MAX(created_at) FROM jobs")
+        cur = await db.execute(
+            f"SELECT created_at FROM jobs WHERE NOT {IMPORTED} ORDER BY created_at DESC LIMIT 1")
         row = await cur.fetchone()
         return row[0] if row and row[0] else None
     finally:
@@ -693,6 +694,12 @@ async def get_job_by_url_id(url_id: str) -> dict | None:
         return _row_to_job(row) if row else None
     finally:
         await db.close()
+
+
+# A scan read from a file and not made here (services/scan_archive.py): its
+# meta says so. It is read, searched and compared like the others. It never
+# passes for one this instance ran: whoever wrote the file wrote its findings.
+IMPORTED = "(CASE WHEN json_valid(meta) THEN json_extract(meta, '$.imported') IS NOT NULL ELSE 0 END)"
 
 
 # Every column of a scan but its results, the only large one.
@@ -1014,6 +1021,53 @@ FTS_MAX_CHARS_PER_PAGE = 40_000
 FTS_MAX_PAGES = 600
 
 
+async def insert_imported_scan(*, url_id: str, domain: str, created_at: str, completed_at: str,
+                               expires_at: datetime, meta: str, results: str, user_id: int | None,
+                               source: str | None, captures: bytes | None, urls: tuple[int, bytes] | None,
+                               favicons: list[tuple[int, str, bytes]],
+                               pages: list[tuple[str, str, str]]) -> None:
+    """Store a scan read from a file (services/scan_archive.py), all of it or
+    none of it. INSERT and not an upsert, in every table: what comes from a
+    file never takes the place of a scan that is here, whatever its id."""
+    db = await get_db()
+    try:
+        await db.execute("BEGIN IMMEDIATE")
+        await db.execute(
+            """INSERT INTO jobs (url_id, domain, client_ip, status, created_at, expires_at, completed_at,
+                                 is_published, published_at, meta, results, user_id, source)
+               VALUES (?, ?, NULL, 'completed', ?, ?, ?, 0, NULL, ?, ?, ?, ?)""",
+            (url_id, domain, created_at, _iso(expires_at), completed_at, meta, results, user_id, source))
+        if captures is not None:
+            await db.execute("INSERT INTO scan_captures (url_id, data) VALUES (?, ?)", (url_id, captures))
+        if urls is not None:
+            await db.execute("INSERT INTO scan_urls (url_id, version, created_at, data) VALUES (?, ?, ?, ?)",
+                             (url_id, urls[0], _iso(datetime.now(timezone.utc)), urls[1]))
+        await db.executemany("INSERT INTO scan_favicons (url_id, n, content_type, data) VALUES (?, ?, ?, ?)",
+                             [(url_id, n, kind, data) for n, kind, data in favicons])
+        if pages:
+            await _insert_scan_pages(db, url_id, pages)
+        await db.commit()
+    finally:
+        await db.close()
+
+
+async def _insert_scan_pages(db: aiosqlite.Connection, url_id: str, pages: list[tuple[str, str, str]]) -> None:
+    """Put (timestamp, url, text) rows in the full-text table, inside the
+    caller's write transaction: the rowids must not be taken in between."""
+    first = await _next_page_rowid(db)
+    # One call for all the pages (it was one round trip to the
+    # database thread per page), on consecutive rowids that are
+    # written down so the scan can find its own pages again.
+    await db.executemany(
+        "INSERT INTO scan_pages_fts (rowid, text, url_id, timestamp, url)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [(first + i, text, url_id, ts, url) for i, (ts, url, text) in enumerate(pages)],
+    )
+    await db.execute(
+        "INSERT OR REPLACE INTO scan_pages_range (url_id, first_rowid, last_rowid)"
+        " VALUES (?, ?, ?)", (url_id, first, first + len(pages) - 1))
+
+
 async def index_scan_pages(url_id: str, rows: list[tuple[str, str, str]]) -> int:
     """Index (timestamp, url, text) rows for a scan into the full-text table.
 
@@ -1022,7 +1076,7 @@ async def index_scan_pages(url_id: str, rows: list[tuple[str, str, str]]) -> int
     """
     if not rows:
         return 0
-    pages = [(text[:FTS_MAX_CHARS_PER_PAGE], url_id, ts or "", url or "")
+    pages = [(ts or "", url or "", text[:FTS_MAX_CHARS_PER_PAGE])
              for ts, url, text in rows[:FTS_MAX_PAGES] if text]
     db = await get_db()
     try:
@@ -1031,18 +1085,7 @@ async def index_scan_pages(url_id: str, rows: list[tuple[str, str, str]]) -> int
         await db.execute("BEGIN IMMEDIATE")
         await _delete_scan_pages(db, url_id)
         if pages:
-            first = await _next_page_rowid(db)
-            # One call for all the pages (it was one round trip to the
-            # database thread per page), on consecutive rowids that are
-            # written down so the scan can find its own pages again.
-            await db.executemany(
-                "INSERT INTO scan_pages_fts (rowid, text, url_id, timestamp, url)"
-                " VALUES (?, ?, ?, ?, ?)",
-                [(first + i, *page) for i, page in enumerate(pages)],
-            )
-            await db.execute(
-                "INSERT OR REPLACE INTO scan_pages_range (url_id, first_rowid, last_rowid)"
-                " VALUES (?, ?, ?)", (url_id, first, first + len(pages) - 1))
+            await _insert_scan_pages(db, url_id, pages)
         await db.commit()
         return len(pages)
     finally:
@@ -1210,7 +1253,8 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
     A scan that chose pages and read none, or less than one in ten because
     archive.org refused the others, is not one we have: its empty report used
     to be handed back for as long as it was kept, 14 days, to whoever asked for
-    the domain again.
+    the domain again. Nor is one imported from a file, whose findings nobody
+    here saw on a page: asking for a scan gets one.
     """
     if not domain:
         return None
@@ -1233,6 +1277,7 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
                 " OR (COALESCE(json_extract(meta, '$.pages_blocked'), 0) > 0"
                 " AND COALESCE(json_extract(meta, '$.pages_scraped') * 10"
                 " < json_extract(meta, '$.snapshots_analyzed'), 0))) ELSE 0 END)")
+        sql += f" AND NOT {IMPORTED}"
         sql += " ORDER BY created_at DESC LIMIT 1"
         cur = await db.execute(sql, params)
         row = await cur.fetchone()
@@ -1247,7 +1292,8 @@ async def find_public_demo_scan(domain: str) -> dict | None:
     The single place where a scan crosses account boundaries, and only because
     the operator asked for it: /api/example-scan is dead unless
     EXAMPLE_SCAN_DOMAIN names a domain, which is a deliberate decision to
-    publish one report as a product demo. Never reachable for anything else.
+    publish one report as a product demo. Never reachable for anything else,
+    and never an imported scan: anybody could write the demo.
     """
     if not domain:
         return None
@@ -1255,8 +1301,8 @@ async def find_public_demo_scan(domain: str) -> dict | None:
     try:
         now = _iso(datetime.now(timezone.utc))
         cur = await db.execute(
-            """SELECT url_id, domain, created_at FROM jobs
-               WHERE domain = ? AND status = 'completed' AND expires_at > ?
+            f"""SELECT url_id, domain, created_at FROM jobs
+               WHERE domain = ? AND status = 'completed' AND expires_at > ? AND NOT {IMPORTED}
                ORDER BY created_at DESC LIMIT 1""",
             (domain, now),
         )

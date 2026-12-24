@@ -88,9 +88,25 @@ const CaseFile = (() => {
       set: (category, value, change) => setAll([{ category, value }], change),
       setAll: (list, change) => setAll(list, change),
       size: () => Object.keys(e).length,
+      whole: () => Object.keys(e).length + Object.keys(l).length,      // with what was decided of the cards
       data,
       links: () => Object.entries(l).map(([k, x]) => [...k.split('.'), x]),
       link,
+      // What another case file holds (an archive that is opened): how many
+      // entries and links were added, or false when the browser refused. What
+      // is here stays.
+      merge(other) {
+        if (given) return false;
+        read();
+        const before = [e, l];
+        e = { ...e }; l = { ...l };
+        let n = 0;
+        const add = (mine, theirs, max) => { let left = max - Object.keys(mine).length; for (const [k, x] of Object.entries(theirs)) if (left > 0 && !Object.hasOwn(mine, k)) { mine[k] = x; n++; left--; } };
+        add(e, _clean(other), ENTRIES_MAX);
+        add(l, _cleanLinks(other), LINKS_MAX);
+        if (n && !write()) { [e, l] = before; return false; }
+        return n;
+      },
     };
     // All of them or none, as setAll.
     function link(list) {
@@ -169,6 +185,6 @@ const CaseFile = (() => {
     return text;
   }
 
-  return { open, annotate, fingerprint, rows, STATES, NOTE_MAX };
+  return { open, annotate, fingerprint, rows, count: (o) => Object.keys(_clean(o)).length + Object.keys(_cleanLinks(o)).length, STATES, NOTE_MAX };
 })();
 if (typeof module !== 'undefined') module.exports = CaseFile;

@@ -29,6 +29,7 @@ from routers import changes, health, scan, watched
 from routers import public as public_router
 from routers import crossscan as crossscan_router
 from routers import site_files as site_files_router
+from routers import scan_archive as scan_archive_router
 from services import log_files
 from services.background_tasks import queue_worker_loop, cleanup_loop
 from store import store
@@ -186,19 +187,24 @@ class _BodySizeLimitMiddleware:
 
     Content-Length is only what the client claims, and a chunked body carries
     none at all: the announced size is refused up front, and the bytes that
-    actually arrive are counted as they come."""
+    actually arrive are counted as they come.
 
-    def __init__(self, app, max_bytes: int):
+    `larger` names the routes that take more, each with its own bound: a file
+    is written to disk as it comes, where a JSON body is held whole."""
+
+    def __init__(self, app, max_bytes: int, larger: dict[str, int] | None = None):
         self.app = app
         self.max_bytes = max_bytes
+        self.larger = larger or {}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         payload = b'{"detail":"Request body too large."}'
+        max_bytes = self.larger.get(scope.get("path", ""), self.max_bytes)
         try:
-            too_big = int(_scope_header(scope, b"content-length") or 0) > self.max_bytes
+            too_big = int(_scope_header(scope, b"content-length") or 0) > max_bytes
         except ValueError:
             too_big = False
         if too_big:
@@ -213,7 +219,7 @@ class _BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > max_bytes:
                     raise _BodyTooLarge()
             return message
 
@@ -455,7 +461,8 @@ async def _log_refused_request(request: Request, exc: RequestValidationError):
     return await request_validation_exception_handler(request, exc)
 
 
-app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes,
+                   larger=scan_archive_router.LARGER_BODIES)
 app.add_middleware(_CrossOriginGuardMiddleware)
 
 app.add_middleware(
@@ -538,7 +545,7 @@ _CSP = (
 # kept by a browser or by a cache in between outlives the scan it describes,
 # and would still be served after the scan was deleted.
 _TOKEN_PREFIXES = ("/s/", "/api/s/", "/api/jobs/")
-_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search")
+_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search", "/api/import")
 
 
 @app.middleware("http")
@@ -574,6 +581,7 @@ app.include_router(crossscan_router.router)
 app.include_router(changes.router)
 app.include_router(watched.router)
 app.include_router(site_files_router.router)
+app.include_router(scan_archive_router.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
@@ -738,7 +746,8 @@ async def serve_app_js(request: Request):
 # field, the drawings outside a report, the pivots, the case file the reader
 # keeps in the browser, the eras of a site, what the scans have in common, the
 # exports made from the case file, the history of its pages, the cards and their
-# view, the terms the reader watches and where they are found.
+# view, the terms the reader watches and where they are found, the files of a
+# site, the scan kept in a file.
 def _serve_module(name: str):
     async def serve(request: Request):
         return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
@@ -747,7 +756,7 @@ def _serve_module(name: str):
 
 for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
               "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js",
-              "cards.js", "cardview.js", "terms.js", "watch.js", "sitefiles.js"):
+              "cards.js", "cardview.js", "terms.js", "watch.js", "sitefiles.js", "scanarchive.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
