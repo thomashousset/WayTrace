@@ -8744,6 +8744,7 @@ function report2Filter(v) {
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
   report2RenderSummary(); report2RenderTokens(); report2RenderMain(); report2RenderRail();
+  _r2FromTop();
   _r2StrataSoon();
   _r2SyncUrlSoon();
 }
@@ -8807,9 +8808,20 @@ function _scanRoute(hash) {
   if (!m) return null;
   try { return { id: decodeURIComponent(m[1]), query: m[2] || '' }; } catch (_) { return null; }
 }
+/* Another list than the one on screen is read from its first line. It takes
+   the place of the other one, and from the end of a long category the next
+   one opened on its own end, its title and its most serious values above. */
+function _r2FromTop() {
+  const main = document.getElementById('r2-main'), q = document.getElementById('r2-query');
+  if (!main || !q) return;
+  const over = getComputedStyle(q).position === 'sticky' ? q : document.querySelector('.navbar');
+  const by = main.getBoundingClientRect().top - over.getBoundingClientRect().bottom;
+  if (by < -1) window.scrollTo({ top: window.scrollY + by, behavior: 'instant' });
+}
 // push: a new entry (category, view, tab), so Back returns to the previous
 // one. Otherwise the current entry is rewritten (typing in the filter).
 function _r2SyncUrl(push) {
+  if (push) _r2FromTop();
   if (IS_EXPORT || !_r2.job || !publicScanUrlId || _r2.job.url_id !== publicScanUrlId) return;
   const here = _scanRoute(location.hash);
   if (!here || here.id !== publicScanUrlId) return;
