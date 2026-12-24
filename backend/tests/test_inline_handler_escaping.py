@@ -13,7 +13,7 @@ from pathlib import Path
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 # Those that write what an archived page said: checked as one.
-APP = "\n".join((FRONTEND / n).read_text(encoding="utf-8") for n in ("app.js", "pagehistory.js", "cardview.js"))
+APP = "\n".join((FRONTEND / n).read_text(encoding="utf-8") for n in ("app.js", "pagehistory.js", "cardview.js", "watch.js"))
 
 
 def test_no_quoted_escape_inside_an_inline_handler():
