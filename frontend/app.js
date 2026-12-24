@@ -250,25 +250,33 @@ const THEME_MANAGED_VARS = [
   '--accent', '--accent-fill', '--accent-fill-hover', '--accent-fill-active', '--accent-fg',
   '--accent-soft', '--accent-line', '--focus', '--accent-text', '--accent-dim',
   '--tier-background', '--tier-background-soft', '--state-absent', '--state-removed',
+  '--st-0', '--st-1', '--st-2', '--st-3', '--st-4', '--trace', '--mark',
 ];
 
-// The default theme, Graphite, is the stylesheet itself: with no preference
+// The default theme, Échelle, is the stylesheet itself: with no preference
 // stored, no variable is written and styles.css applies as it is. The values
 // here repeat a few of its tokens, to draw its card on the themes page and to
 // give every other theme a text ramp to start from. A test keeps them equal
 // to the stylesheet's.
 const THEME_DEFAULT = {
-  name: 'Graphite',
-  dark: {'--bg': '#0D0E11', '--surface2': '#1D1F23', '--accent-fill': '#F68C36',
-         '--text': '#EDEEF1', '--text-dim': '#B7BBC1', '--text-faint': '#9499A0'},
-  light: {'--bg': '#F8F8FA', '--surface2': '#F0F2F4', '--accent-fill': '#F58028',
-          '--text': '#15181E', '--text-dim': '#464B52', '--text-faint': '#5F646B'},
+  name: 'Échelle',
+  dark: {'--bg': '#101113', '--surface2': '#202225', '--accent-fill': '#ECEDEF',
+         '--text': '#ECEDEF', '--text-dim': '#B9BDC2', '--text-faint': '#969BA1',
+         '--st-0': '#4B3B78', '--st-1': '#3A5C95', '--st-2': '#2C868B', '--st-3': '#6BAA68', '--st-4': '#E6CF5A'},
+  light: {'--bg': '#FBFBFA', '--surface2': '#F1F2F2', '--accent-fill': '#16191C',
+         '--text': '#16191C', '--text-dim': '#454B50', '--text-faint': '#5E6469',
+         '--st-0': '#57467F', '--st-1': '#3F699F', '--st-2': '#33898C', '--st-3': '#6BA65C', '--st-4': '#D8B531'},
 };
 
 // Seeds: d/l = dark/light, bg = [h,s,l], ac = accent hex, x = extra overrides.
 // Several themes retint the text ramp too, so switching really changes the
-// whole mood of the app, not just the accent. Names stay accent-free.
+// whole mood of the app, not just the accent. Names stay accent-free. st = the
+// five colours of the strata, oldest first, for the few themes that bring their
+// own; the others shade them from their ground to their accent.
 const THEME_PRESETS = [
+  {id: 'ambre',     name: 'Ambre',     d: {bg: [225, 13, 5.9], ac: '#F68C36'}, l: {bg: [240, 17, 97.6], ac: '#F58028'}},
+  {id: 'cyanotype', name: 'Cyanotype', d: {bg: [204, 14, 6.9], ac: '#7CC0EA', st: ['#1B3A50', '#24587C', '#3380AE', '#62ABD6', '#BFE3F7']}, l: {bg: [210, 25, 98], ac: '#0B4F7D', st: ['#0B3A5B', '#1E6494', '#4A92BF', '#86B9D8', '#BBD8EA']}},
+  {id: 'microfilm', name: 'Microfilm', d: {bg: [0, 0, 6.7], ac: '#E6E6E6'}, l: {bg: [60, 8, 98.4], ac: '#262626'}},
   {id: 'truffe',   name: 'Truffe',   d: {bg: [24, 12, 7.5],  ac: '#E87A48', x: {'--text': '#F0EBDE', '--text-dim': '#B8B1A0', '--text-faint': '#9E978A', '--text-bright': '#FFFDF6'}}, l: {bg: [220, 12, 95.5], ac: '#C7541F', x: {'--text': '#1B1A17', '--text-dim': '#5A564C', '--text-faint': '#655F4F', '--text-bright': '#0E0D0B'}}},
   {id: 'encre',    name: 'Encre',    d: {bg: [222, 18, 8],   ac: '#5B9DF0'}, l: {bg: [220, 24, 94.5], ac: '#2360C0'}},
   {id: 'fjord',    name: 'Fjord',    d: {bg: [220, 16, 13],  ac: '#88C0D0', x: {'--text': '#E5E9F0', '--text-dim': '#AEB6C3', '--text-faint': '#939CAB', '--text-bright': '#ECEFF4'}}, l: {bg: [219, 28, 95],  ac: '#46698E'}},
@@ -414,16 +422,28 @@ function computeThemeVars(pref) {
     const c = pref.custom;
     if (!c.darkBg || !c.darkAccent || !c.lightBg || !c.lightAccent) return null;
     return {
-      dark: _themeFace('dark', _hexHsl(c.darkBg), c.darkAccent),
-      light: _themeFace('light', _hexHsl(c.lightBg), c.lightAccent),
+      dark: _strataVars(_themeFace('dark', _hexHsl(c.darkBg), c.darkAccent)),
+      light: _strataVars(_themeFace('light', _hexHsl(c.lightBg), c.lightAccent)),
     };
   }
   const p = THEME_PRESETS.find(x => x.id === pref.preset);
   if (!p) return null;
   return {
-    dark: _themeFace('dark', p.d.bg, p.d.ac, p.d.x),
-    light: _themeFace('light', p.l.bg, p.l.ac, p.l.x),
+    dark: _strataVars(_themeFace('dark', p.d.bg, p.d.ac, p.d.x), p.d.st),
+    light: _strataVars(_themeFace('light', p.l.bg, p.l.ac, p.l.x), p.l.st),
   };
+}
+// The scale of the strata under a theme: its own when it brings one, else five
+// steps from its ground to its accent. The trace is the fourth of them, and a
+// word found by a search is marked with the tint of the accent.
+function _strataVars(face, st) {
+  const a = _hexRgb(face['--bg']), b = _hexRgb(face['--accent-fill']), out = {};
+  [.2, .4, .6, .8, 1].forEach((w, i) => {
+    out['--st-' + i] = st ? st[i] : '#' + a.map((v, k) => Math.round(v + (b[k] - v) * w).toString(16).padStart(2, '0').toUpperCase()).join('');
+  });
+  out['--trace'] = out['--st-3'];
+  out['--mark'] = face['--accent-soft'];
+  return Object.assign(face, out);
 }
 
 function currentThemePref() {
@@ -542,7 +562,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function setInstanceName(name) {
-  const brand = document.querySelector('.nav-brand');
+  const brand = document.querySelector('.nav-brand .brand-name');
   const n = (name || '').trim();
   if (!n) return;
   if (brand) brand.textContent = n;
@@ -3425,7 +3445,8 @@ function setupOnName() {
   const el = $('setup-name');
   const v = (el && el.value || '').trim();
   const prev = $('setup-brand-preview');
-  if (prev) prev.innerHTML = v ? esc(v) : 'Way<span>Trace</span>';
+  const word = prev && prev.querySelector('.brand-name');
+  if (word) word.textContent = v || 'WayTrace';
 }
 
 function _buildUAPreview(contact, id) {
