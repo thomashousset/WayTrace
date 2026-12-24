@@ -175,8 +175,18 @@ address: the pause then starts at `ARCHIVE_HARD_COOLDOWN_BASE` (2 minutes) and
 doubles while refusals recur, up to `ARCHIVE_HARD_COOLDOWN_MAX` (30 minutes).
 While the breaker is open no new scan is accepted.
 
+archive.org can also refuse with an answer (`services/refusals.py`): a `401`,
+`403` or `451`, or a block page answered with a `200`. One holds every request
+back for fifteen seconds. Three in a row, on different addresses and with no
+good answer in between, are a block: the scan ends as on refused connections,
+and the pause starts at 15 minutes. Two answers with the same status are not
+refusals and stop nothing: a capture of a page that answered `403` itself, told
+by the headers archive.org puts on every page it replays, and an address
+archive.org excludes for everyone, told by its error header or its text (a scan
+that meets only those stops asking after ten).
+
 The governor, the pauses and the breaker live in the memory of a process; the
-incidents that drive them (refusals, `429`, `503` with `Retry-After`) are also
+incidents that drive them (refusals, blocks, `429`, `503` with `Retry-After`) are also
 written to the `archive_events` table (`services/archive_events.py`). A process
 takes them up from there when the server starts, and whenever it takes this
 machine's turn with archive.org from another process

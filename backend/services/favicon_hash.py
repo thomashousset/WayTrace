@@ -38,11 +38,11 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate
+from services import archive_events, archive_health, archive_rate, refusals
 from services.net_guard import GuardedResolver, guarded_wayback_get
 from services import identity
 from services.scraper import (
-    PacedRedirects, _get_global_sem, escapes_archived_site, read_body,
+    PacedRedirects, _get_global_sem, error_body, escapes_archived_site, read_body,
 )
 
 # A favicon is tiny; cap the read so a mislabelled large asset can't hurt us.
@@ -281,6 +281,17 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
         if stopped["now"] or archive_health.is_open():
             return
         _attempt_start = time.monotonic()
+
+        async def _refused(resp) -> None:
+            # A 403 used to change nothing here: sixteen icons were asked for
+            # and sixteen refused. Icons are a courtesy, one refusal is enough.
+            from services.cdx import _asked_pause
+            await refusals.met(
+                url, endpoint="favicon", status=resp.status, headers=resp.headers,
+                asked=_asked_pause(resp.headers),
+                elapsed_ms=int((time.monotonic() - _attempt_start) * 1000))
+            _stop()
+
         try:
             async with _get_global_sem():
                 await archive_rate.acquire()
@@ -314,6 +325,11 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
                                 archive_rate.report_refusal()
                                 archive_rate.hold(max(30.0, asked or 0.0) if resp.status == 429 else asked)
                                 _stop()
+                        elif 400 <= resp.status < 500 and resp.status not in (404, 410):
+                            verdict = refusals.read_error(
+                                resp.status, resp.headers, await error_body(resp.content))
+                            if verdict == refusals.REFUSED:
+                                await _refused(resp)
                         return
                     # To the end of the body: one read returned the first
                     # network segment, and an icon that came in several gave
@@ -323,6 +339,9 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
                     if cut is not None:
                         # Part of an icon hashes to nothing useful.
                         raise cut
+                    if image_type(data) is None and refusals.is_wall(url, resp.headers, data):
+                        await _refused(resp)
+                        return
             if not data or too_big or len(data) < 16:
                 # too big (not a real favicon) or a sub-16-byte sentinel: skip.
                 archive_health.record_success()
