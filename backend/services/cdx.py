@@ -797,6 +797,16 @@ def _inventory_cap() -> int:
         return 0
 
 
+def _revisits(rows: list[dict]) -> list[dict]:
+    """The rows of captures that repeat an earlier one: the archive came back,
+    found the same content and stored only that. The index gives them no
+    status and no type, so they are never chosen for download, but their
+    digest tells which page was still there at that date
+    (services/known_captures.py)."""
+    return [{"timestamp": r["timestamp"], "url": r["url"], "digest": r["digest"]}
+            for r in rows if r.get("mimetype") == "warc/revisit" and r.get("digest")]
+
+
 async def _feed_inventory(inventory: url_inventory.Builder | None, rows: list[dict]) -> None:
     """Hand one page of parsed rows to the inventory, off the event loop. It
     never costs the index: a failure there only loses the inventory."""
@@ -1078,6 +1088,7 @@ async def _fetch_cdx_live(
             # to return, and so max_snapshots keeps counting usable captures.
             raw_rows = parse_cdx_rows(data)
             all_snapshots = [s for s in raw_rows if is_usable_capture(s)]
+            revisits = _revisits(raw_rows)
             await _feed_inventory(inventory, raw_rows)
 
             if resume_key:
@@ -1090,7 +1101,7 @@ async def _fetch_cdx_live(
                     deadline=deadline,
                     remaining=max(0, max_snapshots - len(all_snapshots)),
                     collapse=collapse, server_limit=server_limit,
-                    inventory=inventory,
+                    inventory=inventory, revisits=revisits,
                 )
                 all_snapshots.extend(extra)
 
@@ -1101,6 +1112,8 @@ async def _fetch_cdx_live(
             archive_health.record_latency(_request_seconds)
             archive_health.record_success()
             result = {"snapshots": all_snapshots, "total_found": len(all_snapshots)}
+            if revisits:
+                result["revisits"] = revisits
             if inventory is not None:
                 result["urls_packed"] = await _finish_inventory(inventory, collapse)
             if use_cache:
@@ -1139,6 +1152,7 @@ async def _fetch_cdx_resume(
     collapse: str | None = "timestamp:6",
     server_limit: int | None = None,
     inventory: url_inventory.Builder | None = None,
+    revisits: list[dict] | None = None,
 ) -> list[dict]:
     """Fetch remaining CDX pages, bounded by ``deadline`` and ``remaining``.
 
@@ -1300,6 +1314,8 @@ async def _fetch_cdx_resume(
         if not raw_rows:
             break
         await _feed_inventory(inventory, raw_rows)
+        if revisits is not None:
+            revisits.extend(_revisits(raw_rows))
 
         all_extra.extend(snapshots)
         logger.info(

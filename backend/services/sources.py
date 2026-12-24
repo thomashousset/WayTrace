@@ -17,7 +17,7 @@ When both are read, one report comes out, and its figures keep their meaning:
     that of the earliest capture, as within one archive. Each finding carries
     ``sources``, what each archive saw of it: {"wayback": {first_seen,
     last_seen, occurrences}, "commoncrawl": {...}}.
-  * "Removed" (finalize.resolve_presence) is only ever proven by the Wayback
+  * "Removed" (extractor/presence.py) is only ever proven by the Wayback
     Machine: every address that carried the value, in either archive, must
     have been captured again later by the Wayback Machine and read without
     it. A Common Crawl capture never proves an absence: one crawl a year, of
@@ -141,13 +141,9 @@ def _is_finding(entry) -> bool:
 
 def tag_one_source(accum: dict, name: str) -> None:
     """A report read from one archive only: every finding says so
-    (captures.settle writes ``sources``). From Common Crawl alone, the record
-    of when each address was last read is dropped, so no value is ever called
-    removed."""
+    (captures.settle writes ``sources``)."""
     from services.extractor.captures import log_of
     log_of(accum).belongs_to(name)
-    if name == COMMONCRAWL:
-        accum.pop("_captures", None)
 
 
 def merge_accums(wb: dict, cc: dict) -> dict:
@@ -177,16 +173,6 @@ def merge_accums(wb: dict, cc: dict) -> dict:
                 mine[key] = entry
                 continue
             merge_marks(base, entry)
-            # Where each archive saw it: a later Common Crawl sighting moves
-            # the date a removal would have to be proven after.
-            if entry.get("_seen_on"):
-                on = base.setdefault("_seen_on", {})
-                for addr, ts in entry["_seen_on"].items():
-                    if ts > on.get(addr, ""):
-                        on[addr] = ts
-            if entry.get("_untracked"):
-                base["_untracked"] = True
-    # wb["_captures"] stays the Wayback one: Common Crawl proves no absence.
     return wb
 
 

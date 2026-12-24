@@ -32,7 +32,7 @@ from models import (
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
-from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
+from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
 from services import sources as scan_sources
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -41,7 +41,9 @@ from services.extractor import (
 )
 from services.extractor.helpers import remove_nodes
 from services.extractor.url_credentials_extract import mask_url_passwords
-from services.extractor.captures import capture_table, pack_table
+from services.extractor.captures import (
+    capture_table, forget_captures, identical_captures, last_read, pack_table,
+)
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
 from services.filters import (
@@ -622,12 +624,15 @@ async def _fetch_index(domain: str) -> dict:
             # Cached under its own name (cdx._cache_path): it used to share
             # the file of the query above when the scan asked, and not to be
             # kept at all when the preflight did, after three requests.
-            return await fetch_cdx_snapshots(
+            answer = await fetch_cdx_snapshots(
                 domain, max_snapshots=12_000,
                 server_limit=int(12_000 * CDX_DILUTION_FACTOR),
                 deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
                 collapse="urlkey", use_cache=True,
             )
+            # One capture per address: said, since it cannot tell what came
+            # after a capture (known_captures.of_scan).
+            return {**answer, "collapse": "urlkey"}
         except CdxRefused:
             raise
         except RuntimeError:
@@ -691,7 +696,7 @@ async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None
 
 
 async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
-                          age: int | None, pages: list[dict]) -> dict:
+                          age: int | None, pages: list[dict], identical=()) -> dict:
     """Store the scan's URL inventory, with what the scan did with each
     address, and return what its meta says about it (meta.urls). Best effort:
     an inventory that cannot be kept never costs the scan."""
@@ -704,7 +709,7 @@ async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None
             return {"available": False, "reason": "error"}
 
         def _attach() -> tuple[dict, bytes]:
-            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages)
+            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages, identical)
             return inventory["summary"], url_inventory.pack(inventory)
         summary, data = await asyncio.to_thread(_attach)
         await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
@@ -874,6 +879,27 @@ def _cc_selection(cc: dict | None, config: ScanConfig | None,
     return filtered, kept, overlap
 
 
+async def _known_captures(domain: str, index: dict | None, packed: bytes | None, config: ScanConfig | None,
+                          selected: list[dict] | None, cc: dict | None, use_wb: bool, pages: list[dict]):
+    """The index the scan holds, as evidence of what became of each value
+    (services/known_captures.py), or None. A scan handed its captures has the
+    index the scope page read, from this server's cache. Nothing is asked of
+    an archive, and a scan is never lost to it."""
+    try:
+        if not use_wb:
+            index = None
+        elif index is None:
+            index = await cached_index(domain)
+        from services.cc_fetch import source_url
+        return await asyncio.to_thread(
+            known_captures.of_scan, index, packed, config, selected=selected,
+            cc_index=(cc or {}).get("result"), cc_address=source_url,
+            read=[p["url"] for p in pages if p.get("html") is not None])
+    except Exception as exc:
+        logger.warning("Presence not judged, the captures the scan did not read could not be used: {!r}", exc)
+        return None
+
+
 def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict | None,
                    cat_set, cc: dict) -> dict:
     """Subdomains from each archive's URLs, then one accumulator: the two
@@ -924,6 +950,9 @@ async def _scan_pipeline(
         # The URL inventory (services/url_inventory.py), compressed, from the
         # index rows the scan already holds; or why there is none.
         inventory, inventory_missing, inventory_age = None, None, None
+        # The answer of the index, kept to the end: what it lists and nobody
+        # read is what tells a value removed from one not looked at.
+        cdx_result = None
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
@@ -1205,7 +1234,10 @@ async def _scan_pipeline(
             accum = _merge_sources(pages, domain, accum, cc_accum, cat_set, cc)
         else:
             mine_subdomains(pages, domain, accum, cat_set)
-        results = await asyncio.to_thread(finalize_accum, accum, categories)
+        known = await _known_captures(domain, cdx_result, inventory, config, selected_snapshots, cc, use_wb, pages)
+        results = await asyncio.to_thread(finalize_accum, accum, categories, known)
+        cdx_result = known = None
+        same_content, same_read = identical_captures(accum)
         merge_analytics_ids(results)
         if cc is not None:
             scan_sources.fill_missing_sources(results)
@@ -1252,7 +1284,7 @@ async def _scan_pipeline(
         # of its addresses is told by the Wayback pages.
         urls_meta = await _keep_inventory(
             job_id, inventory, inventory_missing, inventory_age,
-            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"])
+            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read)
         inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
@@ -1348,6 +1380,11 @@ async def _scan_pipeline(
             # asked for, each dated by the capture received.
             "pages_redated": scrape_stats.get("redated", 0),
             "pages_deduped": pages_deduped,
+            # Captures not downloaded that have the content of one that was
+            # read, and so count as read at their date; and the day of the
+            # last capture read, those included.
+            "pages_same_content": same_content,
+            "last_read": last_read(capture_table(accum)),
             "pages_attempted": pages_attempted,
             # How many pages the content search covers, and whether the cap
             # (FTS_MAX_PAGES) left some out, so the report can say so.
@@ -1419,9 +1456,6 @@ async def _scan_pipeline(
 _LIVE_PREVIEW_EVERY = 15.0
 _LIVE_PREVIEW_PER_CAT = 3
 _LIVE_PREVIEW_MAX_CHARS = 300
-# Capture numbers change with every page that comes in, and the table they
-# point into is only known at the end.
-_NOT_IN_PREVIEW = frozenset({"pages", "source_page_id"})
 
 
 def _live_preview(accum: dict, categories: list[str] | None) -> dict:
@@ -1430,8 +1464,12 @@ def _live_preview(accum: dict, categories: list[str] | None) -> dict:
     The accumulator is copied first: finalize_accum works in place, and the
     scan goes on adding to it. Each item keeps its plain fields only, strings
     cut at _LIVE_PREVIEW_MAX_CHARS: the page needs a value to show, not the
-    sources and contexts the report carries."""
-    results = finalize_accum(copy.deepcopy(accum), categories)
+    sources and contexts the report carries. Nor its captures: their numbers
+    change with every page that comes in, and the table they point into is
+    only known at the end."""
+    partial = copy.deepcopy(accum)
+    forget_captures(partial)
+    results = finalize_accum(partial, categories)
     merge_analytics_ids(results)
     out: dict = {}
     for cat, items in results.items():
@@ -1441,7 +1479,7 @@ def _live_preview(accum: dict, categories: list[str] | None) -> dict:
         for item in items[:_LIVE_PREVIEW_PER_CAT]:
             top.append({k: (v[:_LIVE_PREVIEW_MAX_CHARS] if isinstance(v, str) else v)
                         for k, v in item.items()
-                        if k not in _NOT_IN_PREVIEW and (v is None or isinstance(v, (str, int, float, bool)))})
+                        if v is None or isinstance(v, (str, int, float, bool))})
         out[cat] = {"n": len(items), "top": top}
     return out
 

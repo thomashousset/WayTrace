@@ -17,7 +17,7 @@ from httpx import ASGITransport, AsyncClient
 
 import db
 from config import settings
-from services.extractor import finalize
+from services.extractor import extract_all, finalize
 from services.extractor.captures import pack_table, table_json
 from tests.test_captures_per_value import BOB, D, JANE, page_of, read
 
@@ -95,7 +95,7 @@ async def test_the_exports_carry_the_captures(client):
     last = f"https://web.archive.org/web/20180000000000/https://www.{D}/contact"
     assert jane["pages"] == "1,3" and jane["last_source_url"] == last and "pages" not in jane["attrs"]
     text = (await client.get("/api/s/new/export.csv")).text
-    assert text.splitlines()[0].split(",")[-2:] == ["last_source", "captures"]
+    assert text.splitlines()[0].split(",")[-5:] == ["last_source", "captures", "presence", "presence_at", "proof"]
     rows = {r["value"]: r for r in csv.DictReader(io.StringIO(text))}
     assert (rows[JANE]["last_source"], rows[JANE]["captures"]) == (last, "2")
     assert (rows[f"vieux.{D}"]["last_source"], rows[f"vieux.{D}"]["captures"]) == ("", "0")
@@ -114,6 +114,27 @@ async def test_the_command_line_writes_the_same_files(client):
     assert json.loads(b"".join(waytrace.render(report, "json")))["pages"] == table
     assert json.loads(next(iter(waytrace.render(report, "jsonl"))))["pages"] == table
     assert '"pages": [["2012' in b"".join(waytrace.render(report, "html")).decode("utf-8")
+
+
+@pytest.mark.anyio
+async def test_the_exports_say_whether_a_value_is_still_there_and_on_what_proof(client):
+    pages = [page_of("20150101", f"https://www.{D}/contact", JANE), page_of("20180314", f"https://www.{D}/contact", "x"),
+             page_of("20190101", f"https://www.{D}/equipe", BOB)]
+    results, table = extract_all(pages, D), read(pages)[1]
+    gone = f"https://web.archive.org/web/20200101000000/https://www.{D}/equipe"
+    _one(results, "emails", value=BOB).update(presence="page_gone", presence_at="2020-01-01", proof=gone, unread=2)
+    await _store("new", results, table)
+    proof = f"https://web.archive.org/web/20180314000000/https://www.{D}/contact"
+    rows = {r["value"]: r for r in csv.DictReader(io.StringIO((await client.get("/api/s/new/export.csv")).text))}
+    assert [rows[JANE][k] for k in ("presence", "presence_at", "proof")] == ["removed", "2018-03-14", proof]
+    assert [rows[BOB][k] for k in ("presence", "presence_at", "proof")] == ["page_gone", "2020-01-01", gone]
+    lines = {x["value"]: x for x in map(json.loads, (await client.get("/api/s/new/export.jsonl")).text.splitlines()[1:])}
+    assert [lines[JANE][k] for k in ("presence", "presence_at", "proof_url", "unread")] == [
+        "removed", "2018-03-14", proof, None]
+    assert [lines[BOB][k] for k in ("presence", "proof_url", "unread")] == ["page_gone", gone, 2]
+    assert not {"presence_at", "proof", "unread"} & set(lines[BOB]["attrs"])
+    # The JSON keeps what the scan wrote: the number of a capture it read.
+    assert _one((await client.get("/api/s/new/export.json")).json()["results"], "emails", value=JANE)["proof"] == 2
 
 
 async def _rows(table: str) -> list[str]:

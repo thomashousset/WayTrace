@@ -8,7 +8,7 @@ command line (`python -m waytrace scan`, `python -m waytrace export`):
 |---|---|---|
 | `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
 | `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. Written by the command line. | `jq`, `grep`, an import into another tool. |
-| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
+| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
 This document describes `json` and `jsonl`, field by field. Every field
@@ -63,6 +63,8 @@ values it does not know.
         "last_seen": "2021-04",
         "occurrences": 14,
         "presence": "removed",
+        "presence_at": "2021-05-19",
+        "proof": 274,
         "source_url": "https://web.archive.org/web/20120823001148/http://www.acme-industries.example/team",
         "source_page_id": 113,
         "pages": "113,121,129-130,146,158,171,183,196,209,222,235,248,261"
@@ -103,8 +105,11 @@ three:
    capture is linked by the index lookup that returns it (see `source_url`
    [below](#fields-of-every-finding)).
 
-A capture is there when its page was downloaded and read, even in part. One
-the archive did not give is not.
+A capture is there when its page was downloaded and read, even in part, or
+when the index gives it the content of one that was (same path, same digest):
+the scan does not download the same page twice, and the value was there at
+that date too (`meta.pages_same_content` counts them). One the archive did not
+give is not.
 
 ### meta
 
@@ -124,6 +129,8 @@ timings are measurements, not promises.
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
 | `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. |
+| `pages_same_content` | integer | Captures not downloaded because the index gives them the content of one that was read: they count as read, at their date ([the captures read](#the-captures-read)). |
+| `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
 | `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
@@ -253,7 +260,11 @@ any category; the category adds its own ([Categories](#categories)).
 | `last_seen` | string | Month of the latest capture carrying the value, `YYYY-MM`. |
 | `occurrences` | integer | Captures carrying the value (once per capture). |
 | `pages` | string | Every capture read that shows the value, by number ([the captures read](#the-captures-read)): runs in ascending order, `"1-4,9,12-15"`. Absent for a value known from the capture index only, and from scans saved before it was kept. |
-| `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". Only the Wayback Machine's captures prove it: in a scan that read Common Crawl, a Common Crawl capture can keep a value from being called removed, never make it so. |
+| `presence` | string | Whether the value is still there, as far as the archive shows: `present`, `unread`, `page_gone` or `removed` ([below](#presence)). Absent when nothing can be said. |
+| `presence_at` | string | The day of the capture that settles it, `YYYY-MM-DD`. |
+| `proof` | integer or string | That capture: its number when the scan read it ([the captures read](#the-captures-read)), else its address. |
+| `unread` | integer | More recent captures of its pages that exist and say nothing, when there are any (`unread`, and `page_gone` between the last reading and the end of the page). |
+| `appeared` | string | Only ever `"proved"`, and absent otherwise: the page that first showed the value had been read before without it. Absent, `first_seen` may only be the first reading of that page. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that capture: the first one in `pages`. Two findings with the same number come from the same capture. In scans saved before `pages` was kept, the captures were numbered in the order they were read. |
 | `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
@@ -268,6 +279,47 @@ which dates and counts it and has no number. In the other direction, a page
 that held more new values of a category than one page may add
 (`meta.extraction.dropped_values`) is not in the `pages` of the values it did
 not get to keep, if another page brought them later.
+
+### Presence
+
+A value is judged on its pages, those that showed it, by the captures of them
+the scan read and by the capture index it chose them from. For one page:
+
+| Value | Meaning | `presence_at` and `proof` |
+|---|---|---|
+| `present` | The last capture known of the page shows the value. | That capture. |
+| `unread` | More recent captures exist that say nothing: not downloaded, cut short, or showing something else than the page (`meta.pages_inconclusive`). `unread` counts them. | The last reading, which may show the value or not: it does when its number is in `pages`. |
+| `page_gone` | The page answers 404 or 410, or redirects from its own address, since. | The first such answer. |
+| `removed` | The page was read again later without the value, and nothing more recent was left unread. | The first reading without it: the value left between `last_seen` and that day. |
+
+When the value was on several pages, the page that leaves the question most
+open decides: `present` if one of them is, else `unread` if one is, else
+`page_gone` if one is, and `removed` only when every page proves it. Among
+pages in the same state, the latest date is given. The reason for that order:
+a value still shown somewhere is there, whatever its other pages say; while a
+capture nobody read may show it, it cannot be called gone; and `removed`, the
+strongest claim, is the only one that needs all of them.
+
+What none of the four says:
+
+- `present` is about the last capture, not today: read it with its date. A
+  page last archived in 2009 gives a value `present` on that day of 2009.
+- `removed` and `page_gone` are about the pages where the value was read. It
+  may be on another page the scan did not read.
+- An http address and its https form are one page, as is an address with or
+  without its final slash. The bare domain and `www.` are one page only when
+  the index shows them serving the same content at some address, or one
+  replacing the other; else a capture of one proves nothing about the other.
+
+There is no `presence` when nothing can be said: the page last answered with
+an error that may pass (403, 503), the value was last seen by Common Crawl
+(its captures can keep a value from being called removed, never make it so),
+a subdomain is known from an address and not from a page, the scan had no
+index to look at (captures handed to a server that holds none), an index with
+one capture per address, or a scan saved before this was kept. **In those older
+scans `presence` is only ever `removed`**, without date nor proof: every page
+that carried the value was read again later without it, more recent unread
+captures not being looked at.
 
 ### highlights
 
@@ -495,8 +547,8 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.0.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
-{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.0.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
 ```
 
 ### The scan line
@@ -515,6 +567,7 @@ ISO 8601.
 | `completed_at` | string or null | When the scan ended. |
 | `period_first` | string or null | Month of the earliest page selected (`meta.date_first_seen`). |
 | `period_last` | string or null | Month of the latest page selected (`meta.date_last_seen`). |
+| `last_read` | string or null | Day of the last capture read (`meta.last_read`). |
 | `snapshots_found` | integer or null | `meta.total_snapshots_found`. |
 | `snapshots_selected` | integer or null | `meta.snapshots_analyzed`, under the name it should have. |
 | `pages_attempted` | integer or null | `meta.pages_attempted`. |
@@ -540,7 +593,11 @@ ISO 8601.
 | `first_seen` | string or null | `YYYY-MM`. |
 | `last_seen` | string or null | `YYYY-MM`. |
 | `occurrences` | integer | Captures carrying the value. |
-| `presence` | string | `in_last_capture`, `removed`, `not_seen_again` or `unknown` (below). |
+| `presence` | string | `present`, `removed`, `page_gone`, `unread`, `in_last_capture`, `not_seen_again` or `unknown` (below). |
+| `presence_at` | string or null | The day of the capture that settles it, as in the JSON report. `null` when the scan makes no claim. |
+| `proof_url` | string or null | The address of that capture. |
+| `unread` | integer or null | More recent captures nobody read, when there are any. |
+| `appeared` | string or null | `proved` when the page had been read before without the value. |
 | `source_url` | string or null | The archived capture the value was first read on. |
 | `source_captured_at` | string or null | The instant of that capture, from its address (the timestamp of a Wayback address, the `from=` of a Common Crawl index lookup): the date to the second, where `first_seen` gives the month. |
 | `source_page_id` | integer or null | Number of that capture, in the `pages` of the scan line. |
@@ -556,10 +613,11 @@ finding that no highlight covers is `BACKGROUND`. A finding's level can
 therefore be lower than its category's (a generic `contact@` address is
 `BACKGROUND`, a named mailbox `PIVOT`).
 
-`presence` is `removed` when the scan says so (the field of the same name);
-otherwise `in_last_capture` when `last_seen` is the latest month any finding
-of the report was seen in, the boundary of the report's "Still present" tab;
-`not_seen_again` when it is earlier, which says nothing about why; `unknown`
+`presence` is what the scan says ([Presence](#presence)) when it says
+something. Otherwise it is read off the last date: `in_last_capture` when
+`last_seen` is the month of the last capture read (`last_read`; in a report
+from before it was kept, the latest month any finding was seen in),
+`not_seen_again` when it is earlier, which says nothing about why, `unknown`
 when the finding has no date.
 
 ### Enumerations
@@ -568,8 +626,9 @@ when the finding has no date.
 not mean to publish), `PIVOT` (a lead worth following), `CONTEXT` (background
 on the target), `BACKGROUND` (listed, never highlighted).
 
-**Presence** (`presence` of a JSON Lines line): `in_last_capture`, `removed`,
-`not_seen_again`, `unknown`.
+**Presence** (`presence`): `present`, `unread`, `page_gone`, `removed`. A JSON
+Lines line, where the field is always there, can also say `in_last_capture`,
+`not_seen_again` or `unknown`.
 
 **Status** (`status`): `completed`, `failed`. In the database a scan can also
 be `queued` or `running`; nothing is exported before it ends, and a cancelled
@@ -658,8 +717,10 @@ the report itself.
    counts them too.
 8. **`requests_sent` and `meta.archive.requests.replay`** count the same
    requests.
-9. **`presence` is a field that is either `"removed"` or absent**, so "no
-   claim" and "a report from before the check existed" look the same.
+9. **`presence` is absent when nothing can be said**, so "no claim" and "a
+   report from before it was judged" look the same on a finding;
+   `meta.last_read` tells the two reports apart. In the older ones `removed`
+   did not look at the captures left unread.
 10. **Levels are not stored on the findings.** They are derived from
     `highlights`, whose key is `severity`, and old scans use another
     vocabulary (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`).
@@ -689,8 +750,8 @@ interface and the API move to it.
 
 - **One envelope per finding**, the JSON Lines one: `category`, `value`
   (canonical, never shortened), `level`, `first_seen`, `last_seen`,
-  `occurrences`, `presence` (always present, one of four states, with
-  `unknown` for reports from before the check), `source_url`,
+  `occurrences`, `presence` (always present, with `unknown` when nothing can
+  be said), `source_url`,
   `source_captured_at`, `source_page_id`, and the category's own fields
   under `attrs`. The reader no longer needs the category table to find a
   value.

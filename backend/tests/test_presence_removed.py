@@ -1,11 +1,12 @@
 """A value is "removed" only when every page that carried it was archived
-again later and read without it.
+again later and read without it, with nothing more recent left unread.
 
 The report used to call every value whose last_seen came before the scan's
 last month "disappeared". On the demo scan that was 34 values out of 46,
 among them a security@ mailbox still on its page two months before the end:
 its page had simply not been archived since. These tests pin the stricter
-rule that replaced it, computed in finalize.resolve_presence.
+rule that replaced it (services/extractor/presence.py), on pages that are all
+there is; test_presence_proved.py runs it on a scan and its index.
 """
 from services.extractor.finalize import extract_all
 
@@ -28,20 +29,23 @@ def test_value_dropped_from_a_later_capture_of_its_page_is_removed():
     assert _email(r, "jane.doe@acme-atelier.fr")["presence"] == "removed"
 
 
-def test_page_never_archived_again_makes_no_claim():
+def test_page_never_archived_again_still_shows_the_value():
     r = extract_all([
         _page("/contact", "20150101120000", "jane.doe@acme-atelier.fr"),
         _page("/about", "20200101120000", "other text"),
     ], "acme-atelier.fr")
-    assert "presence" not in _email(r, "jane.doe@acme-atelier.fr")
+    jane = _email(r, "jane.doe@acme-atelier.fr")
+    # On the last capture of its page: said with the date of that capture.
+    assert (jane["presence"], jane["presence_at"], jane["proof"]) == ("present", "2015-01-01", 1)
 
 
-def test_value_still_on_its_last_capture_makes_no_claim():
+def test_value_still_on_its_last_capture_is_present():
     r = extract_all([
         _page("/contact", "20150101120000", "jane.doe@acme-atelier.fr"),
         _page("/contact", "20180101120000", "jane.doe@acme-atelier.fr"),
     ], "acme-atelier.fr")
-    assert "presence" not in _email(r, "jane.doe@acme-atelier.fr")
+    jane = _email(r, "jane.doe@acme-atelier.fr")
+    assert (jane["presence"], jane["presence_at"], jane["proof"]) == ("present", "2018-01-01", 2)
 
 
 def test_removed_needs_every_page_that_carried_it():
@@ -51,7 +55,7 @@ def test_removed_needs_every_page_that_carried_it():
         _page("/team", "20160101120000", "jane.doe@acme-atelier.fr"),
         _page("/contact", "20180101120000", "nothing here"),
     ], "acme-atelier.fr")
-    assert "presence" not in _email(r, "jane.doe@acme-atelier.fr")
+    assert _email(r, "jane.doe@acme-atelier.fr")["presence"] == "present"
 
 
 def test_pages_arriving_out_of_order_are_judged_by_date():
@@ -70,7 +74,8 @@ def test_a_page_that_failed_to_download_proves_nothing():
         _page("/contact", "20150101120000", "jane.doe@acme-atelier.fr"),
         failed,
     ], "acme-atelier.fr")
-    assert "presence" not in _email(r, "jane.doe@acme-atelier.fr")
+    jane = _email(r, "jane.doe@acme-atelier.fr")
+    assert (jane["presence"], jane["presence_at"], jane["unread"]) == ("unread", "2015-01-01", 1)
 
 
 def test_bookkeeping_never_reaches_the_report():
@@ -82,4 +87,4 @@ def test_bookkeeping_never_reaches_the_report():
         if not isinstance(items, list):
             continue
         for it in items:
-            assert "_seen_on" not in it and "_untracked" not in it, cat
+            assert not [k for k in it if k.startswith("_")], cat

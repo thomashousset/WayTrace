@@ -14,7 +14,7 @@ def ts_to_month(timestamp: str) -> str:
 # The entries the page being extracted touched, by id(). process_page sets it
 # around one page so it can record which capture showed each value, which is
 # what later lets a report say a value was removed rather than merely "not
-# seen again" (finalize.resolve_presence). None outside a page.
+# seen again" (presence.py). None outside a page.
 TOUCHED: ContextVar[dict[int, dict] | None] = ContextVar("wt_touched", default=None)
 
 

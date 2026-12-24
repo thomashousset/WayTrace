@@ -24,6 +24,7 @@ from typing import Callable, Iterator
 from config import APP_VERSION
 from services.extractor.captures import capture_address, last_page
 from services.extractor.finalize import ALL_CATEGORIES
+from services.extractor.presence import FIELDS as PRESENCE_FIELDS, STATES
 from services.extractor.item_values import item_value
 from services.extractor.registry import catalog
 
@@ -38,7 +39,9 @@ LEVELS = ("LEAK", "PIVOT", "CONTEXT", "BACKGROUND")
 # page translates them the same way (OSINT_VALUE_LEGACY in app.js).
 _LEGACY_LEVELS = {"CRITICAL": "LEAK", "HIGH": "PIVOT", "MEDIUM": "CONTEXT", "LOW": "BACKGROUND"}
 
-PRESENCE_STATES = ("in_last_capture", "removed", "not_seen_again", "unknown")
+# The first four are the scan's (services/extractor/presence.py), the others
+# what a last date says when the scan makes no claim.
+PRESENCE_STATES = (*STATES, "in_last_capture", "not_seen_again", "unknown")
 
 # What a scan can run into that leaves its report short of the whole picture,
 # as named in the `limits` list of the header line.
@@ -51,7 +54,7 @@ LIMITS = (
 
 # Fields every finding of every category may carry, taken out of `attrs` and
 # put on the line itself.
-_ENVELOPE_FIELDS = ("first_seen", "last_seen", "occurrences", "presence",
+_ENVELOPE_FIELDS = ("first_seen", "last_seen", "occurrences", *PRESENCE_FIELDS,
                     "source_url", "source_page_id", "pages", "sources")
 
 _CAPTURE_TS_RE = re.compile(r"/web/([0-9]{14})")
@@ -185,17 +188,34 @@ def latest_month(results: dict) -> str | None:
     return latest
 
 
+def last_month_of(report: dict) -> str | None:
+    """The month of the last capture the scan read. A report from before it
+    was recorded has the latest month any finding was seen in, which on a
+    scan of a few categories can be years short."""
+    meta = report.get("meta") if isinstance(report.get("meta"), dict) else {}
+    results = report.get("results")
+    return _month(meta.get("last_read")) or latest_month(results if isinstance(results, dict) else {})
+
+
 def presence_of(item: dict, last_month: str | None) -> str:
-    """removed: the server's claim (finalize.resolve_presence), every page
-    that carried the value was captured again later without it.
-    in_last_capture: last seen in the report's latest month. not_seen_again:
-    last seen earlier, with no claim about why. unknown: no date."""
-    if item.get("presence") == "removed":
-        return "removed"
+    """The scan's own claim when it makes one: present, removed, page_gone or
+    unread (services/extractor/presence.py). Else what the last date says:
+    in_last_capture, seen in the month of the last capture read;
+    not_seen_again, last seen earlier, with no claim about why; unknown, no
+    date."""
+    if item.get("presence") in STATES:
+        return item["presence"]
     seen = _month(item.get("last_seen"))
     if seen is None or last_month is None:
         return "unknown"
     return "in_last_capture" if seen >= last_month else "not_seen_again"
+
+
+def proof_url(item: dict, table) -> str | None:
+    """The address of the capture that proves the presence of a finding: the
+    scan gives its number when it read it, its address otherwise."""
+    proof = item.get("proof")
+    return proof if isinstance(proof, str) else capture_address(table, proof)
 
 
 def capture_time(source_url) -> str | None:
@@ -249,7 +269,7 @@ def iter_findings(report: dict) -> Iterator[dict]:
         return
     domain = report.get("domain") or (report.get("meta") or {}).get("domain")
     level = finding_levels(results)
-    last_month = latest_month(results)
+    last_month = last_month_of(report)
     table = report.get("pages")
     for cat, items in results.items():
         if cat == "highlights" or not isinstance(items, list):
@@ -277,6 +297,11 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 "last_seen": _month(item.get("last_seen")),
                 "occurrences": occurrences if isinstance(occurrences, int) else 1,
                 "presence": presence_of(item, last_month),
+                # The day of the capture that settles it, and its address.
+                "presence_at": item.get("presence_at"),
+                "proof_url": proof_url(item, table),
+                "unread": item.get("unread"),
+                "appeared": item.get("appeared"),
                 "source_url": source_url,
                 "source_captured_at": capture_time(source_url),
                 "source_page_id": item.get("source_page_id"),
@@ -315,6 +340,7 @@ def scan_record(report: dict, findings: int) -> dict:
         "completed_at": report.get("completed_at"),
         "period_first": _month(meta.get("date_first_seen")),
         "period_last": _month(meta.get("date_last_seen")),
+        "last_read": meta.get("last_read"),
         "snapshots_found": meta.get("total_snapshots_found"),
         "snapshots_selected": meta.get("snapshots_analyzed"),
         "pages_attempted": meta.get("pages_attempted"),

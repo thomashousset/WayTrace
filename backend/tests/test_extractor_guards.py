@@ -294,16 +294,17 @@ def _presence_after(second_page_is_cut: bool, monkeypatch, clock) -> str | None:
         _slow(monkeypatch, clock, "api_keys", 60.0)
     process_page(later, DOMAIN, accum, None, {})
     assert ("extraction" in later) is second_page_is_cut
-    (entry,) = finalize.finalize_accum(accum)["emails"]
+    known = finalize.Known.of_pages([first, later], DOMAIN)
+    (entry,) = finalize.finalize_accum(accum, known=known)["emails"]
     return entry.get("presence")
 
 
 def test_a_page_cut_short_does_not_prove_that_a_value_was_removed(monkeypatch, clock):
     """"Removed" means every page that carried the value was read again later
     without it. A later capture whose e-mail category was skipped did not
-    read it: no claim."""
+    read it: it counts among the captures nobody read."""
     assert _presence_after(False, monkeypatch, clock) == "removed"
-    assert _presence_after(True, monkeypatch, clock) is None
+    assert _presence_after(True, monkeypatch, clock) == "unread"
 
 
 def test_extract_page_returns_the_same_report(monkeypatch):
