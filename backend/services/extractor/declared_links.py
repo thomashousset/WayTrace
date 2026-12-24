@@ -20,6 +20,7 @@ import unicodedata
 from urllib.parse import unquote
 
 from .helpers import canonicalize_phone_key, is_email_excluded, jsonld_texts, normalize_phone, page_links, phone_display
+from .names_in_text import as_name, fold
 from .patterns import EMAIL_RE
 
 KEPT = 10            # of each kind, for one name or one address
@@ -85,6 +86,8 @@ def note_mail_links(ctx) -> None:
         if entry is None:
             continue
         name = " ".join((node.text() or "")[:200].split())
+        # "Dr. Anna Müller, MBA" is the Anna Müller the text of the page names.
+        name = as_name(name.split(",")[0]) or name
         if len(name) > 60 or not _looks_like_name(name) or not _is_valid_person(name, ctx.domain):
             continue
         # "Nous contacter", "Write to us": a name has capitals.
@@ -98,9 +101,11 @@ def note_mail_links(ctx) -> None:
 
 def settle_names(accum: dict) -> None:
     """At the end of the scan: a link text is kept as a name when the scan
-    found that person, or when the address is made of its last word. "Contact
-    Presse" is neither."""
-    persons = accum.get("persons") or {}
+    found that person, whatever the order and the case of the words, and is
+    then written as in ``persons``; or when it can be a name and the address is
+    made of its last word. "Contact Presse" is neither."""
+    found = {frozenset(fold(entry["name"]).split()): entry["name"]
+             for entry in reversed((accum.get("persons") or {}).values()) if entry.get("name")}
     for address, entry in (accum.get("emails") or {}).items():
         names = entry.pop(_NAMES, None) if isinstance(entry, dict) else None
         if not names:
@@ -109,7 +114,8 @@ def settle_names(accum: dict) -> None:
         kept = []
         for name in names:
             last = _letters(name.split()[-1])
-            if name.lower() in persons or (len(last) >= 3 and last in local and local != last):
-                kept.append(name)
+            known = found.get(frozenset(fold(name).split()))
+            if known or (len(last) >= 3 and last in local and local != last and as_name(name)):
+                kept.append(known or name)
         if kept:
-            entry["named"] = kept[:KEPT]
+            entry["named"] = list(dict.fromkeys(kept))[:KEPT]

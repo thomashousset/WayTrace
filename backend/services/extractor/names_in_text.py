@@ -30,6 +30,8 @@ _TITLES = frozenset("""
     herrn frau sr sra srta don dona dna sir lord dame rev pere soeur frere rechtsanwalt rechtsanwaltin ra rain notar
     ingenieur dipl ing mag lic arq abg abogado abogada docteur doctor doctora
 """.split())
+# Those that, after a name, begin the next one: "Mme Jeanne Martin Dr Paul Roux".
+_NEXT_TITLES = frozenset("mr mrs ms mme mlle dr drs prof herr frau monsieur madame mademoiselle".split())
 # After a name, and no part of it.
 _LETTERS = frozenset("bds md phd llm ll.m mba msc bsc ma ba jd esq jr sr ii iii iv cpa cfa dds dvm rn pe ceo cto cfo coo".split())
 
@@ -115,6 +117,18 @@ def fold(text: str) -> str:
     return "".join(c for c in plain if not unicodedata.combining(c)).lower()
 
 
+def person_key(name: str) -> str:
+    """What two writings of one name share: the case, the accents, and the
+    family name first when its capitals say that it is ("DESMOULIÈRES
+    Chantal"). "Martin Pierre" and "Pierre Martin" stay two names."""
+    words = name.replace("’", "'").split()
+    capitals = [len(w) > 1 and (w[2:] if w[:2] in ("d'", "D'") else w).isupper() for w in words]
+    n = capitals.index(False) if False in capitals else 0
+    if n and not any(capitals[n:]):
+        words = words[n:] + words[:n]
+    return fold(" ".join(words))
+
+
 def names(text: str):
     """Each phrase that has the shape of a name, not in the middle of a word."""
     for m in NAME_RE.finditer(text):
@@ -130,7 +144,8 @@ def as_name(text: str) -> str | None:
     while words and (fold(words[0]).strip(".") in _TITLES or fold(words[0]).split("-")[0].strip(".") in ("dipl", "mag")
                      or words[0].endswith("meister") or words[0].endswith("meisterin")):
         words.pop(0)
-    while len(words) > 2 and (fold(words[-1]).strip(".") in _LETTERS or fold(words[-1]) in _NOT_NAMES):
+    while len(words) > 2 and (fold(words[-1]).strip(".") in _LETTERS or fold(words[-1]) in _NOT_NAMES
+                              or fold(words[-1]) in _NEXT_TITLES):
         words.pop()
     if not 2 <= len(words) <= 6:
         return None
