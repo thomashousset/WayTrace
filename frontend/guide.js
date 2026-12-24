@@ -50,6 +50,9 @@ const Guide = (() => {
       search: 'The field over the findings takes words and fields, separated by spaces: every one has to match. A minus sign leaves out. The Syntax button lists the fields and gives searches made from the report on screen. For a word that no category lists, use the Page text tab.',
       searches: [['level:leak state:removed', 'leaks that were taken off their page'], ['cat:email after:2020', 'e-mail addresses still seen in 2020 or later'],
         ['host:staging -cat:assets', 'what the staging site showed, without its files'], ['with:p.lefebvre', 'what was on the same captures as this address']],
+      cards_h: 'Cards and watched terms',
+      cards: 'The Cards tab puts together what the pages give of one person, one organisation or one machine, and says why each line is there. Names that only look alike are listed apart, for you to decide. Watched terms are a list of your own, names, e-mails, numbers or domains, kept in your browser: each report marks the findings that hold one, and can look for them in the text of its pages.',
+      cards_go: [['#/s/demo?view=cards', 'Cards of the sample'], ['#/terms', 'Watched terms']],
       file_h: 'The case file',
       file: 'In the detail of a finding, To check, Kept and Set aside sort what you read, and a note says why. These marks then appear in the left column (under Filters on a phone), where they filter the list. The case file is kept in your browser, one per domain. It is not sent to the server, and a shared link does not carry it: use Export, which can add it to the file.',
       keys_h: 'Keyboard',
@@ -83,6 +86,9 @@ const Guide = (() => {
       search: "Le champ au-dessus des trouvailles prend des mots et des champs, séparés par des espaces : tous doivent correspondre. Un signe moins exclut. Le bouton Syntaxe liste les champs et propose des recherches tirées du rapport affiché. Pour un mot qu'aucune catégorie ne liste, passer par l'onglet Texte des pages.",
       searches: [['niveau:fuite etat:retiree', 'fuites retirées de leur page'], ['cat:email apres:2020', 'adresses e-mail encore vues en 2020 ou après'],
         ['hote:staging -cat:assets', 'ce que montrait le site de préproduction, sans ses fichiers'], ['avec:p.lefebvre', 'ce qui se trouvait sur les mêmes captures que cette adresse']],
+      cards_h: 'Les fiches et les termes suivis',
+      cards: "L'onglet Fiches réunit ce que les pages donnent d'une personne, d'une organisation ou d'une machine, et dit pourquoi chaque ligne y est. Les noms qui se ressemblent seulement sont listés à part : à vous de trancher. Les termes suivis sont une liste à vous, noms, e-mails, numéros ou domaines, gardée dans votre navigateur : chaque rapport marque les trouvailles qui en contiennent un, et peut les chercher dans le texte de ses pages.",
+      cards_go: [['#/s/demo?view=cards', "Fiches de l'exemple"], ['#/terms', 'Termes suivis']],
       file_h: 'Le dossier',
       file: "Dans le détail d'une trouvaille, À vérifier, Retenue et Écartée trient ce que vous lisez, et une note dit pourquoi. Ces marques apparaissent ensuite dans la colonne de gauche (sous Filtres sur un téléphone), où elles filtrent la liste. Le dossier est gardé dans votre navigateur, un par domaine. Il n'est pas envoyé au serveur, et un lien partagé ne l'emporte pas : passez par Exporter, qui peut le joindre au fichier.",
       keys_h: 'Clavier',
@@ -109,6 +115,7 @@ const Guide = (() => {
       + `<dl class="g-states">` + Object.values(R2_STATE).map(s => `<dt><span class="glyph glyph-${s.cls}" aria-hidden="true"></span>${esc(t(s.label))}</dt><dd>${esc(t(s.tip))}</dd>`).join('') + `</dl>`
       + h('search', g.search_h) + p(g.search)
       + `<table class="g-table"><tbody>` + g.searches.map(([q, say]) => `<tr><td>${go(q)}</td><td>${esc(say)}</td></tr>`).join('') + `</tbody></table>`
+      + h('cards', g.cards_h) + p(g.cards) + `<ul>` + g.cards_go.map(([to, say]) => `<li><a href="${escAttr(to)}">${esc(say)}</a></li>`).join('') + `</ul>`
       + h('file', g.file_h) + p(g.file)
       + `<div class="g-keys">` + h('keys', g.keys_h) + p(g.keys)
       + `<table class="g-table"><tbody>` + KEYS.map(([k, key]) => `<tr><td>${k.split(' ').map(x => `<kbd>${esc(x)}</kbd>`).join(' ')}</td><td>${esc(t(key))}</td></tr>`).join('') + `</tbody></table></div>`;

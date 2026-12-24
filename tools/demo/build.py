@@ -93,7 +93,7 @@ def build() -> bytes:
         try:
             for url_id, begun, ended, limit in SCANS:
                 synthetic.index = _until(limit)
-                made = server._scan(synthetic.DOMAIN, force=True)
+                made = server._scan(synthetic.DOMAIN, force=True, site_files=True)
                 synthetic.index = whole
                 db = sqlite3.connect(Path(scratch) / "waytrace.db")
                 try:
