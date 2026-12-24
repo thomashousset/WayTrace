@@ -3,7 +3,7 @@
 [English](README.md) · **Français**
 
 Reconstruire ce qu'un domaine a publié, puis effacé, à partir des pages que la
-Wayback Machine a conservées. 70 catégories de trouvailles, chacune datée du
+Wayback Machine a conservées. 71 catégories de trouvailles, chacune datée du
 mois où elle est apparue et du mois où elle a été vue pour la dernière fois.
 
 **Aucune clé d'API. Aucun trafic vers la cible.** Tout vient d'archive.org.
@@ -181,13 +181,13 @@ est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
 
 ## Ce qui est extrait
 
-70 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
+71 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`.
 
 | | |
 |---|---|
 | **Identité** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Fuites** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
+| **Fuites** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Technique et SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Traceurs** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |

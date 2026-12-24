@@ -156,3 +156,75 @@ def test_unknown_scheme_not_detected():
     html = 'see https://example.com/redis://not-a-real-conn'
     results = extract_connection_strings(html)
     assert all(r["type"] not in ("https",) for r in results)
+
+
+# ---------------------------------------------------------------------------
+# "key=value;" strings: ADO.NET, OLE DB, ODBC
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("html,kind,value", [
+    ('string cs = "Data Source=SQL01;Initial Catalog=crm;User ID=sa;Password=Orme!2012";', "ado.net",
+     "Data Source=SQL01;Initial Catalog=crm;User ID=sa;Password=****"),
+    # The login written before the server.
+    ('cnx = "User ID=sa;Password=Orme!2012;Data Source=SQL01"', "ado.net", "User ID=sa;Password=****;Data Source=SQL01"),
+    ('<!-- "Provider=SQLOLEDB;Data Source=SQL01;User Id=web;Pwd=Orme!2012;" -->', "oledb",
+     "Provider=SQLOLEDB;Data Source=SQL01;User Id=web;Pwd=****"),
+    ("DRIVER={SQL Server};SERVER=sql.acme-corp.fr;UID=web;PWD=Orme!2012;DATABASE=crm", "odbc",
+     "DRIVER={SQL Server};SERVER=sql.acme-corp.fr;UID=web;PWD=****;DATABASE=crm"),
+])
+def test_a_keyed_connection_string_is_found_and_masked(html, kind, value):
+    [found] = extract_connection_strings(html)
+    assert found == {"type": kind, "value": value, "has_credentials": True}
+
+
+def test_a_keyed_string_without_a_password_has_no_credentials():
+    [found] = extract_connection_strings("Data Source=SQL01;Initial Catalog=crm;Integrated Security=True")
+    assert found["has_credentials"] is False
+
+
+@pytest.mark.parametrize("html", [
+    "the server=1; and the driver = 2", '<a href="?server=a&amp;database=b&amp;password=c1d2e3f4">x</a>',
+    "server=web1;path=/;expires=never", 'var server="sql1";',
+])
+def test_what_only_has_the_keys_is_nothing(html):
+    assert extract_connection_strings(html) == []
+
+
+# ---------------------------------------------------------------------------
+# The strings of a documentation
+# ---------------------------------------------------------------------------
+
+def _levels(html: str) -> dict[str, list]:
+    from services.extractor import compute_highlights, extract_all
+    results = extract_all([{"url": "https://www.acme-corp.fr/", "timestamp": "20200115000000", "html": html,
+                            "response_headers": None}], "acme-corp.fr")
+    return {h["severity"]: h["key"] for h in compute_highlights(results, "acme-corp.fr")
+            if h["category"] == "connection_strings"}
+
+
+@pytest.mark.parametrize("url", [
+    "postgres://user:password@localhost:5432/mydb", "mysql://root:root@127.0.0.1/app",
+    "mongodb://myDBReader:D1fficultP%40ssw0rd@mongodb0.example.com:27017/?authSource=admin",
+    "redis://:p4ssw0rd@redis.example.com:6379/0", "postgresql://postgres:postgres@db:5432/app",
+    "amqp://guest:guest@rabbitmq:5672", "mysql://user:password@db.acme-corp.fr/prod", "ftp://anonymous@ftp.acme-corp.fr/pub",
+    "Server=myServerAddress;Database=myDataBase;User Id=myUsername;Password=myPassword;",
+])
+def test_an_example_of_a_documentation_is_context(url):
+    assert _levels(f"<pre>{url}</pre>") == {"CONTEXT": "context.connection_strings.examples"}
+
+
+@pytest.mark.parametrize("url", [
+    "mysql://acme:Vr9tQm27xL@localhost/prod", r"User ID=crm;Password=Orme!2012;Data Source=.\\SQLEXPRESS",
+    "jdbc:postgresql://localhost:5432/prod?user=app&password=Vr9tQm27xL",
+])
+def test_a_real_login_on_localhost_is_a_lead(url):
+    assert _levels(f"<pre>{url}</pre>") == {"PIVOT": "pivot.connection_strings.local"}
+
+
+@pytest.mark.parametrize("url", [
+    "postgres://acme_app:Vr9tQm27xL@db.acme-corp.fr:5432/prod", "ftp://acme:Sapin2018@ftp.acme-corp.fr/exports/",
+    # A weak password on a real host is a leak all the same.
+    "mysql://admin:s3cret@db.prod.internal:3306/myapp", "mysql://admin:admin@sql.acme-corp.fr/crm",
+])
+def test_a_login_to_a_real_host_is_a_leak(url):
+    assert _levels(f"<pre>{url}</pre>") == {"LEAK": "leak.connection_strings.credentials"}

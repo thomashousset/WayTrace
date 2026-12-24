@@ -104,6 +104,10 @@ def extract_jwts(html: str, page_url: str, timestamp: str) -> list[dict]:
             k: _mask_sensitive(v) for k, v in payload.items()
             if k in SENSITIVE_CLAIM_KEYS
         }
+        # Supabase signs two keys for a project: "anon", meant for the page,
+        # and "service_role", which reads and writes every table.
+        if payload.get("role") == "service_role":
+            sensitive["role"] = "service_role"
         # `claims` is what the report shows and the exports write, so a
         # credential is masked there too. Identity claims stay readable: an
         # email or username in a token is the pivot the investigator is after.

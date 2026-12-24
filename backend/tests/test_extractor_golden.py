@@ -148,7 +148,7 @@ GOLDEN = {
     "highlights:analytics_trackers": "eef35b4f2e836319",
     "highlights:api_keys": "d53d8932c6c58dd9",
     "highlights:api_keys_public": "37f66ac018a368d1",
-    "highlights:assets": "d6afae970892f285",
+    "highlights:assets": None,  # an archive is a leak by its name: none left in these pages
     "highlights:auth_providers": "770da5fa6613f09e",
     "highlights:bug_bounty_programs": "8cd4f7c3f9e1d840",
     "highlights:captcha_providers": "45a3e84ab95eb6eb",
@@ -160,7 +160,7 @@ GOLDEN = {
     "highlights:directory_listings": "1ca19bf73252229d",
     "highlights:email_marketing": "9b32183e703db2a3",
     "highlights:emails": "0871139a4b929e15",
-    "highlights:endpoints": "41981718077feaf1",
+    "highlights:endpoints": "edd57865a06cff8e",  # "linked": nothing here proves the archive holds them
     "highlights:french_business_ids": "de0099bfc86c8d67",
     "highlights:github_repos": "8fa4295a816bdc5d",
     "highlights:hidden_fields": "c7ec09b786e4488c",
@@ -173,7 +173,7 @@ GOLDEN = {
     "highlights:job_boards": "93f7a302d1b40938",
     "highlights:js_urls": "d3ea1f2936194a61",
     "highlights:jwt_tokens": "faaa8c17cd05280d",
-    "highlights:linked_documents": "efa23cdb65cfc81c",
+    "highlights:linked_documents": "9617bb552523157d",  # a telling name (exports/2023.csv) is a lead
     "highlights:mobile_apps": "0730c5559aa471f6",
     "highlights:organizations": "eecdafe3e2a41e1c",
     "highlights:outreach": "53b614ed17967b69",

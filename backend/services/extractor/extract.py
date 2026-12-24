@@ -37,6 +37,7 @@ from .helpers import (
     ts_to_month,
     update_entity,
 )
+from .link_keys import base_of, link_key, object_key, resolve
 from .patterns import (
     API_KEY_PATTERNS,
     CF_EMAIL_RE,
@@ -52,11 +53,8 @@ from .patterns import (
     TRACKER_PATTERNS,
 )
 from .adsense_extract import extract_adsense_ids
-from .connstring_extract import (
-    _split_userinfo,
-    extract_connection_strings,
-    mask_connection_strings,
-)
+from .comment_credentials import read_comment
+from .connstring_extract import _split_userinfo, extract_connection_strings
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
 from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
@@ -1257,7 +1255,7 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
         for match in pattern.finditer(ctx.raw_text):
             url = _bucket_url(match.group(0))
             # One object, whatever cache-busting parameter follows it.
-            key = url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0]
+            key = object_key(url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0])
             update_entity(ctx.accum["cloud_buckets"], key, ctx.month,
                           {"value": url, "bucket": bucket_key(url)})
 
@@ -1523,14 +1521,20 @@ def _cat_linked_documents(ctx: ExtractionContext) -> None:
         # href, otherwise viewers/proxies produce false positives.
         path_only = href.split("#", 1)[0].split("?", 1)[0]
         if _DOC_EXTENSIONS.search(path_only):
-            if path_only in seen:
+            # Known by where it leads: "bilan.pdf" is another document in
+            # another folder, and the same one once the site is in https.
+            address = resolve(base_of(ctx), path_only) or path_only
+            key = link_key(address)
+            if key in seen:
                 continue
-            seen.add(path_only)
+            seen.add(key)
+            # Said when the writing alone does not tell which file it is.
+            said = path_only.startswith("/") and key.startswith((ctx.domain + "/", "//")) or "//" in path_only
             ext = re.search(r'\.(\w+)$', path_only)
             ext_str = ext.group(1).lower() if ext else "unknown"
             update_entity(
-                ctx.accum["linked_documents"], path_only, ctx.month,
-                {"url": href, "extension": ext_str},
+                ctx.accum["linked_documents"], key, ctx.month,
+                {"url": href, "extension": ext_str, **({} if said else {"address": address})},
             )
 
 
@@ -1575,12 +1579,13 @@ def _iter_html_comments(raw: str):
 
 
 def _cat_html_comments(ctx: ExtractionContext) -> None:
+    from .assigned_secrets_extract import mask_secrets
     for body in _iter_html_comments(ctx.raw_text):
         comment = body.strip()
         if len(comment) < 10 or len(comment) > 500:
             continue
-        if "://" in comment:
-            comment = mask_connection_strings(comment)
+        comment, credential = read_comment(comment)
+        comment = mask_secrets(comment)
         lower = comment.lower()
         if any(lower.startswith(exc) for exc in _COMMENT_EXCLUDE):
             continue
@@ -1591,12 +1596,13 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
         key = comment[:80].lower()
         update_entity(
             ctx.accum["html_comments"], key, ctx.month,
-            {"comment": comment[:300]},
+            {"comment": comment[:300], "has_credentials": True, "secret_sha8": credential} if credential
+            else {"comment": comment[:300]},
         )
 
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
-    extract_meta_info(ctx.tree, ctx.month, ctx.accum)
+    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx))
 
 
 def _cat_hidden_fields(ctx: ExtractionContext) -> None:
@@ -1609,8 +1615,13 @@ def _cat_hidden_fields(ctx: ExtractionContext) -> None:
 
 
 def _cat_internal_ips(ctx: ExtractionContext) -> None:
+    store = ctx.accum["internal_ips"]
     for ip_info in extract_internal_ips(ctx.raw_text):
-        update_entity(ctx.accum["internal_ips"], ip_info["ip"], ctx.month, ip_info)
+        known = store.get(ip_info["ip"])
+        update_entity(store, ip_info["ip"], ctx.month, ip_info)
+        # One page that uses the address outweighs those that explain it.
+        if known is not None and not ip_info.get("example") and known.pop("example", None):
+            known["context"] = ip_info["context"]
 
 
 def _cat_adsense_ids(ctx: ExtractionContext) -> None:
@@ -1625,14 +1636,24 @@ def _cat_verification_tags(ctx: ExtractionContext) -> None:
         update_entity(ctx.accum["verification_tags"], key, ctx.month, tag)
 
 
+def _record_link(ctx: ExtractionContext, category: str, link: dict) -> None:
+    """Store a finding that is an address (``link["url"]``) under the key of
+    that address, once per page."""
+    key = link_key(resolve(base_of(ctx), link["url"]) or link["url"])
+    seen = ctx.cache.setdefault(f"links:{category}", set())
+    if key not in seen:
+        seen.add(key)
+        update_entity(ctx.accum[category], key, ctx.month, link)
+
+
 def _cat_iframe_sources(ctx: ExtractionContext) -> None:
     for iframe in extract_iframe_sources(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["iframe_sources"], iframe["url"], ctx.month, iframe)
+        _record_link(ctx, "iframe_sources", iframe)
 
 
 def _cat_js_urls(ctx: ExtractionContext) -> None:
     for js_url in extract_js_urls(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["js_urls"], js_url["url"], ctx.month, js_url)
+        _record_link(ctx, "js_urls", js_url)
 
 
 def _cat_connection_strings(ctx: ExtractionContext) -> None:
@@ -1652,7 +1673,7 @@ def _cat_favicons(ctx: ExtractionContext) -> None:
 
 def _cat_outgoing_links(ctx: ExtractionContext) -> None:
     for link in extract_outgoing_links(ctx.html, ctx.domain, tree=ctx.tree):
-        update_entity(ctx.accum["outgoing_links"], link["url"], ctx.month, link)
+        _record_link(ctx, "outgoing_links", link)
 
 
 def _cat_hosting(ctx: ExtractionContext) -> None:

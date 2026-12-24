@@ -20,6 +20,7 @@ import bisect
 import re
 
 from . import prefilter
+from .assigned_secrets_extract import mask_secrets
 from .helpers import update_entity
 from .registry import KEY, CategorySpec, Rule
 
@@ -127,7 +128,7 @@ def extract_error_messages(ctx) -> None:
         for m in pattern.finditer(text):
             if spans is None:
                 starts, spans = _quoted_spans(text)
-            message = _SPACES_RE.sub(" ", _TAG_RE.sub(" ", m.group(0))).strip()[:_MESSAGE]
+            message = mask_secrets(_SPACES_RE.sub(" ", _TAG_RE.sub(" ", m.group(0))).strip())[:_MESSAGE]
             file = _group(m, "file", "file2")
             line = _group(m, "line", "line2")
             rendering = "quoted" if _quoted(starts, spans, m.start()) else "rendered"

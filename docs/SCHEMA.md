@@ -267,15 +267,18 @@ interface writes the highlight in another language from its key and its
 | `leak.cloud_buckets.sensitive` | LEAK | {count} sensitive cloud storage object(s) or signed URL(s) |
 | `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) referenced |
 | `leak.connection_strings.credentials` | LEAK | {count} connection string(s) with credentials ({types}) |
+| `pivot.connection_strings.local` | PIVOT | {count} connection string(s) to the server itself (localhost), with a password |
 | `leak.directory_listings` | LEAK | {count} directory listing(s) exposed in archive |
 | `leak.jwt_tokens.sensitive_claims` | LEAK | {count} JWT token(s) with sensitive claims |
 | `leak.internal_ips` | LEAK | {count} internal IP address(es) leaked |
 | `pivot.subdomains` | PIVOT | {count} subdomain(s) discovered |
 | `pivot.emails.named` | PIVOT | {count} named mailbox(es) @{domain} |
 | `pivot.emails.personal` | PIVOT | {count} personal mailbox(es) (consumer webmail) |
-| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
-| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
-| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) archived |
+| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
+| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
+| `pivot.endpoints.telling_names` | PIVOT | {count} path(s) with a telling name, to check |
+| `pivot.assets.telling_names` | PIVOT | {count} archive(s) with a telling name, to check |
+| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) linked |
 | `pivot.analytics_trackers` | PIVOT | {count} analytics tracker ID(s) ({types}) |
 | `pivot.persons` | PIVOT | {count} named person(s) |
 | `pivot.technologies.changes` | PIVOT | {count} technology change(s) over time ({changes}) |
@@ -307,6 +310,7 @@ interface writes the highlight in another language from its key and its
 | `leak.html_comments.credentials` | LEAK | {count} HTML comment(s) holding a credential |
 | `pivot.html_comments.notes` | PIVOT | {count} developer comment(s) (TODO, debug, paths, queries) |
 | `leak.linked_documents.sensitive` | LEAK | {count} sensitive document(s) linked |
+| `pivot.linked_documents.telling_names` | PIVOT | {count} document(s) with a telling name, to check |
 | `context.emails.generic` | CONTEXT | {count} generic mailbox(es) @{domain} |
 | `context.linked_documents` | CONTEXT | {count} document(s) linked |
 | `context.status_pages` | CONTEXT | {count} status page(s) referenced |
@@ -314,6 +318,8 @@ interface writes the highlight in another language from its key and its
 | `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
 | `context.html_titles` | CONTEXT | {count} page title(s) |
 | `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
+| `context.internal_ips.defaults` | CONTEXT | {count} default address(es) of a router, a virtual machine or Docker |
+| `context.connection_strings.examples` | CONTEXT | {count} connection string(s) of a documentation (example host or password) |
 | `context.hosting` | CONTEXT | Hosting signals: {providers} |
 | `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
 | `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
@@ -322,6 +328,7 @@ interface writes the highlight in another language from its key and its
 | `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
 | `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
 | `leak.url_credentials` | LEAK | {count} credential(s) written in URLs |
+| `leak.assigned_secrets` | LEAK | {count} password(s) or secret(s) readable in the pages |
 | `leak.error_messages` | LEAK | {count} error message(s) shown by the site's own pages |
 | `context.error_messages.quoted` | CONTEXT | {count} error message(s) quoted in a page |
 | `leak.server_paths.accounts` | LEAK | {count} server path(s) naming an account |
@@ -357,7 +364,7 @@ interface writes the highlight in another language from its key and its
 ### Categories
 
 <!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
-The 70 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+The 71 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -380,19 +387,19 @@ highlighted), as `python -m waytrace categories` lists them.
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
-| `linked_documents` | `url` | `url`, `extension` | | LEAK |
-| `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
+| `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
+| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8` | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
-| `internal_ips` | `ip` | `ip`, `context` | | LEAK |
+| `internal_ips` | `ip` | `ip`, `context` | `example` (the page only explains with it) | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
 | `js_urls` | `url` | `url`, `context` | | PIVOT |
-| `connection_strings` | `value` | `type`, `value`, `has_credentials` | | LEAK |
+| `connection_strings` | `value` | `type`, `value`, `has_credentials` | `sample` (`example`, `local`) | LEAK |
 | `crypto_addresses` | `address` | `type`, `address`, `validated`, `validation_method` | | PIVOT |
 | `favicons` | `url` | `url`, `type`, `sizes` | `md5`, `sha256`, `shodan` (the 16 newest) | PIVOT |
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
@@ -417,6 +424,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
 | `source_code_leaks` | `value` | `value`, `language`, `snippet`, `has_credentials` | `included_files`, `datasource`, `ssi_directive`, `ssi_target` | LEAK |
 | `url_credentials` | `value` | `value`, `kind`, `scheme`, `user`, `host`, `param`, `secret_sha8` | | LEAK |
+| `assigned_secrets` | `value` | `value`, `kind`, `name`, `user`, `secret_sha8` | | LEAK |
 | `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
 | `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
 | `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |
