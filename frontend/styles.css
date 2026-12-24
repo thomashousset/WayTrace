@@ -1466,10 +1466,64 @@
     .src-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
     /* ===== HISTORY ===== */
-    .history-header { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); }
+    .history-header { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+    .history-title { font-weight: var(--fw-medium); letter-spacing: normal; }
+    .hist-bar { margin-bottom: var(--sp-3); }
+    .hist-bar .ms-filter { width: min(100%, 320px); height: var(--h-md); }
+    /* The page already says where to start: not twice. */
+    .history-page:has(.hist-empty .btn-primary) .history-header .btn { display: none; }
+    .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
+    .hist-empty p { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-5); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
+    .hist-t { --cols: minmax(0, 1fr) 200px 108px 72px 64px 124px 156px 132px; }
+    .hist-t tr { min-height: 44px; }
+    .hist-t thead tr { min-height: 32px; }
+    /* The scans of a domain hold together: no line between them but where
+       their columns are. */
+    .hist-t tr:has(+ .is-again) { border-bottom-color: transparent; }
+    .hist-t .is-again::after { content: ""; position: absolute; top: -1px; left: calc(100% - var(--hist-cells, 976px)); right: 0; height: 1px; background: var(--border-subtle); }
+    .hist-t td.c-outline { height: 28px; }
+    .hist-t .strata { --st-h: 28px; height: 28px; padding: 0; }
+    .hist-t .st-l { stroke: none; }
+    .hist-t .hist-h { color: var(--text-dim); }
+    .hist-t .hist-u { display: none; }
+    .hist-t .c-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); white-space: nowrap; }
+    .hist-t .c-act > * { position: relative; z-index: 1; }
+    /* Asked over the end of the line, so that the line does not move. */
+    .hist-t .myscans-actions.confirming { position: absolute; right: 0; top: 0; bottom: 0; justify-content: flex-end; min-width: 308px; background: var(--bg); }
+    .hist-t tr:hover .myscans-actions.confirming { background: var(--surface2); }
+    .hist-t .myscans-confirm-q { font-size: var(--fs-base); color: var(--text); }
+    /* A narrower window drops the drawing's width first, then stacks. */
+    @media (max-width: 1239px) {
+      .hist-t { --cols: minmax(0, 1fr) 120px 104px 64px 52px 116px 108px 44px; --hist-cells: 748px; }
+      .hist-t tr { column-gap: var(--sp-4); }
+      .hist-t .hist-h, .hist-t .c-act > .btn { display: none; }
+    }
+    @media (max-width: 899px) {
+      .hist-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .hist-t tbody tr { grid-template-columns: auto auto minmax(0, 1fr); gap: 2px var(--sp-4); min-height: 0; padding: 10px 0 12px; }
+      .hist-t .is-again { padding-top: 0; }
+      .hist-t .is-again::after, .hist-t td:empty { display: none; }
+      .hist-t .c-dom { grid-column: 1 / -1; padding-right: var(--sp-12); font-size: var(--rd-text); }
+      .hist-t .is-again .c-dom { height: 0; }
+      .hist-t .c-period { grid-area: 2 / 1; } .hist-t .c-values { grid-area: 2 / 2; }
+      .hist-t .c-status { grid-area: 3 / 1; } .hist-t .c-when { grid-area: 3 / 2 / 4 / 4; }
+      .hist-t .c-num { text-align: left; }
+      .hist-t .c-pages { display: none; }
+      .hist-t .hist-u, .hist-t .hist-h { display: inline; }
+      .hist-t .c-period:empty + .c-values { grid-column: 1 / -1; }
+      .hist-t td.c-outline { position: absolute; right: var(--sp-12); bottom: 14px; width: 18vw; }
+      .hist-t .c-act { position: absolute; right: 0; top: 0; }
+      .hist-t .is-again .c-act { top: -10px; }
+      /* The question takes a line of its own: what is deleted stays in view. */
+      .hist-t .c-act:has(.confirming) { position: static; grid-column: 1 / -1; grid-row: 4; justify-content: flex-start; margin-top: var(--sp-2); }
+      .hist-t .myscans-actions.confirming { position: relative; padding: 0; background: none; }
+    }
+    @media (max-width: 639px) { .history-title { font-size: 1.5rem; } .hist-t .hist-h { display: none; } }
     .error-msg { display: none; margin-bottom: var(--sp-4); }
     .error-msg.visible { display: block; }
 
+    /* What follows, .ms-* and .myscans-*, dresses the list of the build with
+       accounts, and the confirmation of a deletion, used by both. */
     /* One line of text where five cards used to be. A tool states its counts;
        it does not frame each one. */
     .ms-summary { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-4); font-size: var(--fs-sm); color: var(--text-dim); }

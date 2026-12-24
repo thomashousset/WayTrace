@@ -1116,6 +1116,7 @@ const I18N_EN = {
   'home.ago': "{a} ago",
   // My scans: older scans, a failure to load.
   'hist.older': "Show older scans",
+  'hist.empty': "Every scan you run is listed here, with its report and its exports.",
   'hist.error': "The list of scans could not be loaded.",
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
@@ -2292,6 +2293,7 @@ const I18N = {
     'home.ago': "il y a {a}",
     // My scans: older scans, a failure to load.
     'hist.older': "Afficher les scans plus anciens",
+    'hist.empty': "Chaque scan que vous lancez est rangé ici, avec son rapport et ses exports.",
     'hist.error': "La liste des scans n'a pas pu être chargée.",
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
@@ -10574,7 +10576,7 @@ function copyScanLink(uid) {
   copyText(location.origin + '/#/s/' + uid, t('Link copied'));
 }
 
-/* My scans, newest first, 50 at a time from /api/local-scans. A row is a
+/* My scans, 50 at a time from /api/local-scans, newest first. A row is a
    link (its domain, stretched over the row), so it opens from the keyboard
    and in a new tab (UX-49). A failure to load says so and offers a retry: it
    used to read "No scans yet" (UX-48). The domain filter asks the server, so
@@ -10596,25 +10598,54 @@ async function _histFetch(more) {
     return true;
   } catch (_) { return false; }
 }
-function _histRow(s) {
+/* One table. The scans of a domain follow each other under the most recent of
+   them, its name said once: that is where two scans of a site compare. */
+function _histGroups(items) {
+  const by = new Map();
+  for (const s of items) { const k = s.domain || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+  return [...by.values()];
+}
+// "2004 – 2025", or the one year.
+function _histPeriod(s) {
+  const a = String(s.first || '').slice(0, 4), b = String(s.last || '').slice(0, 4);
+  return !a ? '' : !b || a === b ? a : a + ' – ' + b;
+}
+function _histRow(s, again, axis) {
   const uid = encodeURIComponent(s.url_id);
-  const dur = fmtScanDuration(s.created_at, s.completed_at);
-  return `<div class="myscans-row">`
-    + `<a class="myscans-domain" href="#/s/${uid}">${esc(s.domain)}</a>`
-    + `<span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>`
+  const at = String(s.created_at || ''), when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
+  const hour = isNaN(when) ? '' : when.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = _r2Day(at), dur = fmtScanDuration(s.created_at, s.completed_at);
+  // The unit is written on a phone only, where the column has no head.
+  const num = (n, unit) => n == null ? '' : `${nfmt(n)}<span class="hist-u"> ${esc(t(unit))}</span>`;
+  const year = (m) => String(m || '').slice(0, 4);
+  const outline = s.strata ? Scenes.outline(s.strata, axis, t('tb.outline_a').replace('{a}', year(s.strata.from)).replace('{b}', year(s.strata.to))) : '';
+  return `<tr role="row" class="hist-row${again ? ' is-again' : ''}">`
+    // Where the name of the domain is not written again, the link still says
+    // it, with the date that tells the scans apart.
+    + `<td role="cell" class="c-dom"><a class="row-link" href="#/s/${uid}">${again ? `<span class="sr-only">${esc(s.domain)}, ${esc(day)} ${esc(hour)}</span>` : esc(s.domain)}</a></td>`
+    + `<td role="cell" class="c-outline">${outline}</td>`
+    + `<td role="cell" class="c-period">${esc(_histPeriod(s))}</td>`
     // How much each scan found and read (/api/local-scans, from its meta).
-    + `<span class="ms-facts">${[s.findings != null ? nfmt(s.findings) + ' ' + t('ms.findings') : '',
-        s.pages ? nfmt(s.pages) + ' ' + t('ms.pages') : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</span>`
-    + `<span class="myscans-meta"><span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>`
-    + (dur ? `<span class="myscans-dur">${esc(t('took'))} ${esc(dur)}</span>` : '') + `</span>`
-    + _scanActionsCell(s.url_id, t('Delete scan'))
-    + `</div>`;
+    + `<td role="cell" class="c-num c-values">${num(s.findings == null && s.pages === 0 && s.status === 'completed' ? 0 : s.findings, 'tb.u_values')}</td>`
+    + `<td role="cell" class="c-num c-pages">${num(s.pages, 'tb.u_pages')}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-when"${dur ? ` title="${escAttr(t('took') + ' ' + dur)}"` : ''}>${esc(day)} <span class="hist-h">${esc(hour)}</span></td>`
+    + `<td role="cell" class="c-act">${s.status === 'failed' ? `<a class="btn btn-ghost btn-sm" href="#/scope/${encodeURIComponent(s.domain || '')}">${esc(t('Try again'))}</a>` : ''}`
+    + _scanActionsCell(s.url_id, t('Delete scan')) + `</td></tr>`;
+}
+function _histTable(items) {
+  const axis = Scenes.years(items.map(s => s.strata));
+  const th = (k, cls) => `<th role="columnheader" scope="col" class="${cls}">${esc(t(k))}</th>`;
+  return `<table role="table" class="tbl hist-t"><thead role="rowgroup"><tr role="row">${th('tb.domain', 'c-dom')}${th('tb.outline', 'c-outline')}${th('tb.period', 'c-period')}`
+    + `${th('tb.values', 'c-num')}${th('tb.pages', 'c-num')}${th('tb.status', 'c-status')}${th('tb.date', 'c-when')}`
+    + `<th role="columnheader" scope="col" class="c-act"><span class="sr-only">${esc(t('tb.acts'))}</span></th></tr></thead>`
+    + `<tbody role="rowgroup">${_histGroups(items).map(g => g.map((s, i) => _histRow(s, i > 0, axis)).join('')).join('')}</tbody></table>`;
 }
 function _histDraw() {
   const list = $('myscans-list'), more = $('ms-more');
   if (!list) return;
-  list.innerHTML = _hist.items.length ? _hist.items.map(_histRow).join('')
-    : `<div class="myscans-note">${esc(t('No scan matches that filter.'))}</div>`;
+  list.innerHTML = _hist.items.length ? _histTable(_hist.items)
+    : `<p class="hist-none">${esc(t('No scan matches that filter.'))}</p>`;
   if (more) more.innerHTML = _hist.next
     ? `<button type="button" class="btn" onclick="_histMore(this)">${esc(t('hist.older'))}</button>` : '';
 }
@@ -10635,24 +10666,24 @@ async function _histMore(btn) {
 async function renderMyScans() {
   const host = $('my-scans');
   if (!host) return;
-  host.innerHTML = '<div class="myscans-note">' + t('Loading your scans…') + '</div>';
+  host.innerHTML = `<p class="hist-none">${esc(t('Loading your scans…'))}</p>`;
   const q = _hist.q;
   _hist = { q, next: null, items: [], seq: _hist.seq + 1, timer: null };
   if (!await _histFetch(false)) {
-    host.innerHTML = `<div class="myscans-note ms-empty" role="alert"><b>${esc(t('hist.error'))}</b>`
+    host.innerHTML = `<div class="hist-empty" role="alert"><h2 class="sec-h">${esc(t('hist.error'))}</h2>`
       + `<p>${esc(t('hist.error_p'))}</p>`
-      + `<div><button class="btn" type="button" onclick="renderMyScans()">${esc(t('Try again'))}</button></div></div>`;
+      + `<button class="btn" type="button" onclick="renderMyScans()">${esc(t('Try again'))}</button></div>`;
     return;
   }
   if (!_hist.items.length && !q) {
-    host.innerHTML = '<div class="myscans-note ms-empty"><b>' + esc(t('No scans yet.')) + '</b>'
-      + '<p>' + esc(t('ms.empty')) + '</p>'
-      + '<div><button class="btn" onclick="location.hash=\'#/\';setTimeout(()=>document.querySelector(\'.home-search-input\')?.focus(),50)">' + t('Run a scan') + '</button></div></div>';
+    host.innerHTML = `<div class="hist-empty"><h2 class="sec-h">${esc(t('No scans yet.'))}</h2>`
+      + `<p>${esc(t('hist.empty'))}</p>`
+      + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a></div>`;
     return;
   }
-  host.innerHTML = `<div class="ms-controls ms-controls-q"><input class="ms-filter" type="search" id="ms-q" aria-label="${escAttr(t('filter by domain…'))}"`
+  host.innerHTML = `<div class="hist-bar"><input class="ms-filter" type="search" id="ms-q" aria-label="${escAttr(t('filter by domain…'))}"`
     + ` placeholder="${escAttr(t('filter by domain…'))}" value="${escAttr(q)}" spellcheck="false" oninput="_histFilter(this.value)"></div>`
-    + `<div class="myscans-list" id="myscans-list"></div><div class="ms-more" id="ms-more"></div>`;
+    + `<div class="hist-list" id="myscans-list"></div><div class="ms-more" id="ms-more"></div>`;
   _histDraw();
 }
 
