@@ -99,3 +99,12 @@ def test_a_scan_that_read_no_page_does_not_say_it_searched():
     assert "read no archived page" in main and "searched" not in main + rail and "State" not in rail
     main, rail = said(snapshots_analyzed=40, pages_scraped=12)
     assert "across 12 archived pages" in main and "(searched)" in rail
+
+
+@needs_node
+def test_a_sensitive_file_is_said_in_the_words_of_the_list_of_addresses():
+    kinds = ["vcs", "env", "db_dump", "info_pages", "admin_tools", "os_artifacts"]
+    job = {**JOB, "results": {"sensitive_paths": [_i(f"/x{i}", "1", "2010-01", "2010-01", kind=k) for i, k in enumerate(kinds)], "highlights": []}}
+    out = page("""const chips = () => [...page.el('r2-main').innerHTML.matchAll(/class="r2-chip">([^<]+)</g)].map(m => m[1]).sort();
+      out.list = chips(); page.run("report2OpenCat('sensitive_paths')"); out.column = [...page.el('r2-main').innerHTML.matchAll(/class="c-note">([^<]+)</g)].map(m => m[1]).sort();""", job, lang="fr")
+    assert out["list"] == out["column"] == sorted(["gestion de versions", "fichier d&#39;environnement", "export de base", "page d&#39;informations", "outil d&#39;administration", "fichier système"])
