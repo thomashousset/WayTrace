@@ -329,9 +329,9 @@ async def test_a_real_redirect_is_followed_and_both_requests_are_counted(monkeyp
     tokens = []
     real_acquire = archive_rate.acquire
 
-    async def _acquire():
+    async def _acquire(*args):
         tokens.append(1)
-        await real_acquire()
+        await real_acquire(*args)
     monkeypatch.setattr(archive_rate, "acquire", _acquire)
     stats: dict = {}
     async with _LocalArchive() as server:

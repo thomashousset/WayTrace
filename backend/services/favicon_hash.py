@@ -51,6 +51,9 @@ _MAX_FAVICON_BYTES = 512 * 1024
 # load negligible even on huge domains).
 _MAX_FAVICONS = 16
 _FETCH_TIMEOUT = 15
+# A pause archive.org asked for is waited out up to this long; past it the
+# icons are left out, rather than hold the end of the scan for them.
+_LONGEST_PAUSE = 30.0
 
 _TS_RE = re.compile(r"/web/(\d+)")
 
@@ -294,7 +297,11 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
 
         try:
             async with _get_global_sem():
-                await archive_rate.acquire()
+                try:
+                    await archive_rate.acquire(_LONGEST_PAUSE)
+                except archive_rate.PausedTooLong:
+                    _stop()
+                    return
                 # The breaker may have opened while this one waited its turn.
                 if stopped["now"] or archive_health.is_open():
                     return

@@ -25,6 +25,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import aiosqlite
 import pytest
@@ -114,14 +115,25 @@ async def test_son_absence_est_une_donnee_pas_un_zero(base):
 
 @pytest.mark.asyncio
 async def test_la_valeur_brute_est_gardee_meme_illisible(base):
-    """La specification HTTP autorise aussi une date, que le parseur actuel ne
-    sait pas lire. Sans la valeur brute on compterait zero Retry-After en
-    croyant qu'ils n'en envoient pas."""
+    """Sans la valeur brute on compterait zero Retry-After en croyant qu'ils
+    n'en envoient pas, alors que c'est notre lecture qui a echoue."""
     await archive_events.record("http_429", endpoint="cdx", http_status=429,
-                                retry_after_raw="Wed, 21 Oct 2026 07:28:00 GMT")
+                                retry_after_raw="demain matin")
     ligne = (await _lignes(base))[0]
     assert ligne["retry_after"] is None
-    assert ligne["retry_after_raw"] == "Wed, 21 Oct 2026 07:28:00 GMT"
+    assert ligne["retry_after_raw"] == "demain matin"
+
+
+@pytest.mark.asyncio
+async def test_une_date_est_enregistree_en_secondes(base):
+    """La specification HTTP autorise aussi une date. Enregistree en secondes,
+    un redemarrage la respecte comme un nombre (resume_from_log)."""
+    dans = datetime.now(timezone.utc) + timedelta(seconds=600)
+    brute = format_datetime(dans, usegmt=True)
+    await archive_events.record("http_429", endpoint="cdx", http_status=429, retry_after_raw=brute)
+    ligne = (await _lignes(base))[0]
+    assert 598 <= ligne["retry_after"] <= 600
+    assert ligne["retry_after_raw"] == brute
 
 
 # --- ce qui permet de lire une mesure --------------------------------------

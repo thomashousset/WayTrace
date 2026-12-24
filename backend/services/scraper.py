@@ -22,10 +22,13 @@ WAYBACK_URL = "https://web.archive.org/web/{timestamp}id_/{url}"
 # Single-source User-Agent reused by the CDX collector and this scraper.
 from services import identity
 
-# Upper bound on a honored Retry-After. 600 s is long enough to survive a
-# genuine server cooldown, short enough that a misbehaving or adversarial
-# server cannot pin us for hours.
-_RETRY_AFTER_CAP_SECONDS = 600
+# Upper bound on a honored Retry-After: an hour. It was ten minutes, and a
+# server asking for an hour was asked again every ten minutes of it. Nobody
+# sits through the wait: a scan that cannot send another request before its
+# deadline ends with what it has (_give_up_on_a_long_pause), the queue waits
+# (services/background_tasks.py) and the scope page answers at once
+# (archive_rate.PausedTooLong).
+_RETRY_AFTER_CAP_SECONDS = 3600
 # Floor for any back-off wait. keeps us from retrying immediately on a
 # Retry-After: 0 or on a delayed clock skew.
 _BACKOFF_MIN_SECONDS = 2.0
@@ -280,14 +283,17 @@ class RequestHeld(Exception):
 
 
 class _PacedHop:
-    def __init__(self, session, url: str, kwargs: dict, on_send=None):
+    def __init__(self, session, url: str, kwargs: dict, on_send=None, time_left=None):
         self._session, self._url, self._kwargs = session, url, kwargs
-        self._on_send = on_send
+        self._on_send, self._time_left = on_send, time_left
         self._request = None
 
     async def __aenter__(self):
         while True:
-            await archive_rate.acquire()
+            try:
+                await archive_rate.acquire(self._time_left() if self._time_left else None)
+            except archive_rate.PausedTooLong:
+                raise RequestHeld(self._url) from None
             if archive_health.is_hard_block():
                 raise RequestHeld(self._url)
             if not archive_health.is_open():
@@ -314,18 +320,21 @@ class PacedRedirects:
     during a pause. Each hop after the first now waits for its own token,
     which also waits out a pause, and for the breaker to close if it opened
     meanwhile. The first request is paced by the caller, as before, and
-    counted by it; `on_hop` is called as each of the others is sent."""
+    counted by it; `on_hop` is called as each of the others is sent.
+    `time_left()`, when given, is how long a hop may wait for a pause to end:
+    past it, RequestHeld."""
 
-    def __init__(self, session, on_hop=None):
+    def __init__(self, session, on_hop=None, time_left=None):
         self._session = session
         self._on_hop = on_hop
+        self._time_left = time_left
         self._hops = 0
 
     def get(self, url, **kwargs):
         self._hops += 1
         if self._hops == 1:
             return self._session.get(url, **kwargs)
-        return _PacedHop(self._session, url, kwargs, self._on_hop)
+        return _PacedHop(self._session, url, kwargs, self._on_hop, self._time_left)
 
 
 def _is_connection_refused(exc: BaseException) -> bool:
@@ -432,14 +441,8 @@ def _spread_order(n: int) -> list[int]:
     return sorted(range(n), key=lambda i: int(format(i, f"0{bits}b")[::-1], 2))
 
 
-def _parse_retry_after(value: str | None) -> float | None:
-    """Return seconds from a Retry-After header value (int seconds only)."""
-    if not value:
-        return None
-    try:
-        return max(0.0, float(value))
-    except (TypeError, ValueError):
-        return None
+# Seconds from a Retry-After header value, a number of seconds or a date.
+_parse_retry_after = archive_events.retry_after_seconds
 
 
 # Wayback preserves the original upstream response headers, prefixed with
@@ -586,6 +589,23 @@ async def scrape_snapshots(
         return {"timestamp": snap["timestamp"], "url": snap["url"],
                 "html": None, "error": "blocked"}
 
+    def _time_left() -> float | None:
+        return None if deadline is None else deadline - time.monotonic()
+
+    def _give_up_on_a_long_pause() -> bool:
+        """archive.org asked for a pause that ends after this scan does: no
+        page will be asked for any more, and waiting for it, up to an hour
+        with nothing to do, would only hold the queue up. The pages left are
+        reported blocked."""
+        left = _time_left()
+        if left is not None and not _cuts["given_up"] and archive_rate.hold_remaining() >= left:
+            _cuts.update(given_up=True, why="blocked")
+            logger.warning(
+                "archive.org asked for {:.0f}s without a request, more than job {} has left: "
+                "it ends with the {} pages downloaded",
+                archive_rate.hold_remaining(), job_ref(job_id), _cuts["ok"])
+        return _cuts["given_up"]
+
     async def _respect_global_pause() -> None:
         remaining = archive_rate.hold_remaining()
         if remaining > 0:
@@ -605,7 +625,8 @@ async def scrape_snapshots(
         checks answer that at once."""
         while not (_cuts["given_up"] or archive_health.is_hard_block()):
             if archive_rate.hold_remaining() > 0:
-                await _respect_global_pause()
+                if not _give_up_on_a_long_pause():
+                    await _respect_global_pause()
             elif archive_health.is_open():
                 # Soft throttle (429/timeout): archive.org should recover
                 # soon. Wait the breaker out in short pauses, which also
@@ -711,8 +732,13 @@ async def scrape_snapshots(
                 try:
                     # Process-wide rate ceiling: spaces requests so a burst
                     # never exceeds archive.org's tolerance (IP-block guard).
-                    # Also waits out a pause decided since _wait_for_go.
-                    await archive_rate.acquire()
+                    # Also waits out a pause decided since _wait_for_go,
+                    # unless it ends after the scan does.
+                    try:
+                        await archive_rate.acquire(_time_left())
+                    except archive_rate.PausedTooLong:
+                        _give_up_on_a_long_pause()
+                        continue
                     # The delay and the token took time. Nothing is awaited
                     # between these checks and the request, so once a pause
                     # or a stop is decided no new request leaves.
@@ -727,7 +753,8 @@ async def scrape_snapshots(
                         break
                     if archive_health.is_open():
                         continue
-                    async with guarded_wayback_get(PacedRedirects(session), url) as resp:
+                    paced = PacedRedirects(session, time_left=_time_left)
+                    async with guarded_wayback_get(paced, url) as resp:
                         status = resp.status
                         retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
                         _incident = archive_events.classify_status(status)
@@ -883,6 +910,7 @@ async def scrape_snapshots(
                     # archive.org started refusing this server while a
                     # redirect was being followed: back to the top of the
                     # loop, which reports the page as blocked.
+                    _give_up_on_a_long_pause()
                     continue
                 except BlockedAddressError as exc:
                     # A redirect to another host, or too many of them: the
@@ -948,7 +976,7 @@ async def scrape_snapshots(
 
             # Slot released. do the back-off outside so others can progress.
             # No back-off for a retry that will not be sent.
-            if result is None and _cuts["given_up"]:
+            if result is None and _give_up_on_a_long_pause():
                 result = _abandoned(snap)
             if result is not None:
                 break

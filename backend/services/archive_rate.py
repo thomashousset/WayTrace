@@ -28,6 +28,7 @@ driven past the edge. Callers feed the loop via report_success()/report_refusal(
 from __future__ import annotations
 
 import asyncio
+import math
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -165,13 +166,16 @@ class TokenBucket:
         self._updated = time.monotonic()
         self._lock = asyncio.Lock()
 
-    async def acquire(self) -> None:
+    async def acquire(self, max_wait: float | None = None) -> None:
+        give_up_at = None if max_wait is None else time.monotonic() + max_wait
         while True:
             async with self._lock:
                 now = time.monotonic()
                 # Checked on every pass, so a hold decided or lengthened
                 # while this caller slept is waited out too.
                 wait = _hold_until - now
+                if give_up_at is not None and wait > 0 and _hold_until > give_up_at:
+                    raise PausedTooLong(wait)
                 if wait <= 0:
                     rate = _controller.rate_per_sec()
                     # Nothing accrues during a hold: the refill starts where
@@ -211,21 +215,55 @@ def _get_bucket() -> TokenBucket:
     return _bucket
 
 
-async def acquire() -> None:
-    """Wait for a slot before making an archive.org request."""
-    await _get_bucket().acquire()
+class NoSlot(Exception):
+    """The caller's time ran out before a request could be sent."""
+
+
+class PausedTooLong(NoSlot):
+    """Requests are held back for longer than the caller has. Raised as soon
+    as it is known, not at the end of the caller's time: archive.org may ask
+    for an hour."""
+
+    def __init__(self, seconds: float):
+        super().__init__(f"requests to archive.org are held back for {math.ceil(seconds)}s")
+        self.seconds = seconds
+
+
+async def acquire(max_wait: float | None = None) -> None:
+    """Wait for a slot before making an archive.org request. With `max_wait`,
+    raise PausedTooLong rather than wait out a pause that ends later."""
+    await _get_bucket().acquire(max_wait)
 
 
 @asynccontextmanager
-async def slot(semaphore: asyncio.Semaphore):
+async def slot(semaphore: asyncio.Semaphore, max_wait: float | None = None):
     """Hold ONE archive.org request slot for the duration of the block: a
     process-wide concurrency permit (the passed semaphore) AND a rate token.
     Bounds both simultaneous connections and request rate on every path (scan
     scrape, CDX preflight/enumeration, favicon fetch). The semaphore is passed
-    in (not imported) to avoid an import cycle."""
-    async with semaphore:
-        await acquire()
+    in (not imported) to avoid an import cycle.
+
+    `max_wait`: seconds the caller can wait for it, NoSlot past them. The
+    permits are held by the pages waiting for a pause to end, so a wait for
+    one is as long as the pause."""
+    if max_wait is None:
+        async with semaphore:
+            await acquire()
+            yield
+        return
+    if hold_remaining() > max_wait:
+        raise PausedTooLong(hold_remaining())
+    started = time.monotonic()
+    try:
+        await asyncio.wait_for(semaphore.__aenter__(), max(0.0, max_wait))
+    except asyncio.TimeoutError:
+        raise (PausedTooLong(hold_remaining()) if hold_remaining() > 0 else
+               NoSlot(f"no free connection to archive.org within {max_wait:.0f}s")) from None
+    try:
+        await acquire(max(0.0, max_wait - (time.monotonic() - started)))
         yield
+    finally:
+        await semaphore.__aexit__(None, None, None)
 
 
 def report_success() -> None:
