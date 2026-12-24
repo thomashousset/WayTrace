@@ -250,6 +250,9 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
 | `GET /api/s/{url_id}/urls.csv` | The same addresses as CSV, every one the filters keep, formulas neutralised as in `export.csv`. |
 | `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
+| `GET /api/s/{url_id}/changes` | The pages whose text changed from one capture to the next. See [What changed on a page](#what-changed-on-a-page). |
+| `GET /api/s/{url_id}/changes/page?address=...` | The captures of one page, and what changed between them. |
+| `GET /api/s/{url_id}/changes/diff?address=...&from=...&to=...` | Two captures of a page, line by line. |
 | `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
 | `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
 | `GET /api/s/{url_id}/favicons/{n}` | A favicon the scan downloaded to hash it, kept so the report shows it from this instance rather than from web.archive.org. `n` is the finding's `image` (see [SCHEMA.md](SCHEMA.md)). The body is the icon as archived, sent as `image/png`, `image/gif`, `image/jpeg`, `image/webp` or `image/x-icon`, the type told by its first bytes, with `X-Content-Type-Options: nosniff`. `404` for a number the scan did not keep. |
@@ -257,10 +260,10 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
 | `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
 
-The exports, the search, the inventory, the favicons and the comparison answer `404` for
+The exports, the search, the inventory, the changes, the favicons and the comparison answer `404` for
 an unknown scan and `410` for an expired one. They read the saved scan: one
 that is still queued or running has no findings saved yet, and comes out
-empty (the inventory answers `available: false`).
+empty (the inventory and the changes answer `available: false`).
 
 `GET /api/local-scans` takes `limit` (50 by default, 100 at most), `before`
 and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
@@ -437,6 +440,162 @@ with `error: "invalid_filter"` or `"invalid_cursor"`. Without an inventory:
 form), one per line, leaving out the few a space or a control character
 would split. Both answer `404` with `error: "no_inventory"` and its `reason`
 when there is no inventory.
+
+## What changed on a page
+
+A scan reads several captures of the same address and keeps the visible text
+of each for the search: 600 pages at most, 40 000 characters of each,
+passwords masked. These three routes compare those texts. They ask nothing of
+an archive and keep nothing.
+
+**What is compared.** Each capture of an address with the last one before it
+that can be. Addresses are those of the [URL inventory](#url-inventory). A
+capture has nothing to compare when its `why` is one of:
+
+| `why` | |
+|---|---|
+| `limit` | Its text is not among the pages kept. |
+| `empty` | It was read and has no visible text. |
+| `challenge`, `outage`, `shell` | It is an anti-robot screen, an outage page or the empty shell of an application, not the page. |
+| `other_archive` | It was read from Common Crawl, in a scan of both archives. |
+| `not_recorded` | Its text was not kept, and the scan did not record why: one made before 3.1, or without a URL inventory. |
+
+Such a capture is passed over (`passed_over` counts them) and the change is
+dated by the two around it: nothing is ever said to have gone on the ground of
+a capture whose text is missing. A capture that was not downloaded because it
+has the content of one that was takes its text (`"text": "same_content"`). When
+the bare domain and `www.` are captured in turn with next to nothing in common
+(a parking page on one, the site on the other), each is compared with its own
+captures only.
+
+**What is not a change.** A line is counted as removed or added unless, in
+`set_aside`:
+
+| Reason | The line |
+|---|---|
+| `dates` | is the same but for a date, or for the year of a copyright. |
+| `counters` | is the same but for a number, and says that it counts (visitors, comments, seconds), or its number is another one in each of at least three captures of the page. Never an amount of money, nor a number long enough for a telephone or a registration. |
+| `elsewhere` | is still on the page, word for word, in another place or cut otherwise. |
+| `past_end` | stands after the end of what was kept of the other text: it is said neither removed nor added. |
+
+`order` is `true` when both have the same lines in another order. White space,
+capitals and the shape of quotes are ignored. Any other number that differs is
+a change: a house number may be what is looked for. What is set aside is
+counted, and always in the comparison.
+
+**Bounds.** 4 000 lines of a text are compared, a line longer than 240
+characters being read sentence by sentence. A reading stops after a few
+seconds with `partial: true`. The texts of a scan made before 3.1 have no line
+breaks (`lines: false`): they are read sentence by sentence.
+
+### GET /api/s/{url_id}/changes
+
+```json
+{
+  "url_id": "a1b2c3d4e5f6a7b8c9d0e1f2", "domain": "example.com",
+  "available": true, "reason": null, "lines": true, "partial": false,
+  "counts": { "pages": 98, "captures": 1171, "compared": 82, "changed": 61, "set_aside": 3,
+              "same": 18, "once": 11, "never": 5, "without_text": 217, "not_compared": 0 },
+  "pages": [{
+    "address": "example.com/team", "captures": 42, "read": 50,
+    "steps": [{
+      "from": "20111115022050", "to": "20141009195018",
+      "from_date": "2011-11-15", "to_date": "2014-10-09",
+      "status": "changed", "removed": 6, "added": 6,
+      "shared": { "removed": 3, "added": 5 }, "share": 22,
+      "set_aside": { "dates": 1 }, "values": { "gone": 6, "new": 11 }
+    }]
+  }]
+}
+```
+
+One entry per page that has at least two captures to compare and whose text is
+not always the same, the one with the largest change first; `steps` has its
+changes, the oldest first, those with nothing but lines set aside included
+(`"status": "set_aside"`). `removed` and `added` leave out the lines many pages
+carry, a menu or a footer (three addresses at least, and a tenth of those of
+the scan): they are in `shared`, or a new menu would put every page at the top.
+`share` is the part of both texts that differs, in percent, menu included.
+`values` counts the findings the first capture shows and the second does not,
+and the reverse; absent when the scan has no list of captures. In `counts`,
+`compared` is `changed`, `set_aside` and `same` together; `once` and `never`
+are the pages with one capture to compare and with none; `without_text` the
+captures passed over; `not_compared` the pages left when the time was up.
+`captures` is, for a page, how many could be compared, and `read` how many the
+scan read.
+
+### GET /api/s/{url_id}/changes/page
+
+`address` is the address of a page, with or without its scheme, in any of the
+forms the inventory takes for one. `422` when it cannot be read.
+
+```json
+{
+  "url_id": "a1b2c3d4e5f6a7b8c9d0e1f2", "domain": "example.com",
+  "address": "example.com/team", "available": true, "lines": true, "partial": false,
+  "archive": { "state": "removed", "removed_by": "gone", "captures": 53,
+               "first_seen": "2005-01-26", "last_seen": "2025-06-13", "last_ok": "2025-06-13",
+               "gone": { "date": "2025-09-02", "status": 404, "capture_url": "https://web.archive.org/web/..." } },
+  "captures": [{
+    "id": "20141009195018", "n": 488, "date": "2014-10-09",
+    "url": "http://www.example.com/team",
+    "capture_url": "https://web.archive.org/web/20141009195018/http://www.example.com/team",
+    "text": "kept", "why": null, "lines": 27, "cut": false,
+    "change": { "from": "20111115022050", "passed_over": 5, "status": "changed",
+                "removed": 6, "added": 6, "share": 22, "set_aside": { "dates": 1 },
+                "gone": ["Alain Durand", "Technical director"], "new": ["Sofia Keller"],
+                "values": { "gone": 6, "new": 11 } }
+  }]
+}
+```
+
+Every capture of the page the scan read, the oldest first. `archive` is what
+the inventory says of the address (`null` without one): how many captures
+exist besides those read, and whether it answered `404` since. `n` is the
+number of the capture in `pages` of the report, `null` on a scan that has no
+such list. `cut` says that the end of the page is missing. `change` is `null`
+where nothing can be said; `status` is `first`, `same`, `set_aside` or
+`changed`, `same` with `"identical": true` when the archive itself gives both
+captures the same content. `gone` and `new` quote three lines at most, the
+longest, of 160 characters. A page the scan did not read has no capture.
+
+### GET /api/s/{url_id}/changes/diff
+
+`from` and `to` are the `id` of two captures of `address`; they are read in the
+order of their dates, whichever is named first. `404` (`"no_capture"`) when the
+scan read no such capture of this page.
+
+```json
+{
+  "url_id": "a1b2c3d4e5f6a7b8c9d0e1f2", "domain": "example.com",
+  "address": "example.com/team", "lines": true, "available": true,
+  "from": { "id": "20111115022050", "...": "as in /changes/page" },
+  "to": { "id": "20141009195018", "...": "as in /changes/page" },
+  "change": { "status": "changed", "removed": 6, "added": 6, "share": 22, "set_aside": { "dates": 1 } },
+  "blocks": [
+    { "op": "same", "lines": ["Home", "Our team"] },
+    { "op": "change", "real": true, "rows": [
+      { "op": "removed", "text": "Office at 12 rue de la Paix",
+        "parts": [[0, "Office at "], [1, "12"], [0, " rue de la Paix"]] },
+      { "op": "added", "text": "Office at 14 rue de la Paix",
+        "parts": [[0, "Office at "], [1, "14"], [0, " rue de la Paix"]] },
+      { "op": "removed", "text": "Updated 12 March 2012", "set_aside": "dates" }
+    ] }
+  ],
+  "values": { "gone": [{ "category": "emails", "index": 12, "value": "a.durand@example.com", "seen_later": false }],
+              "new": [], "gone_total": 1, "new_total": 0 }
+}
+```
+
+`blocks` holds both texts whole, in reading order. A row with `set_aside` is
+not counted; `real` is `false` when all those of a block are. `parts` marks
+with `1` the words the other state of the line has not. `values` lists the
+findings one capture shows and the other does not (1 000 of each at most),
+`index` being the place of the finding in `results[category]`; `seen_later` and
+`seen_before` say that another capture still showed it after, or already did
+before. It is `null` when the scan has no list of captures. When one of the two
+texts is missing, `available` is `false`, there is neither `change` nor
+`blocks`, and `why` says the reason in `from` or `to`.
 
 ## Comparing two scans
 

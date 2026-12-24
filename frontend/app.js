@@ -736,6 +736,7 @@ const I18N_EN = {
   // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
       "You already have a scan in flight. Track it in My scans; a new one can start once it finishes.",
+    'api.no_capture': "This scan read no such capture of this page. The captures it read are listed below.",
     'api.per_ip_limit':
       "You already have the maximum number of scans in flight from this connection.",
     'api.archive_busy_local':
@@ -2210,6 +2211,7 @@ const I18N = {
     // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
       "Vous avez déjà un scan en cours. Suivez-le dans Mes scans, un nouveau pourra démarrer dès qu'il sera terminé.",
+    'api.no_capture': "Ce scan n'a pas lu cette capture de la page. Celles qu'il a lues sont listées ci-dessous.",
     'api.per_ip_limit':
       "Vous avez déjà le nombre maximum de scans en cours depuis cette connexion.",
     'api.archive_busy_local':

@@ -35,7 +35,7 @@ from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
 from services import same_content as by_content
 from services import sources as scan_sources
-from services import page_lines, strata
+from services import page_history, page_lines, strata
 from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -49,7 +49,7 @@ from services.extractor.assigned_secrets_extract import mask_secrets
 from services.extractor.page_secrets import hide_secrets, without
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.captures import (
-    capture_table, forget_captures, identical_captures, last_read, pack_table,
+    capture_table, forget_captures, identical_captures, last_read, pack_table, same_captures,
 )
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
@@ -745,10 +745,12 @@ async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None
 
 
 async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
-                          age: int | None, pages: list[dict], identical=()) -> dict:
+                          age: int | None, pages: list[dict], identical=(), same=()) -> dict:
     """Store the scan's URL inventory, with what the scan did with each
-    address, and return what its meta says about it (meta.urls). Best effort:
-    an inventory that cannot be kept never costs the scan."""
+    address and what a comparison of the texts of its captures has to know of
+    them (page_history.notes_of), and return what its meta says about it
+    (meta.urls). Best effort: an inventory that cannot be kept never costs the
+    scan."""
     if packed is None:
         return {"available": False, "reason": missing or "no_index"}
     try:
@@ -759,6 +761,7 @@ async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None
 
         def _attach() -> tuple[dict, bytes]:
             inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages, identical)
+            inventory["texts"] = page_history.notes_of(pages, same)
             return inventory["summary"], url_inventory.pack(inventory)
         summary, data = await asyncio.to_thread(_attach)
         await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
@@ -1483,7 +1486,8 @@ async def _scan_pipeline(
         # of its addresses is told by the Wayback pages.
         urls_meta = await _keep_inventory(
             job_id, inventory, inventory_missing, inventory_age,
-            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read)
+            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read,
+            same_captures(accum))
         inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
