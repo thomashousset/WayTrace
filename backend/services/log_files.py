@@ -13,14 +13,17 @@ that day. 0 days keeps everything, as it does for the scans.
 from __future__ import annotations
 
 import os
+import re
 import time
 from datetime import date
 from pathlib import Path
 
 from config import settings
+from services.extractor.url_credentials_extract import mask_url_passwords
 
 NAME = "waytrace.log"
 _MAX_BYTES = 20 * 1024 * 1024
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def path() -> Path | None:
@@ -38,6 +41,14 @@ def path() -> Path | None:
         return base / NAME
     except OSError:
         return None
+
+
+def clean(record: dict) -> None:
+    """A line names the archived page it is about, whose address anybody may
+    have chosen: its password is masked as in the report, and what would end
+    the line is written out."""
+    message = mask_url_passwords(record["message"])
+    record["message"] = _CONTROL_RE.sub(lambda m: repr(m.group())[1:-1], message)
 
 
 class DailyOrFull:

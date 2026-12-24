@@ -43,6 +43,18 @@ def _read_all(folder):
     return out
 
 
+def test_an_archived_address_gives_the_log_neither_its_password_nor_a_line(logs):
+    """The report masks the password of an archived address everywhere; the
+    warnings that name the page wrote it down as it is, for fourteen days."""
+    main._configure_logging()
+    logger.warning("Rate-limited (429) on {}, waiting {:.1f}s",
+                   "http://deploy:s3cr3t-Pw@intranet.acme.fr/a\n2026-01-01 | INFO | forged", 8)
+    logger.remove()
+    text = _read_all(logs)[log_files.NAME]
+    assert "s3cr3t-Pw" not in text and "deploy:****@intranet.acme.fr/a" in text
+    assert len(text.splitlines()) == 1 and "\\n2026-01-01" in text
+
+
 def test_a_file_holds_one_day(logs):
     main._configure_logging()
     logger.info("looked at monday.example")
