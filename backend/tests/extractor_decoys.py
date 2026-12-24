@@ -229,6 +229,8 @@ DECOYS: list[dict] = [
     {"html": "<pre>postgres://user:password@localhost:5432/mydb mongodb://reader:D1fficultP%40ss@mongodb0.example.com/x"
              "\npostgresql://postgres:postgres@db:5432/app</pre>",
      "no_leak": ["connection_strings"], "why": "connection strings of a documentation", "ref": "documentation examples"},
+    {"html": "<p>Ouvrez http://192.168.1.1 pour joindre votre box ; Docker répond sur 172.17.0.1.</p>",
+     "no_leak": ["internal_ips"], "why": "the default address of a router and of Docker", "ref": "documentation examples"},
     {"html": "<!-- Début formulaire mot de passe oublié --><!-- champ password: masqué en CSS -->"
              "<!-- token : généré côté serveur, voir doc -->",
      "no_leak": ["html_comments"], "why": "comments that name a password and give none", "ref": "documentation examples"},

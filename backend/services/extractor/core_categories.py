@@ -377,6 +377,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("ip") or item.get("value"),
         extract="extract:_cat_internal_ips",
         rules=LEGACY, value_doc="`ip`",
+        other_fields="`example` (the page only explains with it)",
     ),
     CategorySpec(
         name="adsense_ids", level="PIVOT", group="analytics",

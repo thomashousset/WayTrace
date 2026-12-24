@@ -314,6 +314,7 @@ interface writes the highlight in another language from its key and its
 | `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
 | `context.html_titles` | CONTEXT | {count} page title(s) |
 | `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
+| `context.internal_ips.defaults` | CONTEXT | {count} default address(es) of a router, a virtual machine or Docker |
 | `context.connection_strings.examples` | CONTEXT | {count} connection string(s) of a documentation (example host or password) |
 | `context.hosting` | CONTEXT | Hosting signals: {providers} |
 | `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
@@ -389,7 +390,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
-| `internal_ips` | `ip` | `ip`, `context` | | LEAK |
+| `internal_ips` | `ip` | `ip`, `context` | `example` (the page only explains with it) | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |

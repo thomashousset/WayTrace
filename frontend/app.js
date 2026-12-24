@@ -2549,6 +2549,8 @@ const I18N = {
     'hl.context.html_titles.tip': "Les titres datent les changements de nom et de vocation du site",
     'hl.context.internal_ips.loopback': "{count} adresse(s) locale(s) (127.0.0.1, localhost)",
     'hl.context.internal_ips.loopback.tip': "Le plus souvent un tutoriel ou une URL de développement restée dans la page ; le port et le chemin disent lequel",
+    'hl.context.internal_ips.defaults': "{count} adresse(s) par défaut d'une box, d'une machine virtuelle ou de Docker",
+    'hl.context.internal_ips.defaults.tip': "La même sur des millions de réseaux : la page explique comment joindre un appareil, elle ne décrit pas le réseau du propriétaire",
     'hl.context.hosting': "Hébergement : {providers}",
     'hl.context.hosting.tip': "Identifie le fournisseur d'infrastructure ; oriente la suite",
     'hl.context.cookie_consent': "Bandeau cookies : {platforms}",

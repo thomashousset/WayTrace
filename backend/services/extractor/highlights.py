@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 from services.extractor.comment_credentials import read_comment
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
+from services.extractor.internal_ips_extract import is_default_address
 from services.extractor.registry import REGISTRY
 
 
@@ -78,6 +79,7 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "context.iframe_sources": "{count} embedded frame(s)",
     "context.html_titles": "{count} page title(s)",
     "context.internal_ips.loopback": "{count} loopback address(es) in pages",
+    "context.internal_ips.defaults": "{count} default address(es) of a router, a virtual machine or Docker",
     "context.connection_strings.examples": "{count} connection string(s) of a documentation (example host or password)",
     "context.hosting": "Hosting signals: {providers}",
     "context.cookie_consent": "CMP detected: {platforms}",
@@ -440,11 +442,15 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
 
     # A loopback address (127.x) names the machine that reads the page: on a
     # public page it is a tutorial ("open http://127.0.0.1:8000") or a dev
-    # leftover, not a map of the owner's network. Private, link-local and
-    # carrier ranges stay leaks.
+    # leftover, not a map of the owner's network. Nor is the address every
+    # router, virtual machine or Docker has out of the box. Other private,
+    # link-local and carrier ranges stay leaks.
     all_ips = results.get("internal_ips", [])
-    loopback = [i for i in all_ips if str(i.get("ip", "")).startswith("127.")]
-    ips = [i for i in all_ips if not str(i.get("ip", "")).startswith("127.")]
+    loopback, default_ips, ips = [], [], []
+    for i in all_ips:
+        ip = str(i.get("ip", ""))
+        (loopback if ip.startswith("127.") else
+         default_ips if i.get("example") or is_default_address(ip) else ips).append(i)
     if ips:
         _add(
             "LEAK", "internal_ips",
@@ -960,6 +966,16 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             params={"count": len(loopback)},
         )
 
+    if default_ips:
+        _add(
+            "CONTEXT", "internal_ips",
+            f"{len(default_ips)} default address(es) of a router, a virtual machine or Docker",
+            ", ".join(i.get("ip", "") for i in default_ips[:5]),
+            "The same on millions of networks: the page explains how to reach a device, it does not map the owner's network",
+            items=default_ips,
+            key="context.internal_ips.defaults",
+            params={"count": len(default_ips)},
+        )
     if example_conns:
         _add(
             "CONTEXT", "connection_strings",

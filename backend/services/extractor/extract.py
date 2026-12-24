@@ -1615,8 +1615,13 @@ def _cat_hidden_fields(ctx: ExtractionContext) -> None:
 
 
 def _cat_internal_ips(ctx: ExtractionContext) -> None:
+    store = ctx.accum["internal_ips"]
     for ip_info in extract_internal_ips(ctx.raw_text):
-        update_entity(ctx.accum["internal_ips"], ip_info["ip"], ctx.month, ip_info)
+        known = store.get(ip_info["ip"])
+        update_entity(store, ip_info["ip"], ctx.month, ip_info)
+        # One page that uses the address outweighs those that explain it.
+        if known is not None and not ip_info.get("example") and known.pop("example", None):
+            known["context"] = ip_info["context"]
 
 
 def _cat_adsense_ids(ctx: ExtractionContext) -> None:
