@@ -4328,6 +4328,10 @@ function navigate(hash) {
     const el = $('view-' + v);
     if (el) el.classList.toggle('active', v === view);
   });
+  // The control that had the keyboard went with the page it stood in, and the
+  // next Tab started again from the top of the document: it goes on from the
+  // new page.
+  if (document.activeElement?.closest('.view:not(.active)')) $('wt-main')?.focus({ preventScroll: true });
 
   [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
     const b = $(id);

@@ -55,3 +55,17 @@ for (const hash of ['#/s/', '#/s', '#/scope/', '#/compare/x', '#/compare/', '#/s
 }
 """)
     assert [h for h, gone in out.items() if gone] == ["#/s/", "#/s", "#/scope/", "#/compare/x", "#/compare/"]
+
+
+@needs_node
+def test_the_keyboard_follows_to_the_page_it_opened():
+    # home-to-report: Enter in the field of the home page hides that field with
+    # its page, and the focus fell on nothing.
+    out = page("""
+const asked = [];
+page.el('wt-main').focus = () => asked.push('main');
+const on = (hidden) => { page.win.document.activeElement = { closest: (css) => (css === '.view:not(.active)' && hidden ? {} : null) }; };
+on(true); page.run("navigate('#/legal')"); out.gone = asked.splice(0);
+on(false); page.run("navigate('#/themes')"); out.bar = asked.splice(0);
+""")
+    assert out == {"gone": ["main"], "bar": []}
