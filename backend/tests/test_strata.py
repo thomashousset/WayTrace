@@ -76,3 +76,43 @@ def test_a_click_gives_a_year_and_a_drag_a_range():
     assert out[1] == [2010, 2015]
     # A finger scrolls the page: where it leaves is one year, never a range.
     assert out[2][0] == out[2][1]
+
+
+BOUND = """const m = M.compute(rows);
+  const el = (x) => Object.assign({ style: {}, hidden: true, on: {}, tabIndex: -1, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, addEventListener(k, f) { this.on[k] = f; },
+    querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 100 }) }, x);
+  const cur = el(), tip = el(), marks = [1, 2, 3].map(i => el({ dataset: { m: String(i) }, focus() { lane.on.focusin({ target: this }); at = i; } }));
+  let at = null, held = null;
+  const plot = el({ querySelector: (s) => s === '.st-cur' ? cur : null, setPointerCapture: (id) => { held = id; } });
+  const lane = el({ querySelectorAll: () => marks });
+  const box = el({ querySelector: (s) => s === '.st-plot' ? plot : s === '.st-lane' ? lane : tip });
+  const picks = [];
+  M.bind({ querySelector: () => box }, m, { onPick: (a, b) => picks.push([a, b]), onMark() {} });
+  const ev = (x, o) => ({ clientX: x, clientY: 50, button: 0, pointerId: 7, pointerType: 'mouse', preventDefault() {}, ...o });
+"""
+
+
+@needs_node
+def test_only_a_press_that_began_on_the_drawing_chooses_years():
+    out = module("strata.js", ROWS + BOUND + """
+      plot.on.pointerdown(ev(300, { button: 2 })); plot.on.pointerup(ev(300, { button: 2 }));
+      plot.on.pointerup(ev(500)); const none = picks.length;
+      plot.on.pointerdown(ev(600)); plot.on.pointermove(ev(1400)); plot.on.pointerup(ev(1400));
+      out = { none, held, last: picks[0] };""")
+    # The menu of the right button, a selection of text let go over the drawing.
+    assert out["none"] == 0
+    # A drag past the right edge goes to the last year instead of being lost.
+    assert out["held"] == 7 and out["last"][1] == module("strata.js", ROWS + "const m = M.compute(rows); out = Math.floor(m.hi / 12);")
+
+
+@needs_node
+def test_the_marks_are_one_stop_of_the_keyboard():
+    """A report with a leak in two hundred months had two hundred stops before
+    its search field."""
+    out = module("strata.js", ROWS + BOUND + """
+      const html = M.html(m, { lane: [{ m: m.lo, n: 1, title: 'a' }, { m: m.lo + 5, n: 2, title: 'b' }, { m: m.lo + 9, n: 2, title: 'c' }], laneTitle: 'Leaks "x"' });
+      const key = (i, k) => lane.on.keydown({ target: marks[i], key: k, preventDefault() {} });
+      key(0, 'ArrowRight'); const right = at; key(1, 'End'); const end = at; key(2, 'ArrowRight'); key(2, 'Tab');
+      out = { stops: [...html.matchAll(/class="st-mark"[^>]*tabindex="(-?\\d)"/g)].map(x => x[1]), group: html.includes('role="group" aria-label="Leaks &quot;x&quot;"'),
+              right, end, left: at, tab: marks.map(b => b.tabIndex) };""")
+    assert out == {"stops": ["0", "-1", "-1"], "group": True, "right": 2, "end": 3, "left": 3, "tab": [-1, -1, 0]}
