@@ -220,7 +220,16 @@ DECOYS: list[dict] = [
      "forbid": {"analytics_trackers": "*"}, "why": "pixel calls without a literal id", "ref": "CAT-11"},
     {"html": "<p>Your key file starts with PuTTY-User-Key-File-2: ssh-rsa</p>",
      "forbid": {"api_keys": "*"}, "why": "a PuTTY header quoted by a tutorial", "ref": "CAT-01"},
+    {"html": "<script>var i18n={password:'Mot de passe',pwd_error:'Invalide1!',passwordMinLength:'12',"
+             "forgotPassword:'Oubli2!'};var pwdField='txtPassword1';"
+             "var s={client_secret:'pi_3NxabcDEF12_secret_9zZxYw81KkQq'}</script>"
+             "<pre>DB_PASSWORD=changeme\nAPP_SECRET=your-app-secret\nAuthorization: Basic dXNlcjpwYXNzd29yZA==</pre>",
+     "forbid": {"assigned_secrets": "*"}, "no_leak": ["assigned_secrets"],
+     "why": "labels, rules, field names, a Stripe payment and documentation examples", "ref": "assigned secrets"},
     {"html": "<pre>postgres://user:password@localhost:5432/mydb mongodb://reader:D1fficultP%40ss@mongodb0.example.com/x"
              "\npostgresql://postgres:postgres@db:5432/app</pre>",
      "no_leak": ["connection_strings"], "why": "connection strings of a documentation", "ref": "documentation examples"},
+    {"html": "<!-- Début formulaire mot de passe oublié --><!-- champ password: masqué en CSS -->"
+             "<!-- token : généré côté serveur, voir doc -->",
+     "no_leak": ["html_comments"], "why": "comments that name a password and give none", "ref": "documentation examples"},
 ]

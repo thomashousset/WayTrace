@@ -139,3 +139,17 @@ def test_report_keeps_masked_claims_and_the_algorithm():
     assert item["sensitive_claims"] == ["password"]
     # highlights.py prints "alg seen: ..." from this field; it used to read "?".
     assert item["alg"] == "HS256"
+
+
+def _supabase(role: str) -> str:
+    def part(obj) -> str:
+        return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+    return f"{part({'alg': 'HS256', 'typ': 'JWT'})}.{part({'iss': 'supabase', 'ref': 'abcdwxyz', 'role': role})}.{'aB3' * 14}"
+
+
+def test_the_service_role_key_of_supabase_is_sensitive_and_the_anon_key_is_not():
+    """Both are in the same format; one reads and writes every table."""
+    [service] = extract_jwts(f'createClient(u,"{_supabase("service_role")}")', "https://www.acme.fr/", "20210101000000")
+    [anon] = extract_jwts(f'createClient(u,"{_supabase("anon")}")', "https://www.acme.fr/", "20210101000000")
+    assert service["sensitive_claims"] == {"role": "service_role"}
+    assert anon["sensitive_claims"] == {}

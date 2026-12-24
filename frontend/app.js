@@ -2453,6 +2453,8 @@ const I18N = {
     'hl.pivot.connection_strings.local.tip': "Elle n'ouvre rien de l'extérieur ; le même utilisateur ou mot de passe peut servir ailleurs sur le site",
     'hl.context.connection_strings.examples': "{count} chaîne(s) de connexion d'une documentation (hôte ou mot de passe d'exemple)",
     'hl.context.connection_strings.examples.tip': "Écrites pour être lues : la piste est le logiciel documenté, pas l'identifiant",
+    'hl.leak.assigned_secrets': "{count} mot(s) de passe ou secret(s) lisible(s) dans les pages",
+    'hl.leak.assigned_secrets.tip': "Lisez la valeur dans la copie archivée : considérez qu'elle a été vue, changez-la partout où elle sert encore",
     'hl.leak.directory_listings': "{count} dossier(s) dont le contenu était listé",
     'hl.leak.directory_listings.tip': "Vérifiez si les fichiers listés sont encore accessibles",
     'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT contenant des données sensibles",
@@ -4400,6 +4402,7 @@ const CAT_LABELS = {
   cdn_accounts: 'Media & content CDNs',
   source_code_leaks: 'Unprocessed server code',
   url_credentials: 'Credentials in URLs',
+  assigned_secrets: 'Passwords and secrets',
   error_messages: 'Error messages',
   server_paths: 'Server paths',
   sensitive_paths: 'Sensitive files',
@@ -4481,6 +4484,7 @@ const CAT_META = {
   cdn_accounts: {level: 'PIVOT', group: 'tech', personal: false},
   source_code_leaks: {level: 'LEAK', group: 'sensitive', personal: false},
   url_credentials: {level: 'LEAK', group: 'sensitive', personal: false},
+  assigned_secrets: {level: 'LEAK', group: 'sensitive', personal: false},
   error_messages: {level: 'LEAK', group: 'sensitive', personal: false},
   server_paths: {level: 'LEAK', group: 'sensitive', personal: false},
   sensitive_paths: {level: 'LEAK', group: 'sensitive', personal: false},
@@ -4604,6 +4608,8 @@ const CAT_I18N_FR = {
   'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
   'Credentials in URLs': 'Identifiants dans les adresses web',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
+  'Passwords and secrets': 'Mots de passe et secrets',
+  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans le tableau d’environnement d’une page de débogage (DB_PASSWORD), dans une trace d’erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
   'Error messages': 'Messages d’erreur',
   'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
@@ -4661,7 +4667,7 @@ function catLabel(key) {
    falls into "Other" so the picker always covers the full choice set. */
 // BEGIN GENERATED: category groups (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_GROUPS = [
-  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'error_messages', 'server_paths', 'sensitive_paths']},
+  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths']},
   {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'messaging_handles']},
   {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts', 'cms_components', 'js_libraries', 'external_resources', 'csp_sources', 'baas_configs', 'cloud_resource_ids']},
   {key: 'setup.grp.analytics', en: 'Analytics & tracking', cats: ['analytics_trackers', 'adsense_ids', 'verification_tags', 'analytics_ids', 'cookie_consent', 'support_chat', 'email_marketing', 'affiliate_ids']},
@@ -7038,6 +7044,7 @@ const CAT_DESCRIPTIONS = {
   cdn_accounts: 'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.',
   source_code_leaks: 'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.',
   url_credentials: 'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.',
+  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
   error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
@@ -7065,6 +7072,7 @@ const CAT_DESCRIPTIONS = {
 const CAT_VALUE_TERMS = {
   source_code_leaks: ['value'],
   url_credentials: ['value'],
+  assigned_secrets: ['value'],
   error_messages: ['value'],
   server_paths: ['value'],
   sensitive_paths: ['value'],

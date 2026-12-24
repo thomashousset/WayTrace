@@ -323,6 +323,7 @@ interface writes the highlight in another language from its key and its
 | `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
 | `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
 | `leak.url_credentials` | LEAK | {count} credential(s) written in URLs |
+| `leak.assigned_secrets` | LEAK | {count} password(s) or secret(s) readable in the pages |
 | `leak.error_messages` | LEAK | {count} error message(s) shown by the site's own pages |
 | `context.error_messages.quoted` | CONTEXT | {count} error message(s) quoted in a page |
 | `leak.server_paths.accounts` | LEAK | {count} server path(s) naming an account |
@@ -358,7 +359,7 @@ interface writes the highlight in another language from its key and its
 ### Categories
 
 <!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
-The 70 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+The 71 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -382,7 +383,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
-| `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
+| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8` | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
 | `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
@@ -418,6 +419,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
 | `source_code_leaks` | `value` | `value`, `language`, `snippet`, `has_credentials` | `included_files`, `datasource`, `ssi_directive`, `ssi_target` | LEAK |
 | `url_credentials` | `value` | `value`, `kind`, `scheme`, `user`, `host`, `param`, `secret_sha8` | | LEAK |
+| `assigned_secrets` | `value` | `value`, `kind`, `name`, `user`, `secret_sha8` | | LEAK |
 | `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
 | `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
 | `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from services.extractor.comment_credentials import read_comment
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
 from services.extractor.registry import REGISTRY
@@ -125,13 +126,13 @@ def _email_role(value: str) -> bool:
     return local in _ROLE_LOCAL_PARTS
 
 
-# An HTML comment that holds a credential, or a developer's note worth
-# reading (EXT-85). Others stay in the background.
-_COMMENT_CREDENTIAL_RE = re.compile(
-    r"pass(?:word|wd)?\s*[:=]|mot\s+de\s+passe|\bmdp\s*[:=]|\bpwd\s*[:=]|api[_\-]?key\s*[:=]"
-    r"|secret\s*[:=]|token\s*[:=]|identifiants?\s*:",
-    re.IGNORECASE,
-)
+# An HTML comment holds a credential (comment_credentials.py says which, when
+# the page is read) or a developer's note worth reading (EXT-85). Others stay
+# in the background.
+def _holds_credential(comment: dict) -> bool:
+    return bool(comment.get("has_credentials")) or bool(read_comment(comment.get("comment", ""))[1])
+
+
 _COMMENT_NOTE_RE = re.compile(
     r"\b(?:todo|fixme|hack|xxx|debug|test\s+account|staging|preprod|recette|ne\s+pas\s+publier"
     r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
@@ -888,7 +889,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     comments = results.get("html_comments", [])
-    credential_comments = [c for c in comments if _COMMENT_CREDENTIAL_RE.search(c.get("comment", ""))]
+    credential_comments = [c for c in comments if _holds_credential(c)]
     note_comments = [c for c in comments if c not in credential_comments and _COMMENT_NOTE_RE.search(c.get("comment", ""))]
     if credential_comments:
         _add(
