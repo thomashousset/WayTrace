@@ -1,0 +1,24 @@
+{
+ "domain": "electro-malaucourt.example",
+ "tld": "fr",
+ "path": "/produit/onduleur-3000",
+ "date": "20240129",
+ "about": "Product page of a French shop: references, dimensions and dates everywhere, one signature and one number to find.",
+ "expect": {
+  "persons": ["Corentin Vasseur"],
+  "phones": ["+33199001288"],
+  "emails": ["pro@electro-malaucourt.example"],
+  "french_business_ids": ["siret:29930745400015"],
+  "linked_documents": ["fiche-onduleur-3000.pdf"],
+  "social_profiles": ["linkedin:electro-malaucourt"]
+ },
+ "either": {
+  "organizations": ["Electro Malaucourt"]
+ },
+ "never": {
+  "persons": ["Onduleur Triphasé", "Ajouter Panier", "Livraison Offerte", "Garantie Constructeur"],
+  "phones": ["3700123456789", "01 02 03 04 05", "0102030405"],
+  "french_business_ids": ["siren:370012345"],
+  "internal_ips": ["10.2.1.3"]
+ }
+}

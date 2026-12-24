@@ -1,0 +1,22 @@
+{
+ "domain": "sv-moosgrund.example",
+ "tld": "de",
+ "path": "/index.php/vorstand",
+ "date": "20100615",
+ "about": "German sports club: board members, mobiles, addresses masked the German way, a postal bank account.",
+ "expect": {
+  "persons": ["Wolfgang Hütteroth", "Annegret Dießner", "Karl-Heinz Pöschl"],
+  "phones": ["+498999998120", "+4915228817386", "+491729925904"],
+  "emails": ["vorstand@sv-moosgrund.example", "kasse@sv-moosgrund.example", "jugend@sv-moosgrund.example"],
+  "bank_details": ["DE45999000000004471203"],
+  "company_ids": ["DE:VR 20417 München"],
+  "addresses": ["Birkenweg 3 82041"]
+ },
+ "either": {
+  "organizations": ["SV Moosgrund 1926 e.V."]
+ },
+ "never": {
+  "persons": ["Vorsitzender Wolfgang", "Erste Mannschaft", "Unser Vorstand"],
+  "phones": ["2010 2011"]
+ }
+}

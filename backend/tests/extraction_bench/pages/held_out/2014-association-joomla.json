@@ -1,0 +1,23 @@
+{
+ "domain": "theatre-des-tilleuls.example",
+ "tld": "org",
+ "path": "/la-compagnie",
+ "date": "20140217",
+ "about": "French theatre company on Joomla 3: newer cloaking script, cast list, a Facebook page by number.",
+ "expect": {
+  "persons": ["Capucine Morvan", "Ilyès Benchekroun", "Jean-Baptiste Olivari"],
+  "emails": ["compagnie@theatre-des-tilleuls.example", "billetterie@theatre-des-tilleuls.example"],
+  "phones": ["+33465710166"],
+  "social_profiles": ["facebook:theatredestilleuls", "youtube:TheatreTilleuls"],
+  "french_business_ids": ["siret:29916385700012"],
+  "addresses": ["55 boulevard Carnot 34500"]
+ },
+ "either": {
+  "persons": ["Anton Tchekhov"],
+  "organizations": ["Théâtre des Tilleuls"]
+ },
+ "never": {
+  "persons": ["La Cerisaie", "Oncle Vania", "Boulevard Carnot"],
+  "phones": ["2-1067233"]
+ }
+}

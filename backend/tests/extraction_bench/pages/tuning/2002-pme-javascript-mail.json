@@ -1,0 +1,22 @@
+{
+ "domain": "menuiserie-castagnol.example",
+ "tld": "fr",
+ "path": "/infos.html",
+ "date": "20020410",
+ "about": "Small French company: address built by an old anti-spam script, RCS and capital, APE code, two partners.",
+ "expect": {
+  "emails": ["devis@menuiserie-castagnol.example", "castagnol.freres@oualibert.example"],
+  "phones": ["+33536490133", "+33536490134"],
+  "persons": ["Lucien Castagnol", "André Castagnol"],
+  "french_business_ids": ["rcs:299886150", "siret:29988615000018"],
+  "organizations": ["SARL Castagnol Frères"],
+  "addresses": ["ZA de la Plaine 82100"]
+ },
+ "either": {
+  "french_business_ids": ["siren:299886150"]
+ },
+ "never": {
+  "phones": ["7622"],
+  "persons": ["Zone Artisanale"]
+ }
+}

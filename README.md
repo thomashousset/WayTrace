@@ -4,7 +4,7 @@
 
 WayTrace reads the pages the Wayback Machine kept of a domain and lists what
 they exposed: emails, accounts, subdomains, keys, internal addresses, files,
-71 categories in all. Each value comes with the first and the last time it was
+73 categories in all. Each value comes with the first and the last time it was
 seen, the captures that show it, and what became of it.
 
 It needs no API key, and it sends nothing to the domain you look at. The pages
@@ -206,18 +206,18 @@ has the rest.
 
 ## What it extracts
 
-71 categories. Everything carries `first_seen`, `last_seen` and `occurrences`,
+73 categories. Everything carries `first_seen`, `last_seen` and `occurrences`,
 the number of captures that show it.
 
 | | |
 |---|---|
 | **Identity** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Leaks** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
+| **Leaks** (7) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` `internal_hosts` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Stack and SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Tracking** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
-| **Org signals** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Org signals** (5) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` `company_registrations` |
 | **Channels and shares** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Content** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
@@ -287,7 +287,7 @@ shown and not counted.
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     71 categories, regular expressions and selectolax DOM parsing
+4. extractor/     73 categories, regular expressions and selectolax DOM parsing
 5. presence.py    what became of each value, from the pages read and the index
 ```
 

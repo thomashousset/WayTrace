@@ -1,0 +1,27 @@
+{
+ "domain": "laines-du-ferradou.example",
+ "tld": "com",
+ "path": "/content/2-mentions-legales",
+ "date": "20110509",
+ "about": "PrestaShop legal notice: SIRET, VAT, RCS, publication director, and the host's own details, which are not the site's.",
+ "expect": {
+  "french_business_ids": ["siret:29941275900019", "tva:FR53299412759", "rcs:299412759"],
+  "persons": ["Odile Ferradou", "Bastien Cazalbou"],
+  "phones": ["+33465710190"],
+  "emails": ["contact@laines-du-ferradou.example", "b.cazalbou@laines-du-ferradou.example"],
+  "organizations": ["Laines du Ferradou SARL"],
+  "addresses": ["6 bis impasse des Tisserands 12100"],
+  "analytics_trackers": ["UA-9942007-1"]
+ },
+ "either": {
+  "phones": ["+33199001000"],
+  "organizations": ["Hébergis SAS"],
+  "french_business_ids": ["siren:299412759", "rcs:299618355", "siren:299618355"],
+  "addresses": ["2 quai du Transit 59100"]
+ },
+ "never": {
+  "persons": ["Mentions Légales", "Loi Informatique"],
+  "phones": ["1408", "2994127590"],
+  "french_business_ids": ["siret:78412345678905"]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "domain": "maschinenbau-wendlinger.example",
+ "tld": "de",
+ "path": "/kontakt.htm",
+ "date": "19990908",
+ "about": "German machine builder, FrontPage 3: contacts per department, address with a D- postcode, ISDN lines.",
+ "expect": {
+  "emails": ["wendlinger@t-verbund.example", "service@maschinenbau-wendlinger.example"],
+  "phones": ["+4922147100230", "+4922147100239", "+4922147100250"],
+  "persons": ["Hans-Dieter Wendlinger", "Ulrike Pfannenschmidt"],
+  "organizations": ["Wendlinger Maschinenbau GmbH & Co. KG"],
+  "addresses": ["Industriestr. 44 50996"],
+  "company_ids": ["DE:HRA 20931 Köln"]
+ },
+ "either": {
+  "company_ids": ["DE:HRB 55102 Köln"],
+  "organizations": ["Wendlinger Verwaltungs GmbH"]
+ },
+ "never": {
+  "persons": ["Herr Dipl", "Made Germany"],
+  "phones": ["9001 1994"]
+ }
+}

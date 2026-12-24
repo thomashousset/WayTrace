@@ -1,0 +1,25 @@
+{
+ "domain": "studio-parhelie.example",
+ "tld": "fr",
+ "path": "/equipe",
+ "date": "20210422",
+ "about": "Agency team page built with a page builder: names in headings, split first and last names, consent-mode GA4, legal line.",
+ "expect": {
+  "persons": ["Léopold Garancière", "Nour Benslimane", "Titouan Kermadec", "Anaïs Delcroix-Morel"],
+  "emails": ["bonjour@studio-parhelie.example", "nour@studio-parhelie.example"],
+  "phones": ["+33261910147"],
+  "french_business_ids": ["siren:299734954", "tva:FR33299734954"],
+  "analytics_trackers": ["G-9P4RHLE7QX"],
+  "social_profiles": ["instagram:studioparhelie", "linkedin:studio-parhelie"],
+  "messaging_handles": ["whatsapp:33639980152"],
+  "addresses": ["27 rue des Carmélites 44000"],
+  "organizations": ["Studio Parhélie SAS"]
+ },
+ "either": {
+  "phones": ["+33639980152"]
+ },
+ "never": {
+  "persons": ["Direction Artistique", "Chef Projet", "Découvrir Nos", "Studio Parhélie"],
+  "phones": ["1619078400"]
+ }
+}

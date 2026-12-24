@@ -52,13 +52,13 @@ GROUPS: dict[str, tuple[str, str]] = {
 CATEGORY_MODULES: tuple[str, ...] = (
     # Leaks and development leftovers.
     "source_code_leaks_extract", "url_credentials_extract", "assigned_secrets_extract", "error_messages_extract",
-    "server_paths_extract", "sensitive_paths_extract",
+    "server_paths_extract", "sensitive_paths_extract", "internal_hosts_extract",
     # Technical surface, dated.
     "cms_components_extract", "js_libraries_extract", "external_resources_extract", "csp_sources_extract",
     "related_domains_extract",
     # Identifiers of accounts and tenants.
     "microsoft365_tenants_extract", "baas_configs_extract", "cloud_resource_ids_extract", "affiliate_ids_extract",
-    "gravatar_hashes_extract", "usernames_extract", "bank_details_extract",
+    "gravatar_hashes_extract", "usernames_extract", "bank_details_extract", "company_registrations_extract",
     # Channels and shares.
     "invite_links_extract", "messaging_handles_extract", "shared_documents_extract",
     "paste_and_file_hosting_extract", "darknet_addresses_extract",

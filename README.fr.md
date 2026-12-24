@@ -4,7 +4,7 @@
 
 WayTrace lit les pages que la Wayback Machine a gardées d'un domaine et liste ce
 qu'elles exposaient : e-mails, comptes, sous-domaines, clés, adresses internes,
-fichiers, 71 catégories en tout. Chaque valeur est donnée avec la première et la
+fichiers, 73 catégories en tout. Chaque valeur est donnée avec la première et la
 dernière fois qu'elle a été vue, les captures qui la montrent, et ce qu'elle est
 devenue.
 
@@ -212,18 +212,18 @@ est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
 
 ## Ce qui est extrait
 
-71 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`, le nombre
+73 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`, le nombre
 de captures qui le montrent.
 
 | | |
 |---|---|
 | **Identité** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Fuites** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
+| **Fuites** (7) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` `internal_hosts` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Technique et SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Traceurs** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
-| **Signaux d'organisation** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Signaux d'organisation** (5) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` `company_registrations` |
 | **Canaux et partages** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Contenu** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
@@ -297,7 +297,7 @@ déplacée sont montrés, sans être comptés.
                   réutilisées, concurrence plafonnée, sous un régulateur AIMD qui
                   ralentit et met toutes les requêtes en pause quand archive.org
                   le demande
-4. extractor/     71 catégories, expressions régulières et analyse DOM selectolax
+4. extractor/     73 catégories, expressions régulières et analyse DOM selectolax
 5. presence.py    ce que chaque valeur est devenue, d'après les pages lues et l'index
 ```
 

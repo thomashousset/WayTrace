@@ -467,6 +467,7 @@ interface writes the highlight in another language from its key and its
 | `leak.sensitive_paths` | LEAK | {count} link(s) to a secret or backup file (repository, .env, dump, key) |
 | `pivot.sensitive_paths` | PIVOT | {count} link(s) to a log, leftover or admin page |
 | `context.sensitive_paths` | CONTEXT | {count} link(s) to a manifest or version file |
+| `leak.internal_hosts` | LEAK | {count} internal host name(s) |
 | `pivot.cms_components` | PIVOT | {count} CMS component(s) and version(s) |
 | `context.js_libraries` | CONTEXT | {count} JavaScript library version(s) |
 | `pivot.external_resources.scripts` | PIVOT | {count} third-party host(s) serving scripts |
@@ -484,6 +485,7 @@ interface writes the highlight in another language from its key and its
 | `context.gravatar_hashes` | CONTEXT | {count} avatar hash(es) |
 | `pivot.usernames` | PIVOT | {count} account name(s) of the site |
 | `pivot.bank_details` | PIVOT | {count} bank account number(s) (IBAN, BIC) |
+| `pivot.company_registrations` | PIVOT | {count} company number(s) in a European register |
 | `pivot.invite_links` | PIVOT | {count} invitation link(s) to a workspace, a group or a meeting |
 | `pivot.messaging_handles` | PIVOT | {count} messaging account(s) |
 | `pivot.shared_documents` | PIVOT | {count} document(s) or workspace(s) shared by link |
@@ -495,7 +497,7 @@ interface writes the highlight in another language from its key and its
 ### Categories
 
 <!-- BEGIN GENERATED: categories (python -m services.extractor --write, from backend/) -->
-The 71 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
+The 73 categories, in the order of `ALL_CATEGORIES`. "Value" is the field the
 canonical value is read from (`services/extractor/item_values.py`), which is
 the `value` of the CSV and of a JSON Lines line. "Always present" are the
 fields every finding of the category has, besides the common ones. "Other
@@ -559,6 +561,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
 | `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
 | `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | `index_answer` (`copy` or `never_ok`), `copy_at`, `copy_url`, `copy_kind`, `index_codes` ([what the index answers](#what-the-index-answers)) | LEAK |
+| `internal_hosts` | `value` | `value`, `kind` | | LEAK |
 | `cms_components` | `value` | `value`, `cms`, `kind`, `slug`, `version` | | PIVOT |
 | `js_libraries` | `value` | `value`, `library`, `version`, `source`, `host` | | CONTEXT |
 | `external_resources` | `value` | `value`, `kind`, `host`, `sample_url` | `sri`, `insecure`, `known_cdn` | PIVOT |
@@ -571,6 +574,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `gravatar_hashes` | `value` | `value`, `algo`, `matched_email` | | PIVOT |
 | `usernames` | `value` | `value`, `source` | `file`, `revision`, `date` | PIVOT |
 | `bank_details` | `value` | `value`, `kind`, `country` | `bank_code` | PIVOT |
+| `company_registrations` | `value` | `value`, `country`, `kind`, `validated` | | PIVOT |
 | `invite_links` | `value` | `value`, `platform`, `code` | `workspace`, `tenant_id`, `has_password` | PIVOT |
 | `messaging_handles` | `value` | `value`, `platform`, `handle`, `kind` | | PIVOT |
 | `shared_documents` | `value` | `value`, `service`, `doc_id` | `doc_type`, `workspace_domain`, `tenant` | PIVOT |
@@ -607,6 +611,8 @@ unrelated sites means the same person, company, account or machine
 | `organization` | `organizations` | the name is, without its legal form (SA, Ltd...). |
 | `address` | `addresses` | the street with its number, and the postcode, are. |
 | `company` | `french_business_ids` | the SIREN is, taken out of a SIRET, a VAT number or an RCS entry. RNCP and Qualiopi numbers name a certification and are not kept. |
+| `company` | `company_registrations` | the country and the number are, with the court of a German register. |
+| `host` | `internal_hosts` (a full name under an internal domain) | the name is. |
 | `account` | `social_profiles`, `github_repos` (the owner), `messaging_handles`, `analytics_trackers` (a `UA-` account without the number of its property), `adsense_ids` (the publisher), `affiliate_ids`, `verification_tags`, `captcha_providers` (the site key), `cookie_consent`, `support_chat`, `email_marketing`, `payment_processors`, `cdn_accounts`, `auth_providers`, `microsoft365_tenants`, `status_pages`, `job_boards`, `bug_bounty_programs`, `invite_links` (the workspace) | the service and the identifier are. |
 | `app` | `mobile_apps` | the store and the identifier are. |
 | `login` | `usernames`, `server_paths` (the account of the path) | the login is; five characters at least. |

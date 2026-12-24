@@ -74,7 +74,9 @@ PHONE_RE = re.compile(
     # Branch 3: separated groups (≥2 separators), e.g. 01 42 68 53 00
     r"\d{2,4}[\s\-.]" + _RUNS +
     r")"
-    r"(?![\d.])"
+    # A decimal goes on after its point; a sentence does not, and "+1 (646)
+    # 555-0177." was cut to the group before the last.
+    r"(?!\d|\.\d)"
 )
 
 # Bounded on both sides, with the same bounds as analytics_ids_extract: the
@@ -620,6 +622,8 @@ EMAIL_PLACEHOLDER_DOMAINS = {
     "test.com", "test.org", "mail.com",
     "yourdomain.com", "yourcompany.com", "company.com",
     "acme.com", "localhost",
+    "domaine.fr", "domaine.com", "exemple.fr", "exemple.com", "votredomaine.fr", "votredomaine.com", "mondomaine.fr", "mondomaine.com",
+    "dominio.com", "dominio.es", "ejemplo.com", "ejemplo.es", "beispiel.de", "musterfirma.de",
 }
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 
@@ -764,6 +768,7 @@ INTERNAL_IP_RE = re.compile(
 # --- Google Adsense ---
 
 ADSENSE_PUB_RE = re.compile(r"ca-pub-(\d{10,16})")
+ADSENSE_OLD_CLIENT_RE = re.compile(r"google_ad_client\s{0,5}=\s{0,5}[\"'](pub-\d{10,16})[\"']")
 ADSENSE_SLOT_RE = re.compile(r"""data-ad-slot\s*=\s*["'](\d{10,})["']""")
 # Google AdMob app publisher id (mobile ad SDK). Same keyspace as AdSense but a
 # distinct "ca-app-pub-" prefix, so it must be matched before/separately.
@@ -800,23 +805,25 @@ CONNSTRING_RE = re.compile(
 # match MD5 hashes, UUIDs, commit SHAs, etc., so never trust the raw match.
 
 # Bitcoin
-BTC_LEGACY_RE = re.compile(r"(?<![A-Za-z0-9])[13][a-km-zA-HJ-NP-Z1-9]{25,34}(?![A-Za-z0-9])")
+# The character before is looked at once the first one is there: a pattern that
+# starts on a character is not tried on every other.
+BTC_LEGACY_RE = re.compile(r"[13](?<![A-Za-z0-9].)[a-km-zA-HJ-NP-Z1-9]{25,34}(?![A-Za-z0-9])")
 BTC_BECH32_RE = re.compile(r"(?<![A-Za-z0-9])bc1[ac-hj-np-z02-9]{6,87}(?![A-Za-z0-9])", re.IGNORECASE)
 # Ethereum (and EVM-compatible chains)
-ETH_RE = re.compile(r"(?<![A-Za-z0-9])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+ETH_RE = re.compile(r"0x(?<![A-Za-z0-9]0x)[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 # Monero (95 chars after the leading 4)
 XMR_RE = re.compile(r"(?<![A-Za-z0-9])4[0-9AB][1-9A-HJ-NP-Za-km-z]{93}(?![A-Za-z0-9])")
 # Litecoin
-LTC_LEGACY_RE = re.compile(r"(?<![A-Za-z0-9])[LM3][a-km-zA-HJ-NP-Z1-9]{25,34}(?![A-Za-z0-9])")
+LTC_LEGACY_RE = re.compile(r"[LM3](?<![A-Za-z0-9].)[a-km-zA-HJ-NP-Z1-9]{25,34}(?![A-Za-z0-9])")
 LTC_BECH32_RE = re.compile(r"(?<![A-Za-z0-9])ltc1[ac-hj-np-z02-9]{6,87}(?![A-Za-z0-9])", re.IGNORECASE)
 # Dogecoin (P2PKH starts with D, length 34)
-DOGE_RE = re.compile(r"(?<![A-Za-z0-9])D[5-9A-HJ-NP-U][a-km-zA-HJ-NP-Z1-9]{32}(?![A-Za-z0-9])")
+DOGE_RE = re.compile(r"D(?<![A-Za-z0-9]D)[5-9A-HJ-NP-U][a-km-zA-HJ-NP-Z1-9]{32}(?![A-Za-z0-9])")
 # Tron (T followed by 33 base58 chars, total 34)
-TRX_RE = re.compile(r"(?<![A-Za-z0-9])T[a-km-zA-HJ-NP-Z1-9]{33}(?![A-Za-z0-9])")
+TRX_RE = re.compile(r"T(?<![A-Za-z0-9]T)[a-km-zA-HJ-NP-Z1-9]{33}(?![A-Za-z0-9])")
 # Solana (Base58, 32-44 chars). No checksum. gated by context keyword.
 SOL_RE = re.compile(r"(?<![A-Za-z0-9])[1-9A-HJ-NP-Za-km-z]{32,44}(?![A-Za-z0-9])")
 # Ripple/XRP (r + 24-34 base58 chars, ripple alphabet)
-XRP_RE = re.compile(r"(?<![A-Za-z0-9])r[rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz]{24,34}(?![A-Za-z0-9])")
+XRP_RE = re.compile(r"r(?<![A-Za-z0-9]r)[rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz]{24,34}(?![A-Za-z0-9])")
 
 CRYPTO_PATTERNS = {
     "btc": [BTC_LEGACY_RE, BTC_BECH32_RE],
@@ -842,12 +849,17 @@ CRYPTO_PATTERNS = {
 # ``123.456.789`` (dots), or ``123456789`` (bare). Mixed/asymmetric
 # formatting like ``867.852832`` is almost always a floating-point
 # number, not a SIREN, and is rejected by the backreference.
-SIREN_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}(?![\d])")
-SIRET_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
-TVA_FR_RE = re.compile(r"\bFR[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
+SIREN_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}(?![\d])")
+SIRET_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
+TVA_FR_RE = re.compile(r"FR(?<!\wFR)[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
 RCS_RE = re.compile(
     r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,
+)
+# "R.C.S. Rodez 299 412 759". The dots first: a pattern of its own.
+RCS_DOTTED_RE = re.compile(
+    r"R\.(?<!\w\w\.)\s?C\.\s?S\.?\s{1,3}([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})"
+    r"\s{1,3}(?:[AB]\s{1,3})?(\d{3}[ .]?\d{3}[ .]?\d{3})\b"
 )
 QUALIOPI_RE = re.compile(r"(?<![A-Za-z0-9])(\d{2})FOR(\d{5})(?:\.(\d+))?(?![A-Za-z0-9])")
 

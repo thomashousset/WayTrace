@@ -59,7 +59,7 @@ SEARCH_ROWS_MAX = 1000
 NO_ONE = -1
 
 _KIND_ORDER = {kind: i for i, kind in enumerate((
-    "secret", "account", "company", "bank", "wallet", "pgp", "database", "email", "phone", "icon", "domain", "bucket",
+    "secret", "account", "company", "bank", "wallet", "pgp", "database", "email", "phone", "icon", "domain", "host", "bucket",
     "cloud", "document", "darknet", "app", "login", "organization", "address", "avatar", "person"))}
 
 

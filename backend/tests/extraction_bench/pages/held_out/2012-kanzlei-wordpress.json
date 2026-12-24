@@ -1,0 +1,22 @@
+{
+ "domain": "kanzlei-rothenfels.example",
+ "tld": "de",
+ "path": "/team/",
+ "date": "20120326",
+ "about": "German law office on WordPress: titles before names, HTML entities, partnership register.",
+ "expect": {
+  "persons": ["Sabine Rothenfels", "Matthias Grünwald", "Lena von Hagenow"],
+  "emails": ["rothenfels@kanzlei-rothenfels.example", "gruenwald@kanzlei-rothenfels.example", "hagenow@kanzlei-rothenfels.example"],
+  "phones": ["+4969900090", "+49699000919"],
+  "addresses": ["Goethestraße 101 60313"],
+  "company_ids": ["DE:PR 1907 Frankfurt am Main", "DE:DE995508215"],
+  "social_profiles": ["xing:Sabine_Rothenfels"]
+ },
+ "either": {
+  "organizations": ["Rothenfels & Partner"]
+ },
+ "never": {
+  "persons": ["Fachanwältin Arbeitsrecht", "Goethe Straße", "Unser Team"],
+  "phones": ["60313"]
+ }
+}
