@@ -17,8 +17,9 @@ a restart or otherwise. They are set in the environment only.
 
 Risk zones are advisory only: green below ``orange``, orange below ``red``,
 red beyond (direction ``below`` flips the comparison). Red means a real chance
-archive.org hard-blocks the host IP; nothing is clamped beyond technical
-validity, a self-hosted install answers for its own politeness.
+archive.org hard-blocks the host IP. The request rate has a ceiling nothing
+here goes past, config.ARCHIVE_RATE_HARD_CAP: a value saved above it by an
+earlier version is brought back to it at start (load_overrides).
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-from config import settings
+from config import ARCHIVE_RATE_HARD_CAP, adjusted_settings, settings
 
 _STATE_KEY = "cfg_overrides"
 
@@ -93,15 +94,15 @@ TUNABLES: dict[str, Tunable] = {
     # --- archive.org politeness -------------------------------------------
     "archive_rate_per_minute": Tunable(
         "archive", "int", "Starting request rate of the adaptive governor.",
-        recommended=75, min=1, max=600, unit="req/min", hook="rate_reset",
+        recommended=75, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min", hook="rate_reset",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_min": Tunable(
         "archive", "int", "Floor the adaptive rate never drops below.",
-        recommended=20, min=1, max=600, unit="req/min",
+        recommended=20, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_max": Tunable(
         "archive", "int", "Ceiling the adaptive rate may probe up to.",
-        recommended=80, min=1, max=600, unit="req/min",
+        recommended=80, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_step": Tunable(
         "archive", "int", "Additive rate increase after a clean interval.",
@@ -200,7 +201,7 @@ TUNABLES: dict[str, Tunable] = {
     # --- snapshot selection ------------------------------------------------
     "hosted_snapshot_ceiling": Tunable(
         "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
-        recommended=0, min=0, max=100000, infinite_at=0),
+        recommended=3000, min=0, max=100000, infinite_at=0),
     "snapshot_cap_multiplier": Tunable(
         "selection", "float", "Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.",
         recommended=1.0, min=0.1, max=50.0, step=0.1,
@@ -302,6 +303,26 @@ def coerce(key: str, value) -> object:
     raise ValueError(f"{key}: unsupported type")
 
 
+def _brought_back(key: str, value) -> object | None:
+    """The nearest value the registry accepts for a number out of its bounds,
+    None for anything else that is wrong with it."""
+    spec = TUNABLES.get(key)
+    if spec is None or spec.type not in ("int", "float") or isinstance(value, bool) \
+            or not isinstance(value, (int, float)) or spec.min is None or spec.max is None:
+        return None
+    try:
+        return coerce(key, type(value)(min(max(value, spec.min), spec.max)))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _say_brought_back(name: str, where: str, found, used) -> None:
+    why = (f"WayTrace never sends archive.org more than {ARCHIVE_RATE_HARD_CAP} requests a minute"
+           if used == ARCHIVE_RATE_HARD_CAP and name.lower().startswith("archive_rate_")
+           else "that is as far as it goes")
+    logger.warning("{} is {} {}: {} is used instead, {}", name, found, where, used, why)
+
+
 def _run_hooks(hooks: set[str]) -> None:
     if "rate_reset" in hooks:
         from services import archive_rate
@@ -357,8 +378,10 @@ async def reset_keys(keys: list[str] | None) -> None:
 
 async def load_overrides() -> None:
     """Boot: snapshot defaults, then re-apply persisted overrides."""
-    from db import get_app_state
+    from db import get_app_state, set_app_state
     _ensure_boot_snapshot()
+    for key, (found, used) in adjusted_settings.items():
+        _say_brought_back(key.upper(), "in .env or the environment", found, used)
     raw = await get_app_state(_STATE_KEY)
     if not raw:
         return
@@ -368,13 +391,23 @@ async def load_overrides() -> None:
         logger.warning("cfg_overrides: unreadable JSON, ignoring")
         return
     valid: dict[str, object] = {}
+    changed = False
     for key, value in stored.items():
         try:
             valid[key] = coerce(key, value)
         except ValueError as exc:
-            logger.warning(f"cfg_overrides: dropping {key}: {exc}")
+            used = _brought_back(key, value)
+            if used is None:
+                logger.warning(f"cfg_overrides: dropping {key}: {exc}")
+                continue
+            valid[key] = used
+            changed = True
+            _say_brought_back(key, "on the Settings page", value, used)
     _overrides.clear()
     _overrides.update(valid)
+    if changed:
+        # Written down, so the page and the next start agree with it.
+        await set_app_state(_STATE_KEY, json.dumps(_overrides))
     if valid:
         apply(valid)
         logger.info(f"config overrides applied: {', '.join(sorted(valid))}")

@@ -18,6 +18,9 @@ is dynamic, so we ADAPT it (AIMD, like TCP congestion control):
     429 or a 503 that carries Retry-After,
   * clamped to [_min, _max].
 
+Whatever these settings say, no more than config.ARCHIVE_RATE_HARD_CAP requests
+leave in any sixty seconds: every token is counted.
+
 The bucket also carries the pauses: hold() stops every token, for every caller,
 until archive.org's Retry-After (or our own back-off) is over.
 
@@ -34,7 +37,7 @@ import time
 from collections import deque
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from config import settings
+from config import ARCHIVE_RATE_HARD_CAP, settings
 
 
 class _AdaptiveRate:
@@ -166,6 +169,10 @@ class TokenBucket:
         self._tokens = self._capacity
         self._updated = time.monotonic()
         self._lock = asyncio.Lock()
+        # When the last ones were handed out: never more than
+        # ARCHIVE_RATE_HARD_CAP in any sixty seconds. The rate alone does not
+        # bound a minute, the burst comes on top of it.
+        self._handed_out: deque[float] = deque(maxlen=ARCHIVE_RATE_HARD_CAP)
 
     async def acquire(self, max_wait: float | None = None) -> None:
         give_up_at = None if max_wait is None else time.monotonic() + max_wait
@@ -190,9 +197,14 @@ class TokenBucket:
                     # a rounding error short of one token, and the wait then
                     # asked for too short to move a clock.
                     if self._tokens >= 1.0 - 1e-9:
-                        self._tokens = max(0.0, self._tokens - 1.0)
-                        return
-                    wait = (1.0 - self._tokens) / rate
+                        full = len(self._handed_out) == ARCHIVE_RATE_HARD_CAP
+                        wait = self._handed_out[0] + 60.0 - now if full else 0.0
+                        if wait <= 0:
+                            self._tokens = max(0.0, self._tokens - 1.0)
+                            self._handed_out.append(now)
+                            return
+                    else:
+                        wait = (1.0 - self._tokens) / rate
             await asyncio.sleep(wait)
 
     def resize(self, capacity: float) -> None:
