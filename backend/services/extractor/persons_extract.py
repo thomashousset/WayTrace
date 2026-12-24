@@ -12,6 +12,7 @@ import re
 from selectolax.parser import HTMLParser
 
 from .helpers import jsonld_text, update_entity
+from .persons_in_text import persons_in_text
 
 
 _PERSON_EXCLUDE = {
@@ -183,8 +184,10 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
 
 def extract_persons(
     tree: HTMLParser, raw_text: str, month: str, accum: dict,
-    domain: str = "",
+    domain: str = "", ctx=None,
 ) -> None:
+    """``ctx``, the page's ExtractionContext, adds the names its text gives a
+    reason to read (persons_in_text.py)."""
     for selector in ('meta[name="author"]', 'meta[property="article:author"]'):
         for node in tree.css(selector):
             # selectolax maps a valueless attribute (``<meta ... content>``) to
@@ -233,3 +236,8 @@ def extract_persons(
             _walk_jsonld_authors(data, month, accum, domain=domain)
         except Exception:  # noqa: BLE001 - a third party wrote the block
             continue
+
+    if ctx is not None:
+        for name, reason in persons_in_text(ctx):
+            if _is_valid_person(name, domain):
+                update_entity(accum["persons"], name.lower(), month, {"name": name, "context": f"text:{reason}"})
