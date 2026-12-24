@@ -50,6 +50,28 @@ def test_no_request_leaves_before_the_time_asked_for(monkeypatch, asked, pause):
     assert all(p["html"] is not None for p in pages)
 
 
+@pytest.mark.parametrize("asked", ["Wed, 21 Oct 2015 07:28:00 +99999999999999999999",
+                                   "Wed, 21 Oct 99999999999999999999 07:28:00 GMT"], ids=["zone", "year"])
+def test_a_date_no_calendar_holds_is_a_429_like_another(monkeypatch, asked):
+    """Reading it raised, in the middle of the answer: the page was lost
+    without a word, and nothing paused, slowed down or counted the 429. 200
+    of them were met at full pace, where five open the breaker."""
+    archive = FakeArchive(lambda n, url: FakeResponse(429, {"Retry-After": asked}),
+                          latency=0.5).install(monkeypatch, scraper)
+    seen = {}
+
+    async def main(loop):
+        started = loop.time()
+        pages = await scraper.scrape_snapshots(snapshots(200), "job", deadline=started + 600)
+        seen["cuts"] = archive_rate.counters()["refusals"]
+        return pages
+    run_virtual(monkeypatch, main)
+    first = archive.answered[0][0]
+    assert archive.sent_between(first + 1, first + 5) == []
+    assert seen["cuts"] and len(archive.sent) < 30
+    assert archive_events.retry_after_seconds(asked) is None
+
+
 def test_a_scan_that_cannot_outlast_the_pause_ends_with_what_it_has(monkeypatch):
     archive = FakeArchive(lambda n, url: FakeResponse(429, {"Retry-After": "3600"}) if n > 30
                           else FakeResponse(), latency=0.5).install(monkeypatch, scraper)
