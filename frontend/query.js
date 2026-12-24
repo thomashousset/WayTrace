@@ -170,8 +170,12 @@ const Query = (() => {
   // given the place that follows it.
   function _places(tree) {
     const st = [];
+    let steps = 0;
     const add = (s) => { if (st.length >= STATES_MAX) throw new Refused('big'); st.push(s); return st.length - 1; };
     const make = (n, next) => {
+      // "()" is no place at all: repeated, and that repeated, it would be
+      // counted a million million times without ever reaching STATES_MAX.
+      if (++steps > 100 * STATES_MAX) throw new Refused('big');
       if (n.t === 'set') return add({ has: n.has, next });
       if (n.t === 'at') return add({ at: n.at, next });
       if (n.t === 'seq') return n.list.reduceRight((k, x) => make(x, k), next);
