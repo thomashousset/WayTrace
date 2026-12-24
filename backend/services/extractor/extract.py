@@ -1603,7 +1603,7 @@ def _kept_comment(comment: str, limit: int) -> dict:
 
 
 def _cat_html_comments(ctx: ExtractionContext) -> None:
-    from .assigned_secrets_extract import find_secrets, mask_secrets
+    from .assigned_secrets_extract import find_secrets, mask_secrets, without
     store = ctx.accum["html_comments"]
     code = None
     for start, body in iter_comments(ctx.raw_text):
@@ -1620,7 +1620,7 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
             comment = comment[:_COMMENT_READ]
         clear = comment
         comment, credential = read_comment(comment)
-        comment = mask_secrets(comment)
+        comment = without(mask_secrets(comment), ctx.cache.get("secrets", ()))
         if not credential and "****" in comment and (secrets := find_secrets(clear)):
             credential = sha8(secrets[0].secret)
         # What a long comment is, it says at its beginning.
@@ -1655,15 +1655,19 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
 
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
-    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx))
+    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx), secrets=ctx.cache.get("secrets", ()))
 
 
 def _cat_hidden_fields(ctx: ExtractionContext) -> None:
     # Pass ctx.tree so the sub-extractor doesn't re-parse the HTML. On a
     # 500-page scan this removes ~5 redundant HTMLParser allocations per
     # page × 500 pages = 2500 saved parses.
+    from .assigned_secrets_extract import without
     store = ctx.accum["hidden_fields"]
     for field in extract_hidden_fields(ctx.html, tree=ctx.tree):
+        shown = without(field["value"], ctx.cache.get("secrets", ()))
+        if shown != field["value"]:
+            field.update(value=shown, secret_sha8=sha8(field["value"]))
         key = f"{field['name']}:{field['value']}:{field.get('full_length', '')}:{field.get('secret_sha8', '')}"
         update_entity(store, key, ctx.month, field)
         # The same field in another form: where that one leads.
