@@ -124,7 +124,7 @@
       --mono: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
       --fs-2xs: .6875rem;  --fs-xs: .75rem;   --fs-sm: .8125rem;  --fs-base: .875rem;
       --fs-md: 1rem;       --fs-lg: 1.25rem;  --fs-xl: 1.75rem;   --fs-2xl: 2.25rem;
-      --fs-domain: 1.5rem;
+      --fs-domain: 1.5rem;  --fs-val: .84375rem;  --tk: 1;
       --fw-regular: 400;   --fw-medium: 500;  --fw-semibold: 500;   /* two weights: only the name in the bar goes past 500 */
       --lh-tight: 1.2;     --lh-snug: 1.4;    --lh-body: 1.55;
       --ls-tight: -.015em; --ls-normal: 0;    --ls-caps: .06em;
@@ -162,6 +162,11 @@
     }
     @media (min-width: 640px)  { :root { --gutter: 24px; } }
     @media (min-width: 1440px) { :root { --gutter: 32px; } }
+    /* The reader's own size of text (display.js). */
+    :root[data-text="large"] {
+      --fs-2xs: .75rem; --fs-xs: .8125rem; --fs-sm: .9375rem; --fs-base: 1rem; --fs-md: 1.125rem; --fs-val: .96875rem;
+      --tk: 1.15; --w-rail: 268px; --w-detail: 500px;
+    }
     @media (pointer: coarse)   { :root { --h-sm: 36px; --h-md: 44px; --h-lg: 48px; } }
 
     /* ===== BASE ===== */
@@ -1393,7 +1398,7 @@
     .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: 1.75rem; font-weight: var(--fw-medium); letter-spacing: -.01em; line-height: var(--lh-tight); }
     .results-domain-tag:not(:empty) { font-size: var(--fs-base); color: var(--warn); }
     .rp-id { display: contents; }
-    .results-domain-row { flex: 1; min-width: 0; }
+    .results-domain-row { flex: 1 1 320px; min-width: min(100%, 240px); }
     .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
     .res-fav { width: 26px; height: 26px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
@@ -1794,26 +1799,66 @@
        the filters it opens, the values seen with it, its captures. */
     .fd-pos { margin-left: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .fd-val { display: grid; justify-items: start; gap: var(--sp-2); }
+    .fd-val { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+    .fd-val > .fd-hero-value { grid-column: 1 / -1; }
+    /* The buttons beside "Copy", the note and what is said of it across. */
+    .fd-case { display: contents; }
+    .fd-case > * { grid-column: 1 / -1; }
+    .fd-case > .fd-case-b { grid-column: 2; }
+    .fd-case-b { display: flex; flex-wrap: wrap; gap: var(--sp-0-5); }
+    .fd-case-b .btn { padding: 0 var(--sp-2); }
+    .fd-case-b .btn[aria-pressed="true"], .fd-case-b .btn[aria-expanded="true"] { background: var(--surface3); color: var(--text); }
+    .fd-case-n { width: 100%; height: auto; padding: var(--sp-2); resize: vertical; font: var(--fw-regular) var(--fs-base)/var(--lh-body) var(--font); }
+    .fd-case .fd-note { margin: 0; }
+    .fd-note.is-warn { color: var(--warn); }
     .fd-hero-value { font: var(--fw-regular) 1rem/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
     .fd-dl { margin-top: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); }
     .fd-dl > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
     .fd-dl dt { color: var(--text-dim); }
     .fd-dl dd { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-variant-numeric: tabular-nums; }
     .fd-dl code { font-size: var(--fs-sm); }
-    .fd-dl .shape { margin-right: var(--sp-2); }
     .fd-why { display: block; color: var(--text-dim); }
-    .fd-dl a, .fd-caps a, .fd-body .fd-srcs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .fd-dl a:hover, .fd-caps a:hover { text-decoration-color: var(--accent); }
+    .fd-dl a, .fd-caps a, .fd-out a, .fd-body .fd-srcs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .fd-dl a:hover, .fd-caps a:hover, .fd-out a:hover { text-decoration-color: var(--accent); }
     .fd-body section { margin-top: var(--sp-6); }
     .fd-body h3 { margin-bottom: var(--sp-1); font-size: 1rem; font-weight: var(--fw-medium); }
+    .fd-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+    .fd-h .btn-link { font-size: var(--fs-sm); }
     .fd-n { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .fd-gos, .fd-caps { list-style: none; font-size: var(--fs-base); line-height: var(--lh-body); }
-    .fd-gos li, .fd-caps li { border-top: 1px solid var(--border-subtle); }
-    .fd-go { display: grid; width: 100%; padding: var(--sp-1-5) 0; border: 0; background: none; text-align: left; color: var(--text); }
-    .fd-go:hover { background: var(--surface2); }
-    .fd-go code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-dim); }
+    .fd-gs, .fd-caps { list-style: none; font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-gs > li, .fd-caps li { border-top: 1px solid var(--border-subtle); }
+    /* What is in common, its value, how many others, the filter: four columns
+       that hold from one group to the next. */
+    .fd-gs > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    .fd-gt {
+      display: grid; grid-template-columns: 14px 112px minmax(0, 1fr) 40px; align-items: baseline; gap: 0 var(--sp-2); min-width: 0;
+      padding: var(--sp-1-5) 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text);
+    }
+    .fd-gt > .ic { align-self: start; margin-top: 4px; color: var(--text-dim); transition: transform var(--dur-1); }
+    span.fd-gt > .ic { visibility: hidden; }
+    .fd-gt[aria-expanded="true"] > .ic { transform: rotate(90deg); }
+    button.fd-gt:hover { background: var(--surface2); }
+    .fd-gl { overflow-wrap: anywhere; }
+    .fd-gk { overflow-wrap: anywhere; font-size: var(--fs-sm); }
+    .fd-gn { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .fd-gf { padding: var(--sp-1-5) 0 var(--sp-1-5) var(--sp-3); font-size: var(--fs-sm); line-height: 1.6; }
+    .fd-gs .fd-near { grid-column: 1 / -1; width: calc(100% - 22px); margin: 0 0 var(--sp-2) 22px; }
+    /* Where to look it up, and what that tells. */
+    .fd-out { width: 100%; border-collapse: collapse; font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-out th { padding: var(--sp-1) 0; text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
+    .fd-out td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); vertical-align: baseline; color: var(--text); }
+    .fd-out th:first-child, .fd-out td:first-child { width: 172px; padding-right: var(--sp-3); }
+    .fd-out .btn-link { font-size: inherit; }
+    .fd-say { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .fd-back { align-self: stretch; flex: none; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border-subtle); border-radius: 0; text-align: left; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A noted value: a filter on itself, and its copy. */
+    .fd-nv { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+    .fd-nv code { overflow-wrap: anywhere; white-space: pre-wrap; }
+    .fd-nv .r2-copy { width: 24px; height: 22px; margin-left: auto; }
+    .fd-only { min-width: 0; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text); }
+    .fd-only:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
     .fd-near { width: 100%; border-collapse: collapse; font-size: var(--fs-base); line-height: var(--lh-snug); }
-    .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: baseline; }
+    .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: top; line-height: 1.5; }
     .fd-near td:nth-child(2) { width: 112px; padding-inline: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .fd-near td:nth-child(3) { width: 1%; text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
     .fd-near + .btn { margin-top: var(--sp-2); }
@@ -1823,6 +1868,14 @@
     .fd-caps span { overflow-wrap: anywhere; color: var(--text-dim); }
     .fd-more > summary { padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); cursor: pointer; }
     .fd-hash-v { overflow-wrap: anywhere; user-select: all; }
+    /* Under a finger, every line of the detail is one to press. */
+    @media (pointer: coarse) {
+      .fd-gt, .fd-gf { min-height: 44px; padding-block: 11px; }
+      .fd-gt > .ic { margin-top: 5px; }
+      .fd-cooccur-item, .fd-out a, .fd-out .btn-link { display: inline-block; padding-block: 7px; }
+      .fd-near td:nth-child(n+2) { padding-top: calc(var(--sp-1-5) + 7px); }
+      .fd-nv .r2-copy { width: 36px; height: 36px; margin-block: -6px; }
+    }
     .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
 
     /* A copy control outside the report rows (markup this file does not render). */
@@ -1903,6 +1956,17 @@
     .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
     .st-mark::before { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; background: var(--tier-leak); opacity: var(--n); }
     .st-mark:hover::before, .st-mark:focus-visible::before { opacity: 1; height: 10px; top: 1px; }
+    /* What the site ran on, named where it began: a line down the drawing,
+       and the name as far as the next one. */
+    .st-cut { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 38%, transparent); pointer-events: none; }
+    .st-eras { position: relative; height: 24px; }
+    .st-era {
+      position: absolute; left: var(--x); top: 0; width: var(--w); height: 100%; padding: 0 var(--sp-2) 0 6px; border: 0; background: none;
+      text-align: left; font: var(--fw-regular) var(--fs-sm)/1 var(--font); color: var(--text);
+    }
+    .st-era.is-first { padding-left: var(--gutter); }
+    .st-era > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+    .st-era:hover > span, .st-era.on > span { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
     .st-axis { position: relative; height: 18px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .st-axis span { position: absolute; left: var(--x); transform: translateX(-50%); }
     .st-axis .is-l { left: var(--gutter); transform: none; }
@@ -1933,8 +1997,9 @@
     .strata.is-new .st-fig { animation: st-lay 700ms var(--ease-in-out) both; }
     @keyframes st-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
     @container strata (max-width: 760px) {
-      .st-pin-l, .st-axis .is-minor { display: none; }
+      .st-pin-l, .st-axis .is-minor, .st-axis .is-late, .st-era-x { display: none; }
     }
+    @media (pointer: coarse) { .st-eras { height: 36px; } }
     .strata-mini { padding: 0; }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* The highlights, one line each. */
@@ -1953,6 +2018,7 @@
     .glyph-removed { border: 1.5px solid var(--state-removed); }
     /* Page gone: a cross. Not read again: a half disc. */
     .glyph-pagegone { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%); }
+    .glyph-quiet { background: var(--state-absent); }
     .glyph-unread { border: 1.5px solid var(--state-absent); background: linear-gradient(90deg, var(--state-absent) 50%, transparent 50%); }
     .glyph-undet { width: 10px; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 6px, var(--state-absent) 6px 9px, transparent 9px); }
 
@@ -1963,6 +2029,7 @@
     .rq-row1 { padding: var(--sp-1-5) 0; }
     .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
     .rq-filter { flex: 1 1 auto; min-width: 0; }
+    #report2:is(.is-urls, .is-alone) .rq-find { justify-content: flex-end; }
     .rq-filter .field { width: 100%; }
     .rq-cat { display: none; }
     /* The views: words, the open one in full colour on a stronger ground. */
@@ -1974,11 +2041,36 @@
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
     .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .r2-qhelp { width: min(560px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
-    .r2-qhelp td { padding: 3px 0; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text); vertical-align: top; }
-    .r2-qhelp td:first-child { padding-right: var(--sp-4); white-space: nowrap; }
-    .r2-qhelp code { font-size: var(--fs-sm); }
-    .r2-qerr { margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--warn); }
+    .r2-qhelp { width: min(660px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
+    .r2-qhelp table { width: 100%; border-collapse: collapse; }
+    .r2-qhelp td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); vertical-align: top; }
+    .r2-qhelp tr:first-child td { border-top: 0; }
+    .r2-qhelp td:first-child { width: 47%; padding-right: var(--sp-4); }
+    .r2-qhelp td code { display: inline-block; margin-right: var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    /* The cross that empties the field stands where its shortcut was. */
+    .r2-filterx { position: absolute; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: calc(100% - 6px); padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--bg); color: var(--text-dim); }
+    .r2-filterx:hover { background: var(--surface3); color: var(--text); }
+    .field > .input:has(~ .r2-filterx:not([hidden])) { padding-right: 34px; }
+    .r2-qhelp { max-height: min(640px, calc(100vh - 220px)); overflow-y: auto; }
+    .r2-qhelp h3 { margin: var(--sp-3) 0 var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+    /* Every field of the report with how many findings have it. */
+    .r2-qfs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 var(--sp-3); }
+    .r2-qfs button { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); min-width: 0; padding: 3px var(--sp-1); border: 0; border-radius: var(--radius-sm); background: none; text-align: left; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-qfs button:hover { background: var(--surface2); }
+    .r2-qfs code { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+    .r2-qerr { margin-bottom: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .r2-qerr ul { list-style: none; }
+    .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
+    /* What the reader decided of a row. */
+    .r2-rev { margin-left: var(--sp-1); font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
+    .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
+    .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .wt-menu-tick { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text); }
+    /* Why a row is there, when its value does not say so. */
+    .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
+    .r2-why code { font-size: var(--fs-sm); color: var(--text); }
+    .r2-why mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
     #report2.is-alone .r2-rail, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
     #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-alone .r2-main { padding-left: 0; }
@@ -2044,7 +2136,7 @@
     .r2-dhead .r2-name { font-size: 1.0625rem; font-weight: var(--fw-medium); line-height: var(--lh-snug); color: var(--text); }
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
-    .r2-groupby select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
     .r2-dhead .lvl .shape { width: 10px; height: 10px; }
     .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
@@ -2086,6 +2178,7 @@
     /* The heading of a group of rows. */
     .r2-grow > th { height: 38px; padding: var(--sp-3) var(--sp-2) var(--sp-1); text-align: left; vertical-align: bottom; background: var(--bg); border-bottom: 1px solid var(--border); font: var(--fw-medium) var(--fs-base)/1.5 var(--font); color: var(--text); }
     .r2-gl { overflow-wrap: anywhere; }
+    .r2-gl code { font-size: .84375rem; }
     .r2-gn { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-grow .btn-link { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-size: var(--fs-sm); }
     a.btn-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
@@ -2105,22 +2198,30 @@
     .th-lbl { display: block; margin-bottom: var(--sp-0-5); }
     .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
     .dt thead .c-sel { padding-top: 0; }
-    .dt .c-cat { width: 184px; }
-    .dt .c-state { width: 106px; white-space: nowrap; }
-    .dt .c-trace { width: 112px; }
+    .dt .c-cat { width: calc(184px * var(--tk)); }
+    .dt .c-note { width: calc(190px * var(--tk)); }
+    .dt tbody .c-note { overflow-wrap: anywhere; }
+    .dt .c-note code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-sm); }
+    .dt .c-page { width: calc(200px * var(--tk)); }
+    .dt tbody .c-page { overflow-wrap: anywhere; }
+    .dt .c-state { width: calc(106px * var(--tk)); white-space: nowrap; }
+    .dt .c-trace { width: 190px; }
     .dt tbody .c-trace { padding-top: 9px; }
-    .dt .c-first { width: 71px; }
-    .dt .c-last { width: 71px; }
-    .dt .c-occ { width: 76px; }
+    .dt .c-first { width: calc(71px * var(--tk)); }
+    .dt .c-last { width: calc(71px * var(--tk)); }
+    .dt .c-occ { width: calc(76px * var(--tk)); }
     .dt .c-src { width: 108px; }
     .dt .c-links { width: 96px; white-space: nowrap; }
     .dt .c-copy { width: 62px; padding-top: 3px; padding-left: 0; text-align: right; white-space: nowrap; }
-    @container dt (max-width: 1040px) { .dt.findings .c-trace, .dt.findings .c-first { display: none; } }
-    @container dt (max-width: 760px) { .dt.findings .c-state { display: none; } }
+    /* Columns give way in a narrow list, unless the reader chose their own. */
+    @media (min-width: 1200px) {
+      @container dt (max-width: 1040px) { :where(:root[data-cols="default"]) .dt.findings .c-trace, :where(:root[data-cols="default"]) .dt.findings .c-first { display: none; } }
+      @container dt (max-width: 760px) { :where(:root[data-cols="default"]) .dt.findings .c-state { display: none; } .dt .c-note, .dt .c-page { width: 140px; } }
+    }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
        cut, selectable for copy-paste. What qualifies it follows as words. */
-    .r2-val-text { font: var(--fw-regular) .84375rem/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
+    .r2-val-text { font: var(--fw-regular) var(--fs-val)/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
     .r2-val-text mark, .c-val mark { background: var(--mark); color: var(--text); border-radius: 2px; }
     .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
     /* A state as a word, after its shape. */
@@ -2162,7 +2263,7 @@
     .trace-b { position: absolute; z-index: 2; left: var(--b); top: 4px; width: 8px; height: 8px; margin-left: -3px; border-radius: var(--radius-full); }
     .trace.is-present .trace-b { background: var(--state-present); }
     .trace.is-removed .trace-b { background: var(--row-bg, var(--bg)); border: 1.5px solid var(--state-removed); }
-    .trace.is-undet .trace-b, .trace.is-unread .trace-b, .trace.is-pagegone .trace-b { display: none; }
+    .trace.is-undet .trace-b, .trace.is-unread .trace-b, .trace.is-quiet .trace-b, .trace.is-pagegone .trace-b { display: none; }
     /* The sample of the home page draws its span as one bar. */
     .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 5px; height: 6px; background: var(--trace); }
     .axis { position: relative; display: block; height: 14px; }
@@ -2185,7 +2286,7 @@
       background: var(--surface2); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); color: var(--text);
     }
     .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
-    .selbar-n b { font-variant-numeric: tabular-nums; }
+    .selbar-n b { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
 
     /* The timeline: one table whose last column is an axis of the years.
        What moved first, then a line a category, then the log. */
@@ -2259,7 +2360,7 @@
        line. */
     @media (max-width: 1599px) {
       .dt .c-src { display: none; }
-      .dt .c-trace { width: 140px; }
+      .dt .c-trace { width: 132px; }
     }
     @media (max-width: 1199px) {
       .findings, .findings > tbody { display: block; }
@@ -2279,6 +2380,7 @@
       .findings .c-val { order: 1; flex: 1 1 calc(100% - 72px); }
       .findings .c-copy { order: 2; margin: -4px -4px 0 auto; align-self: flex-start; }
       .findings .c-cat { order: 3; }
+      .findings .c-note, .findings .c-page { order: 3; max-width: 100%; font-size: var(--fs-sm); color: var(--text-dim); }
       .findings .c-state { order: 4; }
       .findings .c-trace { order: 5; flex: 1 1 56px; }
       .findings .c-first { order: 6; }
@@ -2293,17 +2395,137 @@
       .findings > tbody > tr.r2-more-row { display: block; }
       .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
     }
+    /* ---- The reader's display (display.js, data-* on <html>) ----
+       The menu: one question a block, its answers as words. */
+    .r2-dsp { width: min(480px, calc(100vw - 2 * var(--gutter))); max-height: calc(100vh - 120px); overflow-y: auto; padding: var(--sp-2) var(--sp-4) var(--sp-3); }
+    .dsp { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .dsp-f { min-width: 0; padding: var(--sp-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); }
+    .dsp-f legend { float: left; width: 104px; padding: 3px 0; color: var(--text-dim); }
+    .dsp-f.is-list legend, .dsp-f.is-cols legend { float: none; width: auto; padding: 0; }
+    .dsp-f:not(.is-list):not(.is-cols) { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+    .dsp-f.is-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-3); }
+    .dsp-f.is-cols:disabled { opacity: .55; }
+    .dsp-o { display: flex; align-items: baseline; gap: var(--sp-2); padding: 3px 0; cursor: pointer; }
+    .dsp-o input { flex: none; align-self: flex-start; margin-top: 3px; accent-color: var(--accent-fill); }
+    .dsp-o small { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .dsp-foot { padding-top: var(--sp-3); }
+    .themes-display { max-width: 640px; font-size: var(--fs-base); }
+
+    /* The sort as a choice, where the head of the table is not on screen. */
+    .r2-sortby { display: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
+    .r2-sortby label { display: inline-flex; align-items: center; gap: var(--sp-2); }
+    .r2-sortby select { width: auto; max-width: 180px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-sortby .is-desc .ic { transform: rotate(180deg); }
+    :root[data-view="list"] .r2-sortby, :root[data-view="values"] .r2-sortby { display: inline-flex; }
+    @media (max-width: 1199px) { .r2-sortby { display: inline-flex; } }
+
+    /* Compact: one line per value, whatever it holds. */
+    :root[data-view="compact"] .dt.findings tbody td { height: 26px; padding-top: 1px; padding-bottom: 1px; }
+    :root[data-view="compact"] .dt.findings tbody .c-sel { padding-top: 5px; }
+    :root[data-view="compact"] .dt.findings tbody .c-trace { padding-top: 5px; }
+    :root[data-view="compact"] .dt.findings tbody .c-copy { padding: 0 var(--sp-2) 0 0; }
+    :root[data-view="compact"] .findings .r2-copy { height: 24px; }
+    :root[data-view="compact"] .findings :is(.c-val, .c-note, .c-page) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .r2-val-text { white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .c-note code { display: inline; }
+    :root[data-view="compact"] .findings .r2-why { display: inline; margin-left: var(--sp-3); }
+    :root[data-view="compact"] .r2-grow > th { height: 32px; padding-top: var(--sp-2); }
+    @media (max-width: 1199px) {
+      :root[data-view="compact"] .findings > tbody > tr.r2-row { flex-wrap: nowrap; padding-block: 2px; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td:not(.c-val):not(.c-last):not(.c-copy):not(.c-sel) { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-val { flex: 1 1 0; }
+      :root[data-view="compact"] .findings .c-last::before { content: none; }
+      :root[data-view="compact"] .findings .c-last { order: 2; }
+      :root[data-view="compact"] .findings .c-copy { order: 3; margin: 0; align-self: center; }
+      :root[data-view="compact"] .findings .c-copy .src-link { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-sel { top: 0; bottom: 0; display: flex; align-items: center; padding: 0; }
+    }
+
+    /* List: the whole value across, what qualifies it on a line under it. */
+    :root[data-view="list"] .findings, :root[data-view="list"] .findings > tbody,
+    :root[data-view="values"] .findings, :root[data-view="values"] .findings > tbody { display: block; }
+    :root[data-view="list"] .findings > thead, :root[data-view="values"] .findings > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row {
+      position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-5); padding: var(--sp-2) var(--sp-2) var(--sp-2) 36px;
+      background: var(--row-bg); border-bottom: 1px solid var(--border-subtle);
+    }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td { display: block; order: 2; flex: none; width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-dim); font-size: var(--fs-sm); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-sel { position: absolute; left: var(--sp-2); top: 12px; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-val { order: 0; flex: 1 1 calc(100% - 100px); color: var(--text); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-copy { order: 1; margin: -3px -4px 0 auto; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-trace { width: 130px; align-self: center; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td:is(.c-note, .c-page) { max-width: 100%; }
+    :root[data-view="list"] .findings .r2-val-text { white-space: pre-wrap; }
+    :root[data-view="list"] .findings .lvl-w { max-width: none; }
+    :root[data-view="list"] .findings .c-last::before { content: "\2192\00a0"; color: var(--text-faint); }
+    :root[data-view="list"] .findings .c-first + .c-last { margin-left: calc(-1 * var(--sp-4)); }
+    :root[data-view="list"] .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
+    :root[data-view="list"] .r2-grow, :root[data-view="values"] .r2-grow, :root[data-view="list"] .r2-more-row, :root[data-view="values"] .r2-more-row,
+    :root[data-view="list"] .r2-more-row > td, :root[data-view="values"] .r2-more-row > td { display: block; }
+    :root[data-view="list"] .r2-grow > th, :root[data-view="values"] .r2-grow > th { display: block; height: auto; }
+
+    /* Values only: as they are, one per line. What is not the value is kept
+       out of a selection, so that dragging over them copies them and nothing
+       else. */
+    :root[data-view="values"] .findings > tbody > tr.r2-row { position: relative; display: block; padding: 1px var(--sp-2) 1px 36px; background: var(--row-bg); }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+    :root[data-view="values"] .findings .r2-val-text { white-space: pre-wrap; }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td:is(.c-sel, .c-copy) { position: absolute; top: 4px; user-select: none; }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td.c-sel { left: var(--sp-2); }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td.c-copy { right: var(--sp-2); }
+    :root[data-view="values"] .findings :is(.r2-copy, .r2-chip, .r2-why, .r2-rev, .src-b), :root[data-view="values"] .r2-grow > th .btn-link { display: none; }
+    :root[data-view="values"] .r2-grow { user-select: none; }
+
+    /* The strata: reduced to a thread, or not at all. */
+    :root[data-strata="off"] .rp-strata { display: none; }
+    :root[data-strata="small"] .rp-strata .strata { --st-h: 32px; }
+    :root[data-strata="small"] .rp-strata :is(.st-head, .st-lane, .st-eras, .st-peak) { display: none; }
+
+    /* The filters behind their button, on any width: the sheet of a phone,
+       as a panel from the left. */
+    @media (min-width: 640px) {
+      :root[data-rail="off"] .r2-body { grid-template-columns: minmax(0, 1fr); }
+      :root[data-rail="off"] .r2-main { padding-left: 0; }
+      :root[data-rail="off"] .rq-cat { display: inline-flex; align-items: center; }
+      :root[data-rail="off"] .r2-rail { display: none; }
+      :root[data-rail="off"] .r2-rail.is-open {
+        display: block; position: fixed; top: var(--h-nav); bottom: 0; left: 0; z-index: var(--z-drawer); width: min(320px, 100vw); max-height: none;
+        padding: 0 var(--sp-4) var(--sp-8); background: var(--bg); border-right: 1px solid var(--border); box-shadow: var(--shadow-modal);
+      }
+      :root[data-rail="off"] .r2-rail.is-open .r2-sheet-h {
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 48px;
+        margin-bottom: var(--sp-2); background: var(--bg); border-bottom: 1px solid var(--border);
+      }
+      :root[data-rail="off"] .r2-rail.is-open .r2-sheet-h h2 { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+
+      /* The detail at the bottom, in columns, for a list that keeps its width. */
+      :root[data-detail="bottom"] .fd-drawer { top: auto; left: 0; width: auto; height: min(46vh, 520px); border-left: 0; border-top: 1px solid var(--border); background: var(--bg); transform: translateY(100%); }
+      :root[data-detail="bottom"] .fd-drawer.open { transform: none; box-shadow: none; }
+      :root[data-detail="bottom"] body.fd-open #view-results { padding-bottom: min(46vh, 520px); }
+      :root[data-detail="bottom"] .fd-header { height: 40px; padding-left: var(--gutter); }
+      :root[data-detail="bottom"] .fd-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: start; gap: var(--sp-5) var(--sp-10); padding-inline: var(--gutter); }
+      :root[data-detail="bottom"] .fd-body > * { min-width: 0; margin-top: 0; }
+      :root[data-detail="bottom"] .fd-body > .fd-dl > div:first-child { border-top: 0; }
+    }
+    /* On a phone: no column of filters to hide, no side to put the detail on,
+       and the table is already a list. */
+    @media (max-width: 639px) {
+      .dsp-wide { display: none !important; }
+      .dsp-o { min-height: 44px; align-items: center; }
+      .dsp-o input { align-self: center; margin-top: 0; }
+    }
+
     /* From 1180px the detail of a finding is a column beside the table, not
        a drawer over it: the page leaves it the room and stays usable. */
     @media (min-width: 1180px) {
-      body.fd-open #report2 { padding-right: calc(var(--w-detail) - var(--gutter) + var(--sp-6)); }
-      .fd-drawer, .fd-drawer.open { top: var(--h-nav); width: var(--w-detail); box-shadow: none; background: var(--bg); }
+      :root[data-detail="right"] body.fd-open #view-results { padding-right: var(--w-detail); }
+      :root[data-detail="right"] body.fd-open .rp-strata { margin-inline: calc(-1 * var(--gutter)); }
+      :root[data-detail="right"] .fd-drawer { top: var(--h-nav); width: var(--w-detail); box-shadow: none; background: var(--bg); }
     }
 
     /* A phone: the query bar is not sticky (its rows would take the screen),
        the rail is a sheet opened from it, a finding takes two lines. */
     @media (max-width: 639px) {
-      .rp-query { position: static; }
       .rq-cat { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: space-between; }
       .rq-cat > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
       /* The icon alone on screen; the word stays in the name of the tab
@@ -2313,7 +2535,17 @@
         overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
       }
       .rq-filter { flex: 1 1 100%; max-width: none; }
+      .rq-find { flex: 1 1 100%; flex-wrap: wrap; }
+      .rq-find > .wt-menu { flex: 1 1 auto; position: static; }
+      .rq-find > .wt-menu > summary { width: 100%; justify-content: center; }
+      .rp-query { position: relative; top: 0; }
+      .rq-find > .wt-menu > .wt-menu-pop { left: 0; right: 0; top: auto; width: auto; min-width: 0; margin-top: var(--sp-1-5); }
+      .r2-qhelp td { display: block; width: auto; padding: var(--sp-1) 0; }
+      .r2-qhelp td:first-child { width: auto; padding-bottom: 0; }
+      .r2-qhelp td + td { padding-top: 0; border-top: 0; }
+      .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
+      .st-peak { top: 2px; }
       .r2-views { flex: 1 1 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
@@ -2329,12 +2561,18 @@
       .r2-sheet-h h2 { font-size: var(--fs-md); }
       .r2-rlink, .r2-rall, .r2-rgh { min-height: 44px; font-size: var(--fs-base); }
       .r2-main { padding: var(--sp-4) 0; }
-      .findings > tbody > tr.r2-row > td.c-cat, .findings > tbody > tr.r2-row > td.c-occ { display: none; }
+      :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-cat, :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-occ { display: none; }
       /* Two lines, not three: the second holds the state, the trace and
          both dates in 320px. */
       .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
       .findings .trace { min-width: 36px; }
-      .r2-dtools { margin-left: 0; }
+      :where(:root[data-cols="default"][data-view="table"]) .findings.has-note > tbody > tr.r2-row > td.c-trace { display: none; }
+      /* Sorting and gathering side by side, each name over its choice. */
+      .r2-dtools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); width: 100%; margin-left: 0; }
+      .r2-dtools label { display: grid; flex: 1; gap: 2px; }
+      .r2-dtools .r2-sortby { align-items: end; }
+      .r2-dtools select { width: 100% !important; max-width: none !important; }
+      .r2-dtools .r2-copycol { justify-self: start; padding-left: 0; }
       /* A line of the timeline takes two: the category and its count, then
          its years under them. The axis stays, alone, as the head. */
       .tl-dt, .tl-dt thead, .tl-dt tbody { display: block; }

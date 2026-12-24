@@ -13,14 +13,22 @@ sends a request. For one page:
 * ``unread``     more recent captures of it exist that say nothing: not
                  downloaded, cut short, or not the page (not_the_page.py).
                  Dated by the last reading, with or without the value.
-* ``present``    the last capture known of it shows the value. Dated by it.
+* ``present``    the last capture known of it shows the value, and is recent
+                 as the index goes (url_inventory's rule, which calls the
+                 address live). Dated by it.
+* ``quiet``      the same, but the page has not been captured for long: the
+                 value was there on that day and nobody looked since.
 * nothing        when one of its answers cannot be interpreted (a 403, a
                  503), when its last capture is Common Crawl's, or when the
                  index is not there to tell.
 
 A value on several pages is ``present`` if one of them says so, else
 ``unread`` if one does, else ``page_gone``, and ``removed`` only if every page
-proves it. A page nothing can be said of forbids the last two.
+proves it. A page nothing can be said of forbids the last two. A ``quiet`` page
+decides unless another showed the value later: the footer of a site, on every
+page until it was rebuilt in 2017, is gone, though one page the archive forgot
+in 2015 still shows it (``quiet_pages`` counts those). But a name that left
+/contact for /team, itself never captured again, is not: it was last seen there.
 
 One page is one address: host, path and query, http or https, with or without
 a final slash. The bare domain and ``www.`` are two sites that can differ (a
@@ -44,11 +52,11 @@ from services.url_inventory import COL, address_of
 
 from .url_credentials_extract import mask_url_passwords
 
-PRESENT, UNREAD, PAGE_GONE, REMOVED = "present", "unread", "page_gone", "removed"
-STATES = (PRESENT, UNREAD, PAGE_GONE, REMOVED)
+PRESENT, QUIET, UNREAD, PAGE_GONE, REMOVED = "present", "quiet", "unread", "page_gone", "removed"
+STATES = (PRESENT, QUIET, UNREAD, PAGE_GONE, REMOVED)
 PROVED = "proved"
 # What presence writes on a finding.
-FIELDS = ("presence", "presence_at", "proof", "unread", "appeared")
+FIELDS = ("presence", "presence_at", "proof", "unread", "quiet_pages", "appeared")
 
 _WWW_RE = re.compile(r"[a-z][a-z0-9+.-]{0,15}://(?:[^/?#@]{0,200}@)?www\.", re.I)
 _BITS = bytes.maketrans(b"01", b"\x00\x01")
@@ -73,7 +81,11 @@ class Known:
         self.files = None
         self.domain = (inventory or {}).get("domain", "")
         # An index of one capture per address cannot say what came after it.
-        sampling = (inventory or {}).get("summary", {}).get("sampling")
+        summary = (inventory or {}).get("summary", {})
+        sampling = summary.get("sampling")
+        # The month from which a last capture still speaks of today ("" when
+        # the index does not say: every one does).
+        self.recent = (summary.get("recent_since") or "").replace("-", "")
         self.dated = sampling != "one_per_address"
 
     @classmethod
@@ -120,6 +132,7 @@ class Judge:
         self._keys = [_page_key(c.url) for c in captures]
         self._claims = known is not None and known.dated
         self._answers = known.answers if known is not None else {}
+        self._recent = known.recent if known is not None else ""
         # key -> [(timestamp, number when it proves what it lacks, else 0)]
         self._of: dict[tuple, list[tuple[str, int]]] = {}
         self._first: dict[tuple, str] = {}
@@ -227,13 +240,14 @@ class Judge:
         return out
 
     def _state(self, key: tuple, number: int, last: dict) -> tuple:
-        """(state or None, timestamp, proof, unread captures) of one page."""
+        """(state or None, timestamp, proof, unread captures, last sighting) of
+        one page."""
         page = self._page(key)
         capture = self._captures[number - 1]
         other = last.get(page.sibling)
         if other is not None and other > number and page.admits(self._captures[other - 1].timestamp):
             number, capture = other, self._captures[other - 1]
-        read_at, reading = capture.timestamp, number
+        read_at, reading = seen_at, _ = capture.timestamp, number
         # Every whole reading after the last sighting is without the value.
         after = bisect_right(page.whole, (read_at, len(self._captures) + 1))
         absent = page.whole[after] if after < len(page.whole) else None
@@ -241,45 +255,60 @@ class Judge:
             read_at, reading = page.whole[-1]
         unread = len(page.unread) - bisect_right(page.unread, read_at)
         if absent is not None and not unread:
-            return REMOVED, absent[0], absent[1], 0
+            return REMOVED, absent[0], absent[1], 0, seen_at
         if page.gone is not None and page.gone[0] > read_at:
             before = bisect_right(page.unread, page.gone[0]) - bisect_right(page.unread, read_at)
-            return PAGE_GONE, page.gone[0], mask_url_passwords(page.gone[1]), before
+            return PAGE_GONE, page.gone[0], mask_url_passwords(page.gone[1]), before, seen_at
         if unread:
-            return UNREAD, read_at, reading, unread
+            return UNREAD, read_at, reading, unread, seen_at
         if capture.archive != "wayback" or not page.answered or page.unsure > read_at:
-            return None, "", None, 0
-        return PRESENT, read_at, number, 0
+            return None, "", None, 0, seen_at
+        return (PRESENT if read_at >= self._recent else QUIET), read_at, number, 0, seen_at
 
     @staticmethod
     def _presence(states: list[tuple]) -> dict:
         by_state: dict = {}
         for state in states:
             by_state.setdefault(state[0], []).append(state)
-        for name in (PRESENT, UNREAD, None, PAGE_GONE, REMOVED):
+        quiet = by_state.get(QUIET, ())
+        order: tuple = (PRESENT, UNREAD, None, PAGE_GONE, REMOVED)
+        if quiet and PRESENT not in by_state:
+            # Shown elsewhere after the last of the quiet pages was captured?
+            # Then what became of it is told there. Otherwise they decide.
+            last = max(s[4] for s in quiet)
+            if not any(s[4] > last for name in (UNREAD, PAGE_GONE, REMOVED) for s in by_state.get(name, ())):
+                order = (QUIET,)
+        for name in order:
             found = by_state.get(name)
             if not found:
                 continue
             if name is None:
-                return {}
+                # Nothing to say of one page: the quiet ones still say theirs.
+                if not quiet:
+                    return {}
+                name, found = QUIET, quiet
             # Of several pages in that state, the latest: the last sighting,
             # the last reading, the day the last of them went.
-            _, timestamp, proof, _ = max(found, key=lambda s: (s[1], str(s[2])))
+            _, timestamp, proof, *_ = max(found, key=lambda s: (s[1], str(s[2])))
             out = {"presence": name, "presence_at": f"{timestamp[:4]}-{timestamp[4:6]}-{timestamp[6:8]}",
                    "proof": proof}
             unread = sum(s[3] for s in found)
-            return {**out, "unread": unread} if unread else out
+            if unread:
+                out["unread"] = unread
+            if quiet and name not in (PRESENT, QUIET):
+                out["quiet_pages"] = len(quiet)
+            return out
         return {}
 
 
 def merge_presence(into: dict, entry: dict) -> None:
     """Two readings of one value, each judged: what is said of a value on
     the pages of both. ``into`` keeps the capture it was first seen on."""
-    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 3, REMOVED: 4}
+    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 3, REMOVED: 4, QUIET: 5}
     mine, theirs = into.get("presence"), entry.get("presence")
     rank = ranks.get(mine, 2) - ranks.get(theirs, 2)
     if rank > 0 or (rank == 0 and (entry.get("presence_at") or "") > (into.get("presence_at") or "")):
-        for name in ("presence", "presence_at", "proof", "unread"):
+        for name in ("presence", "presence_at", "proof", "unread", "quiet_pages"):
             if name in entry:
                 into[name] = entry[name]
             else:

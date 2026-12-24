@@ -25,7 +25,7 @@ def test_a_layer_is_a_year_of_appearance_and_its_height_what_is_left():
 @needs_node
 def test_a_filtered_set_keeps_the_axis_and_the_colours_of_the_whole():
     out = module("strata.js", ROWS + """const all = M.compute(rows), one = M.compute([rows[2]], { lo: all.lo, hi: all.hi });
-      const p = (m) => /data-k="(\\d+)"[^>]*--p:(\\d+)%/.exec(M.html(m, {}).match(/<path[^>]*data-k="4"[^>]*>/)[0]).slice(1);
+      const p = (m) => /data-k="(\\d+)"[^>]*--f:([^"]+)"/.exec(M.html(m, {}).match(/<path[^>]*data-k="4"[^>]*>/)[0]).slice(1);
       out = { same: String(p(all)) === String(p(one)), n: [all.n, one.n], none: M.compute([], { lo: all.lo, hi: all.hi }).layers.length };""")
     assert out["same"] is True and out["n"][0] == out["n"][1]
     assert out["none"] == 0

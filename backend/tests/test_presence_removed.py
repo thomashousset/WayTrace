@@ -36,7 +36,7 @@ def test_page_never_archived_again_still_shows_the_value():
     ], "acme-atelier.fr")
     jane = _email(r, "jane.doe@acme-atelier.fr")
     # On the last capture of its page: said with the date of that capture.
-    assert (jane["presence"], jane["presence_at"], jane["proof"]) == ("present", "2015-01-01", 1)
+    assert (jane["presence"], jane["presence_at"], jane["proof"]) == ("quiet", "2015-01-01", 1)
 
 
 def test_value_still_on_its_last_capture_is_present():
@@ -55,7 +55,22 @@ def test_removed_needs_every_page_that_carried_it():
         _page("/team", "20160101120000", "jane.doe@acme-atelier.fr"),
         _page("/contact", "20180101120000", "nothing here"),
     ], "acme-atelier.fr")
-    assert _email(r, "jane.doe@acme-atelier.fr")["presence"] == "present"
+    # Last seen on a page nobody captured since: that is what can be said.
+    assert _email(r, "jane.doe@acme-atelier.fr")["presence"] == "quiet"
+
+
+def test_a_page_the_archive_forgot_does_not_keep_a_value_there():
+    # On every page until the site was rebuilt; one page was never captured
+    # again, two years before the others lost it.
+    r = extract_all([
+        _page("/old", "20150101120000", "jane.doe@acme-atelier.fr"),
+        _page("/contact", "20150101120000", "jane.doe@acme-atelier.fr"),
+        _page("/contact", "20161201120000", "jane.doe@acme-atelier.fr"),
+        _page("/contact", "20170301120000", "a new site"),
+        _page("/", "20200101120000", "a new site"),
+    ], "acme-atelier.fr")
+    jane = _email(r, "jane.doe@acme-atelier.fr")
+    assert (jane["presence"], jane["presence_at"], jane["quiet_pages"]) == ("removed", "2017-03-01", 1)
 
 
 def test_pages_arriving_out_of_order_are_judged_by_date():

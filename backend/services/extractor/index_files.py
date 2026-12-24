@@ -48,6 +48,8 @@ class IndexFiles:
         summary = inventory.get("summary") or {}
         # One capture per address cannot say what the others were answered.
         self._every = summary.get("sampling") != "one_per_address"
+        # From this month on, a last capture still speaks of today (presence.py).
+        self._recent = summary.get("recent_since") or ""
         self._answers: dict[str, dict] = {}
         self._paths: dict[str, list[dict]] = {}
         self._files = []
@@ -120,7 +122,8 @@ class IndexFiles:
             seen.update(presence="page_gone", presence_at=_day(gone[0]), proof=_link(gone[0], urls[gone[2]]))
         elif entry[COL["last"]][0] == ok[0]:
             # The last capture known of it is that one.
-            seen.update(presence="present", presence_at=seen["copy_at"], proof=seen["copy_url"])
+            seen.update(presence="present" if seen["copy_at"] >= self._recent else "quiet",
+                        presence_at=seen["copy_at"], proof=seen["copy_url"])
         return seen
 
 

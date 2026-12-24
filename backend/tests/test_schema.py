@@ -177,6 +177,7 @@ FINDING = {
     "presence_at": F(STR, required=False),
     "proof": F((INT, STR), required=False),
     "unread": F(INT, required=False),
+    "quiet_pages": F(INT, required=False),
     "appeared": F(STR, required=False, enum={"proved"}),
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
@@ -237,6 +238,7 @@ JSONL_FINDING = {
     "presence_at": F((STR, NULL)),
     "proof_url": F((STR, NULL)),
     "unread": F((INT, NULL)),
+    "quiet_pages": F((INT, NULL)),
     "appeared": F((STR, NULL), enum={"proved", None}),
     "source_url": F((STR, NULL)),
     "source_captured_at": F((STR, NULL)),
@@ -331,10 +333,10 @@ def _says_when_and_why(item: dict, table: list, states: Counter) -> None:
     address = proof if isinstance(proof, str) else capture_address(table, proof)
     assert re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", day) and f"/web/{day.replace('-', '')}" in address, item
     if item.get("source") == "index":
-        assert isinstance(proof, str) and state in ("present", "page_gone"), item     # a capture nobody read
+        assert isinstance(proof, str) and state in ("present", "quiet", "page_gone"), item     # a capture nobody read
         return
     shown = isinstance(proof, int) and any(a <= proof <= b for a, b in spans_of(item["pages"]))
-    assert shown if state == "present" else (state == "unread" or not shown), item
+    assert shown if state in ("present", "quiet") else (state == "unread" or not shown), item
     assert (item.get("unread", 0) > 0) if state == "unread" else (state == "page_gone" or "unread" not in item), item
     assert isinstance(proof, str) == (state == "page_gone"), item
     if state == "removed":

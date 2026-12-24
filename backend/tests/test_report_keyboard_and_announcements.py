@@ -237,8 +237,10 @@ def test_a_row_box_says_which_value_it_selects():
 
 
 def test_the_values_seen_with_one_are_buttons():
-    drawer = _fn("renderFindingDrawer")
-    assert '<button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(x.f.id)})">' in drawer
+    drawer = _fn("_fdRow")
+    assert '<button type="button" class="fd-cooccur-item" onclick="report2Follow(${Number(x.id)})">' in drawer
+    # From there, a way back to the value one came from.
+    assert "openFindingDrawer(id)" in _fn("report2Follow") and "openFindingDrawer(id)" in _fn("report2Back")
     assert '<div class="fd-cooccur-item"' not in drawer
 
 

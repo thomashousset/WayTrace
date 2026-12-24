@@ -54,7 +54,7 @@ def test_every_finding_line_has_the_same_keys():
     keys = {tuple(f) for f in findings}
     assert len(keys) == 1
     assert next(iter(keys)) == ("record", "domain", "category", "level", "value", "first_seen", "last_seen",
-                                "occurrences", "presence", "presence_at", "proof_url", "unread", "appeared",
+                                "occurrences", "presence", "presence_at", "proof_url", "unread", "quiet_pages", "appeared",
                                 "source_url", "source_captured_at",
                                 "source_page_id", "pages", "last_source_url", "sources", "attrs")
     email, endpoint, phone = findings
