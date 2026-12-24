@@ -63,10 +63,14 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp ../.env.example ../.env
-uvicorn main:app --reload     # http://localhost:8000
+uvicorn main:app --no-proxy-headers     # http://localhost:8000
 ```
 
-Rechargement à chaud avec Docker : `docker compose -f docker-compose.dev.yml up`.
+`--no-proxy-headers` laisse l'adresse du client à WayTrace, qui ne croit un
+proxy que si vous dites qu'il y en a un (`TRUST_PROXY_HEADERS`). Pour travailler
+sur le code, ajoutez `--reload`, ou lancez
+`docker compose -f docker-compose.dev.yml up` ; le bouton de redémarrage de la
+page Réglages ne marche pas dans ce mode.
 
 Hébergé sur [waytrace.org](https://waytrace.org) si vous préférez ne rien
 installer. La version auto-hébergée n'a pas de comptes, un plafond de captures

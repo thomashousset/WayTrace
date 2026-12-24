@@ -42,4 +42,7 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 # every /api/s/{url_id} capability token to the log. The reverse proxy already
 # records requests (with those tokens redacted), and the healthcheck alone
 # produced two lines a minute of pure noise.
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# --no-proxy-headers: uvicorn believes X-Forwarded-For from 127.0.0.1 by
+# default, before the application sees the request and whatever
+# TRUST_PROXY_HEADERS says. services/ip_utils.py reads those headers itself.
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]
