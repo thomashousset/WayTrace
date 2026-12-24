@@ -38,6 +38,10 @@ REFUSED_DOMAIN = "walled-garden.example"      # the index answers 403
 TIMEOUT_DOMAIN = "slow-index.example"         # the index does not answer in time
 RUNNING_DOMAIN = "northwind-logistics.example"   # its download stalls part-way
 QUEUED_DOMAINS = ("harbour-freight.example", "lumen-press.example")
+# Two sites that have something of the main one: the same people, accounts and
+# company number on the first, a tag manager and a mailbox on the second.
+SISTER_DOMAIN = "meridian-outillage.example"
+SUPPLIER_DOMAIN = "forge-valley.example"
 
 # How many pages of RUNNING_DOMAIN are delivered before its download stalls.
 RUNNING_STALLS_AT = 132
@@ -428,6 +432,22 @@ def _simple_index(domain: str, stamps: list[str], mime: str = "text/html") -> li
              "digest": digest_of(_sparse_html(ts) if mime == "text/html" else domain + ts)} for ts in stamps]
 
 
+_RELATED = {
+    # domain -> its paths, and the captures of each
+    SISTER_DOMAIN: (("/", "/contact", "/mentions-legales", "/equipe"),
+                    ["20090314101500", "20100622080000", "20110918093000", "20130405160000", "20141120110000", "20160212140000"]),
+    SUPPLIER_DOMAIN: (("/", "/contact"), ["20150908101500", "20180419080000", "20200703093000", "20230516160000"]),
+}
+
+
+def _related_index(domain: str) -> list[dict]:
+    paths, stamps = _RELATED[domain]
+    rows = [{"timestamp": ts, "url": f"http://www.{domain}{path}", "status": "200", "mimetype": "text/html",
+             "digest": digest_of(_related_html(domain, path, ts))} for ts in stamps for path in paths]
+    rows.sort(key=lambda r: (r["timestamp"], r["url"]))
+    return rows
+
+
 def _running_index(domain: str) -> list[dict]:
     rows = []
     for i in range(400):
@@ -455,6 +475,8 @@ def index(domain: str) -> list[dict]:
         return [dict(row) for row in _acme_index()[0]]
     if domain == SPARSE_DOMAIN:
         return _simple_index(domain, ["20190412101500", "20210903080000", "20240118160000"])
+    if domain in _RELATED:
+        return _related_index(domain)
     if domain == NO_PAGE_DOMAIN:
         return _simple_index(domain, ["20150607120000", "20180220093000"], mime="application/pdf")
     if domain == RUNNING_DOMAIN or domain in QUEUED_DOMAINS:
@@ -1061,6 +1083,35 @@ def _sparse_html(ts: str) -> str:
             f'<p><a href="mailto:harbourmaster@{SPARSE_DOMAIN}">harbourmaster@{SPARSE_DOMAIN}</a></p></body></html>')
 
 
+def _related_html(domain: str, path: str, ts: str) -> str:
+    year = int(ts[:4])
+    if domain == SUPPLIER_DOMAIN:
+        body = (f'<p>Forged parts since 1962. <a href="mailto:hello@{domain}">hello@{domain}</a></p>'
+                f'<p>Orders for Acme: <a href="mailto:export@{DOMAIN}">export@{DOMAIN}</a>, +44 20 7946 0958.</p>'
+                if path == "/contact" else "<p>Forged parts since 1962.</p>")
+        return (f'<!DOCTYPE html><html><head><title>Forge Valley</title><link rel="icon" href="/favicon.png">'
+                + ("<script src=\"https://www.googletagmanager.com/gtm.js?id=GTM-ACME123\"></script>" if year >= 2018 else "")
+                + f"</head><body><h1>Forge Valley</h1>{body}"
+                f'<a href="https://www.linkedin.com/company/acme-industries">LinkedIn</a></body></html>')
+    # Still run by the webmaster of the main site, on its accounts.
+    text = {
+        "/": "<p>Outillage de précision pour l'atelier.</p>",
+        "/contact": (f'<p>T&eacute;l. {PHONES_FR[0]}</p><p><a href="mailto:contact@{domain}">contact@{domain}</a>, webmaster : '
+                     f'<a href="mailto:p.lefebvre@{DOMAIN}">p.lefebvre@{DOMAIN}</a></p>'
+                     + (f'<p><a href="mailto:commercial@{DOMAIN}">commercial@{DOMAIN}</a></p>' if year >= 2011 else "")),
+        "/mentions-legales": (f"<p>Meridian Outillage, une marque d'Acme Industries SA, RCS Lyon B {SIREN[:3]} {SIREN[3:6]} {SIREN[6:]}, "
+                              f"SIRET {SIRET[:3]} {SIRET[3:6]} {SIRET[6:9]} {SIRET[9:]}.</p>"
+                              "<p>Hébergeur : OVH, RCS Lille Métropole 424 761 419 00045.</p>"),
+        "/equipe": "".join(
+            '<script type="application/ld+json">%s</script>' % json.dumps({"@context": "https://schema.org", "@type": "Person", "name": n, "jobTitle": r})
+            for n, r, _m, first, last in PEOPLE[:6] if first <= year <= last),
+    }[path]
+    tag = (f'<script>var _gaq = _gaq || []; _gaq.push(["_setAccount", "UA-3812345-4"]);</script>'
+           + (f'<script>var s3 = {{key: "{KEYS["aws"]}", bucket: "acme-backups-2012.s3.amazonaws.com"}};</script>' if year == 2013 else ""))
+    return (f'<!DOCTYPE html><html lang="fr"><head><title>Meridian Outillage</title><link rel="shortcut icon" href="/favicon.ico">{tag}</head>'
+            f"<body><h1>Meridian Outillage</h1>{text}</body></html>")
+
+
 def _running_html(domain: str, url: str, ts: str) -> str:
     n = int(hashlib.md5(url.encode()).hexdigest(), 16)
     name = domain.split(".")[0].replace("-", " ").title()
@@ -1096,6 +1147,8 @@ def page(url: str, timestamp: str) -> dict:
         return {**result, "html": html, "response_headers": headers}
     if host == SPARSE_DOMAIN:
         return {**result, "html": _sparse_html(timestamp), "response_headers": {"server": "nginx"}}
+    if host.removeprefix("www.") in _RELATED:
+        return {**result, "html": _related_html(host.removeprefix("www."), path, timestamp), "response_headers": {"server": "Apache"}}
     for domain in (RUNNING_DOMAIN,) + QUEUED_DOMAINS:
         if host == domain or host.endswith("." + domain):
             return {**result, "html": _running_html(domain, url, timestamp),
