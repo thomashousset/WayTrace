@@ -311,7 +311,9 @@ with this instance's address and User-Agent.
   changes. Common Crawl sees the same when a scan reads it.
 - **Kept with a scan**: the domain, the date, the options, the IP address that
   asked for it, the findings, the addresses of the site, the text of 600 pages
-  at most, and the icons. Deleted after `SCAN_RETENTION_DAYS` (14), or at once
+  at most, the icons, and an index of the values that name somebody or something,
+  which tells what your scans have in common (a secret is in it by its
+  fingerprint only). Deleted after `SCAN_RETENTION_DAYS` (14), or at once
   when you delete the scan.
 - **Kept besides**: the list of captures of each domain looked up, even without
   a scan, 14 days at most and deleted with the last scan of the domain; the

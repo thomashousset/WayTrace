@@ -36,6 +36,7 @@ from services import archive_events, archive_health, archive_lock, archive_rate,
 from services import same_content as by_content
 from services import sources as scan_sources
 from services import strata
+from services import value_index
 from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -525,6 +526,10 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
                 results=live.get("results"),
                 **source_kw, **captures_kw,
             )
+            # What it has in common with the other scans, for their reports
+            # and this one (services/value_index.py). Never costs the save.
+            if live.get("status") == "completed":
+                await value_index.index_scan(live["url_id"], live.get("results"), live.get("meta"))
             break
         except Exception:
             logger.exception("Failed to persist job {} to DB", job_ref(job_id))

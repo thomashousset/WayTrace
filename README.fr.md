@@ -324,7 +324,9 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   jamais. Common Crawl voit la même chose quand un scan le lit.
 - **Conservé avec un scan** : le domaine, la date, les options, l'adresse IP qui
   l'a demandé, les trouvailles, les adresses du site, le texte de 600 pages au
-  plus, et les icônes. Supprimés après `SCAN_RETENTION_DAYS` (14), ou tout de
+  plus, les icônes, et un index des valeurs qui désignent quelqu'un ou quelque
+  chose, qui dit ce que vos scans ont en commun (un secret n'y est que par son
+  empreinte). Supprimés après `SCAN_RETENTION_DAYS` (14), ou tout de
   suite quand vous supprimez le scan.
 - **Conservé à côté** : la liste des captures de chaque domaine consulté, même
   sans scan, 14 jours au plus, et supprimée avec le dernier scan du domaine ; le
