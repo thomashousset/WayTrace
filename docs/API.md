@@ -255,6 +255,8 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/changes/diff?address=...&from=...&to=...` | Two captures of a page, line by line. |
 | `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
 | `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
+| `GET /api/s/{url_id}/keys` | The normal form of the findings, for the terms a reader watches. See [Watched terms](#watched-terms). |
+| `GET /api/s/{url_id}/texts` | The text kept of the pages, 40 at a time. See [Watched terms](#watched-terms). |
 | `GET /api/s/{url_id}/elsewhere` | The findings of this scan that the scans of other domains have too. See [Across scans](#across-scans). |
 | `GET /api/s/{url_id}/favicons/{n}` | A favicon the scan downloaded to hash it, kept so the report shows it from this instance rather than from web.archive.org. `n` is the finding's `image` (see [SCHEMA.md](SCHEMA.md)). The body is the icon as archived, sent as `image/png`, `image/gif`, `image/jpeg`, `image/webp` or `image/x-icon`, the type told by its first bytes, with `X-Content-Type-Options: nosniff`. `404` for a number the scan did not keep. |
 | `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons, list of captures and index of values included. |
@@ -267,10 +269,10 @@ no endpoint: the page builds them in the browser, because they carry the notes
 of the reader, which are never sent
 ([what the browser exports](SCHEMA.md#what-the-browser-exports)).
 
-The exports, the search, the inventory, the changes, the favicons and the comparison answer `404` for
+The exports, the search, the inventory, the changes, the keys, the texts, the favicons and the comparison answer `404` for
 an unknown scan and `410` for an expired one. They read the saved scan: one
 that is still queued or running has no findings saved yet, and comes out
-empty (the inventory and the changes answer `available: false`).
+empty (the inventory, the changes, the keys and the texts answer `available: false`).
 
 `GET /api/local-scans` takes `limit` (50 by default, 100 at most), `before`
 and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
@@ -799,6 +801,48 @@ end up in the address, hence in the log of a proxy.
 Both show the scans of whoever asks and no others: on this build, which has no
 accounts, those of the instance. For a scan owned by an account, `elsewhere`
 answers anybody else as if the scan were not indexed.
+
+## Watched terms
+
+The list of names, e-mails, numbers and domains a reader follows stays in the
+browser, and is compared there (`frontend/terms.js`). These two routes give what
+it is compared with. Neither takes a term, and both have the access of the
+report: the `url_id`. They answer `404` for an unknown scan, `410` for an
+expired one, and `available: false` with `reason: "not_completed"` for one that
+has not ended.
+
+### GET /api/s/{url_id}/keys
+
+The normal form of the findings that name somebody or something, by the rules of
+[the values compared between scans](SCHEMA.md#values-compared-between-scans).
+Each key is the category of the finding, its place in `results[category]`, the
+kind of the key and its normal form. Fingerprints and hashes are left out.
+
+```json
+{
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "available": true,
+  "keys": [["emails", 32, "email", "p.lefebvre@acme-industries.example"], ["phones", 0, "phone", "33199001234"]]
+}
+```
+
+### GET /api/s/{url_id}/texts
+
+The text kept of the pages, the one `/search` looks in, its passwords masked, 40 pages
+at a time. `after` is the number of pages already read (0 by default); `next` is
+the `after` of the following answer, `null` at the end. `total` counts the pages
+whose text is kept; `partial`, `pages_indexed` and `pages_scraped` are those of
+`/search`. `reason` is `"no_text"` when the scan kept none.
+
+```json
+{
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "available": true, "reason": null,
+  "total": 132, "next": 40,
+  "pages": [{ "timestamp": "20120922234842", "url": "http://acme-industries.example/contact", "text": "Contact us..." }],
+  "pages_indexed": 132, "pages_scraped": 132, "partial": false
+}
+```
 
 ## Status
 
