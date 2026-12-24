@@ -26,6 +26,7 @@ _NUMBER_RE = re.compile(r"[+(]{0,2}\d[\d ./()\-–]{5,40}")
 _COLUMN_RE = re.compile(
     r"^(?:t[eé]l[eé]?(?:phones?|fono|fon|fax|foon|f)?|phones?|fax|mobile?|m[oó]vil|handy|gsm|cell|portable|telephone number|phone number)\.?$",
     re.IGNORECASE)
+_SLASHED_RE = re.compile(r"\d(?<![\w/.\-]\d)(?<![01])\d\d/[2-9]\d\d-\d{4}(?![\w/\-])")
 _TWO_NUMBERS_RE = re.compile(r" {1,3}[/\-–] {1,3}")
 _DATE_RE = re.compile(r"\d{1,2}[./\-]\d{1,2}[./\-](?:19|20)\d{2}\b|(?:19|20)\d{2}[./\-]\d{1,2}[./\-]\d{1,2}\b")
 
@@ -65,6 +66,9 @@ def labelled_phones(text: str, tables):
             start -= 1
         if _LABEL_RE.search(text[max(0, start - 45):start]):
             yield from _numbers(text[start:m.end()], text[m.end():m.end() + 1])
+    # 804/555-0126: nothing else is written so.
+    for m in _SLASHED_RE.finditer(text):
+        yield m.group()
     for rows in tables:
         for at, row in enumerate(rows[:3]):
             columns = [i for i, cell in enumerate(row) if _COLUMN_RE.match(fold(cell).strip(" :"))]

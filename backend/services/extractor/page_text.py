@@ -32,6 +32,7 @@ _HEADINGS = frozenset(("h2", "h3", "h4", "h5", "h6"))
 # Characters of text read, to the end of the piece that goes past it.
 MAX_READ = 1_000_000
 
+_FRAMES_RE = re.compile(r"</?(?:frameset|noframes)\b[^<>]{0,1000}>", re.IGNORECASE)
 _BLANKS_RE = re.compile(r"\s+")
 # Zero-width characters and soft hyphens: on screen they are not there.
 _UNSEEN = {0x200B: None, 0xFEFF: None, 0x00AD: None}
@@ -53,6 +54,10 @@ def without_noise(html: str) -> HTMLParser:
     """The page without its NOISE_TAGS: a parse of its own, so the shared
     ``ctx.tree`` keeps the scripts other categories read."""
     tree = HTMLParser(limit_nesting(html))
+    if tree.body is None or tree.body.tag == "frameset":
+        # A page of frames: what it says to a reader is in its <noframes>,
+        # which the parser takes for text.
+        tree = HTMLParser(limit_nesting(_FRAMES_RE.sub("", html)))
     for tag in NOISE_TAGS:
         remove_nodes(tree.css(tag))
     return tree

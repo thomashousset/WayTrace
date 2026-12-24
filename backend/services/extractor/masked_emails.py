@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import html as _html
 import re
+from urllib.parse import unquote
 
 from .helpers import email_matches
 from .page_text import holds, page_text
@@ -57,6 +58,10 @@ _BOTH_WORDS_RE = re.compile(
     r"(?<![" + _L + r"])([" + _L + r"]{2,64})\s{1,3}(?:at\s{1,3}"
     r"(" + _LABEL + r"(?:\." + _LABEL + r"){0,3}\s{1,3}(?:dot|punkt)\s{1,3}[A-Za-z]{2,10})"
     r"|chez\s{1,3}(" + _LABEL + r"(?:\." + _LABEL + r"){0,3}\s{1,3}point\s{1,3}[A-Za-z]{2,10}))(?![\w@])")
+# "E-mail : nom @ domaine.fr": blanks around the sign, after a label.
+_SPACED_RE = re.compile(
+    r"\b(?:e-?mails?|mails?|courriels?|correo|m[ée]l|contact|adresse)\s{0,2}[:=]\s{0,3}([" + _L + r"]{2,64})(?: {1,2}@ {0,2}|@ {1,2})(" + _LABEL
+    + r"(?:\." + _LABEL + r"){1,4})", re.IGNORECASE)
 # How mail archives write a sender: <A HREF="...">x at y.org</A>, &lt;x at y.org&gt;.
 _ARCHIVE_RE = re.compile(
     r"(?:>|&lt;)\s{0,3}([" + _L + r"]{1,64}) at (" + _LABEL + r"(?:\." + _LABEL + r"){1,4})\s{0,3}(?:</[Aa]|&gt;)")
@@ -64,6 +69,35 @@ _ARCHIVE_MARK_RE = re.compile(r"pipermail|listinfo|mailman|hypermail|mhonarc|mai
 
 _BRACKET_MARK_RE = re.compile(r"[\[({<]\s{0,2}(?:" + _AT_WORDS + r")\s{0,2}[\])}>]", re.IGNORECASE)
 _WORD_MARK_RE = re.compile(r"_AT_|\s(?:AT|CHEZ|AROBASE|ARROBA|arobase|arroba)\s")
+# A word put in the address for the reader to take out: jean@NOSPAM.acme.fr.
+_TRAP = r"(?:no-?spam|anti-?spam|pas-?de-?spam|sans-?spam|remove-?(?:this|me)|enlever-?(?:ceci|moi|ca)?|retirer-?(?:ceci|moi)?)"
+_TRAP_RE = re.compile(rf"(?:(?<=[@.\-_])|^){_TRAP}[.\-_]|[.\-_]{_TRAP}(?=[@.\-_])", re.IGNORECASE)
+_BREAK_RE = re.compile(r"[\s\"'<>]")
+
+
+def unescaped(text: str, start: int, address: str) -> str:
+    """The address behind one a mailto: link writes with escapes
+    ("%6A%65an@acme.fr", "Jean%20%3Cjean@acme.fr%3E"). Only there: elsewhere
+    "a%3Db@host" is part of a link, not of an address."""
+    before = text[max(0, start - 80):start]
+    link = before.lower().rfind("mailto:")
+    if link == -1 or "%" not in before[link:] + address or _BREAK_RE.search(before, link):
+        return address
+    inside = None
+    for inside in email_matches(unquote(before[link + 7:] + address)):
+        pass
+    return inside.group() if inside else address
+
+
+def unmasked(address: str) -> str:
+    """The address without a word put there to be taken out."""
+    if "-" in address or "." in address:
+        without = _TRAP_RE.sub("", address, count=1)
+        if without != address and EMAIL_RE.fullmatch(without):
+            return without
+    return address
+
+
 _AT_SOME_POINT_RE = re.compile(r"\spoint\s{1,3}(?:in|it|is|at|be|me|us|no|de)$", re.IGNORECASE)
 _DOT_RE = re.compile(_DOT, re.IGNORECASE)
 
@@ -109,8 +143,10 @@ _TERM = r"(?:[A-Za-z_$][\w$]{0,40}|'[^'\\\n<>]{0,100}'|\"[^\"\\\n<>]{0,100}\")"
 # user + '@' + host + '.fr'
 _SUM_RE = re.compile(r"(?<![\w$.'\"])(" + _TERM + r")\s{0,5}\+\s{0,5}(?:'@'|\"@\"|'&#64;'|\"&#64;\")"
                      r"\s{0,5}\+\s{0,5}(" + _TERM + r"(?:\s{0,5}\+\s{0,5}" + _TERM + r"){0,4})")
+# ['jean', 'acme.fr'].join('@')
+_ARRAY_RE = re.compile(r"\[\s{0,3}(" + _TERM + r")\s{0,3},\s{0,3}(" + _TERM + r")\s{0,3}\]\s{0,3}\.join\(\s{0,3}(?:'@'|\"@\")\s{0,3}\)")
 _PART_RE = re.compile(_TERM)
-_SCRIPT_MARK_RE = re.compile(r"['\"]\s{0,5}\+|\+=\s{0,5}['\"]")
+_SCRIPT_MARK_RE = re.compile(r"['\"]\s{0,5}\+|\+=\s{0,5}['\"]|\.join\(")
 # A bundle is not a script somebody wrote to hide an address, and there is
 # nothing to gain in following its variables.
 _MAX_SCRIPT = 100_000
@@ -135,7 +171,7 @@ def _in_script(script: str, is_password):
         values[name] = text
         if "@" in text and EMAIL_RE.fullmatch(text) and text not in script:
             yield text
-    for m in _SUM_RE.finditer(joined):
+    for m in (*_SUM_RE.finditer(joined), *_ARRAY_RE.finditer(joined)):
         known = [part[1:-1] if part[0] in "'\"" else values.get(part, "")
                  for part in [m.group(1), *_PART_RE.findall(m.group(2))]]
         address = f"{known[0]}@{''.join(known[1:])}"
@@ -208,6 +244,11 @@ def masked_emails(ctx, known: set[str], is_password):
             address = m.group().lower()
             if address not in known and address not in mirrors and not is_password(text, m.start(), m.group()) and not _holds_one(address, known):
                 yield address
+        if " @" in text or "@ " in text:
+            for m in _SPACED_RE.finditer(text):
+                found = _address(m.group(1), m.group(2), False)
+                if found:
+                    yield found
     if _BRACKET_MARK_RE.search(text):
         for m in _BRACKETS_RE.finditer(text):
             found = _address(m.group(1), m.group(2), False)

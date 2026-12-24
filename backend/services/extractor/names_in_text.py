@@ -37,7 +37,7 @@ _LETTERS = frozenset("bds md phd llm ll.m mba msc bsc ma ba jd esq jr sr ii iii 
 # holds one is not a name. Words that are also names (Rose, Martin, Page,
 # Marin) are left out: a reason beside the phrase decides for them.
 _NOT_NAMES = frozenset("""
-    grotesk
+    grotesk freres fils cie associes
     a about accept access accessoires account accueil achat actif actualite actualites add address adjoint adjoints
     administrateur administration administrador administracion administrator adresse agence agency agenda ajouter aide
     all allgemeine alle alles amtsgericht an angebot angebote anfahrt anmelden annonces apache apres area arbeit
