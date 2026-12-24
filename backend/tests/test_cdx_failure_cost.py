@@ -226,6 +226,25 @@ def test_asking_again_right_away_sends_nothing(monkeypatch):
     assert not archive_health.is_open()
 
 
+def test_an_index_that_cannot_be_read_is_not_asked_again_at_once_either(monkeypatch):
+    """An answer that is no index was the one failure not remembered: each
+    look at the domain sent the two heavy requests again."""
+    index = Index(lambda n, params: []).install(monkeypatch)
+
+    async def _garbage(self):
+        return b"\x00 not an index"
+    monkeypatch.setattr(_Request, "read", _garbage)
+
+    async def body(loop):
+        first = await _index_or_error("broken.example")
+        again = [await _index_or_error("broken.example") for _ in range(3)]
+        return [first, *again]
+
+    failures, _took = _run(monkeypatch, body)
+    assert len(index.sent) == 2                          # was 8
+    assert [scan_mod.classify_failure(f)[0] for f in failures] == ["cdx_malformed"] * 4
+
+
 def test_the_index_is_asked_again_once_the_few_minutes_have_passed(monkeypatch):
     index = Index().install(monkeypatch)
 

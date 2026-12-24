@@ -1030,9 +1030,9 @@ async def _fetch_cdx_live(
                     if await _met_a_wall(raw, resp, domain, "cdx", _attempt_start):
                         _remember_unanswered(domain, collapse, "blocked", _WALL_REASON)
                         raise CdxBlocked(_WALL_REASON) from exc
-                    raise RuntimeError(
-                        f"CDX returned malformed JSON at position {exc.pos}"
-                    ) from exc
+                    unreadable = f"CDX returned malformed JSON at position {exc.pos}"
+                    _remember_unanswered(domain, collapse, "error", unreadable)
+                    raise RuntimeError(unreadable) from exc
 
             archive_health.record_index_success()
             _throttled["in_a_row"] = 0
