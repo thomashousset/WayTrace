@@ -1119,6 +1119,56 @@ const I18N_EN = {
   'cf.export_err': "The export could not be downloaded.",
   'rp.g.review': "case file",
   // What the other scans have too (crossscan.js).
+  'sf.title': "Files of the site",
+  'sf.box': "Also read the scripts, robots.txt and sitemaps of the site",
+  'sf.help': "API routes, internal hosts and keys are often written there. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.",
+  'sf.off': "Not read",
+  'sf.on': "Read",
+  'sf.counting': "Counting\u2026",
+  'sf.failed': "Read, number not known",
+  'sf.failed_d': "The server did not say how many. The scan will still read some, in place of as many pages.",
+  'sf.zero': "None to read",
+  'sf.val1': "1 file, 1 page fewer",
+  'sf.val': "{n} files, {n} pages fewer",
+  'sf.sum': "Files of the site among these {t}: {n}, which leaves {p} pages.",
+  'sf.unknown': "The index of this domain has not been read: how many files there are is not known before the scan.",
+  'sf.plan': "{k}, out of {c} worth reading. Pages left out to make room: {p}.",
+  'sf.left': "Not read: {l}.",
+  'sf.list': "Files this scan will read",
+  'sf.col.file': "File",
+  'sf.col.date': "Captured",
+  'sf.more': "And {n} more.",
+  'sf.why.none': "The index lists no script, robots.txt or sitemap to read here. All the pages are kept.",
+  'sf.why.few_pages': "Under five pages, none gives up its place: no file is read.",
+  'sf.why.old_index': "The index kept on this server was read before the files were listed with it. It is not asked again for that: no file is read until it is renewed, after six hours.",
+  'sf.why.no_index': "This server holds no index of this domain, and does not ask for one for that: no file is read.",
+  'sf.why.error': "The files could not be chosen: none is read.",
+  'sf.why.commoncrawl': "Files are only read from the Wayback Machine.",
+  'sf.script1': "{n} script",
+  'sf.scripts': "{n} scripts",
+  'sf.robots1': "{n} robots.txt",
+  'sf.robotss': "{n} robots.txt",
+  'sf.sitemap1': "{n} sitemap",
+  'sf.sitemaps': "{n} sitemaps",
+  'sf.left.library1': "{n} known library",
+  'sf.left.librarys': "{n} known libraries",
+  'sf.left.vendor1': "{n} third-party package",
+  'sf.left.vendors': "{n} third-party packages",
+  'sf.left.same_content1': "{n} copy of a content already counted",
+  'sf.left.same_contents': "{n} copies of a content already counted",
+  'sf.kind.page': "page",
+  'sf.kind.script': "script",
+  'sf.kind.robots': "robots.txt",
+  'sf.kind.sitemap': "sitemap",
+  'sf.mark.script': "in a script",
+  'sf.mark.robots': "in robots.txt",
+  'sf.mark.sitemap': "in a sitemap",
+  'sf.mark.files': "in files of the site",
+  'sf.row': "Files of the site",
+  'sf.row_v': "{k} read, in place of {p} pages",
+  'sf.row_none': "none could be",
+  'note.read_in': "Read in",
+  'ph.why.file': "a script or a sitemap: its text is not kept",
   'xs.title': "In your other scans",
   'xs.any': "Any of them",
   'xs.none': "In no other scan",
@@ -1322,6 +1372,7 @@ const I18N_EN = {
   'ce.src.both': "Sources: the Wayback Machine (web.archive.org) and Common Crawl",
   'ce.read_of': "Captures read: {a} of the {b} usable ones in the index",
   'ce.read_n': "Captures read: {a}",
+  'ce.read_files': "{n} of them are not pages but files of the site: scripts, robots.txt, sitemaps",
   'ce.read_same': "{n} of them were not downloaded: the index gives them the same content as one that was",
   'ce.span': "First capture read: {a}; last: {b}",
   'ce.pick.kept': "This document: {n} finding(s) out of {m}, those kept in the case file",
@@ -1713,6 +1764,7 @@ const I18N_EN = {
   'ph.rest.once': "{n} page(s) read only once",
   'ph.rest.same': "{n} page(s) with the same text every time",
   'ph.run.challenge': "{n} anti-robot screen(s) in place of the page",
+  'ph.run.file': "{n} capture(s) of a script or a sitemap, whose text is not kept",
   'ph.run.empty': "{n} capture(s) without visible text",
   'ph.run.hide': "Hide",
   'ph.run.limit': "{n} capture(s) whose text was not kept, past the limit of pages",
@@ -2347,7 +2399,7 @@ const I18N = {
     'legal.h5': '5. Données personnelles (RGPD)',
     'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que ce qui était déjà archivé publiquement et n'interroge aucune autre source à ce sujet, mais il réunit, avec leurs dates, des valeurs dispersées sur de nombreuses pages. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan à la personne qui exploite cette instance.",
     'legal.h6': "6. Ce qui est envoyé, ce qui est conservé",
-    'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
+    'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies, ou des fichiers du site (scripts, robots.txt, sitemaps) à leur place si vous le demandez, et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
     'legal.p6b': "Avec chaque scan, sur ce serveur : le domaine, la date, les choix faits, l'adresse IP d'où il a été demandé, les trouvailles, les adresses du site, le texte des pages lues (600 au plus), leurs icônes, et un index des valeurs qui désignent quelqu'un ou quelque chose (e-mails, téléphones, comptes, numéros d'entreprise), qui permet de retrouver celles que plusieurs scans ont en commun ; un secret n'y est que par son empreinte. Supprimés à la date indiquée sur le rapport, ou tout de suite si vous supprimez le scan. Le lien du rapport cesse alors de fonctionner.",
     'legal.p6k': "Ce qui est conservé, et où :",
     'legal.p6index': "Pour chaque domaine consulté, même sans scan, sur ce serveur : la liste de ses captures, 14 jours au plus, pour ne pas interroger deux fois l'Internet Archive. Supprimer le dernier scan d'un domaine la supprime aussi.",
@@ -2940,6 +2992,56 @@ const I18N = {
     'cf.export_err': "L'export n'a pas pu être téléchargé.",
     'rp.g.review': "dossier",
     // What the other scans have too (crossscan.js).
+    'sf.title': "Fichiers du site",
+    'sf.box': "Lire aussi les scripts, robots.txt et sitemaps du site",
+    'sf.help': "On y trouve souvent des routes d'API, des hôtes internes et des clés. Ces fichiers prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas une requête de plus. La liste vient de l'index déjà lu, sans autre requête.",
+    'sf.off': "Non lus",
+    'sf.on': "Lus",
+    'sf.counting': "Calcul en cours\u2026",
+    'sf.failed': "Lus, nombre inconnu",
+    'sf.failed_d': "Le serveur n'a pas dit combien. Le scan en lira quand même, à la place d'autant de pages.",
+    'sf.zero': "Aucun à lire",
+    'sf.val1': "1 fichier, 1 page de moins",
+    'sf.val': "{n} fichiers, {n} pages de moins",
+    'sf.sum': "Fichiers du site parmi ces {t} : {n}, ce qui laisse {p} pages.",
+    'sf.unknown': "L'index de ce domaine n'a pas été lu : le nombre de fichiers n'est pas connu avant le scan.",
+    'sf.plan': "{k}, sur {c} qui valent d'être lus. Pages laissées de côté pour leur faire place : {p}.",
+    'sf.left': "Non lus : {l}.",
+    'sf.list': "Fichiers que ce scan lira",
+    'sf.col.file': "Fichier",
+    'sf.col.date': "Capturé le",
+    'sf.more': "Et {n} autres.",
+    'sf.why.none': "L'index ne liste ici aucun script, robots.txt ou sitemap à lire. Toutes les pages sont gardées.",
+    'sf.why.few_pages': "À moins de cinq pages, aucune ne cède sa place : aucun fichier n'est lu.",
+    'sf.why.old_index': "L'index gardé sur ce serveur a été lu avant que les fichiers y soient listés. Il n'est pas redemandé pour cela : aucun fichier n'est lu avant son renouvellement, au bout de six heures.",
+    'sf.why.no_index': "Ce serveur n'a pas l'index de ce domaine, et ne le demande pas pour cela : aucun fichier n'est lu.",
+    'sf.why.error': "Les fichiers n'ont pas pu être choisis : aucun n'est lu.",
+    'sf.why.commoncrawl': "Les fichiers ne sont lus que dans la Wayback Machine.",
+    'sf.script1': "{n} script",
+    'sf.scripts': "{n} scripts",
+    'sf.robots1': "{n} robots.txt",
+    'sf.robotss': "{n} robots.txt",
+    'sf.sitemap1': "{n} sitemap",
+    'sf.sitemaps': "{n} sitemaps",
+    'sf.left.library1': "{n} bibliothèque connue",
+    'sf.left.librarys': "{n} bibliothèques connues",
+    'sf.left.vendor1': "{n} paquet de tiers",
+    'sf.left.vendors': "{n} paquets de tiers",
+    'sf.left.same_content1': "{n} copie d'un contenu déjà compté",
+    'sf.left.same_contents': "{n} copies d'un contenu déjà compté",
+    'sf.kind.page': "page",
+    'sf.kind.script': "script",
+    'sf.kind.robots': "robots.txt",
+    'sf.kind.sitemap': "sitemap",
+    'sf.mark.script': "dans un script",
+    'sf.mark.robots': "dans robots.txt",
+    'sf.mark.sitemap': "dans un sitemap",
+    'sf.mark.files': "dans des fichiers du site",
+    'sf.row': "Fichiers du site",
+    'sf.row_v': "{k} lus, à la place de {p} pages",
+    'sf.row_none': "aucun n'a pu être",
+    'note.read_in': "Lue dans",
+    'ph.why.file': "un script ou un sitemap : son texte n'est pas gardé",
     'xs.title': "Dans vos autres scans",
     'xs.any': "N'importe lequel",
     'xs.none': "Dans aucun autre scan",
@@ -3144,6 +3246,7 @@ const I18N = {
     'ce.src.both': "Sources : la Wayback Machine (web.archive.org) et Common Crawl",
     'ce.read_of': "Captures lues : {a} sur les {b} utilisables de l'index",
     'ce.read_n': "Captures lues : {a}",
+    'ce.read_files': "{n} d'entre elles ne sont pas des pages mais des fichiers du site : scripts, robots.txt, sitemaps",
     'ce.read_same': "{n} d'entre elles n'ont pas été téléchargées : l'index leur donne le même contenu qu'à une autre, qui l'a été",
     'ce.span': "Première capture lue : {a} ; dernière : {b}",
     'ce.pick.kept': "Ce document : {n} trouvaille(s) sur {m}, retenues dans le dossier",
@@ -3536,6 +3639,7 @@ const I18N = {
     'ph.rest.once': "{n} page(s) lue(s) une seule fois",
     'ph.rest.same': "{n} page(s) au texte toujours identique",
     'ph.run.challenge': "{n} écran(s) anti-robot à la place de la page",
+    'ph.run.file': "{n} capture(s) d'un script ou d'un sitemap, au texte non gardé",
     'ph.run.empty': "{n} capture(s) sans texte visible",
     'ph.run.hide': "Masquer",
     'ph.run.limit': "{n} capture(s) au texte non gardé, au-delà de la limite de pages",
@@ -7002,6 +7106,7 @@ async function loadScope(domain) {
   scopeExcludedPaths = new Set();
   scopeExcludeKeywords = [];
   scopeFallback = false;
+  SiteFiles.reset();
   scopeRangeFrom = null; scopeRangeTo = null; scopeDensityIdx = SCOPE_STANDARD;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
@@ -7939,11 +8044,12 @@ function updateScopeEstimate() {
   const el = $('scope-estimate');
   if (!el) return;
   _scopeWhat();
-  if (scopeFallback) return;
+  if (scopeFallback) { SiteFiles.sync(null); return; }
   const b = $('scope-launch-btn'), note = $('scope-cap-note');
   const block = (on) => { if (b) { b.disabled = on; b.classList.toggle('is-blocked', on); } };
   const noNote = () => { if (note) { note.hidden = true; note.innerHTML = ''; } };
   if (scopeSource !== 'wayback') {
+    SiteFiles.sync(null);
     const nothing = _scopeCatState && _scopeCatState.set.size === 0 ? t('scope.need_cat') : '';
     el.innerHTML = nothing ? `<p class="sum-line is-warn">${esc(nothing)}</p>` : _scopeOtherSummary();
     block(!!nothing);
@@ -7955,6 +8061,8 @@ function updateScopeEstimate() {
   const picked = _scopeAssembleSelected(), n = picked.asked, same = picked.length - n;
   _scopeDrawYears(picked);
   const nothing = _scopeNothingTicked();
+  // How many of them are files, once the server has counted.
+  SiteFiles.sync(nothing || st.raw[scopeDensityIdx] > _scopeCap ? null : picked);
   if (nothing) {
     // Said where the count would be, next to the button it disables.
     el.innerHTML = `<p class="sum-line is-warn">${esc(nothing)}</p>`;
@@ -8066,6 +8174,7 @@ async function launchScopedScan() {
     // top-level keys, so it MUST go under body.config, not at the top level.
     const cats = _scopeSelectedCategories();
     if (cats) { body.config = body.config || {}; body.config.categories = cats; }
+    SiteFiles.into(body);
 
     const resp = await fetch(API + '/api/scan', {
       method: 'POST',
@@ -8260,6 +8369,7 @@ function _r2ScanDetails(m, explain, fold) {
     + (Object.keys(req).length > 1 ? ' (' + Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ') + ')' : '')]);
   if (m.connections_opened != null) rows.push([t('rp.d.connections'), nfmt(m.connections_opened)]);
   if (m.pages_from_cache != null) rows.push([t('rp.d.kept'), nfmt(m.pages_from_cache)]);
+  if (SiteFiles.row(m)) rows.push(SiteFiles.row(m));
   if (a.rate_avg_per_minute) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
   if (a.refusals) rows.push([t('rp.d.refusals'), nfmt(a.refusals)]);
   if (a.pauses) rows.push([t('rp.d.pauses'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);
@@ -11021,7 +11131,7 @@ function _r2Rows(list, from) {
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${Crossscan.mark(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${SiteFiles.mark(f)}${Crossscan.mark(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -12691,13 +12801,14 @@ function _fdNotes(f, line) {
 }
 function _fdNote(k, v) {
   if (v === 'true') return esc(t('note.yes'));
+  const word = k === 'read_in' ? SiteFiles.kind(v) : '';
   if (k === 'index_answer') return esc(t(v === 'copy' ? 'note.index.copy' : 'note.index.never'));
   const s = String(v), flat = s.length <= 200 && !/[\r\n]/.test(s), when = /\.(exp|iat|nbf|auth_time)$/.test(k) && /^\d{9,10}$/.test(s) ? new Date(Number(s) * 1000).toISOString().slice(0, 10) : '';
   const copy = `<button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`;
   // An address is most often the target's own, its site or its console at a
   // provider: opening it writes the reader's visit in its logs.
   const piece = Query.term('m.' + k, s, true);
-  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}">${word ? esc(word) : `<code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code>`}</button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
     + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
 }
 

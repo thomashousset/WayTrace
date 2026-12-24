@@ -237,6 +237,8 @@ const CaseExport = (() => {
     out.push([x.t(src.length > 1 ? 'ce.src.both' : src[0] === 'commoncrawl' ? 'ce.src.commoncrawl' : 'ce.src.wayback')]);
     const read = _read(x);
     if (read != null) out.push([m.total_snapshots_found ? say(x, 'ce.read_of', { a: x.num(read), b: x.num(m.total_snapshots_found) }) : say(x, 'ce.read_n', { a: x.num(read) })]);
+    const files = Object.values((m.site_files || {}).read || {}).reduce((k, v) => k + (Number(v) || 0), 0);
+    if (files) out.push([say(x, 'ce.read_files', { n: x.num(files) })]);
     if (pages && m.pages_same_content) out.push([say(x, 'ce.read_same', { n: x.num(m.pages_same_content) })]);
     const a = pages && pages.length ? _day(instant(pages[0][0])) : m.date_first_seen, b = pages && pages.length ? _day(instant(pages[pages.length - 1][0])) : m.last_read || m.date_last_seen;
     if (a && b) out.push([say(x, 'ce.span', { a, b })]);

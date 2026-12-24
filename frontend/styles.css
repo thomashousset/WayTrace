@@ -1159,6 +1159,12 @@
 
     /* The subdomains and the paths: a box, a name, its counts. Unticked is
        the exception worth seeing, so that is what changes. */
+    .sc-filesbody > p, .sc-filesplan > p { max-width: 75ch; font-size: 15px; line-height: 1.5; color: var(--text); }
+    .sc-filesplan { display: grid; gap: var(--sp-3); min-width: 0; }
+    .sc-filesplan:empty { display: none; }
+    .sc-check { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; font-size: 15px; color: var(--text); cursor: pointer; }
+    .sc-check input { flex: none; }
+    .sc-files td.mono { overflow-wrap: anywhere; }
     .sc-scroll { max-height: 344px; overflow-y: auto; border-bottom: 1px solid var(--border); }
     .dt.sc-dt thead th { top: 0; }
     .sc-dt label { display: flex; align-items: center; gap: var(--sp-3); padding-left: calc(var(--in, 0) * 20px); color: var(--text); cursor: pointer; }
@@ -2205,7 +2211,7 @@
     .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
     /* What the reader decided of a row. */
     .r2-rev { font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); }
-    .r2-across { color: var(--text-dim); }
+    .r2-across, .r2-infile { color: var(--text-dim); }
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
     .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
     .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
