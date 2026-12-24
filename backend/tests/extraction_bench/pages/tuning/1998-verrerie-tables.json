@@ -1,0 +1,19 @@
+{
+ "domain": "verrerie-brumelac.example",
+ "tld": "fr",
+ "path": "/contact.htm",
+ "date": "19981112",
+ "about": "Glassworks, FrontPage-less hand-made tables in capitals, contact block broken over <BR> and <FONT>.",
+ "expect": {
+  "emails": ["verrerie@brumelac.example"],
+  "phones": ["+33465710142", "+33465710143"],
+  "persons": ["Gérard Vauquelin"],
+  "addresses": ["14 chemin des Fourneaux 06410"]
+ },
+ "either": {
+  "organizations": ["Verrerie de Brumelac"]
+ },
+ "never": {
+  "phones": ["12 000 000", "4000 3000"]
+ }
+}

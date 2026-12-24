@@ -1,0 +1,20 @@
+{
+ "domain": "moteros-del-jalon.example",
+ "tld": "es",
+ "path": "/junta.htm",
+ "date": "20060502",
+ "about": "Spanish motorcycle club: board in a paragraph, mobiles run together, an address on a free provider.",
+ "expect": {
+  "persons": ["Fermín Cascante", "Begoña Lanuza Ferrer", "Óscar Ibáñez"],
+  "phones": ["+34600000133", "+34600000144"],
+  "emails": ["moterosjalon@correolibre.example", "fcascante@correolibre.example"],
+  "addresses": ["Avenida de Navarra 31 50300"]
+ },
+ "either": {
+  "organizations": ["Club Moteros del Jalón"]
+ },
+ "never": {
+  "persons": ["Semana Santa", "Harley Davidson", "Los Monegros"],
+  "phones": ["02 05 2006"]
+ }
+}

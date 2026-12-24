@@ -1,0 +1,24 @@
+{
+ "domain": "voltaflux.example",
+ "tld": "com",
+ "path": "/",
+ "date": "20190910",
+ "about": "Single-page app: everything is in __NEXT_DATA__ and an inline config, escaped slashes and \\u0040 included.",
+ "expect": {
+  "emails": ["hello@voltaflux.example", "sofia.brandvold@voltaflux.example"],
+  "persons": ["Sofia Brandvold", "Idris Quartey"],
+  "phones": ["+442079460183"],
+  "subdomains": ["graphql.voltaflux.example", "cdn.voltaflux.example"],
+  "internal_hosts": ["redis-master.prod.svc.cluster.local"],
+  "analytics_trackers": ["GTM-K4VTF2L"],
+  "social_profiles": ["linkedin:voltaflux"]
+ },
+ "either": {
+  "organizations": ["Voltaflux Ltd"]
+ },
+ "never": {
+  "phones": ["1568102400000", "20190910"],
+  "persons": ["Get Started", "Error Boundary"],
+  "emails": ["react@16.9.0"]
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "domain": "cabinet-vernhet-solal.example",
+ "tld": "fr",
+ "path": "/equipe/",
+ "date": "20150611",
+ "about": "Law firm: 'Maître' before names, addresses encoded by the CDN, reversed by CSS, or held in data attributes.",
+ "expect": {
+  "persons": ["Agnès Vernhet", "Raphaël Solal", "Clémence Audiberti"],
+  "emails": ["a.vernhet@cabinet-vernhet-solal.example", "r.solal@cabinet-vernhet-solal.example", "c.audiberti@cabinet-vernhet-solal.example"],
+  "phones": ["+33199001241", "+33199001242"],
+  "addresses": ["118 rue de Prony 75017"],
+  "french_business_ids": ["siret:29955265300014"],
+  "social_profiles": ["linkedin:agnes-vernhet-41a207"]
+ },
+ "either": {
+  "organizations": ["Vernhet Solal"]
+ },
+ "never": {
+  "persons": ["Droit Social", "Palais Royal", "Barreau Paris"],
+  "phones": ["2015 06"]
+ }
+}
