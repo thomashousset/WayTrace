@@ -46,18 +46,18 @@ def test_the_category_list_opens_folded(live_server, page):
 def test_no_subdomain_ticked_blocks_the_launch_and_says_why(live_server, page):
     _open(page, live_server)
     assert page.locator("#scope-launch-btn").is_enabled()
-    page.locator("#scope-card-subs .scope-mini-btn", has_text="Select none").click()
+    page.locator("#scope-card-subs .btn", has_text="Select none").click()
     assert "0 of 2" in page.locator("#scope-sub-meta").inner_text()
     assert page.locator("#scope-launch-btn").is_disabled()
     assert "Tick at least one subdomain." in page.locator("#scope-estimate").inner_text()
-    page.locator("#scope-card-subs .scope-mini-btn", has_text="Select all").click()
+    page.locator("#scope-card-subs .btn", has_text="Select all").click()
     assert page.locator("#scope-launch-btn").is_enabled()
     assert "60" in page.locator("#scope-estimate").inner_text()
 
 
 def test_one_subdomain_ticked_sends_only_its_snapshots(live_server, page):
     _open(page, live_server)
-    page.locator("#scope-card-subs .scope-mini-btn", has_text="Select none").click()
+    page.locator("#scope-card-subs .btn", has_text="Select none").click()
     page.locator("#scope-list .scope-item", has_text="blog.scope.example").locator("input").check()
     page.locator("#scope-launch-btn").click()
     page.wait_for_timeout(300)
@@ -79,7 +79,7 @@ def test_no_category_ticked_blocks_the_launch(live_server, page):
 def test_the_page_opens_on_the_standard_depth(live_server, page):
     # Not the deepest that fits: that was every capture behind "recommended".
     _open(page, live_server)
-    assert page.locator('#scope-depth-cards input[value="4"]').is_checked()
-    page.locator('#scope-depth-cards .depth-card', has_text="Quick").click()
-    assert page.locator('#scope-depth-cards input[value="2"]').is_checked()
-    assert "Quick" in page.locator("#scope-estimate").inner_text()
+    assert page.locator('#scope-depth-rows input[value="4"]').is_checked()
+    page.locator('#scope-depth-rows .depth-row', has_text="Quick").click()
+    assert page.locator('#scope-depth-rows input[value="2"]').is_checked()
+    assert page.locator('#scope-depth-rows .depth-row.is-on', has_text="Quick").count() == 1

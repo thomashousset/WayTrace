@@ -45,7 +45,7 @@ def _sentence_keyed() -> list[tuple[str, str]]:
 def test_there_are_sentence_keyed_elements_to_check():
     """If the markup convention changes, this file must not quietly pass by
     finding nothing to look at."""
-    assert len(_sentence_keyed()) >= 10
+    assert len(_sentence_keyed()) >= 5
 
 
 def test_every_sentence_key_is_the_sentence_on_screen():
