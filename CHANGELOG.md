@@ -82,6 +82,18 @@ with an example. Where two of the things a site ran on (engine, server, host,
 front page) changed together, a line marks it, and each part is named:
 "WordPress, PHP 5.4".
 
+**What changed on each page.** A new view compares the captures of a page the
+scan read, from one to the next: the lines that went and came, between which
+dates, the findings that left with them. It opens on the pages that changed
+most, and is one click away from an address and from a finding ("What changed
+when it went"). Two captures are set side by side, any two, and every step has
+its own link. A date, a counter or a line that moved is not counted as a change
+but is shown and named; a number that could be a street, a price or a telephone
+always counts. Where a text was not kept, the view says so and draws nothing
+from it. No request is added and no text is kept that was not: the pages keep
+their line breaks, in the place of a space. A scan made before 3.1 is compared
+sentence by sentence. Also in the API, and as `python -m waytrace changes`.
+
 **A case file.** Mark a finding to check, kept or set aside, and write a note,
 from the detail, from the keyboard or for a whole selection. It stays in your
 browser, per domain, is found again in the next scan of the site, and can go

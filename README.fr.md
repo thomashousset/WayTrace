@@ -162,7 +162,11 @@ python -m waytrace scan example.com --include-subdomain shop.example.com \
 python -m waytrace list
 python -m waytrace export <url_id> -o report.html
 
-# Ceux qui ont cette adresse, ce compte, ce téléphone ou ce numéro d'entreprise
+# Ce qui a changé sur ses pages d'une capture à la suivante
+python -m waytrace changes <url_id>
+python -m waytrace changes <url_id> --page example.com/team
+
+# Les scans qui ont cette adresse, ce compte, ce téléphone ou ce numéro d'entreprise
 python -m waytrace search jeanne.martin@example.com
 ```
 
@@ -276,6 +280,11 @@ sur elle ; `scan:*` dans le champ de recherche les liste toutes. La page Mes
 scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
 l'est pas, est dans
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
+
+La vue Pages modifiées compare les captures lues de chaque page, d'une à la
+suivante : les lignes retirées et ajoutées, entre quelles dates, et les
+trouvailles parties avec elles. Une date, un compteur ou une ligne seulement
+déplacée sont montrés, sans être comptés.
 
 ## Fonctionnement
 

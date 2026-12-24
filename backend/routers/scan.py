@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 from contextlib import asynccontextmanager
 import threading
 import time
@@ -17,7 +18,6 @@ from loguru import logger
 from config import settings
 from db import save_job as _save_job_to_db
 from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_favicons, save_scan_urls
-from selectolax.parser import HTMLParser
 from models import (
     DateRange,
     JobCreate,
@@ -35,7 +35,7 @@ from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
 from services import same_content as by_content
 from services import sources as scan_sources
-from services import strata
+from services import page_history, page_lines, strata
 from services import value_index
 from services.scan_scope import categories_searched
 from services.extractor import (
@@ -43,7 +43,6 @@ from services.extractor import (
     new_accum, mine_subdomains, process_page, finalize_accum,
     summarize_extraction_limits,
 )
-from services.extractor.helpers import limit_nesting, remove_nodes
 from services.extractor import guards
 from services.extractor.favicon_extract import is_image
 from services.extractor.kept import left_out
@@ -51,7 +50,7 @@ from services.extractor.assigned_secrets_extract import mask_secrets
 from services.extractor.page_secrets import hide_secrets, without
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.captures import (
-    capture_table, forget_captures, identical_captures, last_read, pack_table,
+    capture_table, forget_captures, identical_captures, last_read, pack_table, same_captures,
 )
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
@@ -66,43 +65,40 @@ from store import store, job_ref, PerIpLimitError, QueueFullError
 router = APIRouter(prefix="/api", tags=["scan"])
 
 
-def _visible_text(html: str | None) -> str:
-    """Extract the human-visible text of a page for full-text indexing.
-
-    Drops script/style/template noise so a search for a word matches page copy,
-    not inlined JS. Best-effort: any parse error yields an empty string.
-    """
-    if not html:
-        return ""
-    try:
-        tree = HTMLParser(limit_nesting(html))
-        # Not node.decompose() in a loop: on a tag left open the engine frees
-        # tens of thousands of attributes one at a time and rescans the list
-        # each time (28 s for a 2 MB page). remove_nodes bounds that case.
-        remove_nodes(tree.css("script, style, noscript, template"))
-        root = tree.body or tree.root
-        return root.text(separator=" ", strip=True) if root is not None else ""
-    except Exception:
-        return ""
-
-
-def _searchable_text(html: str | None) -> str:
-    """The text of a page as the page index keeps it: visible, its passwords
-    masked, cut to size.
+def _searchable_text(html: str | None, met: set[str] | None = None) -> str:
+    """The text of a page as the page index keeps it: visible, line by line,
+    its passwords masked, cut to size.
 
     Every finding masks the passwords it quotes, and the page index gave them
     back in the results of a search. The secrets are looked for in the page
     itself, where their name and their value still have their tags between
-    them ("DB_PASSWORD" in one cell, its value in the next), then in the text."""
+    them ("DB_PASSWORD" in one cell, its value in the next), then in the text.
+    Those found are added to ``met``, for _hide_from_every_page."""
     if not html:
         return ""
     page = guards.regex_text(html)
-    masked, secrets = hide_secrets(page)
-    text = _visible_text(masked + html[len(page):])
-    if not text:
+    masked, secrets = hide_secrets(page, met if met is not None and len(met) < _MAX_SECRETS_MET else None)
+    lines = page_lines.with_breaks(masked + html[len(page):])
+    if not lines:
         return ""
-    text = without(text, secrets)
-    return mask_secrets(mask_url_passwords(text))[:FTS_MAX_CHARS_PER_PAGE]
+    text = without(lines.replace(page_lines.BREAK, " "), secrets)
+    return page_lines.put_back(mask_secrets(mask_url_passwords(text)), lines)[:FTS_MAX_CHARS_PER_PAGE]
+
+
+# A short one, or one without a digit nor a capital in it, can be a word of the
+# other pages, the name of the site to begin with.
+_TELLING_SECRET = re.compile(r"(?=.*(?:\d|[a-z][A-Z])).{8}", re.S)
+# Secrets looked for in every page of a scan, the longest first; and those
+# gathered to choose them from, since a hostile page can give any number.
+_MAX_SECRETS_EVERYWHERE, _MAX_SECRETS_MET = 200, 5_000
+
+
+def _hide_from_every_page(rows: list[tuple[str, str, str]], met: set[str]) -> list[tuple[str, str, str]]:
+    """The (timestamp, url, text) of the page index, without the secrets any
+    of the pages gave next to their name. A capture that no longer says
+    "Password:" before one would show it, beside the capture that masks it."""
+    secrets = sorted(filter(_TELLING_SECRET.match, met), key=lambda s: (-len(s), s))[:_MAX_SECRETS_EVERYWHERE]
+    return [(timestamp, url, without(text, secrets)) for timestamp, url, text in rows] if secrets else rows
 
 
 # ---------------------------------------------------------------------------
@@ -754,10 +750,12 @@ async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None
 
 
 async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
-                          age: int | None, pages: list[dict], identical=()) -> dict:
+                          age: int | None, pages: list[dict], identical=(), same=()) -> dict:
     """Store the scan's URL inventory, with what the scan did with each
-    address, and return what its meta says about it (meta.urls). Best effort:
-    an inventory that cannot be kept never costs the scan."""
+    address and what a comparison of the texts of its captures has to know of
+    them (page_history.notes_of), and return what its meta says about it
+    (meta.urls). Best effort: an inventory that cannot be kept never costs the
+    scan."""
     if packed is None:
         return {"available": False, "reason": missing or "no_index"}
     try:
@@ -768,6 +766,7 @@ async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None
 
         def _attach() -> tuple[dict, bytes]:
             inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages, identical)
+            inventory["texts"] = page_history.notes_of(pages, same)
             return inventory["summary"], url_inventory.pack(inventory)
         summary, data = await asyncio.to_thread(_attach)
         await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
@@ -1221,6 +1220,7 @@ async def _scan_pipeline(
         # it finds out that it is no longer the current one, and stops.
         _work = {"thread": 0, "page": -1, "since": 0.0, "left_behind": 0}
         received: list[dict] = []      # every page the download handed over
+        secrets_met: set[str] = set()  # those of all the pages, for the text kept of each
 
         def _fits(html: str) -> bool:
             """Whether this page can be extracted before the deadline, going
@@ -1251,7 +1251,7 @@ async def _scan_pipeline(
                     # visible text the page index stores. The scraper's result
                     # list holds every page until the scan ends, so a 3000-page
                     # scan used to carry all its HTML to the very end.
-                    _text = _searchable_text(_html)
+                    _text = _searchable_text(_html, secrets_met)
                 except Exception as exc:
                     # One page never costs the scan: counted as not read.
                     logger.warning("Job {}: page {} not extracted: {!r}", job_ref(job_id), p.get("url"), exc)
@@ -1491,7 +1491,8 @@ async def _scan_pipeline(
         # of its addresses is told by the Wayback pages.
         urls_meta = await _keep_inventory(
             job_id, inventory, inventory_missing, inventory_age,
-            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read)
+            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read,
+            same_captures(accum))
         inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
@@ -1520,7 +1521,8 @@ async def _scan_pipeline(
                 # ones meant a long history was searchable only in its
                 # first months.
                 capped = len(fts_rows) > FTS_MAX_PAGES
-                fts_rows = _evenly_spaced(fts_rows, FTS_MAX_PAGES)
+                fts_rows = await asyncio.to_thread(
+                    _hide_from_every_page, _evenly_spaced(fts_rows, FTS_MAX_PAGES), set(secrets_met))
                 pages_indexed = await index_scan_pages(_uid, fts_rows)
                 search_partial = capped
         except Exception as exc:
@@ -1607,6 +1609,10 @@ async def _scan_pipeline(
             # the search partial.
             "pages_indexed": pages_indexed,
             "search_partial": search_partial,
+            # The text of a page is kept line by line (services/page_lines.py):
+            # it was one long line before, which the comparison of two captures
+            # reads another way.
+            "text_lines": True,
             "truncated": truncated,
             "truncation_reason": truncation_reason,
             # Combien d'adresses distinctes ce rapport couvre, et si cette

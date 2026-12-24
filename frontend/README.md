@@ -13,7 +13,8 @@ step, no third-party host.
   each finding, kept in the browser; `caseexport.js`, the report, the STIX
   bundle and the MISP event made from it; `eras.js`, the periods of a site;
   `crossscan.js`, what the other scans have too and the search of a value in all
-  of them; `display.js`, how a report is laid out. Loaded before `app.js`.
+  of them; `pagehistory.js`, what changed on a page from one capture to the
+  next; `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
@@ -28,7 +29,8 @@ What it does:
   returns the report once the scan is finished.
 - The report: the strata, the table of the findings with its search field, its
   filters and its groups, the detail of a finding, the timeline, the addresses
-  of the site, the text of the archived pages, the highlights.
+  of the site, the text of the archived pages, what changed on them from one
+  capture to the next, the highlights.
 - Exports: JSON, JSON Lines, CSV and a standalone HTML file from the server, and
   JSON, CSV, Markdown, an investigation report, STIX 2.1 or MISP built in the
   browser from the findings already in the page.

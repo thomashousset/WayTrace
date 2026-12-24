@@ -19,6 +19,7 @@ Client (Browser / curl)
 │  │                 exports, URL inventory,   │
 │  │                 comparison, local scans   │
 │  ├── crossscan.py  values shared by scans    │
+│  ├── changes.py    what changed on a page    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
@@ -145,6 +146,45 @@ values the other scans have, and the history finds a value in all of them.
 - **Until when.** Deleted with the scan, in the same transaction, and swept with
   the expired ones. An HTML export carries none of it: it would name the other
   domains to whoever the file is given to.
+
+## What changed on a page
+
+The report compares the captures of a page with one another
+(`services/page_history.py`, read from the database by
+`services/page_changes.py`, served by `routers/changes.py`). It sends nothing
+and has no table of its own: the texts are those the page search already keeps
+(`scan_pages_fts`, 600 pages, 40 000 characters each), the captures those of
+`scan_captures`.
+
+- **Lines.** The text of a page used to be stored on one line. A line break
+  now takes the place of a space where the page starts a new line
+  (`services/page_lines.py`): not a character more is kept, and the words the
+  search finds are the same. The passwords are masked on the text as one line,
+  as before, and the breaks put back after, so that a name and its value on two
+  lines are still read together. A secret one page gives next to its name is
+  also taken out of the text of the others: a later capture that dropped the
+  word "Password" would show, beside the one that masks it, what it masks.
+  `meta.text_lines` tells such a scan from an older one, whose texts are
+  compared sentence by sentence.
+- **What the texts do not say** is noted at the end of the scan, in the
+  `texts` key of the stored inventory: the captures that are not the page,
+  broke off or have no text, and those that have the content of another, which
+  is what dates a change closely. Nothing is written of an ordinary capture,
+  so there is at most a short line per capture the scan already lists.
+- **No removal without a reading.** A capture without a text, or that is not
+  the page, is passed over; what stands after the end of a text that was cut is
+  said neither removed nor added.
+- **What is not a change** (a date, a counter, a line that moved) is counted
+  apart and stays in the comparison; the rules are in the module and in
+  [API.md](API.md#what-changed-on-a-page). A line many pages carry is counted
+  apart in the list of the pages.
+- **Hostile pages.** What is said to have gone rests on sets of lines and of
+  words that follow one another, linear in the text. Only the order the lines
+  are shown in needs an alignment, and it has a budget: landmarks first (the
+  lines each text has once), then an exact comparison of the small blocks left.
+  Two texts of 1 MB without a line in common take 0.1 to 0.2 s, where difflib
+  is quadratic. 4 000 lines of a text are compared, a reading stops after 6 s
+  (12 for the whole scan) and says so, and two run at once, in threads.
 
 ## Downloading the pages
 

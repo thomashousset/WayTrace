@@ -157,7 +157,11 @@ python -m waytrace scan example.com --include-subdomain shop.example.com \
 python -m waytrace list
 python -m waytrace export <url_id> -o report.html
 
-# Which of them have this address, account, phone or company number
+# What changed on its pages from one capture to the next
+python -m waytrace changes <url_id>
+python -m waytrace changes <url_id> --page example.com/team
+
+# Which of the scans have this address, account, phone or company number
 python -m waytrace search jane.doe@example.com
 ```
 
@@ -267,6 +271,11 @@ gives the domain, the period and the state there, and opens that report on it;
 `scan:*` in the search field lists them all. The page My scans looks a value up
 in every scan. What is compared, and what is not, is in
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
+
+The view Page changes compares the captures of each page that were read, from
+one to the next: the lines removed and added, between which dates, and the
+findings that went with them. A date, a counter or a line that only moved is
+shown and not counted.
 
 ## How it works
 

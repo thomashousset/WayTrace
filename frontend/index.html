@@ -721,6 +721,7 @@
             <button id="r2-vbtn-activity" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')" data-i18n="Timeline">Timeline</button>
             <button id="r2-vbtn-urls" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')" data-i18n="urls.tab">URLs</button>
             <button id="r2-vbtn-text" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('text')" data-i18n="rp.v.text">Page text</button>
+            <button id="r2-vbtn-changes" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('changes')" data-i18n="ph.tab">Page changes</button>
             <button id="r2-vbtn-marks" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('marks')"><span data-i18n="rp.highlights">Highlights</span> <span class="r2-vn" id="r2-nmarks"></span></button>
           </div>
           <div class="rq-find">
@@ -875,7 +876,7 @@
       <span class="kb-key">/</span><span class="kb-desc" data-i18n="kb.slash">Focus the search field</span>
       <span class="kb-key">h</span><span class="kb-desc" data-i18n="kb.h">Go to scan History</span>
       <span class="kb-key">n</span><span class="kb-desc" data-i18n="kb.n">New scan (home)</span>
-      <span class="kb-key">j k</span><span class="kb-desc" data-i18n="kb.j">Next or previous finding</span>
+      <span class="kb-key">j k</span><span class="kb-desc" data-i18n="kb.j">Next or previous finding, or change of a page</span>
       <span class="kb-key">v r x</span><span class="kb-desc" data-i18n="kb.review">To check, keep, set aside: the open finding or the selection</span>
       <span class="kb-key">c</span><span class="kb-desc" data-i18n="kb.c">Write a note on the open finding</span>
       <span class="kb-key">Esc</span><span class="kb-desc" data-i18n="kb.esc">Close any open drawer or overlay</span>
@@ -899,6 +900,7 @@
 <script src="/eras.js"></script>
 <script src="/crossscan.js"></script>
 <script src="/caseexport.js"></script>
+<script src="/pagehistory.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

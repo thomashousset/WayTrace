@@ -883,7 +883,8 @@ async def load_report(source: str) -> dict:
         raise InvalidInput(f"{source}: {exc}") from None
 
 
-async def _stored_report(url_id: str) -> dict:
+async def _stored_scan(url_id: str) -> dict:
+    """The row of a scan of the configured database, once it has ended."""
     import db
     from routers.public import _is_expired
     path = _database_path()
@@ -897,7 +898,40 @@ async def _stored_report(url_id: str) -> dict:
         raise InvalidInput(f"scan {url_id} has expired (SCAN_RETENTION_DAYS)")
     if row.get("status") not in ("completed", "failed"):
         raise InvalidInput(f"scan {url_id} is {row.get('status')}: nothing is saved until it ends")
-    return _report_from_row(row, url_id)
+    return row
+
+
+async def _stored_report(url_id: str) -> dict:
+    return _report_from_row(await _stored_scan(url_id), url_id)
+
+
+async def page_changes(url_id: str, page: str | None = None, first: str | None = None,
+                       second: str | None = None) -> dict:
+    """What changed on the pages of a saved scan from one capture to the next:
+    the pages that changed, the captures of one (`page`), or two of them side
+    by side (`first` and `second`, their ids). The answers of
+    GET /api/s/{url_id}/changes, /changes/page and /changes/diff."""
+    from services import page_changes as changes
+    from services.page_history import address_asked
+    if not _URL_ID_RE.match(url_id):
+        raise InvalidInput(f"{url_id!r} is not a scan id")
+    if (first or second) and not (page and first and second):
+        raise InvalidInput("two captures of one page are compared: --page, --from and --to go together")
+    row = await _stored_scan(url_id)
+    if row.get("status") != "completed":
+        raise InvalidInput(f"scan {url_id} failed: it kept no page")
+    if page is None:
+        return await changes.changed_pages(row)
+    address = address_asked(page)
+    if address is None:
+        raise InvalidInput(f"{page!r} is not the address of a page")
+    if not first:
+        return await changes.page(row, address)
+    try:
+        return await changes.difference(row, address, first, second)
+    except changes.NoSuchCapture:
+        raise InvalidInput(f"this scan read no such capture of {address} "
+                           f"(those it read: python -m waytrace changes {url_id} --page {address})") from None
 
 
 def _run_sync(coro):
@@ -1173,6 +1207,7 @@ examples:
   python -m waytrace list
   python -m waytrace export <url_id> --format csv -o example.csv
   python -m waytrace search jane.doe@example.com
+  python -m waytrace changes <url_id>
 
 exit status:
   0    the report is complete
@@ -1330,6 +1365,24 @@ def _parser() -> argparse.ArgumentParser:
     se.add_argument("value", help="what to look for, 3 characters at least; - reads it from stdin")
     se.add_argument("--limit", type=int, default=200, help="lines at most (default: 200, 1000 at most)")
     se.add_argument("--format", choices=("text", "json"), default="text")
+    ch = sub.add_parser("changes", parents=[common], formatter_class=formatter,
+                        help="what changed on the pages of a saved scan",
+                        description="The pages whose text changed between two captures the scan read, those that "
+                                    "changed most first; with --page, the captures of one page; with --from and "
+                                    "--to as well, two of them line by line. Read from the database: nothing is "
+                                    "asked of archive.org.",
+                        epilog="examples:\n  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2\n"
+                               "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team\n"
+                               "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team \\\n"
+                               "      --from 20120304101112 --to 20130109080706\n\n"
+                               "A line that only moved, or whose date or counter alone differs, is not counted. "
+                               "In a comparison it is marked ~ instead of - or +.")
+    ch.add_argument("source", metavar="url_id", help="a scan id, as `list` gives it")
+    ch.add_argument("--page", metavar="ADDRESS", help="the captures of this page")
+    ch.add_argument("--from", dest="first", metavar="CAPTURE", help="the id of a capture, as --page lists them")
+    ch.add_argument("--to", dest="second", metavar="CAPTURE", help="the id of the capture to compare it with")
+    ch.add_argument("--limit", type=int, default=50, help="how many pages to list (default: 50; the JSON has them all)")
+    ch.add_argument("--format", choices=("text", "json"), default="text")
 
     c = sub.add_parser("categories", formatter_class=formatter,
                        help=f"the {count} categories, with their level and description",
@@ -1372,9 +1425,9 @@ def _id_after_dashes(argv: list[str]) -> list[str]:
     """`export -AbC... -f csv` as `export -f csv -- -AbC...`: a scan id saved
     before ids stopped starting with "-" (services/ids.py) is still one, and
     argparse took it for an option. Moved last, after "--", so that the
-    options around it are still read as options. Only for export, only for
-    an argument that is an id and nothing else the command knows."""
-    if not argv or argv[0] != "export" or "--" in argv:
+    options around it are still read as options. Only for export and changes,
+    only for an argument that is an id and nothing else the command knows."""
+    if not argv or argv[0] not in ("export", "changes") or "--" in argv:
         return argv
     for i, arg in enumerate(argv[1:], start=1):
         if (arg.startswith("-") and arg != "-" and _URL_ID_RE.match(arg)
@@ -1433,6 +1486,8 @@ async def _main(args, out, stderr) -> int:
             return await _cmd_list(args, out)
         if args.command == "search":
             return await _cmd_search(args, out, progress)
+        if args.command == "changes":
+            return await _cmd_changes(args, out)
     except WayTraceError as exc:
         progress.say(f"error: {exc.message}", always=True)
         if exc.detail and getattr(args, "verbose", 0):
@@ -1605,6 +1660,78 @@ async def _cmd_search(args, out, progress: Progress) -> int:
         lines.append(f"{found['cut']} of the {scans} had more values than are indexed: some may be missing")
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
+
+
+# What a terminal would act on rather than show: the text comes from archived
+# pages, which can hold escape sequences and marks that reverse a line.
+_NOT_SHOWN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+async def _cmd_changes(args, out) -> int:
+    found = await page_changes(args.source, args.page, args.first, args.second)
+    if args.format == "json":
+        _emit_text(out, json.dumps(found, ensure_ascii=False, indent=2) + "\n")
+        return EXIT_OK
+    lines = (_diff_lines(found) if args.first else _capture_lines(found) if args.page
+             else _changed_lines(found, max(1, args.limit)))
+    _emit_text(out, "\n".join(_NOT_SHOWN.sub("", line) for line in lines) + "\n")
+    return EXIT_OK
+
+
+def _changed_lines(found: dict, limit: int) -> list[str]:
+    counts = found["counts"]
+    pages = [p for p in found["pages"] if any(s["status"] == "changed" for s in p["steps"])]
+    if not pages:
+        return ["No page changed between the captures this scan read."]
+    lines = [f"{'removed':>7}  {'added':>5}  {'changed between':<24}  {'changes':>7}  {'captures':>8}  page"]
+    for page in pages[:limit]:
+        step = max(page["steps"], key=lambda s: (s["removed"] + s["added"], sum(s["shared"].values())))
+        lines.append(f"{step['removed']:>7}  {step['added']:>5}  {step['from_date']} to {step['to_date']}  "
+                     f"{sum(s['status'] == 'changed' for s in page['steps']):>7}  {page['captures']:>8}  {page['address']}")
+    if len(pages) > limit:
+        lines.append(f"... and {len(pages) - limit} more (--limit)")
+    lines.append(f"{counts['same']} pages always the same, {counts['set_aside']} where only dates, counters or the order "
+                 f"differ, {counts['once']} read once. Lines many pages carry (a menu, a footer) are not in the figures.")
+    return lines + (["Stopped for taking too long: this list is incomplete."] if found["partial"] else [])
+
+
+def _capture_lines(found: dict) -> list[str]:
+    if not found["captures"]:
+        return [f"This scan read no capture of {found['address']}."]
+    lines = [found["address"]]
+    for c in found["captures"]:
+        change = c["change"] or {}
+        if change.get("status") == "changed":
+            said = f"-{change['removed']} +{change['added']} since {change['from']}"
+        elif change.get("status") == "set_aside":
+            said = "only " + ", ".join(k.replace("_", " ") for k in change["set_aside"])
+        else:
+            said = {"first": "first capture read", "same": "same text"}.get(change.get("status")) if c["text"] else None
+            said = said or "nothing to compare: " + (c["why"] or "not_recorded").replace("_", " ")
+        lines.append(f"  {c['id']:<17}  {said}")
+        lines += [f"    {sign} {line}" for sign, some in (("-", change.get("gone")), ("+", change.get("new"))) for line in some or ()]
+    return lines
+
+
+def _diff_lines(found: dict) -> list[str]:
+    a, b = found["from"], found["to"]
+    lines = [f"--- {a['capture_url']}", f"+++ {b['capture_url']}"]
+    if not found["available"]:
+        return lines + [f"Nothing to compare: {c['date']}, {(c['why'] or 'not_recorded').replace('_', ' ')}." for c in (a, b) if not c["text"]]
+    last = len(found["blocks"]) - 1
+    for i, block in enumerate(found["blocks"]):
+        if block["op"] == "change":
+            lines += [("~" if "set_aside" in row else "-" if row["op"] == "removed" else "+") + " " + row["text"] for row in block["rows"]]
+            continue
+        head, tail = (0 if i == 0 else 3), (0 if i == last else 3)
+        same = block["lines"]
+        if len(same) > head + tail + 1:
+            same = [*same[:head], None, *same[len(same) - tail:]]
+        lines += ["  " + line if line is not None else f"@@ {len(block['lines']) - head - tail} unchanged lines @@" for line in same]
+    for name, sign in (("gone", "-"), ("new", "+")):
+        for v in (found["values"] or {}).get(name, ()):
+            lines.append(f"finding {sign} {v['category']}: {v['value']}")
+    return lines
 
 
 if __name__ == "__main__":

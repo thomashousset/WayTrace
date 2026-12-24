@@ -548,7 +548,7 @@ function _reportTabTitle() {
   if (!job || !job.domain) return;
   const n = _r2.findings.length;
   const s = report2State;
-  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab')
+  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab')
     : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
   const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
   if (where) parts.push(where);
@@ -736,6 +736,7 @@ const I18N_EN = {
   // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
       "You already have a scan in flight. Track it in My scans; a new one can start once it finishes.",
+    'api.no_capture': "This scan read no such capture of this page. The captures it read are listed below.",
     'api.per_ip_limit':
       "You already have the maximum number of scans in flight from this connection.",
     'api.archive_busy_local':
@@ -1200,7 +1201,7 @@ const I18N_EN = {
   'note.type': "Type",
   'rp.col.last_s': "Last",
   'rp.col.first_s': "First",
-  'kb.j': "Next or previous finding",
+  'kb.j': "Next or previous finding, or change of a page",
   'fd.caps.one': "This scan only kept the first one.",
   'fd.caps': "Captures that show it",
   'fd.all': "Show all {n}",
@@ -1632,6 +1633,124 @@ const I18N_EN = {
   'hist.error': "The list of scans could not be loaded.",
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
+  'ph.added': "{n} line(s) added",
+  'ph.added_too': "{n} added",
+  'ph.also': "Also show the {n} page(s) where only dates, counters or the order differ",
+  'ph.aside.counters': "{n} line(s) with another count",
+  'ph.aside.dates': "{n} line(s) with another date",
+  'ph.aside.elsewhere': "{n} line(s) that moved",
+  'ph.aside.order': "the same lines in another order",
+  'ph.aside.past_end': "{n} line(s) past the end of a text that was cut",
+  'ph.back': "Every page that changed",
+  'ph.c.added': "Added",
+  'ph.c.added_t': "Lines added in that change",
+  'ph.c.captures': "Captures",
+  'ph.c.captures_t': "Captures of the page that could be compared",
+  'ph.c.changes': "Changes",
+  'ph.c.changes_t': "How many times the text changed from one capture to the next",
+  'ph.c.page': "Page",
+  'ph.c.removed': "Removed",
+  'ph.c.removed_t': "Lines removed in that change",
+  'ph.c.shared': "On many pages",
+  'ph.c.shared_t': "Lines of that change that many pages carry, such as a menu or a footer: counted apart",
+  'ph.c.values': "Findings gone",
+  'ph.c.values_t': "Findings the page showed before that change and no longer after",
+  'ph.c.when': "Largest change",
+  'ph.c.when_t': "The two captures between which the text changed most",
+  'ph.caps.d': "Oldest first, each compared with the one before it. A date opens the capture on web.archive.org.",
+  'ph.caps.h': "Captures read",
+  'ph.d.aside': "Not counted as changes, shown on a plain background: {l}.",
+  'ph.d.cut': "The text kept of one of these captures stops before the end of the page. What comes after is not said to be removed or added.",
+  'ph.d.fold': "{n} unchanged line(s)",
+  'ph.d.from': "From",
+  'ph.d.lines': "The two texts, line by line",
+  'ph.d.next': "Next change",
+  'ph.d.next_s': "Next",
+  'ph.d.no_text': "Capture of {d}: {w}.",
+  'ph.d.nothing': "Nothing can be said of what was removed or added.",
+  'ph.d.open': "Open the capture",
+  'ph.d.place': "Change {i} of {n}",
+  'ph.d.places': "{n} place(s)",
+  'ph.d.prev': "Previous change",
+  'ph.d.prev_s': "Previous",
+  'ph.d.same': "The same text",
+  'ph.d.to': "to",
+  'ph.desc': "The text of each page, compared from one capture this scan read to the next. A line is not counted when it only moved, or when only its date or its counter differs: the comparison still shows it, and says why.",
+  'ph.err': "The comparison could not be read. Reload the page to try again.",
+  'ph.f.gone': "The address has answered {s} since {d}.",
+  'ph.f.last': "The archive last saw it on {d}.",
+  'ph.f.of': "This scan read {n} of the {m} captures the archive lists for this page.",
+  'ph.f.read': "This scan read {n} capture(s) of this page.",
+  'ph.f.redirect': "The address has redirected elsewhere since {d}.",
+  'ph.fd.change': "What changed when it went",
+  'ph.fd.history': "What changed on it, capture by capture",
+  'ph.fd.page': "Its page",
+  'ph.h': "Pages whose text changed",
+  'ph.host': "Read at {h}, the other at {g}",
+  'ph.k.date': "Capture",
+  'ph.k.text': "Text",
+  'ph.k.values': "Findings",
+  'ph.l.counters': "count only",
+  'ph.l.dates': "date only",
+  'ph.l.elsewhere': "moved",
+  'ph.l.past_end': "past what was kept",
+  'ph.loading': "Comparing the captures…",
+  'ph.none.changed': "No page changed between the captures this scan read.",
+  'ph.none.no_text': "This scan kept no text of its pages: there is nothing to compare.",
+  'ph.none.not_completed': "The pages can be compared once the scan is finished.",
+  'ph.none.page': "This scan read no capture of this page.",
+  'ph.none.period': "No page changed over these years.",
+  'ph.old': "This scan was made before WayTrace kept the lines of a page. Its texts are compared sentence by sentence.",
+  'ph.open': "Opens this capture on web.archive.org",
+  'ph.others': "and {n} more",
+  'ph.partial': "The comparison took too long and was stopped: what is below is incomplete.",
+  'ph.passed': "{n} capture(s) in between, not comparable",
+  'ph.removed': "{n} line(s) removed",
+  'ph.rest': "Not listed: {l}.",
+  'ph.rest.captures': "{n} capture(s) without a text to compare, passed over.",
+  'ph.rest.never': "{n} without a text to compare",
+  'ph.rest.not_compared': "{n} not compared for lack of time",
+  'ph.rest.once': "{n} page(s) read only once",
+  'ph.rest.same': "{n} page(s) with the same text every time",
+  'ph.run.challenge': "{n} anti-robot screen(s) in place of the page",
+  'ph.run.empty': "{n} capture(s) without visible text",
+  'ph.run.hide': "Hide",
+  'ph.run.limit': "{n} capture(s) whose text was not kept, past the limit of pages",
+  'ph.run.not_recorded': "{n} capture(s) whose text was not kept",
+  'ph.run.other_archive': "{n} capture(s) of Common Crawl, whose text is not kept",
+  'ph.run.outage': "{n} outage page(s) in place of the page",
+  'ph.run.same': "{n} capture(s) with the same text",
+  'ph.run.shell': "{n} empty application page(s)",
+  'ph.run.show': "Show the dates",
+  'ph.sort.added': "Most lines added",
+  'ph.sort.captures': "Most captures",
+  'ph.sort.changes': "Most changes",
+  'ph.sort.most': "Largest change",
+  'ph.sort.page': "Address",
+  'ph.sort.removed': "Most lines removed",
+  'ph.sort.values': "Most findings gone",
+  'ph.sort.when': "Latest change",
+  'ph.sr.added': "Added:",
+  'ph.sr.removed': "Removed:",
+  'ph.t.aside': "Not counted as a change",
+  'ph.t.first': "First capture read",
+  'ph.tab': "Page changes",
+  'ph.u': "versions",
+  'ph.u_t': "What changed on this page, capture by capture",
+  'ph.v.before': "seen before",
+  'ph.v.came': "Findings that came",
+  'ph.v.gone': "Findings the page no longer shows",
+  'ph.v.later': "seen again later",
+  'ph.v.none': "No finding came or went with this change.",
+  'ph.v.unknown': "This scan did not record which captures show each finding.",
+  'ph.values': "{a} gone, {b} new",
+  'ph.why.challenge': "an anti-robot screen, not the page",
+  'ph.why.empty': "no visible text",
+  'ph.why.limit': "text not kept, past the limit of pages",
+  'ph.why.not_recorded': "text not kept",
+  'ph.why.other_archive': "text not kept, read from Common Crawl",
+  'ph.why.outage': "an outage page, not the page",
+  'ph.why.shell': "an empty application page",
   'urls.tab': "URLs",
   'urls.h': "Addresses",
   'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time.",
@@ -2321,6 +2440,7 @@ const I18N = {
     // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
       "Vous avez déjà un scan en cours. Suivez-le dans Mes scans, un nouveau pourra démarrer dès qu'il sera terminé.",
+    'api.no_capture': "Ce scan n'a pas lu cette capture de la page. Celles qu'il a lues sont listées ci-dessous.",
     'api.per_ip_limit':
       "Vous avez déjà le nombre maximum de scans en cours depuis cette connexion.",
     'api.archive_busy_local':
@@ -2903,7 +3023,7 @@ const I18N = {
     'note.type': "Type",
     'rp.col.last_s': "Dernière",
     'rp.col.first_s': "Première",
-    'kb.j': "Trouvaille suivante ou précédente",
+    'kb.j': "Trouvaille, ou changement d'une page, suivant ou précédent",
     'fd.caps.one': "Ce scan n'a gardé que la première.",
     'fd.caps': "Captures qui la montrent",
     'fd.all': "Tout afficher ({n})",
@@ -3336,6 +3456,124 @@ const I18N = {
     'hist.error': "La liste des scans n'a pas pu être chargée.",
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
+    'ph.added': "{n} ligne(s) ajoutée(s)",
+    'ph.added_too': "{n} ajoutée(s)",
+    'ph.also': "Montrer aussi les {n} page(s) où seuls des dates, des compteurs ou l'ordre diffèrent",
+    'ph.aside.counters': "{n} ligne(s) au compteur différent",
+    'ph.aside.dates': "{n} ligne(s) à la date différente",
+    'ph.aside.elsewhere': "{n} ligne(s) déplacée(s)",
+    'ph.aside.order': "les mêmes lignes dans un autre ordre",
+    'ph.aside.past_end': "{n} ligne(s) au-delà de la fin d'un texte coupé",
+    'ph.back': "Toutes les pages modifiées",
+    'ph.c.added': "Ajoutées",
+    'ph.c.added_t': "Lignes ajoutées dans ce changement",
+    'ph.c.captures': "Captures",
+    'ph.c.captures_t': "Captures de la page qui ont pu être comparées",
+    'ph.c.changes': "Changements",
+    'ph.c.changes_t': "Combien de fois le texte a changé d'une capture à la suivante",
+    'ph.c.page': "Page",
+    'ph.c.removed': "Retirées",
+    'ph.c.removed_t': "Lignes retirées dans ce changement",
+    'ph.c.shared': "Communes",
+    'ph.c.shared_t': "Lignes de ce changement que beaucoup de pages portent, comme un menu ou un pied de page : comptées à part",
+    'ph.c.values': "Trouvailles parties",
+    'ph.c.values_t': "Trouvailles que la page montrait avant ce changement et plus après",
+    'ph.c.when': "Plus grand changement",
+    'ph.c.when_t': "Les deux captures entre lesquelles le texte a le plus changé",
+    'ph.caps.d': "De la plus ancienne à la plus récente, chacune comparée à la précédente. Une date ouvre la capture sur web.archive.org.",
+    'ph.caps.h': "Captures lues",
+    'ph.d.aside': "Pas compté comme un changement, montré sur fond neutre : {l}.",
+    'ph.d.cut': "Le texte gardé d'une de ces captures s'arrête avant la fin de la page. Ce qui vient après n'est dit ni retiré ni ajouté.",
+    'ph.d.fold': "{n} ligne(s) inchangée(s)",
+    'ph.d.from': "Du",
+    'ph.d.lines': "Les deux textes, ligne par ligne",
+    'ph.d.next': "Changement suivant",
+    'ph.d.next_s': "Suivant",
+    'ph.d.no_text': "Capture du {d} : {w}.",
+    'ph.d.nothing': "Rien ne peut être dit de ce qui a été retiré ou ajouté.",
+    'ph.d.open': "Ouvrir la capture",
+    'ph.d.place': "Changement {i} sur {n}",
+    'ph.d.places': "{n} endroit(s)",
+    'ph.d.prev': "Changement précédent",
+    'ph.d.prev_s': "Précédent",
+    'ph.d.same': "Le même texte",
+    'ph.d.to': "au",
+    'ph.desc': "Le texte de chaque page, comparé d'une capture lue par ce scan à la suivante. Une ligne n'est pas comptée si elle a seulement changé de place, ou si seuls sa date ou son compteur diffèrent : la comparaison la montre quand même, et dit pourquoi.",
+    'ph.err': "La comparaison n'a pas pu être lue. Rechargez la page pour réessayer.",
+    'ph.f.gone': "L'adresse répond {s} depuis le {d}.",
+    'ph.f.last': "L'archive l'a vue pour la dernière fois le {d}.",
+    'ph.f.of': "Ce scan a lu {n} des {m} captures que l'archive liste pour cette page.",
+    'ph.f.read': "Ce scan a lu {n} capture(s) de cette page.",
+    'ph.f.redirect': "L'adresse redirige ailleurs depuis le {d}.",
+    'ph.fd.change': "Ce qui a changé quand elle est partie",
+    'ph.fd.history': "Ce qui y a changé, capture par capture",
+    'ph.fd.page': "Sa page",
+    'ph.h': "Pages dont le texte a changé",
+    'ph.host': "Lue sur {h}, l'autre sur {g}",
+    'ph.k.date': "Capture",
+    'ph.k.text': "Texte",
+    'ph.k.values': "Trouvailles",
+    'ph.l.counters': "compteur seul",
+    'ph.l.dates': "date seule",
+    'ph.l.elsewhere': "déplacée",
+    'ph.l.past_end': "au-delà de ce qui est gardé",
+    'ph.loading': "Comparaison des captures…",
+    'ph.none.changed': "Aucune page n'a changé entre les captures lues par ce scan.",
+    'ph.none.no_text': "Ce scan n'a gardé aucun texte de ses pages : il n'y a rien à comparer.",
+    'ph.none.not_completed': "Les pages pourront être comparées une fois le scan terminé.",
+    'ph.none.page': "Ce scan n'a lu aucune capture de cette page.",
+    'ph.none.period': "Aucune page n'a changé sur ces années.",
+    'ph.old': "Ce scan date d'avant que WayTrace garde les lignes d'une page. Ses textes sont comparés phrase par phrase.",
+    'ph.open': "Ouvre cette capture sur web.archive.org",
+    'ph.others': "et {n} autre(s)",
+    'ph.partial': "La comparaison prenait trop de temps et a été arrêtée : ce qui suit est incomplet.",
+    'ph.passed': "{n} capture(s) entre les deux, impossible(s) à comparer",
+    'ph.removed': "{n} ligne(s) retirée(s)",
+    'ph.rest': "Pas dans la liste : {l}.",
+    'ph.rest.captures': "{n} capture(s) sans texte à comparer, sautée(s).",
+    'ph.rest.never': "{n} sans texte à comparer",
+    'ph.rest.not_compared': "{n} non comparée(s) faute de temps",
+    'ph.rest.once': "{n} page(s) lue(s) une seule fois",
+    'ph.rest.same': "{n} page(s) au texte toujours identique",
+    'ph.run.challenge': "{n} écran(s) anti-robot à la place de la page",
+    'ph.run.empty': "{n} capture(s) sans texte visible",
+    'ph.run.hide': "Masquer",
+    'ph.run.limit': "{n} capture(s) au texte non gardé, au-delà de la limite de pages",
+    'ph.run.not_recorded': "{n} capture(s) au texte non gardé",
+    'ph.run.other_archive': "{n} capture(s) de Common Crawl, au texte non gardé",
+    'ph.run.outage': "{n} page(s) de panne à la place de la page",
+    'ph.run.same': "{n} capture(s) au même texte",
+    'ph.run.shell': "{n} page(s) d'application vide(s)",
+    'ph.run.show': "Voir les dates",
+    'ph.sort.added': "Le plus de lignes ajoutées",
+    'ph.sort.captures': "Le plus de captures",
+    'ph.sort.changes': "Le plus de changements",
+    'ph.sort.most': "Plus grand changement",
+    'ph.sort.page': "Adresse",
+    'ph.sort.removed': "Le plus de lignes retirées",
+    'ph.sort.values': "Le plus de trouvailles parties",
+    'ph.sort.when': "Changement le plus récent",
+    'ph.sr.added': "Ajoutée :",
+    'ph.sr.removed': "Retirée :",
+    'ph.t.aside': "Pas compté comme un changement",
+    'ph.t.first': "Première capture lue",
+    'ph.tab': "Pages modifiées",
+    'ph.u': "versions",
+    'ph.u_t': "Ce qui a changé sur cette page, capture par capture",
+    'ph.v.before': "déjà vue avant",
+    'ph.v.came': "Trouvailles apparues",
+    'ph.v.gone': "Trouvailles que la page ne montre plus",
+    'ph.v.later': "revue plus tard",
+    'ph.v.none': "Aucune trouvaille n'est apparue ni partie avec ce changement.",
+    'ph.v.unknown': "Ce scan n'a pas noté quelles captures montrent chaque trouvaille.",
+    'ph.values': "{a} partie(s), {b} nouvelle(s)",
+    'ph.why.challenge': "un écran anti-robot, pas la page",
+    'ph.why.empty': "aucun texte visible",
+    'ph.why.limit': "texte non gardé, au-delà de la limite de pages",
+    'ph.why.not_recorded': "texte non gardé",
+    'ph.why.other_archive': "texte non gardé, lue dans Common Crawl",
+    'ph.why.outage': "une page de panne, pas la page",
+    'ph.why.shell': "une page d'application vide",
     'urls.tab': "URL",
     'urls.h': "Adresses",
     'urls.desc': "Toutes les adresses du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps.",
@@ -5012,6 +5250,7 @@ const CHANGELOG_NOTES = [
       "Une valeur qu'un autre de vos scans a aussi le dit, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
       "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
       "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
+      "Nouvelle vue Pages modifiées : ce qui a été retiré ou ajouté sur une page d'une capture à la suivante, avec les dates et les trouvailles parties en même temps.",
       "Un dossier par domaine, gardé dans votre navigateur : à vérifier, retenue, écartée, et une note.",
       "Les trouvailles retenues sortent en rapport Markdown ou imprimé, avec leurs captures et vos notes, ou en fichier STIX 2.1 ou MISP.",
       "Menu Affichage : tableau, liste, valeurs seules, colonnes, taille du texte. Nouveau thème par défaut ; l'ancien s'appelle Ambre.",
@@ -5025,6 +5264,7 @@ const CHANGELOG_NOTES = [
       "A value that another of your scans has too says so, with a link to the other report; My scans looks a value up in every scan.",
       "The site is drawn year by year; clicking a year filters the whole report.",
       "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
+      "A new view, Page changes: what was removed from a page or added to it from one capture to the next, with the dates and the findings that went at the same time.",
       "A case file per domain, kept in your browser: to check, kept, set aside, and a note.",
       "The findings you kept go out as a report, in Markdown or on paper, with their captures and your notes, or as a STIX 2.1 or MISP file.",
       "A Display menu: table, list, values only, columns, size of the text. A new default theme; the former one is called Ambre.",
@@ -8829,6 +9069,7 @@ function report2KeyActivate(ev) {
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); }
 }
 function report2SetView(v) {
+  if (v === 'changes') PageHistory.toList();
   report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true);
   // From the selection bar ("follow in the timeline"), gone in that view.
   _r2Refocus(null, document.querySelector('#r2-query .r2-views [aria-selected="true"]'));
@@ -8926,6 +9167,7 @@ function _r2UrlQuery() {
   if (s.view === 'activity' || s.view === 'text' || s.view === 'marks') p.set('view', s.view);
   if (s.group && s.view === 'cats') p.set('g', s.group);
   if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
+  if (s.view === 'changes') { p.set('view', 'changes'); PageHistory.write(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
   if (s.view === 'activity' && s.tlCmp.length) p.set('cmp', s.tlCmp.join(','));
@@ -8969,6 +9211,7 @@ function _r2ReadUrlState(query) {
   s.view = R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats';
   s.group = _r2GroupOk(p.get('g')) ? p.get('g') : '';
   s.urls = _urlsReadParams(p);
+  PageHistory.read(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
   s.tlCmp = (p.get('cmp') || '').split(',').map(name).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).slice(0, R2_CMP_MAX);
@@ -9521,7 +9764,9 @@ Display.onChange(() => {
   _r2MeasureQuery();
 });
 
-const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-marks', 'marks']];
+const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-changes', 'changes'], ['r2-vbtn-marks', 'marks']];
+// The views that need the server: an offline copy has no tab for them (styles.css).
+const R2_ONLINE = ['text', 'changes'];
 function report2Render() {
   const fk = _r2FocusKey();
   // Sync the view toggle buttons: one tab in the Tab order, the selected
@@ -9539,7 +9784,7 @@ function report2Render() {
   // filters. An offline copy has no list to filter.
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
   document.getElementById('report2')?.classList.toggle('is-norail', report2State.view === 'urls' && (IS_EXPORT || !(_urlsMeta() || {}).available));
-  document.getElementById('report2')?.classList.toggle('is-alone', report2State.view === 'text' || report2State.view === 'marks');
+  document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes'].includes(report2State.view));
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
   const nMarks = document.getElementById('r2-nmarks');
@@ -9563,8 +9808,7 @@ function report2ViewKey(ev) {
   const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
   if (!(ev.key in keys) && ev.key !== 'Home' && ev.key !== 'End') return;
   ev.preventDefault();
-  // An offline copy has no text to search: its tab is hidden (styles.css).
-  const views = R2_VIEWS.filter(([, v]) => !(IS_EXPORT && v === 'text'));
+  const views = R2_VIEWS.filter(([, v]) => !(IS_EXPORT && R2_ONLINE.includes(v)));
   const i = views.findIndex(([, v]) => v === report2State.view);
   const n = views.length;
   const j = ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : (i + keys[ev.key] + n) % n;
@@ -10042,11 +10286,14 @@ function _urlRow(u, i, lo, hi) {
   // The host steps back: it is the same on most lines, the path is not.
   const addr = String(u.address || u.url || ''), cut = addr.indexOf('/'), host = cut > 0 ? addr.slice(0, cut) : '';
   const own = _r2.job && host === _r2.job.domain;
+  const readAt = t('urls.read_t').replace('{d}', () => _urlDay(u.read_last));
   const note = (cls, text, tip) => `<span class="u-note-w ${cls}" title="${escAttr(tip)}">${esc(text)}</span>`;
   return `<tr class="u-row${open ? ' is-open' : ''}">`
     + `<td class="u-addr"><span class="r2-val-text">${host ? `<span class="u-host${own ? ' is-own' : ''}">${esc(host)}</span>` : ''}${esc(addr.slice(host.length))}</span>`
     + (u.sensitive ? note('u-sens', _urlSensLabel(u.sensitive), t('urls.sens_t')) : '')
-    + (u.downloaded ? note('u-read', t('urls.read'), t('urls.read_t').replace('{d}', () => _urlDay(u.read_last))) : '') + `</td>`
+    + (!u.downloaded ? '' : IS_EXPORT ? note('u-read', t('urls.read'), readAt)
+      // Its captures were read: what changed from one to the next.
+      : `<a class="u-note-w u-ph" href="${_safeHref(PageHistory.href(addr))}" title="${escAttr(readAt + '. ' + t('ph.u_t'))}">${esc(t('ph.u'))}</a>`) + `</td>`
     + `<td class="u-kind">${esc(kind)}</td>`
     + `<td class="u-state">${_urlStateTag(u)}`
     + (proof ? ` <button type="button" class="btn-link u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '') + `</td>`
@@ -10550,6 +10797,7 @@ function report2RenderMain() {
   if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); _r2Refocus(fk); return; }
   if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); _r2Refocus(fk); return; }
   if (report2State.view === 'text') { main.innerHTML = ''; return; }
+  if (report2State.view === 'changes') { PageHistory.render(); return; }
   if (report2State.view === 'marks') { main.innerHTML = report2MarksHTML(); _r2Refocus(fk); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
@@ -11626,6 +11874,7 @@ function renderV2InLegacyView(job) {
   report2State.rows = {};
   report2State.favAll = false;
   report2State.urls = _urlsBlank();
+  PageHistory.read(new URLSearchParams());
   exportSkipCats = new Set();
   exportPick = null;
   _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
@@ -12299,6 +12548,18 @@ async function report2CaseExport(ev, format) {
   } catch (_) { showToast(t('cf.export_err')); }
 }
 
+// The findings of each capture, by its number.
+function _r2OnPage() {
+  if (_r2.onPage) return _r2.onPage;
+  _r2.onPage = new Map();
+  for (const g of _r2.findings) for (const p of _r2PagesOf(g)) {
+    const k = p.n || p.href;
+    if (!_r2.onPage.has(k)) _r2.onPage.set(k, []);
+    _r2.onPage.get(k).push(g);
+  }
+  return _r2.onPage;
+}
+
 /* ---- What was seen with a value ----
    The values that share captures with it, the closest first: how many
    captures they share out of all those either was seen on. A footer is on
@@ -12306,16 +12567,8 @@ async function report2CaseExport(ev, format) {
    two pages as a name is what a reader looks for. */
 function _r2Near(f) {
   if (f._near) return f._near;
-  if (!_r2.onPage) {
-    _r2.onPage = new Map();
-    for (const g of _r2.findings) for (const p of _r2PagesOf(g)) {
-      const k = p.n || p.href;
-      if (!_r2.onPage.has(k)) _r2.onPage.set(k, []);
-      _r2.onPage.get(k).push(g);
-    }
-  }
-  const mine = _r2PagesOf(f), n = new Map();
-  for (const p of mine) for (const g of _r2.onPage.get(p.n || p.href) || []) if (g !== f) n.set(g, (n.get(g) || 0) + 1);
+  const mine = _r2PagesOf(f), n = new Map(), on = _r2OnPage();
+  for (const p of mine) for (const g of on.get(p.n || p.href) || []) if (g !== f) n.set(g, (n.get(g) || 0) + 1);
   const out = [...n].map(([g, k]) => ({ f: g, k, near: k / (mine.length + _r2PagesOf(g).length - k) }));
   out.sort((a, b) => b.near - a.near || _r2Rank(a.f) - _r2Rank(b.f) || b.k - a.k);
   return (f._near = out);
@@ -12465,6 +12718,7 @@ function renderFindingDrawer(finding) {
     + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(_r2StateSay(f))}${_safeHref(_r2Proof(f)) ? ` <a href="${_safeHref(_r2Proof(f))}" target="_blank" rel="noopener noreferrer">${esc(t('fd.proof'))}</a>` : ''}</span>`)
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
+    + line(t('ph.fd.page'), PageHistory.linkOf(f))
     + _fdNotes(f, line)
     + line(t('note.copy_url'), _safeHref(m.copy_url) && _r2IsArchive(m.copy_url) ? `<a href="${_safeHref(m.copy_url)}" target="_blank" rel="noopener noreferrer">${esc(m.copy_at || t('rp.src.page'))}</a>` : '')
     + `</dl>` + (_r2SrcDetail(f) || '');
@@ -12985,6 +13239,11 @@ document.addEventListener('keydown', (e) => {
       && report2State.view === 'cats' && !(document.activeElement && document.activeElement.closest('#finding-drawer, [role="tablist"], .wt-menu, .r2-rail'))) {
     e.preventDefault();
     report2Step(key === 'j' || key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
+
+  if ((key === 'j' || key === 'k') && onResults && report2State.view === 'changes') {
+    if (PageHistory.step(key === 'j' ? 1 : -1)) e.preventDefault();
     return;
   }
 

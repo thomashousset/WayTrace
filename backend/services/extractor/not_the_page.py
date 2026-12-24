@@ -76,6 +76,17 @@ def _title(html: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+def said_not_the_page(text: str, title: str = "") -> str | None:
+    """CHALLENGE or OUTAGE when the visible text of a capture, a short one,
+    reads as one of the two; None otherwise."""
+    if len(text) > _LITTLE_TEXT:
+        return None
+    said = f"{title}\n{text}"
+    if _CHALLENGE_TEXT.search(said):
+        return CHALLENGE
+    return OUTAGE if _OUTAGE_TEXT.search(said) else None
+
+
 def not_the_page(html: str) -> str | None:
     """CHALLENGE, OUTAGE or SHELL when this capture is not the page of the
     site, None when it is, or when nothing says otherwise."""
@@ -86,12 +97,9 @@ def not_the_page(html: str) -> str | None:
     if not container and (len(low) > _MESSAGE_MAX_CHARS or not any(hint in low for hint in _TEXT_HINTS)):
         return None
     text = _visible_text(html)
-    if len(text) <= _LITTLE_TEXT:
-        # What a <noscript> says ("Enable JavaScript and cookies to
-        # continue") is not visible text; the title names most of them.
-        said = f"{_title(html)}\n{text}"
-        if _CHALLENGE_TEXT.search(said):
-            return CHALLENGE
-        if _OUTAGE_TEXT.search(said):
-            return OUTAGE
+    # What a <noscript> says ("Enable JavaScript and cookies to
+    # continue") is not visible text; the title names most of them.
+    other = said_not_the_page(text, _title(html))
+    if other:
+        return other
     return SHELL if container and len(text) <= _SHELL_TEXT else None
