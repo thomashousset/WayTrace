@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import random
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -94,7 +96,15 @@ def test_parse_retry_after_numeric():
 def test_parse_retry_after_garbage_returns_none():
     assert scraper._parse_retry_after(None) is None
     assert scraper._parse_retry_after("") is None
-    assert scraper._parse_retry_after("Wed, 21 Oct 2026 07:28:00 GMT") is None
+    assert scraper._parse_retry_after("tomorrow") is None
+    assert scraper._parse_retry_after("nan") is None and scraper._parse_retry_after("inf") is None
+
+
+def test_parse_retry_after_reads_a_date():
+    at = datetime.now(timezone.utc) + timedelta(seconds=90)
+    assert 88 <= scraper._parse_retry_after(format_datetime(at, usegmt=True)) <= 90
+    # A date gone by: no wait left.
+    assert scraper._parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT") == 0.0
 
 
 @pytest.mark.asyncio

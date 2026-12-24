@@ -63,10 +63,14 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp ../.env.example ../.env
-uvicorn main:app --reload     # http://localhost:8000
+uvicorn main:app --no-proxy-headers     # http://localhost:8000
 ```
 
-Rechargement à chaud avec Docker : `docker compose -f docker-compose.dev.yml up`.
+`--no-proxy-headers` laisse l'adresse du client à WayTrace, qui ne croit un
+proxy que si vous dites qu'il y en a un (`TRUST_PROXY_HEADERS`). Pour travailler
+sur le code, ajoutez `--reload`, ou lancez
+`docker compose -f docker-compose.dev.yml up` ; le bouton de redémarrage de la
+page Réglages ne marche pas dans ce mode.
 
 Hébergé sur [waytrace.org](https://waytrace.org) si vous préférez ne rien
 installer. La version auto-hébergée n'a pas de comptes, un plafond de captures
@@ -278,7 +282,8 @@ Tout est dans `.env`. Celles qui comptent :
 | `MAX_CONCURRENT_SCRAPES` | `4` | Plafond de requêtes vers archive.org par scan |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Plafond du processus, partagé par tous les scans |
 | `ARCHIVE_RATE_MIN` | `20` | Plancher du débit adaptatif, en requêtes par minute. Il valait `60`, ce qui ne laissait presque rien à réduire après un refus |
-| `HOSTED_SNAPSHOT_CEILING` | `3000` | Plafond de captures par scan. `0` le désactive, ce qui est le bon réglage en auto-hébergé |
+| `ARCHIVE_RATE_MAX` | `80` | Plafond de ce débit. WayTrace n'envoie jamais plus de 120 requêtes par minute à archive.org, quoi que disent `.env` ou la page Réglages |
+| `HOSTED_SNAPSHOT_CEILING` | `3000` | Plafond de captures par scan. `0` le désactive : un grand domaine est alors lu en entier, pendant des heures |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Durée maximale d'un scan |
 | `SCAN_RETENTION_DAYS` | `14` | Durée de conservation d'un scan terminé |
 | `ALLOWED_HOSTS` | vide | Noms d'hôte auxquels l'instance répond, en plus de localhost et des adresses IP. `*.example.org` couvre les sous-domaines, `*` désactive la vérification |

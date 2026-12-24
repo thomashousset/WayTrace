@@ -50,8 +50,11 @@ archive.org (CDX API + Wayback Machine)
    (`filters.is_usable_capture`), after every row, those included, has been
    counted into the URL inventory (see [URL inventory](#url-inventory)).
 2. **Smart filter** (`services/filters.py`): score each path by OSINT value,
-   apply the depth preset and date range, and select a diverse,
-   year-proportional set of snapshots within the cap budget.
+   apply the depth and date range, and select a diverse, year-proportional set
+   of snapshots within the cap (`quick`: 500 pages; `standard` and `full`: the
+   instance ceiling; `max`: the same, identical captures kept). A scan started
+   from the interface skips this step: the scope page picks a number of
+   captures per year and hands them over (`selected_snapshots`).
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.
@@ -135,12 +138,16 @@ nothing: the rows are the ones the index request brings anyway.
   `ARCHIVE_GLOBAL_CONCURRENCY` for the whole process (3), a random delay
   before each request (`SCRAPE_DELAY_MIN` to `SCRAPE_DELAY_MAX`), and one
   token bucket that every request to archive.org draws from: pages, redirect
-  hops, index requests and favicons alike.
+  hops, index requests and favicons alike. The capture index, whose requests
+  weigh far more than a page's, has a lane of its own inside it: two at a time
+  and 15 in any minute.
 - **A pause is for everyone.** A `429`, or a `503` that carries
   `Retry-After`, on a page or on an index request, halves the rate and holds
   every request of the process, queued pages and other scans included, for
-  the time asked (kept between 2 seconds and 10 minutes), or for our own
-  back-off when none is given. The bucket comes out of a pause empty, so
+  the time asked, in seconds or as a date (kept between 2 seconds and an
+  hour), or for our own back-off when none is given. Nobody sits through a long
+  one: a scan whose deadline comes first ends with the pages it has, the rest
+  marked `blocked`, and the preview answers `503` at once. The bucket comes out of a pause empty, so
   requests resume one at a time. A connection cut or a timeout also holds
   every request, for a few seconds, and counts towards the circuit breaker.
   Changing a setting does not lift a pause in progress.
@@ -164,6 +171,10 @@ nothing: the rows are the ones the index request brings anyway.
   finalisation. Pages downloaded but not extracted are counted
   (`pages_unextracted`), the scan is saved as partial
   (`truncation_reason: "extract_budget"`), and the report says so.
+- **One page never costs the scan.** Markup nested past 512 levels is
+  flattened before it is parsed. A page still being read after two minutes is
+  left behind and counted as not read, the next ones go on in another thread,
+  and a scan that meets its time limit while it reads saves what it has.
 
 ## archive.org Politeness
 
@@ -173,7 +184,11 @@ creeps up by `ARCHIVE_RATE_STEP` after `ARCHIVE_RATE_INCREASE_INTERVAL` clean
 seconds, and is multiplied by `ARCHIVE_RATE_DECREASE_FACTOR` (0.5) the moment
 archive.org refuses a connection or asks to slow down, within
 [`ARCHIVE_RATE_MIN`, `ARCHIVE_RATE_MAX`] (20 to 80). The same module holds
-the pauses described above.
+the pauses described above. Over all of it, 120 requests in any minute is a
+limit no setting moves (`ARCHIVE_RATE_HARD_CAP` in `config.py`, counted by the
+token bucket, burst included): the Settings page stops there, and a higher
+value in `.env` or saved by an earlier version is brought back to it at start,
+with a warning in the log.
 
 `services/archive_health.py` is the circuit breaker. Five failures in two
 minutes, or half of the last twenty answers failed, pause every scan for
@@ -182,8 +197,18 @@ address: the pause then starts at `ARCHIVE_HARD_COOLDOWN_BASE` (2 minutes) and
 doubles while refusals recur, up to `ARCHIVE_HARD_COOLDOWN_MAX` (30 minutes).
 While the breaker is open no new scan is accepted.
 
+archive.org can also refuse with an answer (`services/refusals.py`): a `401`,
+`403` or `451`, or a block page answered with a `200`. One holds every request
+back for fifteen seconds. Three in a row on different addresses, or five on
+any, with no good answer in between, are a block: the scan ends as on refused connections,
+and the pause starts at 15 minutes. Two answers with the same status are not
+refusals and stop nothing: a capture of a page that answered `403` itself, told
+by the headers archive.org puts on every page it replays, and an address
+archive.org excludes for everyone, told by its error header or its text (a scan
+that meets only those stops asking after ten).
+
 The governor, the pauses and the breaker live in the memory of a process; the
-incidents that drive them (refusals, `429`, `503` with `Retry-After`) are also
+incidents that drive them (refusals, blocks, `429`, `503` with `Retry-After`) are also
 written to the `archive_events` table (`services/archive_events.py`). A process
 takes them up from there when the server starts, and whenever it takes this
 machine's turn with archive.org from another process
@@ -227,7 +252,7 @@ connection at a time from this process, all scans and previews together, at
 `CC_INDEX_RATE_PER_MINUTE` (20) up to `CC_INDEX_RATE_MAX` (30). Records go
 `CC_DATA_CONCURRENCY` (2) at a time at `CC_DATA_RATE_PER_MINUTE` (60) up to
 `CC_DATA_RATE_MAX` (120). A 503 ("SlowDown"), 429, 502 or 504 halves the rate
-of its host and pauses it, for `Retry-After` (at most ten minutes) or for ten
+of its host and pauses it, for `Retry-After` (at most an hour) or for ten
 seconds doubled at each retry. The breakers have archive.org's thresholds and
 their own state: a Common Crawl pause never holds an archive.org request, and
 an archive.org block never holds a Common Crawl one. Every scan has a budget,

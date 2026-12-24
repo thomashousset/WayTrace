@@ -108,8 +108,14 @@ of the future report; the scan itself runs through the queue.
   }
 }
 ```
-Everything except `domain` is optional. `depth` is one of `quick`,
-`standard`, `full`, `max`. Dates are `YYYY-MM`. `source` is the archive read:
+Everything except `domain` is optional. `depth` says how many pages the server
+picks from the index: `quick`, 500 at most, spread over the years; `standard`
+(the default) and `full`, which are the same here, every distinct capture up to
+the instance ceiling (`HOSTED_SNAPSHOT_CEILING`, 3000); `max`, identical
+captures included, 10000 at most and never above that ceiling. These are not
+the depths of the interface, which picks a number of captures per year itself
+and sends them as `selected_snapshots`. Use `cap` for a scan of a given size.
+Dates are `YYYY-MM`. `source` is the archive read:
 `"wayback"` (the default), and, only when `COMMONCRAWL_ENABLED` is set,
 `"commoncrawl"` or `"both"` (one report from the two archives; see
 [ARCHITECTURE.md](ARCHITECTURE.md#common-crawl-a-second-archive-off-by-default)).
@@ -209,8 +215,9 @@ continues the event numbering; anything else is ignored.
 ### Stopping a scan
 
 `DELETE /api/s/{url_id}` on a scan that is queued or running stops it: the
-download is cancelled, its slot in the queue is freed and nothing is kept. The
-answer is `{ "url_id": "...", "deleted": true }`, or `404` for an unknown id.
+download is cancelled, its slot in the queue is freed and nothing of the scan
+is kept (the server's log still names the domain, until `SCAN_RETENTION_DAYS`
+have passed). The answer is `{ "url_id": "...", "deleted": true }`, or `404` for an unknown id.
 There is no way to pause a scan or to keep what it had found so far.
 
 ## Reports (by url_id)
@@ -536,7 +543,7 @@ owned by an account, nothing to anyone else.
 | `uptime_seconds` | Since the process started. |
 | `rate` | The request rate in force (`per_minute`), its `start`, `min` and `max`, the pause in progress (`pause_remaining`, seconds), and since the start the rate cuts (`refusals`), `pauses` and `paused_seconds`. |
 | `breaker` | The circuit breaker: `open`, `hard_block`, `cooldown_remaining`, `recent_failures`, `last_latency`, `seconds_since_last_success`, and for the index alone `index_paused`, `index_cooldown_remaining`, `index_recent_timeouts`, `index_timeouts_total`. |
-| `requests` | Requests sent to archive.org since the start, per endpoint (`cdx`, `cdx_resume`, `replay`, `favicon`, `probe`). |
+| `requests` | Requests sent to archive.org since the start, per endpoint (`cdx`, `cdx_resume`, `replay`, `favicon`). |
 | `incidents` | Abnormal answers: `since_start` per `endpoint/kind`, `last_24h` the same from the incident log, `last` the latest (`kind`, `endpoint`, `http_status`, `at`). |
 | `queue` | Scans `active` and `waiting`. |
 | `index_cache` | The cached indexes: `files`, `bytes`, `max_bytes`, `max_age_seconds`, queries `not_asked_again` for now (a recent failure), index requests `in_flight`. |
@@ -553,7 +560,7 @@ The Settings page in the UI is backed by these. All of them answer `404` when
 | `GET /api/config` | Current value, value at startup, recommended value, bounds and risk zones of every editable setting, grouped. |
 | `PUT /api/config` | `{ "key": value, ... }`: validates, applies while the server runs and stores the values so they survive a restart. Answers `{ "applied": [...], "restart_required": [...] }`, or `400` for an unknown setting, a value out of bounds or a body that is not JSON. |
 | `POST /api/config/reset` | `{ "keys": ["..."] }` drops those stored values, `{}` drops all of them: the settings go back to what the server started with (`.env`). |
-| `POST /api/config/restart` | Restart the server process. |
+| `POST /api/config/restart` | Restart the server process. `409` with `error: "restart_unavailable"` when it runs under `--reload` or `--workers`: the process that started it has to be restarted. |
 | `POST /api/config/complete-setup` | Mark the first-run wizard as done. |
 
 `CORS_ORIGINS`, `EXPOSE_API_DOCS` and `MAX_REQUEST_BODY_BYTES` are not

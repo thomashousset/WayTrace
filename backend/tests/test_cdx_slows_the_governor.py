@@ -151,7 +151,7 @@ def test_without_retry_after_the_pause_is_the_index_s_own_back_off(monkeypatch):
     ("45", 45),                                   # longer than our back-off: honoured
     ("1", 30),                                    # shorter: our back-off stands
     ("0", 30),
-    ("Wed, 21 Oct 2026 07:28:00 GMT", 30),        # not a number of seconds: ignored
+    ("tomorrow", 30),                             # neither seconds nor a date: ignored
 ])
 def test_retry_after_on_the_index_is_bounded_and_never_shortens_the_wait(
         monkeypatch, retry_after, pause):
@@ -159,7 +159,7 @@ def test_retry_after_on_the_index_is_bounded_and_never_shortens_the_wait(
 
     async def body(loop):
         await cdx.fetch_cdx_snapshots(
-            "ex.com", use_cache=False, retries=1, deadline_seconds=3600)
+            "ex.com", use_cache=False, retries=1, deadline_seconds=7200)
 
     _run(monkeypatch, archive, body)
     decided = _answer(archive, 429)
@@ -283,27 +283,3 @@ def test_a_long_retry_after_is_waited_out_and_costs_no_request(monkeypatch):
     assert archive.sent_between(decided, decided + 300) == []
     assert len(_index_requests(archive)) == 1
     assert all(p["html"] is not None for p in pages)
-
-
-@pytest.mark.parametrize("status, headers, rate, hold", [
-    (429, {}, 37.5, 30),
-    (429, {"Retry-After": "90"}, 37.5, 90),
-    (503, {"Retry-After": "12"}, 37.5, 12),
-    (503, {}, 75.0, 0),
-    (500, {"Retry-After": "12"}, 75.0, 0),
-])
-def test_the_size_probe_reports_a_refusal_as_well(monkeypatch, status, headers, rate, hold):
-    archive = FakeArchive(_index_plan(IndexResponse(status, headers)))
-    seen = {}
-
-    async def body(loop):
-        out = await cdx.cdx_size_probe("ex.com")
-        seen["rate"] = archive_rate.current_rate_per_minute()
-        seen["hold"] = archive_rate.hold_remaining()
-        return out
-
-    probe = _run(monkeypatch, archive, body)
-    assert probe["ok"] is False and probe["error"] == f"HTTP {status}"
-    assert len(archive.sent) == 1
-    assert seen["rate"] == rate
-    assert seen["hold"] == pytest.approx(hold, abs=0.01)

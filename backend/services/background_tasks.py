@@ -12,6 +12,27 @@ from loguru import logger
 
 from config import settings
 from db import delete_expired_jobs
+from services import archive_health, archive_rate, sources
+
+
+# A pause shorter than this does not hold the queue: the scan waits it out.
+_PAUSE_WORTH_WAITING = 5.0
+
+
+def _archive_held() -> bool:
+    return (archive_health.is_open() or archive_health.index_is_open()
+            or archive_rate.hold_remaining() > _PAUSE_WORTH_WAITING)
+
+
+def _can_start(job: dict) -> bool:
+    """Whether a waiting scan has anything to do while archive.org is left
+    alone: one that asks it nothing (Common Crawl alone), or, when only the
+    capture index is, one whose pages are already chosen."""
+    if not sources.reads_wayback(sources.scan_source(job.get("config"))):
+        return True
+    if archive_health.is_open() or archive_rate.hold_remaining() > _PAUSE_WORTH_WAITING:
+        return False
+    return bool(job.get("selected_snapshots"))
 
 
 async def queue_worker_tick(store, run_scan: Callable[[str], Awaitable[None]]) -> str | None:
@@ -19,8 +40,13 @@ async def queue_worker_tick(store, run_scan: Callable[[str], Awaitable[None]]) -
 
     Returns the promoted job_id, or None if nothing to do.
     Side effect: schedules an asyncio task running run_scan(job_id).
+
+    While archive.org is left alone the queue waits with it. A scan started
+    then could not send a request: it ended at once, and one block emptied the
+    whole queue, six scans in a tenth of a second, each saved failed or, its
+    index being in the cache, complete with no page read.
     """
-    job_id = await store.take_next()
+    job_id = await (store.take_next(ready=_can_start) if _archive_held() else store.take_next())
     if job_id is None:
         return None
     asyncio.create_task(run_scan(job_id))
@@ -63,6 +89,9 @@ async def cleanup_loop() -> None:
             purged = await cdx.purge_cache()
             if purged["removed"]:
                 logger.info("Cleanup removed {} cached index files", purged["removed"])
+            # The log names them too.
+            from services import log_files
+            await asyncio.to_thread(log_files.purge_sync)
             from db import maintain
             await maintain()  # PRAGMA optimize + WAL checkpoint
         except asyncio.CancelledError:

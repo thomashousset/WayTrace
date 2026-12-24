@@ -29,7 +29,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --reload
 
 volumes:
   waytrace-data:

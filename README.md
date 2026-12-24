@@ -62,10 +62,13 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp ../.env.example ../.env
-uvicorn main:app --reload     # http://localhost:8000
+uvicorn main:app --no-proxy-headers     # http://localhost:8000
 ```
 
-Hot reload in Docker: `docker compose -f docker-compose.dev.yml up`.
+`--no-proxy-headers` leaves the client's address to WayTrace, which believes a
+proxy only if you say there is one (`TRUST_PROXY_HEADERS`). To work on the code,
+add `--reload`, or use `docker compose -f docker-compose.dev.yml up`; the
+restart button of the Settings page does not work in that mode.
 
 Hosted at [waytrace.org](https://waytrace.org) if you would rather not install
 anything. The self-hosted build has no accounts, a per-scan snapshot ceiling
@@ -263,7 +266,8 @@ Everything lives in `.env`. The ones worth knowing:
 | `MAX_CONCURRENT_SCRAPES` | `4` | Per-scan request cap against archive.org |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Process-wide ceiling shared by every running scan |
 | `ARCHIVE_RATE_MIN` | `20` | Floor of the adaptive request rate, in requests per minute. It was `60`, which left a refusal almost nothing to cut |
-| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it, which is what you want self-hosted |
+| `ARCHIVE_RATE_MAX` | `80` | Ceiling of that rate. WayTrace never sends archive.org more than 120 requests in any minute, whatever is set here or on the Settings page |
+| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it: a large domain is then read in full, for hours |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
