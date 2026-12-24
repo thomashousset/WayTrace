@@ -11,6 +11,7 @@ step, no third-party host.
   `query.js`, the language of the search field; `pivots.js`, what links two
   findings and where to look one up; `casefile.js`, what the reader decided of
   each finding, kept in the browser; `eras.js`, the periods of a site;
+  `pagehistory.js`, what changed on a page from one capture to the next;
   `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
@@ -26,7 +27,8 @@ What it does:
   returns the report once the scan is finished.
 - The report: the strata, the table of the findings with its search field, its
   filters and its groups, the detail of a finding, the timeline, the addresses
-  of the site, the text of the archived pages, the highlights.
+  of the site, the text of the archived pages, what changed on them from one
+  capture to the next, the highlights.
 - Exports: JSON, JSON Lines, CSV and a standalone HTML file from the server, and
   JSON, CSV or Markdown built in the browser from the findings already in the
   page.

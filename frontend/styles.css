@@ -1432,6 +1432,7 @@
     body.wt-export #history-btn,
     body.wt-export #account-btn,
     body.wt-export .wt-fabs,
+    body.wt-export #r2-vbtn-changes,
     body.wt-export #r2-vbtn-text { display: none; }
 
     /* History and New scan leave the report, which a file on a disk cannot do.
@@ -2941,6 +2942,113 @@
        every surface in the report already reads its colour from them. Paper
        gets its own palette rather than the light theme's, because light-theme
        greys are tuned for a backlit screen and go faint under ink. */
+    /* ===== PAGE HISTORY (a view of the report) =====
+       The changes of the pages between two captures: a table of the pages,
+       the captures of one, and two of them line by line. What an earlier
+       capture had takes the blue of the early strata, what a later one brings
+       the orange of the latest; a sign says it first. */
+    .ph { --del: color-mix(in oklab, var(--bg), var(--st-1) 26%); --add: color-mix(in oklab, var(--bg), var(--st-4) 20%);
+          --del-w: color-mix(in oklab, var(--bg), var(--st-1) 50%); --add-w: color-mix(in oklab, var(--bg), var(--st-4) 32%); }
+    .ph .r2-ddesc { max-width: 90ch; margin-bottom: var(--sp-3); }
+    .ph-state { padding: var(--sp-6) 0; font-size: var(--fs-base); color: var(--text); }
+    .ph-back { margin-bottom: var(--sp-2); font-size: var(--fs-base); }
+    .ph-back a { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); }
+    .ph-back a:hover, .ph-c-page a:hover, .ph-k-text a:hover, .ph-open:hover, .ph .u-cap:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .ph-name { overflow-wrap: anywhere; }
+    .ph-h3 { margin: var(--sp-6) 0 var(--sp-1); font-size: 17px; font-weight: var(--fw-medium); }
+    .ph-h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-base); font-weight: var(--fw-medium); }
+    .ph-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .ph-sub { font-size: var(--fs-sm); color: var(--text-dim); }
+    .ph-tools:not(:has(.ph-tick, .btn-link)) { margin: 0; }
+    .ph-years { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+    .ph-tools .ph-years { margin: 0; }
+    .ph-tick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text); cursor: pointer; }
+    .ph-rest { margin-top: var(--sp-4); }
+    /* The pages. */
+    .dt.ph-dt { table-layout: fixed; }
+    .ph-dt td { color: var(--text); overflow-wrap: anywhere; }
+    .ph-dt td[data-zero] { color: var(--text-faint); }
+    .ph-dt .ph-row:hover { --row-bg: var(--surface2); }
+    .ph-c-page a { color: var(--text); }
+    .ph-dt .ph-c-when { width: 212px; }
+    .ph-dt :is(.ph-c-del, .ph-c-add, .ph-c-caps) { width: 104px; }
+    .ph-dt :is(.ph-c-shared, .ph-c-n) { width: 128px; }
+    .ph-dt .ph-c-val { width: 164px; }
+    .ph-dt th.t-right .th-sort { flex-direction: row-reverse; margin-right: -6px; }
+    .ph-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .u-ph { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    /* The captures of one page. */
+    .dt.ph-caps { table-layout: fixed; }
+    .dt.ph-caps thead th { position: static; }
+    .ph-caps td { color: var(--text); }
+    .ph-caps .ph-k-date { width: 224px; }
+    .ph-caps .ph-k-text { width: 250px; }
+    .ph-caps .ph-k-val { width: 150px; }
+    .ph-k-text > a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .ph-k-text > .ph-sub { display: block; }
+    .ph-run td { color: var(--text-dim); }
+    .ph-run .btn-link { margin-left: var(--sp-2); }
+    .ph-q { display: flex; gap: var(--sp-2); overflow-wrap: anywhere; line-height: 1.5; }
+    .ph-s { flex: none; width: 1ch; user-select: none; }
+    .ph-more { padding-left: calc(1ch + var(--sp-2)); font-size: var(--fs-sm); color: var(--text-dim); }
+    .ph-dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 var(--sp-4); padding: var(--sp-1) 0; font-variant-numeric: tabular-nums; }
+    /* Two of them. */
+    .ph-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); padding: var(--sp-2) 0; border-block: 1px solid var(--border-subtle); }
+    .ph-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+    .ph-pick .u-sel select.input { width: 156px; }
+    .ph-open { font-size: var(--fs-sm); color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .ph-nav { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: auto; font-size: var(--fs-base); }
+    .ph-diff > .ph-h3 { margin-top: var(--sp-4); }
+    .ph-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: var(--sp-8); align-items: start; margin-top: var(--sp-3); }
+    .ph-lines { min-width: 0; border-block: 1px solid var(--border-subtle); font-size: var(--fs-base); line-height: 1.5; }
+    .ph-l { display: grid; grid-template-columns: 1ch minmax(0, 1fr) auto; gap: 0 var(--sp-3); padding: 3px var(--sp-2); color: var(--text-dim); }
+    .ph-t { max-width: 100ch; overflow-wrap: anywhere; }
+    .ph-l:is(.is-del, .is-add, .is-aside) { color: var(--text); }
+    .ph-l.is-del { background: var(--del); }
+    .ph-l.is-add { background: var(--add); }
+    .ph-l :is(del, ins) { text-decoration: none; border-radius: 2px; }
+    .ph-l.is-del del { background: var(--del-w); }
+    .ph-l.is-add ins { background: var(--add-w); }
+    .ph-l.is-aside :is(del, ins) { text-decoration: underline dotted; text-underline-offset: 3px; }
+    .ph-why { font-size: var(--fs-sm); color: var(--text-dim); }
+    .ph-ch { scroll-margin-block: 160px; }
+    .ph-ch.is-at { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .ph-fold { display: block; width: 100%; padding: var(--sp-1) var(--sp-2) var(--sp-1) calc(1ch + var(--sp-2) + var(--sp-3)); border: 0; background: var(--surface2); text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text-dim); }
+    .ph-fold:hover { background: var(--surface3); color: var(--text); }
+    .ph-vals .btn { margin-top: var(--sp-1); }
+    .ph-vals .ph-h4:not(:first-child) { margin-top: var(--sp-6); }
+    .ph-fs { list-style: none; font-size: var(--fs-base); line-height: 1.5; }
+    .ph-fs li { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
+    .ph-f { display: block; max-width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
+    .ph-f code { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    .ph-f:hover code { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    /* The detail of a finding open beside it takes the room of the findings. */
+    @media (max-width: 1199px) { .ph-two { grid-template-columns: minmax(0, 1fr); } }
+    @media (min-width: 1200px) and (max-width: 1700px) { body.fd-open .ph-two { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1023px) {
+      .ph .u-sort { display: inline-flex; }
+      .ph-dt, .ph-dt tbody, .ph-caps, .ph-caps tbody { display: block; }
+      :is(.ph-dt, .ph-caps) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .ph-dt .ph-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
+      .dt:is(.ph-dt, .ph-caps) tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: left; }
+      .dt.ph-dt :is(.ph-c-page, .ph-c-when) { flex: 1 1 100%; }
+      .dt.ph-dt td[data-zero] { display: none; }
+      :is(.ph-dt, .ph-caps) .ph-lbl { position: static; width: auto; height: auto; clip-path: none; font-size: var(--fs-sm); color: var(--text-dim); }
+      .ph-caps tr { display: block; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
+      .ph-caps td:empty { display: none; }
+    }
+    @media (max-width: 639px) {
+      .ph-c-page a, .ph-k-text > a, .ph-back a, .ph-f { padding-block: var(--sp-2); }
+      .ph-c-page a, .ph-k-text > a { display: inline-block; }
+      .ph-pick { flex: 1 1 100%; }
+      .ph-pick .u-sel { flex: 1; }
+      .ph-pick .u-sel select.input { flex: 1; min-width: 0; }
+      .ph-nav { width: 100%; margin: 0; justify-content: space-between; }
+      .ph-l { grid-template-columns: 1ch minmax(0, 1fr); padding-inline: var(--sp-1); }
+      .ph-why { grid-column: 2; }
+      .ph-fold { min-height: 44px; }
+    }
+
     @media print {
       /* !important is not decoration here. The themes page applies a palette
          as inline styles on documentElement, and an inline style beats any
@@ -2980,7 +3088,7 @@
       .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
-      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty { display: none !important; }
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools { display: none !important; }
       /* The words searched and the filters in force stay: a sheet that lists
          a part of the report says which. */
 
@@ -3000,7 +3108,7 @@
 
       /* The traces carry the dates, the shapes the tiers and the states: they
          are worth the ink a browser otherwise strips from a print. */
-      .trace, .shape, .glyph, .tl-bar i, .r2-density i, .yr i, .st-l, .tag {
+      .trace, .shape, .glyph, .tl-bar i, .r2-density i, .yr i, .st-l, .tag, .ph-l, .ph-l :is(del, ins) {
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
     }
