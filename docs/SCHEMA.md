@@ -807,7 +807,7 @@ as an address. Where a value is one of these things, it is written as such:
 | What it is | Categories | STIX 2.1 | MISP |
 |---|---|---|---|
 | An email address | `emails` | `email-addr` | `email` |
-| A host | `subdomains`, `external_resources`, `csp_sources`, `cloud_buckets` (when the bucket is in the host), `darknet_addresses` (onion, I2P) | `domain-name` | `hostname` |
+| A host | `subdomains`, `external_resources`, `csp_sources`, `cloud_buckets` (when the bucket is in the host), `darknet_addresses` (onion, I2P), `internal_hosts` (a full name under an internal domain) | `domain-name` | `hostname` |
 | Another domain of the site | `related_domains` | `domain-name` | `domain` |
 | An address | `outgoing_links`, `linked_documents`, `iframe_sources`, `js_urls`, `rss_feeds`, `sitemaps_and_robots`, `github_repos`, `social_profiles`, `favicons`, `csp_sources` (report endpoint), `sensitive_paths` (when the index gives its address) | `url` | `url` |
 | An IP address | `internal_ips` | `ipv4-addr`, `ipv6-addr` | `ip-dst` |

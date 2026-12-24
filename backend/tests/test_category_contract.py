@@ -129,7 +129,7 @@ CONTRACT = {
                       '<a href="https://www.amazon.fr/dp/B08N5WRWNW?ref=tag-21">x</a>'),
     "gravatar_hashes": ('<img src="https://secure.gravatar.com/avatar/205e460b479e2e5b48aec07710c08d50?s=96">',
                         '<img src="https://gravatar.com/avatar/00000000000000000000000000000000">'),
-    "internal_hosts": ('<a href="http://srv-glpi/">i</a> \\\\SRV-FILES\\compta', '<a href="http://contact/">c</a><script>window.app.local=1</script>'),
+    "internal_hosts": ('<a href="http://srv-glpi/">i</a> \\\\SRV-FILES\\compta <!-- sql01.corp.acme.local -->', '<a href="http://contact/">c</a><script>window.app.local=1</script>'),
     "company_registrations": ("<p>Amtsgericht Köln, HRB 41877</p>", "<p>USt-IdNr. DE994120587, Halle HRB, Amtsgericht Köln</p>"),
     "usernames": ('<a href="/author/jdupont/">Jean</a>', '<a href="/user/login">login</a>'),
     "bank_details": ("<p>IBAN : FR76 3000 6000 0112 3456 7890 189</p>", "<p>FR76 3000 6000 0112 3456 7890 188</p>"),
