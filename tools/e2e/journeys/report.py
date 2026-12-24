@@ -34,12 +34,12 @@ async def _rail(p, css, text=None):
 
 @journey(essential=True, langs=("en", "fr"))
 async def report_views(p):
-    """The five views, by the mouse and by the keyboard, Back and Forward, a reload."""
+    """The views, by the mouse and by the keyboard, Back and Forward, a reload."""
     await _open(p)
     p.check((await p.js("document.title")).startswith("acme-industries.example") and p.ids["report"] not in await p.js("document.title"), "the tab names the domain, never the scan")
     p.check(await p.count("#view-results h1") == 1, "the report has its heading")
     await p.covered("#view-results")
-    for name, sign in (("activity", ".r2-tl"), ("urls", ".u-row"), ("text", ""), ("marks", ".mk"), ("cats", ".r2-row")):
+    for name, sign in (("cards", ".cd-row"), ("activity", ".r2-tl"), ("urls", ".u-row"), ("text", ""), ("marks", ".mk"), ("cats", ".r2-row")):
         await p.click(f"#r2-vbtn-{name}")
         p.check(await p.attr(f"#r2-vbtn-{name}", "aria-selected") == "true", f"{name}: its tab is the one chosen")
         if sign:
@@ -57,7 +57,7 @@ async def report_views(p):
     await p.reload()
     await p.see("#r2-main .u-row")
     await p.run("() => document.getElementById('r2-vbtn-urls').focus()")
-    for name in ("text", "changes", "marks", "cats", "activity"):
+    for name in ("text", "changes", "marks", "cats", "cards", "activity"):
         await p.press("ArrowRight")
         p.check(f"r2-vbtn-{name}" in await p.focus(), f"the right arrow leads to {name}")
 

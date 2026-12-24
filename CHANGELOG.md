@@ -89,7 +89,8 @@ report now explains its states where they filter, offers searches made from its
 own data, and says which filter leaves a list empty.
 
 **Fixed.** The table of the Syntax menu was empty in English. On a tablet, the
-name of the search field in the bar was cut.
+name of the search field in the bar was cut. Enter in the search of the page texts
+drew its results twice, and took the keyboard off the first ones.
 
 ## v3.1.0
 
