@@ -69,7 +69,7 @@ def test_the_csv_cells_go_through_that_rule_and_no_other():
 
 def test_a_value_is_written_as_inline_code():
     branch = _markdown_branch()
-    assert "lines.push(`- ${_mdCode(f.value)}${sev}${range}${said}`);" in branch
+    assert "lines.push(`- ${_mdCode(_writtenValue(f))}${sev}${range}${said}`);" in branch
     assert "${f.value}" not in branch
 
 

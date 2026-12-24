@@ -1,13 +1,13 @@
 # WayTrace report schema
 
 A scan produces one report. It comes in four formats, from the API
-(`/api/s/{url_id}/export.json`, `export.csv`, `export.html`) and from the
-command line (`python -m waytrace scan`, `python -m waytrace export`):
+(`/api/s/{url_id}/export.json`, `export.jsonl`, `export.csv`, `export.html`)
+and from the command line (`python -m waytrace scan`, `python -m waytrace export`):
 
 | Format | What it is | Read it with |
 |---|---|---|
 | `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
-| `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. Written by the command line. | `jq`, `grep`, an import into another tool. |
+| `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. | `jq`, `grep`, an import into another tool. |
 | `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
@@ -86,7 +86,7 @@ values it does not know.
 | `completed_at` | string or null | When the scan ended, `YYYY-MM-DDTHH:MM:SSZ` in UTC. |
 | `meta` | object or null | How the scan went: below. |
 | `pages` | list | The captures the scan read, the oldest first: what the numbers in the `pages` and `source_page_id` of the findings point into ([below](#the-captures-read)). Absent from a scan saved before it was kept, from one that found no page to read, and from a failed one. |
-| `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan. |
+| `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan, `{}` in the `export.json` of the API: `meta.error` tells one in both. |
 
 The answer of `GET /api/s/{url_id}` holds the same `domain`, `url_id`,
 `completed_at`, `meta`, `pages` and `results`, with `status`, `created_at`,
@@ -123,7 +123,7 @@ timings are measurements, not promises.
 | Field | Type | Meaning |
 |---|---|---|
 | `domain` | string | As in the report. |
-| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
+| `total_snapshots_found` | integer | Usable captures (HTML pages answered `200`) in the part of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
@@ -257,7 +257,8 @@ count what the others sent meanwhile.
 | `scan_duration_seconds` | number | Until it failed. Absent when it failed before it started. |
 
 The exception behind the code is kept in the database (`error_detail`) and
-never exported. A failed scan has `results: null`.
+never exported. A failed scan has `results: null` (`{}` in the `export.json` of
+the API).
 
 ### What the index answers
 
@@ -512,8 +513,8 @@ highlighted), as `python -m waytrace categories` lists them.
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates) | LEAK |
-| `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
-| `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
+| `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang`, `full_length` | BACKGROUND |
+| `html_titles` | `content`, first 200 characters | `property`, `content` | `full_length` | CONTEXT |
 | `jwt_tokens` | `token` (its first 50 characters, then its fingerprint) | `token`, `claims`, `sensitive_claims`, `source` | `alg`, `secret_sha8` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | `entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out` | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | `form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), `full_length`, `variants_left_out` | PIVOT |
@@ -534,7 +535,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `rss_feeds` | `url` | `url`, `feed_type`, `title` | | CONTEXT |
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
 | `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
-| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | LEAK |
+| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor`, `key_id` | LEAK |
 | `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | PIVOT |
 | `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
 | `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | CONTEXT |
@@ -594,7 +595,7 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.0.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.1.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
 {"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"quiet_pages":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
 ```
 
@@ -659,7 +660,7 @@ gives its `severity` to those values; one that lists none gives it to its
 whole category, unless two such highlights disagree about the category; a
 finding that no highlight covers is `BACKGROUND`. A finding's level can
 therefore be lower than its category's (a generic `contact@` address is
-`BACKGROUND`, a named mailbox `PIVOT`).
+`CONTEXT`, a named mailbox `PIVOT`).
 
 `presence` is what the scan says ([Presence](#presence)) when it says
 something. Otherwise it is read off the last date: `in_last_capture` when
@@ -777,17 +778,19 @@ the report itself.
     carries both `type` and `platform`.
 12. **Four values are shortened** (`html_comments`, `meta_info`,
     `html_titles` at 200 characters, the value of `hidden_fields` at 40), so
-    two findings can share a `value` in the CSV and in JSON Lines. The full
-    text stays in the finding (`comment`, `content`), and in `attrs`. The CSV
-    and JSON Lines end such a value with `…`.
+    two findings can share a `value` in the CSV and in JSON Lines, which end
+    such a value with `…`. The finding holds more of it (`comment`, `content`,
+    `value`), and so does `attrs`: up to 5,000 characters of a comment, 500 of
+    a hidden value, 300 of a title, 80 to 500 of a meta tag. A text longer than
+    that ends with `…` there too, and the finding has its `full_length`.
 13. **The categories a scan was asked for are not recorded**: a category
     that was not extracted and one that found nothing are both `[]`.
 14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and
     `failed_at` (`2026-12-20T05:18:01Z`), `exported_at` (`...29.823841+00:00`),
     and the 14 digits of a Wayback address.
 15. **The JSON report carries no `schema_version`, no `tool_version` and no
-    `status`**; a failed scan is recognised by `results: null` and
-    `meta.error`.
+    `status`**; a failed scan is recognised by `meta.error`. Its `results` are
+    `null` from the command line and `{}` from the API.
 16. **`meta` has three shapes** (a scan that read pages, one that found
     none, a failed one), and `index_age_seconds: null` means "just read",
     not "unknown".

@@ -549,7 +549,7 @@
 <div id="view-config" class="view">
   <div class="themes-page">
     <h1 data-i18n="config.title">Settings</h1>
-    <p class="themes-sub" data-i18n="config.sub">Everything this install can be tuned by. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
+    <p class="themes-sub" data-i18n="config.sub">What can be changed while the server runs; the rest is set in .env. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
     <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
@@ -601,7 +601,7 @@
         </div>
         <label class="setup-field-label" for="setup-contact" data-i18n="setup.identity.contact">Operator contact (optional)</label>
         <input type="text" id="setup-contact" class="config-text setup-input" placeholder="you@example.com" data-i18n-ph="setup.identity.contact.ph" spellcheck="false" oninput="setupOnContact()">
-        <small class="setup-hint" data-i18n="setup.identity.contact.hint">Strongly recommended. Without a contact, the only thing archive.org can do about your traffic is block it; with one, they can ask you to slow down first. Leave blank to use the project URL.</small>
+        <small class="setup-hint" data-i18n="setup.identity.contact.hint">Strongly recommended. Without a contact, the only thing archive.org can do about your traffic is block it; with one, they can ask you to slow down first. This instance also publishes it, in /.well-known/security.txt. Leave blank to use the project URL.</small>
         <div class="setup-ua-row">
           <span class="setup-id-label" data-i18n="setup.identity.ua">User-Agent</span>
           <code class="setup-ua-val" id="setup-ua-preview"></code>
@@ -633,7 +633,7 @@
 <div id="view-legal" class="view">
   <div class="legal-page">
     <h1 data-i18n="legal.title">Legal notice and terms of use</h1>
-    <p class="legal-updated" data-i18n="legal.updated">Updated November 2026</p>
+    <p class="legal-updated" data-i18n="legal.updated">Updated December 2026</p>
     <div class="legal-text">
       <p class="legal-intro" data-i18n-html="legal.note">WayTrace is an open-source intelligence (OSINT) research tool. It only reads pages already archived publicly by the <a href="https://web.archive.org" target="_blank" rel="noopener">Internet Archive</a> and sends no request to the site being analysed. By using WayTrace, you accept these terms and the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. This page is not legal advice.</p>
 
@@ -664,21 +664,25 @@
       <p data-i18n-html="legal.p4">You choose which domains you analyse and what you do with the results, under your sole responsibility. You must comply with the law that applies, including the law of the country your research concerns. If the results contain personal data, you are responsible for any further processing of it.</p>
 
       <h2 data-i18n="legal.h5">5. Personal data (GDPR)</h2>
-      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes data already archived publicly, does not enrich it, and keeps scans for a limited time. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask for a scan to be deleted (see Contact).</p>
+      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes what was already archived publicly and asks no other source about it, but it does bring together, with their dates, values that were spread over many pages. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask whoever runs this instance to delete a scan.</p>
 
-      <h2 data-i18n="legal.h6">6. Data kept</h2>
-      <p data-i18n-html="legal.p6">Depending on the case, data is kept on this server or only in your browser:</p>
+      <h2 data-i18n="legal.h6">6. What is sent and what is kept</h2>
+      <p data-i18n-html="legal.p6">The domain you type is sent to this server as soon as you press Scan, before any scan is launched; so are the choices of the scan. The server asks the Internet Archive for the list of captures of that domain, then for the pages chosen and a few icons. The Internet Archive sees the domain, the address of this server and a signature that names WayTrace and this instance. It sees your own address only if WayTrace runs on your connection, or when you open an archived page yourself.</p>
+      <p data-i18n="legal.p6k">What is kept, and where:</p>
       <ul>
-        <li data-i18n-html="legal.p6b">Scan results: deleted at the end of the retention period shown on the report, together with the archived page content. The report link then stops working.</li>
-        <li data-i18n-html="legal.p6browser">In your browser: your theme, your language and, while a scan is being prepared, the domain you typed. This data is never sent to the server.</li>
+        <li data-i18n-html="legal.p6b">With each scan, on this server: the domain, the date, the choices made, the IP address it was asked from, the findings, the addresses of the site, the text of the pages read (600 at most) and their icons. Deleted on the date shown on the report, or at once if you delete the scan. The report link then stops working.</li>
+        <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
+        <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, filed under the name of the domain). None of it is sent to the server.</li>
       </ul>
+      <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
 
       <h2 data-i18n="legal.h7">7. Source data</h2>
-      <p data-i18n-html="legal.p7">All captures come from the Internet Archive. WayTrace does not host them and does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
-      <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
+      <p data-i18n-html="legal.p7">The captures come from the Internet Archive. WayTrace does not host them, it keeps only what section 6 lists, and it does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
+      <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. Common Crawl then sees the domain and the address of this server. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
 
       <h2 data-i18n="legal.h8">8. Licence</h2>
-      <p data-i18n-html="legal.p8">WayTrace is free software under the MIT licence. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>
+      <p data-i18n-html="legal.p8">WayTrace is free software under the MIT licence. It can be installed on your own server, where you set how many pages a scan may read. It is provided "as is", without warranty (see the LICENSE file).</p>
 
       <h2 data-i18n="legal.h9">9. Limitation of liability</h2>
       <p data-i18n-html="legal.p9">WayTrace is provided as a research aid, "as is" and without warranty. To the extent permitted by law, the author and the operator accept no liability for damage arising from the use of the tool or its results, or for the content of archived pages.</p>
