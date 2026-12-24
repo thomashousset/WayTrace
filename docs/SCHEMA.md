@@ -334,7 +334,7 @@ captures not being looked at.
 | `pivot_tip` | string | What to do with them, in English. |
 | `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
 | `key` | string | Which rule gave the highlight, the same in every report and from one version to the next (`<level>.<category>[.<what>]`), listed below: what an interface translates the highlight by. Absent from scans made before it existed. |
-| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared` or `removed`). Absent from older scans. |
+| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared`, in `month`, or `removed`, at some point between `month`, when it was last seen, and `by`, when its page was read without it). Absent from older scans. |
 
 ### Highlight keys
 
