@@ -315,7 +315,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("content", "")[:200],
         extract="extract:_cat_meta_info",
         rules=LEGACY, value_doc="`content`, first 200 characters",
-        other_fields="`cdn_host`, `hreflang`",
+        other_fields="`cdn_host`, `hreflang`, `full_length`",
     ),
     CategorySpec(
         name="html_titles", level="CONTEXT", group="content",
@@ -328,6 +328,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("content", "")[:200],
         extract=None, filled_by="the meta_info extractor, next to meta_info",
         rules=LEGACY, value_doc="`content`, first 200 characters",
+        other_fields="`full_length`",
     ),
     CategorySpec(
         name="jwt_tokens", level="LEAK", group="sensitive",
@@ -589,7 +590,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("identifier") or item.get("pivot_url") or item.get("value"),
         extract="extract:_cat_pgp_keys",
         rules=LEGACY, value_doc="`identifier`, else `pivot_url`",
-        other_fields="`armor`",
+        other_fields="`armor`, `key_id`",
     ),
     CategorySpec(
         name="bug_bounty_programs", level="PIVOT", group="content",
