@@ -1693,6 +1693,8 @@ const I18N_EN = {
   'cc.mode.p': "With another archive than the Wayback Machine, no list of captures is sent: the scan picks those of each archive at the standard depth. Words left out and categories still apply.",
   'cc.sum.p': "Up to {n} archived pages to choose from; the server picks them.",
   'cc.by_archive': "Seen by each archive",
+  'cc.caps1': "1 capture",
+  'cc.caps': "{n} captures",
   'cc.record': "Common Crawl record",
   'cc.record.open': "Open the Common Crawl record (an index lookup: Common Crawl has no page replay)",
   'cc.d.read': "Archives read",
@@ -2027,7 +2029,6 @@ const I18N = {
     'view page': 'voir la page',
     'WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.': 'WayTrace a cherché dans les {c} catégories sur {n} pages archivées et n\'a rien trouvé à extraire.',
     'value': 'valeur',
-    'occ.': 'occ.',
     'seen': 'vu de → à',
     'source': 'source',
     'shown': 'affichés',
@@ -3239,7 +3240,9 @@ const I18N = {
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
     'cc.mode.p': "Avec une autre archive que la Wayback Machine, aucune liste de captures n'est envoyée : le scan choisit celles de chaque archive à la profondeur standard. Les mots écartés et les catégories s'appliquent toujours.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
-    'cc.by_archive': "Vu par chaque archive",
+    'cc.by_archive': "Vue par chaque archive",
+    'cc.caps1': "1 capture",
+    'cc.caps': "{n} captures",
     'cc.record': "enregistrement Common Crawl",
     'cc.record.open': "Ouvrir l'enregistrement Common Crawl (une recherche dans l'index : Common Crawl ne rejoue pas les pages)",
     'cc.d.read': "Archives lues",
@@ -8939,7 +8942,7 @@ function _r2SrcBadges(f) {
   const by = (f.metadata && f.metadata.sources) || {};
   return CC_ARCHIVES.filter(([k]) => by[k]).map(([k, abbr, label]) => {
     const s = by[k];
-    const said = `${t(label)}: ${s.first_seen || '…'} → ${s.last_seen || '…'}, ${nfmt(s.occurrences || 0)} ${t('occ.')}`;
+    const said = `${t(label)}: ${s.first_seen || '…'} → ${s.last_seen || '…'}, ${t(s.occurrences === 1 ? 'cc.caps1' : 'cc.caps').replace('{n}', nfmt(s.occurrences || 0))}`;
     return `<span class="src-b src-b-${k}" title="${escAttr(said)}" aria-label="${escAttr(said)}">${abbr}</span>`;
   }).join('');
 }
@@ -8949,9 +8952,9 @@ function _r2SrcDetail(f) {
   const rows = CC_ARCHIVES.filter(([k]) => by[k]).map(([k, abbr, label]) => {
     const s = by[k];
     return `<div><dt><span class="src-b src-b-${k}" aria-hidden="true">${abbr}</span> ${esc(t(label))}</dt>`
-      + `<dd>${esc((s.first_seen || '…') + ' → ' + (s.last_seen || '…'))} · ${nfmt(s.occurrences || 0)} ${esc(t('occ.'))}</dd></div>`;
+      + `<dd>${esc((s.first_seen || '…') + ' → ' + (s.last_seen || '…'))}, ${esc(t(s.occurrences === 1 ? 'cc.caps1' : 'cc.caps').replace('{n}', nfmt(s.occurrences || 0)))}</dd></div>`;
   }).join('');
-  return rows ? `<div class="fd-section-label fd-srcs">${esc(t('cc.by_archive'))}</div><dl class="r2-facts fd-facts">${rows}</dl>` : '';
+  return rows ? `<h3 class="fd-srcs">${esc(t('cc.by_archive'))}</h3><dl class="r2-facts fd-facts">${rows}</dl>` : '';
 }
 // The scan details of a scan that read Common Crawl.
 function _r2CcDetails(m) {
@@ -11902,7 +11905,7 @@ function _fdNote(k, v) {
   // An address is most often the target's own, its site or its console at a
   // provider: opening it writes the reader's visit in its logs.
   const piece = Query.term('m.' + k, s, true);
-  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
     + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
 }
 
