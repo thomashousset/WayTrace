@@ -208,7 +208,7 @@ const Cards = (() => {
     const names = new Map(), orgs = new Map(), mail = new Map(), phone = new Map(), alias = new Map();
     for (const i of of_('persons')) names.set(low(val(i)), i);
     for (const i of of_('organizations')) orgs.set(low(val(i)), i);
-    for (const i of of_('emails')) mail.set(low(val(i)), i);
+    for (const i of of_('emails')) if (seeds[i]) mail.set(low(val(i)), i);       // an imported scan may hold one without its "@"
     for (const i of of_('phones')) put(phone, letters(meta(i).value || val(i)), i);
     // What the pages give to a name, with every name it was given to.
     const given = new Map();
@@ -227,7 +227,7 @@ const Cards = (() => {
     }
     // The names on the links of an address: a person of the report, or a name
     // nothing else in the report has.
-    for (const i of of_('emails')) for (const n of strings(meta(i).named)) {
+    for (const i of of_('emails')) for (const n of seeds[i] ? strings(meta(i).named) : []) {
       if (names.has(low(n))) give('email:' + low(val(i)), names.get(low(n)), [i], 'link', val(i)); else put(alias, i, n);
     }
     const numbers = [];                    // a number is no card of its own: it goes on that of the one name it is given to

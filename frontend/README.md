@@ -17,7 +17,9 @@ step, no third-party host.
   or host, and `cardview.js`, the view of them; `pagehistory.js`, what changed
   on a page from one capture to the next; `terms.js`, the list of watched terms
   and how they are compared, and `watch.js`, its page and where the terms are in
-  a report; `display.js`, how a report is laid out. Loaded before `app.js`.
+  a report; `sitefiles.js`, the scripts and other files of a site, asked for and
+  found; `scanarchive.js`, a scan saved in one file and opened from one;
+  `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
@@ -34,7 +36,8 @@ What it does:
   filters and its groups, the detail of a finding, the timeline, the addresses
   of the site, the text of the archived pages, what changed on them from one
   capture to the next, the highlights.
-- Exports: JSON, JSON Lines, CSV and a standalone HTML file from the server, and
+- Exports: JSON, JSON Lines, CSV, a standalone HTML file and the whole scan (a
+  WayTrace archive, which the list of scans opens) from the server, and
   JSON, CSV, Markdown, an investigation report, STIX 2.1 or MISP built in the
   browser from the findings already in the page.
 

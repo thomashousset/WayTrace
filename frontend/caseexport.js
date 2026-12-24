@@ -234,6 +234,7 @@ const CaseExport = (() => {
     const done = moment(s.completed_at || s.created_at), src = m.sources || [m.source === 'commoncrawl' ? 'commoncrawl' : 'wayback'];
     out.push([x.t('ce.domain') + ' ', { c: s.domain }]);
     if (done) out.push([say(x, 'ce.scan', { d: readable(done) })]);
+    if (m.imported) out.push([say(x, 'ce.imported', { d: _day(m.imported.at), s: clean(m.imported.sha256) })]);
     out.push([x.t(src.length > 1 ? 'ce.src.both' : src[0] === 'commoncrawl' ? 'ce.src.commoncrawl' : 'ce.src.wayback')]);
     const read = _read(x);
     if (read != null) out.push([m.total_snapshots_found ? say(x, 'ce.read_of', { a: x.num(read), b: x.num(m.total_snapshots_found) }) : say(x, 'ce.read_n', { a: x.num(read) })]);

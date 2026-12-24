@@ -360,11 +360,13 @@ async def _scan_facts(url_ids: list[str]) -> dict[str, dict]:
             "first": _of("date_first_seen", str), "last": _of("date_last_seen", str),
             # Absent from the scans made before it was kept.
             "strata": _of("strata", dict),
+            # Read from a file (services/scan_archive.py), not made here.
+            "imported": bool(meta.get("imported")),
         }
     return out
 
 
-_NO_FACTS = {"findings": None, "pages": None, "first": None, "last": None, "strata": None}
+_NO_FACTS = {"findings": None, "pages": None, "first": None, "last": None, "strata": None, "imported": False}
 
 
 @router.get("/local-scans")
@@ -962,5 +964,6 @@ async def comparable_scans(url_id: str, request: Request, limit: int = 20):
             "date_first_seen": meta.get("date_first_seen"), "date_last_seen": meta.get("date_last_seen"),
             "total_findings": meta.get("total_findings"),
             "has_urls": row["has_urls"], "addresses": urls.get("addresses"),
+            "imported": bool(meta.get("imported")),
         })
     return {"url_id": url_id, "domain": head.get("domain"), "scans": scans[:limit]}
