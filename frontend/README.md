@@ -14,16 +14,18 @@ step, no third-party host.
   bundle and the MISP event made from it; `eras.js`, the periods of a site;
   `crossscan.js`, what the other scans have too and the search of a value in all
   of them; `pagehistory.js`, what changed on a page from one capture to the
-  next; `display.js`, how a report is laid out. Loaded before `app.js`.
+  next; `terms.js`, the list of watched terms and how they are compared, and
+  `watch.js`, its page and where the terms are in a report; `display.js`, how a
+  report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
 What it does:
 
 - Home, scope (years, depth, subdomains and pages left out before launching),
-  scan history, the comparison of two scans, and a Settings page on a
+  scan history, the watched terms, the comparison of two scans, and a Settings page on a
   self-hosted instance. Views are hash routes (`#/scope`, `#/history`,
-  `#/config`, `#/s/<url_id>`, `#/compare/<url_id>/<url_id>`).
+  `#/config`, `#/terms`, `#/s/<url_id>`, `#/compare/<url_id>/<url_id>`).
 - Follows a scan by polling `GET /api/s/{url_id}`: every second while it
   runs, every two seconds while it waits in the queue. The same address
   returns the report once the scan is finished.

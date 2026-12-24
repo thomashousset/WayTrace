@@ -20,6 +20,8 @@ Client (Browser / curl)
 │  │                 comparison, local scans   │
 │  ├── crossscan.py  values shared by scans    │
 │  ├── changes.py    what changed on a page    │
+│  ├── watched.py    what terms are compared   │
+│  │                 with, in the browser      │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
@@ -185,6 +187,26 @@ and has no table of its own: the texts are those the page search already keeps
   Two texts of 1 MB without a line in common take 0.1 to 0.2 s, where difflib
   is quadratic. 4 000 lines of a text are compared, a reading stops after 6 s
   (12 for the whole scan) and says so, and two run at once, in threads.
+
+## Watched terms
+
+What somebody watches says whom they investigate, so the list never reaches the
+server: it is in the storage of the browser (`wt_terms`), and the comparison is
+made there. The server gives what it is compared with (`routers/watched.py`).
+
+- **In the findings.** `frontend/terms.js` cuts a text into words and looks up
+  each one, so the time follows the text and not the number of terms. Beside the
+  text, the keys of `services/value_keys.py` find a value written another way
+  (a SIRET for a SIREN, the account behind the address of a profile). The keys
+  of a term are worked out in the browser by the same rules, and
+  `tests/test_terms.py` runs both on the same values.
+- **In the texts.** On a button, the browser asks for the texts kept of the
+  pages, 40 at a time, and compares each as it arrives: 24 MB at most before
+  compression, never all in memory at once.
+- **Without freezing the tab.** Both work by slices of 12 ms.
+- **What leaves the browser.** Nothing but a file the reader exports. A term in
+  the search field is left out of the address of the report, an HTML export
+  holds none, and the marks are not printed.
 
 ## Downloading the pages
 
