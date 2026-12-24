@@ -114,6 +114,12 @@ warns when it finds a WayTrace server on `127.0.0.1:8000` working in another
 database; it does not stop, since it cannot tell whether that server shares
 the second lock.
 
+The instance keeps a log, `waytrace.log` (`LOG_DIR`), which names the domains
+looked up, those only previewed included. One file a day, deleted after
+`SCAN_RETENTION_DAYS`, like the scans; with `0` nothing is ever deleted.
+Deleting a scan by hand removes the scan and its cached index at once, not the
+lines of the log about it: they go at the end of that period.
+
 What these checks do not give you: authentication. A scan link is a
 capability, and whoever holds it can read the report and delete it. Reports
 also contain what the archived pages contained, including credentials that

@@ -210,8 +210,9 @@ continues the event numbering; anything else is ignored.
 ### Stopping a scan
 
 `DELETE /api/s/{url_id}` on a scan that is queued or running stops it: the
-download is cancelled, its slot in the queue is freed and nothing is kept. The
-answer is `{ "url_id": "...", "deleted": true }`, or `404` for an unknown id.
+download is cancelled, its slot in the queue is freed and nothing of the scan
+is kept (the server's log still names the domain, until `SCAN_RETENTION_DAYS`
+have passed). The answer is `{ "url_id": "...", "deleted": true }`, or `404` for an unknown id.
 There is no way to pause a scan or to keep what it had found so far.
 
 ## Reports (by url_id)
