@@ -9,6 +9,7 @@ from loguru import logger
 
 from . import guards, prefilter, registry
 from . import captures   # after the registry, which loads the module it masks with
+from . import index_files
 from .captures import capture_table  # noqa: F401
 from .presence import FIELDS as PRESENCE_FIELDS, Known, merge_presence
 from .extract import extract_page
@@ -156,6 +157,8 @@ def finalize_accum(accum: dict, categories: list[str] | None = None,
     _reconcile_social_outgoing(accum)
     captures.settle(accum, ALL_CATEGORIES, known)
     settle_kept(accum, ALL_CATEGORIES)
+    if known is not None and known.files is not None:
+        index_files.apply(accum, known.files, known.domain)
     # What a category computes from the whole scan (registry ``post``).
     for spec in registry.REGISTRY.values():
         if spec.post is not None:

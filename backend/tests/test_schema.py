@@ -300,7 +300,12 @@ def reports(tmp_path_factory):
 def _agrees_with_its_pages(category: str, item: dict, table: list) -> None:
     """The dates, the count and the link of a finding are those of its
     captures. A subdomain may also be known by the address of a capture that
-    was not read, which has no number: it can only add to them."""
+    was not read, which has no number: it can only add to them. A file the
+    index lists has its own captures, nobody read them: its link is the copy."""
+    if "pages" not in item and item.get("source") == "index":
+        assert category == "sensitive_paths" and item["source_url"] == item["copy_url"], (category, item)
+        assert item["last_seen"] == item["copy_at"][:7] and "source_page_id" not in item, item
+        return
     if "pages" not in item:
         assert category == "subdomains" and "source_url" not in item, (category, item)
         return
@@ -325,6 +330,9 @@ def _says_when_and_why(item: dict, table: list, states: Counter) -> None:
     day, proof = item["presence_at"], item["proof"]
     address = proof if isinstance(proof, str) else capture_address(table, proof)
     assert re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", day) and f"/web/{day.replace('-', '')}" in address, item
+    if item.get("source") == "index":
+        assert isinstance(proof, str) and state in ("present", "page_gone"), item     # a capture nobody read
+        return
     shown = isinstance(proof, int) and any(a <= proof <= b for a, b in spans_of(item["pages"]))
     assert shown if state == "present" else (state == "unread" or not shown), item
     assert (item.get("unread", 0) > 0) if state == "unread" else (state == "page_gone" or "unread" not in item), item
