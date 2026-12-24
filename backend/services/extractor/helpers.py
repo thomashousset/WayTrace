@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from contextvars import ContextVar
+from functools import lru_cache
 
 from .patterns import EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_BEGIN, WAYBACK_TOOLBAR_END, WAYBACK_SCRIPT_OPEN_RE, WAYBACK_SCRIPT_SRC_RE, WAYBACK_SCRIPT_CLOSE_RE, WAYBACK_DIV_OPEN_RE, WAYBACK_DIV_CLOSE_RE
 
@@ -346,6 +347,89 @@ def strip_wayback_artifacts(html: str) -> str:
     html = _strip_wayback_scripts(html)
     html = _strip_wayback_div(html)
     return html
+
+
+# How deep the elements of a page may be nested before it is parsed. Browsers
+# stop at 512; no page read so far comes near it.
+MAX_NESTING = 512
+_TAG_RE = re.compile(r"<(?:(!--)|(/?)([a-zA-Z][a-zA-Z0-9:_-]*))")
+# Elements whose content is not markup, read up to their closing tag.
+_RAW_TEXT_ENDS = {name: re.compile(rf"</{name}(?![a-z0-9])", re.IGNORECASE) for name in (
+    "script", "style", "textarea", "title", "iframe", "xmp", "noembed", "noframes")}
+# Elements that do not nest: they have no content, or another one of them
+# closes the first (a page of ten thousand <p> or <li> is three levels deep).
+# Links and forms are among them, so none is ever taken out.
+_FLAT_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+    "p", "li", "dt", "dd", "option", "optgroup", "tr", "td", "th", "thead", "tbody", "tfoot", "colgroup",
+    "caption", "rt", "rp", "a", "form", "button", "html", "head", "body", "frame", "frameset", "plaintext",
+})
+
+
+@lru_cache(maxsize=2)      # a page is parsed four times in a row
+def limit_nesting(html: str) -> str:
+    """``html`` without the tags opened more than MAX_NESTING levels deep;
+    their text stays, and so do the links. Returned as it is, which is the
+    case of every ordinary page, when nothing is that deep.
+
+    For each tag the HTML engine looks through all the elements still open:
+    60 000 ``<div>`` never closed, a page of 300 KB, took over a minute to
+    parse, 1 MB two and a half, in one call that holds the interpreter and
+    that no time budget can interrupt. The scan that met the page timed out
+    and lost everything it had read."""
+    if html.count("<") <= MAX_NESTING:
+        return html
+    kept: list[str] = []
+    start = pos = 0
+    open_tags: list[tuple[str, bool]] = []      # (name, left out)
+    counts: dict[str, int] = {}
+    depth = 0
+    while True:
+        tag = _TAG_RE.search(html, pos)
+        if tag is None:
+            break
+        comment, closing, name = tag.groups()
+        end = html.find("-->", tag.end()) if comment else html.find(">", tag.end())
+        if end == -1:
+            break                    # never closed: the rest is not markup
+        pos = end + (3 if comment else 1)
+        if comment:
+            continue
+        name = name.lower()
+        if name in _RAW_TEXT_ENDS:
+            if not closing:
+                close = _RAW_TEXT_ENDS[name].search(html, pos)
+                if close is None:
+                    break
+                pos = close.start()
+            continue
+        if name in _FLAT_TAGS:
+            continue
+        if html[end - 1] == "/" and (counts.get("svg") or counts.get("math")):
+            continue                 # <path ... />: closed there, and nowhere else
+        if not closing:
+            left_out = depth >= MAX_NESTING
+            open_tags.append((name, left_out))
+            counts[name] = counts.get(name, 0) + 1
+            depth += not left_out
+        elif counts.get(name):
+            # Closes the last one opened, and what was left open inside it.
+            left_out = False
+            while True:
+                opened, left_out = open_tags.pop()
+                counts[opened] -= 1
+                depth -= not left_out
+                if opened == name:
+                    break
+        else:
+            continue
+        if left_out:
+            kept.append(html[start:tag.start()])
+            start = pos
+    if not kept:
+        return html
+    kept.append(html[start:])
+    return " ".join(kept)
 
 
 # Past this many attributes a tag is not removed whole (see remove_nodes). No

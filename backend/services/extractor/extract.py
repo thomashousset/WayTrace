@@ -30,6 +30,7 @@ from .helpers import (
     canonicalize_phone_key,
     bucket_key,
     is_email_excluded,
+    limit_nesting,
     normalize_phone,
     remove_nodes,
     phone_display,
@@ -663,7 +664,7 @@ def _strip_noise_for_phones(html: str) -> str:
     negligible compared to the FP reduction (709 SVG-coord matches were
     observed on a single 210-page corpus before this filter).
     """
-    local = HTMLParser(html)
+    local = HTMLParser(limit_nesting(html))
     for tag in _PHONE_NOISE_TAGS:
         remove_nodes(local.css(tag))
     return local.text(separator=" ")
@@ -1808,7 +1809,7 @@ def _extract_page(
     guard: guards.PageGuard,
 ) -> None:
     html = strip_wayback_artifacts(html)
-    tree = HTMLParser(html)
+    tree = HTMLParser(limit_nesting(html))
     # The DOM extractors read the whole tree; the regexes a bounded text.
     html = guards.regex_text(html)
     ctx = ExtractionContext(
