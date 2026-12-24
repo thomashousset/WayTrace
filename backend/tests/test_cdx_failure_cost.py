@@ -339,10 +339,11 @@ def test_a_deadline_that_falls_before_any_connection_still_feeds_the_breaker(mon
     index = Index(lambda n, params: "unreachable").install(monkeypatch)
 
     async def body(loop):
-        await asyncio.gather(*(_index_or_error(f"gone-{n}.example") for n in range(3)))
+        await asyncio.gather(*(_index_or_error(f"gone-{n}.example") for n in range(2)))
+        await _index_or_error("gone-2.example")
 
     _run(monkeypatch, body)
-    assert len(index.sent) == 6          # three at once, then their three fallbacks
+    assert len(index.sent) == 5          # two at once and their fallbacks, then a third
     assert archive_health.is_open()
 
 
@@ -350,10 +351,11 @@ def test_the_same_run_on_an_index_that_was_reached_pauses_the_index_only(monkeyp
     index = Index(lambda n, params: "silent").install(monkeypatch)
 
     async def body(loop):
-        await asyncio.gather(*(_index_or_error(f"slow-{n}.example") for n in range(3)))
+        await asyncio.gather(*(_index_or_error(f"slow-{n}.example") for n in range(2)))
+        await _index_or_error("slow-2.example")
 
     _run(monkeypatch, body)
-    assert len(index.sent) == 6
+    assert len(index.sent) == 5
     assert archive_health.index_is_open() and not archive_health.is_open()
 
 

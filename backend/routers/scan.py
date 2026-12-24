@@ -1799,12 +1799,18 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
     async def _cc() -> None:
         nonlocal cc_result, cc_error
         try:
-            async with _cc_preflight_turn(get_client_ip(request)):
+            # And this machine's turn, as for archive.org: a command-line scan
+            # reading Common Crawl has governors of its own, whose rates would
+            # add up with this server's.
+            async with _cc_preflight_turn(get_client_ip(request)), archive_lock.archive_turn(
+                    wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
                 cc_result = await _fetch_cc_index(
                     body.domain, body.config, shared=True, wait_if_paused=False,
                     deadline_seconds=settings.cc_preflight_deadline_seconds)
         except CcError as exc:
             cc_error = classify_failure(exc)[0]
+        except archive_lock.ArchiveBusy:
+            cc_error = "commoncrawl_unreachable"
         except Exception as exc:     # never a 500 for the second archive
             logger.warning("Common Crawl preflight for {} failed: {!r}", body.domain, exc)
             cc_error = "commoncrawl_unreachable"

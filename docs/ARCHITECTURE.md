@@ -128,7 +128,9 @@ nothing: the rows are the ones the index request brings anyway.
   `ARCHIVE_GLOBAL_CONCURRENCY` for the whole process (3), a random delay
   before each request (`SCRAPE_DELAY_MIN` to `SCRAPE_DELAY_MAX`), and one
   token bucket that every request to archive.org draws from: pages, redirect
-  hops, index requests and favicons alike.
+  hops, index requests and favicons alike. The capture index, whose requests
+  weigh far more than a page's, has a lane of its own inside it: two at a time
+  and 15 in any minute.
 - **A pause is for everyone.** A `429`, or a `503` that carries
   `Retry-After`, on a page or on an index request, halves the rate and holds
   every request of the process, queued pages and other scans included, for
