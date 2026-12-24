@@ -9288,11 +9288,13 @@ function report2ViewKey(ev) {
   const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
   if (!(ev.key in keys) && ev.key !== 'Home' && ev.key !== 'End') return;
   ev.preventDefault();
-  const i = R2_VIEWS.findIndex(([, v]) => v === report2State.view);
-  const n = R2_VIEWS.length;
+  // An offline copy has no text to search: its tab is hidden (styles.css).
+  const views = R2_VIEWS.filter(([, v]) => !(IS_EXPORT && v === 'text'));
+  const i = views.findIndex(([, v]) => v === report2State.view);
+  const n = views.length;
   const j = ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : (i + keys[ev.key] + n) % n;
-  report2SetView(R2_VIEWS[j][1]);
-  document.getElementById(R2_VIEWS[j][0])?.focus();
+  report2SetView(views[j][1]);
+  document.getElementById(views[j][0])?.focus();
 }
 
 /* ---- Where the keyboard was ----
