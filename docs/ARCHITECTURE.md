@@ -229,8 +229,9 @@ another instance than its own (`instance` in `/api/health`, a hash of the
 instance id). With the server in Docker, the command is run in its container.
 
 Every instance sends a stable, identifiable User-Agent
-(`services/identity.py`) with a link to this project and an optional operator
-contact.
+(`services/identity.py`): the version of WayTrace, the operator's contact when
+there is one or else a link to this project, and an identifier of the instance
+that never changes.
 
 ## Common Crawl, a second archive (off by default)
 
@@ -306,8 +307,9 @@ asks clients to keep.
   plus the scan queue (one scan runs at a time by default; the rest wait).
 - `db.py` persists everything in SQLite: finished scans and their findings,
   full-text search over the scraped pages, the URL inventory of each scan
-  (`scan_urls`), the captures it read (`scan_captures`), and an `app_state` key/value table (instance settings,
-  runtime config overrides).
+  (`scan_urls`), the captures it read (`scan_captures`), its icons
+  (`scan_favicons`), the incidents met at archive.org (`archive_events`), and
+  an `app_state` key/value table (instance settings, runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.
 - A finished scan is addressed by its `url_id`, a 24-char random token
@@ -324,7 +326,8 @@ built on, listed in `frontend/README.md`)
 served by the backend itself, with its fonts: no build step, no framework, no
 third-party host. Progress is polled from `/api/s/{url_id}`, every second
 while a scan runs and every two seconds while it waits; the report offers
-filtering, full-text search and JSON / CSV / standalone-HTML export. The UI
+filtering, full-text search and JSON, JSON Lines, CSV and standalone HTML
+exports. The UI
 is bilingual (English / French) and themeable.
 
 ## Key Design Decisions

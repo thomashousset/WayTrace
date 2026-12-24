@@ -1,13 +1,13 @@
 # WayTrace report schema
 
 A scan produces one report. It comes in four formats, from the API
-(`/api/s/{url_id}/export.json`, `export.csv`, `export.html`) and from the
-command line (`python -m waytrace scan`, `python -m waytrace export`):
+(`/api/s/{url_id}/export.json`, `export.jsonl`, `export.csv`, `export.html`)
+and from the command line (`python -m waytrace scan`, `python -m waytrace export`):
 
 | Format | What it is | Read it with |
 |---|---|---|
 | `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
-| `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. Written by the command line. | `jq`, `grep`, an import into another tool. |
+| `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. | `jq`, `grep`, an import into another tool. |
 | `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
@@ -86,7 +86,7 @@ values it does not know.
 | `completed_at` | string or null | When the scan ended, `YYYY-MM-DDTHH:MM:SSZ` in UTC. |
 | `meta` | object or null | How the scan went: below. |
 | `pages` | list | The captures the scan read, the oldest first: what the numbers in the `pages` and `source_page_id` of the findings point into ([below](#the-captures-read)). Absent from a scan saved before it was kept, from one that found no page to read, and from a failed one. |
-| `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan. |
+| `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan, `{}` in the `export.json` of the API: `meta.error` tells one in both. |
 
 The answer of `GET /api/s/{url_id}` holds the same `domain`, `url_id`,
 `completed_at`, `meta`, `pages` and `results`, with `status`, `created_at`,
@@ -123,7 +123,7 @@ timings are measurements, not promises.
 | Field | Type | Meaning |
 |---|---|---|
 | `domain` | string | As in the report. |
-| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
+| `total_snapshots_found` | integer | Usable captures (HTML pages answered `200`) in the part of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
@@ -257,7 +257,8 @@ count what the others sent meanwhile.
 | `scan_duration_seconds` | number | Until it failed. Absent when it failed before it started. |
 
 The exception behind the code is kept in the database (`error_detail`) and
-never exported. A failed scan has `results: null`.
+never exported. A failed scan has `results: null` (`{}` in the `export.json` of
+the API).
 
 ### What the index answers
 
@@ -659,7 +660,7 @@ gives its `severity` to those values; one that lists none gives it to its
 whole category, unless two such highlights disagree about the category; a
 finding that no highlight covers is `BACKGROUND`. A finding's level can
 therefore be lower than its category's (a generic `contact@` address is
-`BACKGROUND`, a named mailbox `PIVOT`).
+`CONTEXT`, a named mailbox `PIVOT`).
 
 `presence` is what the scan says ([Presence](#presence)) when it says
 something. Otherwise it is read off the last date: `in_last_capture` when
@@ -788,8 +789,8 @@ the report itself.
     `failed_at` (`2026-12-20T05:18:01Z`), `exported_at` (`...29.823841+00:00`),
     and the 14 digits of a Wayback address.
 15. **The JSON report carries no `schema_version`, no `tool_version` and no
-    `status`**; a failed scan is recognised by `results: null` and
-    `meta.error`.
+    `status`**; a failed scan is recognised by `meta.error`. Its `results` are
+    `null` from the command line and `{}` from the API.
 16. **`meta` has three shapes** (a scan that read pages, one that found
     none, a failed one), and `index_age_seconds: null` means "just read",
     not "unknown".
