@@ -316,7 +316,7 @@ def _mine_subdomains_from_snapshot_urls(
             {"value": host, "source": "cdx-url"},
         )
         captures.mark(accum["subdomains"][host],
-                      log.add(ts, url, page.get("source_url"), read=False))
+                      log.add(ts, url, page.get("source_url"), read=False), captures.AT)
 
 
 def new_accum() -> dict:

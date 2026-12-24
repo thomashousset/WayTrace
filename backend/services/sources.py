@@ -155,7 +155,7 @@ def merge_accums(wb: dict, cc: dict) -> dict:
     report is finalized. Of a value both archives saw, the other fields are
     the Wayback entry's: the extractors set them when a value is first met
     and leave them alone afterwards."""
-    from services.extractor.captures import ON, log_of, merge_marks
+    from services.extractor.captures import AT, ON, log_of, merge_marks
     from services.extractor.finalize import ALL_CATEGORIES
     from services.extractor.kept import merge_kept
     log, theirs = log_of(wb), log_of(cc)
@@ -167,8 +167,9 @@ def merge_accums(wb: dict, cc: dict) -> dict:
         for key, entry in (cc.get(cat) or {}).items():
             if not _is_finding(entry):
                 continue
-            if entry.get(ON):
-                entry[ON] <<= offset
+            for how in (ON, AT):
+                if entry.get(how):
+                    entry[how] <<= offset
             base = mine.get(key)
             if not _is_finding(base):
                 mine[key] = entry
