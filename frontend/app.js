@@ -5864,6 +5864,7 @@ function _homePool(seed) {
   const subs = ['vpn', 'jira', 'git', 'staging', 'dev', 'intranet', 'backup', 'grafana', 'jenkins', 'admin', 'sso', 'crm', 'legacy', 'ftp', 'owa', 'citrix', 'mail', 'beta'];
   const tech = ['WordPress 4.7.2', 'Drupal 7.54', 'Joomla 3.4.1', 'Apache 2.2.15', 'nginx 1.10.3', 'PHP 5.4.45', 'Magento 1.9.2', 'IIS 7.5', 'Tomcat 7.0.42', 'Confluence 5.8'];
   const files = ['/backup/db-2018.sql.gz', '/.git/config', '/phpinfo.php', '/old/index.php.bak', '/.env', '/config.inc.php~', '/dump/users.csv', '/wp-config.php.old'];
+  const disk = ['/home/acmeweb/public_html/inc/db.php', '/var/www/html/config.php', 'C:\\inetpub\\wwwroot\\web.config', '/srv/www/releases/current', '/home/www/logs/error.log'];
   const paths = ['/admin/login.php', '/api/v1/users', '/wp-admin/', '/intranet/', '/jenkins/login', '/api/internal/export', '/cgi-bin/status'];
   const docs = ['annual-report-2016.pdf', 'org-chart.pdf', 'network-diagram.pdf', 'price-list-2019.xlsx', 'onboarding-guide.docx', 'tender-2017.pdf'];
   const keys = () => pick([`AKIA••••••••${up(4)}`, `AIza••••••••${hex(4)}`, `sk_live_••••••${hex(4)}`, `ghp_••••••••${up(4)}`, `xoxb-••••-••••-${hex(4)}`]);
@@ -5878,7 +5879,8 @@ function _homePool(seed) {
     connection_strings: o => `mysql://app:••••@${ip()}/${o.replace(/-/g, '_')}`,
     cloud_buckets: o => pick([`s3://${o}-backups`, `s3://${o}-exports`, `gs://${o}-media`]),
     sensitive_paths: () => pick(files),
-    server_paths: () => pick(paths),
+    server_paths: () => pick(disk),
+    endpoints: () => pick(paths),
     emails: o => `${pick(first)}.${pick(last)}@${o}.example`,
     persons: () => `${cap(pick(first))} ${cap(pick(last))}, ${pick(roles)}`,
     phones: () => phone(),
