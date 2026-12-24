@@ -1309,6 +1309,8 @@ const I18N_EN = {
   'rp.rail.of': "of",
   'rp.filters': "Filters",
   'rp.text.label': "Any word of the archived pages, extracted or not",
+  'rp.text.n1': "1 page",
+  'rp.text.n': "{n} pages",
   'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
@@ -1509,7 +1511,7 @@ const I18N_EN = {
   // URL inventory and comparison of two scans.
   'urls.tab': "URLs",
   'urls.h': "Addresses",
-  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the index already read: no extra request.",
+  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time.",
   'urls.addresses': "addresses",
   'urls.sensitive': "Sensitive names",
   'urls.downloaded': "Read by this scan",
@@ -2863,6 +2865,8 @@ const I18N = {
     'rp.rail.of': "sur",
     'rp.filters': "Filtres",
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
+    'rp.text.n1': "1 page",
+    'rp.text.n': "{n} pages",
     'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
@@ -3057,7 +3061,7 @@ const I18N = {
     // URL inventory and comparison of two scans.
     'urls.tab': "URL",
     'urls.h': "Adresses",
-    'urls.desc': "Toutes les adresses du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir de l'index déjà lu : aucune requête de plus.",
+    'urls.desc': "Toutes les adresses du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps.",
     'urls.addresses': "adresses",
     'urls.sensitive': "Noms sensibles",
     'urls.downloaded': "Lues par ce scan",
@@ -12358,13 +12362,13 @@ async function runPageSearch() {
       box.innerHTML = `<div class="ps-note">${esc(t('No pages matched.'))}</div>` + cover;
       return;
     }
-    const head = `<div class="ps-count">${d.results.length} ${esc(t('pages'))}</div>` + cover;
+    const head = `<div class="ps-count">${esc(t(d.results.length === 1 ? 'rp.text.n1' : 'rp.text.n').replace('{n}', nfmt(d.results.length)))}</div>` + cover;
     box.innerHTML = head + d.results.map((res) => {
       const ts = String(res.timestamp || '');
       const wb = 'https://web.archive.org/web/' + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
       const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
       return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener noreferrer">`
-        + `<div class="ps-hit-head"><span class="ps-hit-url">${esc(res.url || '')}</span><span class="ps-hit-date">${esc(date)}</span></div>`
+        + `<div class="ps-hit-head"><span class="ps-hit-url" title="${escAttr(res.url || '')}">${esc(_r2OwnPath(String(res.url || '').replace(/^https?:\/\/(www\.)?/i, '')))}</span><span class="ps-hit-date">${esc(date)}</span></div>`
         + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
     }).join('');
   } catch (e) {
