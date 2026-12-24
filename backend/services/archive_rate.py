@@ -31,7 +31,8 @@ import asyncio
 import math
 import threading
 import time
-from contextlib import asynccontextmanager
+from collections import deque
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from config import settings
 
@@ -266,6 +267,70 @@ async def slot(semaphore: asyncio.Semaphore, max_wait: float | None = None):
         await semaphore.__aexit__(None, None, None)
 
 
+# The capture index on top of that. One of its requests makes archive.org walk
+# up to 37 500 rows, and nothing told it from a page: three people opening the
+# scope page of one new domain after another sent 81 a minute. This many in any
+# minute is more than a person reading domains needs, and two at a time leave
+# a connection to the pages (an index may take 50 s to answer: with one, a
+# second person would wait for it and be told to come back).
+INDEX_PER_MINUTE = 15
+INDEX_AT_ONCE = 2
+_index_sent: deque[float] = deque(maxlen=INDEX_PER_MINUTE)   # time.monotonic() of the last ones
+_index_turns: tuple[asyncio.Semaphore, asyncio.Lock] | None = None
+
+
+def _get_index_turns() -> tuple[asyncio.Semaphore, asyncio.Lock]:
+    # Bound to the running loop, like scraper._get_global_sem.
+    global _index_turns
+    loop = asyncio.get_running_loop()
+    if _index_turns is None or getattr(_index_turns[0], "_wt_loop", None) is not loop:
+        _index_turns = (asyncio.Semaphore(INDEX_AT_ONCE), asyncio.Lock())
+        _index_turns[0]._wt_loop = loop
+    return _index_turns
+
+
+@asynccontextmanager
+async def index_slot(semaphore: asyncio.Semaphore, max_wait: float | None = None):
+    """slot(), for a request to the capture index: its own turn first,
+    INDEX_AT_ONCE requests at a time and INDEX_PER_MINUTE in any sixty
+    seconds."""
+    if max_wait is not None and hold_remaining() > max_wait:
+        raise PausedTooLong(hold_remaining())
+    started = time.monotonic()
+
+    def _left() -> float | None:
+        return None if max_wait is None else max(0.0, max_wait - (time.monotonic() - started))
+
+    async def _in_time(waited) -> None:
+        try:
+            await asyncio.wait_for(waited, _left())
+        except asyncio.TimeoutError:
+            raise (PausedTooLong(hold_remaining()) if hold_remaining() > 0 else
+                   NoSlot(f"the capture index was busy with other requests for {max_wait:.0f}s")) from None
+
+    turns, counting = _get_index_turns()
+    async with AsyncExitStack() as held:
+        await _in_time(turns.acquire())
+        held.callback(turns.release)
+        # One at a time from the count to the moment the request leaves, or
+        # the other one would count without it.
+        await _in_time(counting.acquire())
+        try:
+            while len(_index_sent) == INDEX_PER_MINUTE:
+                wait = _index_sent[0] + 60.0 - time.monotonic()
+                if wait <= 0:
+                    break
+                left = _left()
+                if left is not None and wait > left:
+                    raise NoSlot(f"{INDEX_PER_MINUTE} requests to the capture index in the last minute")
+                await asyncio.sleep(wait)
+            await held.enter_async_context(slot(semaphore, _left()))
+            _index_sent.append(time.monotonic())
+        finally:
+            counting.release()
+        yield
+
+
 def report_success() -> None:
     """Feedback: a clean archive.org response (drives the adaptive increase)."""
     _controller.report_success()
@@ -377,8 +442,10 @@ def reset() -> None:
     """Forget everything and start again from the configured values: rate,
     bucket, and a pause in progress with them. For tests. A settings change
     goes through reconfigure()."""
-    global _bucket, _hold_until
+    global _bucket, _hold_until, _index_turns
     _bucket = None
+    _index_turns = None
+    _index_sent.clear()
     _hold_until = 0.0
     _counts.update({"refusals": 0, "pauses": 0, "paused_seconds": 0.0})
     _controller.reset()

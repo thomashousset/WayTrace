@@ -397,6 +397,10 @@ _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
 # (domain, collapse, limit, max) -> [task, callers waiting on it]: one request
 # in flight per index, however many callers want it at the same moment.
 _inflight: dict[tuple, list] = {}
+# Answers 429 on the index since the last good one. Each doubles the pause of
+# our own, 30 s to 8 min: it started again at 30 s with every call, so a person
+# trying again was answered 429 once a minute for as long as they tried.
+_throttled = {"in_a_row": 0}
 
 
 def _remember_unanswered(domain: str, collapse: str | None, kind: str, reason: str) -> None:
@@ -431,6 +435,7 @@ def _raise_if_unanswered(domain: str, collapse: str | None) -> None:
 def reset_state_for_tests() -> None:
     _unanswered.clear()
     _inflight.clear()
+    _throttled["in_a_row"] = 0
 
 
 def _attempt_timeout(deadline: float, request_timeout: int, now: float | None = None) -> float:
@@ -835,7 +840,7 @@ async def _fetch_cdx_live(
             # Filled in by the connection trace: did the request reach them.
             _reached = {"connected": None}
             try:
-                async with archive_rate.slot(_get_global_sem(), max_wait=deadline - time.monotonic()):
+                async with archive_rate.index_slot(_get_global_sem(), max_wait=deadline - time.monotonic()):
                     # The wait may have outlasted the start of a pause: this
                     # request left during a hard block decided meanwhile.
                     paused = _index_paused_reason()
@@ -847,12 +852,8 @@ async def _fetch_cdx_live(
                     attempt_timeout = _attempt_timeout(deadline, request_timeout)
                     if attempt_timeout <= 0 or attempt_timeout < least_attempt:
                         # Not sent: too little time left for it to succeed.
-                        if last_error is None:
-                            last_error = RuntimeError(
-                                f"deadline of {deadline_seconds}s reached before the "
-                                "request could be sent"
-                            )
-                        break
+                        raise archive_rate.NoSlot(
+                            f"no turn within {deadline_seconds}s to ask the capture index")
                     _request_start = time.monotonic()
                     attempts_sent += 1
                     archive_events.note_request("cdx")
@@ -875,7 +876,9 @@ async def _fetch_cdx_live(
                             # like the pause a page sets (see
                             # _slow_everything_down).
                             _throttle_wait = max(
-                                30 * (2 ** attempt), _asked_pause(resp.headers) or 0.0)
+                                30.0 * 2 ** min(_throttled["in_a_row"], 4),
+                                _asked_pause(resp.headers) or 0.0)
+                            _throttled["in_a_row"] += 1
                             _slow_everything_down(_throttle_wait)
                             await archive_events.record(
                                 "http_429", endpoint="cdx", http_status=429,
@@ -911,12 +914,11 @@ async def _fetch_cdx_live(
                 raise RuntimeError(
                     f"archive.org asked for a pause; cooling down for {math.ceil(exc.seconds)}s "
                     "before more requests") from None
-            except archive_rate.NoSlot:
+            except archive_rate.NoSlot as exc:
                 if last_error is None:
-                    last_error = RuntimeError(
-                        f"deadline of {deadline_seconds}s reached before the "
-                        "request could be sent"
-                    )
+                    # Nobody was asked anything: other requests of this
+                    # server had the turn. Nothing to remember either.
+                    raise RuntimeError(f"{exc}; cooling down before more requests") from None
                 break
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                 last_error = exc
@@ -1023,6 +1025,7 @@ async def _fetch_cdx_live(
                     ) from exc
 
             archive_health.record_index_success()
+            _throttled["in_a_row"] = 0
             if not data or len(data) < 2:
                 logger.info("No archived snapshots found for {}", domain)
                 archive_health.record_success()
@@ -1174,7 +1177,7 @@ async def _fetch_cdx_resume(
         _attempt_start = time.monotonic()
         _reached = {"connected": None}
         try:
-            async with archive_rate.slot(
+            async with archive_rate.index_slot(
                     _get_global_sem(),
                     max_wait=None if deadline is None else deadline - time.monotonic()):
                 # Same clamp as the first page: a page started just under the
