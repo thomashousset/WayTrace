@@ -10,8 +10,9 @@ the extractor walks the document.
 
 What each category is left out for, in a script: it needs tags (titles, meta,
 forms, links, feeds, icons, frames, resources, structured data), it reads
-digits or capital letters by their shape (phones, French business numbers,
-bank details, crypto addresses), or libraries fill it with themselves (error
+digits or capital letters by their shape (phones, company numbers of any
+country, bank details, crypto addresses), it is written for a reader (names,
+postal addresses), or libraries fill it with themselves (error
 messages, repositories, server code quoted in templates). Measured on
 published minified code: see tests/test_file_reader.py.
 """
@@ -30,7 +31,7 @@ SCRIPT, ROBOTS, SITEMAP = "script", "robots", "sitemap"
 # Categories read in a script by the extractor of the pages, on its text.
 _SAME_IN_A_SCRIPT = (
     "api_keys", "cloud_buckets", "assigned_secrets", "url_credentials", "connection_strings", "pgp_keys",
-    "internal_ips", "server_paths", "cloud_resource_ids", "baas_configs", "microsoft365_tenants",
+    "internal_ips", "internal_hosts", "server_paths", "cloud_resource_ids", "baas_configs", "microsoft365_tenants",
     "subdomains", "emails", "analytics_trackers", "analytics_ids", "adsense_ids", "cookie_consent",
     "auth_providers", "captcha_providers", "payment_processors", "support_chat", "email_marketing",
     "cdn_accounts", "status_pages", "job_boards", "bug_bounty_programs", "mobile_apps", "invite_links",
@@ -258,7 +259,8 @@ _OWN: dict[str, dict[str, Callable]] = {
     SITEMAP: {"endpoints": _sitemap_endpoints, "sensitive_paths": _sitemap_sensitive_paths,
               "linked_documents": _sitemap_documents, "sitemaps_and_robots": _sitemap_sitemaps},
 }
-_SHARED = {SCRIPT: _SAME_IN_A_SCRIPT, ROBOTS: ("subdomains", "emails"), SITEMAP: ("subdomains",)}
+_SHARED = {SCRIPT: _SAME_IN_A_SCRIPT, ROBOTS: ("subdomains", "emails", "internal_hosts"),
+           SITEMAP: ("subdomains", "internal_hosts")}
 _made: dict[str, dict[str, Callable]] = {}
 
 
@@ -270,7 +272,9 @@ def readers(kind: str, extractors: dict[str, Callable]) -> dict[str, Callable]:
         table = {name: extractors[name] for name in _SHARED[kind]}
         if kind == SCRIPT:
             table.update({name: _on_the_code(table[name]) for name in _NOT_IN_LICENCES})
+            # Both read the shares of a network, escaped the same way there.
             table["server_paths"] = _script_server_paths(table["server_paths"])
+            table["internal_hosts"] = _script_server_paths(table["internal_hosts"])
             table["social_profiles"] = _script_profiles(table["social_profiles"])
         table.update(_OWN[kind])
         _made[kind] = table

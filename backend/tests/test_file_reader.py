@@ -65,6 +65,42 @@ def test_what_a_bundle_does_not_say():
     assert not {"phones", "bank_details", "html_titles", "crypto_addresses", "outgoing_links", "html_comments"} & set(found)
 
 
+def test_the_machines_a_script_names_are_read_and_its_prose_is_not():
+    found = read(
+        '/*! ui | Dr. Jean Morel <jean@library-maker.org> */var c={api:"http://srv-glpi01:8080/rest",db:"sql01.corp.acme.local",'
+        'share:"\\\\\\\\srv-files01\\\\compta",re:/\\d+\\w/};window.app.local=1;e.config.settings.local=c;'
+        'n.about="Mme Chantal Desmoulières, 12 rue des Forges, 69003 Lyon. Amtsgericht Köln, HRB 41877";'
+        'n.cloak="jean (arobase) acme (point) fr"')
+    assert {(i["value"].lower(), i["kind"]) for i in found["internal_hosts"]} == {
+        ("srv-glpi01", "url"), ("sql01.corp.acme.local", "suffix"), ("srv-files01", "share")}
+    # What a reader is told in words is looked for in a page, not in code.
+    assert not {"persons", "addresses", "organizations", "company_registrations", "phones", "emails"} & set(found)
+
+
+@pytest.mark.parametrize("kind,text", [("robots", "Sitemap: http://srv-web01/sitemap.xml"),
+                                       ("sitemap", "<urlset><url><loc>http://srv-web01/actus</loc></url></urlset>")])
+def test_a_file_made_inside_a_network_names_its_machine(kind, text):
+    assert values(read(text, kind), "internal_hosts") == {"srv-web01"}
+
+
+def test_every_category_is_read_in_a_script_or_left_out_knowingly():
+    """A category added later has to be decided here too."""
+    from services.extractor import file_reader, registry
+    left_out = {
+        # They need tags, or the headers of an answer.
+        "html_titles", "meta_info", "html_comments", "hidden_fields", "linked_documents", "outgoing_links", "rss_feeds", "favicons",
+        "iframe_sources", "external_resources", "csp_sources", "http_headers", "verification_tags", "related_domains", "gravatar_hashes",
+        "assets", "sitemaps_and_robots", "directory_listings", "technologies", "hosting",
+        # They read digits or capitals by their shape, or what is written for a reader.
+        "phones", "french_business_ids", "company_registrations", "bank_details", "crypto_addresses", "persons", "organizations", "addresses",
+        # Libraries fill them with themselves.
+        "error_messages", "github_repos", "source_code_leaks", "affiliate_ids",
+        # Read by finalize.process_page, in any text.
+        "jwt_tokens"}
+    read_there = set(file_reader._SHARED["script"]) | set(file_reader._OWN["script"])
+    assert read_there | left_out == set(registry.names()) and not read_there & left_out
+
+
 # Pieces libraries are made of: what each of them could pass for.
 NOISE = [
     'var e="/",t="//",n="/g",r="/i",o="/>",a="/li",i="/table";',
@@ -77,6 +113,7 @@ NOISE = [
     'new RegExp("[\\\\u0a0a\\\\u0a0f-\\\\u0a10\\\\u0a13-\\\\u0a28]|\\\\xf6\\\\xf8-\\\\xff")',
     'require("lodash@4.17.15"),import("pkg@1.2.3/dist/x.js"),"@babel/runtime@7.12.5"',
     '"M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"',
+    'e.config.local=1,t["app.settings.local"]="x",require("./env.local"),"@pkg/ui.internal",n.a.b.local',
     'if("/dev/null"===e||"/usr/bin/env"===e||"/node_modules/x"===e)return',
     '/** @license MIT https://github.com/zloirock/core-js zloirock@zloirock.ru */',
 ]
