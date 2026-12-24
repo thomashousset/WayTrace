@@ -1597,6 +1597,12 @@ const I18N_EN = {
   'urls.sens.logs': "logs",
   'urls.sens.export': "export",
   'urls.sens.info_page': "info page",
+  'urls.sens.info_pages': "info page",
+  'urls.sens.admin_tools': "admin tool",
+  'urls.sens.os_artifacts': "OS artifact",
+  'urls.sens.editor_artifacts': "editor copy",
+  'urls.sens.manifests': "package list",
+  'urls.sens.version_files': "version file",
   'urls.sens.os_artifact': "OS artifact",
   'urls.y.quiet': "{n} answered 200 for the last time",
   'urls.loading': "Reading the inventory…",
@@ -3171,6 +3177,12 @@ const I18N = {
     'urls.sens.logs': "journaux",
     'urls.sens.export': "export",
     'urls.sens.info_page': "page d'informations",
+    'urls.sens.info_pages': "page d'informations",
+    'urls.sens.admin_tools': "outil d'administration",
+    'urls.sens.os_artifacts': "fichier système",
+    'urls.sens.editor_artifacts': "copie d'éditeur",
+    'urls.sens.manifests': "liste de paquets",
+    'urls.sens.version_files': "fichier de version",
     'urls.sens.os_artifact': "fichier système",
     'urls.y.quiet': "{n} ont répondu 200 pour la dernière fois",
     'urls.loading': "Lecture de l'inventaire…",
@@ -8290,15 +8302,17 @@ function _r2Chip(f) {
   // Said when it is public or a test one; a secret key already sits among the
   // leaks, and its detail names it.
   if (m.tier === 'secret' || m.tier === 'public' || m.tier === 'test') {
-    return (m.type && col !== 'type' ? ` <span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
+    return (m.type && col !== 'type' ? ` <span class="r2-chip">${esc(_r2Short(String(m.type).replace(/_/g, ' '), 28))}</span>` : '')
       + (m.tier === 'secret' ? '' : ` <span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
   }
   const c = m.version || m.type || m.platform || m.provider || m.service || m.kind;
   if (!c || (col && String(c) === _r2NoteText(f, col))) return '';
   // A word of the extractor's own vocabulary is translated; a vendor name is not.
-  const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : c === m.version ? String(c) : String(c).replace(/_/g, ' ');
-  return ` <span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
+  const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : c === m.version ? String(c) : _r2KindWord(f.category, c);
+  return ` <span class="r2-chip">${esc(_r2Short(word, 28))}</span>`;
 }
+// What a sensitive file is, in the words the list of addresses has for it.
+function _r2KindWord(cat, k) { return (cat === 'sensitive_paths' ? _urlSensLabel(k) : String(k)).replace(/_/g, ' '); }
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
   if (!s || typeof s !== 'string') return null;
@@ -10453,7 +10467,7 @@ function _r2Head() {
 }
 const _R2_TD = {
   cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
-  note: (f) => { const v = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), w = _r2Short(v, 160);
+  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), v = f.category === 'sensitive_paths' ? _r2KindWord(f.category, own) : own, w = _r2Short(v, 160);
     return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
   page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
