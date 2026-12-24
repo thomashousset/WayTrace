@@ -121,10 +121,10 @@ python -m waytrace preflight example.com
 # A quick scan, one JSON line per finding
 python -m waytrace scan example.com --depth quick -o example.jsonl
 
-# The leaks only, still present in the last capture, straight into jq
+# The leaks only, still there in the last capture of their page, straight into jq
 python -m waytrace scan example.com --format jsonl \
-  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "in_last_capture")
-           | {category, value, last_seen, source_url}'
+  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "present")
+           | {category, value, presence_at, proof_url}'
 
 # One subdomain, a period, two categories, as CSV
 python -m waytrace scan example.com --include-subdomain shop.example.com \

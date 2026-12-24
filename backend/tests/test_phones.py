@@ -51,7 +51,7 @@ def test_the_ways_of_writing_it_are_one_number():
     page = {"url": "https://www.example.fr/", "timestamp": "20140312000000", "html": html, "response_headers": None}
     [phone] = extract_all([page], "example.fr", categories=["phones"])["phones"]
     assert phone["value"] == "+33142685300"
-    assert phone["occurrences"] == 4
+    assert phone["occurrences"] == 1          # captures, not mentions
 
 
 @pytest.mark.parametrize("html,expected", [

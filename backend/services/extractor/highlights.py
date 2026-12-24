@@ -227,16 +227,6 @@ def _is_public_api_host(url: str, domain: str) -> bool:
     return any(host == h or host.endswith("." + h) for h in _PUBLIC_API_HOSTS)
 
 
-def _first_month(results: dict) -> str:
-    """The first month any finding of the scan was seen: the start of what
-    the scan can tell apart."""
-    months = [
-        item.get("first_seen") for items in results.values() if isinstance(items, list)
-        for item in items if isinstance(item, dict) and item.get("first_seen")
-    ]
-    return min(months) if months else ""
-
-
 # An object no site means to serve: dumps, exports, keys. An archive is
 # judged on its name, like those of the site itself: a press kit is not one.
 _SENSITIVE_OBJECT_RE = re.compile(
@@ -625,16 +615,19 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             params={"count": len(persons)},
         )
 
-    # A change is a technology that appeared after the scan's first month or
-    # that was shown removed. "first_seen != last_seen" used to be the test,
-    # which is a technology seen over more than one month: one that did NOT
-    # change. It also put every technology of the category at this level.
-    start = _first_month(results)
+    # A change is a technology shown to have come or gone (presence.py): its
+    # page was read without it, then with it, or the reverse. One first seen
+    # after the scan's first month used to count: most often a page read for
+    # the first time, whose technology had been there all along.
+    def _gone_by(item) -> str:
+        return (item.get("presence_at") or "")[:7]
 
     def _change(item) -> str:
         if item.get("presence") == "removed":
+            if _gone_by(item):
+                return f"removed between {item.get('last_seen', '')} and {_gone_by(item)}"
             return f"removed after {item.get('last_seen', '')}"
-        if start and item.get("first_seen", "") > start:
+        if item.get("appeared") == "proved":
             return f"appeared {item.get('first_seen', '')}"
         return ""
 
@@ -649,8 +642,11 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=changed_techs,
             key="pivot.technologies.changes",
             params={"count": len(changed_techs), "changes": [
-                {"technology": t.get("technology", ""), "change": "removed" if t.get("presence") == "removed" else "appeared",
-                 "month": t.get("last_seen", "") if t.get("presence") == "removed" else t.get("first_seen", "")}
+                # Removed at some point from `month`, last seen, to `by`, read without it.
+                {"technology": t.get("technology", ""), "change": "removed", "month": t.get("last_seen", ""),
+                 "by": _gone_by(t)}
+                if t.get("presence") == "removed" else
+                {"technology": t.get("technology", ""), "change": "appeared", "month": t.get("first_seen", "")}
                 for t in changed_techs[:3]]},
         )
 

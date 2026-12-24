@@ -54,8 +54,9 @@ def test_every_finding_line_has_the_same_keys():
     keys = {tuple(f) for f in findings}
     assert len(keys) == 1
     assert next(iter(keys)) == ("record", "domain", "category", "level", "value", "first_seen", "last_seen",
-                                "occurrences", "presence", "source_url", "source_captured_at",
-                                "source_page_id", "sources", "attrs")
+                                "occurrences", "presence", "presence_at", "proof_url", "unread", "appeared",
+                                "source_url", "source_captured_at",
+                                "source_page_id", "pages", "last_source_url", "sources", "attrs")
     email, endpoint, phone = findings
     assert email["source_captured_at"] == "2010-01-05T12:00:00Z" and email["attrs"] == {}
     assert endpoint["value"] == "/admin" and endpoint["source_url"] is None
@@ -103,8 +104,20 @@ def test_presence_claims_no_more_than_the_scan():
     assert ef.presence_of({"last_seen": "2020-06"}, last) == "in_last_capture"
     assert ef.presence_of({"last_seen": "2019-12"}, last) == "not_seen_again"
     assert ef.presence_of({}, last) == "unknown"
+    for state in ("present", "unread", "page_gone"):
+        assert ef.presence_of({"presence": state, "last_seen": "2015-01"}, last) == state
     assert ef.latest_month({"a": [{"first_seen": "2001-01", "last_seen": "2009-09"}],
                             "highlights": [{"last_seen": "2099-01"}]}) == "2009-09"
+
+
+def test_the_last_capture_read_is_the_limit_not_the_last_finding():
+    """A scan of the mailboxes only read pages up to 2024 and found one, in
+    2015: it was not "in the last capture"."""
+    results = {"emails": [{"value": "a@x.fr", "first_seen": "2015-01", "last_seen": "2015-01", "occurrences": 1}]}
+    head, line = _jsonl(_report(results, {"last_read": "2024-06-10"}))
+    assert head["last_read"] == "2024-06-10" and line["presence"] == "not_seen_again"
+    # A report from before the scan recorded it: the latest finding, as then.
+    assert _jsonl(_report(results))[1]["presence"] == "in_last_capture"
 
 
 def test_the_scan_line_names_the_limits_reached():

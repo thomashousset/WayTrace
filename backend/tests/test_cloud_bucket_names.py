@@ -68,7 +68,7 @@ def test_the_url_is_read_as_the_page_meant_it(html, value):
 def test_cache_busting_parameters_are_one_object():
     found = _buckets('<img src="https://acme.s3.amazonaws.com/b.png?v=1"><img src="https://acme.s3.amazonaws.com/b.png?v=2">')
     assert len(found) == 1
-    assert found[0]["occurrences"] == 2
+    assert found[0]["occurrences"] == 1          # captures, not images
 
 
 def test_bucket_key_of_firebase_and_gcs_virtual_hosts():

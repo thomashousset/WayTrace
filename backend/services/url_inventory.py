@@ -43,9 +43,9 @@ without the capture that shows it:
                   captured again, or captured with an answer that proves
                   nothing. The archive does not say it went away.
 
-This mirrors what the report does for findings (extractor/finalize.py,
-resolve_presence): a value is "removed" only when every page that carried it
-was captured again and read without it, and anything else carries no claim.
+This mirrors what the report does for findings (extractor/presence.py): a
+value is "removed" only when every page that carried it was captured again and
+read without it, with nothing more recent left unread.
 
 The index is a window: a capped number of rows, sorted by address, with one
 capture per address and per month (``sampling: "monthly"``), or one capture
@@ -782,11 +782,15 @@ def unpack(blob: bytes) -> dict:
     return data
 
 
-def attach_pages(inventory: dict, pages: list[dict]) -> dict:
+def attach_pages(inventory: dict, pages: list[dict], identical=()) -> dict:
     """What the scan did with each address: which ones it downloaded, and the
-    latest capture of each it read through to the end. Read means downloaded,
-    extracted, and not cut by a limit of the extractor: only such a reading
+    latest capture of each it read through to the end. Read means downloaded
+    whole, extracted, not cut by a limit of the extractor, and the page
+    itself rather than an anti-robot screen or an outage: only such a reading
     says what a page did not carry (same rule as extractor.process_page).
+
+    `identical` are the (url, timestamp) of captures nobody downloaded, whose
+    content is that of one that was read: read too, at their date.
 
     `pages` maps address -> [latest capture downloaded, latest capture read or
     None]; it covers every page of the scan, kept in the list or not."""
@@ -801,9 +805,13 @@ def attach_pages(inventory: dict, pages: list[dict]) -> dict:
         mark = seen.setdefault(key, [0, None])
         if ts > mark[0]:
             mark[0] = ts
-        if not p.get("unextracted") and not p.get("extraction"):
+        if not any(p.get(k) for k in ("unextracted", "extraction", "truncated", "not_the_page")):
             if mark[1] is None or ts > mark[1]:
                 mark[1] = ts
+    for url, timestamp in identical:
+        mark, ts = seen.get(address_of(url)), _ts14(timestamp)
+        if mark is not None and ts is not None and ts > (mark[1] or 0):
+            mark[1] = ts
     inventory["pages"] = seen
     summary = inventory.setdefault("summary", _empty_summary())
     summary["downloaded"] = sum(1 for e in inventory.get("entries") or () if e[0] in seen)

@@ -40,21 +40,26 @@ def test_a_technology_seen_throughout_is_not_a_change():
 def test_a_technology_that_appears_or_goes_is_a_change():
     results = {"technologies": [
         {"technology": "WordPress", **_seen("2017-01", "2022-01")},
-        {"technology": "React", **_seen("2020-05", "2022-01")},
-        {"technology": "jQuery", **_seen("2017-01", "2018-06", presence="removed")},
+        {"technology": "React", **_seen("2020-05", "2022-01", appeared="proved")},
+        {"technology": "jQuery", **_seen("2017-01", "2018-06", presence="removed", presence_at="2019-02-11")},
     ]}
     [h] = _hl(results, "technologies")
     assert h["title"] == "2 technology change(s) over time"
     assert h["values"] == ["React", "jQuery"]
     assert "React (appeared 2020-05)" in h["detail"]
-    assert "jQuery (removed after 2018-06)" in h["detail"]
+    # Last seen, then read without: it went somewhere in between.
+    assert "jQuery (removed between 2018-06 and 2019-02)" in h["detail"]
+    assert h["params"]["changes"] == [
+        {"technology": "React", "change": "appeared", "month": "2020-05"},
+        {"technology": "jQuery", "change": "removed", "month": "2018-06", "by": "2019-02"}]
 
 
-def test_the_first_month_of_the_scan_counts_every_category():
-    """A technology first seen with the scan's first page did not appear."""
+def test_a_page_read_for_the_first_time_shows_no_change():
+    """PHP is first seen a year into the scan, on a page nobody had read
+    before: it may have been there all along."""
     results = {"emails": [{"value": "a@example.fr", **_seen("2015-02", "2015-02")}],
                "technologies": [{"technology": "PHP", **_seen("2016-01", "2020-01")}]}
-    assert [h["values"] for h in _hl(results, "technologies")] == [["PHP"]]
+    assert _hl(results, "technologies") == []
 
 
 def test_one_favicon_seen_for_years_is_not_a_change():
@@ -82,7 +87,7 @@ def test_two_different_icons_are_a_change():
 def test_an_unhashed_icon_replaced_by_another_is_a_change():
     results = {"favicons": [
         {"url": "https://www.example.fr/old.ico", **_seen("2010-01", "2014-01", presence="removed")},
-        {"url": "https://www.example.fr/new.png", **_seen("2014-03", "2022-01")},
+        {"url": "https://www.example.fr/new.png", **_seen("2014-03", "2022-01", appeared="proved")},
     ]}
     [h] = _hl(results, "favicons")
     assert h["values"] == ["https://www.example.fr/old.ico", "https://www.example.fr/new.png"]

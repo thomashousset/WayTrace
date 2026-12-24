@@ -40,7 +40,7 @@ def test_what_a_php_block_includes_and_a_cf_data_source_are_kept():
 def test_one_code_block_repeated_is_one_finding():
     page = "".join("<p>x</p><? include('inc/header.php'); echo $title ?>" for _ in range(5))
     item, = found("source_code_leaks", page)
-    assert item["occurrences"] == 5
+    assert item["occurrences"] == 1          # captures, not blocks
 
 
 @pytest.mark.parametrize("html", [

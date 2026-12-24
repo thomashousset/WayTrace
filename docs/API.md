@@ -187,7 +187,8 @@ The same progress, addressed by `job_id`: `status`, `progress`, `step`,
 `meta`, `results`, `url_id`, `total_in_queue`, and `position` /
 `eta_seconds` while queued. Once the scan has ended it keeps answering, from
 the saved scan, for as long as the scan is kept: `status` `completed`
-(`progress` 100, `step` `Scan complete`, with `meta` and `results`) or
+(`progress` 100, `step` `Scan complete`, with `meta` and `results`; the
+captures the findings number are in `GET /api/s/{url_id}`) or
 `failed` (`step` `Scan failed`, `meta.error`). It answers `404` for an
 unknown `job_id`, a scan deleted or past its retention, and a scan saved as
 queued or running that waits to be restored after a restart.
@@ -220,19 +221,19 @@ capability needed. Answers under `/api/s/` are sent with
 
 | Method and path | Description |
 |---|---|
-| `GET /api/s/{url_id}` | The scan: progress while it runs (see above), then `status`, `meta` (counts, coverage, dates) and `results` (one list per category, plus `highlights`). |
+| `GET /api/s/{url_id}` | The scan: progress while it runs (see above), then `status`, `meta` (counts, coverage, dates), `results` (one list per category, plus `highlights`) and `pages`, the captures read: each finding carries the numbers of those that show it (see [SCHEMA.md](SCHEMA.md#the-captures-read)). Compressed with gzip when the client accepts it. |
 | `GET /api/s/{url_id}/search?q=...&limit=50` | Full-text search inside the scan's archived pages. Returns `results`, `count`, and `pages_indexed`, `pages_scraped` and `partial`, which say how much of the scan the search covers. |
 | `GET /api/s/{url_id}/export.html` | Standalone HTML report (offline viewing). The favicons the scan kept are embedded in it as `data:` images, and from the URL inventory the addresses shown removed then those with a sensitive name, 300 at most; it loads nothing from anywhere. |
-| `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta` and `results` as JSON. |
+| `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta`, `pages` and `results` as JSON. |
 | `GET /api/s/{url_id}/export.jsonl` | JSON Lines (`application/x-ndjson`): a `scan` record, then one `finding` record per line, with the same keys for every category. The format of `python -m waytrace scan --format jsonl`; fields in [SCHEMA.md](SCHEMA.md). |
-| `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`. A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
+| `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source`, `captures`, `presence`, `presence_at`, `proof`: the first capture that shows the value, the last one, and how many do; then `presence`, `presence_at` and `proof`, whether it is still there, the day that settles it and the address of the capture that proves it (empty where nothing is said, and for a scan saved before they were kept, `presence` aside). A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
 | `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
 | `GET /api/s/{url_id}/urls.csv` | The same addresses as CSV, every one the filters keep, formulas neutralised as in `export.csv`. |
 | `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
 | `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
 | `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
 | `GET /api/s/{url_id}/favicons/{n}` | A favicon the scan downloaded to hash it, kept so the report shows it from this instance rather than from web.archive.org. `n` is the finding's `image` (see [SCHEMA.md](SCHEMA.md)). The body is the icon as archived, sent as `image/png`, `image/gif`, `image/jpeg`, `image/webp` or `image/x-icon`, the type told by its first bytes, with `X-Content-Type-Options: nosniff`. `404` for a number the scan did not keep. |
-| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory and kept favicons included. |
+| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons and list of captures included. |
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
 | `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
 
@@ -428,7 +429,7 @@ it, from the record of the pages each scan read:
 | `absence` | Meaning |
 |---|---|
 | `newer_than_scan` | Only in `appeared`: first seen after the latest capture the earlier scan could see. It could not have found it. |
-| `not_reread` | The other scan did not read the page the value was first found on (`source_url`). The absence says nothing. |
+| `not_reread` | The other scan did not read the page the value was last seen on (the one it was first found on, `source_url`, for a scan that kept no list of its captures). The absence says nothing. |
 | `reread_before` | It read that page, at older captures only. |
 | `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
 | `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
@@ -451,7 +452,8 @@ it, from the record of the pages each scan read:
       "emails": {
         "totals": { "...": "as above, for this category" },
         "appeared": [ { "value": "new@example.com", "first_seen": "2025-03", "last_seen": "2025-03",
-                        "occurrences": 1, "presence": null, "source_url": "...",
+                        "occurrences": 1, "presence": "present", "presence_at": "2025-03-14",
+                        "source_url": "...",
                         "absence": "newer_than_scan" } ],
         "disappeared": [ "..." ],
         "changed": [ { "value": "b@example.com", "source_url": "...",
@@ -482,7 +484,10 @@ it, from the record of the pages each scan read:
 `captures`, `last_ok` for an address), as `[before, after]`. An address one
 index lists and the other does not (`not_listed`) was most often outside the
 other index's window or past its `URL_INVENTORY_MAX` cut: the archive seldom
-deletes captures. `urls.available` is `false`, with `missing` (`before`,
+deletes captures. When only one of the two scans was made since each finding
+is judged on the index (`meta.last_read` tells), their `occurrences` are not
+compared, the older one having counted a value several times a page, and
+`presence` is compared as removed or not. `urls.available` is `false`, with `missing` (`before`,
 `after` or `both`), when a scan has no inventory.
 
 Refused: the same scan twice (`422`, `error: "same_scan"`), two domains

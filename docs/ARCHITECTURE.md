@@ -58,8 +58,15 @@ archive.org (CDX API + Wayback Machine)
 4. **OSINT extraction** (`services/extractor/`): a package with one module per
    category, each declared once in `registry.py`, orchestrated by `extract.py` and
    `finalize.py`. Parsing uses regex + selectolax DOM. Every extracted entity
-   carries `first_seen`, `last_seen` and `occurrences`; `highlights.py` ranks
-   the notable findings.
+   carries `first_seen`, `last_seen` and `occurrences`, and the captures that
+   showed it; `highlights.py` ranks the notable findings.
+5. **What became of each value** (`extractor/captures.py`, `presence.py`):
+   the captures read are numbered by date, each finding gets the numbers of
+   those that show it, and is judged on its pages: still there, page gone,
+   removed, or more recent captures nobody read. The evidence is the index
+   the scan already holds (`services/known_captures.py`), no request more: a
+   capture with the content of one that was read counts as read. The rule is
+   in the module and in [SCHEMA.md](SCHEMA.md#presence).
 
 Steps 3 and 4 overlap: each page is handed to the extraction as it arrives,
 so findings start appearing while pages are still coming in.
@@ -272,7 +279,7 @@ asks clients to keep.
   plus the scan queue (one scan runs at a time by default; the rest wait).
 - `db.py` persists everything in SQLite: finished scans and their findings,
   full-text search over the scraped pages, the URL inventory of each scan
-  (`scan_urls`), and an `app_state` key/value table (instance settings,
+  (`scan_urls`), the captures it read (`scan_captures`), and an `app_state` key/value table (instance settings,
   runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.

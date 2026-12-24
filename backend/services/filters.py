@@ -370,21 +370,23 @@ def is_usable_capture(snap: dict) -> bool:
     return status is None or status == "200"
 
 
-def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None,
-                     apply_ceiling: bool = True) -> dict:
-    html_only = [s for s in snapshots if is_usable_capture(s)]
-
-    # Keyword blacklist: drop URLs containing any excluded substring before
-    # anything else, so the cap budget is spent only on wanted pages.
+def in_scope(snapshots: list[dict], config: ScanConfig | None) -> list[dict]:
+    """The captures the scan was asked about: without the URLs that hold an
+    excluded keyword, within the dates asked for."""
     if config and config.exclude_keywords:
         kws = config.exclude_keywords
-        html_only = [
-            s for s in html_only
+        snapshots = [
+            s for s in snapshots
             if not any(kw in (s.get("url") or "").lower() for kw in kws)
         ]
+    return _apply_date_filter(snapshots, config)
 
-    # Apply date filtering before anything else
-    html_only = _apply_date_filter(html_only, config)
+
+def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None,
+                     apply_ceiling: bool = True) -> dict:
+    # Keywords and dates before anything else, so the cap budget is spent
+    # only on wanted pages.
+    html_only = in_scope([s for s in snapshots if is_usable_capture(s)], config)
 
     if not html_only:
         return {
