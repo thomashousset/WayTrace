@@ -122,3 +122,9 @@ def test_a_touch_screen_is_not_shown_a_key_to_press():
     block = CSS[CSS.index(".input:placeholder-shown"):]
     block = block[block.index("@media (pointer: coarse)"):]
     assert ".field > .kbd, .r2-kbhint { display: none; }" in block[:block.index("\n    }\n")]
+
+
+def test_no_button_opens_the_filters_where_there_are_none():
+    rule = re.search(r"^ *(#report2\.is-alone \.r2-rail,[^{]*)\{ display: none; \}", CSS, re.M).group(1)
+    # The sheet would open out of sight, and keep the keyboard.
+    assert "#report2.is-alone #r2-catbtn" in rule
