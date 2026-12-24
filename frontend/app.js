@@ -712,6 +712,8 @@ const I18N_EN = {
       "Service is full. Try again in a few minutes.",
     'api.archive_paused':
       "Scanning is paused for a moment so archive.org is not overloaded. Try again shortly.",
+    'api.restart_unavailable':
+      "This server was started with --reload or --workers and cannot restart itself. Stop it where it was started, and start it again.",
     'api.unexpected':
       "That request did not go through. Try again in a moment.",
   // Failure causes, keyed by the code the backend records.
@@ -1738,6 +1740,8 @@ const I18N = {
       "Le service est saturé. Réessayez dans quelques minutes.",
     'api.archive_paused':
       "Les scans sont en pause un moment pour ne pas surcharger archive.org. Réessayez dans un instant.",
+    'api.restart_unavailable':
+      "Ce serveur a été lancé avec --reload ou --workers et ne peut pas redémarrer de lui-même. Arrêtez-le là où il a été lancé, puis relancez-le.",
     'api.unexpected':
       "La requête n'a pas abouti. Réessayez dans un instant.",
     'finding': 'résultat',
@@ -3086,7 +3090,12 @@ async function _cfgRestartNow() {
   const bar = $('config-restart-note');
   if (bar) bar.innerHTML = `<span>${esc(t('Restarting…'))}</span>`;
   try {
-    await fetch(API + '/api/config/restart', { method: 'POST' });
+    const r = await fetch(API + '/api/config/restart', { method: 'POST' });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      if (bar) bar.innerHTML = `<span>${esc(_apiErrorText(d.detail))}</span>`;
+      return;
+    }
   } catch (_) {}
   // The server is re-execing; wait for it to answer health again, then reload.
   let tries = 0;
