@@ -508,7 +508,7 @@
     /* The shape of a tier: square, diamond, disc, ring. Read before the tint. */
     .shape, .fd-hero-sev::before { content: ""; position: relative; display: inline-block; flex: none; width: 8px; height: 8px; background: var(--tier, currentColor); }
     .tier-leak .shape, .fd-hero-sev.LEAK::before, .fd-hero-sev.CRITICAL::before { border-radius: 1px; }
-    .tier-pivot .shape, .fd-hero-sev.PIVOT::before, .fd-hero-sev.HIGH::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 10px; height: 10px; }
+    .tier-pivot .shape, .fd-hero-sev.PIVOT::before, .fd-hero-sev.HIGH::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 10px; height: 10px; margin-inline: -1px; }
     .tier-context .shape, .fd-hero-sev.CONTEXT::before, .fd-hero-sev.MEDIUM::before { border-radius: var(--radius-full); }
     .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { border-radius: var(--radius-full); background: none; border: 1.5px solid var(--tier, currentColor); }
     /* Presence: still there, removed (the strongest fact of a report: it gets
@@ -1432,7 +1432,7 @@
     body.wt-export #history-btn,
     body.wt-export #account-btn,
     body.wt-export .wt-fabs,
-    body.wt-export .r2-search-server { display: none; }
+    body.wt-export #r2-vbtn-text { display: none; }
 
     /* History and New scan leave the report, which a file on a disk cannot do.
        They are inert here, so the panel must stop promising them. */
@@ -1483,17 +1483,18 @@
     }
 
     /* Search in the archived pages: what matched, page by page. */
-    .page-search-results { display: flex; flex-direction: column; gap: var(--sp-1-5); margin-top: var(--sp-3); }
+    .page-search-results { display: flex; flex-direction: column; margin-top: var(--sp-3); }
     .page-search-results:empty { display: none; }
     .ps-note { padding: var(--sp-1-5) 0; font-size: var(--fs-sm); color: var(--text-dim); }
     .ps-count { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
-    .ps-hit { display: block; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: background-color var(--dur-1), border-color var(--dur-1); }
-    .ps-hit:hover { background: var(--surface2); border-color: var(--border-hover); }
+    .ps-hit { display: block; padding: var(--sp-2); border-top: 1px solid var(--border-subtle); transition: background-color var(--dur-1); }
+    .ps-hit:last-child { border-bottom: 1px solid var(--border-subtle); }
+    .ps-hit:hover { background: var(--surface2); }
     .ps-hit-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
     .ps-hit-url { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
     .ps-hit-date { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .ps-hit-snippet { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
-    .ps-hit-snippet mark { padding: 0 2px; border-radius: 2px; background: var(--surface3); color: var(--text); }
+    .ps-hit-snippet mark { border-radius: 2px; background: var(--mark); color: var(--text); }
 
     /* The link from a finding to the archived page it was read on. */
     .src-link { color: var(--text-dim); font-size: var(--fs-xs); border-radius: 2px; cursor: pointer; }
@@ -1991,10 +1992,11 @@
        under its name, and the control of the period. One hue, the accent
         The drawing is an SVG stretched to its box, the words
        around it are HTML and are not. */
-    .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; }
-    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-6); padding-inline: var(--gutter); }
+    .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; container: rp-st / inline-size; }
+    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding-inline: var(--gutter); }
     .st-head h2 { font-size: var(--fs-base); font-weight: var(--fw-medium); }
-    .st-head p { font-size: var(--fs-sm); color: var(--text-dim); }
+    .st-head p { margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
+    @container rp-st (max-width: 920px) { .st-head p { flex-basis: 100%; margin-left: 0; } }
     .strata { position: relative; --st-h: 100px; --st-foot: 18px; padding-top: var(--sp-2); container: strata / inline-size; }
     /* What stands under the ground: the axis, and the lane of marks if any. */
     .strata:has(> .st-lane) { --st-foot: 33px; }
@@ -2011,8 +2013,9 @@
     .st-tail { right: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
     .st-veil { background: color-mix(in srgb, var(--bg) 82%, transparent); }
     .st-cur { position: absolute; top: 0; bottom: 0; width: 1px; min-width: 1px; background: color-mix(in srgb, var(--text) 45%, transparent); pointer-events: none; }
-    /* The highest month, said once: the scale of the drawing. */
-    .st-peak { position: absolute; top: 24px; right: var(--gutter); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); pointer-events: none; }
+    /* The highest month, beside the name of the drawing: over it, the words
+       fell on the layers of a history that stays full. */
+    .st-peak { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* Where leaks first appear, one mark a month. */
     .st-lane { position: relative; height: 12px; margin-top: 3px; }
     .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
@@ -2099,7 +2102,7 @@
     .glyph-pagegone { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%); }
     .glyph-quiet { background: var(--state-absent); }
     .glyph-unread { border: 1.5px solid var(--state-absent); background: linear-gradient(90deg, var(--state-absent) 50%, transparent 50%); }
-    .glyph-undet { width: 10px; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 6px, var(--state-absent) 6px 9px, transparent 9px); }
+    .glyph-undet { height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 5px, var(--state-absent) 5px); }
 
     /* The query bar: sticky under the navigation, so the filters stay in
        view over a long table. */
@@ -2121,6 +2124,7 @@
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
     .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-vbtn.active .r2-vn { color: inherit; }
     .r2-qhelp { width: min(660px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
     .r2-qhelp table { width: 100%; border-collapse: collapse; }
     .r2-qhelp td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); vertical-align: top; }
@@ -2142,7 +2146,7 @@
     .r2-qerr ul { list-style: none; }
     .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
     /* What the reader decided of a row. */
-    .r2-rev { margin-left: var(--sp-1); font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-rev { font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); }
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
     .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
     .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
@@ -2192,13 +2196,15 @@
     .r2-c, .r2-rgn { margin-left: auto; font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
     /* The rows at the group's level, before the total of the category. */
     .r2-c b { font-weight: var(--fw-regular); color: var(--text); }
+    /* On the tint of a chosen line the dim ink falls under 4.5:1 in some themes. */
+    :is(.r2-rlink, .r2-rall, .r2-rgh).on :is(.r2-c, .r2-rgn) { color: var(--text); }
     .r2-rlink.zero { color: var(--text-faint); }
     /* A view of the category above it, told by its indent. */
     .r2-rlink.r2-rsub { padding-left: calc(var(--sp-2) + var(--sp-4)); }
     .r2-rgroup { margin-top: var(--sp-3); }
     .r2-rgt, .r2-rgh { font-weight: var(--fw-medium); }
     .r2-rgt { padding: 0 var(--sp-2) var(--sp-0-5); font-size: var(--fs-base); color: var(--text); }
-    .r2-rgh .shape { width: 8px; height: 8px; }
+    .r2-rgh .shape { width: 8px; height: 8px; margin-inline: 0; }
     .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     /* Nothing in that category for the period or the filter: faint, not
        disabled, since it can still be opened (--text-disabled is under AA). */
@@ -2218,7 +2224,7 @@
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
     .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
-    .r2-dhead .lvl .shape { width: 10px; height: 10px; }
+    .r2-dhead .lvl .shape { width: 10px; height: 10px; margin-inline: 0; }
     .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
@@ -2310,11 +2316,14 @@
        cut, selectable for copy-paste. What qualifies it follows as words. */
     .r2-val-text { font: var(--fw-regular) var(--fs-val)/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
     .r2-val-text mark, .c-val mark { background: var(--mark); color: var(--text); border-radius: 2px; }
-    .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
+    /* The space is after the value, not before the word: a word sent to the
+       next line starts at its edge. */
+    .r2-val-text:has(+ .r2-chip), .r2-val-text:has(+ .r2-rev), .c-val .r2-chip:has(+ .r2-chip), .c-val .r2-chip:has(+ .r2-rev) { padding-right: var(--sp-2); }
+    .c-val .r2-chip { padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
     /* A state as a word, after its shape. */
     .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
     .st-word .glyph { flex: none; width: 8px; height: 8px; }
-    .st-word .glyph-undet { width: 8px; height: 0; border-top: 2px dotted var(--text-faint); background: none; }
+    .st-word .glyph-undet { height: 2px; }
     .lvl { height: 1.6em; vertical-align: top; }
     .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; color: var(--text); }
     .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2336,8 +2345,6 @@
        a secret-tier prefix, the other a public-by-design one. */
     .r2-chip-secret { color: var(--text); }
     .r2-chip-public { color: var(--text-faint); }
-    /* Still there at the last capture: the one date that takes a colour. */
-    .r2-now { color: var(--state-present); }
     .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 
     /* The trace: when a value was seen, on the axis of the whole scan. One
@@ -2527,6 +2534,8 @@
     :root[data-view="compact"] .findings .r2-copy { height: 24px; }
     :root[data-view="compact"] .findings :is(.c-val, .c-note, .c-page) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
     :root[data-view="compact"] .findings .r2-val-text { white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .c-cat .lvl { max-width: 100%; }
+    :root[data-view="compact"] .findings .c-cat .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     :root[data-view="compact"] .findings .c-note code { display: inline; }
     :root[data-view="compact"] .findings .r2-why { display: inline; margin-left: var(--sp-3); }
     :root[data-view="compact"] .r2-grow > th { height: 32px; padding-top: var(--sp-2); }
@@ -2650,7 +2659,7 @@
       .r2-qhelp td + td { padding-top: 0; border-top: 0; }
       .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
-      .st-peak { top: 2px; }
+      .st-peak { margin-left: auto; }
       /* More views than the screen is wide: they run to its edge, and fade
          out on the side that holds more. */
       .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
@@ -2729,6 +2738,8 @@
       .dt.tl-log .c-val { order: -2; }
       .dt.tl-log .tl-open { position: absolute; }
       .tl-sec .r2-dtools { flex: 1 1 100%; }
+      .tl-sec .r2-dtools > .r2-groupby { flex: 1 1 0; }
+      .tl-sec .r2-dtools > .r2-groupby:first-child { flex-grow: 1.15; }
       .tl-sec .r2-groupby { flex: 1; }
       .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
@@ -2965,22 +2976,24 @@
       body { background: #fff; }
 
       /* Controls print as ink and do nothing on paper. */
-      .navbar, .results-actions, .rp-query, .r2-kbhint,
+      .navbar, .results-actions, .r2-views, .rp-query :is(.wt-menu, .rq-cat, .kbd, .r2-filterx), .r2-search:has(#r2-filter:placeholder-shown),
+      .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
-      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more { display: none !important; }
-      /* The summary prints open, whatever the screen had. */
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty { display: none !important; }
+      /* The words searched and the filters in force stay: a sheet that lists
+         a part of the report says which. */
 
       /* Paper has no viewport to scroll or stick to. And the two-column
          master-detail only works next to a mouse: on a sheet the second
          column lands past the right edge, so the rail becomes a contents
          list above the findings instead of beside them. */
-      .r2-rail, .r2-main, .view, .r2-body {
+      .r2-rail, .r2-main, .view, .r2-body, .rp-query {
         position: static !important; max-height: none !important;
         overflow: visible !important;
       }
       .r2-body { display: block !important; }
-      .r2-rail { width: auto !important; margin-bottom: 18px; }
+      .r2-rail { width: auto !important; margin-bottom: 18px; border: 0; }
       .r2-row, .r2-lane { break-inside: avoid; }
       .dt thead th { position: static !important; }
       h1, h2, h3, .r2-dhead { break-after: avoid; }

@@ -200,3 +200,19 @@ def test_the_bars_are_served_and_travel_with_the_export():
     assert INDEX.index("/years.js") < INDEX.index('src="/app.js"')
     export = (ROOT / "backend" / "services" / "html_export.py").read_text(encoding="utf-8")
     assert re.search(r'_JS_FILES = \([^)]*"years\.js"', export)
+
+
+@needs_node
+def test_the_launch_button_stays_off_while_a_pause_is_waited_out():
+    """archive.org asked for a pause: the page counts down and launches by
+    itself. The button was on again at once, and each press asked once more."""
+    out = _run("""
+(async () => {
+  const page = require(%s).load(%s, { fetch: async () => ({ ok: false, status: 503, json: async () => ({ detail: { error: 'archive_paused', retry_after: 90 } }) }) });
+  page.run("scopeDomain = 'a.example'; scopeFallback = true; document.getElementById('view-scope').classList.add('active')");
+  await page.run('launchScopedScan()');
+  const waiting = page.el('scope-launch-btn').disabled;
+  page.run('scopeWaitStop()');
+  page.done({ waiting, stopped: page.el('scope-launch-btn').disabled });
+})();""" % (json.dumps(str(PAGE)), json.dumps(str(APP_PATH))))
+    assert out == {"waiting": True, "stopped": False}

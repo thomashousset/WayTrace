@@ -196,3 +196,27 @@ async def test_each_module_is_served_like_the_page_script():
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@needs_node
+def test_a_secret_after_a_hash_or_written_twice_stays_in():
+    """The answer of a sign-in stands after the "#", and an address given to a
+    service often holds another one, encoded once more."""
+    urls = ["https://w.example/cb#access_token=ya29.FAKEFAKE", "https://w.example/#api_key=FAKEFAKE",
+            "https://w.example/?next=https%3A%2F%2Fa.example%2F%3Ftoken%3DFAKEFAKE", "https://w.example/?u=https%253A%252F%252Fa%253Fsecret%253DFAKE"]
+    out = module("pivots.js", f"""out = {json.dumps(urls)}.map(u => ['iframe_sources', 'js_urls'].flatMap(c => M.outside({{ category: c, value: u, metadata: {{ url: u }} }}, {{ domain: 'a.example' }}))
+      .filter(l => l.nature !== 'target').map(l => decodeURIComponent(l.url)).filter(u => /FAKE/.test(u)));""")
+    assert out == [[]] * 4
+
+
+@needs_node
+def test_an_address_is_given_as_it_is_written():
+    """A space written "%20" came out "%2520", which no archive holds, and the
+    "#" of an address to copy or to open as "%23"."""
+    out = module("pivots.js", """const go = (category, url) => M.outside({ category, value: url, metadata: { url } }, { domain: 'a.example' }).map(l => l.url);
+      out = { doc: go('linked_documents', 'http://a.example/docs/rapport%20annuel.pdf'), app: go('endpoints', 'http://a.example/#/login'), old: go('social_profiles', 'https://twitter.example/#!/acme'),
+              odd: go('endpoints', 'http://a.example/100%/x y') };""")
+    assert "https://web.archive.org/web/*/http://a.example/docs/rapport%20annuel.pdf" in out["doc"] and "http://a.example/docs/rapport%20annuel.pdf" in out["doc"]
+    assert out["app"] == ["https://web.archive.org/web/*/http://a.example/%23/login", "http://a.example/#/login"]
+    assert out["old"][0] == "https://twitter.example/#!/acme"
+    assert out["odd"][1] == "http://a.example/100%25/x%20y"
