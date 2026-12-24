@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
-from services import archive_events, archive_health, archive_rate, maintenance, page_cache
+from services import archive_events, archive_health, archive_rate, maintenance, page_cache, scan_archive
 from services import sources as scan_sources
 from store import store
 
@@ -185,6 +185,10 @@ async def service_status():
             # "commoncrawl" when COMMONCRAWL_ENABLED is set. The scan form
             # offers the choice only when there is one.
             "sources": scan_sources.available(),
+            # Whether a scan may be opened from a file, and how large it may
+            # be: the page offers it only then.
+            "scan_import": scan_archive.import_enabled(),
+            "scan_import_max_bytes": scan_archive.MAX_FILE_BYTES,
             # Only when pages are kept on disk: a scan may then take less
             # time than its number of pages says.
             **({"page_cache": True} if page_cache.enabled() else {}),

@@ -225,6 +225,9 @@ TUNABLES: dict[str, Tunable] = {
     "page_cache_max_mb": Tunable(
         "queue", "int", "Most disk space the kept pages may take; past it the oldest are deleted.",
         recommended=500, min=PAGE_CACHE_MB_BOUNDS[0], max=PAGE_CACHE_MB_BOUNDS[1], unit="MB", hook="page_cache"),
+    "scan_import_enabled": Tunable(
+        "queue", "bool", "Accept scans from a WayTrace archive, a file written by this instance or another. Its findings cannot be verified: the report says it was imported.",
+        recommended=True),
     "cleanup_interval_seconds": Tunable(
         "queue", "int", "Pause between expired-scan cleanup passes.",
         recommended=3600, min=60, max=86400, unit="s"),
