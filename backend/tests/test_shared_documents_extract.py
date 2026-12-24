@@ -29,7 +29,7 @@ def test_the_same_document_under_two_urls_is_one_finding():
     doc = "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
     item, = found("shared_documents", f'<a href="https://docs.google.com/document/d/{doc}/edit">e</a>'
                                       f'<a href="https://docs.google.com/document/d/{doc}/view">v</a>')
-    assert item["occurrences"] == 2
+    assert item["occurrences"] == 1          # captures, not links
 
 
 def test_a_workspace_domain_is_kept():

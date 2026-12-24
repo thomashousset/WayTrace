@@ -93,7 +93,22 @@ def _runs() -> list[dict]:
     return runs
 
 
+# Which captures showed a finding, and what is said from them, came after the
+# record: the numbers of the captures are not held here, their count and
+# their dates are (tests/test_captures_per_value.py checks the rest).
+_FROM_CAPTURES = frozenset({"pages", "source_page_id"})
+
+
+def _held_fields(value):
+    if isinstance(value, dict):
+        return {k: _held_fields(v) for k, v in value.items() if k not in _FROM_CAPTURES}
+    if isinstance(value, list):
+        return [_held_fields(v) for v in value]
+    return value
+
+
 def _digest(value) -> str:
+    value = _held_fields(value)
     text = json.dumps(value, ensure_ascii=False, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -121,31 +136,31 @@ def current() -> dict[str, str]:
 # commit that says which result it changes and why.
 DECOYS_AT_RECORD = 65
 GOLDEN = {
-    "addresses": "1d055e6331d94b18",
-    "adsense_ids": "116f9f2389a7c785",
+    "addresses": "467e437852390fd4",
+    "adsense_ids": "b15498e987141e84",
     "analytics_ids": "d1967c48514127e4",
-    "analytics_trackers": "1d8341f76d8abf43",
-    "api_keys": "470cf7649c8ef8a5",
-    "assets": "0bc932eafe545909",
-    "auth_providers": "24a12d539bcba391",
-    "bug_bounty_programs": "d4ffca4925ec2b8b",
-    "captcha_providers": "94596a6c91393627",
-    "cdn_accounts": "148b16f999286b8b",
-    "cloud_buckets": "4e62bedb79af2d6f",
-    "connection_strings": "47c7908f095fae8f",
-    "cookie_consent": "c3a711ecf8e05735",
-    "crypto_addresses": "0d5cc4e6ce66e7c9",
-    "directory_listings": "d102bd91ba090ae4",
-    "email_marketing": "98bd7dc83b98522e",
-    "emails": "017039c31ff0872e",
-    "endpoints": "8666d89a71c2c667",
-    "favicons": "a8315b45635faaa1",
-    "french_business_ids": "58ab1504e99e129f",
-    "github_repos": "df8a66f515cf6133",
-    "hidden_fields": "8f804178ee2699fd",
+    "analytics_trackers": "7e902a47e99d2dbf",
+    "api_keys": "b258fad7f8b45b75",
+    "assets": "a9c926eca1b61841",
+    "auth_providers": "97ee4a7605e27ddd",
+    "bug_bounty_programs": "38ecdae789723349",
+    "captcha_providers": "75362f98d4acc409",
+    "cdn_accounts": "0cbeca69214b2f9b",
+    "cloud_buckets": "3a116f671800872a",
+    "connection_strings": "ef51945ba430de8a",
+    "cookie_consent": "3cf4b0f749883901",
+    "crypto_addresses": "d516c92abdf0b28b",
+    "directory_listings": "d686947cd5554cb0",
+    "email_marketing": "ad713ba9b674e426",
+    "emails": "dde19fc9d746ea3f",
+    "endpoints": "bfc8cc536bc72bd7",
+    "favicons": "dd125e5703c3cda6",
+    "french_business_ids": "bdae5ad012f2ad59",
+    "github_repos": "d0cdeee432a45aef",
+    "hidden_fields": "3e7a87f35be3955b",
     "highlights:addresses": "5e5e7bc481303743",
     "highlights:adsense_ids": "7275facb0f13be8c",
-    "highlights:analytics_trackers": "eef35b4f2e836319",
+    "highlights:analytics_trackers": "00c5e75f63533a06",
     "highlights:api_keys": "d53d8932c6c58dd9",
     "highlights:api_keys_public": "37f66ac018a368d1",
     "highlights:assets": "d6afae970892f285",
@@ -176,45 +191,45 @@ GOLDEN = {
     "highlights:linked_documents": "efa23cdb65cfc81c",
     "highlights:mobile_apps": "0730c5559aa471f6",
     "highlights:organizations": "eecdafe3e2a41e1c",
-    "highlights:outreach": "53b614ed17967b69",
+    "highlights:outreach": "02ed8ff405fec145",
     "highlights:payment_processors": "1ae1bfb08d49c383",
-    "highlights:persons": "bab53ee06e5c3d25",
+    "highlights:persons": "5da107e4eaaeaa86",
     "highlights:pgp_keys": "822c19ca87bedb7a",
-    "highlights:phones": "39b0b20a27e3eb52",
+    "highlights:phones": "02e7da4b7743ca50",
     "highlights:rss_feeds": "26ead6c4067126da",
     "highlights:sitemaps_and_robots": "ec8795b6fd1e17fd",
-    "highlights:social_profiles": "cb54e72a4ef81857",
+    "highlights:social_profiles": "a366cd7e44a07501",
     "highlights:status_pages": "f87d11ef6a4cfa3c",
-    "highlights:subdomains": "01018a9d04962bb9",
+    "highlights:subdomains": "27fbdb99a0dd1d27",
     "highlights:support_chat": "fc45a8bc78bff7d5",
     "highlights:verification_tags": "1214931b583e3957",
-    "hosting": "0949d956a52a7529",
-    "html_comments": "6501a53452636ef7",
-    "html_titles": "5da7aca42f9ca045",
-    "http_headers": "4f9671befefd20f1",
-    "iframe_sources": "35cb2556122fdbe0",
-    "internal_ips": "1b92060f3c456170",
-    "job_boards": "c3b465e0e65b895d",
-    "js_urls": "2b3d00608fe295b2",
-    "jwt_tokens": "d3276b4a97bc1648",
-    "linked_documents": "2f077257599c8eed",
-    "meta_info": "29700a56fb417fdc",
-    "mobile_apps": "31a136731f75bcec",
+    "hosting": "8f03ec113488e870",
+    "html_comments": "6a50a661104e5599",
+    "html_titles": "e52032d2c134c49d",
+    "http_headers": "8f7f8ba97d20fd65",
+    "iframe_sources": "685bb22dcc51b170",
+    "internal_ips": "24bed71250bac3b3",
+    "job_boards": "2bd5a7c7b7df1e81",
+    "js_urls": "3b46b5fc8b241f99",
+    "jwt_tokens": "c02d979f0c9c3f6d",
+    "linked_documents": "5f9c56cf2136e334",
+    "meta_info": "f5b460bd7a312f4e",
+    "mobile_apps": "7ff9ac7507b8cf2c",
     "order": "84be4548918d0173",
-    "organizations": "35a8cbd75ba92f60",
-    "outgoing_links": "b333d84d9473286a",  # the password of a URL login masked (url_credentials)
-    "payment_processors": "2d42df41e333d7ea",
-    "persons": "a08732cbb452788e",
-    "pgp_keys": "7bac740b899b336d",
-    "phones": "bdec77dc9036cda6",
-    "rss_feeds": "378d6a9325444039",
-    "sitemaps_and_robots": "80224ac15083cb13",
-    "social_profiles": "f33105459f559c3a",
-    "status_pages": "dc422fb16fd1472a",
-    "subdomains": "d894bd57ad100d48",
-    "support_chat": "7a9a3d2c313ed996",
-    "technologies": "145f7c6a494e58f2",
-    "verification_tags": "2ffdb423ccf9ec95",
+    "organizations": "d208e0a72593015d",
+    "outgoing_links": "bb52713e464266d5",  # the password of a URL login masked (url_credentials)
+    "payment_processors": "2886baec37d9529c",
+    "persons": "0a30972c0f33bd73",
+    "pgp_keys": "e3f976910c97df0f",
+    "phones": "8dc0e0bc158b6ed4",
+    "rss_feeds": "8e8e8055c816afe3",
+    "sitemaps_and_robots": "b4fe09bf311f834e",
+    "social_profiles": "a4b74ca3a988924e",
+    "status_pages": "e30272bb9941d01e",
+    "subdomains": "9afecbc48152af3a",
+    "support_chat": "ac9908451377d6c8",
+    "technologies": "96bed89f1e716665",
+    "verification_tags": "c2f7515ca0ad6a6f",
 }
 
 

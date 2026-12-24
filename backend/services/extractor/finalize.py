@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 from loguru import logger
 
 from . import guards, prefilter, registry
+from . import captures   # after the registry, which loads the module it masks with
+from .captures import capture_table  # noqa: F401
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
@@ -103,7 +105,10 @@ def _reconcile_social_outgoing(accum: dict) -> None:
         key_service = "twitter" if service == "x" else service
         skey = f"{key_service}:{handle.lower()}" if handle else f"{key_service}:{url.lower()}"
         if skey in social:
-            drop.append(url_key)  # already a known profile, dedup out of outgoing
+            # Already a known profile, dedup out of outgoing. The captures
+            # that showed the link showed the profile.
+            captures.merge_marks(social[skey], entry)
+            drop.append(url_key)
         elif service not in covered and handle:
             social[skey] = {
                 "first_seen": entry.get("first_seen"),
@@ -113,6 +118,7 @@ def _reconcile_social_outgoing(accum: dict) -> None:
                 "handle": handle,
                 "url": url,
             }
+            captures.merge_marks(social[skey], entry)
             drop.append(url_key)
         # else: covered platform but not a profile (filtered) -> keep in outgoing
     for k in drop:
@@ -147,7 +153,6 @@ def resolve_presence(accum: dict) -> None:
         for entry in (accum.get(cat) or {}).values():
             if not isinstance(entry, dict):
                 continue
-            entry.pop("_source_ts", None)
             seen = entry.pop("_seen_on", None)
             untracked = entry.pop("_untracked", False)
             if not seen or untracked:
@@ -160,10 +165,12 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
     """Convert accumulator dicts to sorted result lists.
 
     If *categories* is provided, only included categories are populated;
-    excluded categories return empty lists.
+    excluded categories return empty lists. The captures the ``pages`` of the
+    findings number are then given by capture_table(accum).
     """
     resolve_presence(accum)
     _reconcile_social_outgoing(accum)
+    captures.settle(accum, ALL_CATEGORIES)
     # What a category computes from the whole scan (registry ``post``).
     for spec in registry.REGISTRY.values():
         if spec.post is not None:
@@ -193,6 +200,18 @@ def finalize_accum(accum: dict, categories: list[str] | None = None) -> dict:
                 mask_strings(item)
 
     return result
+
+
+def _merge_captures(existing: dict, a: dict) -> None:
+    """The captures that showed ``a`` showed ``existing``: one value the two
+    extractors read. Its count is that of the captures, its link the first."""
+    if not a.get("pages"):
+        return
+    first, other = existing.get("source_page_id"), a.get("source_page_id")
+    if first is None or (other is not None and other < first):
+        existing["source_url"], existing["source_page_id"] = a.get("source_url"), other
+    existing["pages"] = captures.union_pages(existing.get("pages"), a["pages"])
+    existing["occurrences"] = captures.count_pages(existing["pages"])
 
 
 def merge_analytics_ids(result: dict) -> None:
@@ -234,11 +253,12 @@ def merge_analytics_ids(result: dict) -> None:
             existing["occurrences"] = max(
                 existing.get("occurrences", 1), a.get("occurrences", 1)
             )
+            _merge_captures(existing, a)
         else:
             item = {"type": a.get("platform", ""), "id": a.get("id_value", ""),
                     "pivot_url": a.get("pivot_url", "")}
             for kk in ("first_seen", "last_seen", "occurrences",
-                       "source_url", "source_page_id", "platform", "presence"):
+                       "source_url", "source_page_id", "pages", "platform", "presence"):
                 if kk in a:
                     item[kk] = a[kk]
             by_id[nid] = item
@@ -261,7 +281,11 @@ def _mine_subdomains_from_snapshot_urls(
     existed historically. We sweep ``pages`` once at finalize time and
     record every hostname ending in ``.<domain>`` (apex and ``www.``
     excluded) with provenance ``cdx-url``.
+
+    The capture shows the host whether or not it could be read: it counts,
+    and it is one of the finding's ``pages`` when it was read.
     """
+    log = captures.log_of(accum)
     apex = domain.lower()
     www = f"www.{apex}"
     suffix = "." + apex
@@ -287,13 +311,12 @@ def _mine_subdomains_from_snapshot_urls(
             month = ts_to_month(ts)
         except Exception:
             continue
-        # update_entity counts every call as one occurrence. the CDX
-        # layer already deduplicates per (url, timestamp), so the rank
-        # reflects how many archived snapshots mention each subdomain.
         update_entity(
             accum["subdomains"], host, month,
             {"value": host, "source": "cdx-url"},
         )
+        captures.mark(accum["subdomains"][host],
+                      log.add(ts, url, page.get("source_url"), read=False))
 
 
 def new_accum() -> dict:
@@ -309,11 +332,14 @@ def mine_subdomains(pages: list[dict], domain: str, accum: dict, cat_set: set | 
 
 
 def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
-                 page_seq: dict) -> bool:
+                 page_seq: dict | None = None) -> bool:
     """Extract ONE page into the shared accumulator (incremental). Same work the
     extract_all loop does per page: category extraction, JWTs, directory
-    listings, and stamping source-page provenance onto newly-introduced values.
+    listings, and writing down which values this capture showed.
     Returns True if the page contributed (html present and parsed).
+
+    ``page_seq`` is no longer read: the accumulator numbers its own captures
+    (captures.py). Its place is kept for the callers that still pass one.
 
     When a per-page limit cut something (see guards.py), the page says so in
     ``page["extraction"]``; the key is absent otherwise."""
@@ -382,44 +408,22 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             if ts > on.get(addr, ""):
                 on[addr] = ts
 
-    # Stamp the page provenance onto the keys this page introduced.
-    src_url = page.get("source_url") or (
-        f"https://web.archive.org/web/{page['timestamp']}/{page['url']}"
-    )
-    pid = page_seq.setdefault(src_url, len(page_seq) + 1)
-    ts = page["timestamp"]
+    # One page may not fill a category on its own: keep the first values it
+    # added and count the rest (guards.MAX_NEW_VALUES_PER_CATEGORY). A value
+    # that is not kept leaves with its captures.
+    limit = guards.MAX_NEW_VALUES_PER_CATEGORY
     for cat in ALL_CATEGORIES:
         cat_dict = accum[cat]
-        before = counts_before.get(cat, 0)
-        if len(cat_dict) <= before:
-            continue
-        # The keys this page added are the last ones of the dict: take those
-        # only, not a copy of every key the scan has found so far.
-        added = list(islice(reversed(cat_dict), len(cat_dict) - before))
-        added.reverse()
-        # One page may not fill a category on its own: keep the first values
-        # it added and count the rest (guards.MAX_NEW_VALUES_PER_CATEGORY).
-        limit = guards.MAX_NEW_VALUES_PER_CATEGORY
-        if len(added) > limit:
-            for k in added[limit:]:
+        extra = len(cat_dict) - counts_before.get(cat, 0) - limit
+        if extra > 0:
+            # The keys this page added are the last ones of the dict.
+            for k in list(islice(reversed(cat_dict), extra)):
                 del cat_dict[k]
-            guard.dropped[cat] = len(added) - limit
-            del added[limit:]
-        for k in added:
-            entry = cat_dict[k]
-            if isinstance(entry, dict) and "source_url" not in entry:
-                entry["source_url"] = src_url
-                entry["source_page_id"] = pid
-                entry["_source_ts"] = ts
-    # Pages arrive in download order, which is not date order: an earlier
-    # capture read later takes the provenance over, so the link matches the
-    # first_seen it sits next to.
-    if processed:
-        for entry in touched:
-            if ts < entry.get("_source_ts", ts):
-                entry["source_url"] = src_url
-                entry["source_page_id"] = pid
-                entry["_source_ts"] = ts
+            guard.dropped[cat] = extra
+    # The capture, and every value it showed, those it did not bring included.
+    bit = captures.log_of(accum).add(page["timestamp"], page["url"], page.get("source_url"))
+    for entry in touched:
+        captures.mark(entry, bit)
     cut = guard.report()
     if cut:
         page["extraction"] = cut
@@ -444,13 +448,9 @@ def extract_all(pages: list[dict], domain: str, categories: list[str] | None = N
     accum = new_accum()
     cat_set = set(categories) if categories else None
     mine_subdomains(pages, domain, accum, cat_set)
-    # Source-page provenance: update_entity never rewrites an existing key, so a
-    # per-page diff of new accum keys is exactly the page that introduced each
-    # value (see process_page).
-    page_seq: dict[str, int] = {}
     processed = 0
     for page in pages:
-        if process_page(page, domain, accum, cat_set, page_seq):
+        if process_page(page, domain, accum, cat_set):
             processed += 1
     logger.info("Extracted data from {} pages for {}", processed, domain)
     return finalize_accum(accum, categories=categories)

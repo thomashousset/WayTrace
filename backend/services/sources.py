@@ -140,14 +140,12 @@ def _is_finding(entry) -> bool:
 
 
 def tag_one_source(accum: dict, name: str) -> None:
-    """A report read from one archive only: every finding says so. From
-    Common Crawl alone, the record of when each address was last read is
-    dropped, so no value is ever called removed."""
-    from services.extractor.finalize import ALL_CATEGORIES
-    for cat in ALL_CATEGORIES:
-        for entry in (accum.get(cat) or {}).values():
-            if _is_finding(entry):
-                entry["sources"] = {name: _detail(entry)}
+    """A report read from one archive only: every finding says so
+    (captures.settle writes ``sources``). From Common Crawl alone, the record
+    of when each address was last read is dropped, so no value is ever called
+    removed."""
+    from services.extractor.captures import log_of
+    log_of(accum).belongs_to(name)
     if name == COMMONCRAWL:
         accum.pop("_captures", None)
 
@@ -156,27 +154,29 @@ def merge_accums(wb: dict, cc: dict) -> dict:
     """Merge the Common Crawl accumulator into the Wayback one, value by
     value (see the module docstring), before finalize. Returns `wb`.
 
-    Of a value both archives saw, the fields other than the dates, the
-    sightings and the provenance are the Wayback entry's: the extractors set
-    them when a value is first met and leave them alone afterwards."""
+    A value keeps the captures of both archives (extractor/captures.py), and
+    its dates, its count, its link and ``sources`` are read off them when the
+    report is finalized. Of a value both archives saw, the other fields are
+    the Wayback entry's: the extractors set them when a value is first met
+    and leave them alone afterwards."""
+    from services.extractor.captures import ON, log_of, merge_marks
     from services.extractor.finalize import ALL_CATEGORIES
+    log, theirs = log_of(wb), log_of(cc)
+    log.belongs_to(WAYBACK)
+    theirs.belongs_to(COMMONCRAWL)
+    offset = log.absorb(theirs)
     for cat in ALL_CATEGORIES:
         mine = wb.setdefault(cat, {})
-        for entry in mine.values():
-            if _is_finding(entry):
-                entry["sources"] = {WAYBACK: _detail(entry)}
         for key, entry in (cc.get(cat) or {}).items():
             if not _is_finding(entry):
                 continue
-            seen = _detail(entry)
+            if entry.get(ON):
+                entry[ON] <<= offset
             base = mine.get(key)
             if not _is_finding(base):
-                entry["sources"] = {COMMONCRAWL: seen}
                 mine[key] = entry
                 continue
-            base["first_seen"] = min(base["first_seen"], entry["first_seen"])
-            base["last_seen"] = max(base["last_seen"], entry["last_seen"])
-            base["occurrences"] = base["occurrences"] + entry["occurrences"]
+            merge_marks(base, entry)
             # Where each archive saw it: a later Common Crawl sighting moves
             # the date a removal would have to be proven after.
             if entry.get("_seen_on"):
@@ -186,17 +186,6 @@ def merge_accums(wb: dict, cc: dict) -> dict:
                         on[addr] = ts
             if entry.get("_untracked"):
                 base["_untracked"] = True
-            # The link goes with the earliest capture, as finalize does.
-            ts = entry.get("_source_ts")
-            if ts and (not base.get("_source_ts") or ts < base["_source_ts"]):
-                if "source_url" in base:
-                    # What the Wayback scan alone would have linked to: the
-                    # favicon hashing builds its archive.org address from it.
-                    base.setdefault("_wb_source_url", base["source_url"])
-                for k in ("source_url", "source_page_id", "_source_ts"):
-                    if k in entry:
-                        base[k] = entry[k]
-            base["sources"][COMMONCRAWL] = seen
     # wb["_captures"] stays the Wayback one: Common Crawl proves no absence.
     return wb
 

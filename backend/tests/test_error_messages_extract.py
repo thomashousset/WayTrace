@@ -50,7 +50,7 @@ def test_a_quoted_error_is_no_leak_unless_it_names_the_target():
 def test_a_banner_repeated_on_many_pages_is_one_finding():
     page = "<p>x</p>".join(["ORA-12541: TNS:no listener"] * 4)
     item, = found("error_messages", page)
-    assert item["occurrences"] == 4
+    assert item["occurrences"] == 1          # captures, not banners
 
 
 @pytest.mark.parametrize("html", [

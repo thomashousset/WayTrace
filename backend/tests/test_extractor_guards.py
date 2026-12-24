@@ -137,7 +137,8 @@ def test_a_page_adds_a_bounded_number_of_values_per_category(monkeypatch):
         "truncated": False, "partial": False, "skipped_categories": [], "dropped_values": {"emails": 40},
     }
     # What is kept is a normal entry, with its source page.
-    entry = accum["emails"]["agent00000@acme-corp.fr"]
+    entry = finalize.finalize_accum(accum)["emails"][0]
+    assert entry["value"] == "agent00000@acme-corp.fr" and entry["pages"] == "1"
     assert entry["occurrences"] == 1 and entry["source_url"].endswith("/p")
 
 
