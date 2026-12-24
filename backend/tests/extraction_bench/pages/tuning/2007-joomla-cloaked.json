@@ -1,0 +1,21 @@
+{
+ "domain": "harbourside-dental.example",
+ "tld": "com",
+ "path": "/index.php?option=com_contact&view=contact&id=1",
+ "date": "20070911",
+ "about": "Joomla 1.0 contact page: the address is written by the CMS's own cloaking script.",
+ "expect": {
+  "emails": ["reception@harbourside-dental.example"],
+  "phones": ["+441614960171", "+441614960172"],
+  "persons": ["Alistair Penhaligon", "Priya Raghunathan"],
+  "addresses": ["8 Quayside Row M50 3AB"],
+  "analytics_trackers": ["UA-9941207-1"]
+ },
+ "either": {
+  "organizations": ["Harbourside Dental Practice"]
+ },
+ "never": {
+  "persons": ["Dental Practice", "Quayside Row", "Main Menu"],
+  "emails": ["addy12345@harbourside-dental.example"]
+ }
+}

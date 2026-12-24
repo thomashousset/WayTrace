@@ -1,0 +1,24 @@
+{
+ "domain": "intranet.oliviers-transports.example",
+ "tld": "fr",
+ "path": "/default.htm",
+ "date": "20030227",
+ "about": "Company intranet archived by accident: file shares, bare machine names, extension list.",
+ "expect": {
+  "subdomains": ["intranet.oliviers-transports.example", "webmail.oliviers-transports.example"],
+  "server_paths": ["\\\\SRV-COMPTA\\partage", "\\\\srv-files01\\Procedures\\conges.doc"],
+  "internal_hosts": ["SRV-COMPTA", "srv-files01", "srv-glpi", "print02"],
+  "internal_ips": ["192.168.10.5"],
+  "persons": ["Nadège Ravanel", "Philippe Coursault"],
+  "emails": ["n.ravanel@oliviers-transports.example", "p.coursault@oliviers-transports.example"],
+  "phones": ["+33639980166"]
+ },
+ "either": {
+  "linked_documents": ["conges.doc"]
+ },
+ "never": {
+  "persons": ["Service Compta", "Note Service"],
+  "phones": ["4218"],
+  "internal_hosts": ["localhost"]
+ }
+}

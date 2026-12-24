@@ -1,0 +1,22 @@
+{
+ "domain": "geo.wexcombe.example",
+ "tld": "edu",
+ "path": "/people/staff.html",
+ "date": "20120917",
+ "about": "Department staff directory in a table, 'Last, First' order, extensions, masked addresses.",
+ "expect": {
+  "persons": ["Eleanor Strickland", "Tobias Fennimore", "Guadalupe Arreola", "Winston Okonjo"],
+  "phones": ["+12125550117", "+12125550118", "+12125550119"],
+  "emails": ["estrickland@wexcombe.example", "tfennimore@geo.wexcombe.example", "garreola@wexcombe.example"],
+  "linked_documents": ["strickland_cv.pdf"]
+ },
+ "either": {
+  "subdomains": ["geo.wexcombe.example"],
+  "usernames": ["wokonjo"],
+  "organizations": ["Wexcombe University"],
+  "addresses": ["40 Quarry Hall"]
+ },
+ "never": {
+  "persons": ["Quarry Hall", "Office Hours", "Associate Professor", "Physical Geography", "Field Station"]
+ }
+}

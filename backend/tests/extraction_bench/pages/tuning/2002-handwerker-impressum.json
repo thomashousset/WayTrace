@@ -1,0 +1,20 @@
+{
+ "domain": "tischlerei-oberkamp.example",
+ "tld": "de",
+ "path": "/impressum.html",
+ "date": "20021118",
+ "about": "German joinery, legal notice required by law: managing director, HRB, VAT number, bank account.",
+ "expect": {
+  "emails": ["info@tischlerei-oberkamp.example", "j.oberkamp@tischlerei-oberkamp.example"],
+  "phones": ["+4922147100", "+49221471018"],
+  "persons": ["Jürgen Oberkamp"],
+  "organizations": ["Tischlerei Oberkamp GmbH"],
+  "addresses": ["Am Alten Sägewerk 7 50825"],
+  "company_ids": ["DE:HRB 41877 Köln", "DE:DE994120588"]
+ },
+ "either": {},
+ "never": {
+  "phones": ["4471203", "370 501 98", "41877"],
+  "persons": ["Alten Sägewerk"]
+ }
+}

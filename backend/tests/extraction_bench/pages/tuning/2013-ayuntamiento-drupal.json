@@ -1,0 +1,24 @@
+{
+ "domain": "ayto-valdemora.example",
+ "tld": "es",
+ "path": "/corporacion",
+ "date": "20130412",
+ "about": "Spanish town council on Drupal 7: members with D./Dña., two-surname names, internal address left in a comment.",
+ "expect": {
+  "persons": ["Inmaculada Rueda Cobos", "Joaquín Peñalver Soto", "Rocío Mestanza Gil"],
+  "phones": ["+34910000160", "+34910000161"],
+  "emails": ["registro@ayto-valdemora.example", "alcaldia@ayto-valdemora.example"],
+  "internal_ips": ["172.16.8.20"],
+  "subdomains": ["sede.ayto-valdemora.example"],
+  "linked_documents": ["presupuesto_2013.xls", "acta_pleno_marzo.pdf"],
+  "addresses": ["Plaza de la Constitución, 1 19170"],
+  "social_profiles": ["twitter:AytoValdemora"]
+ },
+ "either": {
+  "organizations": ["Ayuntamiento de Valdemora"]
+ },
+ "never": {
+  "persons": ["Santa Teresa", "Partido Independiente", "Pleno Ordinario", "Plaza Constitución"],
+  "phones": ["19170"]
+ }
+}

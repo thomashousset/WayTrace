@@ -1,0 +1,21 @@
+{
+ "domain": "annuaire-tarnos.example",
+ "tld": "com",
+ "path": "/fiche.php?id=214",
+ "date": "20030819",
+ "about": "Directory page broken by its database: warnings with paths, an internal host, an account name.",
+ "expect": {
+  "server_paths": ["/home/tarnos/public_html/inc/connexion.inc.php", "/home/tarnos/public_html/fiche.php"],
+  "internal_ips": ["10.14.2.31"],
+  "emails": ["support@annuaire-tarnos.example"],
+  "internal_hosts": ["sql3.priv.hebergis.lan"]
+ },
+ "either": {
+  "usernames": ["tarnos"]
+ },
+ "never": {
+  "phones": ["2147483647"],
+  "persons": ["Access Denied"],
+  "emails": ["tarnos@10.14.2.31"]
+ }
+}
