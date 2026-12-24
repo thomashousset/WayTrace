@@ -20,10 +20,10 @@ def _fn(name: str) -> str:
 
 def test_a_row_is_a_link_stretched_over_it():
     row = _fn("_histRow")
-    assert '<a class="myscans-domain" href="#/s/${uid}">' in row and "onclick" not in row
-    assert re.search(r"\.myscans-domain::after \{ content: \"\"; position: absolute; inset: 0; \}", CSS)
-    # The delete control stays above the link.
-    assert re.search(r"\.myscans-actions \{ position: relative; z-index: 1; \}", CSS)
+    assert '<a class="row-link" href="#/s/${uid}">' in row and "onclick" not in row
+    assert re.search(r"\.row-link::after \{ content: \"\"; position: absolute; inset: 0; \}", CSS)
+    # What can be pressed on the line stays above the link.
+    assert re.search(r"\.hist-t \.c-act > \* \{ position: relative; z-index: 1; \}", CSS)
 
 
 def test_a_failure_to_load_is_not_an_empty_history():
