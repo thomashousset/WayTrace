@@ -174,7 +174,11 @@ creeps up by `ARCHIVE_RATE_STEP` after `ARCHIVE_RATE_INCREASE_INTERVAL` clean
 seconds, and is multiplied by `ARCHIVE_RATE_DECREASE_FACTOR` (0.5) the moment
 archive.org refuses a connection or asks to slow down, within
 [`ARCHIVE_RATE_MIN`, `ARCHIVE_RATE_MAX`] (20 to 80). The same module holds
-the pauses described above.
+the pauses described above. Over all of it, 120 requests in any minute is a
+limit no setting moves (`ARCHIVE_RATE_HARD_CAP` in `config.py`, counted by the
+token bucket, burst included): the Settings page stops there, and a higher
+value in `.env` or saved by an earlier version is brought back to it at start,
+with a warning in the log.
 
 `services/archive_health.py` is the circuit breaker. Five failures in two
 minutes, or half of the last twenty answers failed, pause every scan for

@@ -263,7 +263,8 @@ Everything lives in `.env`. The ones worth knowing:
 | `MAX_CONCURRENT_SCRAPES` | `4` | Per-scan request cap against archive.org |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Process-wide ceiling shared by every running scan |
 | `ARCHIVE_RATE_MIN` | `20` | Floor of the adaptive request rate, in requests per minute. It was `60`, which left a refusal almost nothing to cut |
-| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it, which is what you want self-hosted |
+| `ARCHIVE_RATE_MAX` | `80` | Ceiling of that rate. WayTrace never sends archive.org more than 120 requests in any minute, whatever is set here or on the Settings page |
+| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it: a large domain is then read in full, for hours |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
