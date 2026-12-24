@@ -239,6 +239,23 @@ SCREENS = (
     Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-scans",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
 
+    # -- what the scans have in common ----------------------------------------
+    Screen("91-report-across-scans", "/s/{report}?q=scan%3A*", state="related", sizes=EVERY, expect="#r2-main .r2-across",
+           note="The values two other scans have too: beside each value where, and in the rail a line per domain."),
+    Screen("92-report-across-detail", "/s/{report}?q=val%3A%3Dp.lefebvre@" + _ACME + "&in=emails", state="related", sizes=EVERY, scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-across tbody tr",
+           note="The detail of an address found on another site: its period and its state there, and the way to that report."),
+    Screen("93-report-across-groups", "/s/{report}?g=scan&q=scan%3A*", state="related", expect="#r2-main .r2-grow",
+           note="The same values gathered by the domain that has them too."),
+    Screen("94-report-opened-on-a-value", "/s/{sister}?at=french_business_ids.0", state="related", expect="#finding-drawer.open .fd-across tbody tr",
+           note="Where the link of the detail leads: the other report, on that value."),
+    Screen("95-history-value-search", "/history", state="related", sizes=EVERY, do=("fill:#ms-q=lefebvre",), expect="#ms-found .find-row",
+           note="A value looked for in every scan, from the page that lists them."),
+    Screen("96-history-value-and-domain", "/history", state="related", do=("fill:#ms-q=acme",), expect="#ms-found .find-row",
+           note="A text that is in a domain and in values: the scans, then the values."),
+    Screen("97-history-value-not-found", "/history", state="related", do=("fill:#ms-q=nobody@nowhere.example",), expect="#ms-found .find-note",
+           note="A value no scan has: what was searched is said."),
+
     # -- an instance that offers Common Crawl (off by default) ------------------
     Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
            note="Common Crawl on: the scope page offers a choice of archive."),
