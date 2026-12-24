@@ -30,7 +30,7 @@ def test_saving_does_not_rebuild_the_page():
 
 
 def test_resetting_one_setting_does_not_rebuild_the_page_either():
-    page = _fn("renderConfigPage")
+    page = _fn("_cfgDraw")
     handler = page[page.index("querySelectorAll('.config-reset')"):]
     assert "renderConfigPage(" not in handler
     assert "_cfgSyncRows([key]" in handler

@@ -197,8 +197,9 @@
   <div class="home-page">
     <div class="home-top">
       <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
-      <!-- The version: hover or tap opens what is new in it. -->
-      <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
+      <!-- The version: a mouse over it, or a press by any means, opens what is
+           new in it. -->
+      <div class="home-ver" id="home-ver" hidden onpointerenter="verPopHover(event, true)" onpointerleave="verPopHover(event, false)">
         <button type="button" class="home-ver-btn" onclick="toggleVerPop(event)" aria-expanded="false" aria-controls="home-ver-pop">
           <span class="home-ver-n"></span><span class="home-ver-new" data-i18n="ver.badge">What's new</span>
         </button>
@@ -206,7 +207,7 @@
       </div>
     </div>
     <p class="home-sub" data-i18n-html="home.sub2">WayTrace reads the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.</p>
-    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
+    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
              aria-label="Domain to scan" data-i18n-aria="home.field" aria-describedby="home-guide" oninput="homeGuideClear()">
@@ -552,6 +553,7 @@
     <h1 data-i18n="config.title">Settings</h1>
     <p class="themes-sub" data-i18n="config.sub">What can be changed while the server runs; the rest is set in .env. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
+    <div id="config-noanswer" class="scope-cap-note is-capped" role="alert" hidden data-i18n="cfg.noanswer">The settings could not be read: the server does not answer. Reload the page in a moment.</div>
     <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
     <label class="config-find"><span class="sr-only" data-i18n="cfg.find">find a setting…</span><span class="field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="config-find" type="search" autocomplete="off" spellcheck="false" placeholder="find a setting…" data-i18n-ph="cfg.find" oninput="configFind(this.value)"></span></label>

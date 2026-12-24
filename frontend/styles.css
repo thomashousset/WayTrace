@@ -2660,7 +2660,7 @@
       :root[data-rail="off"] .rq-cat { display: inline-flex; align-items: center; }
       :root[data-rail="off"] .r2-rail { display: none; }
       :root[data-rail="off"] .r2-rail.is-open {
-        display: block; position: fixed; top: var(--h-nav); bottom: 0; left: 0; z-index: var(--z-drawer); width: min(320px, 100vw); max-height: none;
+        display: block; position: fixed; top: var(--h-nav); bottom: 0; left: 0; z-index: var(--z-drawer); width: min(320px, 100vw); max-height: none; align-self: stretch;
         padding: 0 var(--sp-4) var(--sp-8); background: var(--bg); border-right: 1px solid var(--border); box-shadow: var(--shadow-modal);
       }
       :root[data-rail="off"] .r2-rail.is-open .r2-sheet-h {
@@ -2730,7 +2730,7 @@
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
       .r2-rail {
-        display: none; position: fixed; inset: 0; z-index: var(--z-drawer); max-height: none;
+        display: none; position: fixed; inset: 0; z-index: var(--z-drawer); max-height: none; align-self: stretch;
         padding: 0 var(--sp-4) var(--sp-8); border-right: 0; background: var(--bg);
       }
       .r2-rail.is-open { display: block; }

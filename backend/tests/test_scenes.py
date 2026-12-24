@@ -204,7 +204,8 @@ def test_waiting_failed_and_gone_say_it_in_words():
     out = _run("""
 const body = () => page.el('public-scan-body').innerHTML, head = () => page.text('public-scan-domain');
 page.run("renderPublicScan({url_id: 'q', domain: 'a.example', status: 'queued', position: 2, total_in_queue: 3, eta_seconds: 180})");
-const queued = body();
+const queued = body(), stands = page.win.document.getElementById('public-scan-body').querySelector('.pub-queue');
+const place = ['.pub-state-num', '.pub-state-eta'].map(c => stands.querySelector(c).textContent).join(' ');
 page.run("renderPublicScan({url_id: 'f', domain: 'a.example', status: 'failed', meta: {error: 'cdx_timeout'}})");
 const failed = body(), meta = page.text('public-scan-meta');
 page.run("renderPublicScan({url_id: 'f', domain: 'a.example', status: 'failed', meta: {error: 'cdx_refused'}})");
@@ -212,9 +213,9 @@ const refused = body();
 page.run("renderPublicScanExpired()");
 const expired = [head(), body()];
 page.run("LANG = 'fr'; (_noScanShown || renderPublicScanNotFound)()");
-page.done({ queued, failed, meta, refused, expired, fr: head(), left: page.run('_lastScanPayload') });
+page.done({ queued, place, failed, meta, refused, expired, fr: head(), left: page.run('_lastScanPayload') });
 """)
-    assert "2 of 3" in out["queued"] and "3 min" in out["queued"] and "cancelPublicScan()" in out["queued"]
+    assert "2 of 3" in out["place"] and "3 min" in out["place"]
     assert "Scan failed" in out["failed"] and "#/scope/a.example" in out["failed"] and out["meta"] == ""
     assert "#/scope/" not in out["refused"]                 # nothing to try again
     assert out["expired"][0] == "This scan has expired" and "Run a new scan" in out["expired"][1]

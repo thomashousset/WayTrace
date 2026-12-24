@@ -96,7 +96,9 @@ def address(url: str) -> str:
 
 def phone(raw: str) -> str:
     """The digits of a phone number with its country code, no sign."""
-    digits = re.sub(r"\D", "", _text(raw))
+    # "+33 (0)1": the zero is dialled inside the country, not after its code.
+    text = re.sub(r"^(\s*(?:\+|00)[\d\s]{1,6})\(0\)", r"\1", _text(raw))
+    digits = re.sub(r"\D", "", text)
     return canonicalize_phone_key(digits.removeprefix("00") if len(digits) > 10 else digits)
 
 

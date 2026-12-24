@@ -14,7 +14,7 @@ in the page, and every value there came out of someone else's archived page.
 These read app.js as text, like the other frontend tests here; the two rules
 written as regular expressions are compiled and compared character by
 character. The behaviour itself is driven in a browser by
-tests/e2e/test_export_offline.py.
+tools/e2e (hostile_values, exports_of_the_drawer).
 """
 import re
 from pathlib import Path
