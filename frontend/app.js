@@ -1254,6 +1254,7 @@ const I18N_EN = {
   'pv.none.ordinary': "Nothing is offered: too common to say anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
+  'exp.listed': "Only what the report lists with its filters: {n} of {m} findings.",
   'st.lane': "Leaks, by the month they first appear",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
@@ -2825,6 +2826,14 @@ const I18N = {
     'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
+    'exp.listed': "Seulement ce que le rapport liste avec ses filtres : {n} trouvailles sur {m}.",
+    'Source on GitHub': "Code source sur GitHub",
+    'Light or dark': "Clair ou sombre",
+    'Report view': "Vues du rapport",
+    'Filter extracted results': "Filtrer les trouvailles",
+    'Selection': "Sélection",
+    'Export findings': "Exporter les trouvailles",
+    'Finding details': "Détail de la trouvaille",
     'st.lane': "Fuites, au mois où elles apparaissent",
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
     'st.leak1': "1 fuite vue pour la première fois en {m}",
@@ -11305,6 +11314,7 @@ function renderV2InLegacyView(job) {
   report2State.rows = {};
   report2State.favAll = false;
   report2State.urls = _urlsBlank();
+  exportSkipCats = new Set();
   _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
   if (document.getElementById('finding-drawer')?.classList.contains('open')) closeFindingDrawer();
   // A reload, or a link somebody was sent, opens the report where its address
@@ -11350,7 +11360,15 @@ function makeSourceLink(f) {
 /* ===== EXPORT DRAWER ===== */
 
 let exportFormat = 'json';
-let exportSelectedCats = new Set();  // empty = all
+let exportSkipCats = new Set();      // the categories unticked, for the time of a report
+
+// What the drawer exports: the rows the report lists when something narrows
+// it, every finding otherwise.
+function _exportRows() {
+  const s = report2State, on = _r2InForce();
+  const narrowed = !!(_r2Query() || on.cat || on.tier || on.pick || s.presence !== 'all' || s.period);
+  return { narrowed, rows: narrowed ? _r2List().rows : (allFindings || []) };
+}
 
 function openExportDrawer() {
   _lastFocusBeforeDrawer = document.activeElement;
@@ -11386,21 +11404,16 @@ function selectExportFormat(fmt) {
 function renderExportCategories() {
   const list = document.getElementById('exp-cat-list');
   if (!list) return;
-  // Count by category from allFindings
   const counts = {};
-  for (const f of allFindings || []) counts[f.category] = (counts[f.category] || 0) + 1;
+  for (const f of _exportRows().rows) counts[f.category] = (counts[f.category] || 0) + 1;
   const cats = Object.keys(counts).sort();
   if (cats.length === 0) {
-    list.innerHTML = '<div class="exp-filters-hint">No findings to export</div>';
+    list.innerHTML = `<div class="exp-filters-hint">${esc(t('No findings'))}</div>`;
     return;
-  }
-  // Default: if nothing selected, select all
-  if (exportSelectedCats.size === 0) {
-    cats.forEach(c => exportSelectedCats.add(c));
   }
   list.innerHTML = cats.map(c => `
     <label class="exp-cat-item">
-      <input type="checkbox" ${exportSelectedCats.has(c) ? 'checked' : ''}
+      <input type="checkbox" ${exportSkipCats.has(c) ? '' : 'checked'}
              onchange="toggleExportCat(${jsArg(c)}, this.checked)">
       <span>${esc(catLabel(c))}</span>
       <span class="exp-cat-item-count">${counts[c]}</span>
@@ -11409,42 +11422,18 @@ function renderExportCategories() {
 }
 
 function toggleExportCat(cat, checked) {
-  if (checked) exportSelectedCats.add(cat);
-  else exportSelectedCats.delete(cat);
+  if (checked) exportSkipCats.delete(cat);
+  else exportSkipCats.add(cat);
 }
 
 function renderExportFiltersHint() {
-  // The legacy severity/search filter controls were removed when the old
-  // results page became report2, so tolerate their absence instead of
-  // throwing on a null element.
-  const sevEl = document.getElementById('filter-severity');
-  const searchEl = document.getElementById('filter-search');
-  const sev = sevEl ? sevEl.value : '';
-  const search = searchEl ? searchEl.value : '';
-  const hints = [];
-  if (sev) hints.push(`severity=${sev}`);
-  if (search) hints.push(`search="${search}"`);
-  if (activeCategory) hints.push(`category=${activeCategory}`);
-  const el = document.getElementById('exp-filters-hint');
-  el.textContent = hints.length
-    ? `Applying: ${hints.join(', ')} (will limit export to filtered findings)`
+  const { narrowed, rows } = _exportRows();
+  document.getElementById('exp-filters-hint').textContent = narrowed
+    ? t('exp.listed').replace('{n}', nfmt(rows.length)).replace('{m}', nfmt((allFindings || []).length))
     : t('No filters active (will export all selected categories)');
 }
 
-function buildExportData() {
-  // Apply current filters if any are active. The legacy severity/search filter
-  // controls were removed with the old results page (report2 replaced them), so
-  // tolerate their absence instead of throwing on a null element.
-  const sevEl = document.getElementById('filter-severity');
-  const searchEl = document.getElementById('filter-search');
-  const sev = sevEl ? sevEl.value : '';
-  const search = searchEl ? (searchEl.value || '').toLowerCase() : '';
-  let source = (allFindings || []).filter(f => exportSelectedCats.has(f.category));
-  // Match legacy + new severity labels through osintValue().
-  if (sev) source = source.filter(f => osintValue(f) === sev);
-  if (search) source = source.filter(f => String(f.value || '').toLowerCase().includes(search));
-  return source;
-}
+function buildExportData() { return _exportRows().rows.filter(f => !exportSkipCats.has(f.category)); }
 
 // What makes a spreadsheet read a cell as a formula. The same list as
 // _FORMULA_LEAD in backend/routers/public.py, so the CSV built here and the
@@ -11586,7 +11575,7 @@ async function copyExport() {
   const text = formatExport(data, exportFormat);
   try {
     await navigator.clipboard.writeText(text);
-    showToast(`Copied ${data.length} findings (${exportFormat})`);
+    showToast(t('Copied') + ' ' + nfmt(data.length) + ' ' + t(data.length === 1 ? 'finding' : 'findings'));
   } catch (e) {
     showToast(t('Copy failed'));
   }
