@@ -2002,6 +2002,13 @@
       .st-pin-l, .st-axis .is-minor, .st-axis .is-late, .st-era-x { display: none; }
     }
     @media (pointer: coarse) { .st-eras { height: 36px; } }
+    @media (max-width: 639px) {
+      :root:not([data-strata="small"]) .rp-strata .strata { --st-h: 76px; }
+      /* A name longer than its years takes a second line before it is cut. */
+      .st-eras { height: 38px; }
+      .st-era > span { white-space: normal; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+      .st-era { display: flex; align-items: flex-start; }
+    }
     .strata-mini { padding: 0; }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* The highlights, one line each. */

@@ -142,6 +142,9 @@ const Strata = (() => {
   }
 
   // Years under the drawing, few enough to breathe, always the first and last.
+  // Those two stand against the edges, whatever their place on the axis: a year
+  // near one of them is left out, and "late" ones only in a narrow box, where
+  // the same label covers more of the width (styles.css).
   function axis(m) {
     const y0 = Math.floor(m.lo / 12), y1 = Math.floor(m.hi / 12), out = [];
     if (m.unit === 1 || y1 === y0) {
@@ -153,7 +156,7 @@ const Strata = (() => {
       const i = Math.max(0, y * 12 - m.lo), x = x01(m, i);
       if (y === y0) out.push({ x: 0, t: y, end: 'l' });
       else if (y === y1) out.push({ x: 1, t: y, end: 'r' });
-      else if ((y - y0) % step === 0 && x < 0.91 && x > 0.09) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1, late: x > 0.8 });
+      else if ((y - y0) % step === 0 && x < 0.89 && x > 0.11) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1, late: x > 0.8 || x < 0.2 });
     }
     return out;
   }

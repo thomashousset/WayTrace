@@ -31,13 +31,14 @@ const Years = (() => {
   }
 
   // Which years are written under the bars: few enough to breathe, the first
-  // and the last always; every other one goes on a narrow screen (styles.css).
+  // and the last always; every other one goes on a narrow screen (styles.css),
+  // and so does the one the last label would run into there.
   function axis(rows) {
     const n = rows.length, step = [1, 2, 3, 4, 5, 10].find(s => n / s <= 12) || 20;
     return rows.map((r, i) => {
       const last = i === n - 1;
       if (!last && (i % step || n - 1 - i < step * 0.75)) return null;
-      return { y: r.y, i, minor: !last && (i / step) % 2 === 1 };
+      return { y: r.y, i, minor: !last && ((i / step) % 2 === 1 || (i > 0 && n - 1 - i <= step * 1.5)) };
     }).filter(Boolean);
   }
 
