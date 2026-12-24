@@ -56,6 +56,22 @@ def _is_cdn_or_tracking(url: str) -> bool:
     return False
 
 
+def urls_in_script(text: str, seen: set[str]) -> list[dict]:
+    """The addresses written in the text of a script, those of ``seen``
+    excepted."""
+    results: list[dict] = []
+    # First pass: assignment patterns (higher signal). Second: general inline
+    # URLs.
+    for pattern, group, context in ((JS_API_ASSIGNMENT_RE, 1, "assignment"), (JS_URL_RE, 0, "inline")):
+        for match in pattern.finditer(text):
+            url = _strip_trailing(match.group(group))
+            if not url or url in seen or _is_cdn_or_tracking(url):
+                continue
+            seen.add(url)
+            results.append({"url": url, "context": context})
+    return results
+
+
 def extract_js_urls(html: str, tree: HTMLParser | None = None) -> list[dict]:
     """Return list of dicts with keys: url, context ("assignment" | "inline").
 
@@ -75,24 +91,6 @@ def extract_js_urls(html: str, tree: HTMLParser | None = None) -> list[dict]:
         if not text:
             continue
 
-        # First pass: assignment patterns (higher signal)
-        for match in JS_API_ASSIGNMENT_RE.finditer(text):
-            url = _strip_trailing(match.group(1))
-            if not url or url in seen:
-                continue
-            if _is_cdn_or_tracking(url):
-                continue
-            seen.add(url)
-            results.append({"url": url, "context": "assignment"})
-
-        # Second pass: general inline URLs
-        for match in JS_URL_RE.finditer(text):
-            url = _strip_trailing(match.group(0))
-            if not url or url in seen:
-                continue
-            if _is_cdn_or_tracking(url):
-                continue
-            seen.add(url)
-            results.append({"url": url, "context": "inline"})
+        results += urls_in_script(text, seen)
 
     return results
