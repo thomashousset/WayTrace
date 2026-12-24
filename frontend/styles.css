@@ -1543,6 +1543,7 @@
     /* The page already says where to start: not twice. */
     .history-page:has(.hist-empty .btn-primary) .history-header .hist-new { display: none; }
     .history-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+    @media (max-width: 639px) { .history-acts { justify-content: flex-start; } .history-acts .btn-ghost { order: 1; padding-left: 0; } }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
     .hist-empty p { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-5); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
     .hist-t { --cols: minmax(0, 1fr) 200px 108px 72px 64px 124px 156px 132px; }
