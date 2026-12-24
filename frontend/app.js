@@ -884,7 +884,6 @@ const I18N_EN = {
   'rp.clear_all': "Clear the filters",
   'rp.close': "Close",
   'rp.period': "Period",
-  'rp.period.all': "all",
   'rp.period.h': "Values seen at some point between",
   'rp.period.from': "From",
   'rp.period.to': "To",
@@ -1314,7 +1313,7 @@ const I18N_EN = {
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
-  'kb.hint': "keyboard shortcuts",
+  'kb.hint': "Keyboard shortcuts",
   'rp.st.removed': "Removed",
   'lvl.background': "Background",
   'lvl.context': "Context",
@@ -1608,7 +1607,7 @@ const I18N_EN = {
   'urls.exp.txt': "URLs (text)",
   'urls.exp.txt_d': "One archived URL per line, for another tool",
   'urls.exp.filtered': "with the filters in force",
-  'cmp.with': "Compare with…",
+  'cmp.with': "Compare",
   'cmp.pick': "Other scans of this domain",
   'cmp.title': "Comparison of two scans",
   'cmp.loading': "Comparing the two scans…",
@@ -1799,7 +1798,7 @@ const I18N = {
     'export.json_d': 'Toutes les trouvailles, pour vos outils',
     'export.jsonl_d': 'Une ligne par trouvaille, avec son niveau, pour une chaîne de traitement',
     'export.html_d': "Rapport lisible, s'ouvre hors ligne",
-    'kept until {d}': "conservé jusqu'au {d}",
+    'Kept until {d}': "Conservé jusqu'au {d}",
     'adm.tab.features': "Idées",
     'adm.features': "Idées proposées",
     'adm.no_features': "aucune idée pour l'instant",
@@ -2032,7 +2031,7 @@ const I18N = {
     'seen': 'vu de → à',
     'source': 'source',
     'shown': 'affichés',
-    'copy column': 'copier la colonne',
+    'Copy column': 'Copier la colonne',
     'values': 'valeurs',
     'Searched across every snapshot, found nothing in this category.': 'Cherché sur toutes les captures, rien trouvé dans cette catégorie.',
     'Showing first': 'Affiche les',
@@ -2112,7 +2111,7 @@ const I18N = {
       "Le scan a été interrompu par un redémarrage du serveur plusieurs fois de suite, il n'a donc pas été relancé. Relancez-le.",
     'Try again': 'R\u00e9essayer',
     'archive.org did not answer the index in time': "archive.org n'a pas r\u00e9pondu \u00e0 l'index \u00e0 temps",
-    'kb.hint': 'raccourcis clavier',
+    'kb.hint': 'Raccourcis clavier',
     'kb.title': 'Raccourcis clavier',
     'kb.t': "Passer à la chronologie",
     'kb.e': "Ouvrir ou fermer le tiroir d'export",
@@ -2435,7 +2434,6 @@ const I18N = {
     'rp.clear_all': "Retirer les filtres",
     'rp.close': "Fermer",
     'rp.period': "Période",
-    'rp.period.all': "toute",
     'rp.period.h': "Valeurs vues à un moment entre",
     'rp.period.from': "De",
     'rp.period.to': "À",
@@ -3156,7 +3154,7 @@ const I18N = {
     'urls.exp.txt': "URL (texte)",
     'urls.exp.txt_d': "Une URL archivée par ligne, pour un autre outil",
     'urls.exp.filtered': "avec les filtres en cours",
-    'cmp.with': "Comparer avec…",
+    'cmp.with': "Comparer",
     'cmp.pick': "Autres scans de ce domaine",
     'cmp.title': "Comparaison de deux scans",
     'cmp.loading': "Comparaison des deux scans…",
@@ -4712,7 +4710,7 @@ const CHANGELOG_NOTES = [
       "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
       "22 nouveaux types de trouvailles : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
       "Inventaire daté de chaque adresse archivée, avec la preuve de ce qui a été supprimé, et comparaison de deux scans d'un même domaine.",
-      "Liens sortants : les domaines uniques ont leur ligne dans la liste des catégories, et « copier la colonne » copie les domaines.",
+      "Liens sortants : les domaines uniques ont leur ligne dans la liste des catégories, et « Copier la colonne » copie les domaines.",
       "Les pages archivées sont lues en entier et dans leur encodage, et une pause demandée par archive.org arrête toutes les requêtes, même après un redémarrage.",
       "Moins de fausses fuites, et des fuites jusqu'ici invisibles : clés privées, identifiants de base de données, sauvegardes.",
       "Ligne de commande (python -m waytrace scan) et export JSON Lines.",
@@ -4723,7 +4721,7 @@ const CHANGELOG_NOTES = [
       "Choosing a scan: three depths in pages and minutes, Standard by default.",
       "22 new kinds of findings: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
       "A dated inventory of every archived address, with the proof of what was removed, and two scans of a domain compared.",
-      "Outgoing links: unique domains have their own line in the list of categories, and \u201ccopy column\u201d copies the domains.",
+      "Outgoing links: unique domains have their own line in the list of categories, and \u201cCopy column\u201d copies the domains.",
       "Archived pages are read in full and in their own encoding, and a pause asked by archive.org stops every request, even after a restart.",
       "Fewer false leaks, and leaks nothing used to catch: private keys, database credentials, backups.",
       "A command line (python -m waytrace scan) and a JSON Lines export.",
@@ -7630,13 +7628,16 @@ function _r2CutNote(m) {
   add(x.pages_partial, 'rp.cut.partial');
   const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
   add(sum(x.dropped_values), 'rp.cut.dropped');
-  const cut = parts.length ? `<div class="rm-explain rm-cut">${esc(t('rp.cut.lead'))} ${esc(parts.join(', '))}. ${esc(t('rp.cut.note'))}</div>` : '';
-  // What a finding shows less of than there was: nothing found is missing.
-  parts.length = 0;
-  add(sum(x.shortened), 'rp.cut.shortened');
-  add(sum(x.variants_left_out), 'rp.cut.variants');
-  add(x.favicons_not_hashed, 'rp.cut.icons');
-  return cut + (parts.length ? `<div class="rm-explain rm-cut">${esc(_plural(parts.join(', ')))}.</div>` : '');
+  return parts.length ? `<div class="rm-explain rm-cut">${esc(t('rp.cut.lead'))} ${esc(parts.join(', '))}. ${esc(t('rp.cut.note'))}</div>` : '';
+}
+// What a finding shows less of than there was: nothing found is missing.
+function _r2ShortNote(m) {
+  const x = (m && m.extraction) || {}, parts = [];
+  const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  for (const [v, key] of [[sum(x.shortened), 'rp.cut.shortened'], [sum(x.variants_left_out), 'rp.cut.variants'], [x.favicons_not_hashed, 'rp.cut.icons']]) {
+    if (v) parts.push(t(key).replace('{n}', nfmt(v)));
+  }
+  return parts.length ? esc(_plural(parts.join(', '))) + '.' : '';
 }
 // The capture index came from the cache because archive.org did not answer
 // (meta.index_stale): the report then lacks what was archived since.
@@ -7645,10 +7646,28 @@ function _r2StaleNote(m) {
   const age = m.index_age_seconds;
   return `<div class="rm-explain rm-stale">${esc(age ? t('rp.stale').replace('{a}', _r2Ago(age)) : t('rp.stale_noage'))}</div>`;
 }
+/* The facts of the header that come second: how many addresses, how many
+   categories, when, until when. A phone keeps in view what the report stands
+   on, the pages read and the years they cover, and leaves these to the scan
+   details (styles.css). */
+function _r2SecondFacts(info, paths) {
+  const day = _r2Day(info.scannedAt);
+  const cats = Object.keys(info.findings_summary || {}).length;
+  // The categories of THIS report: the header is drawn before renderReport2
+  // replaces _r2, which then still held the previous report (66 of 68 after
+  // a report without personal data, or too many the other way round).
+  const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
+  return (paths !== null ? `<span class="rm-2">${esc(nfmt(paths))} ${esc(t(paths === 1 ? 'distinct address' : 'distinct addresses'))}</span>` : '')
+    + `<span class="rm-2">${esc(t('rp.cats_of').replace('{c}', nfmt(cats)).replace('{t}', nfmt(scope.length)))}</span>`
+    + (day ? `<span class="rm-2">${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
+    + (info.kept || '');
+}
 // Folded: what the scan cost archive.org (meta.archive) and where its time
 // went (meta.timings). Of use to whoever runs the instance, after a slow scan
 // or a block, and to nobody reading the findings.
-function _r2ScanDetails(m, explain) {
+// `fold` is what the header says beside it on a wide screen and leaves to
+// these details on a phone.
+function _r2ScanDetails(m, explain, fold) {
   const a = (m && m.archive) || {}, tm = (m && m.timings) || {};
   const rows = [];
   const req = a.requests || {};
@@ -7672,6 +7691,7 @@ function _r2ScanDetails(m, explain) {
   rows.push(..._r2CcDetails(m));
   const failed = _r2SourcesFailed(m);
   return `<details class="r2-scandetails"><summary>${esc(t('rp.details'))}</summary>`
+    + (fold ? `<div class="rm-fold">${fold}</div>` : '')
     + `<div class="rm-explain">${explain}</div>`
     + (failed ? `<p class="rm-explain">${esc(failed)}</p>` : '')
     + (m.commoncrawl && m.commoncrawl.searchable === false ? `<p class="rm-explain">${esc(t('cc.search'))}</p>` : '')
@@ -7786,24 +7806,19 @@ function renderResultsHeader(info) {
        the same in more words and went into the scan details; what the reader
        must know before trusting the report (a partial selection, pages left
        unread, cuts, a stale index) stays in view, one quiet line each. */
-    const day = _r2Day(info.scannedAt);
-    const cats = Object.keys(info.findings_summary || {}).length;
-    // The categories of THIS report: the header is drawn before renderReport2
-    // replaces _r2, which then still held the previous report (66 of 68 after
-    // a report without personal data, or too many the other way round).
-    const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
+    const second = _r2SecondFacts(info, paths);
+    const short = _r2ShortNote(m);
     el.innerHTML =
       `<div class="meta-list rm-line">`
       + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : t('rp.pages_read').replace('{b}', found ? n(found) : '?')).replace('{a}', n(scr)))}</span>` : '')
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
-      + (paths !== null ? `<span>${esc(n(paths))} ${esc(t(paths === 1 ? 'distinct address' : 'distinct addresses'))}</span>` : '')
-      + `<span>${esc(t('rp.cats_of').replace('{c}', n(cats)).replace('{t}', n(scope.length)))}</span>`
-      + (day ? `<span>${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
+      + second
       + `</div>`
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
       + _r2CutNote(m) + _r2StaleNote(m)
-      + _r2ScanDetails(m, explain);
+      + (short ? `<div class="rm-explain rm-2">${short}</div>` : '')
+      + _r2ScanDetails(m, explain, second + (short ? `<span>${short}</span>` : ''));
 
   } else {
     const crawl = info.crawl || {};
@@ -7811,7 +7826,7 @@ function renderResultsHeader(info) {
     if (crawl.total_snapshots) parts.push(crawl.total_snapshots + ' snapshots');
     if (crawl.pages_downloaded) parts.push(crawl.pages_downloaded + ' pages');
     if (info.total_findings) parts.push(info.total_findings + ' findings');
-    el.textContent = parts.join('  .  ');
+    el.innerHTML = esc(parts.join('  .  ')) + (info.kept || '');
   }
 }
 
@@ -9067,9 +9082,9 @@ function report2RenderPeriod() {
   if (!dated) return;
   const p = report2State.period;
   const fk = _r2FocusKey();
-  const label = p ? (p.from === p.to ? String(p.from) : p.from + '–' + p.to) : t('rp.period.all');
+  const label = p ? (p.from === p.to ? String(p.from) : p.from + '–' + p.to) : '';
   const opts = (sel) => { let o = ''; for (let y = lo; y <= hi; y++) o += `<option value="${y}"${y === sel ? ' selected' : ''}>${y}</option>`; return o; };
-  host.querySelector('summary').innerHTML = `${icon('calendar')} ${esc(t('rp.period'))}: ${esc(label)} ${icon('chevron-down', 'ic-sm wt-menu-caret')}`;
+  host.querySelector('summary').innerHTML = `${icon('calendar')} ${label ? `<span class="sr-only">${esc(t('rp.period'))}</span> ${esc(label)}` : esc(t('rp.period'))} ${icon('chevron-down', 'ic-sm wt-menu-caret')}`;
   host.querySelector('.wt-menu-pop').innerHTML =
     `<p class="r2-period-h">${esc(t('rp.period.h'))}</p>`
     + `<div class="r2-period-row"><label class="label">${esc(t('rp.period.from'))}<select id="r2-period-from" class="input" onchange="report2PeriodFromMenu()">${opts(p ? p.from : lo)}</select></label>`
@@ -9197,6 +9212,29 @@ function _r2Refocus(key, fallback) {
 function _r2MeasureQuery() {
   const q = document.getElementById('r2-query'), r = document.getElementById('report2');
   if (q && r && q.offsetHeight) r.style.setProperty('--q-h', q.offsetHeight + 'px');
+  _r2ViewsEdge(true);
+}
+/* On a phone the views run past the edge of the screen: the side that holds
+   more of them fades out (styles.css). `show` brings the open one into view,
+   after a render; a finger scrolling them is left alone. */
+function _r2ViewsEdge(show) {
+  const box = document.querySelector('#r2-query .r2-views');
+  if (!box || !box.clientWidth) return;
+  const on = show && box.querySelector('.r2-vbtn.active');
+  if (on) {
+    const a = on.offsetLeft - box.offsetLeft, b = a + on.offsetWidth;
+    if (a < box.scrollLeft + 40 || b > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = Math.max(0, a - (box.clientWidth - on.offsetWidth) / 2);
+  }
+  box.classList.toggle('more-l', box.scrollLeft > 2);
+  box.classList.toggle('more-r', box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+}
+// Whatever changes the height of the bar: a report just shown, a window made
+// narrower, the detail opened beside it.
+if (typeof ResizeObserver === 'function' && document.getElementById('r2-query')) {
+  new ResizeObserver(_r2MeasureQuery).observe(document.getElementById('r2-query'));
+  document.querySelector('#r2-query .r2-views')?.addEventListener('scroll', () => _r2ViewsEdge(), { passive: true });
+  // The words take another width once their font is there.
+  document.fonts?.ready.then(() => _r2ViewsEdge(true));
 }
 window.addEventListener('resize', _debounce(_r2MeasureQuery, 150));
 
@@ -10569,7 +10607,7 @@ function _r2ListHead(title, n, note, kind) {
     + `<span class="r2-dtools">${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
     + _r2GroupOptions(kind)
     + `</select></label>`
-    + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span>`
+    + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('Copy column')}</span>`
     + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
     + (report2State.group === 'id' ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
@@ -11060,7 +11098,8 @@ function renderV2InLegacyView(job) {
   } else if (actions) {
     // A date the reader can plan around ("kept until 21 Nov"), with the
     // countdown on hover. "expires in 3649d" asked them to do the sum.
-    let expires = '';
+    // It stands with the other facts of the scan, under the name.
+    info.kept = '';
     // A date years away (the demo report, kept for good) says nothing.
     const _far = job.expires_at && (new Date(job.expires_at.endsWith('Z') ? job.expires_at : job.expires_at + 'Z') - Date.now()) > 5 * 365 * 86400000;
     if (job.expires_at && !_far) {
@@ -11068,7 +11107,7 @@ function renderV2InLegacyView(job) {
       const sameYear = d.getFullYear() === new Date().getFullYear();
       const day = d.toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB',
         sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-      expires = ` <span class="v2-expires-badge" title="${escAttr(t('expires') + ' ' + relativeFutureTime(job.expires_at))}">${esc(t('kept until {d}').replace('{d}', day))}</span>`;
+      info.kept = `<span class="v2-expires-badge rm-2" title="${escAttr(t('expires') + ' ' + relativeFutureTime(job.expires_at))}">${esc(t('Kept until {d}').replace('{d}', day))}</span>`;
     }
     const uid = encodeURIComponent(job.url_id);
     let shareBtn = '';
@@ -11094,7 +11133,6 @@ function renderV2InLegacyView(job) {
       ${job.can_publish === false ? '' :
         `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${icon('plus')} ${t('Scan more')}</button>`}
       ${shareBtn}
-      ${expires}
     `;
   }
 

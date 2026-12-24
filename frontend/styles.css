@@ -399,8 +399,11 @@
       font: var(--fw-medium) var(--fs-xs)/var(--lh-snug) var(--font); color: var(--text-dim);
     }
     .field-msg, .config-err, .config-warn { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--danger); }
+    .input:placeholder-shown { text-overflow: ellipsis; }
+    @media (pointer: fine) { .field > .input:has(~ .kbd) { padding-right: 34px; } }
     /* 16px on a touch screen: below it, iOS zooms the page on focus. */
     @media (pointer: coarse) {
+      .field > .kbd, .r2-kbhint { display: none; }   /* shortcuts, and no keyboard */
       .input, .nav-input, .scope-filter, .ms-filter, .config-num, .config-text, .config-select, .home-search-input { font-size: var(--fs-md); }
     }
 
@@ -1406,9 +1409,11 @@
     .rm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); }
     .rm-line b { font-weight: var(--fw-medium); color: var(--text); font-variant-numeric: tabular-nums; }
     .rm-explain { margin-top: var(--sp-2); max-width: 90ch; line-height: var(--lh-body); }
-    .rm-explain b { font-weight: var(--fw-medium); color: var(--text-dim); }
+    /* As wide as what it says, so that what follows stands beside it. */
+    .results-meta > .rm-explain { flex: 0 1 auto; }
+    .rm-fold { display: none; }
+    .rm-explain b { font-weight: var(--fw-regular); color: inherit; font-variant-numeric: tabular-nums; }
     .results-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; flex-wrap: wrap; }
-    .v2-expires-badge { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     /* A star is the one thanks an open-source project can count. */
     .gh-star { margin-top: var(--sp-10); font-size: var(--fs-sm); color: var(--text-faint); }
 
@@ -1448,19 +1453,28 @@
     .wt-menu-pop a b { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
     .wt-menu-pop a span { font-size: var(--fs-xs); color: var(--text-dim); }
     @media (max-width: 639px) {
-      .results-header { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+      .results-page { padding-top: var(--sp-4); }
+      .results-header { flex-flow: column nowrap; align-items: stretch; gap: var(--sp-2); }
+      .results-domain { font-size: 1.5rem; }
       /* The 320px basis is a width on a wide screen; in a column it would be a height. */
       .results-domain-row, .results-meta { flex: none; }
-      /* On a phone the actions take the width: side by side at their natural
-         size they wrap to two or three lines each. */
-      .results-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); width: 100%; }
-      .results-actions .btn { min-width: 0; }
-      .results-actions .wt-menu, .results-actions .wt-menu > summary { width: 100%; }
-      .results-actions > span { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
-      /* Each menu opens across the page: hung from its own half of it, the
-         first one ran off the left edge. */
-      .results-actions .wt-menu-pop { width: calc(100vw - 2 * var(--gutter)); }
-      #v2-export-menu .wt-menu-pop { left: 0; right: auto; }
+      /* The actions in one line of words, that take the width between them. */
+      .results-actions { position: relative; gap: var(--sp-1-5); }
+      .results-actions > * { flex: 1 1 auto; }
+      .results-actions .btn { width: 100%; padding: 0 var(--sp-2); border-color: var(--border-hover); color: var(--text); }
+      .results-actions > .btn { width: auto; }
+      .results-actions .btn > .ic:not(.wt-menu-caret) { display: none; }
+      /* Each menu opens across the page: hung from its own button, the first
+         one ran off the left edge. */
+      .results-actions .wt-menu { position: static; }
+      .results-actions .wt-menu-pop { left: 0; right: 0; min-width: 0; }
+      .export-banner { max-width: none; text-align: left; }
+      /* The pages read and the years they cover, then the details, which hold
+         the other facts of the scan. */
+      .results-meta, .rm-line { column-gap: var(--sp-4); }
+      .results-meta > .rm-line { display: contents; }
+      .rm-line > .rm-2, .results-meta > .rm-2 { display: none; }
+      .rm-fold { display: grid; gap: var(--sp-1); margin-top: var(--sp-2); }
     }
 
     /* Search in the archived pages: what matched, page by page. */
@@ -2033,7 +2047,8 @@
 
     /* The query bar: sticky under the navigation, so the filters stay in
        view over a long table. */
-    .rp-query { position: sticky; top: var(--h-nav); z-index: calc(var(--z-sticky) + 2); background: var(--bg); border-block: 1px solid var(--border); }
+    /* One pixel under the navigation, whose own line then covers its upper one. */
+    .rp-query { position: sticky; top: calc(var(--h-nav) - 1px); z-index: calc(var(--z-sticky) + 2); background: var(--bg); border-block: 1px solid var(--border); }
     .rq-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
     .rq-row1 { padding: var(--sp-1-5) 0; }
     .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
@@ -2147,7 +2162,7 @@
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
     .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
     .r2-dhead .lvl .shape { width: 10px; height: 10px; }
-    .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+    .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterbtn, .r2-outlinks { font-size: var(--fs-sm); }
@@ -2354,14 +2369,19 @@
     .fd-fav .fd-note { margin: 0; }
 
     /* Scan details, folded under the header. */
-    .rm-explain, .r2-scandetails[open] { flex-basis: 100%; }
+    .r2-scandetails[open] { flex-basis: 100%; min-width: 0; }
     .r2-scandetails { font-size: var(--fs-base); color: var(--text-dim); }
     .r2-scandetails > summary { display: inline; cursor: pointer; border-radius: var(--radius-sm); color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .r2-scandetails > summary:hover { color: var(--text); }
     .r2-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2) var(--sp-5); margin-top: var(--sp-3); max-width: 960px; }
-    .r2-facts dt { font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-facts dt { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-facts dd { font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
-    .r2-scandetails .meta { margin-top: var(--sp-2); font-size: var(--fs-xs); }
+    .r2-scandetails .meta { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+    @media (max-width: 639px) {
+      .r2-facts { display: block; }
+      .r2-facts > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: 5px 0; border-top: 1px solid var(--border-subtle); }
+      .r2-facts dd { text-align: right; }
+    }
 
     /* Under 1600px the Source column goes; under 1200px a finding takes two
        lines (its value, then its state, trace and dates), the table's head is
@@ -2535,18 +2555,22 @@
     /* A phone: the query bar is not sticky (its rows would take the screen),
        the rail is a sheet opened from it, a finding takes two lines. */
     @media (max-width: 639px) {
-      .rq-cat { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: space-between; }
-      .rq-cat > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+      .rq-cat { display: inline-flex; flex: 1 1 100px; min-width: 0; justify-content: space-between; }
+      .rq-cat > span:first-of-type { line-height: 1.5; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
       /* The icon alone on screen; the word stays in the name of the tab
          (display: none took it out of the accessibility tree too). */
       .r2-views .seg-lbl {
         position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
         overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
       }
-      .rq-filter { flex: 1 1 100%; max-width: none; }
-      .rq-find { flex: 1 1 100%; flex-wrap: wrap; }
-      .rq-find > .wt-menu { flex: 1 1 auto; position: static; }
-      .rq-find > .wt-menu > summary { width: 100%; justify-content: center; }
+      /* Three lines: the views, the search with its syntax, then the period,
+         the display and the filters. */
+      .rq-row { gap: var(--sp-1-5); }
+      .rq-find { display: contents; }
+      .rq-filter { flex: 1 1 220px; }
+      .rq-find > .wt-menu { flex: 0 0 auto; position: static; }
+      .rq-row .btn { padding: 0 10px; }
+      .rq-period > summary > .ic:not(.wt-menu-caret), .rq-cat > .ic:first-child { display: none; }
       .rp-query { position: relative; top: 0; }
       .rq-find > .wt-menu > .wt-menu-pop { left: 0; right: 0; top: auto; width: auto; min-width: 0; margin-top: var(--sp-1-5); }
       .r2-qhelp td { display: block; width: auto; padding: var(--sp-1) 0; }
@@ -2555,7 +2579,12 @@
       .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
       .st-peak { top: 2px; }
-      .r2-views { flex: 1 1 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
+      /* More views than the screen is wide: they run to its edge, and fade
+         out on the side that holds more. */
+      .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
+      .r2-views.more-l { --ml: 56px; }
+      .r2-views.more-r { --mr: 56px; }
+      .r2-vbtn { padding: 0 10px; }
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
       .r2-rail {
@@ -2568,8 +2597,8 @@
         height: 52px; margin-bottom: var(--sp-2); background: var(--bg); border-bottom: 1px solid var(--border);
       }
       .r2-sheet-h h2 { font-size: var(--fs-md); }
-      .r2-rlink, .r2-rall, .r2-rgh { min-height: 44px; font-size: var(--fs-base); }
-      .r2-main { padding: var(--sp-4) 0; }
+      .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle { min-height: 44px; font-size: var(--fs-base); }
+      .r2-main { padding: var(--sp-2) 0 var(--sp-4); }
       :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-cat, :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-occ { display: none; }
       /* Two lines, not three: the second holds the state, the trace and
          both dates in 320px. */
