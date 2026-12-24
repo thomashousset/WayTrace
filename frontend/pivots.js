@@ -350,7 +350,7 @@ const Pivots = (() => {
   /* ---- Outside ----
      What never leaves: a secret, wherever it stands. */
   const SECRET = /AKIA[0-9A-Z]{12}|[sr]k_(?:live|test)_|gh[pousr]_[A-Za-z0-9]{10}|xox[abeprs]-|\bSG\.[\w-]{10}|eyJ[\w-]{8,}\.|-----BEGIN|hooks\.slack\.com\/services|\/\/[^/\s@]{1,200}:[^/\s@]{1,200}@/;
-  const SECRET_FIELD = /[?&;][\w.-]*(?:pass|pwd|mdp|token|secret|api_?key|access_?key|signature|auth|session|jwt|credential)[\w.-]*=[^&\s]|[?&;](?:key|sig|sid)=[^&\s]/i;
+  const SECRET_FIELD = /[?&;#][\w.-]*(?:pass|pwd|mdp|token|secret|api_?key|access_?key|signature|auth|session|jwt|credential)[\w.-]*=[^&\s]|[?&;#](?:key|sig|sid)=[^&\s]/i;
   const HARMLESS = /pass|mdp|mot\s+de|pwd|token|jeton|secret|key|cl[eé]\b|identifiant|compte|account|credential|login|@|:\/\/|\d+\.\d+\.\d+\.\d+/i;
   const ORDINARY = ['server', 'x_powered_by', 'hsts', 'cf_ray', 'aws_cf_id', 'via', 'pingback'];
   const CONDITIONS = {
@@ -392,7 +392,9 @@ const Pivots = (() => {
       const url = form.replace(/\{(\w+)\}/g, (_, k) => {
         const x = d[k];
         if (!x) { lacks = true; return ''; }
-        try { return path ? encodeURI(x).replace(/#/g, '%23') : encodeURIComponent(x); } catch (_e) { lacks = true; return ''; }
+        // "%20" in an address is a space already written: left as it is. "#"
+        // belongs to it, except inside the address of the archive.
+        try { return !path ? encodeURIComponent(x) : encodeURI(x).replace(/%25(?=[0-9a-f]{2})/gi, '%').replace(/#/g, form[0] === '{' ? '#' : '%23'); } catch (_e) { lacks = true; return ''; }
       });
       if (lacks || !/^https?:\/\/[^/]/i.test(url)) continue;
       const [name, learns, nature] = SERVICES[service], h = hostOf(url), mine = !!domain && (h === domain || h.endsWith('.' + domain));
@@ -403,11 +405,17 @@ const Pivots = (() => {
     return out;
   }
   // Whether an address carries something that must not be given to anyone.
+  // An address given to a service can hold another one, written once more.
   function leaks(url, secrets) {
     let s = url;
-    try { s = decodeURIComponent(url); } catch (_) {}
-    if (SECRET.test(s) || SECRET_FIELD.test(s.replace(/^[^?]*\?(?:q|query|s|keywords)=/, '&'))) return true;
-    for (const x of secrets || []) if (x.length >= 8 && s.includes(x)) return true;
+    for (let turn = 0; turn < 4; turn++) {
+      if (SECRET.test(s) || SECRET_FIELD.test(s.replace(/^[^?]*\?(?:q|query|s|keywords)=/, '&'))) return true;
+      for (const x of secrets || []) if (x.length >= 8 && s.includes(x)) return true;
+      let next = s;
+      try { next = decodeURIComponent(s); } catch (_) {}
+      if (next === s) return false;
+      s = next;
+    }
     return false;
   }
   // The strings of a report that never leave it.
