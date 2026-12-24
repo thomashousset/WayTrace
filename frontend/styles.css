@@ -1833,6 +1833,7 @@
     .exp-opt > input { flex: none; align-self: flex-start; margin-top: 1px; }
     .exp-opt small { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
     .exp-opt-n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .exp-say { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
     .exp-field { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
     .exp-field > span { flex: 0 0 9.5em; }
     .exp-field > .input { flex: 1; min-width: 0; }

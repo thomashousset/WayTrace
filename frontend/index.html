@@ -807,6 +807,10 @@
       <div class="exp-opts" id="exp-format-group">
         <label class="exp-opt"><input type="radio" name="exp-format" value="report" checked onchange="selectExportFormat(this.value)">
           <span><span data-i18n="exp.fmt.report">Report</span><small data-i18n="exp.fmt.report_d">Markdown: each finding with its dates, its captures and your note</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="stix" onchange="selectExportFormat(this.value)">
+          <span>STIX 2.1<small data-i18n="exp.fmt.stix_d">JSON bundle for a threat intelligence platform</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="misp" onchange="selectExportFormat(this.value)">
+          <span>MISP<small data-i18n="exp.fmt.misp_d">JSON event to import, nothing flagged for detection</small></span></label>
         <label class="exp-opt"><input type="radio" name="exp-format" value="csv" onchange="selectExportFormat(this.value)">
           <span>CSV<small data-i18n="export.csv_d">One row per finding, for a spreadsheet</small></span></label>
         <label class="exp-opt"><input type="radio" name="exp-format" value="json" onchange="selectExportFormat(this.value)">
@@ -814,6 +818,7 @@
         <label class="exp-opt"><input type="radio" name="exp-format" value="markdown" onchange="selectExportFormat(this.value)">
           <span><span data-i18n="exp.fmt.markdown">Markdown list</span><small data-i18n="exp.fmt.markdown_d">One line per finding, to paste</small></span></label>
       </div>
+      <p class="exp-say" id="exp-say" hidden></p>
     </fieldset>
     <fieldset class="exp-section">
       <legend class="exp-section-label" data-i18n="exp.what">Findings</legend>
