@@ -64,7 +64,7 @@ REPORT = {
 
 META = {
     "domain": F(STR),
-    "total_snapshots_found": F(INT),
+    "total_snapshots_found": F((INT, NULL)),
     "snapshots_analyzed": F(INT),
     "pages_attempted": F(INT),
     "pages_scraped": F(INT),

@@ -192,9 +192,12 @@ def test_the_captures_of_an_address_left_out_of_the_selection_stay_out(scan):
 
 def test_without_an_index_nothing_is_said(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", JANE + " bis"), OTHER]
-    jane = _jane(scan(caps, selected=caps, cached=False)[0])
+    results, job, _ = scan(caps, selected=caps, cached=False)
+    jane = _jane(results)
     assert not {"presence", "presence_at", "proof", "unread"} & set(jane)
     assert jane["pages"] == "1-2"
+    # Nor how much the archive holds: "3 of 3 archived pages" counted the choice.
+    assert job["meta"]["total_snapshots_found"] is None and job["meta"]["snapshots_analyzed"] == 3
 
 
 @pytest.mark.parametrize("answer", [FakeResponse(404), None])

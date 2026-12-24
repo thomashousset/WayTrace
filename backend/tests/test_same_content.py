@@ -57,7 +57,7 @@ def test_the_report_is_the_one_that_reading_every_copy_gives(scan):  # noqa: F81
 def test_without_an_index_every_capture_is_asked_for(scan):  # noqa: F811
     _, job, sent = scan(YEARS, selected=YEARS, cached=False)
     assert len(sent) == 13 and job["meta"]["pages_deduped"] == 0
-    assert job["meta"]["total_snapshots_found"] == 13
+    assert job["meta"]["total_snapshots_found"] is None
 
 
 @pytest.mark.parametrize("config", [{"depth": "max"}, {"smart_dedup": False}])

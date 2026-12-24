@@ -35,9 +35,9 @@ _STATE_KEY = "cfg_overrides"
 
 # Theme preset ids, kept in sync with THEME_PRESETS in frontend/app.js. The
 # backend only needs the ids (to validate default_theme); the frontend owns the
-# palettes. "" means "ship default" (warm dark).
+# palettes. "" means the default theme (Échelle).
 THEME_PRESET_IDS: tuple[str, ...] = (
-    "truffe", "encre", "fjord", "retro", "vampire", "tokyo", "pastel", "mousse",
+    "ambre", "cyanotype", "microfilm", "truffe", "encre", "fjord", "retro", "vampire", "tokyo", "pastel", "mousse",
     "estampe", "solaire", "horizon", "sakura", "miel", "terminal", "neon",
     "lagon", "rouille", "bordeaux", "brume", "galerie",
 )
@@ -81,7 +81,7 @@ TUNABLES: dict[str, Tunable] = {
     "instance_name": Tunable(
         "instance", "str", "Display name for this instance, shown in the header and page title. Empty uses plain WayTrace."),
     "operator_contact": Tunable(
-        "instance", "str", "Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.",
+        "instance", "str", "Optional email or URL sent to archive.org in the User-Agent so they can reach you, and published in /.well-known/security.txt. Empty uses the project URL.",
         hook="ua_reset"),
     "default_theme": Tunable(
         "instance", "choice", "Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.",
