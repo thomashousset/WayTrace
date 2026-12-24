@@ -76,6 +76,7 @@ META = {
     "search_partial": F(BOOL),
     "requests_sent": F((INT, NULL)),
     "connections_opened": F((INT, NULL)),
+    "pages_redated": F(INT),
     "extraction": F(OBJ),
     "truncated": F(BOOL),
     "truncation_reason": F((STR, NULL), enum=set(TRUNCATION_REASONS) | {None}),

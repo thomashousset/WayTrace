@@ -1338,6 +1338,9 @@ async def _scan_pipeline(
             # hops and retries included, and connections opened.
             "requests_sent": scrape_stats.get("requests"),
             "connections_opened": scrape_stats.get("connections"),
+            # Pages archive.org answered with another capture than the one
+            # asked for, each dated by the capture received.
+            "pages_redated": scrape_stats.get("redated", 0),
             "pages_deduped": pages_deduped,
             "pages_attempted": pages_attempted,
             # How many pages the content search covers, and whether the cap

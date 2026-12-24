@@ -92,7 +92,7 @@ async def test_stats_keys_always_exist(monkeypatch):
     stats = {}
     assert await scraper.scrape_snapshots([], "job-empty", stats=stats) == []
     assert stats == {"budget_exhausted": False, "dropped": 0, "requested": 0,
-                     "requests": 0, "connections": 0}
+                     "requests": 0, "connections": 0, "redated": 0}
 
 
 @pytest.mark.anyio
