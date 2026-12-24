@@ -289,6 +289,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("url") or item.get("value"),
         extract="extract:_cat_linked_documents",
         rules=LEGACY, value_doc="`url`",
+        other_fields="`address` (the resolved URL, when `url` alone does not tell which file it is)",
     ),
     CategorySpec(
         name="html_comments", level="LEAK", group="content",

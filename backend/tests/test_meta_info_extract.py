@@ -118,8 +118,9 @@ def test_alternate_link_with_hreflang():
 def test_alternate_link_without_hreflang():
     res = _run('<link rel="alternate" href="https://example.com/rss.xml">')
     keys = list(res.keys())
-    # Key is "alternate:https://..." when no hreflang
-    assert any(k.startswith("alternate:https://") for k in keys)
+    # Key is "alternate:<address>" when no hreflang, without the scheme: the
+    # same feed once the site is in https.
+    assert "alternate:example.com/rss.xml" in keys
 
 
 def test_manifest_link():
