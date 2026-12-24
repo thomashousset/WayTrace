@@ -123,13 +123,14 @@ async def test_a_queue_met_by_a_wall_keeps_its_scans(base, monkeypatch):
     ({"snapshots_analyzed": 40, "pages_scraped": 0, "pages_blocked": 40}, False),
     ({"snapshots_analyzed": 40, "pages_scraped": 0, "pages_abandoned": 40}, False),
     ({"snapshots_analyzed": 3000, "pages_scraped": 12, "pages_blocked": 2988}, False),
+    ({"snapshots_analyzed": 3000, "pages_scraped": 1200, "pages_blocked": 1800}, True),
     ({"snapshots_analyzed": 40, "pages_scraped": 35, "pages_blocked": 5}, True),
     ({"snapshots_analyzed": 40, "pages_scraped": 1, "pages_failed": 39}, True),
     # Nothing archived: that is the answer, and it is kept.
     ({"snapshots_analyzed": 0, "pages_scraped": 0}, True),
     ({"domain": "ex.com"}, True),
     (None, True),
-], ids=["blocked", "abandoned", "mostly-blocked", "a-few-blocked", "gaps", "nothing-archived", "old", "none"])
+], ids=["blocked", "abandoned", "nearly-all-blocked", "blocked-late", "a-few-blocked", "gaps", "nothing-archived", "old", "none"])
 @pytest.mark.asyncio
 async def test_an_empty_report_is_not_handed_back(base, meta, reused):
     now = datetime.now(timezone.utc)

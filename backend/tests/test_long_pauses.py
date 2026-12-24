@@ -67,6 +67,21 @@ def test_a_scan_that_cannot_outlast_the_pause_ends_with_what_it_has(monkeypatch)
     assert not archive_health.is_open()
 
 
+def test_a_short_pause_at_the_very_end_is_only_the_deadline(monkeypatch):
+    """Not a refusal: the pages left are the ones the scan had no time for, as
+    when nothing pauses it."""
+    archive = FakeArchive(lambda n, url: FakeResponse(429, {"Retry-After": "60"}) if n == 20
+                          else FakeResponse(), latency=0.5).install(monkeypatch, scraper)
+    stats = {}
+
+    async def main(loop):
+        return await scraper.scrape_snapshots(snapshots(300), "job", stats=stats, deadline=loop.time() + 40)
+    pages = run_virtual(monkeypatch, main)
+    assert stats["budget_exhausted"] is True and stats["dropped"] > 250
+    assert not any(p.get("error") == "blocked" for p in pages)
+    assert len(archive.sent) <= 22
+
+
 def test_the_icons_do_not_wait_a_long_pause_out(monkeypatch):
     archive = FakeArchive(lambda n, url: FakeResponse()).install(monkeypatch, favicon_hash)
     icons = [{"url": f"/f{i}.ico", "source_url": "https://web.archive.org/web/20200101000000/x"}
