@@ -80,7 +80,8 @@ def test_the_timeline_does_not_stop_at_24_categories_in_silence():
     # The timeline of one category went with the Activity view; the lanes of
     # the timeline that replaces it are capped the same way, and say so.
     body = _fn("report2TimelineHTML")
-    assert "_r2MoreHTML('lanes'" in body
+    assert "_r2LanesMore(nLanes, cats.length)" in body
+    assert "_r2MoreHTML('lanes'" in _fn("_r2LanesMore")
     assert "slice(0, 24)" not in body
 
 

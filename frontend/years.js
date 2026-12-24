@@ -45,23 +45,25 @@ const Years = (() => {
      opts.from, opts.to  the years in force, both null for all of them
      opts.aria           what the bars count
      opts.say(row)       the name of a bar
-     opts.lane           [{ y, n, title }] marks under the bars; onMark(y) */
+     opts.lane           [{ y, n, title }] marks under the bars; onMark(y)
+     opts.still          the bars alone, nothing to press (an offline copy) */
   function html(rows, opts) {
     const o = opts || {}, list = fill(rows);
     if (!list.length) return '';
     const max = Math.max(1, ...list.map(r => r.n || 0));
     const chosen = o.from != null || o.to != null;
     const inside = (y) => (o.from == null || y >= o.from) && (o.to == null || y <= o.to);
+    const tag = o.still ? 'span' : 'button', kind = o.still ? ' role="img"' : ' type="button"';
     const stop = chosen ? (list.find(r => inside(r.y)) || list[0]).y : list[0].y;
     const h = (v) => (v ? Math.max(2, v / max * 100).toFixed(1) : 0) + '%';
     const bars = list.map(r =>
-      `<button type="button" class="yr${inside(r.y) ? '' : ' is-out'}${r.n ? '' : ' is-gap'}" data-y="${Number(r.y)}" tabindex="${r.y === stop ? 0 : -1}"`
-      + ` aria-pressed="${chosen && inside(r.y)}" aria-label="${esc(o.say ? o.say(r) : r.y + ': ' + (r.n || 0))}">`
-      + `<i class="yr-n" style="height:${h(r.n)}"></i>${r.part ? `<i class="yr-p" style="height:${h(r.part)}"></i>` : ''}</button>`).join('');
+      `<${tag}${kind} class="yr${inside(r.y) ? '' : ' is-out'}${r.n ? '' : ' is-gap'}" data-y="${Number(r.y)}"`
+      + (o.still ? '' : ` tabindex="${r.y === stop ? 0 : -1}" aria-pressed="${chosen && inside(r.y)}"`) + ` aria-label="${esc(o.say ? o.say(r) : r.y + ': ' + (r.n || 0))}">`
+      + `<i class="yr-n" style="height:${h(r.n)}"></i>${r.part ? `<i class="yr-p" style="height:${h(r.part)}"></i>` : ''}</${tag}>`).join('');
     const at = (i) => ((i + 0.5) / list.length * 100).toFixed(2) + '%';
     const most = Math.max(1, ...(o.lane || []).map(k => k.n));
     const lane = !o.lane || !o.lane.length ? '' : `<div class="yrs-lane">` + o.lane.filter(k => k.y >= list[0].y && k.y <= list[list.length - 1].y).map(k =>
-      `<button type="button" class="yr-mark" data-mark="${Number(k.y)}" style="left:${at(k.y - list[0].y)};--n:${(0.4 + 0.6 * k.n / most).toFixed(2)}" title="${esc(k.title)}" aria-label="${esc(k.title)}"></button>`).join('') + `</div>`;
+      `<${tag}${kind} class="yr-mark" data-mark="${Number(k.y)}" style="left:${at(k.y - list[0].y)};--n:${(0.4 + 0.6 * k.n / most).toFixed(2)}" title="${esc(k.title)}" aria-label="${esc(k.title)}"></${tag}>`).join('') + `</div>`;
     return `<div class="yrs" style="--years:${list.length}">`
       + `<div class="yrs-plot" role="group" aria-label="${esc(o.aria)}">${bars}</div>${lane}`
       + `<div class="yrs-axis" aria-hidden="true">` + axis(list).map(a =>

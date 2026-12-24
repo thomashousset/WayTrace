@@ -919,20 +919,26 @@ const I18N_EN = {
   'rp.fd.open': "Open the archived page",
   'rp.tl.empty': "Nothing to place in time",
   'rp.tl.empty_p': "None of the values listed carries a date.",
-  'rp.tl.first_capture': "first capture",
+  'rp.tl.first_capture': "first capture that shows it",
   'rp.tl.undated': "{n} without a date left out",
-  'rp.tl.desc': "The values of the table, each year at its true place. Appeared: first seen that year. Removed: last seen that year, then proved gone.",
-  'rp.tl.alive': "On record",
-  'rp.tl.peak': "most in {y}: {n}",
   'rp.tl.no_removal': "No value of this list was proved removed.",
-  'rp.tl.bycat': "By category, values on record per year",
+  'rp.tl.bycat': "Categories, values on record each year",
   'rp.tl.cmp': "Compared categories",
-  'rp.tl.cmp_hint': "Tick categories below to see them here side by side, year by year.",
+  'rp.tl.cmp_hint': "One box a year: the fuller it is, the more of the category's values were on record. Press one to list them; tick categories to set them side by side.",
+  'rp.tl.up': "Appeared",
+  'rp.tl.down': "Removed",
+  'rp.tl.up1': "Appeared",
+  'rp.tl.both': "All events",
+  'rp.tl.event': "Event",
+  'rp.tl.date': "Date",
+  'rp.tl.proof': "Capture",
+  'rp.tl.last_capture': "last capture that shows it",
+  'rp.tl.no_event': "No event of this kind in these years.",
   'rp.tl.cmp_box': "Compare {c}",
   'rp.tl.cmp_clear': "Clear the comparison",
   'rp.tl.followed': "Followed values",
-  'rp.tl.follow_hint': "Tick values in the table to follow them here, side by side.",
-  'rp.tl.log': "Log, newest first",
+  'rp.tl.follow_hint': "Tick values in the findings to follow them here, side by side.",
+  'rp.tl.log': "Log",
   'rp.scanned': "Scanned {d}",
   'rp.cats_of': "{c} of {t} categories",
   'note.slug': "Identifier",
@@ -1145,19 +1151,19 @@ const I18N_EN = {
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
   'urls.tab': "URLs",
-  'urls.h': "Addresses the archive lists",
-  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the rows the index already brought: no extra request.",
+  'urls.h': "Addresses",
+  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the index already read: no extra request.",
   'urls.addresses': "addresses",
-  'urls.rows': "from {n} index rows",
-  'urls.sensitive': "sensitive names",
-  'urls.downloaded': "read by this scan",
+  'urls.sensitive': "Sensitive names",
+  'urls.downloaded': "Read by this scan",
+  'urls.downloaded_t': "Addresses whose page this scan downloaded and read",
   'urls.sampling.h': "Removals cannot be seen in this inventory",
   'urls.sampling.p': "The index could only give one capture per address, so no later answer shows an address went away.",
   'urls.dropped': "{n} addresses left out past the ceiling; {k} kept, the most telling first.",
   'urls.cached': "Built from a copy of the index kept {a} ago: captures made since are not in it.",
   'urls.filters': "Filters of the inventory",
   'urls.q': "part of an address…",
-  'urls.status': "Answered",
+  'urls.status': "Answer",
   'urls.any': "any code",
   'urls.sort.first_seen': "First capture, oldest",
   'urls.sort.r_first_seen': "First capture, newest",
@@ -1166,18 +1172,12 @@ const I18N_EN = {
   'urls.sort.r_captures': "Most captured",
   'urls.sort.address': "Address",
   'urls.col.addr': "Address",
-  'urls.col.period': "Captured",
   'urls.col.answers': "Answers over time",
   'urls.col.caps': "Captures",
-  'urls.col.links': "Archived captures",
-  'urls.first': "first",
-  'urls.last': "last",
   'urls.proof': "Proof",
-  'urls.proof.before': "Last answer 200",
-  'urls.proof.after': "Then",
-  'urls.proof.ok': "Captured answering on {d}.",
-  'urls.proof.gone': "Captured again on {d}, answering {s}.",
-  'urls.proof.redirect': "Captured again on {d}, redirected from this very address.",
+  'urls.proof.ok': "Last captured answering 200:",
+  'urls.proof.gone': "Then captured answering {s}:",
+  'urls.proof.redirect': "Then captured redirecting from this very address:",
   'urls.proof.open': "Open the capture",
   'urls.read': "read",
   'urls.read_t': "Downloaded and read by this scan, last on {d}",
@@ -1186,24 +1186,39 @@ const I18N_EN = {
   'urls.st.removed_t': "Answered 200, then captured again answering 404 or 410.",
   'urls.st.redirect': "Redirected away",
   'urls.st.redirect_t': "Answered 200, then captured again redirecting from this very address.",
-  'urls.st.live': "Answering",
+  'urls.st.live': "Answers",
   'urls.st.live_t': "Last answered 200 within the twelve months that end with the latest capture of the domain.",
   'urls.st.quiet': "Not captured since {d}",
+  'urls.st.quiet_s': "Not captured lately",
+  'urls.all': "All addresses",
+  'urls.col.kind': "Type",
+  'urls.first_t': "Open the first capture",
+  'urls.last_t': "Open the last capture",
+  'urls.key.redir': "redirect",
+  'urls.key.err': "error",
+  'urls.y.h': "Captures per year",
+  'urls.y.how': "Click a year, or drag over several, to list the addresses captured then.",
+  'urls.y.tap': "Tap a year to list the addresses captured then.",
+  'urls.y.say': "{y}: {n} captures",
+  'urls.y.n': "{n} captures",
+  'urls.y.gone': "{n} addresses removed",
+  'urls.y.gone1': "1 address removed",
+  'urls.y.quiet1': "1 answered 200 for the last time",
   'urls.st.quiet_t': "The last answer 200 is older than a year before the latest capture of the domain. The archive does not say it went away.",
   'urls.st.never': "Never answered 200",
   'urls.st.never_t': "Every capture of this address answered something else than 200.",
   'urls.s.removed': "Removed",
-  'urls.s.live': "Answering",
+  'urls.s.live': "Still answer",
   'urls.s.gone_quiet': "Not captured lately",
   'urls.s.never_ok': "Never 200",
-  'urls.k.page': "page",
-  'urls.k.document': "document",
-  'urls.k.archive': "archive",
-  'urls.k.script': "script",
-  'urls.k.stylesheet': "style sheet",
-  'urls.k.image': "image",
-  'urls.k.data': "data",
-  'urls.k.other': "other",
+  'urls.k.page': "Page",
+  'urls.k.document': "Document",
+  'urls.k.archive': "Archive",
+  'urls.k.script': "Script",
+  'urls.k.stylesheet': "Style sheet",
+  'urls.k.image': "Image",
+  'urls.k.data': "Data",
+  'urls.k.other': "Other",
   'urls.sens.vcs': "version control",
   'urls.sens.env': "environment file",
   'urls.sens.key_material': "key material",
@@ -1216,14 +1231,10 @@ const I18N_EN = {
   'urls.sens.export': "export",
   'urls.sens.info_page': "info page",
   'urls.sens.os_artifact': "OS artifact",
-  'urls.y.captures': "captures",
-  'urls.y.removed': "removed",
-  'urls.y.quiet': "last answer 200",
-  'urls.y.scale': "(each row on its own scale)",
-  'urls.y.aria': "Captures in the index per year:",
+  'urls.y.quiet': "{n} answered 200 for the last time",
   'urls.loading': "Reading the inventory…",
   'urls.nomatch': "No address matches these filters.",
-  'urls.count': "{n} of {m} addresses",
+  'urls.count': "{n} of {m} shown",
   'urls.more': "Show more addresses",
   'urls.err': "The inventory could not be read.",
   'urls.err.filter': "The server refused these filters.",
@@ -2120,20 +2131,26 @@ const I18N = {
     'rp.fd.open': "Ouvrir la page archivée",
     'rp.tl.empty': "Rien à placer dans le temps",
     'rp.tl.empty_p': "Aucune des valeurs listées n'est datée.",
-    'rp.tl.first_capture': "première capture",
+    'rp.tl.first_capture': "première capture qui la montre",
     'rp.tl.undated': "{n} sans date écartées",
-    'rp.tl.desc': "Les valeurs du tableau, chaque année à sa vraie place. Apparues : vues pour la première fois cette année-là. Retirées : vues pour la dernière fois cette année-là, puis disparues de façon prouvée.",
-    'rp.tl.alive': "Relevées",
-    'rp.tl.peak': "maximum en {y} : {n}",
     'rp.tl.no_removal': "Aucune valeur de cette liste n'a de retrait prouvé.",
-    'rp.tl.bycat': "Par catégorie, valeurs relevées par année",
+    'rp.tl.bycat': "Catégories, valeurs relevées chaque année",
     'rp.tl.cmp': "Catégories comparées",
-    'rp.tl.cmp_hint': "Cochez des catégories ci-dessous pour les voir ici côte à côte, année par année.",
+    'rp.tl.cmp_hint': "Une case par année : plus elle est pleine, plus la catégorie comptait de valeurs. Cliquez une case pour les lister ; cochez des catégories pour les mettre côte à côte.",
+    'rp.tl.up': "Apparues",
+    'rp.tl.down': "Retirées",
+    'rp.tl.up1': "Apparue",
+    'rp.tl.both': "Tous les événements",
+    'rp.tl.event': "Événement",
+    'rp.tl.date': "Date",
+    'rp.tl.proof': "Capture",
+    'rp.tl.last_capture': "dernière capture qui la montre",
+    'rp.tl.no_event': "Aucun événement de ce genre sur ces années.",
     'rp.tl.cmp_box': "Comparer {c}",
     'rp.tl.cmp_clear': "Effacer la comparaison",
     'rp.tl.followed': "Valeurs suivies",
-    'rp.tl.follow_hint': "Cochez des valeurs dans le tableau pour les suivre ici, côte à côte.",
-    'rp.tl.log': "Journal, du plus récent au plus ancien",
+    'rp.tl.follow_hint': "Cochez des valeurs dans les trouvailles pour les suivre ici, côte à côte.",
+    'rp.tl.log': "Journal",
     'rp.scanned': "Scanné le {d}",
     'rp.cats_of': "{c} catégories sur {t}",
     'note.slug': "Identifiant",
@@ -2343,19 +2360,19 @@ const I18N = {
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
     'urls.tab': "URL",
-    'urls.h': "Adresses que l'archive répertorie",
-    'urls.desc': "Chaque adresse du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir des lignes que l'index a déjà apportées : aucune requête de plus.",
+    'urls.h': "Adresses",
+    'urls.desc': "Toutes les adresses du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir de l'index déjà lu : aucune requête de plus.",
     'urls.addresses': "adresses",
-    'urls.rows': "à partir de {n} lignes d'index",
-    'urls.sensitive': "noms sensibles",
-    'urls.downloaded': "lues par ce scan",
+    'urls.sensitive': "Noms sensibles",
+    'urls.downloaded': "Lues par ce scan",
+    'urls.downloaded_t': "Adresses dont ce scan a téléchargé et lu une page",
     'urls.sampling.h': "Les retraits ne sont pas visibles dans cet inventaire",
     'urls.sampling.p': "L'index n'a pu donner qu'une capture par adresse : aucune réponse ultérieure ne peut montrer qu'une adresse a disparu.",
     'urls.dropped': "{n} adresses écartées au-delà du plafond ; {k} gardées, les plus parlantes d'abord.",
     'urls.cached': "Construit à partir d'une copie de l'index conservée il y a {a} : les captures faites depuis n'y sont pas.",
     'urls.filters': "Filtres de l'inventaire",
     'urls.q': "partie d'une adresse…",
-    'urls.status': "A répondu",
+    'urls.status': "Réponse",
     'urls.any': "tout code",
     'urls.sort.first_seen': "Première capture, la plus ancienne",
     'urls.sort.r_first_seen': "Première capture, la plus récente",
@@ -2364,18 +2381,12 @@ const I18N = {
     'urls.sort.r_captures': "Les plus capturées",
     'urls.sort.address': "Adresse",
     'urls.col.addr': "Adresse",
-    'urls.col.period': "Capturée",
     'urls.col.answers': "Réponses au fil du temps",
     'urls.col.caps': "Captures",
-    'urls.col.links': "Captures archivées",
-    'urls.first': "première",
-    'urls.last': "dernière",
     'urls.proof': "Preuve",
-    'urls.proof.before': "Dernière réponse 200",
-    'urls.proof.after': "Ensuite",
-    'urls.proof.ok': "Capturée en réponse 200 le {d}.",
-    'urls.proof.gone': "Capturée de nouveau le {d}, avec la réponse {s}.",
-    'urls.proof.redirect': "Capturée de nouveau le {d}, redirigée depuis cette même adresse.",
+    'urls.proof.ok': "Dernière capture en réponse 200 :",
+    'urls.proof.gone': "Puis une capture en réponse {s} :",
+    'urls.proof.redirect': "Puis une capture qui redirige depuis cette même adresse :",
     'urls.proof.open': "Ouvrir la capture",
     'urls.read': "lue",
     'urls.read_t': "Téléchargée et lue par ce scan, la dernière fois le {d}",
@@ -2384,24 +2395,39 @@ const I18N = {
     'urls.st.removed_t': "A répondu 200, puis a été capturée de nouveau avec la réponse 404 ou 410.",
     'urls.st.redirect': "Redirigée",
     'urls.st.redirect_t': "A répondu 200, puis a été capturée de nouveau en redirigeant depuis cette même adresse.",
-    'urls.st.live': "Répond",
+    'urls.st.live': "Répond encore",
     'urls.st.live_t': "Dernière réponse 200 dans les douze mois qui finissent à la dernière capture du domaine.",
-    'urls.st.quiet': "Plus capturée depuis {d}",
+    'urls.st.quiet': "Sans capture depuis le {d}",
+    'urls.st.quiet_s': "Sans capture récente",
+    'urls.all': "Toutes les adresses",
+    'urls.col.kind': "Type",
+    'urls.first_t': "Ouvrir la première capture",
+    'urls.last_t': "Ouvrir la dernière capture",
+    'urls.key.redir': "redirection",
+    'urls.key.err': "erreur",
+    'urls.y.h': "Captures par année",
+    'urls.y.how': "Cliquez une année, ou glissez sur plusieurs, pour lister les adresses capturées alors.",
+    'urls.y.tap': "Touchez une année pour lister les adresses capturées alors.",
+    'urls.y.say': "{y} : {n} captures",
+    'urls.y.n': "{n} captures",
+    'urls.y.gone': "{n} adresses retirées",
+    'urls.y.gone1': "1 adresse retirée",
+    'urls.y.quiet1': "1 a répondu 200 pour la dernière fois",
     'urls.st.quiet_t': "La dernière réponse 200 date de plus d'un an avant la dernière capture du domaine. L'archive ne dit pas qu'elle a disparu.",
     'urls.st.never': "Jamais en 200",
     'urls.st.never_t': "Chaque capture de cette adresse a répondu autre chose que 200.",
     'urls.s.removed': "Retirées",
-    'urls.s.live': "Répondent",
-    'urls.s.gone_quiet': "Plus capturées récemment",
+    'urls.s.live': "Répondent encore",
+    'urls.s.gone_quiet': "Sans capture récente",
     'urls.s.never_ok': "Jamais en 200",
-    'urls.k.page': "page",
-    'urls.k.document': "document",
-    'urls.k.archive': "archive",
-    'urls.k.script': "script",
-    'urls.k.stylesheet': "feuille de style",
-    'urls.k.image': "image",
-    'urls.k.data': "données",
-    'urls.k.other': "autre",
+    'urls.k.page': "Page",
+    'urls.k.document': "Document",
+    'urls.k.archive': "Archive",
+    'urls.k.script': "Script",
+    'urls.k.stylesheet': "Feuille de style",
+    'urls.k.image': "Image",
+    'urls.k.data': "Données",
+    'urls.k.other': "Autre",
     'urls.sens.vcs': "gestion de versions",
     'urls.sens.env': "fichier d'environnement",
     'urls.sens.key_material': "clé",
@@ -2414,14 +2440,10 @@ const I18N = {
     'urls.sens.export': "export",
     'urls.sens.info_page': "page d'informations",
     'urls.sens.os_artifact': "fichier système",
-    'urls.y.captures': "captures",
-    'urls.y.removed': "retirées",
-    'urls.y.quiet': "dernière réponse 200",
-    'urls.y.scale': "(chaque rangée à son échelle)",
-    'urls.y.aria': "Captures de l'index par année :",
+    'urls.y.quiet': "{n} ont répondu 200 pour la dernière fois",
     'urls.loading': "Lecture de l'inventaire…",
     'urls.nomatch': "Aucune adresse ne correspond à ces filtres.",
-    'urls.count': "{n} adresses sur {m}",
+    'urls.count': "{n} sur {m} affichées",
     'urls.more': "Afficher plus d'adresses",
     'urls.err': "L'inventaire n'a pas pu être lu.",
     'urls.err.filter': "Le serveur a refusé ces filtres.",
@@ -7368,6 +7390,7 @@ let report2State = {
   hlAll: false,        // summary: every highlight instead of the first few
   group: '',           // how the table gathers its rows (R2_GROUPS)
   feedAll: false,      // timeline log: every event instead of the newest
+  log: null,           // timeline log: { kind, year } of the events listed, empty for all
   tlCmp: [],           // timeline: categories ticked to be compared on one scale, in the order ticked
   rows: {},            // list -> rows asked for beyond the first page ('lanes:__tl__' for the timeline)
   favAll: false,       // favicon strip: every era instead of the first few
@@ -8180,9 +8203,11 @@ function report2Render() {
     b.tabIndex = on ? 0 : -1;
     if (on) document.getElementById('r2-main')?.setAttribute('aria-labelledby', id);
   });
-  // The inventory is a list of its own: the rail, the presence tabs and the
-  // filters of the findings step aside while it is open.
+  // The inventory is a list of its own: the search, the period and the tokens
+  // of the findings step aside while it is open, and the rail holds its own
+  // filters. An offline copy has no list to filter.
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
+  document.getElementById('report2')?.classList.toggle('is-norail', report2State.view === 'urls' && (IS_EXPORT || !(_urlsMeta() || {}).available));
   document.getElementById('report2')?.classList.toggle('is-alone', report2State.view === 'text' || report2State.view === 'marks');
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
@@ -8292,6 +8317,7 @@ function _r2StrataRows() {
 function report2RenderStrata() {
   const box = document.getElementById('r2-strata');
   if (!box) return;
+  if (report2State.view === 'urls') { _urlsYears(box); return; }
   const rows = _r2StrataRows();
   const p = report2State.period;
   // Drawn again only when what it shows changed: a sort, a tick or a scroll
@@ -8337,15 +8363,6 @@ function _r2YearCounts(rows) {
     if (_r2IsRemoved(f) && yb >= 0 && yb < n) down[yb] += 1;
   }
   return { lo, hi, n, alive, up, down };
-}
-// One bar per year, from the first year of the scan; a year at zero hatched.
-function _r2Bars(counts, cls, labels) {
-  const max = Math.max(1, ...counts);
-  const y0 = Math.floor(_r2.globalLo / 12);
-  return `<div class="r2-bars ${cls || ''}" role="img" aria-label="${escAttr(labels || '')}">`
-    + counts.map((c, i) => c
-      ? `<i style="--h:${Math.max(4, Math.round(c / max * 100))}%" title="${y0 + i}: ${c}"></i>`
-      : `<i class="is-gap" title="${y0 + i}: 0"></i>`).join('') + `</div>`;
 }
 /* A scan cut short by its download time: how many of the chosen pages it
    read, why it stopped, and what reads the rest, in plain words. The
@@ -8436,6 +8453,7 @@ function report2RenderRail() {
   if (!rail) return;
   const fk = _r2FocusKey();
   const s = report2State;
+  if (s.view === 'urls') { _urlsRail(rail); _r2Refocus(fk); return; }
   const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
   const count = (c) => filtering ? _r2CatList(c).length : _r2.byCat.get(c).length;
   // The rows of a category at its group's level, beside its total when only
@@ -8535,7 +8553,7 @@ const URL_STATES = ['removed', 'live', 'gone_quiet', 'never_ok'];
 const URL_KINDS = ['page', 'document', 'archive', 'script', 'stylesheet', 'image', 'data', 'other'];
 const URL_SORTS = ['first_seen', 'last_seen', 'captures', 'address'];
 const URL_STATUS = ['', '2xx', '3xx', '4xx', '404', '410', '5xx'];
-function _urlsBlank() { return { state: [], kind: [], status: '', q: '', from: '', to: '', sensitive: '', sort: 'first_seen' }; }
+function _urlsBlank() { return { state: [], kind: [], status: '', q: '', from: '', to: '', sensitive: '', downloaded: '', sort: 'first_seen' }; }
 let _urls = { key: null, items: [], next: null, total: 0, seq: 0, timer: null, open: new Set(), error: '' };
 function _urlsMeta() {
   const m = (_r2.job && _r2.job.meta) || (_r2.info && _r2.info.scanMeta) || {};
@@ -8551,6 +8569,7 @@ function _urlsParams() {
   if (f.from) p.set('from', f.from);
   if (f.to) p.set('to', f.to);
   if (f.sensitive) p.set('sensitive', f.sensitive);
+  if (f.downloaded) p.set('downloaded', f.downloaded);
   if (f.sort && f.sort !== 'first_seen') p.set('sort', f.sort);
   return p;
 }
@@ -8564,6 +8583,7 @@ function _urlsReadParams(p) {
   const day = (v) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(v || '') ? v : '');
   f.from = day(p.get('uf')); f.to = day(p.get('ut'));
   f.sensitive = ['true', 'false'].includes(p.get('usn')) ? p.get('usn') : '';
+  f.downloaded = ['true', 'false'].includes(p.get('ur')) ? p.get('ur') : '';
   const so = /^(-?)([a-z_]{4,10})$/.exec(p.get('uso') || '');
   f.sort = so && URL_SORTS.includes(so[2]) ? so[1] + so[2] : 'first_seen';
   return f;
@@ -8577,6 +8597,7 @@ function _urlsWriteParams(p) {
   if (f.from) p.set('uf', f.from);
   if (f.to) p.set('ut', f.to);
   if (f.sensitive) p.set('usn', f.sensitive);
+  if (f.downloaded) p.set('ur', f.downloaded);
   if (f.sort && f.sort !== 'first_seen') p.set('uso', f.sort);
 }
 // The export links of the inventory carry the filters in force.
@@ -8597,60 +8618,54 @@ function _urlsExportLinks() {
 function _urlDay(d) { return d ? String(d).slice(0, 10) : '…'; }
 // The state of an address in words that claim no more than the archive shows.
 function _urlStateTag(u) {
-  if (u.state === 'removed') {
-    const redirect = u.removed_by === 'redirect';
-    return `<span class="tag tag-removed" title="${escAttr(t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t(redirect ? 'urls.st.redirect' : 'urls.st.removed'))}</span>`;
-  }
-  if (u.state === 'live') return `<span class="tag tag-present" title="${escAttr(t('urls.st.live_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.live'))}</span>`;
-  if (u.state === 'gone_quiet') return `<span class="tag tag-undet" title="${escAttr(t('urls.st.quiet_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.quiet').replace('{d}', () => _urlDay(u.last_ok)))}</span>`;
-  return `<span class="tag" title="${escAttr(t('urls.st.never_t'))}">${esc(t('urls.st.never'))}</span>`;
+  const redirect = u.removed_by === 'redirect';
+  const [cls, word, tip] = u.state === 'removed' ? ['removed', redirect ? 'urls.st.redirect' : 'urls.st.removed', t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t')]
+    : u.state === 'live' ? ['present', 'urls.st.live', t('urls.st.live_t')]
+    : u.state === 'gone_quiet' ? ['undet', 'urls.st.quiet_s', t('urls.st.quiet').replace('{d}', () => _urlDay(u.last_ok)) + '. ' + t('urls.st.quiet_t')]
+    : ['never', 'urls.st.never', t('urls.st.never_t')];
+  return `<span class="st-word" title="${escAttr(tip)}"><span class="glyph glyph-${cls}" aria-hidden="true"></span>${esc(t(word))}</span>`;
 }
 // The answers of an address over time, on the axis of the whole index.
 function _urlMonths(d) { const m = /^(\d{4})-(\d{2})/.exec(d || ''); return m ? (+m[1]) * 12 + (+m[2] - 1) : null; }
 function _urlFrieze(u, lo, hi) {
   const runs = Array.isArray(u.statuses) ? u.statuses : [];
   if (!runs.length || lo == null || hi == null) return '<span class="dim">·</span>';
-  const span = Math.max(1, hi - lo);
+  const span = Math.max(1, hi - lo), at = (m) => Math.max(0, Math.min(100, (m - lo) / span * 100));
   const cls = (s) => s == null ? 'sf-none' : (s < 300 ? 'sf-ok' : (s < 400 ? 'sf-redir' : (s < 500 ? 'sf-gone' : 'sf-err')));
   const said = runs.map(r => `${r.status == null ? '?' : r.status} ${_urlDay(r.from)} → ${_urlDay(r.to)} (${r.captures})`).join(', ');
-  return `<span class="sfz" role="img" aria-label="${escAttr(said)}" title="${escAttr(said)}">` + runs.map(r => {
+  return `<span class="trace sfz" role="img" aria-label="${escAttr(said)}" title="${escAttr(said)}"><span class="trace-in">` + runs.map(r => {
     const a = _urlMonths(r.from), b = _urlMonths(r.to);
     if (a == null) return '';
-    const x = Math.max(0, Math.min(100, (a - lo) / span * 100)), w = Math.max(0, ((b == null ? a : b) - a) / span * 100);
-    return `<i class="${cls(r.status)}" style="left:${x.toFixed(1)}%;width:${w.toFixed(1)}%"></i>`;
-  }).join('') + `</span>`;
+    return `<i class="${cls(r.status)}" style="left:${at(a).toFixed(1)}%;width:${Math.max(0, at(b == null ? a : b) - at(a)).toFixed(1)}%"></i>`;
+  }).join('') + `</span></span>`;
 }
 // The rule a sensitive name matched, in words when this build knows it.
 function _urlSensLabel(k) { const v = t('urls.sens.' + k); return v === 'urls.sens.' + k ? String(k) : v; }
-function _urlLink(href, label) {
-  return _safeHref(href) ? `<a class="u-cap" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('external', 'ic-sm')}</a>` : '';
+function _urlLink(href, label, title) {
+  return _safeHref(href) ? `<a class="u-cap" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${escAttr(title)}"` : ''}>${esc(label)}</a>` : esc(label);
 }
 function _urlRow(u, i, lo, hi) {
-  const open = _urls.open.has(u.address);
-  const proof = u.state === 'removed';
+  const open = _urls.open.has(u.address), proof = u.state === 'removed';
   const kind = URL_KINDS.includes(u.kind) ? t('urls.k.' + u.kind) : (u.kind || '');
+  // The host steps back: it is the same on most lines, the path is not.
+  const addr = String(u.address || u.url || ''), cut = addr.indexOf('/'), host = cut > 0 ? addr.slice(0, cut) : '';
+  const own = _r2.job && host === _r2.job.domain;
+  const note = (cls, text, tip) => `<span class="u-note-w ${cls}" title="${escAttr(tip)}">${esc(text)}</span>`;
   return `<tr class="u-row${open ? ' is-open' : ''}">`
-    + `<td class="u-state">${_urlStateTag(u)}</td>`
-    + `<td class="u-addr"><span class="u-a mono">${esc(u.address || u.url || '')}</span>`
-    + `<span class="u-tags"><span class="r2-chip">${esc(kind)}</span>`
-    + (u.sensitive ? `<span class="r2-chip u-sens" title="${escAttr(t('urls.sens_t'))}">${icon('alert', 'ic-sm')}${esc(_urlSensLabel(u.sensitive))}</span>` : '')
-    + (u.downloaded ? `<span class="r2-chip u-read" title="${escAttr(t('urls.read_t').replace('{d}', () => _urlDay(u.read_last)))}">${icon('download', 'ic-sm')}${esc(t('urls.read'))}</span>` : '')
-    + `</span></td>`
-    + `<td class="u-period mono">${esc(_urlDay(u.first_seen))} → ${esc(_urlDay(u.last_seen))}</td>`
+    + `<td class="u-addr"><span class="r2-val-text">${host ? `<span class="u-host${own ? ' is-own' : ''}">${esc(host)}</span>` : ''}${esc(addr.slice(host.length))}</span>`
+    + (u.sensitive ? note('u-sens', _urlSensLabel(u.sensitive), t('urls.sens_t')) : '')
+    + (u.downloaded ? note('u-read', t('urls.read'), t('urls.read_t').replace('{d}', () => _urlDay(u.read_last))) : '') + `</td>`
+    + `<td class="u-kind">${esc(kind)}</td>`
+    + `<td class="u-state">${_urlStateTag(u)}`
+    + (proof ? ` <button type="button" class="btn-link u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '') + `</td>`
+    + `<td class="u-first t-date">${_urlLink(u.first_capture_url, _urlDay(u.first_seen), t('urls.first_t'))}</td>`
+    + `<td class="u-last t-date">${_urlLink(u.last_capture_url, _urlDay(u.last_seen), t('urls.last_t'))}</td>`
     + `<td class="u-frieze">${_urlFrieze(u, lo, hi)}</td>`
-    + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td>`
-    + `<td class="u-links">${_urlLink(u.first_capture_url, t('urls.first'))}${_urlLink(u.last_capture_url, t('urls.last'))}`
-    + (proof ? `<button type="button" class="btn btn-sm u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '')
-    + `</td></tr>`
-    + (proof && open ? `<tr class="u-proofrow"><td colspan="6"><div class="u-proof">`
-      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.before'))}</span>`
-      + `<p>${esc(t('urls.proof.ok').replace('{d}', () => _urlDay(u.last_ok)))}</p>${_urlLink(u.last_ok_capture_url, t('urls.proof.open'))}</div>`
-      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.after'))}</span>`
-      + `<p>${esc(u.removed_by === 'redirect'
-          ? t('urls.proof.redirect').replace('{d}', () => _urlDay(u.gone && u.gone.date))
-          : t('urls.proof.gone').replace('{s}', () => String((u.gone && u.gone.status) || '')).replace('{d}', () => _urlDay(u.gone && u.gone.date)))}</p>`
-      + `${_urlLink(u.gone && u.gone.capture_url, t('urls.proof.open'))}</div>`
-      + `</div></td></tr>` : '');
+    + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td></tr>`
+    + (proof && open ? `<tr class="u-proofrow"><td colspan="7">`
+      + `<p>${esc(t('urls.proof.ok'))} ${_urlLink(u.last_ok_capture_url, _urlDay(u.last_ok), t('urls.proof.open'))}</p>`
+      + `<p>${esc(u.removed_by === 'redirect' ? t('urls.proof.redirect') : t('urls.proof.gone').replace('{s}', () => String((u.gone && u.gone.status) || '')))} `
+      + `${_urlLink(u.gone && u.gone.capture_url, _urlDay(u.gone && u.gone.date), t('urls.proof.open'))}</p></td></tr>` : '');
 }
 function urlsToggleProof(i) {
   const u = _urls.items[i];
@@ -8661,34 +8676,72 @@ function urlsToggleProof(i) {
 // Why there is no inventory, in the words of meta.urls.reason.
 function _urlsNone(reason) {
   const key = ['disabled', 'no_index', 'old_index', 'error', 'not_completed', 'not_recorded'].includes(reason) ? reason : 'error';
-  return `<div class="empty r2-noresults">${icon('archive', 'ic-lg')}<div class="r2-noresults-title">${esc(t('urls.none'))}</div>`
-    + `<div class="r2-noresults-sub">${esc(t('urls.none.' + key))}</div></div>`;
+  return `<div class="empty r2-noresults"><h2 class="r2-noresults-title">${esc(t('urls.none'))}</h2>`
+    + `<p class="r2-noresults-sub">${esc(t('urls.none.' + key))}</p></div>`;
 }
 function _urlsChips(name, values, counts) {
   const f = report2State.urls;
+  const shape = { removed: 'removed', live: 'present', gone_quiet: 'undet', never_ok: 'never' };
   return values.filter(v => !counts || counts[v]).map(v => {
     const on = f[name].includes(v);
-    const label = name === 'state' ? t('urls.s.' + v) : t('urls.k.' + v);
-    return `<button type="button" class="chip-btn${on ? ' on' : ''}" data-fk="uchip:${name}:${v}" aria-pressed="${on}" onclick="urlsToggle(${jsArg(name)},${jsArg(v)})">${esc(label)}`
-      + (counts ? ` <span class="t-num">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
+    return `<button type="button" class="r2-rlink${on ? ' on' : ''}" data-fk="uchip:${name}:${v}" aria-pressed="${on}" onclick="urlsToggle(${jsArg(name)},${jsArg(v)})">`
+      + (name === 'state' ? `<span class="glyph glyph-${shape[v]}" aria-hidden="true"></span>` : '')
+      + `<span class="r2-rname">${esc(t((name === 'state' ? 'urls.s.' : 'urls.k.') + v))}</span>` + (counts ? `<span class="r2-c">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
   }).join('');
 }
-function _urlsYears(m) {
-  const ys = Array.isArray(m.years) ? m.years : [];
-  if (!ys.length) return '';
-  const maxC = Math.max(1, ...ys.map(y => y.captures || 0));
-  const maxR = Math.max(1, ...ys.map(y => (y.removed || 0) + (y.went_quiet || 0)));
-  const bars = ys.map(y => `<i style="--h:${Math.max(2, Math.round((y.captures || 0) / maxC * 100))}%" title="${escAttr(y.year + ': ' + nfmt(y.captures || 0) + ' ' + t('urls.y.captures'))}"></i>`).join('');
-  const lows = ys.map(y => {
-    const r = y.removed || 0, q = y.went_quiet || 0;
-    const tip = `${y.year}: ${nfmt(r)} ${t('urls.y.removed')}, ${nfmt(q)} ${t('urls.y.quiet')}`;
-    return `<span title="${escAttr(tip)}"><i class="u-yr" style="--h:${r ? Math.max(8, Math.round(r / maxR * 100)) : 0}%"></i><i class="u-yq" style="--h:${q ? Math.max(8, Math.round(q / maxR * 100)) : 0}%"></i></span>`;
-  }).join('');
-  const label = ys.map(y => `${y.year}: ${y.captures || 0}`).join(', ');
-  return `<div class="u-years"><div class="u-ybars" role="img" aria-label="${escAttr(t('urls.y.aria') + ' ' + label)}" style="--n:${ys.length}">${bars}</div>`
-    + `<div class="u-ylows" aria-hidden="true" style="--n:${ys.length}">${lows}</div>`
-    + `<div class="u-yaxis" aria-hidden="true"><span>${esc(ys[0].year)}</span><span>${esc(ys[ys.length - 1].year)}</span></div>`
-    + `<p class="u-ylegend"><span><i class="u-lc"></i>${esc(t('urls.y.captures'))}</span><span><i class="u-lr"></i>${esc(t('urls.y.removed'))}</span><span><i class="u-lq"></i>${esc(t('urls.y.quiet'))}</span><span class="dim">${esc(t('urls.y.scale'))}</span></p></div>`;
+// The rail while the inventory is open: its states, its kinds of files and
+// the names worth a look, each with its count. Several may be on at once.
+function _urlsRail(rail) {
+  const m = _urlsMeta(), btn = document.getElementById('r2-catbtn');
+  if (!m || !m.available) { rail.innerHTML = ''; return; }
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const n = f.state.length + f.kind.length + (f.sensitive ? 1 : 0) + (f.downloaded ? 1 : 0);
+  const flag = (name, label, count, tip) => !count ? '' : `<button type="button" class="r2-rlink${f[name] === 'true' ? ' on' : ''}" data-fk="uchip:${name}" aria-pressed="${f[name] === 'true'}" title="${escAttr(tip)}" onclick="urlsSet(${jsArg(name)}, ${jsArg(f[name] === 'true' ? '' : 'true')})">`
+    + `<span class="r2-rname">${esc(label)}</span><span class="r2-c">${nfmt(count)}</span></button>`;
+  const group = (name, html) => html ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(name)}"><div class="r2-rgt">${esc(name)}</div>${html}</div>` : '';
+  rail.innerHTML = `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('rp.filters'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
+    + `<button type="button" class="r2-rall${n ? '' : ' on'}" data-fk="uchip:all" aria-pressed="${!n}" onclick="urlsAll()"><span class="r2-rname">${esc(t('urls.all'))}</span><span class="r2-c">${nfmt(m.addresses || 0)}</span></button>`
+    + flag('sensitive', t('urls.sensitive'), m.sensitive, t('urls.sens_t')) + flag('downloaded', t('urls.downloaded'), m.downloaded, t('urls.downloaded_t'))
+    + group(t('rp.col.state'), _urlsChips('state', URL_STATES, m.by_state || {}))
+    + group(t('urls.col.kind'), _urlsChips('kind', URL_KINDS, m.by_kind || {}));
+  if (btn) btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(t('rp.filters'))}</span><span class="r2-c">${n ? nfmt(n) : ''}</span>${icon('chevron-down', 'ic-sm')}`;
+}
+function urlsAll() {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  f.state = []; f.kind = []; f.sensitive = ''; f.downloaded = '';
+  _urlsChanged(false);
+}
+/* The captures of the index, a bar a year, where the strata of the findings
+   are: the inventory has its own time, and the same gesture chooses in it.
+   Under the bars, a ring for each year in which addresses were proved gone. */
+function _urlsYears(box) {
+  const m = _urlsMeta(), ys = m && m.available && Array.isArray(m.years) ? m.years : [];
+  const rows = Years.fill(ys.map(y => ({ y: Number(y.year), n: y.captures || 0, part: y.captures || 0, gone: y.removed || 0, quiet: y.went_quiet || 0 })));
+  _r2Strata = { of: _r2.findings, key: null };   // the strata are drawn again on the way back
+  box.hidden = !rows.length;
+  if (!rows.length) { box.innerHTML = ''; return; }
+  const fk = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.y : null;
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const yr = (v) => (v ? Number(String(v).slice(0, 4)) : null), by = new Map(rows.map(r => [r.y, r]));
+  const gone = (r) => t(r.gone === 1 ? 'urls.y.gone1' : 'urls.y.gone').replace('{n}', nfmt(r.gone));
+  box.innerHTML = `<div class="st-head"><h2>${esc(t('urls.y.h'))}</h2>${IS_EXPORT ? '' : `<p><span class="if-mouse">${esc(t('urls.y.how'))}</span><span class="if-touch">${esc(t('urls.y.tap'))}</span></p>`}</div>`
+    + `<div class="u-years">` + Years.html(rows, { from: yr(f.from), to: yr(f.to), still: IS_EXPORT, aria: t('urls.y.h'),
+      say: (r) => t('urls.y.say').replace('{y}', r.y).replace('{n}', nfmt(r.n)) + (r.gone ? ', ' + gone(r) : ''),
+      lane: rows.filter(r => r.gone).map(r => ({ y: r.y, n: r.gone, title: `${r.y}: ${gone(r)}` })) }) + `</div>`;
+  Years.bind(box, {
+    tip: (y) => { const r = by.get(y); return !r ? '' : `<span class="st-tip-h">${Number(y)}</span><span>${esc(t('urls.y.n').replace('{n}', nfmt(r.n)))}</span>`
+      + (r.gone ? `<span>${esc(gone(r))}</span>` : '') + (r.quiet ? `<span>${esc(t(r.quiet === 1 ? 'urls.y.quiet1' : 'urls.y.quiet').replace('{n}', nfmt(r.quiet)))}</span>` : ''); },
+    onPick: IS_EXPORT ? null : (a, b) => urlsYears(a, b),
+    onMark: IS_EXPORT ? null : (y) => { f.state = ['removed']; urlsYears(y, y, true); },
+  });
+  if (fk) box.querySelector(`.yr[data-y="${Number(fk)}"]`)?.focus({ preventScroll: true });
+}
+// The addresses captured in these years; the same years again lift the choice.
+function urlsYears(a, b, keep) {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const same = !keep && f.from === String(a) && f.to === String(b);
+  f.from = same ? '' : String(a); f.to = same ? '' : String(b);
+  _urlsChanged(false);
 }
 function report2UrlsHTML() {
   const m = _urlsMeta();
@@ -8700,21 +8753,15 @@ function report2UrlsHTML() {
   const years = [];
   for (let y = parseInt(y0, 10); y && y <= parseInt(y1, 10); y++) years.push(String(y));
   const opt = (v, cur, label) => `<option value="${escAttr(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
-  const facts = [
-    `<span><b>${nfmt(m.addresses || 0)}</b> ${esc(t('urls.addresses'))}</span>`,
-    `<span>${esc(t('urls.rows').replace('{n}', nfmt(m.rows_read || 0)))}</span>`,
-    m.index_first ? `<span class="mono">${esc(m.index_first)} → ${esc(m.index_last || '')}</span>` : '',
-    m.sensitive ? `<span><b>${nfmt(m.sensitive)}</b> ${esc(t('urls.sensitive'))}</span>` : '',
-    `<span><b>${nfmt(m.downloaded || 0)}</b> ${esc(t('urls.downloaded'))}</span>`,
-  ].filter(Boolean).join('');
   const notes = []
-    .concat(m.sampling === 'one_per_address' ? [`<div class="callout callout-warn" role="note">${icon('alert')}<div class="callout-body"><span class="callout-title">${esc(t('urls.sampling.h'))}</span>${esc(t('urls.sampling.p'))}</div></div>`] : [])
-    .concat(m.dropped ? [`<p class="u-note">${esc(t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0)))}</p>`] : [])
-    .concat(m.index_age_seconds ? [`<p class="u-note">${esc(t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds)))}</p>`] : []);
+    .concat(m.sampling === 'one_per_address' ? [t('urls.sampling.h') + '. ' + t('urls.sampling.p')] : [])
+    .concat(m.dropped ? [t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0))] : [])
+    .concat(m.index_age_seconds ? [t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds))] : []);
+  const key = `<span class="u-key">${[['sf-ok', '200'], ['sf-redir', t('urls.key.redir')], ['sf-gone', '404, 410'], ['sf-err', t('urls.key.err')]].map(([c, w]) => `<span><i class="${c}"></i>${esc(w)}</span>`).join('')}</span>`;
   const head = `<section class="u-view" aria-labelledby="u-h">`
-    + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt">${nfmt(m.addresses || 0)}</span></div><p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
-    + `<p class="u-facts">${facts}</p>` + notes.join('')
-    + _urlsYears(m);
+    + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt" id="u-total"></span><span class="r2-filtered" id="u-count"></span></div>`
+    + `<p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
+    + notes.map(x => `<p class="u-note" role="note">${esc(x)}</p>`).join('');
   // An offline copy cannot ask for the list (its policy forbids every
   // request): it shows what the export embedded, the removed addresses and
   // those with a sensitive name, and says that the rest is on the instance.
@@ -8723,36 +8770,45 @@ function report2UrlsHTML() {
     const note = x
       ? t('urls.exp.offline').replace('{n}', () => nfmt(x.items.length)).replace('{m}', () => nfmt(m.addresses || 0))
       : t('urls.exp.offline_none');
-    return head + `<div class="callout callout-info" role="note">${icon('info')}<div class="callout-body">${esc(note)}</div></div>`
-      + (x && x.items.length ? _urlsTable() : '') + `</section>`;
+    return head + `<p class="u-note" role="note">${esc(note)}</p>` + (x && x.items.length ? key + _urlsTable() : '') + `</section>`;
   }
   return head
-    + `<div class="u-filters" role="group" aria-label="${escAttr(t('urls.filters'))}">`
-    + `<div class="u-chips">${_urlsChips('state', URL_STATES, m.by_state || {})}</div>`
-    + `<div class="u-chips">${_urlsChips('kind', URL_KINDS, m.by_kind || {})}`
-    + (m.sensitive ? `<button type="button" class="chip-btn${f.sensitive === 'true' ? ' on' : ''}" data-fk="uchip:sensitive" aria-pressed="${f.sensitive === 'true'}" onclick="urlsSet('sensitive', ${jsArg(f.sensitive === 'true' ? '' : 'true')})">${icon('alert', 'ic-sm')} ${esc(t('urls.sensitive'))} <span class="t-num">${nfmt(m.sensitive)}</span></button>` : '')
-    + `</div>`
-    + `<div class="u-row2">`
+    + `<div class="u-row2" role="group" aria-label="${escAttr(t('urls.filters'))}">`
     + `<label class="r2-search u-q"><span class="sr-only">${esc(t('urls.q'))}</span><span class="field">${icon('search')}<input class="input" id="u-q" type="search" spellcheck="false" autocomplete="off" placeholder="${escAttr(t('urls.q'))}" value="${escAttr(f.q)}" oninput="urlsSet('q', this.value, true)"></span></label>`
-    + `<label class="u-sel"><span>${esc(t('urls.status'))}</span><select data-fk="usel:status" onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.from'))}</span><select data-fk="usel:from" onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.to'))}</span><select data-fk="usel:to" onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('Sort'))}</span><select data-fk="usel:sort" onchange="urlsSet('sort', this.value)">`
+    + `<label class="u-sel">${esc(t('urls.status'))}<select class="input" data-fk="usel:status" onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
+    + `<span class="u-span"><label class="u-sel">${esc(t('rp.period.from'))}<select class="input" data-fk="usel:from" onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
+    + `<label class="u-sel">${esc(t('scope.to'))}<select class="input" data-fk="usel:to" onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label></span>`
+    // The heads of the columns sort; a narrow screen has none and gets the list.
+    + `<label class="u-sel u-sort">${esc(t('Sort'))}<select class="input" data-fk="usel:sort" onchange="urlsSet('sort', this.value)">`
     + ['first_seen', '-first_seen', 'last_seen', '-last_seen', '-captures', 'address'].map(v => opt(v, f.sort, t('urls.sort.' + v.replace('-', 'r_')))).join('')
     + `</select></label>`
-    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
-    + `</div></div>`
-    + `<div class="u-count" id="u-count"></div>`
+    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
+    + key + `</div>`
     + _urlsTable()
     + `<div class="u-more" id="u-more"></div>`
     + `</section>`;
 }
+// The head of a column that sorts: the list is asked again in that order,
+// dates and counts from the greatest first.
+function _urlTh(col, label, cls) {
+  const s = (report2State.urls || _urlsBlank()).sort, on = s.replace('-', '') === col;
+  const sort = on ? (s[0] === '-' ? 'descending' : 'ascending') : 'none';
+  const next = on ? (s[0] === '-' ? col : '-' + col) : (col === 'address' ? col : '-' + col);
+  return IS_EXPORT ? `<th scope="col" class="${cls}">${esc(label)}</th>`
+    : `<th scope="col" class="${cls}" aria-sort="${sort}"><button type="button" class="th-sort" data-fk="uth:${col}" onclick="urlsSet('sort', ${jsArg(next)})">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
+}
 function _urlsTable() {
-  return `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
-    + `<th scope="col" class="u-state">${esc(t('rp.col.state'))}</th><th scope="col">${esc(t('urls.col.addr'))}</th>`
-    + `<th scope="col" class="u-period">${esc(t('urls.col.period'))}</th><th scope="col" class="u-frieze">${esc(t('urls.col.answers'))}</th>`
-    + `<th scope="col" class="u-caps t-num">${esc(t('urls.col.caps'))}</th><th scope="col" class="u-links"><span class="sr-only">${esc(t('urls.col.links'))}</span></th>`
-    + `</tr></thead><tbody id="u-list"></tbody></table></div>`;
+  const m = _urlsMeta() || {}, lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
+  const y0 = String(m.index_first || '').slice(0, 4), y1 = String(m.index_last || '').slice(0, 4);
+  const mid = lo != null && hi - lo >= 48 ? Math.round((Number(y0) + Number(y1)) / 2) : 0;
+  const axis = `<span class="axis" aria-hidden="true"><span class="axis-in"><i class="ax-l" style="--x:0%">${esc(y0)}</i>`
+    + (mid ? `<i style="--x:${((mid * 12 - lo) / Math.max(1, hi - lo) * 100).toFixed(1)}%">${mid}</i>` : '') + `<i class="ax-r" style="--x:100%">${esc(y1)}</i></span></span>`;
+  return `<table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
+    + _urlTh('address', t('urls.col.addr'), 'u-addr') + `<th scope="col" class="u-kind">${esc(t('urls.col.kind'))}</th><th scope="col" class="u-state">${esc(t('rp.col.state'))}</th>`
+    + _urlTh('first_seen', t('rp.col.first_s'), 'u-first') + _urlTh('last_seen', t('rp.col.last_s'), 'u-last')
+    + `<th scope="col" class="u-frieze">${axis}<span class="sr-only">${esc(t('urls.col.answers'))}</span></th>`
+    + _urlTh('captures', t('urls.col.caps'), 'u-caps t-right')
+    + `</tr></thead><tbody id="u-list"></tbody></table>`;
 }
 // The addresses an HTML export embedded (routers/public._export_urls).
 function _urlsExcerpt() {
@@ -8766,15 +8822,17 @@ function _urlsDrawList() {
   const m = _urlsMeta() || {};
   const lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
   if (_urls.error) {
-    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(_urls.error)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="u-empty">${esc(_urls.error)}</td></tr>`;
   } else if (_urls.key === null) {
-    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(t('urls.loading'))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="u-empty">${esc(t('urls.loading'))}</td></tr>`;
   } else {
     body.innerHTML = _urls.items.length ? _urls.items.map((u, i) => _urlRow(u, i, lo, hi)).join('')
-      : `<tr><td colspan="6" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
+      : `<tr><td colspan="7" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
   }
   const said = _urls.key === null || IS_EXPORT ? '' : (_urls.error || t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total)));
-  if (count) count.textContent = _urls.error ? '' : said;
+  const total = document.getElementById('u-total');
+  if (total) total.textContent = _urls.error || _urls.key === null ? '' : nfmt(_urls.total);
+  if (count) count.textContent = _urls.error || _urls.items.length >= _urls.total ? '' : t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total));
   if (said) _r2Announce(said);
   if (more) more.innerHTML = _urls.next && !_urls.error
     ? `<button type="button" class="btn" data-fk="umore" onclick="urlsMore(this)">${esc(t('urls.more'))}</button>` : '';
@@ -8847,6 +8905,8 @@ function _urlsChanged(typing) {
   clearTimeout(_urls.timer);
   const go = () => { _r2SyncUrl(!typing); _urlsExportLinks(); _urlsFetch(false); };
   if (typing) { _urls.timer = setTimeout(go, 250); return; }
+  report2RenderStrata();
+  report2RenderRail();
   report2RenderMain();
   _r2SyncUrl(true);
   _urlsExportLinks();
@@ -9370,7 +9430,7 @@ function report2ShowMore(btn) {
     const block = anchor.closest('.r2-catblock');
     const note = !lanes && block && block.querySelector('.r2-dhead .r2-filtered');
     if (note) note.textContent = _r2ShownNote(shown, list.length, cat === '__list__' ? list.length : (_r2.byCat.get(cat) || []).length);
-    const next = lanes ? _r2MoreHTML(kind, cat, shown, list.length) : _r2MoreRow(cat, shown, list.length, _r2.multi);
+    const next = lanes ? _r2LanesMore(shown, list.length) : _r2MoreRow(cat, shown, list.length, _r2.multi);
     anchor.insertAdjacentHTML('afterend', next);
     const after = anchor.nextElementSibling;
     anchor.remove();
@@ -9540,6 +9600,7 @@ function report2OpenRow(row) {
   const i = parseInt(row.dataset.i, 10);
   const f = _r2.findings[i];
   if (!f) return;
+  _r2.openRow = row;
   openFindingDrawer(f.id);
 }
 // A click on the free space of a row opens its detail. Not a click on one of
@@ -9554,11 +9615,13 @@ document.addEventListener('click', (ev) => {
 });
 
 /* ---- Timeline ----
-   One axis for the whole view, each year at its true place. It answers what
-   the list cannot: when values appeared, when the site took them down, which
-   categories were alive when, and how the values one is following lived. It
-   shows the rows of the table: the same category, tier, filter, presence and
-   period. */
+   The strata over the page show the values on record; this view shows what
+   moved. A table, one column of it an axis of the years: what appeared and
+   what was proved gone, then each category, then the values one follows, and
+   the log of every event. It holds the rows of the findings table: the same
+   category, level, filter, state and period. Whatever is drawn leads back to
+   the values: a year of a category lists them, a year of the first two lines
+   narrows the log. */
 function _r2TlCats(rows) {
   const by = new Map();
   for (const f of rows) {
@@ -9571,30 +9634,58 @@ function _r2TlCats(rows) {
     .map(([cat, list]) => ({ cat, list }));
 }
 let _r2Tl = null;        // the years of the timeline being drawn
-// A category's lane: how many of its values were on record each year, each
-// lane on its own scale (its count says its size). The box ticks it into the
-// comparison above the lanes, what 2.x called composing the activity: the
+// A category's line: how many of its values were on record each year, each
+// line on its own scale (its count says its size). The box ticks it into the
+// comparison above the others, what 2.x called composing the activity: the
 // categories one chose, side by side, out of a list of fifty.
 function _r2TlLane(entry, opts) {
   const o = (opts && typeof opts === 'object') ? opts : {};
-  const yc = _r2YearCounts(entry.list);
+  const yc = _r2YearCounts(entry.list), name = catLabel(entry.cat);
   const max = Math.max(1, ...yc.alive);
-  const w = 100 / yc.n;
   const cells = yc.alive.map((c, i) => c
-    ? `<i style="left:${(i * w).toFixed(2)}%;width:${w.toFixed(2)}%;--o:${(0.18 + 0.82 * c / max).toFixed(2)}" title="${yc.lo + i}: ${c}"></i>` : '').join('');
-  const tier = _r2Tier(entry.cat).toLowerCase();
+    ? `<i data-y="${yc.lo + i}" style="${_r2TlAt(i, yc.n)};--o:${Math.round(18 + 82 * c / max)}%" title="${escAttr(`${name}, ${yc.lo + i}: ${nfmt(c)}`)}"></i>` : '').join('');
+  const said = yc.alive.map((c, i) => `${yc.lo + i}: ${c}`).join(', ');
   const on = report2State.tlCmp.includes(entry.cat);
-  const box = `<input type="checkbox" class="r2-tlcmp" data-cat="${escAttr(entry.cat)}" data-fk="${o.inCmp ? 'tlcmp-in' : 'tlcmp'}:${escAttr(entry.cat)}"${on ? ' checked' : ''}`
-    + ` aria-label="${escAttr(t('rp.tl.cmp_box').replace('{c}', () => catLabel(entry.cat)))}" onclick="report2TlCompare(this.dataset.cat, this.checked)">`;
-  return `<div class="r2-lane r2-lane-cmp">${box}<span class="r2-lbl lvl tier-${tier}" title="${escAttr(catLabel(entry.cat))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(entry.cat))}</span><span class="r2-c">${nfmt(entry.list.length)}</span></span>`
-    + `<div class="r2-track r2-density">${cells}</div></div>`;
+  return `<tr class="r2-lane r2-lane-cmp"><td class="c-sel"><input type="checkbox" class="r2-tlcmp" data-cat="${escAttr(entry.cat)}" data-fk="${o.inCmp ? 'tlcmp-in' : 'tlcmp'}:${escAttr(entry.cat)}"${on ? ' checked' : ''}`
+    + ` aria-label="${escAttr(t('rp.tl.cmp_box').replace('{c}', () => name))}" onclick="report2TlCompare(this.dataset.cat, this.checked)"></td>`
+    + `<td class="tl-name"><button type="button" class="lvl tier-${_r2Tier(entry.cat).toLowerCase()} tl-go" onclick="report2TlOpen(${jsArg(entry.cat)})"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(name)}</span></button></td>`
+    + `<td class="t-num tl-n">${nfmt(entry.list.length)}</td>`
+    + `<td class="tl-track"><span class="r2-density" role="img" aria-label="${escAttr(said)}" onclick="report2TlYear(event, ${jsArg(entry.cat)})">${cells}</span></td></tr>`;
+}
+// Where a year sits on the axis of the view, as a left and a width.
+function _r2TlAt(i, n) { return `left:${(i / n * 100).toFixed(2)}%;width:${(100 / n).toFixed(2)}%`; }
+// A year pressed on the line of a category: its values on record that year.
+function report2TlYear(ev, cat) {
+  const y = Number(ev.target.dataset && ev.target.dataset.y);
+  if (!y) return;
+  report2State.period = { from: y, to: y };
+  report2TlOpen(cat);
+}
+// A category pressed in the timeline: its findings. With words in the search
+// it is narrowed to that category, never widened from it.
+function report2TlOpen(cat) {
+  report2State.view = 'cats';
+  report2State.filterCat = null;
+  report2OpenCat(cat, true);
+}
+// One of the first two lines: how many values appeared, or were proved gone,
+// each year. A bar narrows the log to that year.
+function _r2TlMoves(kind, counts, yc) {
+  const max = Math.max(1, ...counts), total = counts.reduce((a, c) => a + c, 0);
+  const name = t(kind === 'up' ? 'rp.tl.up' : 'rp.tl.down');
+  const picked = report2State.log || {};
+  const bars = counts.map((c, i) => c
+    ? `<button type="button" class="tl-bar is-${kind}${picked.kind === kind && Number(picked.year) === yc.lo + i ? ' is-on' : ''}" tabindex="-1" style="${_r2TlAt(i, yc.n)}" title="${escAttr(`${name}, ${yc.lo + i}: ${nfmt(c)}`)}" onclick="report2TlLog(${jsArg(kind)}, ${Number(yc.lo + i)}, true)"><i style="height:${Math.max(6, Math.round(c / max * 100))}%"></i></button>` : '').join('');
+  return `<tr class="tl-moves"><td class="c-sel"></td><td class="tl-name">${kind === 'down' ? '<span class="glyph glyph-removed" aria-hidden="true"></span>' : '<span class="glyph glyph-up" aria-hidden="true"></span>'}${esc(name)}</td>`
+    + `<td class="t-num tl-n">${nfmt(total)}</td><td class="tl-track"><span class="tl-bars" role="group" aria-label="${escAttr(name + ', ' + counts.map((c, i) => `${yc.lo + i}: ${c}`).join(', '))}">${bars}</span></td></tr>`;
 }
 // The ticked categories, side by side, in the order they were ticked.
 function _r2TlCompareHTML(cats) {
   const picked = report2State.tlCmp.map(c => cats.find(e => e.cat === c)).filter(Boolean);
-  if (!picked.length) return `<p class="meta">${esc(t('rp.tl.cmp_hint'))}</p>`;
-  return `<div class="r2-lanes">${picked.map(e => _r2TlLane(e, { inCmp: true })).join('')}</div>`
-    + `<button type="button" class="btn btn-ghost btn-sm r2-tlcmp-clear" onclick="report2TlCompare(null, false)">${esc(t('rp.tl.cmp_clear'))}</button>`;
+  if (!picked.length) return '';
+  return `<tbody class="r2-tlsec-cmp"><tr class="r2-grow"><th scope="rowgroup" colspan="4"><span class="r2-gl" tabindex="-1">${esc(t('rp.tl.cmp'))}</span>`
+    + `<button type="button" class="btn-link r2-tlcmp-clear" onclick="report2TlCompare(null, false)">${esc(t('rp.tl.cmp_clear'))}</button></th></tr>`
+    + picked.map(e => _r2TlLane(e, { inCmp: true })).join('') + `</tbody>`;
 }
 function report2TlCompare(cat, on) {
   const s = report2State;
@@ -9602,80 +9693,108 @@ function report2TlCompare(cat, on) {
   else if (on && !s.tlCmp.includes(cat)) s.tlCmp = s.tlCmp.concat(cat).slice(-R2_CMP_MAX);
   else if (!on) s.tlCmp = s.tlCmp.filter(c => c !== cat);
   // The box keeps the focus where it was ticked; one unticked inside the
-  // comparison is gone, and the focus goes to the heading of the comparison.
+  // comparison is gone, and the focus goes to the heading of the list.
   const fk = _r2FocusKey();
   const y = window.scrollY;
   report2RenderMain();
   window.scrollTo(0, y);
   _r2SyncUrl(false);
-  _r2Refocus(fk, '#r2-main .r2-tlsec-cmp h3');
+  _r2Refocus(fk, '#r2-main .r2-tlsec-bycat .r2-gl');
 }
 const R2_CMP_MAX = 8;    // categories compared at once
 function _r2TlAxis(y0, y1) {
-  const n = y1 - y0 + 1;
-  const step = n <= 10 ? 1 : n <= 20 ? 2 : 5;
-  let out = '';
-  for (let y = y0; y <= y1; y++) {
-    if ((y - y0) % step && y !== y1) continue;
-    out += `<i style="--x:${((y - y0 + 0.5) / n * 100).toFixed(2)}%">${y}</i>`;
-  }
-  return `<div class="r2-years axis">${out}</div>`;
+  const rows = Years.axis(Array.from({ length: y1 - y0 + 1 }, (_, i) => ({ y: y0 + i })));
+  return `<span class="tl-axis" aria-hidden="true">` + rows.map(a =>
+    `<i class="${a.minor ? 'is-minor' : ''}" style="left:${((a.i + 0.5) / (y1 - y0 + 1) * 100).toFixed(2)}%">${a.y}</i>`).join('') + `</span>`;
 }
 function report2TimelineHTML() {
   const { rows } = _r2List();
   const dated = rows.filter(f => _r2Month(f.first_seen) != null);
   if (!dated.length) {
-    return `<div class="r2-catblock r2-tl-empty"><div class="empty">${icon('gantt', 'ic-lg')}<h3>${esc(t('rp.tl.empty'))}</h3><p>${esc(t('rp.tl.empty_p'))}</p></div></div>`;
+    return `<div class="r2-catblock r2-tl-empty"><div class="empty"><h3>${esc(t('rp.tl.empty'))}</h3><p>${esc(t('rp.tl.empty_p'))}</p></div></div>`;
   }
-  const yc = _r2YearCounts(dated);
-  const label = (arr) => arr.map((c, i) => `${yc.lo + i}: ${c}`).join(', ');
-  const peak = (arr) => { let k = 0; arr.forEach((c, i) => { if (c > arr[k]) k = i; }); return arr[k] ? { y: yc.lo + k, n: arr[k] } : null; };
-  const pUp = peak(yc.up), pDown = peak(yc.down);
-  const cats = _r2TlCats(dated);
+  const yc = _r2YearCounts(dated), cats = _r2TlCats(dated);
   const nLanes = Math.min(cats.length, Math.max(R2_LANES, report2State.rows['lanes:__tl__'] || 0));
+  return `<div class="r2-catblock r2-tl">`
+    + `<div class="r2-dhead"><h2 class="r2-name">${esc(t('Timeline'))}</h2><span class="r2-cnt">${nfmt(dated.length)}</span>`
+    + (dated.length < rows.length ? `<span class="r2-filtered">${esc(t('rp.tl.undated').replace('{n}', nfmt(rows.length - dated.length)))}</span>` : '') + `</div>`
+    + `<p class="r2-ddesc">${esc(t('rp.tl.cmp_hint'))}</p>`
+    + `<table class="dt tl-dt"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.tl.cmp'))}</span></th><th scope="col" class="tl-name">${esc(t('rp.col.cat'))}</th>`
+    + `<th scope="col" class="t-right tl-n">${esc(t('rp.table'))}</th><th scope="col" class="tl-track">${_r2TlAxis(yc.lo, yc.hi)}<span class="sr-only">${esc(t('rp.tl.bycat'))}</span></th></tr></thead>`
+    + `<tbody>${_r2TlMoves('up', yc.up, yc)}${_r2TlMoves('down', yc.down, yc)}</tbody>`
+    + _r2TlCompareHTML(cats)
+    + `<tbody class="r2-tlsec-bycat"><tr class="r2-grow"><th scope="rowgroup" colspan="4"><span class="r2-gl">${esc(t('rp.tl.bycat'))}</span></th></tr>`
+    + cats.slice(0, nLanes).map(_r2TlLane).join('') + _r2LanesMore(nLanes, cats.length) + `</tbody></table>`
+    + _r2TlFollowed() + report2Favicons() + _r2TlLog(dated, yc) + `</div>`;
+}
+// The bar under the first lanes, in a line of the same table.
+function _r2LanesMore(shown, total) {
+  const bar = _r2MoreHTML('lanes', '__tl__', shown, total);
+  return bar ? `<tr class="r2-more-row"><td colspan="4">${bar}</td></tr>` : '';
+}
+// The values ticked in the findings, on the lines of the findings table: the
+// box lets go of one, the line opens its detail.
+function _r2TlFollowed() {
   const followed = _r2Selected().filter(f => _r2Month(f.first_seen) != null);
-  // The log: what appeared and what was taken down, month by month, newest first.
+  if (!followed.length) return `<p class="tl-hint">${esc(t('rp.tl.follow_hint'))}</p>`;
+  const s = report2State, g = s.group;
+  s.group = ''; _r2.multi = true;
+  let body = '';
+  try { body = _r2Rows(followed); } finally { s.group = g; }
+  const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
+  return `<section class="tl-sec r2-follow"><div class="r2-dhead"><h2 class="r2-name">${esc(t('rp.tl.followed'))}</h2><span class="r2-cnt">${nfmt(followed.length)}</span></div>`
+    + `<div class="dt-wrap"><table class="dt findings"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.sel.all'))}</span></th>${th('c-val', 'rp.col.value')}${th('c-cat', 'rp.col.cat')}`
+    + th('c-first', 'rp.col.first_s') + th('c-last', 'rp.col.last_s') + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
+    + th('c-state', 'rp.col.state') + th('c-occ t-right', 'rp.col.occ') + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+}
+/* The log: what appeared and what was proved gone, the latest first. An
+   event of appearance leads to the first capture that shows the value, one
+   of removal to the last. */
+function _r2TlLog(dated, yc) {
+  const pick = report2State.log || (report2State.log = { kind: '', year: '' });
   const ev = [];
   for (const f of dated) {
     ev.push({ mi: _r2Month(f.first_seen), kind: 'up', f });
     if (_r2IsRemoved(f) && f.last_seen) ev.push({ mi: _r2Month(f.last_seen), kind: 'down', f });
   }
-  ev.sort((x, y) => y.mi - x.mi || (x.kind === 'down' ? -1 : 1));
-  const cap = report2State.feedAll ? ev.length : R2_LOG;
-  const log = ev.slice(0, cap).map(e => {
-    const when = (e.kind === 'up' ? e.f.first_seen : e.f.last_seen) || '';
-    const src = e.kind === 'down' && e.f.metadata && _safeHref(e.f.metadata.source_url)
-      ? ` <a href="${_safeHref(e.f.metadata.source_url)}" target="_blank" rel="noopener">${esc(t('rp.tl.first_capture'))} ↗</a>` : '';
-    return `<div class="r2-ev ${e.kind}"><span class="r2-when">${esc(when)}</span><span class="r2-mk" aria-hidden="true"></span>`
-      + `<span class="r2-txt">${_r2Cut(e.f.value, 72)} <span class="r2-verb">${esc(t(e.kind === 'up' ? 'appeared' : 'removed'))}</span>`
-      + ` <span class="r2-sub">${esc(catLabel(e.f.category))}${e.f.occurrences ? ' · ' + nfmt(Number(e.f.occurrences) || 1) + '×' : ''}</span>${src}</span></div>`;
-  }).join('');
-  const axis = _r2TlAxis(yc.lo, yc.hi);
-  const row = (name, bars, note) => `<div class="r2-tlrow"><span class="r2-tlrow-h">${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</span>${bars}</div>`;
-  return `<div class="r2-catblock r2-tl">`
-    + `<div class="r2-dhead"><h2 class="r2-name">${esc(t('Timeline'))}</h2><span class="r2-cnt">${nfmt(dated.length)}</span>`
-    + (dated.length < rows.length ? `<span class="r2-filtered">${esc(t('rp.tl.undated').replace('{n}', rows.length - dated.length))}</span>` : '') + `</div>`
-    + `<p class="r2-ddesc">${esc(t('rp.tl.desc'))}</p>`
-    + `<section class="r2-tlsec card">`
-    + `<div class="r2-tlrow r2-tlaxis"><span class="r2-tlrow-h"></span>${axis}</div>`
-    + row(t('rp.tl.alive'), _r2Bars(yc.alive, 'r2-bars-alive', label(yc.alive)))
-    + row(t('appeared'), _r2Bars(yc.up, 'r2-bars-up', label(yc.up)), pUp ? t('rp.tl.peak').replace('{y}', pUp.y).replace('{n}', pUp.n) : '')
-    + row(t('removed'), yc.down.some(Boolean) ? _r2Bars(yc.down, 'r2-bars-down', label(yc.down)) : `<p class="meta">${esc(t('rp.tl.no_removal'))}</p>`, pDown ? t('rp.tl.peak').replace('{y}', pDown.y).replace('{n}', pDown.n) : '')
-    + `</section>`
-    + `<section class="r2-tlsec card r2-tlsec-cmp"><h3 class="ov" tabindex="-1">${esc(t('rp.tl.cmp'))}</h3>${_r2TlCompareHTML(cats)}</section>`
-    + `<section class="r2-tlsec card r2-tlsec-bycat"><h3 class="ov">${esc(t('rp.tl.bycat'))}</h3>`
-    + `<div class="r2-lanes">${cats.slice(0, nLanes).map(_r2TlLane).join('')}${_r2MoreHTML('lanes', '__tl__', nLanes, cats.length)}</div></section>`
-    + `<section class="r2-tlsec card"><h3 class="ov">${esc(t('rp.tl.followed'))}</h3>`
-    + (followed.length
-      ? `<div class="r2-follow">${followed.map(f => `<div class="r2-lane"><span class="r2-lbl">${_r2Cut(f.value, 40, 'r2-k')}</span><span class="r2-track">${_r2Trace(f)}</span></div>`).join('')}</div>`
-      : `<p class="meta">${esc(t('rp.tl.follow_hint'))}</p>`)
-    + `</section>`
-    + report2Favicons()
-    + `<section class="r2-tlsec card r2-feed"><h3 class="ov">${esc(t('rp.tl.log'))}</h3>`
-    + `<div class="r2-evleg"><span><i class="up"></i> ${t('appeared')}</span><span><i class="down"></i> ${t('removed')}</span></div>`
-    + log
-    + (ev.length > cap ? `<button class="btn btn-sm r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', ev.length - cap))}</button>` : '')
-    + `</section></div>`;
+  const list = ev.filter(e => (!pick.kind || e.kind === pick.kind) && (!pick.year || Math.floor(e.mi / 12) === Number(pick.year)));
+  list.sort((x, y) => y.mi - x.mi || (x.kind === y.kind ? 0 : x.kind === 'down' ? -1 : 1));
+  const cap = report2State.feedAll ? list.length : R2_LOG;
+  const day = (p) => p.ts.replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3');
+  const line = (e) => {
+    const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), p = up ? pages[0] : pages[pages.length - 1];
+    return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc((up ? f.first_seen : f.last_seen) || '')}</td>`
+      + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
+      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span></td>`
+      + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
+      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
+      + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
+  };
+  const opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
+  let years = opt('', pick.year, t('scope.years.all'));
+  for (let y = yc.hi; y >= yc.lo; y--) years += opt(y, pick.year, y);
+  return `<section class="tl-sec r2-feed" id="tl-log"><div class="r2-dhead"><h2 class="r2-name" tabindex="-1">${esc(t('rp.tl.log'))}</h2><span class="r2-cnt">${nfmt(list.length)}</span>`
+    + `<span class="r2-dtools"><label class="r2-groupby"><span class="sr-only">${esc(t('rp.tl.event'))}</span><select class="input input-sm" data-fk="tllog:kind" onchange="report2TlLog(this.value, null)">`
+    + opt('', pick.kind, t('rp.tl.both')) + opt('up', pick.kind, t('rp.tl.up')) + opt('down', pick.kind, t('rp.tl.down')) + `</select></label>`
+    + `<label class="r2-groupby"><span class="sr-only">${esc(t('rp.period'))}</span><select class="input input-sm" data-fk="tllog:year" onchange="report2TlLog(null, this.value)">${years}</select></label></span></div>`
+    + (list.length ? `<table class="dt tl-log"><thead><tr><th scope="col" class="tl-when">${esc(t('rp.tl.date'))}</th><th scope="col" class="tl-what">${esc(t('rp.tl.event'))}</th><th scope="col">${esc(t('rp.col.value'))}</th>`
+      + `<th scope="col" class="tl-cat">${esc(t('rp.col.cat'))}</th><th scope="col" class="tl-proof">${esc(t('rp.tl.proof'))}</th><th scope="col" class="tl-open"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>`
+      + list.slice(0, cap).map(line).join('') + `</tbody></table>` : `<p class="tl-hint">${esc(t(pick.kind === 'down' && !pick.year ? 'rp.tl.no_removal' : 'rp.tl.no_event'))}</p>`)
+    + (list.length > cap ? `<button type="button" class="btn r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', nfmt(list.length - cap)))}</button>` : '')
+    + `</section>`;
+}
+// The events of the log, by kind and by year: from its two lists, or from a
+// bar of the first two lines, pressed again to take them all back.
+function report2TlLog(kind, year, bar) {
+  const p = report2State.log || (report2State.log = { kind: '', year: '' });
+  const same = bar && p.kind === kind && Number(p.year) === Number(year);
+  if (kind !== null) p.kind = same ? '' : ['up', 'down'].includes(kind) ? kind : '';
+  if (year !== null) p.year = same ? '' : (Number(year) || '');
+  report2State.feedAll = false;
+  const y = window.scrollY;
+  report2RenderMain();
+  window.scrollTo(0, y);
+  if (bar && !same) document.getElementById('tl-log')?.scrollIntoView({ block: 'start', behavior: _motionOk() ? 'smooth' : 'auto' });
 }
 // The button goes with the cut it lifts: the first event it brought takes
 // the focus.
@@ -9742,13 +9861,12 @@ function report2Favicons() {
     const m = f.metadata || {};
     const hash = (m.md5 || m.sha256 || '').slice(0, 8);
     const span = [f.first_seen, f.last_seen].filter(Boolean).join(' → ');
-    return `<div class="r2-favera">${_r2FavTile(f)}
-      <span class="r2-favm"><b>${esc(span || '·')}</b>${hash ? esc(hash) : ''}</span></div>`;
-  }).join('<span class="r2-favarr">→</span>');
+    return `<li class="r2-favera">${_r2FavTile(f)}<span class="r2-favm">${esc(span || '·')}${hash ? `<code>${esc(hash)}</code>` : ''}</span></li>`;
+  }).join('');
   const rest = report2State.favAll ? 0 : favs.length - 6;
-  return `<section class="r2-tlsec card r2-favstrip"><h3 class="ov r2-favlbl">${t('Favicon over time')}</h3><div class="r2-favrow">${cells}`
-    + (rest > 0 ? `<button type="button" class="btn btn-sm r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
-    + `</div></section>`;
+  return `<section class="tl-sec r2-favstrip"><div class="r2-dhead"><h2 class="r2-name">${esc(t('Favicon over time'))}</h2><span class="r2-cnt">${nfmt(favs.length)}</span></div><ul class="r2-favrow">${cells}</ul>`
+    + (rest > 0 ? `<button type="button" class="btn r2-favmore" onclick="report2FavAll()">${esc(t('more.fav').replace('{n}', nfmt(rest)))}</button>` : '')
+    + `</section>`;
 }
 function report2FavAll() {
   report2State.favAll = true;
@@ -9895,6 +10013,7 @@ function renderV2InLegacyView(job) {
   report2State.pick = null;
   report2State.hlAll = false;
   report2State.feedAll = false;
+  report2State.log = null;
   report2State.view = 'cats';
   report2State.group = '';
   report2State.rows = {};
@@ -10340,10 +10459,14 @@ function closeFindingDrawer() {
 function report2Step(by) {
   const rows = [...document.querySelectorAll('#r2-main .r2-row[data-i]')];
   if (!rows.length) return;
-  const at = rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
+  // The log names a value twice, when it came and when it went: the line
+  // last stepped on or clicked counts, not the first that holds it.
+  const here = rows.indexOf(_r2.openRow);
+  const at = here >= 0 && Number(_r2.openRow.dataset.i) === _r2.openIdx ? here : rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
   const row = rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + by))];
   const f = _r2.findings[Number(row.dataset.i)];
   if (!f) return;
+  _r2.openRow = row;
   openFindingDrawer(f.id);
   row.scrollIntoView({ block: 'nearest' });
 }
