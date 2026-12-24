@@ -95,6 +95,33 @@ address runs at a time; a second one waits for it. With the switch off, a
 `error: "commoncrawl_disabled"`. `selected_snapshots` is refused with another
 source (`422`, `error: "selection_unsupported"`).
 
+### POST /api/scan/files
+
+Which scripts, `robots.txt` and sitemaps a scan would read with
+`config.site_files`, and what it takes from its pages. The body is the one of
+`POST /api/scan`, `selected_snapshots` included; nothing is queued. Read from
+the capture index this server already holds: archive.org is asked nothing.
+
+```json
+{
+  "domain": "example.com", "requests": 625, "pages": 613, "files": 12,
+  "by_kind": { "script": 7, "robots": 3, "sitemap": 2 },
+  "pages_left_out": 12, "candidates": 12,
+  "left_out": { "same_content": 383, "library": 1 },
+  "reason": null,
+  "chosen": [ { "timestamp": "20181103101500", "url": "https://www.example.com/assets/config.js", "kind": "script" } ],
+  "listed": 12
+}
+```
+
+`requests` is the number of captures the scan asks for, the same with the option
+as without. `candidates` counts the contents worth reading, `left_out` those
+that are not, by reason (`same_content`, `library`, `vendor`), and `chosen`
+lists 200 files at most. When none is read, `reason` says why: `none` (nothing
+to read in the index), `few_pages` (under five pages), `old_index` (the index
+kept here was read before the files were listed in it; it is not asked again),
+`no_index`, `commoncrawl`. `422` when `config.site_files` is not set.
+
 ### POST /api/scan
 
 Submit a full scan. Returns immediately with a job id and the public `url_id`
@@ -111,7 +138,8 @@ of the future report; the scan itself runs through the queue.
     "date_to": "2026-01",
     "exclude_keywords": ["blog"],
     "categories": ["emails", "subdomains"],
-    "source": "wayback"
+    "source": "wayback",
+    "site_files": false
   }
 }
 ```
@@ -126,6 +154,9 @@ Dates are `YYYY-MM`. `source` is the archive read:
 `"wayback"` (the default), and, only when `COMMONCRAWL_ENABLED` is set,
 `"commoncrawl"` or `"both"` (one report from the two archives; see
 [ARCHITECTURE.md](ARCHITECTURE.md#common-crawl-a-second-archive-off-by-default)).
+`site_files` (false by default) also reads scripts, `robots.txt` and sitemaps, in
+the place of one page in five at most and never on top of them; a recent scan
+kept is then not handed back in place of a new one.
 Two more fields sit beside `config`:
 
 - `force` (boolean): scan again even though a recent scan of the domain

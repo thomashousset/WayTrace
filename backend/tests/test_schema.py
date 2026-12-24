@@ -101,6 +101,8 @@ META = {
     "urls": F(OBJ),
     # Only where pages are kept on disk (services/page_cache.py).
     "pages_from_cache": F(INT, required=False),
+    # Only on a scan asked to read them (services/site_files.py).
+    "site_files": F(OBJ, required=False),
     # Only on a scan that read Common Crawl (services/sources.py).
     "source": F(STR, required=False, enum={"commoncrawl", "both"}),
     "sources": F(LIST, required=False),
@@ -186,6 +188,8 @@ FINDING = {
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
     "pages": F(STR, required=False),
+    # Only when a file of the site showed it (services/site_files.py).
+    "read_in": F(LIST, required=False),
     # Only on a scan that read Common Crawl: what each archive saw.
     "sources": F(OBJ, required=False),
 }

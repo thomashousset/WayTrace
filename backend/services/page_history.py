@@ -612,7 +612,7 @@ def _row(op: str, line: str, said: str | None, parts: list | None) -> dict:
 # ---------------------------------------------------------------------------
 
 # Why a capture says nothing: its text was not kept, or is not the page's.
-NO_TEXT = ("empty", "limit", "other_archive", "not_recorded")
+NO_TEXT = ("file", "empty", "limit", "other_archive", "not_recorded")
 NOT_THE_PAGE = ("challenge", "outage", "shell")
 
 
@@ -634,7 +634,8 @@ def notes_of(pages: list[dict], same: list[tuple] = ()) -> dict:
         # longer look like one that was.
         cut = page.get("truncated") or len(page.get("text") or "") >= FTS_MAX_CHARS_PER_PAGE
         said += ["truncated"] if cut else []
-        said += ["empty"] if not page.get("text") and not page.get("unextracted") else []
+        # A script has no visible text, and its own was not kept (routers/scan.py).
+        said += ["file" if page.get("file") else "empty"] if not page.get("text") and not page.get("unextracted") else []
         out[address] += [[page["timestamp"], what] for what in said]
     for url, timestamp, from_url, from_timestamp in same:
         address = address_of(url)
@@ -705,6 +706,8 @@ def captures_by_address(table: list | None, stored: list[tuple], notes: dict | N
             capture.why = capture.why if capture.why in NOT_THE_PAGE else None
         elif same is not None:
             capture.content, capture.page, capture.why = same, texts.get(same), None
+            if capture.page is None and any(n[1] == "file" for n in said.get((address_of(same[1]), same[0]), ())):
+                capture.why = "file"
         if capture.page is None and capture.why is None:
             capture.why = ("not_recorded" if notes is None else "other_archive" if link else
                            "limit" if partial else "not_recorded")

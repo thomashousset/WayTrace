@@ -377,16 +377,23 @@ async def open_scan(job: dict | None, snapshots: list[dict], decode: Callable) -
     return ScanPages(folder, url_id, decode)
 
 
-async def held(snapshots: list[dict]) -> int:
-    """How many of these captures would not be asked for."""
+async def which_held(snapshots: list[dict]) -> set[tuple[str, str]]:
+    """The (timestamp, url) of those of these captures that would not be
+    asked for."""
     folder = _folder() if enabled() else None
     if folder is None:
-        return 0
+        return set()
 
-    def _count() -> int:
+    def _look() -> set[tuple[str, str]]:
         there = {name for at, _size, name in _pages(folder) if not _too_old(at)}
-        return sum(_name(_key(s["timestamp"], s["url"])) in there for s in snapshots)
-    return await asyncio.to_thread(_count)
+        return {(s["timestamp"], s["url"]) for s in snapshots if _name(_key(s["timestamp"], s["url"])) in there}
+    return await asyncio.to_thread(_look)
+
+
+async def held(snapshots: list[dict]) -> int:
+    """How many of these captures would not be asked for."""
+    there = await which_held(snapshots)
+    return sum((s["timestamp"], s["url"]) in there for s in snapshots)
 
 
 # ---------------------------------------------------------------------------
