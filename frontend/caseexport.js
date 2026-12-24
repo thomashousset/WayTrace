@@ -211,6 +211,8 @@ const CaseExport = (() => {
       case 'related_domains': add('host', host(m.domain), { own: true, said: m.strength === 'declared' ? m.relation : '' }); break;
       // The bucket is in the host, or the host says nothing of whose it is.
       case 'cloud_buckets': { const h = host(v.split('/')[0]), name = String(m.bucket || '').split(':').pop().toLowerCase(); if (h && name && (h.startsWith(name + '.') || name.startsWith(h))) add('host', h); break; }
+      // Under the domain of its network, as value_keys.py has it: "srv-files01" alone is in many offices.
+      case 'internal_hosts': if (m.kind === 'suffix' && v.split('.').length > 2) add('host', host(v)); break;
       case 'internal_ips': { const a = ip(v); if (a) out.push(a); break; }
       case 'technologies': add('software', clean(m.technology || v), { version: clean(m.version || '') }); break;
       case 'js_libraries': add('software', clean(m.library), { version: clean(m.version || '') }); break;

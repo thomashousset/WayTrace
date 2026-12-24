@@ -78,6 +78,17 @@ def test_the_same_account_under_two_findings_is_one_card():
 
 # --- people with the same name --------------------------------------------------
 
+def test_a_machine_and_a_company_of_europe_have_their_card():
+    cards = _by(_build([_f("internal_hosts", "SQL01.corp.acme.local", kind="suffix"), _f("connection_strings", "mssql://sa:****@sql01.corp.acme.local/crm", type="mssql"),
+                        _f("internal_hosts", "srv-files01", kind="share"), _f("internal_hosts", "localhost.localdomain", kind="suffix"),
+                        _f("company_registrations", "HRB 41877 Köln", country="DE", kind="register"),
+                        _f("company_registrations", "DE994120587", country="DE", kind="vat"), _f("html_comments", "VAT DE994120587")]))
+    assert cards["sql01.corp.acme.local"]["kind"] == "host" and len(cards["sql01.corp.acme.local"]["on"]) == 2
+    assert cards["srv-files01"]["kind"] == "host" and "localhost.localdomain" not in cards
+    assert cards["HRB 41877 Köln"]["kind"] == "company" == cards["DE994120587"]["kind"]
+    assert cards["DE994120587"]["leaves"] == ["VAT DE994120587"]
+
+
 def test_an_address_two_names_fit_goes_to_neither():
     cards = _by(_build([_person("Jeanne Martin"), _person("Jean Martin"), _mail("j.martin@acme.example"), _mail("jean.martin@acme.example")]))
     assert all(len(c["on"]) == 1 for c in cards.values())
