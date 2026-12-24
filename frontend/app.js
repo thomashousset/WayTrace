@@ -993,6 +993,7 @@ const I18N_EN = {
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
+  'kb.hint': "keyboard shortcuts",
   'rp.st.removed': "Removed",
   'lvl.background': "Background",
   'lvl.context': "Context",
@@ -7821,7 +7822,7 @@ const _r2Read = {
   raw: (f) => String(f.value || ''),
   text: (f) => f._txt != null ? f._txt : (f._txt = Query.fold(f.value + '\n' + _r2Notes(f).map(x => x[1]).join('\n'))),
   fields: (f) => _r2Notes(f).map(x => x[0]),
-  cat: (f) => { const c = f.category; return _r2CatWords[c] || (_r2CatWords[c] = [c, c.replace(/_/g, '-'), Query.fold(CAT_LABELS[c]).replace(/\s+/g, '-'), Query.fold(catLabel(c)).replace(/\s+/g, '-')]); },
+  cat: (f) => { const c = f.category; return _r2CatWords[c] || (_r2CatWords[c] = [c, c.replace(/_/g, '-'), Query.fold(CAT_LABELS[c]).replace(/\s+/g, '-'), Query.fold(I18N.fr[CAT_LABELS[c]]).replace(/\s+/g, '-')].filter(Boolean)); },
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
   pages: (f) => f._addr || (f._addr = _r2PagesOf(f).map(p => Query.fold(String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1')))),
@@ -9275,7 +9276,8 @@ function _r2GroupOf(f, by) {
   const p = _r2PagesOf(f)[0], addr = _r2Read.pages(f)[0];
   if (!p || !addr) return { key: '~', label: t('rp.g.nopage') };
   if (by === 'host') { const h = addr.split('/')[0]; return { key: h, label: h, term: ['host', h] }; }
-  return { key: p.n ? String(p.n).padStart(6, '0') : p.href, label: addr, sub: _urlDay(p.ts.replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3')), href: p.href, term: ['page', addr] };
+  // An address, whatever the capture: the dates are on the rows.
+  return { key: addr, label: addr, href: p.href, term: ['page', addr] };
 }
 function _r2Grouped(rows) {
   const by = report2State.group;
@@ -9292,7 +9294,6 @@ function _r2Grouped(rows) {
 function _r2GroupRow(g, multi) {
   const n = (_r2.groups && _r2.groups.get(g.key)) || 0;
   return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols(multi)}"><span class="r2-gl">${esc(g.label)}</span>`
-    + (g.sub ? `<span class="r2-gs">${esc(g.sub)}</span>` : '')
     + `<span class="r2-gn">${esc(t(n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(n)))}</span>`
     + (g.term ? `<button type="button" class="btn-link" onclick="report2AddTerm(${jsArg(g.term[0])}, ${jsArg(g.term[1])})">${esc(t('rp.g.only'))}</button>` : '')
     + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener">${esc(t('rp.fd.open'))}</a>` : '')

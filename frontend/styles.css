@@ -1973,7 +1973,7 @@
     /* The heading of a group of rows. */
     .r2-grow > th { height: 38px; padding: var(--sp-3) var(--sp-2) var(--sp-1); text-align: left; vertical-align: bottom; background: var(--bg); border-bottom: 1px solid var(--border); font: var(--fw-medium) var(--fs-base)/1.5 var(--font); color: var(--text); }
     .r2-gl { overflow-wrap: anywhere; }
-    .r2-gs, .r2-gn { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-gn { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-grow .btn-link { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-size: var(--fs-sm); }
     a.btn-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     a.btn-link:hover { text-decoration-color: var(--accent); }

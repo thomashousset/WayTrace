@@ -47,16 +47,14 @@ def _phone_css() -> str:
 
 # --- the view tabs ------------------------------------------------------------
 
-def test_the_view_tabs_keep_their_name_on_a_narrow_screen():
-    phone = _phone_css()
-    rule = phone[phone.index(".r2-views .seg-lbl"):]
-    rule = rule[:rule.index("}")]
-    assert "display: none" not in rule and "clip-path: inset(50%)" in rule
+def test_the_view_tabs_are_words_at_every_width():
     tabs = re.findall(r'<button id="r2-vbtn-[a-z]+"[^>]*>.*?</button>', INDEX)
-    assert len(tabs) == 3
+    assert len(tabs) == 5
     for tab in tabs:
         assert 'role="tab"' in tab and 'aria-controls="r2-main"' in tab
-        assert re.search(r'<span class="seg-lbl" data-i18n="[^"]+">\w+</span>', tab)
+        assert re.search(r'data-i18n="[^"]+">[\w ]+<', tab) and "<svg" not in tab
+    # On a phone the five of them scroll in their line, none is hidden.
+    assert ".r2-views { flex: 1 1 100%;" in _phone_css() and "overflow-x: auto" in _phone_css()
     assert 'id="r2-main" role="tabpanel"' in INDEX
     # One tab in the Tab order, the arrows for the others.
     assert 'onkeydown="report2ViewKey(event)"' in INDEX
@@ -71,11 +69,10 @@ def test_the_view_tabs_keep_their_name_on_a_narrow_screen():
 # and gives it back after; each such control carries its key.
 RENDERERS = {
     "report2Render": [],
-    "report2RenderSummary": ['data-fk="pres:'],
+    "report2RenderSummary": [],
     "report2RenderTokens": ['data-fk="tok:'],
     "report2RenderPeriod": ['id="r2-period-from"', 'id="r2-period-to"'],
-    "report2RenderOverview": ['data-fk="ov-toggle"'],
-    "report2RenderRail": ['data-fk="cat:', 'data-fk="tier:', 'data-fk="rail-all"', 'data-fk="rail-empty"'],
+    "report2RenderRail": ['data-fk="pres:', 'data-fk="cat:', 'data-fk="tier:', 'data-fk="rail-all"', 'data-fk="rail-empty"'],
     "report2RenderMain": [],
     "_urlsDrawList": ['data-fk="umore"'],
 }
@@ -91,8 +88,8 @@ def test_a_renderer_gives_the_focus_back_to_the_control_it_drew_again(name):
 
 
 def test_the_controls_drawn_inside_the_panels_carry_a_key():
-    assert 'data-fk="prow:' in _fn("_r2PresenceCard")
-    assert 'data-fk="hl:' in _fn("_r2HighlightsCard")
+    assert 'data-fk="hl:' in _fn("report2MarksHTML")
+    assert 'data-fk="group"' in _fn("_r2ListHead")
     assert 'data-fk="uchip:' in _fn("_urlsChips")
     urls = _fn("report2UrlsHTML")
     for key in ('data-fk="uchip:sensitive"', 'data-fk="usel:status"', 'data-fk="usel:from"',
@@ -103,7 +100,6 @@ def test_the_controls_drawn_inside_the_panels_carry_a_key():
 
 
 @pytest.mark.parametrize("name,fallback", [
-    ("report2MoreHighlights", "#r2-overview .r2-hls"),
     ("report2FeedAll", ".r2-ev')[R2_LOG]"),
     ("report2FavAll", ".r2-favico')[6]"),
     ("report2PeriodReset", "'#r2-period-from'"),
@@ -239,9 +235,9 @@ def test_a_row_box_says_which_value_it_selects():
     assert "'rp.sel.v': 'Select: {v}'" in APP and "'rp.sel.v': 'Sélectionner : {v}'" in APP
 
 
-def test_the_values_seen_on_the_same_page_are_buttons():
+def test_the_values_seen_with_one_are_buttons():
     drawer = _fn("renderFindingDrawer")
-    assert '<button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(f.id)})">' in drawer
+    assert '<button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(x.f.id)})">' in drawer
     assert '<div class="fd-cooccur-item"' not in drawer
 
 

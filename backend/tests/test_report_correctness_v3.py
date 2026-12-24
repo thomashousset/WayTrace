@@ -87,7 +87,7 @@ def test_the_header_counts_the_categories_of_the_report_it_heads():
     personal = _job({"usernames": [_item("jdoe")], "bank_details": [_item("FR76 0000")],
                      "emails": [_item("b@a.example")]})
     body = """
-const said = (id) => page.text(id).match(/in (\\d+) of (\\d+) categories/);
+const said = (id) => page.text(id).match(/(\\d+) of (\\d+) categories/);
 page.win.__a = %s; page.win.__b = %s;
 const out = {};
 // First report of the session: _r2 still empty when the header is drawn.

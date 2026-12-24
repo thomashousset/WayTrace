@@ -93,19 +93,19 @@ def test_what_is_counted_copied_and_listed_is_the_same_list():
     assert "_r2Query()" in _fn("_r2CatList")
 
 
-def test_opening_a_co_occurrence_panel_does_not_rebuild_the_list():
-    # It used to, which dropped every row shown beyond the first page.
-    body = _fn("report2ToggleCooc")
-    assert "report2RenderMain(" not in body and "insertAdjacentHTML" in body
+def test_opening_a_detail_does_not_rebuild_the_list():
+    # It would drop every row shown beyond the first page.
+    for name in ("openFindingDrawer", "renderFindingDrawer", "report2Step", "closeFindingDrawer"):
+        assert "report2Render" not in _fn(name), name
 
 
 def test_every_new_label_exists_in_both_languages():
     en, fr = _dict("const I18N_EN"), _dict("const I18N = {")
-    for key in ("more.shown", "more.next", "more.all", "more.cooc", "more.fav"):
+    for key in ("more.shown", "more.next", "more.all", "more.fav"):
         assert f"'{key}':" in en, f"{key} has no English text"
         assert f"'{key}':" in fr, f"{key} has no French text"
 
 
 def test_the_new_controls_are_styled():
-    for cls in (".r2-morebtn", ".r2-more-lanes", ".r2-favmore", "button.r2-cooc-more"):
+    for cls in (".r2-morebtn", ".r2-more-lanes", ".r2-favmore"):
         assert cls in CSS, f"{cls} has no rule in styles.css"
