@@ -7617,8 +7617,9 @@ async function launchScopedScan() {
     showError('error-scope', e.message);
   } finally {
     // Guarantee the button is usable again on every exit path (success
-    // navigates away, errors stay on the scope view for a retry).
-    $('scope-launch-btn').disabled = false;
+    // navigates away, errors stay on the scope view for a retry), but for a
+    // pause being waited out: the countdown launches by itself.
+    $('scope-launch-btn').disabled = _scopeWait !== null;
   }
 }
 
