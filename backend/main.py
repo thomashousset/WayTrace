@@ -41,6 +41,7 @@ _sinks_level: dict[str, str] = {}
 
 def _configure_logging() -> None:
     logger.remove()
+    logger.configure(patcher=log_files.clean)
     _sinks_level["level"] = settings.log_level
     fmt = (
         "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
