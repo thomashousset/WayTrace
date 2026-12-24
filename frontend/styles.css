@@ -756,9 +756,17 @@
       visibility: hidden;
       pointer-events: none;
     }
+    /* A tablet: the guide took the room of the field. The source is in the
+       footer of the home page. */
+    @media (max-width: 899px) {
+      #source-btn { display: none; }
+      .nav-btn { padding-inline: var(--sp-2); }
+      #history-btn { min-width: 0; }
+      .nav-search { gap: var(--sp-1); }
+    }
     /* On a phone the field has no room beside the controls: a button puts it
        over them (navFind). */
-    @media (max-width: 639px) {
+    @media (max-width: 767px) {
       .navbar .nav-search { display: none; }
       .navbar { gap: var(--sp-2); }
       /* Five icons of 44px beside the name; palettes and source are a tap
@@ -2189,7 +2197,7 @@
     .rq-row1 { padding: var(--sp-1-5) 0; }
     .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
     .rq-filter { flex: 1 1 auto; min-width: 0; }
-    #report2:is(.is-urls, .is-alone) .rq-find { justify-content: flex-end; }
+    #report2:is(.is-urls, .is-alone) .rq-find { flex-basis: auto; justify-content: flex-end; }
     .rq-filter .field { width: 100%; }
     .rq-cat { display: none; }
     /* The views: words, the open one in full colour on a stronger ground. */
@@ -2197,6 +2205,15 @@
     .r2-vbtn {
       height: var(--h-md); padding: 0 var(--sp-3); border: 0; border-radius: var(--radius); background: none;
       font: var(--fw-regular) var(--fs-base)/1 var(--font); white-space: nowrap; color: var(--text-dim); transition: background-color var(--dur-1), color var(--dur-1);
+    }
+    /* Seven views, and the search beside them. */
+    @media (min-width: 640px) and (max-width: 1599px) { .r2-vbtn { padding: 0 var(--sp-2); } }
+    /* More views than the screen is wide: they run to its edge, and fade out
+       on the side that holds more. */
+    @media (max-width: 767px) {
+      .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
+      .r2-views.more-l { --ml: 56px; }
+      .r2-views.more-r { --mr: 56px; }
     }
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
@@ -2740,11 +2757,6 @@
       .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
       .st-peak { margin-left: auto; }
-      /* More views than the screen is wide: they run to its edge, and fade
-         out on the side that holds more. */
-      .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
-      .r2-views.more-l { --ml: 56px; }
-      .r2-views.more-r { --mr: 56px; }
       .r2-vbtn { padding: 0 10px; }
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
