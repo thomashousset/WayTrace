@@ -379,6 +379,24 @@ def test_two_judgements_of_one_value_make_one(mine, theirs, said):
     assert mine == said
 
 
+def test_a_tracker_last_seen_on_a_page_nobody_archived_since_is_not_removed(scan):
+    """One extractor reads the id in the settings of the tag, the other in its
+    address too. The second page was seen by the second only: "removed" said
+    the first, and it won over the page that still showed the tag two years
+    later, when nobody came back."""
+    tag = "<script>h._hjSettings={hjid:1234567,hjsv:6}</script>"
+    script = "<script src='https://static.hotjar.com/c/hotjar-1234567.js?sv=6'></script>"
+    results, _, _ = scan([cap("20120601", W + "/", tag), cap("20140601", W + "/", "sans"),
+                          cap("20160601", W + "/devis", script), OTHER])
+    one, = [t for t in results["analytics_trackers"] if t["id"] == "1234567"]
+    assert _said(one) == ("quiet", "2016-06-01") and one["pages"] == "1,3"
+    # The other way round, the page that showed it last decides.
+    results, _, _ = scan([cap("20120601", W + "/devis", script), cap("20160601", W + "/", tag),
+                          cap("20180601", W + "/", "sans"), OTHER])
+    one, = [t for t in results["analytics_trackers"] if t["id"] == "1234567"]
+    assert _said(one) == ("removed", "2018-06-01")
+
+
 def test_a_tracker_two_extractors_read_keeps_the_state_of_both():
     def item(**k):
         return {"first_seen": "2014-01", "last_seen": "2015-01", "occurrences": 2, **k}

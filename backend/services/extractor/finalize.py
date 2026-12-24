@@ -242,13 +242,13 @@ def merge_analytics_ids(result: dict) -> None:
                 existing["pivot_url"] = a["pivot_url"]
             if not existing.get("platform") and a.get("platform"):
                 existing["platform"] = a["platform"]
+            # Two readings of one id: removed only if both say so.
+            merge_presence(existing, a)
             fs, ls = a.get("first_seen"), a.get("last_seen")
             if fs and (not existing.get("first_seen") or fs < existing["first_seen"]):
                 existing["first_seen"] = fs
             if ls and (not existing.get("last_seen") or ls > existing["last_seen"]):
                 existing["last_seen"] = ls
-            # Two readings of one id: removed only if both say so.
-            merge_presence(existing, a)
             existing["occurrences"] = max(
                 existing.get("occurrences", 1), a.get("occurrences", 1)
             )
