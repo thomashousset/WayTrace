@@ -191,7 +191,9 @@ were seen from one month to another, over the whole period to read,
 `timings`, the seconds of each step already over, `archive_pause`, the pause
 that holds every request now (`seconds` left, `by`: `rate` for a refusal or a
 `Retry-After`, `breaker` for the circuit breaker) or `null`, and `source`, the
-archive the scan reads: `wayback`, `commoncrawl` or `both`), and it is the
+archive the scan reads: `wayback`, `commoncrawl` or `both`; and, only with
+`PAGE_CACHE_ENABLED`, `pages_from_cache`, how many of the pages `step` counts
+came from this server's disk), and it is the
 report once the scan is finished. This is what the interface does.
 
 `status` is `queued`, `running`, `completed` or `failed`. A failed scan
@@ -552,6 +554,7 @@ owned by an account, nothing to anyone else.
 | `snapshot_ceiling` | The ceiling a scan is trimmed to (`HOSTED_SNAPSHOT_CEILING`); `0` means none. |
 | `max_selected_snapshots` | The longest `selected_snapshots` list a scan request may carry (5000). |
 | `sources` | The archives a scan may read here: `["wayback"]`, or `["wayback", "commoncrawl"]` when `COMMONCRAWL_ENABLED` is set. The scan form offers a choice only in the second case. |
+| `page_cache` | `true` when this instance keeps pages on disk (`PAGE_CACHE_ENABLED`, with the Settings page on): a scan may then take less time than its number of pages says. Absent otherwise. |
 
 `/api/diagnostics`:
 
@@ -564,6 +567,7 @@ owned by an account, nothing to anyone else.
 | `incidents` | Abnormal answers: `since_start` per `endpoint/kind`, `last_24h` the same from the incident log, `last` the latest (`kind`, `endpoint`, `http_status`, `at`). |
 | `queue` | Scans `active` and `waiting`. |
 | `index_cache` | The cached indexes: `files`, `bytes`, `max_bytes`, `max_age_seconds`, queries `not_asked_again` for now (a recent failure), index requests `in_flight`. |
+| `page_cache` | Only when pages are kept on disk (`PAGE_CACHE_ENABLED`): `files`, `bytes`, `max_bytes`. |
 | `commoncrawl` | Only with `COMMONCRAWL_ENABLED`. Per host (`index`, `data`): the rate in force (`rate_per_minute`), `pause_remaining`, `refusals`, `pauses`, `paused_seconds`, `requests` sent and `answers` by outcome since the start, and the `breaker` (`open`, `hard_block`, `cooldown_remaining`, `recent_failures`, `seconds_since_last_success`). Kept apart from the archive.org figures above. |
 | `last_scans` | The last ten scans that ended: an eight-character reference (`job`, not the id), `status`, `error`, `ended_at`, `pages_selected`, `pages_scraped`, `pages_failed`, `connections_opened`, `duration_seconds`, what each cost archive.org (`archive`: requests, incidents, rate cuts, pauses, average and final rate) and where its time went (`timings`, seconds per phase). The same two objects are in each scan's `meta` (`archive`, `timings`). |
 

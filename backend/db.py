@@ -219,6 +219,20 @@ MIGRATIONS: list[tuple[int, str]] = [
             data   BLOB NOT NULL
         );
     """),
+    # The archived pages each scan may read from, or leave in, the page cache
+    # (services/page_cache.py): a page stays on disk as long as one scan of
+    # this table that is still stored names it. The key is a hash of the
+    # capture's address, so the table lists no address. Empty unless
+    # PAGE_CACHE_ENABLED. Deleted with its scan (delete_job) and swept with the
+    # expired ones (delete_expired_jobs).
+    (27, """
+        CREATE TABLE IF NOT EXISTS scan_kept_pages (
+            key    BLOB NOT NULL,
+            url_id TEXT NOT NULL,
+            PRIMARY KEY (key, url_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS idx_scan_kept_pages_scan ON scan_kept_pages(url_id);
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -233,7 +247,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26, 27}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -755,10 +769,15 @@ async def delete_job(url_id: str) -> bool:
         await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
+        await db.execute("DELETE FROM scan_kept_pages WHERE url_id = ?", (url_id,))
         await db.commit()
-        return cur.rowcount > 0
+        removed = cur.rowcount > 0
     finally:
         await db.close()
+    # The pages on disk that only this scan had read go with it.
+    from services import page_cache
+    await page_cache.sweep()
+    return removed
 
 
 async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
@@ -835,6 +854,46 @@ async def get_scan_favicons(url_id: str) -> dict[int, tuple[str, bytes]]:
             "SELECT n, content_type, data FROM scan_favicons WHERE url_id = ? ORDER BY n", (url_id,))
         return {int(n): (str(kind), bytes(data)) for n, kind, data in await cur.fetchall()
                 if data is not None}
+    finally:
+        await db.close()
+
+
+async def justify_pages(url_id: str, keys: list[bytes]) -> None:
+    """This scan may read these pages from the page cache, or leave them
+    there: none is deleted for want of a reason while the scan is stored."""
+    db = await get_db()
+    try:
+        await db.executemany("INSERT OR IGNORE INTO scan_kept_pages (key, url_id) VALUES (?, ?)",
+                             [(key, url_id) for key in keys])
+        await db.commit()
+    finally:
+        await db.close()
+
+
+async def pages_justified(keys: list[bytes]) -> set[bytes]:
+    """Those of these pages that a stored scan justifies. Asked of the scans
+    themselves, so that one removed in any other way than delete_job counts
+    as gone."""
+    found: set[bytes] = set()
+    db = await get_db()
+    try:
+        for start in range(0, len(keys), 500):
+            some = keys[start:start + 500]
+            cur = await db.execute(
+                "SELECT DISTINCT p.key FROM scan_kept_pages p JOIN jobs j ON j.url_id = p.url_id"
+                f" WHERE p.key IN ({','.join('?' * len(some))})", some)
+            found.update(bytes(row[0]) for row in await cur.fetchall())
+        return found
+    finally:
+        await db.close()
+
+
+async def forget_kept_pages() -> None:
+    """The page cache was switched off and emptied: what named its pages goes."""
+    db = await get_db()
+    try:
+        await db.execute("DELETE FROM scan_kept_pages")
+        await db.commit()
     finally:
         await db.close()
 
@@ -1151,6 +1210,9 @@ async def delete_expired_jobs() -> int:
         await db.execute("DELETE FROM scan_favicons WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         # And the captures their findings number.
         await db.execute("DELETE FROM scan_captures WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And what they say of the pages on disk, which page_cache.sweep()
+        # deletes next.
+        await db.execute("DELETE FROM scan_kept_pages WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:

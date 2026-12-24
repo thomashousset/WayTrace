@@ -318,6 +318,10 @@ with this instance's address and User-Agent.
   log, `waytrace.log`, which names those domains, as long as the scans; and what
   archive.org refused, 90 days, without the domain once the scans of that time
   are gone.
+- **Kept only if you turn it on** (`PAGE_CACHE_ENABLED`, off by default): the
+  archived pages themselves, whole and unencrypted, with whatever secrets and
+  personal data they hold, so that a new scan does not ask archive.org for them
+  again. They go with the last scan that read them.
 - **In the browser**: the theme, the language, how you like a report laid out,
   and your case file. None of it is sent.
 

@@ -173,6 +173,45 @@ nothing: the rows are the ones the index request brings anyway.
   finalisation. Pages downloaded but not extracted are counted
   (`pages_unextracted`), the scan is saved as partial
   (`truncation_reason: "extract_budget"`), and the report says so.
+
+### Pages kept on disk (off by default)
+
+With `PAGE_CACHE_ENABLED` set, the pages archive.org gave are kept in a
+`page-cache` folder beside the database (`services/page_cache.py`), and a scan
+that comes to the same captures reads them there: no request, no rate token, no
+wait. Off, nothing is written. The pages can hold secrets and personal data,
+and the files are not encrypted.
+
+- **What names a page** is the capture, its date and its URL, hashed. Not the
+  digest of the index, which covers the body alone: the charset the page is
+  decoded with and the headers the report lists are not in it, it is missing
+  from a scan handed its captures, and it says nothing of the capture
+  archive.org really gave after a redirect. Such a page is kept under the
+  capture received; the one asked for is asked for again by the next scan.
+- **What is kept** is a `200` that carries the headers of a capture, received to
+  its end, under the 10 MB cap and not blank. Never a refusal, an error, a
+  block page or a page cut short.
+- **For how long.** The table `scan_kept_pages` says which scans justify each
+  page. A page two scans share goes with the last of them, deleted by hand or
+  by the hourly purge, and in any case `SCAN_RETENTION_DAYS` after its download.
+  Past `PAGE_CACHE_MAX_MB` (500) the oldest go first. A file no stored scan
+  justifies is deleted at the next pass, and switching the setting off deletes
+  them all.
+- **On the disk.** Folder `0700`, files `0600`, written aside then moved into
+  place, compressed, decompressed up to what a page may be. A file that cannot
+  be read is deleted and the page asked for again. Nothing is written when less
+  than 200 MB would be left, and a write that fails stops the keeping of pages
+  for that scan, not the scan.
+- **Where.** Only where the Settings page is on (`CONFIG_PANEL_ENABLED`): on an
+  instance open to visitors, a page read for one would tell the next that the
+  domain has been looked at. `--no-save` neither reads nor keeps any.
+- **What it does not change.** The rate, the pauses, the breaker and the rules
+  that end a scan count what archive.org answers, and a page from disk is none
+  of it. Favicons, the capture index (which has its own cache) and Common Crawl
+  are not concerned. `meta.pages_from_cache` counts these pages; the scope page
+  says a scan may take less time than announced, the time left of a running
+  scan goes by the pace of the pages asked for, and the wait announced in the
+  queue leaves such scans out of its average.
 - **One page never costs the scan.** Markup nested past 512 levels is
   flattened before it is parsed. A page still being read after two minutes is
   left behind and counted as not read, the next ones go on in another thread,
@@ -308,8 +347,9 @@ asks clients to keep.
 - `db.py` persists everything in SQLite: finished scans and their findings,
   full-text search over the scraped pages, the URL inventory of each scan
   (`scan_urls`), the captures it read (`scan_captures`), its icons
-  (`scan_favicons`), the incidents met at archive.org (`archive_events`), and
-  an `app_state` key/value table (instance settings, runtime config overrides).
+  (`scan_favicons`), the pages on disk it justifies (`scan_kept_pages`, empty
+  by default), the incidents met at archive.org (`archive_events`), and an
+  `app_state` key/value table (instance settings, runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.
 - A finished scan is addressed by its `url_id`, a 24-char random token

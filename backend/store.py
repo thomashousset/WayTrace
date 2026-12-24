@@ -121,6 +121,9 @@ class JobStore:
                 "live_counts": None,
                 "live_preview": None,
                 "live_history": None,
+                # Of the pages counted by the step, those that came from the
+                # page cache. None: it is off (services/page_cache.py).
+                "pages_from_cache": None,
                 # Set by a command-line stop (waytrace --keep-partial): the
                 # download is over, and nothing more is asked of archive.org.
                 "stop_requested": False,
@@ -249,6 +252,7 @@ class JobStore:
                 "live_counts": None,
                 "live_preview": None,
                 "live_history": None,
+                "pages_from_cache": None,
                 "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected,

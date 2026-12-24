@@ -45,6 +45,8 @@ ARCHIVE_BOUNDS: dict[str, tuple[float, float]] = {
     "scrape_delay_max": (0.0, 15.0),
     "scrape_max_retries": (0, 10),
 }
+# The same for the disk space of the kept pages, which always has a bound.
+PAGE_CACHE_MB_BOUNDS = (10, 100_000)
 # setting -> (value found, value used), for the ones brought back.
 adjusted_settings: dict[str, tuple[float, float]] = {}
 
@@ -201,6 +203,15 @@ class Settings(BaseSettings):
     # is bounded separately: a cached index is kept as long as scans are, and
     # never more than 14 days (services/cdx.py).
     cdx_cache_max_mb: int = 200
+    # Keep the pages read from archive.org on disk, so that scanning a domain
+    # again does not ask for them twice (services/page_cache.py). Off: nothing
+    # is written, and what was kept is deleted. The pages can hold secrets and
+    # personal data: each goes with the last scan that read it, and never stays
+    # longer than scans do. Ignored where the Settings page is switched off
+    # (config_panel_enabled): such an instance is open to visitors.
+    page_cache_enabled: bool = False
+    # Most disk space they may take, in MB: past it the oldest are deleted.
+    page_cache_max_mb: int = 500
     # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
     # built from the capture index rows the scan already holds: no request is
     # added for it. Past this many, the least telling ones are left out (and
@@ -282,6 +293,15 @@ class Settings(BaseSettings):
             return v
         used = type(v)(high if v > high else low)     # NaN: the lowest
         adjusted_settings[info.field_name] = (v, used)
+        return used
+
+    @field_validator("page_cache_max_mb")
+    @classmethod
+    def _page_cache_bounds(cls, v: int, info: ValidationInfo) -> int:
+        low, high = PAGE_CACHE_MB_BOUNDS
+        used = min(max(v, low), high)
+        if used != v:
+            adjusted_settings[info.field_name] = (v, used)
         return used
 
     @field_validator("max_concurrent_scrapes")

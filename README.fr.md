@@ -331,6 +331,11 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   journal, `waytrace.log`, qui nomme ces domaines, aussi longtemps que les
   scans ; et ce qu'archive.org a refusé, 90 jours, sans le domaine une fois les
   scans de cette période supprimés.
+- **Conservé seulement si vous l'activez** (`PAGE_CACHE_ENABLED`, désactivé par
+  défaut) : les pages archivées elles-mêmes, entières et non chiffrées, avec les
+  secrets et les données personnelles qu'elles contiennent, pour qu'un nouveau
+  scan ne les redemande pas à archive.org. Elles disparaissent avec le dernier
+  scan qui les a lues.
 - **Dans le navigateur** : le thème, la langue, vos choix d'affichage d'un
   rapport et votre dossier. Rien n'en est envoyé.
 
