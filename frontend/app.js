@@ -8190,7 +8190,7 @@ let report2State = {
   showEmpty: false,    // rail: reveal the empty categories
   presence: 'all',     // 'all', or a key of R2_STATE
   period: null,        // {from, to} in years, or null for the whole span
-  sort: { col: 'occ', dir: 'desc' },
+  sort: { col: 'level', dir: 'asc' },
   selected: null,      // Set of finding positions ticked in the table
   pick: null,          // a highlight's values: {title, cat, values}
   hlAll: false,        // summary: every highlight instead of the first few
@@ -8573,7 +8573,7 @@ function _r2UrlQuery() {
   if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
   if (s.presence !== 'all') p.set('p', s.presence);
   if (s.period) { p.set('from', String(s.period.from)); p.set('to', String(s.period.to)); }
-  if (s.sort && !(s.sort.col === 'occ' && s.sort.dir === 'desc')) p.set('sort', (s.sort.dir === 'desc' ? '-' : '') + s.sort.col);
+  if (s.sort && !(s.sort.col === 'level' && s.sort.dir === 'asc')) p.set('sort', (s.sort.dir === 'desc' ? '-' : '') + s.sort.col);
   return p.toString();
 }
 // "#/s/{id}?…" -> { id, query }, or null for any other address.
@@ -8596,7 +8596,7 @@ function _r2SyncUrl(push) {
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
 const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
-const R2_SORTS = ['occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
+const R2_SORTS = ['level', 'occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
 function _r2ReadUrlState(query) {
@@ -8619,7 +8619,7 @@ function _r2ReadUrlState(query) {
   const from = y(p.get('from')), to = y(p.get('to'));
   s.period = (from != null && to != null && from <= to) ? { from, to } : null;
   const so = /^(-?)([a-z]{2,6})$/.exec(p.get('sort') || '');
-  s.sort = so && R2_SORTS.includes(so[2]) ? { col: so[2], dir: so[1] ? 'desc' : 'asc' } : { col: 'occ', dir: 'desc' };
+  s.sort = so && R2_SORTS.includes(so[2]) ? { col: so[2], dir: so[1] ? 'desc' : 'asc' } : { col: 'level', dir: 'asc' };
   s.rows = {};
 }
 function _r2RestoreFromUrl() {
@@ -8870,17 +8870,18 @@ function _r2List() {
   else if (s.openCat && s.openCat !== '__all__') cats = [s.openCat];
   else cats = s.tier ? _r2.found.filter(c => _r2Tier(c) === s.tier) : _r2.found;
   let rows = [];
-  for (const c of cats) rows = rows.concat(cats.length > 1 && !(s.sort.col === 'occ' && s.sort.dir === 'desc') ? _r2CatRows(c) : _r2CatList(c));
+  for (const c of cats) rows = rows.concat(cats.length > 1 && s.sort.col !== 'level' ? _r2CatRows(c) : _r2CatList(c));
   // A group opened lists the rows at its level: what the LEAK heading counts.
   if (s.tier && !_r2Query() && (!s.openCat || s.openCat === '__all__')) rows = rows.filter(_r2RowAtGroup);
-  // Several categories: sorted as one list when a column is chosen. Otherwise
-  // the values a highlight points at first, level by level, and within a
-  // level category after category (each already in its own order).
+  // Several categories: sorted as one list when a column is chosen. By level,
+  // the values a highlight points at come first, and within a level category
+  // after category (each already in its own order).
   if (cats.length > 1) {
-    if (!(s.sort.col === 'occ' && s.sort.dir === 'desc')) rows = _r2Sort(rows);
+    if (s.sort.col !== 'level') rows = _r2Sort(rows);
     else {
       const at = new Map(cats.map((c, i) => [c, i]));
-      rows = rows.slice().sort((a, b) => _r2Rank(a) - _r2Rank(b) || at.get(a.category) - at.get(b.category));
+      const dir = s.sort.dir === 'desc' ? -1 : 1;
+      rows = rows.slice().sort((a, b) => (_r2Rank(a) - _r2Rank(b)) * dir || at.get(a.category) - at.get(b.category));
     }
   }
   return { cats, rows, single: cats.length === 1 ? cats[0] : null };
@@ -8896,19 +8897,19 @@ function _r2SortKey(f, col) {
     case 'src': return _r2SrcDate(f) || '';
     case 'note': { const k = _r2NoteCol(f.category); return k ? _r2NoteText(f, k).toLowerCase() : ''; }
     case 'page': return _r2Read.pages(f)[0] || '';
-    default: return f.occurrences || 1;
+    default: return _r2Captures(f);   // the number the column shows
   }
 }
-/* The default order: the values a highlight points at first, by their level
+/* By level, the default order and the one no column shows: the values a highlight points at first, by their level
    (each finding's own, from the highlights), then the most frequent. A
    category's tier is the strongest of its values, so a category of 471 asset
    files sits under LEAK for two sensitive paths: those two come first in it.
    The level orders the rows; it is still not written on them. */
 function _r2Rank(f) { return TIERS.indexOf(_r2Level(f.severity) || 'BACKGROUND'); }
 function _r2Sort(list) {
-  const s = report2State.sort || { col: 'occ', dir: 'desc' };
-  if (s.col === 'occ' && s.dir === 'desc') return list.slice().sort((a, b) => _r2Rank(a) - _r2Rank(b) || (b.occurrences || 1) - (a.occurrences || 1));
+  const s = report2State.sort || { col: 'level', dir: 'asc' };
   const dir = s.dir === 'desc' ? -1 : 1;
+  if (s.col === 'level') return list.slice().sort((a, b) => (_r2Rank(a) - _r2Rank(b)) * dir || (b.occurrences || 1) - (a.occurrences || 1));
   return list.slice().sort((a, b) => {
     const x = _r2SortKey(a, s.col), y = _r2SortKey(b, s.col);
     // A value without the date sorted on goes last, whichever the direction.
@@ -10454,7 +10455,7 @@ function _r2GroupRow(g) {
    the values alone, a narrow window. */
 function _r2SortBy(kind) {
   const s = report2State.sort, note = kind !== '__list__' && _r2NoteCol(kind);
-  const names = [['occ', t('rp.col.occ')], ['value', t('rp.col.value')], ...(kind === '__list__' ? [['cat', t('rp.col.cat')]] : []), ...(note ? [['note', _noteName(note)]] : []),
+  const names = [['level', t('rp.tok.tier')], ['occ', t('rp.col.occ')], ['value', t('rp.col.value')], ...(kind === '__list__' ? [['cat', t('rp.col.cat')]] : []), ...(note ? [['note', _noteName(note)]] : []),
     ['first', t('rp.col.first')], ['last', t('rp.col.last')], ['state', t('rp.col.state')], ['page', t('rp.col.page')]];
   const way = t(s.dir === 'asc' ? 'rp.sort.asc' : 'rp.sort.desc');
   return `<span class="r2-sortby"><label>${esc(t('rp.sort'))} <select class="input input-sm" id="r2-sort" data-fk="sortby" onchange="report2Sort(this.value)">${names.map(([k, w]) => `<option value="${k}"${s.col === k ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`
@@ -11163,7 +11164,7 @@ function renderV2InLegacyView(job) {
   report2State.tlCmp = [];
   report2State.presence = 'all';
   report2State.period = null;
-  report2State.sort = { col: 'occ', dir: 'desc' };
+  report2State.sort = { col: 'level', dir: 'asc' };
   report2State.selected = new Set();
   report2State.pick = null;
   report2State.hlAll = false;
