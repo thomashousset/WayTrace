@@ -121,7 +121,7 @@
       --sp-0-5: 2px; --sp-1: 4px;  --sp-1-5: 6px; --sp-2: 8px;   --sp-3: 12px;  --sp-4: 16px; --sp-5: 20px;
       --sp-6: 24px;  --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px; --sp-24: 96px;
       --h-sm: 28px;  --h-md: 32px; --h-lg: 40px;  --h-nav: 48px;
-      --w-prose: 68ch; --w-form: 760px; --w-app: 1440px; --w-report: 1856px; --w-rail: 248px; --w-detail: 400px;
+      --w-prose: 68ch; --w-form: 760px; --w-app: 1440px; --w-report: 1856px; --w-rail: 236px; --w-detail: 440px;
       --gutter: 16px;
 
       --radius-sm: 4px; --radius: 6px; --radius-lg: 10px; --radius-full: 999px;
@@ -478,7 +478,7 @@
 
     /* Tag: a rectangle that states a fact and is never clicked. Tones: neutral,
        a tier (shape, word, tint), a presence state, a status. */
-    .tag, .badge, .results-domain-tag, .cl-now, .v2-expires-badge, .myscans-status, .fd-hero-sev, .r2-pvtag, .ms-shared {
+    .tag, .badge, .cl-now, .myscans-status, .fd-hero-sev, .r2-pvtag, .ms-shared {
       display: inline-flex; align-items: center; gap: 5px; flex: none;
       height: 20px; padding: 0 var(--sp-1-5); border-radius: var(--radius-sm);
       background: var(--surface3); color: var(--text-dim);
@@ -1327,24 +1327,24 @@
     }
 
     /* ===== RESULTS ===== */
-    .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4) var(--sp-8); }
+    /* The name and the actions on one line, the facts of the scan on the next. */
+    .results-page { padding-top: var(--sp-5); }
+    .results-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-1) var(--sp-8); }
     .results-domain-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
-    .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: clamp(1.75rem, 1.1rem + 2.2vw, 2.875rem); font-weight: 620; letter-spacing: -.035em; line-height: 1.05; }
-    .rp-lead { max-width: 62ch; margin-top: var(--sp-3); font-size: 1.0625rem; line-height: var(--lh-body); color: var(--text-dim); text-wrap: pretty; }
-    .rp-lead b { font-weight: var(--fw-semibold); color: var(--text); }
-    .rp-lead + .rm-line { margin-top: var(--sp-2); }
-    .rp-id { min-width: 0; }
+    .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: 1.75rem; font-weight: var(--fw-medium); letter-spacing: -.01em; line-height: var(--lh-tight); }
+    .results-domain-tag:not(:empty) { font-size: var(--fs-base); color: var(--warn); }
+    .rp-id { display: contents; }
+    .results-domain-row { flex: 1; min-width: 0; }
     .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
-    .res-fav { width: 32px; height: 32px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
-    .results-meta { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
+    .res-fav { width: 26px; height: 26px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
+    .results-meta { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-5); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
     .rm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); }
     .rm-line b { font-weight: var(--fw-medium); color: var(--text); font-variant-numeric: tabular-nums; }
-    .rm-range { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .rm-explain { margin-top: var(--sp-2); max-width: 90ch; line-height: var(--lh-body); }
     .rm-explain b { font-weight: var(--fw-medium); color: var(--text-dim); }
     .results-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; flex-wrap: wrap; }
-    .v2-expires-badge { margin-left: var(--sp-1); }
+    .v2-expires-badge { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     /* A star is the one thanks an open-source project can count. */
     .gh-star { margin-top: var(--sp-10); font-size: var(--fs-sm); color: var(--text-faint); }
 
@@ -1668,33 +1668,40 @@
     .exp-filters-hint, .fd-empty-note { color: var(--text-dim); }
 
     /* ===== FINDING DETAIL DRAWER ===== */
-    .fd-hero { margin-bottom: var(--sp-5); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg); }
-    .fd-hero-cat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .fd-hero-value { font: var(--fw-regular) var(--fs-base)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
-    .fd-hero-meta { margin-top: var(--sp-2); font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .fd-link-row { display: flex; align-items: center; gap: var(--sp-1-5); margin-bottom: var(--sp-1); }
-    .fd-link-row a, .fd-hash-pivot {
-      font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--mono); color: var(--text-dim); overflow-wrap: anywhere;
-      text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px;
-    }
-    .fd-link-row a:hover, .fd-hash-pivot:hover { color: var(--text); text-decoration-color: var(--accent); }
-    .fd-cooccur-group { margin-bottom: var(--sp-3); }
-    .fd-cooccur-cat { margin-bottom: var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-dim); }
-    .fd-cooccur-cat .fd-cooccur-count { margin-left: var(--sp-1); font-weight: var(--fw-regular); color: var(--text-faint); }
-    .fd-cooccur-list { display: flex; flex-direction: column; gap: var(--sp-0-5); }
-    .fd-cooccur-item { display: block; width: 100%; border: 0; text-align: left; padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); background: var(--surface2); font: var(--fw-regular) var(--fs-xs)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--dur-1); }
-    .fd-cooccur-item:hover { background: var(--surface3); }
-    .fd-hash-row { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) 0; }
-    .fd-hash-k { min-width: 52px; font-size: var(--fs-xs); color: var(--text-faint); }
-    .fd-hash-v { padding: 2px var(--sp-1-5); border-radius: var(--radius-sm); background: var(--surface2); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; user-select: all; }
-    .fd-hash-pivot { white-space: nowrap; font-family: var(--font); }
-    .fd-hero-row { display: flex; align-items: flex-start; gap: var(--sp-2); }
-    .fd-hero-row .fd-hero-value { flex: 1; min-width: 0; }
-    .fd-trace { margin-top: var(--sp-3); }
-    .fd-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-facts.fd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--sp-3); }
-    .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-faint); }
-    .fd-link-row + .btn { margin: var(--sp-1) 0 var(--sp-5); }
+    /* The detail of a finding: the value, what is known of it line by line,
+       the filters it opens, the values seen with it, its captures. */
+    .fd-pos { margin-left: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .fd-val { display: grid; justify-items: start; gap: var(--sp-2); }
+    .fd-hero-value { font: var(--fw-regular) 1rem/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    .fd-dl { margin-top: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-dl > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
+    .fd-dl dt { color: var(--text-dim); }
+    .fd-dl dd { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-variant-numeric: tabular-nums; }
+    .fd-dl code { font-size: var(--fs-sm); }
+    .fd-dl .shape { margin-right: var(--sp-2); }
+    .fd-why { display: block; color: var(--text-dim); }
+    .fd-dl a, .fd-caps a, .fd-body .fd-srcs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .fd-dl a:hover, .fd-caps a:hover { text-decoration-color: var(--accent); }
+    .fd-body section { margin-top: var(--sp-6); }
+    .fd-body h3 { margin-bottom: var(--sp-1); font-size: 1rem; font-weight: var(--fw-medium); }
+    .fd-n { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .fd-gos, .fd-caps { list-style: none; font-size: var(--fs-base); line-height: var(--lh-body); }
+    .fd-gos li, .fd-caps li { border-top: 1px solid var(--border-subtle); }
+    .fd-go { display: grid; width: 100%; padding: var(--sp-1-5) 0; border: 0; background: none; text-align: left; color: var(--text); }
+    .fd-go:hover { background: var(--surface2); }
+    .fd-go code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-dim); }
+    .fd-near { width: 100%; border-collapse: collapse; font-size: var(--fs-base); line-height: var(--lh-snug); }
+    .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: baseline; }
+    .fd-near td:nth-child(2) { width: 112px; padding-inline: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+    .fd-near td:nth-child(3) { width: 1%; text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
+    .fd-near + .btn { margin-top: var(--sp-2); }
+    .fd-cooccur-item { padding: 0; border: 0; background: none; text-align: left; font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    .fd-cooccur-item:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .fd-caps li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; font-variant-numeric: tabular-nums; }
+    .fd-caps span { overflow-wrap: anywhere; color: var(--text-dim); }
+    .fd-more > summary { padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); cursor: pointer; }
+    .fd-hash-v { overflow-wrap: anywhere; user-select: all; }
+    .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
 
     /* A copy control outside the report rows (markup this file does not render). */
     .row-copy-btn { padding: var(--sp-1) var(--sp-2); margin-left: var(--sp-1-5); border: 0; border-radius: var(--radius); background: none; color: var(--text-faint); line-height: 1; vertical-align: middle; transition: color var(--dur-1), background-color var(--dur-1); }
@@ -1744,77 +1751,69 @@
        REPORT: a summary, one query bar, a rail by tier, one table or the
        timeline of the same rows, and the detail of a finding.
        =================================================================== */
-    #report2 { margin-top: var(--sp-5); }
+    #report2 { margin-top: var(--sp-3); }
 
     /* The strata: the site as a section through the ground, edge to edge
-       under its name. One hue, the accent mixed into the ground of the page:
-       the older the layer, the closer to the ground. The drawing is an SVG
-       stretched to its box, the words around it are HTML and are not. */
-    .rp-strata { margin: 0 calc(50% - 50vw); }
-    .strata { position: relative; --st-h: 250px; padding-top: 84px; container: strata / inline-size; }
+       under its name, and the control of the period. One hue, the accent
+       mixed into the ground of the page: the older the layer, the closer to
+       the ground. The drawing is an SVG stretched to its box, the words
+       around it are HTML and are not. */
+    .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; }
+    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-6); padding-inline: var(--gutter); }
+    .st-head h2 { font-size: var(--fs-base); font-weight: var(--fw-medium); }
+    .st-head p { font-size: var(--fs-sm); color: var(--text-dim); }
+    .strata { position: relative; --st-h: 100px; padding-top: var(--sp-2); container: strata / inline-size; }
     .st-plot { position: relative; height: var(--st-h); cursor: crosshair; touch-action: pan-y; }
     .st-fig { display: block; width: 100%; height: 100%; }
     .st-l {
       fill: var(--accent-fill); fill: color-mix(in oklab, var(--bg), var(--accent-fill) var(--p));
-      stroke: var(--bg); stroke-width: 1px; vector-effect: non-scaling-stroke;
+      stroke: var(--bg); stroke-width: .75px; vector-effect: non-scaling-stroke;
       transition: fill var(--dur-2);
     }
     .strata.is-lit .st-l { fill: color-mix(in oklab, var(--bg), var(--accent-fill) calc(var(--p) * .55)); }
     .strata.is-lit .st-l.on { fill: var(--accent-fill); }
     .st-tail, .st-veil { position: absolute; top: 0; bottom: 0; pointer-events: none; }
     .st-tail { right: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
-    .st-veil { background: color-mix(in srgb, var(--bg) 78%, transparent); }
-    .st-cur { position: absolute; top: -8px; bottom: 0; width: 1px; min-width: 1px; background: color-mix(in srgb, var(--text) 40%, transparent); pointer-events: none; }
-    /* A pin: a line from the ground to its label. The label is the button. */
-    .st-pin {
-      position: absolute; left: var(--x); bottom: calc(24px + var(--sp-2)); width: 1px; padding: 0; border: 0; pointer-events: none;
-      height: calc(var(--st-h) * 1); height: calc(var(--s) / 100% * var(--st-h) + var(--o));
-      background: color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); text-align: left;
-    }
-    .st-pin.is-leak { background: var(--tier-leak); }
-    .st-pin::before { content: ''; position: absolute; top: -3px; left: -3px; width: 7px; height: 7px; background: var(--text); }
-    .st-pin.is-leak::before { background: var(--tier-leak); }
-    .st-pin-l {
-      position: absolute; top: -10px; left: 6px; padding: 2px var(--sp-1); border-radius: var(--radius-sm); display: grid; white-space: nowrap; pointer-events: auto;
-      font: var(--fw-medium) var(--fs-xs)/1.35 var(--font); transition: background-color var(--dur-1);
-    }
-    .st-pin.is-end .st-pin-l { left: auto; right: 6px; text-align: right; }
-    .st-pin-l b { font-weight: var(--fw-medium); }
-    .st-pin-l small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
-    .st-pin:hover .st-pin-l { background: var(--surface2); }
-    .st-pin:focus-visible { outline: none; }
-    .st-pin:focus-visible .st-pin-l { outline: 2px solid var(--focus); outline-offset: 1px; }
-    .st-axis { position: relative; height: 24px; margin-top: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .st-veil { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+    .st-cur { position: absolute; top: 0; bottom: 0; width: 1px; min-width: 1px; background: color-mix(in srgb, var(--text) 45%, transparent); pointer-events: none; }
+    /* The highest month, said once: the scale of the drawing. */
+    .st-peak { position: absolute; top: 24px; right: var(--gutter); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); pointer-events: none; }
+    /* Where leaks first appear, one mark a month. */
+    .st-lane { position: relative; height: 12px; margin-top: 3px; }
+    .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
+    .st-mark::before { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; background: var(--tier-leak); opacity: var(--n); }
+    .st-mark:hover::before, .st-mark:focus-visible::before { opacity: 1; height: 10px; top: 1px; }
+    .st-axis { position: relative; height: 18px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .st-axis span { position: absolute; left: var(--x); transform: translateX(-50%); }
     .st-axis .is-l { left: var(--gutter); transform: none; }
     .st-axis .is-r { left: auto; right: var(--gutter); transform: none; }
     .st-tip {
-      position: absolute; top: 0; z-index: var(--z-sticky); display: grid; gap: 1px; margin-left: 14px; padding: var(--sp-2) var(--sp-3);
+      position: absolute; bottom: calc(100% - var(--sp-10)); z-index: var(--z-pop); display: grid; margin-left: 14px; padding: var(--sp-2) var(--sp-3);
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop);
-      font-size: var(--fs-xs); white-space: nowrap; color: var(--text-dim); pointer-events: none;
+      font-size: var(--fs-sm); line-height: var(--lh-body); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); pointer-events: none;
     }
     .st-tip.is-left { transform: translateX(calc(-100% - 28px)); }
-    .st-tip > b { font-size: var(--fs-sm); color: var(--text); }
-    .st-tip-l { margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--border-subtle); }
-    .st-note { max-width: 96ch; margin-top: var(--sp-2); padding-inline: var(--gutter); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
-    /* Laid down once, from the first year to the last, then the pins. */
-    .strata.is-new .st-fig { animation: st-lay 1100ms var(--ease-in-out) both; }
-    .strata.is-new .st-pin { animation: st-pin var(--dur-3) 950ms var(--ease-out) both; transform-origin: bottom; }
+    .st-tip-h { color: var(--text-dim); }
+    /* A pin: a line from the ground to its label. The label is the button. */
+    .st-pin {
+      position: absolute; left: var(--x); bottom: 33px; width: 1px; padding: 0; border: 0; pointer-events: none;
+      height: calc(var(--s) / 100% * var(--st-h) + var(--o));
+      background: color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); text-align: left;
+    }
+    .st-pin.is-leak { background: var(--tier-leak); }
+    .st-pin-l { position: absolute; top: -10px; left: 6px; display: grid; white-space: nowrap; pointer-events: auto; font: var(--fw-regular) var(--fs-sm)/1.35 var(--font); }
+    .st-pin.is-end .st-pin-l { left: auto; right: 6px; text-align: right; }
+    .st-pin-l b { font-weight: var(--fw-regular); }
+    .st-pin-l small { font-size: var(--fs-sm); color: var(--text-dim); }
+    .st-pin:focus-visible { outline: none; }
+    .st-pin:focus-visible .st-pin-l { outline: 2px solid var(--focus); outline-offset: 1px; }
+    /* Laid down once, from the first year to the last. */
+    .strata.is-new .st-fig { animation: st-lay 700ms var(--ease-in-out) both; }
     @keyframes st-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-    @keyframes st-pin { from { opacity: 0; transform: scaleY(.6); } to { opacity: 1; transform: none; } }
-    @container strata (max-width: 1040px) { .st-pin.is-extra .st-pin-l { display: none; } }
     @container strata (max-width: 760px) {
-      .st-plot { --st-h: 170px; }
-      .st-pin-l { display: none; }
-      .st-axis .is-minor { display: none; }
+      .st-pin-l, .st-axis .is-minor { display: none; }
     }
     .strata-mini { padding: 0; }
-    .strata-mini .st-fig { height: 100%; }
-    @media (max-width: 760px) { .strata { --st-h: 170px; padding-top: 34px; } }
-
-    /* The reading of the report: what to look at first, and beside it what is
-       left and the eras. No cards: the lines are enough to hold it. */
-    .r2-ov { margin-top: var(--sp-12); }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* Bars per year. A year at zero is hatched: the dashed pattern is kept
        for the one empty area of a chart. */
@@ -1825,38 +1824,15 @@
     .r2-bars-down i:not(.is-gap) { background: none; box-shadow: inset 0 0 0 1.5px var(--state-removed); }
     .r2-bars-axis { display: flex; justify-content: space-between; gap: var(--sp-2); font: var(--fw-regular) var(--fs-2xs)/1.3 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
     .r2-bars-axis span:nth-child(2) { font-family: var(--font); }
-    .r2-hls { display: grid; }
-    .r2-hl { border-bottom: 1px solid var(--border-subtle); }
-    .r2-hl:last-child { border-bottom: 0; }
-    .r2-hl > summary {
-      display: grid; grid-template-columns: 10px minmax(0, 1fr) 14px; align-items: center; gap: var(--sp-2);
-      min-height: 32px; padding: var(--sp-1) var(--sp-1-5); border-radius: var(--radius); list-style: none; cursor: pointer;
-      font-size: var(--fs-sm); color: var(--text); transition: background-color var(--dur-1);
-    }
-    .r2-hl > summary::-webkit-details-marker { display: none; }
-    .r2-hl > summary:hover { background: var(--surface2); }
-    .r2-hl > summary:focus-visible { outline-offset: -2px; }
-    .r2-hl-chev { color: var(--text-faint); transition: transform var(--dur-2) var(--ease-out); }
-    .r2-hl[open] .r2-hl-chev { transform: rotate(90deg); }
-    .r2-hl[open] > summary { background: var(--surface2); }
-    .r2-hl-b { display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-2) var(--sp-1-5) var(--sp-3) calc(var(--sp-1-5) + 18px); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
-    .r2-hl-tip b { font-weight: var(--fw-medium); color: var(--text); }
-    .r2-hl-vals { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-    .r2-hl-vals code { padding: 1px var(--sp-1-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; }
-    .presbar { display: flex; gap: 2px; height: 6px; }
-    .presbar i { height: 100%; min-width: 3px; border-radius: 1px; }
-    .presbar .p-removed { background: var(--state-removed); }
-    .presbar .p-present { background: var(--state-present); }
-    .presbar .p-undet { background: var(--border-strong); }
-    .r2-prow {
-      display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2);
-      width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-1-5); border: 0; border-radius: var(--radius);
-      background: none; color: var(--text); font-size: var(--fs-sm); text-align: left; transition: background-color var(--dur-1);
-    }
-    .r2-prow:hover:not(:disabled) { background: var(--surface2); }
-    .r2-prow:disabled { color: var(--text-faint); cursor: default; }
-    .r2-prow small { font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-prow:focus-visible { outline-offset: -2px; }
+    /* The highlights, one line each. */
+    .mk td { vertical-align: top; }
+    .mk .c-lvl { width: 116px; white-space: nowrap; }
+    .mk-t { width: 30%; }
+    .mk-go { padding: 0; border: 0; background: none; text-align: left; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .mk-go:hover { text-decoration-color: var(--accent); }
+    .mk-v code { display: block; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    .mk-n { font-size: var(--fs-sm); color: var(--text-dim); }
+    .mk-d { width: 26%; color: var(--text-dim); }
 
     /* The three states of a value, by their shape: a disc (present), a ring
        (removed), a dashed stub (undetermined). */
@@ -1868,16 +1844,30 @@
        view over a long table. */
     .rp-query { position: sticky; top: var(--h-nav); z-index: calc(var(--z-sticky) + 2); background: var(--bg); border-block: 1px solid var(--border); }
     .rq-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-    .rq-row1 { padding: var(--sp-2) 0 var(--sp-1); }
-    .rq-filter { flex: 1 1 320px; min-width: 0; max-width: 640px; }
-    .rq-pages { flex: 0 1 300px; min-width: 0; }
-    .rq-filter .field, .rq-pages .field { width: 100%; }
-    .rq-row1 .r2-kbhint { margin-left: auto; color: var(--text-dim); white-space: nowrap; }
+    .rq-row1 { padding: var(--sp-1-5) 0; }
+    .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
+    .rq-filter { flex: 1 1 auto; min-width: 0; }
+    .rq-filter .field { width: 100%; }
     .rq-cat { display: none; }
-    .rq-row2 { justify-content: space-between; gap: var(--sp-4); margin-bottom: -1px; }
-    #r2-summary .wt-tabs { gap: var(--sp-1) var(--sp-5); }
-    .wt-tab .glyph { margin-right: var(--sp-0-5); }
-    .r2-sum-stats { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
+    /* The views: words, the open one in full colour on a stronger ground. */
+    .r2-views { display: flex; gap: var(--sp-0-5); margin-right: var(--sp-2); }
+    .r2-vbtn {
+      height: var(--h-md); padding: 0 var(--sp-3); border: 0; border-radius: var(--radius); background: none;
+      font: var(--fw-regular) var(--fs-base)/1 var(--font); white-space: nowrap; color: var(--text-dim); transition: background-color var(--dur-1), color var(--dur-1);
+    }
+    .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
+    .r2-vbtn.active { background: var(--surface3); color: var(--text); }
+    .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-qhelp { width: min(560px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
+    .r2-qhelp td { padding: 3px 0; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text); vertical-align: top; }
+    .r2-qhelp td:first-child { padding-right: var(--sp-4); white-space: nowrap; }
+    .r2-qhelp code { font-size: var(--fs-sm); }
+    .r2-qerr { margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--warn); }
+    #report2.is-alone .r2-rail, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
+    #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
+    #report2.is-alone .r2-main { padding-left: 0; }
+    .r2-pagesearch { max-width: 900px; padding-top: var(--sp-5); }
+    .r2-pagesearch .field { width: 100%; margin-top: var(--sp-1); }
     .rq-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); }
     .token { cursor: pointer; }
     .token-k { font-weight: var(--fw-regular); color: var(--text-faint); }
@@ -1888,28 +1878,8 @@
     .r2-period-row .label { margin: 0; }
     .r2-period-row select { margin-top: var(--sp-1); }
 
-    /* "Seen on the same page": a small control after the value, and the panel
-       it opens under the row. */
-    .r2-cooc-chip, button.r2-cooc-more {
-      flex: none; height: 18px; padding: 0 var(--sp-1-5); border: 1px solid var(--border-hover); border-radius: var(--radius-sm);
-      background: none; color: var(--text-dim); font: var(--fw-medium) var(--fs-2xs)/1 var(--font); white-space: nowrap; cursor: pointer;
-      transition: background-color var(--dur-1), color var(--dur-1);
-    }
-    .r2-cooc-chip:hover, button.r2-cooc-more:hover { background: var(--surface2); color: var(--text); }
-    .r2-cooc-chip.on { background: var(--surface3); border-color: var(--border-strong); color: var(--text); }
-    .r2-cooc-row > td { padding: 0 var(--sp-2) var(--sp-2) 44px; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg, var(--bg)); }
-    .r2-cooc-panel {
-      padding: var(--sp-2) var(--sp-3);
-      border: 1px solid var(--border); border-radius: var(--radius);
-      background: var(--surface); animation: r2-fadein var(--dur-2) var(--ease-out);
-    }
-    .r2-cooc-head { margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
-    .r2-cooc-head a, .r2-txt a { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .r2-cooc-head a:hover, .r2-txt a:hover { color: var(--text); text-decoration-color: var(--accent); }
-    .r2-cooc-grp { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1-5); margin: var(--sp-1) 0; }
-    .r2-cooc-cat { min-width: 96px; font-size: var(--fs-2xs); color: var(--text-faint); }
-    .r2-cooc-val { padding: 0 var(--sp-1-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font: var(--fw-regular) var(--fs-xs)/1.5 var(--mono); color: var(--text); }
-    .r2-cooc-more { font-size: var(--fs-2xs); color: var(--text-faint); }
+    .r2-txt a { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-txt a:hover { color: var(--text); text-decoration-color: var(--accent); }
 
     /* The rail and the table. A tablet held upright keeps the two columns,
        with a narrower rail; a phone gets the rail as a sheet. */
@@ -1925,53 +1895,47 @@
        in full text colour and weight, and its count in the accent: no bar on
        its edge. */
     .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle {
-      display: flex; align-items: center; gap: var(--sp-2); min-height: 30px; padding: 0 var(--sp-2) 0 var(--sp-3);
-      border-radius: var(--radius); font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer;
+      display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 28px; padding: 0 var(--sp-2);
+      border: 0; border-radius: var(--radius); background: none; font-size: var(--fs-base); text-align: left; color: var(--text); cursor: pointer;
       transition: background-color var(--dur-1), color var(--dur-1);
     }
-    .r2-rlink:hover, .r2-rall:hover, .r2-rgh:hover, .r2-emptytoggle:hover { background: var(--surface); color: var(--text); }
-    .r2-rlink.on, .r2-rall.on, .r2-rgh.on { background: var(--surface3); color: var(--text); font-weight: var(--fw-medium); }
-    .r2-rlink.on .r2-c, .r2-rall.on .r2-c, .r2-rgh.on .r2-rgn { color: var(--accent); }
+    .r2-rlink:hover, .r2-rall:hover, .r2-rgh:hover, .r2-emptytoggle:hover { background: var(--surface2); }
+    .r2-rlink.on, .r2-rall.on, .r2-rgh.on { background: var(--accent-soft); }
     .r2-rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .r2-c { margin-left: auto; font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-rmn { display: inline-flex; align-items: center; gap: 3px; font: var(--fw-regular) var(--fs-2xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .r2-rmn i { width: 6px; height: 6px; border: 1.5px solid var(--state-removed); border-radius: var(--radius-full); }
-    .r2-rmn + .r2-c { margin-left: var(--sp-1); }
-    .r2-rlink.zero { color: var(--text-faint); }
-    /* A view of the category above it, told by its indent and a smaller
-       type: no rule or bar on its edge. */
-    .r2-rlink.r2-rsub { min-height: 26px; padding-left: calc(var(--sp-3) + var(--sp-4)); font-size: var(--fs-xs); }
-    .r2-rall { color: var(--text); font-weight: var(--fw-medium); }
-    .r2-rgroup { margin-top: var(--sp-3); }
-    .r2-rgh { min-height: 26px; color: var(--text-faint); }
-    .r2-rgh .ov { color: var(--tier); }
-    .r2-rgh .shape { width: 8px; height: 8px; }
-    .r2-rgn { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-faint); white-space: nowrap; }
+    .r2-c, .r2-rgn { margin-left: auto; font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
     /* The rows at the group's level, before the total of the category. */
-    .r2-c b { font-weight: var(--fw-semibold); color: var(--text); }
-    .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-emptytoggle .ic { color: var(--text-faint); }
+    .r2-c b { font-weight: var(--fw-regular); color: var(--text); }
+    .r2-rlink.zero { color: var(--text-faint); }
+    /* A view of the category above it, told by its indent. */
+    .r2-rlink.r2-rsub { padding-left: calc(var(--sp-2) + var(--sp-4)); }
+    .r2-rgroup { margin-top: var(--sp-3); }
+    .r2-rgt, .r2-rgh { font-weight: var(--fw-medium); }
+    .r2-rgt { padding: 0 var(--sp-2) var(--sp-0-5); font-size: var(--fs-base); color: var(--text); }
+    .r2-rgh .shape { width: 8px; height: 8px; }
+    .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     /* Nothing in that category for the period or the filter: faint, not
        disabled, since it can still be opened (--text-disabled is under AA). */
     .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-faint); }
-    .r2-main { padding: var(--sp-4) 0 var(--sp-6) var(--sp-6); min-width: 0; }
+    .r2-main { padding: var(--sp-1) 0 var(--sp-6) var(--sp-5); min-width: 0; }
     /* Controls inside a list draw the focus ring inwards. */
     .r2-rlink:focus-visible, .r2-rall:focus-visible, .r2-rgh:focus-visible,
-    .r2-emptytoggle:focus-visible, .r2-cooc-chip:focus-visible,
+    .r2-emptytoggle:focus-visible, .r2-vbtn:focus-visible,
     .wt-tab:focus-visible, .ms-tab:focus-visible, .myscans-row:focus-visible, .th-sort:focus-visible {
       outline-offset: -2px;
     }
 
     /* A list: its name, its count, what it is, then its table. */
     .r2-catblock { margin-bottom: var(--sp-6); }
-    .r2-dhead { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-1); }
-    .r2-dhead .r2-name { font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--text); }
-    .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .r2-dhead { display: flex; align-items: center; gap: var(--sp-1) var(--sp-3); flex-wrap: wrap; }
+    .r2-dhead .r2-name { font-size: 1.0625rem; font-weight: var(--fw-medium); line-height: var(--lh-snug); color: var(--text); }
+    .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
+    .r2-groupby select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
     .r2-dhead .lvl .shape { width: 10px; height: 10px; }
     .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
-    .r2-filtered { font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-filterbtn, .r2-outlinks, .r2-feedmore { font-size: var(--fs-xs); }
+    .r2-filterbtn, .r2-outlinks, .r2-feedmore { font-size: var(--fs-sm); }
     .r2-copycol.copied { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
     /* The freshly rendered panel fades in (a category opened, a view changed). */
     .r2-anim > .r2-catblock, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
@@ -1980,31 +1944,39 @@
     .r2-noresults { justify-items: center; text-align: center; padding: var(--sp-12) var(--sp-4); }
     .r2-noresults > .ic { color: var(--text-faint); }
     .r2-outmode { margin: var(--sp-2) 0 var(--sp-1); }
-    .r2-ddesc { margin-bottom: var(--sp-3); max-width: 90ch; font-size: var(--fs-sm); color: var(--text-faint); }
+    .r2-ddesc { margin-bottom: var(--sp-3); max-width: 75ch; font-size: var(--fs-base); color: var(--text-dim); }
     /* A list with nothing in it: one faint line, no dashed frame. */
     .r2-emptystate { padding: var(--sp-3) var(--sp-2); border-block: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text-faint); }
 
-    /* The table of findings. Lines of 36px at least, a hairline between
-       them, the head sticky under the query bar. A selected line takes the
-       pressed ground; the line whose detail is open, the stronger one. */
-    .dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
+    /* The table of findings. Lines of 34px, a hairline between them, the head
+       sticky under the query bar. The value takes the width; the columns that
+       qualify it give way when the detail is open beside the table. */
+    .dt-wrap { container: dt / inline-size; }
+    .dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-base); }
+    .dt.findings { table-layout: fixed; }
     .dt thead th {
-      position: sticky; top: calc(var(--h-nav) + var(--q-h, 92px)); z-index: var(--z-sticky);
-      height: 36px; padding: 0 var(--sp-2) var(--sp-1-5); vertical-align: bottom; text-align: left; white-space: nowrap;
+      position: sticky; top: calc(var(--h-nav) + var(--q-h, 45px)); z-index: var(--z-sticky);
+      height: 32px; padding: 0 var(--sp-2); vertical-align: middle; text-align: left; white-space: nowrap;
       background: var(--bg); border-bottom: 1px solid var(--border);
-      font: var(--fw-medium) var(--fs-xs)/var(--lh-snug) var(--font); color: var(--text-faint);
+      font: var(--fw-medium) var(--fs-sm)/var(--lh-snug) var(--font); color: var(--text-dim);
     }
     .dt tbody tr { --row-bg: var(--bg); }
     .dt tbody td {
-      height: 36px; padding: var(--sp-1-5) var(--sp-2); vertical-align: middle; text-align: left;
+      height: 34px; padding: 5px var(--sp-2); vertical-align: top; text-align: left; line-height: 1.6;
       background: var(--row-bg); border-bottom: 1px solid var(--border-subtle);
-      transition: background-color var(--dur-1);
     }
-    .dt tbody tr.r2-row:hover { --row-bg: var(--surface); cursor: pointer; }
+    .dt tbody tr.r2-row:hover { --row-bg: var(--surface2); cursor: pointer; }
     .dt tbody tr.is-selected { --row-bg: var(--surface2); }
-    .dt tbody tr.is-open { --row-bg: var(--surface3); }
-    .dt .t-date, .dt .t-num { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
+    .dt tbody tr.is-open { --row-bg: var(--accent-soft); }
+    .dt .t-date, .dt .t-num { font: inherit; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .dt .t-num, .dt th.t-right { text-align: right; }
+    /* The heading of a group of rows. */
+    .r2-grow > th { height: 38px; padding: var(--sp-3) var(--sp-2) var(--sp-1); text-align: left; vertical-align: bottom; background: var(--bg); border-bottom: 1px solid var(--border); font: var(--fw-medium) var(--fs-base)/1.5 var(--font); color: var(--text); }
+    .r2-gl { overflow-wrap: anywhere; }
+    .r2-gs, .r2-gn { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-grow .btn-link { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-size: var(--fs-sm); }
+    a.btn-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    a.btn-link:hover { text-decoration-color: var(--accent); }
     .th-sort {
       position: relative; display: inline-flex; align-items: center; gap: var(--sp-1);
       height: 22px; margin: 0 -6px -3px; padding: 0 6px; border: 0; border-radius: var(--radius-sm);
@@ -2018,23 +1990,32 @@
     th[aria-sort="ascending"] .th-sort .ic, th[aria-sort="descending"] .th-sort .ic { visibility: visible; color: var(--text); }
     th[aria-sort="descending"] .th-sort .ic { transform: rotate(180deg); }
     .th-lbl { display: block; margin-bottom: var(--sp-0-5); }
-    .dt .c-sel { width: 36px; padding-right: 0; line-height: 0; }
-    .dt .c-cat { width: 150px; }
-    .dt .c-state { width: 128px; }
-    .dt .c-trace { width: 168px; }
-    .dt thead .c-trace { height: 46px; }
-    .dt .c-first, .dt .c-last { width: 80px; }
-    .dt .c-occ { width: 60px; }
+    .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
+    .dt thead .c-sel { padding-top: 0; }
+    .dt .c-cat { width: 184px; }
+    .dt .c-state { width: 106px; white-space: nowrap; }
+    .dt .c-trace { width: 112px; }
+    .dt tbody .c-trace { padding-top: 9px; }
+    .dt .c-first { width: 71px; }
+    .dt .c-last { width: 71px; }
+    .dt .c-occ { width: 76px; }
     .dt .c-src { width: 108px; }
     .dt .c-links { width: 96px; white-space: nowrap; }
-    .dt .c-copy { width: 64px; padding-left: 0; text-align: right; white-space: nowrap; }
+    .dt .c-copy { width: 62px; padding-top: 3px; padding-left: 0; text-align: right; white-space: nowrap; }
+    @container dt (max-width: 1040px) { .dt.findings .c-trace, .dt.findings .c-first { display: none; } }
+    @container dt (max-width: 760px) { .dt.findings .c-state { display: none; } }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
-       cut, selectable for copy-paste. What qualifies it follows, and wraps
-       under it when it is long. */
-    .r2-val { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
-    .r2-val-text { min-width: 0; font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
-    .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-dim); }
+       cut, selectable for copy-paste. What qualifies it follows as words. */
+    .r2-val-text { font: var(--fw-regular) .84375rem/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
+    .r2-val-text mark, .c-val mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
+    .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
+    /* A state as a word, after its shape. */
+    .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
+    .st-word .glyph { flex: none; width: 8px; height: 8px; }
+    .st-word .glyph-undet { width: 8px; height: 0; border-top: 2px dotted var(--text-faint); background: none; }
+    .lvl { height: 1.6em; vertical-align: top; }
+    .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; color: var(--text); }
     .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .src-link { display: inline-flex; align-items: center; gap: var(--sp-1); font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .src-link .ic { width: 12px; height: 12px; color: var(--text-faint); }
@@ -2047,7 +2028,9 @@
     }
     .r2-copy:hover, .r2-open:hover { background: var(--surface3); color: var(--text); }
     .r2-copy.copied { background: var(--ok-soft); color: var(--ok); }
-    .r2-row.is-open .r2-open { background: var(--border); color: var(--text); }
+    /* The row itself opens its detail; the button is for the keyboard. */
+    .c-copy { position: relative; }
+    .dt .r2-open:not(:focus-visible) { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     /* Factual, so neither takes an alarm colour: one says the extractor found
        a secret-tier prefix, the other a public-by-design one. */
     .r2-chip-secret { color: var(--text); }
@@ -2056,35 +2039,22 @@
     .r2-now { color: var(--state-present); }
     .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 
-    /* The trace: when a value was seen, on the axis of the whole scan. A
-       hairline for the span of the scan, a bar from first to last sight, a
-       disc where it started, and how it ended: a disc (present), a ring
-       (removed), a dashed stub (undetermined). Readable in black and white. */
-    .trace { position: relative; display: block; height: 16px; min-width: 56px; --a: 0%; --b: 100%; }
+    /* The trace: when a value was seen, on the axis of the whole scan. One
+       piece per run of years it was captured in, and how it ended: a disc
+       (still there), a ring (removed), nothing (no proof). */
+    .trace { position: relative; display: block; height: 16px; min-width: 56px; --b: 100%; }
     .trace-in { position: absolute; inset: 0 5px; }
     .trace-in::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--border-subtle); }
-    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 6px; height: 4px; border-radius: 2px; background: var(--text-faint); transition: background-color var(--dur-1); }
-    .trace-a { position: absolute; z-index: 2; left: var(--a); top: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: var(--radius-full); background: var(--text-dim); }
-    .trace-b { position: absolute; z-index: 2; left: var(--b); top: 4px; width: 8px; height: 8px; margin-left: -4px; border-radius: var(--radius-full); }
+    .trace-in > i { position: absolute; top: 5px; height: 6px; min-width: 3px; background: color-mix(in oklab, var(--row-bg, var(--bg)), var(--accent-fill) 72%); }
+    .trace-b { position: absolute; z-index: 2; left: var(--b); top: 4px; width: 8px; height: 8px; margin-left: -3px; border-radius: var(--radius-full); }
     .trace.is-present .trace-b { background: var(--state-present); }
     .trace.is-removed .trace-b { background: var(--row-bg, var(--bg)); border: 1.5px solid var(--state-removed); }
-    .trace.is-undet .trace-bar { border-radius: 2px 0 0 2px; }
-    .trace.is-undet .trace-b { top: 7px; width: 13px; height: 2px; margin-left: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 5px); }
-    .trace.is-single .trace-bar, .trace.is-single .trace-a { display: none; }
-    .trace.is-single.is-undet .trace-b { margin-left: 5px; }
-    .trace.is-single.is-undet .trace-dot { display: block; }
-    .trace-dot { display: none; position: absolute; z-index: 2; left: var(--b); top: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: var(--radius-full); background: var(--text-dim); }
-    tr:hover .trace-bar, .is-open .trace-bar { background: var(--text); }
-    .trace-lg { height: 24px; }
-    .trace-lg .trace-bar { top: 9px; height: 6px; border-radius: 3px; }
-    .trace-lg .trace-a { top: 8px; width: 8px; height: 8px; margin-left: -4px; }
-    .trace-lg .trace-b { top: 7px; width: 10px; height: 10px; margin-left: -5px; }
-    .trace-lg.is-undet .trace-bar { border-radius: 3px 0 0 3px; }
-    .trace-lg.is-undet .trace-b { top: 11px; width: 18px; height: 2px; margin-left: 3px; }
-    /* An axis under or over a trace: years at their real abscissa. */
+    .trace.is-undet .trace-b { display: none; }
+    /* The sample of the home page draws its span as one bar. */
+    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 5px; height: 6px; background: color-mix(in oklab, var(--bg), var(--accent-fill) 72%); }
     .axis { position: relative; display: block; height: 14px; }
     .axis-in { position: absolute; inset: 0 5px; }
-    .axis i { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: var(--fw-regular) var(--fs-2xs)/14px var(--font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .axis i { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: var(--fw-regular) var(--fs-xs)/14px var(--font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .axis i.ax-l { transform: none; }
     .axis i.ax-r { transform: translateX(-100%); }
 
@@ -2159,8 +2129,9 @@
     .fd-fav .fd-note { margin: 0; }
 
     /* Scan details, folded under the header. */
-    .r2-scandetails { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
-    .r2-scandetails > summary { display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; border-radius: var(--radius-sm); color: var(--text-dim); }
+    .rm-explain, .r2-scandetails[open] { flex-basis: 100%; }
+    .r2-scandetails { font-size: var(--fs-base); color: var(--text-dim); }
+    .r2-scandetails > summary { display: inline; cursor: pointer; border-radius: var(--radius-sm); color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .r2-scandetails > summary:hover { color: var(--text); }
     .r2-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2) var(--sp-5); margin-top: var(--sp-3); max-width: 960px; }
     .r2-facts dt { font-size: var(--fs-xs); color: var(--text-faint); }
@@ -2204,17 +2175,14 @@
       .findings .c-links { order: 9; }
       .findings > tbody > tr.r2-domrow { padding-left: var(--sp-2); }  /* no box to tick */
       .findings .lvl-w { max-width: 132px; }
-      .findings > tbody > tr.r2-cooc-row, .findings > tbody > tr.r2-more-row { display: block; }
-      .findings > tbody > tr.r2-cooc-row > td, .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
-      .r2-ov-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .r2-ov-body > .r2-hl-card { grid-row: 1; grid-column: 1 / -1; }
+      .findings > tbody > tr.r2-more-row { display: block; }
+      .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
     }
-    /* From 1760px the detail of a finding is a column beside the table, not
-       a drawer over it: the page leaves it the room. */
-    @media (min-width: 1760px) {
-      body.fd-open #view-results .results-page { padding-right: calc(var(--w-detail) + var(--sp-6)); }
-      body.fd-open .fd-backdrop.open { opacity: 0; pointer-events: none; }
-      .fd-drawer { top: var(--h-nav); width: var(--w-detail); }
+    /* From 1180px the detail of a finding is a column beside the table, not
+       a drawer over it: the page leaves it the room and stays usable. */
+    @media (min-width: 1180px) {
+      body.fd-open #report2 { padding-right: calc(var(--w-detail) - var(--gutter) + var(--sp-6)); }
+      .fd-drawer, .fd-drawer.open { top: var(--h-nav); width: var(--w-detail); box-shadow: none; background: var(--bg); }
     }
 
     /* A phone: the query bar is not sticky (its rows would take the screen),
@@ -2229,8 +2197,9 @@
         position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
         overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
       }
-      .rq-filter, .rq-pages { flex: 1 1 100%; max-width: none; }
-      .rq-row1 .r2-kbhint { display: none; }
+      .rq-filter { flex: 1 1 100%; max-width: none; }
+      .r2-dtools .r2-kbhint, .st-head p { display: none; }
+      .r2-views { flex: 1 1 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
       .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
       .r2-rail {
@@ -2245,8 +2214,6 @@
       .r2-sheet-h h2 { font-size: var(--fs-md); }
       .r2-rlink, .r2-rall, .r2-rgh { min-height: 44px; font-size: var(--fs-base); }
       .r2-main { padding: var(--sp-4) 0; }
-      .r2-ov-body { grid-template-columns: minmax(0, 1fr); }
-      .r2-ov-body > .r2-hl-card { grid-column: auto; }
       .findings > tbody > tr.r2-row > td.c-cat, .findings > tbody > tr.r2-row > td.c-occ { display: none; }
       /* Two lines, not three: the second holds the state, the trace and
          both dates in 320px. */
@@ -2429,12 +2396,11 @@
       body { background: #fff; }
 
       /* Controls print as ink and do nothing on paper. */
-      .navbar, .results-actions, .rp-query, .r2-kbhint, .r2-ov-toggle,
+      .navbar, .results-actions, .rp-query, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
       .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more { display: none !important; }
       /* The summary prints open, whatever the screen had. */
-      .r2-hl-b { display: grid !important; }
 
       /* Paper has no viewport to scroll or stick to. And the two-column
          master-detail only works next to a mouse: on a sheet the second
@@ -2446,13 +2412,13 @@
       }
       .r2-body { display: block !important; }
       .r2-rail { width: auto !important; margin-bottom: 18px; }
-      .r2-row, .r2-card, .r2-tlsec, .r2-cooc-grp, .r2-lane { break-inside: avoid; }
+      .r2-row, .r2-tlsec, .r2-lane { break-inside: avoid; }
       .dt thead th { position: static !important; }
       h1, h2, h3, .r2-dhead { break-after: avoid; }
 
       /* The traces carry the dates, the shapes the tiers and the states: they
          are worth the ink a browser otherwise strips from a print. */
-      .trace, .shape, .glyph, .r2-bars, .presbar, .tag {
+      .trace, .shape, .glyph, .r2-bars, .st-l, .tag {
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
     }
