@@ -30,13 +30,15 @@ def _wanted(config, selected: list[dict] | None):
 
 
 def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[dict] | None = None,
-            cc_index: dict | None = None, cc_address=None, read=()) -> Known | None:
+            cc_index: dict | None = None, cc_address=None, read=(), files=()) -> Known | None:
     """What is known of the captures of the domain, or None without an index.
 
     ``index`` is the answer of the capture index and ``packed`` the URL
     inventory built from it. ``selected`` is the list of captures a scan was
     handed: only their addresses, over the months they span, count as asked
-    for. ``cc_index`` is Common Crawl's, ``cc_address(row)`` the link of one of
+    for. ``files`` are the scripts, robots.txt and sitemaps the scan asked for
+    in place of pages (site_files.py): the other captures of each are known
+    too, or the last one read would pass for the last there is. ``cc_index`` is Common Crawl's, ``cc_address(row)`` the link of one of
     its captures. ``read`` are the addresses of the pages read: nothing is
     kept of the others."""
     if index is None and cc_index is None:
@@ -47,9 +49,12 @@ def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[
         # Captures that repeat an earlier one: no status and no type of their
         # own, but its digest (services/cdx.py keeps them apart).
         rows += index.get("revisits") or []
+        if files:
+            theirs = {_page_address(f["url"]) for f in files}
+            rows += [r for r in index.get("files") or [] if _page_address(r["url"]) in theirs]
     asked = in_scope(rows, config)
     if selected is not None and selected:
-        addresses = {_page_address(s["url"]) for s in selected}
+        addresses = {_page_address(s["url"]) for s in (*selected, *files)}
         months = [s["timestamp"][:6] for s in selected]
         first, last = min(months), max(months)
         asked = [r for r in asked if first <= r["timestamp"][:6] <= last and _page_address(r["url"]) in addresses]

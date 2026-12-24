@@ -19,7 +19,7 @@ import pytest
 
 from models import ScanConfig
 from routers import scan as scan_module
-from services import cdx, scraper, url_inventory
+from services import cdx, scraper, site_files, url_inventory
 from services.extractor.captures import capture_address
 from services.extractor.finalize import extract_all, merge_analytics_ids
 from services.extractor.presence import merge_presence
@@ -62,7 +62,7 @@ def scan(monkeypatch, tmp_path):
         # repeat an earlier one, and the inventory of every row.
         rows = _rows(caps)
         usable = [r for r in rows if r["status"] == "200" and r["mimetype"] == "text/html"]
-        index = {"snapshots": usable, "total_found": len(usable), "revisits": cdx._revisits(rows),
+        index = {"snapshots": usable, "total_found": len(usable), "revisits": cdx._revisits(rows), "files": site_files.rows_of(rows),
                  "urls_packed": url_inventory.build_packed(D, rows, 10_000)}
 
         async def fetch(_domain, **_options):
