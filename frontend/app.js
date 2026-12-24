@@ -53,6 +53,8 @@ const jsArg = s => escAttr(JSON.stringify(String(s ?? '')));
 // ends ("java\nscript:" is javascript:), so the scheme is read without them.
 function _safeHref(u) {
   const s = String(u ?? '');
+  // A capture of the sample opens on the instance: a file on a disk has none.
+  if (IS_EXPORT && Demo.isCapture(s)) return '';
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(s.replace(/[\u0000-\u0020\u007f]/g, ''));
   return scheme && !/^https?$/i.test(scheme[1]) ? '' : escAttr(s);
 }
@@ -1363,6 +1365,10 @@ const I18N_EN = {
   'note.type': "Type",
   'rp.col.last_s': "Last",
   'rp.col.first_s': "First",
+  'kb.slash': "Focus the search field",
+  'kb.t': "Switch to the timeline",
+  'kb.e': "Open / close Export drawer",
+  'kb.help': "Show this help overlay",
   'kb.j': "Next or previous finding, or change of a page",
   'fd.caps.one': "This scan only kept the first one.",
   'fd.caps': "Captures that show it",
@@ -1986,6 +1992,31 @@ const I18N_EN = {
   'ph.none.period': "No page changed over these years.",
   'ph.old': "This scan was made before WayTrace kept the lines of a page. Its texts are compared sentence by sentence.",
   'ph.open': "Opens this capture on web.archive.org",
+  // The sample report, the hints of a report, the guide.
+  'demo.note': "Sample report. The company, the people, the keys and the captures are invented, and no archive was asked for anything.",
+  'demo.source': "WayTrace sample report",
+  'demo.tag': "[INVENTED DATA]",
+  'demo.follow': "Follow an investigation in this report",
+  'demo.out': "The values of this report are invented: a search finds nothing, or somebody else.",
+  'demo.fav.open': "Open the date of this icon in the sample",
+  'demo.fav.notkept': "The sample keeps no copy of this icon",
+  'demo.ph.open': "Opens the text the sample keeps of this capture",
+  'demo.ph.caps.d': "Oldest first, each compared with the one before it. A date opens the text the sample keeps of the capture.",
+  'home.try.say': "A fictitious company, twenty years of invented pages. Nothing to scan, no account.",
+  'home.try.guide': "How to read a report",
+  'nav.guide': "Guide",
+  'hint.states': "What these states mean",
+  'hint.try': "Searches on this report",
+  'hint.q.gone': "leaks that were taken off their page",
+  'hint.q.id': "everything that carries the same identifier",
+  'hint.q.host': "what was seen on {v}",
+  'hint.q.year': "leaks that appeared in {v}",
+  'hint.without': "Without {f}:",
+  'hint.text': "The filter over the findings searches what was extracted. This one reads the whole text of the pages: a name, a project, a sentence, anything no category lists.",
+  'hint.text_n': "{n} page(s) can be searched.",
+  'hint.case': "Sort the findings as you read them, with a note if you wish. It stays in this browser, and the exports can carry it.",
+  'hint.case_keys': "Keys: v, r, x, and c for the note.",
+  'hint.guide': "Guide: an investigation step by step, the states, the search",
   'ph.others': "and {n} more",
   'ph.partial': "The comparison took too long and was stopped: what is below is incomplete.",
   'ph.passed': "{n} capture(s) in between, not comparable",
@@ -4139,6 +4170,31 @@ const I18N = {
     'ph.none.period': "Aucune page n'a changé sur ces années.",
     'ph.old': "Ce scan date d'avant que WayTrace garde les lignes d'une page. Ses textes sont comparés phrase par phrase.",
     'ph.open': "Ouvre cette capture sur web.archive.org",
+    // Le rapport d'exemple, les indications d'un rapport, le guide.
+    'demo.note': "Rapport d'exemple. L'entreprise, les personnes, les clés et les captures sont inventées, et rien n'a été demandé à une archive.",
+    'demo.source': "Rapport d'exemple de WayTrace",
+    'demo.tag': "[DONNÉES INVENTÉES]",
+    'demo.follow': "Suivre une enquête dans ce rapport",
+    'demo.out': "Les valeurs de ce rapport sont inventées : une recherche ne trouve rien, ou quelqu'un d'autre.",
+    'demo.fav.open': "Ouvrir la date de cette icône dans l'exemple",
+    'demo.fav.notkept': "L'exemple ne garde pas de copie de cette icône",
+    'demo.ph.open': "Ouvre le texte que l'exemple garde de cette capture",
+    'demo.ph.caps.d': "De la plus ancienne à la plus récente, chacune comparée à la précédente. Une date ouvre le texte que l'exemple garde de la capture.",
+    'home.try.say': "Une entreprise fictive, vingt ans de pages inventées. Rien à scanner, pas de compte.",
+    'home.try.guide': "Comment lire un rapport",
+    'nav.guide': "Guide",
+    'hint.states': "Ce que ces états veulent dire",
+    'hint.try': "Des recherches sur ce rapport",
+    'hint.q.gone': "fuites retirées de leur page",
+    'hint.q.id': "tout ce qui porte le même identifiant",
+    'hint.q.host': "ce qui a été vu sur {v}",
+    'hint.q.year': "fuites apparues en {v}",
+    'hint.without': "Sans {f} :",
+    'hint.text': "Le filtre des trouvailles cherche dans ce qui a été extrait. Celui-ci lit tout le texte des pages : un nom, un projet, une phrase, tout ce qu'aucune catégorie ne liste.",
+    'hint.text_n': "{n} page(s) où chercher.",
+    'hint.case': "Triez les trouvailles au fil de la lecture, avec une note si besoin. Tout reste dans ce navigateur, et les exports peuvent le reprendre.",
+    'hint.case_keys': "Touches : v, r, x, et c pour la note.",
+    'hint.guide': "Guide : une enquête pas à pas, les états, la recherche",
     'ph.others': "et {n} autre(s)",
     'ph.partial': "La comparaison prenait trop de temps et a été arrêtée : ce qui suit est incomplet.",
     'ph.passed': "{n} capture(s) entre les deux, impossible(s) à comparer",
@@ -4715,6 +4771,7 @@ function applyI18n() {
   // language switch or it keeps the previous language.
   if (document.getElementById('view-legal')?.classList.contains('active')) buildLegalToc();
   if (document.getElementById('view-changelog')?.classList.contains('active')) renderChangelogPage();
+  if (document.getElementById('view-guide')?.classList.contains('active')) Guide.render();
   // The status line under the home page is written by renderHomeStatus, not by
   // a data-i18n attribute, so it kept the previous language until the next poll.
   if (_lastSvc) { try { renderHomeStatus(_lastSvc, _lastArc || {}); } catch (_) {} }
@@ -5476,7 +5533,7 @@ function navigate(hash) {
   const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
-  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms']);
+  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'guide']);
   if (!valid.has(view)) view = 'notfound';
   // An address cut before what it was about (a link copied by half): these
   // pages had nothing to draw, and stayed blank or waiting for good.
@@ -5489,7 +5546,7 @@ function navigate(hash) {
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
-  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'notfound'];
+  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'guide', 'notfound'];
 
   views.forEach(v => {
     const el = $('view-' + v);
@@ -5500,7 +5557,7 @@ function navigate(hash) {
   // new page.
   if (document.activeElement?.closest('.view:not(.active)')) $('wt-main')?.focus({ preventScroll: true });
 
-  [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
+  [['guide-btn', 'guide'], ['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
     const b = $(id);
     if (!b) return;
     b.classList.toggle('active', view === v);
@@ -5542,6 +5599,8 @@ function navigate(hash) {
     renderThemesPage();
   } else if (view === 'changelog') {
     renderChangelogPage();
+  } else if (view === 'guide') {
+    Guide.render();
   } else if (view === 'config') {
     renderConfigPage();
   } else if (view === 'setup') {
@@ -7248,11 +7307,7 @@ async function renderHomeExtras() {
   _homeExtrasAt = Date.now();
   try {
     const r = await fetch(API + '/api/example-scan');
-    const link = $('home-sample-link');
-    if (r.ok && link) {
-      const d = await r.json();
-      if (d && d.url_id) { link.href = '#/s/' + encodeURIComponent(d.url_id); link.hidden = false; }
-    }
+    if (r.ok || r.status === 404) Demo.link(r.ok ? await r.json() : null);
   } catch (_) {}
   try {
     const r = await fetch(API + '/api/local-scans?limit=5');
@@ -9058,6 +9113,7 @@ function _r2ScanDetails(m, explain, fold) {
     + `</details>`;
 }
 
+let _r2HeaderJob = null;       // the header is drawn before _r2 holds the report
 function renderResultsHeader(info) {
   $('res-domain').textContent = info.name;
   const st = $('res-status');
@@ -9166,8 +9222,8 @@ function renderResultsHeader(info) {
        unread, cuts, a stale index) stays in view, one quiet line each. */
     const second = _r2SecondFacts(info, paths);
     const short = _r2ShortNote(m);
-    el.innerHTML =
-      `<div class="meta-list rm-line">`
+    el.innerHTML = Demo.note(_r2HeaderJob)
+      + `<div class="meta-list rm-line">`
       + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : found ? t('rp.pages_read').replace('{b}', n(found)) : t('rp.pages_read_n')).replace('{a}', n(scr)))}</span>` : '')
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
       + second
@@ -9916,6 +9972,7 @@ function report2QueryFields() {
   // page in English: the table was then empty.
   const help = document.getElementById('r2-qhelp');
   if (help) help.innerHTML = t('rp.q.help_h');
+  Hints.examples();
   const list = [..._r2Known().counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   box.innerHTML = list.length ? `<h3>${esc(t('rp.q.fields'))}</h3><div class="r2-qfs">`
     + list.map(([k, n]) => `<button type="button" onclick="report2StartField(${jsArg(k)})"><code>${esc(k)}</code> ${nfmt(n)}</button>`).join('') + `</div>` : '';
@@ -10151,7 +10208,7 @@ function _r2PageAt(n) {
   const all = _r2.captures || (_r2.captures = []);
   if (all[n]) return all[n];
   const r = _r2.job.pages[n - 1];
-  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
+  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || Demo.web(_r2.job) + r[0] + '/' + r[1] };
 }
 function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).length : (f.occurrences || 1); }
 
@@ -10587,6 +10644,7 @@ function report2Render() {
   document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes', 'cards'].includes(report2State.view));
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
+  if (ps && !ps.hidden && !(document.getElementById('pagesearch-input').value || '').trim()) document.getElementById('pagesearch-results').innerHTML = Hints.pageText();
   const nMarks = document.getElementById('r2-nmarks');
   if (nMarks) nMarks.textContent = (_r2.highlights || []).filter(h => h && h.title).length || '';
   const fi = document.getElementById('r2-filter');
@@ -10923,7 +10981,7 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
-    + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>` : '')
+    + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}${Hints.states()}</div>` : '')
     + Watch.rail(kept)
     + Crossscan.rail(kept)
     + _caseRail(kept)
@@ -11542,7 +11600,7 @@ function _cmpHTML(d) {
   _cmp.data = d;
   const f = d.findings || {};
   return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
-    + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + Demo.compared((d.before || {}).url_id) + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
     + (f.dates_compared === false ? `<p class="cmp-note">${esc(t((d.before || {}).captures_recorded === false ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : '')
     + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
@@ -12098,7 +12156,7 @@ function _r2EmptyRow() {
   const why = s.presence === 'live' ? t('none still present')
     : s.presence === 'removed' ? t('none removed')
     : s.presence === 'gone' ? t('nothing in this tab') : t('nothing matches the filter');
-  return `<div class="r2-emptystate">${esc(why)} <button type="button" class="btn-link" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button></div>`;
+  return `<div class="r2-emptystate">${esc(why)} <button type="button" class="btn-link" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button>${Hints.loosen()}</div>`;
 }
 
 // The line over a list: what it is, how many, and what can be done with it.
@@ -12125,7 +12183,7 @@ function report2CatBlock(cat, isEmpty) {
   const note = _r2ShownNote(shown, list.length, total.length);
   const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const head = `${_r2ListHead(catLabel(cat), list.length, filtered, cat)}
-    ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
+    ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}${Hints.state()}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
       <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" data-fk="outmode:links" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
       <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" data-fk="outmode:domains" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(list).length}</span></button>
@@ -12150,7 +12208,7 @@ function report2ListBlock() {
   const title = _r2Query() ? t('rp.matches') : (s.tier ? _tierName(s.tier) : t('rp.all'));
   const desc = _r2Query() || !s.tier ? '' : t('rp.tier.' + s.tier.toLowerCase());
   const head = _r2ListHead(title, rows.length, note ? `<span class="r2-filtered">${esc(note)}</span>` : '', '__list__')
-    + (desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : '');
+    + (desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : '') + Hints.state();
   if (!rows.length) return `<div class="r2-catblock">${head}${_r2EmptyRow()}</div>`;
   return `<div class="r2-catblock">${head}${_r2Table(rows, '__list__', shown, true)}</div>`;
 }
@@ -12485,12 +12543,12 @@ function _r2FavSrc(f) {
    it, as the server asks for it (favicon_hash._wayback_raw_url). */
 function _r2FavArchived(f) {
   const m = f.metadata || {};
-  const page = /^https:\/\/web\.archive\.org\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
+  const page = /^(?:https:\/\/web\.archive\.org|\/s\/demo)\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
   if (!page) return '';
   let icon = '';
   try { icon = new URL(m.url || f.value || '', page[2]).href; } catch (_) { return ''; }
   if (!/^https?:\/\//.test(icon) || /[\s\\]/.test(icon)) return '';
-  return `https://web.archive.org/web/${page[1]}im_/${icon}`;
+  return `${Demo.web(_r2.job)}${page[1]}im_/${icon}`;
 }
 // The tile of a favicon: its kept image, or the placeholder. Either way a
 // link to the archived icon when there is one, opened only by a click.
@@ -12499,7 +12557,7 @@ function _r2FavTile(f, cls) {
   const img = src
     ? `<img class="r2-favimg" src="${escAttr(_r2FavSrc(f))}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">${icon('globe')}</span>`
     : `<span class="r2-favph">${icon('globe')}</span>`;
-  const said = t(src ? 'fav.open' : 'fav.notkept');
+  const said = Demo.say(src ? 'fav.open' : 'fav.notkept');
   return arch
     ? `<a class="r2-favico${cls ? ' ' + cls : ''}" href="${_safeHref(arch)}" target="_blank" rel="noopener noreferrer" title="${escAttr(said)}" aria-label="${escAttr(said)}">${img}</a>`
     : `<span class="r2-favico${cls ? ' ' + cls : ''}"${src ? '' : ` title="${escAttr(t('fav.notkept_nolink'))}"`}>${img}</span>`;
@@ -12636,8 +12694,8 @@ function renderV2InLegacyView(job) {
           <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <span class="wt-menu-sep"></span>
-          <button type="button" class="wt-menu-b" onclick="ScanArchive.save()"><b>${esc(t('arc.name'))}…</b><span>${esc(t('arc.name_d'))}</span></button>
-          <span class="wt-menu-sep"></span>
+          ${Demo.on(job) ? '' : `<button type="button" class="wt-menu-b" onclick="ScanArchive.save()"><b>${esc(t('arc.name'))}…</b><span>${esc(t('arc.name_d'))}</span></button>
+          <span class="wt-menu-sep"></span>`}
           ${[['report', t('exp.fmt.report'), t('exp.fmt.report_d')], ['stix', 'STIX 2.1', t('exp.fmt.stix_d')], ['misp', 'MISP', t('exp.fmt.misp_d')]].map(([k, name, d]) => `<button type="button" class="wt-menu-b" onclick="openExportDrawer(${jsArg(k)})"><b>${esc(name)}…</b><span>${esc(d)}</span></button>`).join('')}
           <span class="wt-menu-sep"></span>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
@@ -12655,6 +12713,7 @@ function renderV2InLegacyView(job) {
   }
 
   // Header (domain + meta), then the new two-view master-detail report.
+  _r2HeaderJob = job;
   renderResultsHeader(info);
   // Reset per-scan report state so a freshly opened scan starts clean: a
   // period, a selection or a highlight of another scan names values this one
@@ -12877,7 +12936,7 @@ function _exportInput() {
   }
   const states = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
   return {
-    scan: job, list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
+    scan: job, link: Demo.inFile(job), invented: Demo.on(job), list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
     by: exportFormat === 'misp' ? '' : exportOrg.trim(), tlp: _exportTlp(), notes: !!(document.getElementById('exp-notes') || {}).checked,
     review: _caseOf, value: _wholeValue, label: catLabel, proof: _r2Proof, say: _r2StateSay,
     // Not what only means something in WayTrace (how it was found, its level),
@@ -13005,7 +13064,7 @@ function formatExport(findings, format) {
    for somebody else are built a few milliseconds at a time, and the buttons
    wait meanwhile: a second press would build it twice. */
 async function _exportFile() {
-  const domain = document.getElementById('res-domain').textContent || 'waytrace', fmt = exportFormat;
+  const domain = Demo.fileName(document.getElementById('res-domain').textContent || 'waytrace'), fmt = exportFormat;
   if (!_exportCase()) {
     const data = buildExportData();
     return { parts: [formatExport(data, fmt)], n: data.length, name: `${domain}-findings.${fmt === 'markdown' ? 'md' : fmt}`,
@@ -13054,7 +13113,7 @@ function printExport(ev) {
     sheet.innerHTML = (await CaseExport.build('sheet', x)).parts.join('');
     document.body.classList.add('is-sheet');
     const title = document.title;
-    document.title = `${x.scan.domain || 'waytrace'}-report`;   // the name a browser gives the PDF
+    document.title = `${Demo.fileName(x.scan.domain || 'waytrace')}-report`;   // the name a browser gives the PDF
     window.addEventListener('afterprint', () => { document.body.classList.remove('is-sheet'); sheet.innerHTML = ''; document.title = title; }, { once: true });
     window.print();
   });
@@ -13246,7 +13305,9 @@ function _caseHTML(f) {
     + `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:note" aria-expanded="${open}" onclick="report2CaseNoteOpen()">${esc(t('cf.note'))}</button></div>`
     + (open ? `<textarea class="input fd-case-n" id="fd-case-n" data-i="${Number(i)}" rows="3" maxlength="${CaseFile.NOTE_MAX}" aria-label="${escAttr(t('cf.note_l'))}" oninput="report2CaseNoteSoon(this)" onblur="report2CaseNote(this)" onkeydown="report2CaseNoteKey(event)">${esc((x && x.n) || '')}</textarea>` : '')
     + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(t('cf.refused'))}</p>` : '')
-    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>` : '');
+    // Before the first use, what the buttons do; the keys only where there is a keyboard.
+    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>`
+      : _caseUsed() ? '' : `<p class="fd-note">${esc(t('hint.case'))}<span class="fd-keys"> ${esc(t('hint.case_keys'))}</span></p>`);
 }
 function _caseDraw() {
   const f = _r2.findings[_r2.openIdx], box = document.getElementById('fd-case');
@@ -13481,21 +13542,23 @@ function _fdBackShown() {
 function _fdOutside(f) {
   if (!_r2.secrets) _r2.secrets = Pivots.secretsOf(_r2.findings);
   const own = _r2PivotCtx().domain, org = (_r2.byCat.get('organizations') || [])[0], at = (_r2Read.pages(f)[0] || '').split('/')[0];
-  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets });
+  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets })
+    // Of the sample, neither the archive nor the site: there is nothing there.
+    .filter(l => !Demo.here() || !['wayback', 'target'].includes(l.service));
   const none = t('pv.none.' + (Pivots.why(f.category) || 'local'));
   const links = list.filter(l => l.nature !== 'target'), mine = list.filter(l => l.nature === 'target');
   const row = (l) => { const name = l.name && l.service !== 'entra' ? l.name : t('pv.s.' + l.service);
     return `<tr><td><a href="${_safeHref(l.url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a></td><td>${esc(t('pv.l.' + l.learns))}</td></tr>`; };
   const copy = (l) => `<tr><td><button type="button" class="btn-link" data-copy="${escAttr(l.url)}" onclick="report2CopyThis(this)" title="${escAttr(l.url)}">${esc(t('pv.copy'))}</button></td><td>${esc(t('pv.l.target'))}</td></tr>`;
   return `<section><h3>${esc(t('pv.out'))}</h3>`
-    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}</p>` : `<p class="fd-say">${esc(none)}</p>`)
+    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}${Demo.here() ? ' ' + esc(t('demo.out')) : ''}</p>` : `<p class="fd-say">${esc(none)}</p>`)
     + (list.length ? `<table class="fd-out"><thead><tr><th scope="col">${esc(t('pv.out.service'))}</th><th scope="col">${esc(t('pv.out.learns'))}</th></tr></thead><tbody>${links.map(row).join('')}${mine.map(copy).join('')}</tbody></table>` : '')
     + `</section>`;
 }
 
 /* What the extractor noted, by the name it gave it. A value is a filter on
    itself, a list has a line for each of its values. */
-const _r2IsArchive = (u) => /^https:\/\/web\.archive\.org\/web\/\d/.test(String(u || ''));
+const _r2IsArchive = (u) => /^(?:https:\/\/web\.archive\.org|\/s\/demo)\/web\/\d/.test(String(u || ''));
 function _notedBeside(f) {
   const own = String(f.value);
   // A list of several stands for the first of them, kept beside it.
@@ -13888,7 +13951,7 @@ async function renderMyScans() {
   if (!_hist.items.length && !q) {
     host.innerHTML = `<div class="hist-empty"><h2 class="sec-h">${esc(t('No scans yet.'))}</h2>`
       + `<p>${esc(t('hist.empty'))}</p>`
-      + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a></div>`;
+      + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a> <a class="btn" href="#/s/${Demo.ID}">${esc(t('home.sample.open'))}</a></div>`;
     return;
   }
   // One field: the scans whose domain has that text, then the values that do.
@@ -13983,7 +14046,7 @@ async function runPageSearch() {
   const q = (document.getElementById('pagesearch-input').value || '').trim();
   const seq = ++_pageSearchSeq, late = () => seq !== _pageSearchSeq;
   if (!box) return;
-  if (!q || !publicScanUrlId) { box.innerHTML = ''; return; }
+  if (!q || !publicScanUrlId) { box.innerHTML = Hints.pageText(); return; }
   box.innerHTML = `<div class="ps-note">${esc(t('Searching…'))}</div>`;
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId) + '/search?q=' + encodeURIComponent(q));
@@ -13999,7 +14062,7 @@ async function runPageSearch() {
     const head = `<div class="ps-count">${esc(t(d.results.length === 1 ? 'rp.text.n1' : 'rp.text.n').replace('{n}', nfmt(d.results.length)))}</div>` + cover;
     box.innerHTML = head + d.results.map((res) => {
       const ts = String(res.timestamp || '');
-      const wb = 'https://web.archive.org/web/' + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
+      const wb = Demo.web(_r2.job) + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
       const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
       return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener noreferrer">`
         + `<div class="ps-hit-head"><span class="ps-hit-url" title="${escAttr(res.url || '')}">${esc(_r2OwnPath(String(res.url || '').replace(/^https?:\/\/(www\.)?/i, '')))}</span><span class="ps-hit-date">${esc(date)}</span></div>`

@@ -488,6 +488,9 @@ const Query = (() => {
     return left.length === all.length ? String(text || '') : left.map(k => k.raw).join(' ');
   }
 
-  return { parse, matcher, term, toggle, has, without, fold, expression, FIELDS };
+  // The terms of a query, as they were typed.
+  const split = (text) => _tokens(text).map(k => k.raw);
+
+  return { parse, matcher, term, toggle, has, without, split, fold, expression, FIELDS };
 })();
 if (typeof module !== 'undefined') module.exports = Query;

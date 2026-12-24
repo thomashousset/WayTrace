@@ -35,7 +35,7 @@ from db import (
     search_scan_pages,
     list_recent_scans,
 )
-from services import scan_compare, url_inventory
+from services import demo, scan_compare, url_inventory
 from services.export_formats import iter_jsonl, make_report, proof_url
 from services.favicon_hash import IMAGE_TYPES, image_type
 from services.extractor.captures import capture_address, count_pages, last_page, table_json
@@ -241,7 +241,10 @@ def _stored_scan_body(job: dict, extra: dict, use_gzip: bool) -> tuple[bytes, bo
 
 def _owner_ok(job: dict | None, user: dict | None) -> bool:
     """Anonymous scans (user_id NULL) keep the url_id-capability model; scans
-    owned by an account can only be changed by that account."""
+    owned by an account can only be changed by that account. The sample report
+    is nobody's to change."""
+    if job and demo.is_demo(job.get("url_id")):
+        return False
     owner = job.get("user_id") if job else None
     if owner is None:
         return True
@@ -322,17 +325,17 @@ def _search_coverage(meta: dict) -> dict:
 
 @router.get("/example-scan")
 async def get_example_scan():
-    """url_id of the permanently-kept demo scan (settings.example_scan_domain),
-    so the homepage can open a real report before the visitor runs anything."""
-    domain = settings.example_scan_domain
-    if not domain:
-        raise HTTPException(status_code=404, detail="No example scan configured")
+    """The report the homepage opens before the visitor runs anything: the
+    latest scan of the domain the operator chose (settings.example_scan_domain),
+    or the sample every instance ships, whose data is `invented`."""
     # The one lookup that deliberately ignores ownership: the operator named
     # this domain in EXAMPLE_SCAN_DOMAIN precisely so its report is public.
-    row = await find_public_demo_scan(domain)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Example scan not ready yet")
-    return {"url_id": row["url_id"], "domain": row["domain"]}
+    row = await find_public_demo_scan(settings.example_scan_domain)
+    if row is not None:
+        return {"url_id": row["url_id"], "domain": row["domain"], "invented": False}
+    if not await demo.ready():
+        raise HTTPException(status_code=404, detail="No example scan")
+    return {"url_id": demo.URL_ID, "domain": demo.DOMAIN, "invented": True}
 
 
 async def _scan_facts(url_ids: list[str]) -> dict[str, dict]:
@@ -426,7 +429,7 @@ async def export_scan_html(url_id: str):
         for c in (persisted.get("domain") or "scan")
     )
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    filename = f"waytrace-{safe_domain}-{today}.html"
+    filename = f"waytrace-{_invented(persisted)}{safe_domain}-{today}.html"
     return Response(
         content=html,
         media_type="text/html; charset=utf-8",
@@ -522,11 +525,17 @@ def _capture_table(raw_job: dict) -> list | None:
     return json.loads(text) if text is not None else None
 
 
+def _invented(persisted: dict) -> str:
+    """A file taken from the sample report says so in its name: a CSV has
+    nowhere else to say it."""
+    return "sample-invented-data-" if demo.is_demo(persisted.get("url_id")) else ""
+
+
 def _export_name(persisted: dict, ext: str) -> str:
     safe = "".join(c if c.isalnum() or c in "-_." else "_"
                    for c in (persisted.get("domain") or "scan"))
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    return f"waytrace-{safe}-{today}.{ext}"
+    return f"waytrace-{_invented(persisted)}{safe}-{today}.{ext}"
 
 
 @router.get("/s/{url_id}/export.json")
@@ -948,10 +957,13 @@ async def comparable_scans(url_id: str, request: Request, limit: int = 20):
     if _is_expired(head.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
     owner_id = None
-    if head.get("user_id") != owner_id:
+    if head.get("user_id") != owner_id and not demo.is_demo(url_id):
         return {"url_id": url_id, "domain": head.get("domain"), "scans": []}
     limit = max(1, min(int(limit), 50))
-    rows = await list_domain_scans(head.get("domain"), owner_id, limit=limit + 1)
+    if demo.is_demo(url_id):
+        rows = await demo.scans()
+    else:
+        rows = await list_domain_scans(head.get("domain"), owner_id, limit=limit + 1)
     scans = []
     for row in rows:
         if row["url_id"] == url_id:
