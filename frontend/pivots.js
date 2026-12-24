@@ -126,7 +126,8 @@ const Pivots = (() => {
   }
   /* Which findings carry which identifier. One that more than RARE of them
      carry is the template of the site and links nothing.
-     -> { by: Map(key -> { key, kind, say, idx, cats }), of: [groups of each finding] } */
+     -> { by: Map(key -> { key, kind, say, idx, cats }), of: [groups of each finding],
+          wide: Map(key -> how many carry it, past RARE) } */
   const RARE = 30;
   function index(all, ctx) {
     const by = new Map();
@@ -137,7 +138,9 @@ const Pivots = (() => {
         g.idx.push(i);
       }
     });
+    const wide = new Map();
     for (const [k, g] of by) {
+      if (g.idx.length > RARE) wide.set(k, g.idx.length);
       if (g.idx.length < 2 || g.idx.length > RARE) { by.delete(k); continue; }
       g.cats = [...new Set(g.idx.map(i => all[i].category))];
       // A word of a comment links only when it names a person or an account of
@@ -152,7 +155,7 @@ const Pivots = (() => {
     for (const g of by.values()) for (const i of g.idx) of[i].push(g);
     // The most transversal first, then the rarest.
     for (const l of of) l.sort((a, b) => b.cats.length - a.cats.length || a.idx.length - b.idx.length || (a.key < b.key ? -1 : 1));
-    return { by, of };
+    return { by, of, wide };
   }
   // An identifier as it is read and searched, without the mark of a name.
   const named = (key) => key.replace(/^~/, '');
