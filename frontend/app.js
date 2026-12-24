@@ -8335,12 +8335,12 @@ function _r2OutDomains(list) {
 // A site has the state of its link that is the most there: still there with
 // one of them, removed only when every link to it is. Its span runs from its
 // first link to its last.
+const R2_OUT_STATES = ['live', 'quiet', 'unread', 'gone', 'page_gone', 'removed'];
 function _r2DomainRows(list) {
   const groups = _r2OutDomains(list);
-const R2_OUT_STATES = ['live', 'quiet', 'unread', 'gone', 'page_gone', 'removed'];
+  const said = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
   const head = `<thead><tr>`
     + `<th scope="col" class="c-val">${esc(t('out.domain_col'))}</th>`
-  const said = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
     + `<th scope="col" class="c-state">${esc(t('rp.col.state'))}</th>`
     + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
     + `<th scope="col" class="c-first">${esc(t('rp.col.first_s'))}</th>`
@@ -8373,9 +8373,9 @@ function report2OutByDomain(on) {
 // From a domain back to its links: the per-link view, filtered on that site.
 // Its name alone would also find "fox.example" for "x.example".
 function report2OutShow(host) {
+  const words = Query.term('site', host, true);
   report2State.outByDomain = false;
   report2State.filter = words;
-  const words = Query.term('site', host, true);
   report2State.filterCat = 'outgoing_links';
   report2State.filterTier = null;
   report2State.rows = {};
@@ -10635,6 +10635,7 @@ function _r2Cut(v, n, cls) {
 const R2_PAGE = 200;     // rows of a list before "show more"
 const R2_LANES = 24;     // category lanes of the timeline before "show more"
 const R2_CHUNK = 400;    // rows added per frame
+const R2_REDRAW = 1000;  // rows drawn at once: more, and the page freezes until they are laid out
 const R2_NEAR = 12;      // values seen with one, in its detail, before "show all"
 const R2_LOG = 60;       // events of the timeline's log before "show all"
 let _r2MoreJob = 0;      // bumped by every rebuild of the main panel
@@ -10642,6 +10643,10 @@ let _r2MoreJob = 0;      // bumped by every rebuild of the main panel
 function _r2MoreText(shown, total) {
   return t('more.shown').replace('{n}', nfmt(shown)).replace('{m}', nfmt(total));
 }
+
+// How many rows of a list a redraw brings back: those that were on screen, up
+// to what can be drawn in one go. The bar under them has the rest.
+function _r2RowsDrawn(cat, total) { return Math.min(total, Math.max(R2_PAGE, Math.min(report2State.rows[cat] || 0, R2_REDRAW))); }
 
 // The bar under a capped list. `kind` is 'rows' or 'lanes'; `cat` is the
 // category of the list, '__list__' for the list of several.
@@ -10666,8 +10671,8 @@ function report2ShowMore(btn) {
   const step = parseInt(btn.dataset.step, 10) || 0;
   let shown = parseInt(bar.dataset.shown, 10) || 0;
   const target = step ? Math.min(list.length, shown + step) : list.length;
-  // Remembered, so a rebuild of the panel (a language switch, a sort) brings
-  // back as many rows as were on screen.
+  // Remembered, so a rebuild of the panel (a language switch, a column added)
+  // brings back the rows that were on screen (_r2RowsDrawn).
   report2State.rows[(lanes ? 'lanes:' : '') + cat] = target;
   const hadFocus = document.activeElement === btn;
   bar.dataset.busy = '1';
@@ -10727,6 +10732,8 @@ function _r2EmptyRow() {
 // The line over a list: what it is, how many, and what can be done with it.
 function _r2ListHead(title, n, note, kind) {
   const words = _r2Query() && _r2Q.words.length && !IS_EXPORT ? _r2Q.words.join(' ') : '';
+  // The list of linked sites has an order of its own, and no groups.
+  const sites = kind === 'outgoing_links' && report2State.outByDomain;
   return `<div class="r2-dhead"><h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(n)}</span>${note || ''}`
     + (words ? `<button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(words)})">${esc(t('filter.pages'))}</button>` : '')
     + `<span class="r2-dtools">` + (sites ? '' : `${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
@@ -10734,8 +10741,6 @@ function _r2ListHead(title, n, note, kind) {
     + `</select></label>`)
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('Copy column')}</span>`
     + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
-  // The list of linked sites has an order of its own, and no groups.
-  const sites = kind === 'outgoing_links' && report2State.outByDomain;
     + (report2State.group === 'id' && !sites ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
 function report2CatBlock(cat, isEmpty) {
@@ -10744,7 +10749,7 @@ function report2CatBlock(cat, isEmpty) {
   const desc = CAT_DESCRIPTIONS[cat] ? t(CAT_DESCRIPTIONS[cat]) : '';
   // Grouped by site, outgoing links are a short list and are not cut.
   const byDomain = cat === 'outgoing_links' && report2State.outByDomain;
-  const shown = byDomain ? list.length : Math.min(list.length, Math.max(R2_PAGE, report2State.rows[cat] || 0));
+  const shown = byDomain ? list.length : _r2RowsDrawn(cat, list.length);
   const note = _r2ShownNote(shown, list.length, total.length);
   const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const head = `${_r2ListHead(catLabel(cat), list.length, filtered, cat)}
@@ -10768,7 +10773,7 @@ function report2CatBlock(cat, isEmpty) {
 function report2ListBlock() {
   const { rows } = _r2List();
   const s = report2State;
-  const shown = Math.min(rows.length, Math.max(R2_PAGE, s.rows.__list__ || 0));
+  const shown = _r2RowsDrawn('__list__', rows.length);
   const note = _r2ShownNote(shown, rows.length, rows.length);
   const title = _r2Query() ? t('rp.matches') : (s.tier ? _tierName(s.tier) : t('rp.all'));
   const desc = _r2Query() || !s.tier ? '' : t('rp.tier.' + s.tier.toLowerCase());
