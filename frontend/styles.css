@@ -1436,6 +1436,7 @@
     body.wt-export #r2-vbtn-text { display: none; }
     /* Nor other scans to look a value up in. */
     body.wt-export .q-scan { display: none; }
+    body.wt-export .rq-saved { display: none; }
 
     /* History and New scan leave the report, which a file on a disk cannot do.
        They are inert here, so the panel must stop promising them. */
@@ -1524,7 +1525,8 @@
     .find-t tr:has(+ .is-again) { border-bottom-color: transparent; }
     .find-t .find-u { display: none; }
     /* The page already says where to start: not twice. */
-    .history-page:has(.hist-empty .btn-primary) .history-header .btn { display: none; }
+    .history-page:has(.hist-empty .btn-primary) .history-header button.btn { display: none; }
+    .history-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
     .hist-empty p { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-5); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
     .hist-t { --cols: minmax(0, 1fr) 200px 108px 72px 64px 124px 156px 132px; }
@@ -2205,7 +2207,7 @@
     .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
     /* What the reader decided of a row. */
     .r2-rev { font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); }
-    .r2-across { color: var(--text-dim); }
+    .r2-across, .r2-watch { color: var(--text-dim); }
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
     .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
     .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
@@ -2217,7 +2219,7 @@
     .r2-why code { font-size: var(--fs-sm); color: var(--text); }
     .r2-why mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
     /* The button of the filters goes with them: it opened a sheet nobody saw. */
-    #report2.is-alone .r2-rail, #report2.is-alone #r2-catbtn, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
+    #report2.is-alone .r2-rail, #report2.is-alone #r2-catbtn, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone .rq-saved, #report2.is-alone #r2-tokens, #report2.is-urls :is(.rq-help, .rq-saved) { display: none; }
     #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-alone .r2-main { padding-left: 0; }
     .r2-pagesearch { max-width: 900px; padding-top: var(--sp-5); }
@@ -3005,6 +3007,88 @@
        every surface in the report already reads its colour from them. Paper
        gets its own palette rather than the light theme's, because light-theme
        greys are tuned for a backlit screen and go faint under ink. */
+    /* ===== WATCHED TERMS =====
+       The page of the list, one column: what is added, what is there, the
+       file. Then the same terms in a report: the rail, the menu of the kept
+       searches, the text of the pages. */
+    #watch-page > *, #tm-body > * { max-width: 900px; }
+    #watch-page > .page-lead { max-width: 75ch; }
+    #tm-body > .sec-h { margin: var(--sp-8) 0 var(--sp-2); }
+    .tm-form { margin-top: var(--sp-5); }
+    .tm-form textarea { width: 100%; height: auto; padding: var(--sp-2); resize: vertical; line-height: 1.5; }
+    .tm-hint { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-3); font-size: var(--fs-base); line-height: 1.5; color: var(--text-dim); }
+    .tm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+    .tm-row > .input { flex: 0 1 320px; min-width: 0; }
+    .tm-said { margin-top: var(--sp-3); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .tm-said:empty { display: none; }
+    .tm-said.is-bad { color: var(--danger); }
+    .tm-group + .tm-group { margin-top: var(--sp-6); }
+    .tm-gh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-height: var(--h-md); }
+    .tm-gh h3 { font-size: var(--rd-text); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+    .tm-gh .ph-tick { margin-left: auto; }
+    .tm-g { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .tm-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); }
+    .tm-list { --cols: minmax(0, 1fr) minmax(0, 160px) 32px; }
+    .tm-list:has(code) { --cols: minmax(0, 200px) minmax(0, 1fr) 32px; }
+    .tm-list code { font-size: var(--fs-sm); }
+    .tm-v { padding-block: var(--sp-1); overflow-wrap: anywhere; }
+    .tm-group > .btn { margin-top: var(--sp-2); }
+    .tm-files { margin-top: var(--sp-3); }
+    .tm-none { max-width: 90ch; margin-top: var(--sp-5); font-size: var(--fs-base); line-height: 1.6; color: var(--text); }
+    .tm-none > summary { cursor: pointer; }
+    .tm-none p { margin-top: var(--sp-1); overflow-wrap: anywhere; }
+    .tm-none ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); list-style: disc; }
+    .tm-nog, .tm-rnote { padding: 2px var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+    a.r2-rlink { text-decoration: none; }
+    .r2-rwatch > :is([data-fk="tm:text"], [data-fk="tm:list"]) .r2-rname { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .rq-saved > summary > .ic { display: none; }
+    #r2-saved-pop { width: min(380px, calc(100vw - 2 * var(--gutter))); max-height: min(560px, calc(100vh - 220px)); overflow-y: auto; }
+    #r2-saved-pop :is(b, span, code) { max-width: 100%; overflow-wrap: anywhere; }
+    .tm-keep, .tm-menu-p { padding: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
+    .tm-keep code { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
+    .tm-keep .tm-row { flex-wrap: nowrap; }
+    .tm-keep .input { flex: 1; }
+    .fd-val .btn + .btn { margin-left: var(--sp-1); }
+    .fd-watch .fd-out td:first-child { overflow-wrap: anywhere; }
+    .fd-watch .fd-out :is(th, td):last-child { width: 1%; text-align: right; white-space: nowrap; }
+    /* In the text of the pages: the address, how many captures, when, and the
+       words around the term under them. */
+    .watch-texts { margin-top: var(--sp-6); }
+    .watch-texts .btn { margin-top: var(--sp-3); }
+    .tm-t { --cols: minmax(0, 1fr) 84px 150px; margin-top: var(--sp-4); }
+    .tm-t tbody tr { align-items: baseline; row-gap: 2px; padding: var(--sp-1-5) 0; }
+    .tm-t .tm-head { grid-template-columns: minmax(0, 1fr); padding-top: var(--sp-4); }
+    .tm-t .tm-head th { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); font-size: var(--rd-text); white-space: normal; overflow-wrap: anywhere; color: var(--text); }
+    .tm-t .tm-head .tm-g { font-weight: var(--fw-regular); }
+    .tm-t .c-dom a { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .tm-t .tm-ex { grid-column: 1 / -1; font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; color: var(--text); }
+    .tm-ex mark { border-radius: 2px; background: var(--mark); color: var(--text); }
+    .tm-t .tm-more { grid-template-columns: minmax(0, 1fr); border-bottom-color: transparent; }
+    .tm-t .tm-more .btn-link { margin: 0; }
+    .tm-u { display: none; }
+    @media (max-width: 639px) {
+      .tm-row > .input { flex: 1 1 160px; }
+      .tm-list { --cols: minmax(0, 1fr) 92px 44px; }
+      .tm-list:has(code) { --cols: minmax(0, 1fr) minmax(0, 1fr) 44px; }
+      .tm-list tr { column-gap: var(--sp-2); min-height: 44px; }
+      .tm-list .tm-x .btn { width: 44px; height: 44px; }
+      .tm-gh .ph-tick { margin-left: 0; min-height: 44px; }
+      .tm-gh .btn, .tm-files .btn, .watch-texts .btn, #r2-saved-pop .btn { min-height: 44px; }
+      .tm-none > summary, .tm-t .btn-link { padding-block: 10px; }
+      .tm-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .tm-t tbody tr { --cols: auto minmax(0, 1fr); }
+      .tm-t .c-dom { grid-column: 1 / -1; }
+      .tm-t .c-num { text-align: left; }
+      .tm-t .c-num, .tm-t .c-period { color: var(--text-dim); }
+      .tm-u { display: inline; }
+      /* Its icon alone, so that the filters keep their place on the line. */
+      .rq-saved > summary { width: 44px; justify-content: center; }
+      .rq-saved > summary > .ic { display: block; }
+      .rq-saved > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      #r2-saved-pop { width: auto; }
+      .history-header { flex-wrap: wrap; }
+    }
+
     /* ===== PAGE HISTORY (a view of the report) =====
        The changes of the pages between two captures: a table of the pages,
        the captures of one, and two of them line by line. What an earlier
@@ -3221,6 +3305,9 @@
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
       .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools, .cd-tools, .cd-back, .cd-unite, .cd-c-act, .cd-more { display: none !important; }
+      /* What the reader watches says what they investigate: a sheet is given
+         to others. */
+      .r2-watch, .r2-rwatch, #watch-texts, #view-terms { display: none !important; }
       /* The words searched and the filters in force stay: a sheet that lists
          a part of the report says which. */
 

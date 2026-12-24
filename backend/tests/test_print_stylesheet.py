@@ -42,7 +42,7 @@ def test_there_is_a_print_block_for_the_report():
 def test_every_class_the_print_rules_hide_still_exists():
     css = (_FRONTEND / "styles.css").read_text(encoding="utf-8")
     markup = (_FRONTEND / "index.html").read_text(encoding="utf-8")
-    js = "\n".join((_FRONTEND / n).read_text(encoding="utf-8") for n in ("app.js", "strata.js", "pagehistory.js", "cardview.js"))
+    js = "\n".join((_FRONTEND / n).read_text(encoding="utf-8") for n in ("app.js", "strata.js", "pagehistory.js", "cardview.js", "watch.js"))
     live = markup + js
     dead = []
     for block in _print_blocks(css):

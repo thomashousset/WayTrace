@@ -272,6 +272,13 @@ gives the domain, the period and the state there, and opens that report on it;
 in every scan. What is compared, and what is not, is in
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
 
+The page Watched terms, reached from My scans, holds the names, e-mails, phone
+numbers, domains and identifiers you follow, by case. Each report marks the
+findings that hold one and says which; `term:*` lists them, and a button of the
+view Page text looks for all of them in the text of the archived pages. The list
+stays in your browser, which does the comparing: no term is sent to the server.
+Searches can be kept there under a name too, and run again on any report.
+
 The view Page changes compares the captures of each page that were read, from
 one to the next: the lines removed and added, between which dates, and the
 findings that went with them. A date, a counter or a line that only moved is
@@ -355,7 +362,7 @@ with this instance's address and User-Agent.
   personal data they hold, so that a new scan does not ask archive.org for them
   again. They go with the last scan that read them.
 - **In the browser**: the theme, the language, how you like a report laid out,
-  and your case file. None of it is sent.
+  your case file, your watched terms and your saved searches. None of it is sent.
 
 Unless you move it, all of it is in the folder of the database (`/data` in
 Docker). A link followed from a report is a visit of yours: to web.archive.org,

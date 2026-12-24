@@ -109,6 +109,7 @@
 <svg hidden aria-hidden="true" focusable="false">
 <symbol id="i-mark" viewBox="0 0 64 64"><path d="M0 3L17 36L32 16.2L47 36L64 3L64 16.2L47 45.57L32 27.95L17 45.57L0 16.2Z" fill="var(--st-4)"/><path d="M0 15.6L17 44.97L32 27.35L47 44.97L64 15.6L64 28.8L47 54.54L32 39.1L17 54.54L0 28.8Z" fill="var(--st-3)"/><path d="M0 28.2L17 53.94L32 38.5L47 53.94L64 28.2L64 41.4L47 63.51L32 50.24L17 63.51L0 41.4Z" fill="var(--st-2)"/><path d="M0 40.8L17 62.91L32 49.64L47 62.91L64 40.8V57A7 7 0 0 1 57 64H7A7 7 0 0 1 0 57Z" fill="var(--st-0)"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4.5L6 20z"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
@@ -677,7 +678,7 @@
         <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
         <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
         <li data-i18n-html="legal.p6pages">Only if whoever runs this instance has turned it on, on this server: the archived pages themselves, whole, so that a new scan does not ask the Internet Archive for them again. They go with the last scan that read them.</li>
-        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, the cards you put together or apart, filed under the name of the domain). None of it is sent to the server.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, your case file (the states and notes you give to findings, the cards you put together or apart, filed under the name of the domain), your watched terms and your saved searches. To look for these terms, your browser gets the text of the pages from the server and compares by itself. None of it is sent to the server.</li>
       </ul>
       <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
 
@@ -747,6 +748,10 @@
               <div id="r2-qfields"></div>
             </div>
           </details>
+          <details class="wt-menu rq-saved" id="r2-saved" ontoggle="if (this.open) Watch.menu()">
+            <summary class="btn"><svg class="ic" aria-hidden="true"><use href="#i-bookmark"/></svg><span data-i18n="tm.s_btn">Searches</span></summary>
+            <div class="wt-menu-pop" id="r2-saved-pop"></div>
+          </details>
           <details class="wt-menu rq-period" id="r2-period" hidden>
             <summary class="btn"></summary>
             <div class="wt-menu-pop r2-period-pop"></div>
@@ -771,6 +776,7 @@
                  oninput="debouncedPageSearch()">
         </span>
         <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
+        <div id="watch-texts" class="watch-texts"></div>
       </section>
       <div class="r2-body">
         <aside class="r2-rail" id="r2-rail" aria-label="Categories" data-i18n-aria="Categories"></aside>
@@ -793,9 +799,17 @@
   <div class="history-page">
     <div class="history-header">
       <h1 class="history-title" data-i18n="My scans">My scans</h1>
-      <button class="btn" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
+      <div class="history-do"><a class="btn btn-ghost" href="#/terms" data-i18n="tm.title">Watched terms</a>
+      <button class="btn" onclick="location.hash='#/'" data-i18n="New scan">New scan</button></div>
     </div>
     <div id="my-scans"></div>
+  </div>
+</div>
+
+<div id="view-terms" class="view">
+  <div class="page">
+    <h1 class="page-title" data-i18n="tm.title">Watched terms</h1>
+    <div id="watch-page"></div>
   </div>
 </div>
 </main>
@@ -906,6 +920,8 @@
 <script src="/pagehistory.js"></script>
 <script src="/cards.js"></script>
 <script src="/cardview.js"></script>
+<script src="/terms.js"></script>
+<script src="/watch.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
