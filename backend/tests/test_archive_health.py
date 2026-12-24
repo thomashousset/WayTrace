@@ -208,6 +208,44 @@ def test_cooldown_is_capped(monkeypatch):
     assert ah.seconds_remaining() <= 1800
 
 
+def test_each_block_met_at_the_end_of_a_pause_pauses_longer(monkeypatch):
+    """archive.org goes on refusing: each time the pause ends, the first
+    requests are refused again. The pauses must reach the ceiling; counted
+    from the trip and not from its end, the one of 16 minutes started over."""
+    t, pauses = 1000.0, []
+    for _ in range(6):
+        _trip(t, monkeypatch)
+        pauses.append(ah._open_until - t)
+        t = ah._open_until + 2
+    assert pauses == [120, 240, 480, 960, 1800, 1800]
+
+
+def test_the_log_replays_the_same_escalation():
+    times, t = [], 1000.0
+    for pause in (120, 240, 480, 960):
+        times += [t, t]
+        t += pause + 2
+    replayed = ah.replay_refusals(times + [t, t])
+    assert replayed["open_until"] == t + 1800
+
+
+def test_a_block_or_a_failure_never_shortens_a_longer_pause(monkeypatch):
+    monkeypatch.setattr(ah.time, "time", lambda: 1000.0)
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+    assert ah.seconds_remaining() == ah._COOLDOWN
+    for _ in range(ah._HARD_FAIL_THRESHOLD):
+        ah.record_hard_block()             # 120 s on its own
+    assert ah.seconds_remaining() == ah._COOLDOWN and ah.is_hard_block()
+    # And the other way round: answers that were on their way when the block
+    # was decided are failures, not a shorter pause.
+    with ah._lock:
+        ah._open_until = 1000.0 + 1800
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+    assert ah.seconds_remaining() == 1800
+
+
 # ---- the failure-rate rule: failures in between successes still count ----
 
 def test_half_the_answers_failing_opens_the_breaker():
