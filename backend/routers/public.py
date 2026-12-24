@@ -931,7 +931,7 @@ async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
 
 
 @router.get("/s/{url_id}/comparable")
-async def comparable_scans(url_id: str, limit: int = 20):
+async def comparable_scans(url_id: str, request: Request, limit: int = 20):
     """The other completed scans of this scan's domain that whoever asks may
     compare it with, newest first.
 
