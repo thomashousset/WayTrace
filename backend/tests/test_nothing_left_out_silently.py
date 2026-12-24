@@ -16,8 +16,10 @@ from routers.scan import _searchable_text
 from services import sources
 from services.export_formats import iter_findings
 from services.extractor import compute_highlights, extract, finalize
+from services.extractor.item_values import _BEGINNINGS
 from services.extractor.kept import left_out
 from tests.category_cases import DOMAIN, scan
+from tests.node_page import module, needs_node, page
 
 
 def read(*pages: tuple[str, str], domain: str = DOMAIN) -> dict:
@@ -211,6 +213,56 @@ def test_an_export_says_that_a_value_is_cut():
     results = scan(f"<!-- {'b' * 300} --><!-- une note courte -->")
     values = {f["value"] for f in iter_findings({"domain": DOMAIN, "results": results}) if f["category"] == "html_comments"}
     assert values == {"b" * 200 + "…", "une note courte"}
+
+
+# --- titles and meta tags -------------------------------------------------------------------
+
+_TITLE = "Fabrique de vannes et de raccords, catalogue general " * 8          # 424 characters
+_ABOUT = "Pieces en laiton, en acier et en fonte pour le batiment et l'industrie. " * 9      # 647
+
+
+def test_a_title_or_a_meta_tag_too_long_says_it_is_cut():
+    results = scan(f"<html><head><title>{_TITLE}</title><meta name='description' content=\"{_ABOUT}\">"
+                   f"<meta name='author' content='Jane Doe'><link rel='canonical' href='https://www.{DOMAIN}/{'a' * 600}'>"
+                   "</head><body><p>texte</p></body></html>")
+    title, = results["html_titles"]
+    assert title["content"] == _TITLE[:300].rstrip() + "…" and title["full_length"] == len(_TITLE.strip())
+    meta = {m["property"]: m for m in results["meta_info"]}
+    assert meta["description"]["content"].endswith("…") and meta["description"]["full_length"] == len(_ABOUT.strip())
+    assert meta["link:canonical"]["content"].endswith("aaa…")
+    assert meta["author"]["content"] == "Jane Doe" and "full_length" not in meta["author"]
+    assert left_out(results)["shortened"] == {"html_titles": 1, "meta_info": 2}
+
+
+@needs_node
+def test_the_page_says_that_a_value_is_cut_where_it_shows_copies_and_exports_it():
+    def finding(**fields):
+        return {"first_seen": "2010-01", "last_seen": "2010-01", "occurrences": 1, **fields}
+    job = {"url_id": "c1", "domain": "a.example", "status": "completed", "meta": {"pages_scraped": 1, "snapshots_analyzed": 1},
+           "results": {"html_titles": [finding(property="title", content="t" * 250), finding(property="title", content="Accueil")],
+                       "hidden_fields": [finding(name="etat", value="v" * 60, form_action="")], "highlights": []}}
+    out = page("""page.run('report2Render()'); out.row = page.el('r2-main').innerHTML;
+      out.said = page.run('_r2.findings.map(_writtenValue)'); out.kept = page.run('_r2.findings.map(f => f.value)');
+      out.csv = page.run("formatExport(_r2.findings, 'csv')"); out.md = page.run("formatExport(_r2.findings, 'markdown')");
+      out.ends = page.run('VALUE_BEGINNINGS');""", job)
+    whole = sorted(["t" * 200 + "…", "Accueil", "etat:" + "v" * 40 + "…"])
+    assert sorted(out["said"]) == whole
+    assert all(value in text for value in whole for text in (out["row"], out["csv"], out["md"]))
+    # What a finding is known by does not change: the highlights and the case file go by it.
+    assert sorted(out["kept"]) == sorted(value.rstrip("…") for value in whole)
+    assert {k: tuple(v) for k, v in out["ends"].items()} == _BEGINNINGS
+
+
+@needs_node
+@pytest.mark.parametrize("fmt", ["csv", "jsonl"])
+def test_a_note_on_a_cut_value_goes_with_the_export(fmt):
+    written = "t" * 200 + "…"
+    text = (f"category,value\r\nhtml_titles,{written}\r\n" if fmt == "csv" else
+            json.dumps({"record": "finding", "category": "html_titles", "value": written}) + "\n")
+    out = module("casefile.js", f"""const m = new Map(), s = {{ getItem: k => m.get(k) || null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }};
+      const c = M.open('a.example', s); c.set('html_titles', 't'.repeat(200), {{ state: 'kept', note: 'a voir' }});
+      out = M.annotate({json.dumps(text)}, '{fmt}', c, []);""")
+    assert "kept" in out and "a voir" in out
 
 
 def test_the_icons_nobody_asked_for_are_counted():

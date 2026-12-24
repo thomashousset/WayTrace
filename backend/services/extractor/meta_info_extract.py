@@ -11,6 +11,7 @@ import re
 from selectolax.parser import HTMLParser
 
 from .helpers import update_entity
+from .kept import cut
 from .link_keys import link_key, resolve
 
 
@@ -43,6 +44,9 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
       - alternate:     <link rel="alternate"> href + hreflang
       - manifest:      <link rel="manifest"> href
       - base:          <base href>
+
+    A text past the length kept for its kind ends with "…" and the finding
+    has its ``full_length`` (kept.py).
     """
     for node in tree.css("meta[property], meta[name]"):
         prop = (node.attributes.get("property") or node.attributes.get("name") or "")
@@ -56,53 +60,53 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
                           {"property": prop, "content": content})
         elif prop_lower == "og:title":
             update_entity(accum["meta_info"], f"og_title:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:300]})
+                          {"property": prop, **cut("content", content, 300)})
         elif prop_lower == "og:type":
             update_entity(accum["meta_info"], f"og_type:{content.lower()}", month,
-                          {"property": prop, "content": content[:120]})
+                          {"property": prop, **cut("content", content, 120)})
         elif prop_lower == "og:url":
             update_entity(accum["meta_info"], f"og_url:{_address_key(base_url, content)}", month,
-                          {"property": prop, "content": content[:300]})
+                          {"property": prop, **cut("content", content, 300)})
 
         elif prop_lower in ("og:image", "twitter:image"):
             cdn_match = re.match(r"https?://([^/]+)", content)
             if cdn_match:
                 cdn = cdn_match.group(1)
                 update_entity(accum["meta_info"], f"cdn:{cdn.lower()}", month,
-                              {"property": prop, "content": content[:300], "cdn_host": cdn})
+                              {"property": prop, **cut("content", content, 300), "cdn_host": cdn})
 
         elif prop_lower in ("description", "og:description", "twitter:description"):
             short = content[:80].lower()
             update_entity(accum["meta_info"], f"desc:{short}", month,
-                          {"property": prop, "content": content[:500]})
+                          {"property": prop, **cut("content", content, 500)})
 
         elif prop_lower == "keywords":
             update_entity(accum["meta_info"], f"keywords:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:500]})
+                          {"property": prop, **cut("content", content, 500)})
 
         elif prop_lower == "twitter:card":
             update_entity(accum["meta_info"], f"twitter_card:{content.lower()}", month,
-                          {"property": prop, "content": content[:80]})
+                          {"property": prop, **cut("content", content, 80)})
         elif prop_lower == "twitter:site":
             update_entity(accum["meta_info"], f"twitter_site:{content.lower()}", month,
-                          {"property": prop, "content": content[:80]})
+                          {"property": prop, **cut("content", content, 80)})
         elif prop_lower == "twitter:creator":
             update_entity(accum["meta_info"], f"twitter_creator:{content.lower()}", month,
-                          {"property": prop, "content": content[:80]})
+                          {"property": prop, **cut("content", content, 80)})
 
         elif prop_lower == "author":
             update_entity(accum["meta_info"], f"author:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:200]})
+                          {"property": prop, **cut("content", content, 200)})
         elif prop_lower == "generator":
             update_entity(accum["meta_info"], f"generator:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:200]})
+                          {"property": prop, **cut("content", content, 200)})
 
         elif prop_lower == "viewport":
             update_entity(accum["meta_info"], f"viewport:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:200]})
+                          {"property": prop, **cut("content", content, 200)})
         elif prop_lower == "robots":
             update_entity(accum["meta_info"], f"robots:{content[:80].lower()}", month,
-                          {"property": prop, "content": content[:200]})
+                          {"property": prop, **cut("content", content, 200)})
 
     # The HTML <title> goes into its own bucket so investigators can read the
     # page-title history without the viewport/robots/og noise that clutters
@@ -112,7 +116,7 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
         title_text = (title_node.text() or "").strip()
         if title_text and len(title_text) >= 3:
             update_entity(accum["html_titles"], f"title:{title_text[:120].lower()}", month,
-                          {"property": "title", "content": title_text[:300]})
+                          {"property": "title", **cut("content", title_text, 300)})
 
     for node in tree.css("link[rel]"):
         rel = (node.attributes.get("rel") or "").strip().lower()
@@ -121,20 +125,20 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
             continue
         if rel == "canonical":
             update_entity(accum["meta_info"], f"canonical:{_address_key(base_url, href)}", month,
-                          {"property": "link:canonical", "content": href[:500]})
+                          {"property": "link:canonical", **cut("content", href, 500)})
         elif rel == "alternate":
             hreflang = (node.attributes.get("hreflang") or "").strip().lower()
             address = _address_key(base_url, href)
             key = f"alternate:{hreflang}:{address}" if hreflang else f"alternate:{address}"
             update_entity(accum["meta_info"], key, month,
-                          {"property": "link:alternate", "content": href[:500], "hreflang": hreflang})
+                          {"property": "link:alternate", **cut("content", href, 500), "hreflang": hreflang})
         elif rel == "manifest":
             update_entity(accum["meta_info"], f"manifest:{_address_key(base_url, href)}", month,
-                          {"property": "link:manifest", "content": href[:500]})
+                          {"property": "link:manifest", **cut("content", href, 500)})
 
     base_node = tree.css_first("base[href]")
     if base_node is not None:
         base_href = (base_node.attributes.get("href") or "").strip()
         if base_href and len(base_href) >= 3:
             update_entity(accum["meta_info"], f"base:{_address_key('', base_href)}", month,
-                          {"property": "base", "content": base_href[:500]})
+                          {"property": "base", **cut("content", base_href, 500)})

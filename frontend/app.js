@@ -8030,6 +8030,15 @@ function _catValueFromTerms(cat, it) {
   return '';
 }
 
+// The categories whose value is the beginning of a longer text, and how much
+// of it (_v2ItemValue, item_values.py on the server). The value as a reader
+// sees, copies or exports it: "…" ends one that is cut; the detail has the rest.
+const VALUE_BEGINNINGS = { html_comments: ['comment', 200], meta_info: ['content', 200], html_titles: ['content', 200], hidden_fields: ['value', 40] };
+function _writtenValue(f) {
+  const v = String(f.value == null ? '' : f.value), [field, length] = VALUE_BEGINNINGS[f.category] || [];
+  return field && String((f.metadata || {})[field] || '').length > length && !v.endsWith('…') ? v + '…' : v;
+}
+
 /* ===== v2 → legacy view-results adapter ===== */
 function v2BuildLegacyFindings(job) {
   const results = job.results || {};
@@ -10299,7 +10308,7 @@ function _r2Rows(list, from) {
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(f.value, 1000))}"` : ''}>${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -10673,7 +10682,7 @@ function report2RenderSelbar() {
 }
 function report2CopySelection(ev) {
   const list = _r2Selected();
-  copyText(list.map(f => f.value).join('\n'), null).then(ok => {
+  copyText(list.map(_writtenValue).join('\n'), null).then(ok => {
     showToast(ok ? t('Copied') + ' ' + list.length + ' ' + t('values') : t('Copy failed'));
   }).catch(() => {});
 }
@@ -10868,7 +10877,7 @@ function _r2TlLog(dated, yc) {
     const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), p = up ? pages[0] : pages[pages.length - 1];
     return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc((up ? f.first_seen : f.last_seen) || '')}</td>`
       + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
-      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span></td>`
+      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(_writtenValue(f))}</span></td>`
       + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
       + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
       + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
@@ -11000,7 +11009,7 @@ function report2Copy(ev) {
 }
 function report2CopyCol(cat, ev) {
   // Copy exactly what's shown: honour the presence, period and text filters.
-  let values = (cat === '__list__' ? _r2List().rows : _r2CatList(cat)).map(f => f.value);
+  let values = (cat === '__list__' ? _r2List().rows : _r2CatList(cat)).map(_writtenValue);
   if (cat === 'outgoing_links' && report2State.outByDomain) values = _r2OutDomains(_r2CatList(cat)).map(g => g.host);
   const list = values;
   const btn = ev && ev.currentTarget;
@@ -11329,7 +11338,7 @@ function formatExport(findings, format) {
       const m = f.metadata || {};
       return {
         category: f.category,
-        value: f.value,
+        value: _writtenValue(f),
         // Normalise to LEAK/PIVOT/CONTEXT/BACKGROUND for jq/grep pipelines;
         // old scans carrying CRITICAL/HIGH/MEDIUM/LOW get translated.
         severity: osintValue(f),
@@ -11390,7 +11399,7 @@ function formatExport(findings, format) {
         const range = f.first_seen ? ` _(${_mdText(f.first_seen)}→${_mdText(f.last_seen)})_` : '';
         const x = review(f);
         const said = (x.review ? ', ' + _mdText(t('cf.' + x.review).toLowerCase()) : '') + (x.review_note ? '. ' + _mdText(x.review_note) : '');
-        lines.push(`- ${_mdCode(f.value)}${sev}${range}${said}`);
+        lines.push(`- ${_mdCode(_writtenValue(f))}${sev}${range}${said}`);
       }
       lines.push('');
     }
@@ -11876,7 +11885,7 @@ function renderFindingDrawer(finding) {
   const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
 
-  let out = `<div class="fd-val"><code class="fd-hero-value">${esc(String(f.value || ''))}</code>`
+  let out = `<div class="fd-val"><code class="fd-hero-value">${esc(_writtenValue(f))}</code>`
     + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button><div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
