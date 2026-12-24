@@ -124,7 +124,12 @@ curl localhost:8000/api/s/<url_id>
 
 Les rapports s'exportent en JSON, en JSON Lines, en CSV, ou en un fichier HTML
 qui s'ouvre hors ligne sans serveur dessous ; les adresses du site s'exportent
-en CSV ou en texte. La page fait aussi un rapport des trouvailles que vous avez
+en CSV ou en texte. Le scan entier peut être enregistré dans un fichier
+`.waytrace`, pour le garder après son expiration ou l'ouvrir dans un autre
+WayTrace avec toutes ses vues et sans requête à archive.org (« Mes scans »,
+« Ouvrir un fichier ») : le fichier n'est pas chiffré, et rien ne prouve ce que
+dit un fichier qu'on vous donne
+([docs/ARCHIVE_FORMAT.md](docs/ARCHIVE_FORMAT.md)). La page fait aussi un rapport des trouvailles que vous avez
 retenues, avec leurs dates, leurs captures et vos notes (en Markdown ou sur
 papier), et la même chose en paquet STIX 2.1 ou en événement MISP ; ceux-là sont
 fabriqués dans votre navigateur. Référence complète des points d'entrée :
@@ -168,6 +173,10 @@ python -m waytrace changes <url_id> --page example.com/team
 
 # Les scans qui ont cette adresse, ce compte, ce téléphone ou ce numéro d'entreprise
 python -m waytrace search jeanne.martin@example.com
+
+# Un scan enregistré dans un fichier, puis ouvert ailleurs
+python -m waytrace export <url_id> -o example.waytrace
+python -m waytrace import example.waytrace
 ```
 
 Avec Docker : `docker compose run --rm -T waytrace python -m waytrace scan
@@ -361,8 +370,13 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   secrets et les données personnelles qu'elles contiennent, pour qu'un nouveau
   scan ne les redemande pas à archive.org. Elles disparaissent avec le dernier
   scan qui les a lues.
+- **Importé d'un fichier** : ce que contient le fichier est conservé comme un
+  scan fait ici, et disparaît de même. Un fichier que vous enregistrez est à
+  supprimer par vous.
 - **Dans le navigateur** : le thème, la langue, vos choix d'affichage d'un
-  rapport et votre dossier. Rien n'en est envoyé.
+  rapport et votre dossier. Rien n'en est envoyé ; la page peut joindre le
+  dossier à un fichier `.waytrace` qu'elle enregistre, dans votre navigateur, si
+  vous cochez la case.
 
 Sauf si vous le déplacez, tout est dans le dossier de la base (`/data` sous
 Docker). Un lien suivi depuis un rapport est une visite de votre part : vers
@@ -383,6 +397,7 @@ Les réglages sont dans `.env`. Ceux qui comptent :
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Plafond de captures par scan. `0` le désactive : un grand domaine est alors lu en entier, pendant des heures |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Durée maximale d'un scan |
 | `SCAN_RETENTION_DAYS` | `14` | Durée de conservation d'un scan terminé |
+| `SCAN_IMPORT_ENABLED` | `1` | Ouvrir les scans enregistrés dans un fichier `.waytrace`. Toujours désactivé avec `CONFIG_PANEL_ENABLED=0` |
 | `ALLOWED_HOSTS` | vide | Noms d'hôte auxquels l'instance répond, en plus de localhost et des adresses IP. `*.example.org` couvre les sous-domaines, `*` désactive la vérification |
 | `TRUST_PROXY_HEADERS` | `0` | `1` quand un proxy inverse que vous maîtrisez pose `X-Real-IP` ou `X-Forwarded-For`. À `0`, ces en-têtes sont ignorés |
 | `CORS_ORIGINS` | vide | Autres origines autorisées à appeler l'API depuis un navigateur |
