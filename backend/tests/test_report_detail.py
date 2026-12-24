@@ -133,7 +133,7 @@ def _hostile():
 def test_nothing_an_archived_page_wrote_runs_in_the_report():
     out = page("""const seen = []; for (let i = 0; i < page.run('_r2.findings.length'); i++) { page.win.__i = i; page.run('openFindingDrawer(_r2.findings[__i].id)'); seen.push(page.el('fd-body').innerHTML); }
       for (const q of ['alert', 'form_action:alert', 'zzz:"><img src=x onerror=alert(1)>']) { page.win.__q = q; page.run('report2State.filter = __q'); page.run('report2Render()'); seen.push(page.el('r2-main').innerHTML); }
-      page.run('report2QueryFields()'); seen.push(page.el('r2-qfields').innerHTML); page.run("report2State.filter = ''; closeFindingDrawer()");
+      page.run('report2QueryFields()'); seen.push(page.el('r2-qfields').innerHTML, page.el('r2-qtry').innerHTML); page.run("report2State.filter = ''; closeFindingDrawer()");
       for (const g of page.run("[...R2_GROUPS, 'f:name', 'f:context', 'f:entries', 'f:property']")) { page.win.__g = g; page.run('report2SetGroup(__g)'); seen.push(page.el('r2-main').innerHTML); }
       page.run("report2SetGroup('')"); for (const c of page.run('_r2.found')) for (const v of ['table', 'compact']) { page.win.__c = c; page.win.__v = v; page.run('Display.set({ view: __v, cols: Display.COLUMNS }); report2OpenCat(__c)'); seen.push(page.el('r2-main').innerHTML); }
       page.run("_r2.case.setAll(_r2.findings, { state: 'kept', note: _r2.findings[0].value }); report2OpenCat('__all__'); report2State.selected = new Set([0]); report2Render(); openFindingDrawer(_r2.findings[0].id)");
@@ -148,9 +148,9 @@ def test_nothing_an_archived_page_wrote_runs_in_the_report():
                     assert re.match(r"https?://|#/s/", value), value
                 if name.startswith("on"):
                     # A call of the page's own, its arguments literals.
-                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave)\((.*)\)", value, re.S)
+                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave|Hints\.\w+)\((.*)\)", value, re.S)
                     assert call, value
-                    args = re.sub(r"(^|, )(?:this(?:\.value)?|event)(?=,|$)", r"\g<1>0", call.group(2))
+                    args = re.sub(r"(^|, )(?:this(?:\.value|\.open)?|event)(?=,|$)", r"\g<1>0", call.group(2))
                     args = re.sub(r"(^|, )'([\w-]*)'(?=,|$)", r'\g<1>"\g<2>"', args)      # a word written in app.js itself
                     try:
                         json.loads("[" + args + "]")

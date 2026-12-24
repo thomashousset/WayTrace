@@ -736,7 +736,8 @@ async def serve_app_js(request: Request):
 
 
 # What app.js is built on, loaded before it, revalidated and compressed like it:
-# the reader's display (first, so that a report is drawn with it),
+# the reader's display (first, so that a report is drawn with it), what is
+# different in the sample report, the hints of a report, the guide,
 # the drawing of the strata, the bars per year, the language of the search
 # field, the drawings outside a report, the pivots, the case file the reader
 # keeps in the browser, the eras of a site, what the scans have in common, the
@@ -747,7 +748,7 @@ def _serve_module(name: str):
     return serve
 
 
-for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
+for _name in ("display.js", "demo.js", "hints.js", "guide.js", "strata.js", "years.js", "query.js", "scenes.js",
               "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 

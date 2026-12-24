@@ -33,8 +33,9 @@ def test_the_promise_heads_the_page():
 def test_the_sample_report_and_the_scans_are_asked_for():
     body = _fn("renderHomeExtras")
     assert "'/api/example-scan'" in body and "'/api/local-scans?limit=5'" in body
-    # The link appears only once the server names a sample report.
-    assert "link.hidden = false" in body and "d.url_id" in body
+    # The link opens the sample that ships, or the report the server names.
+    assert "Demo.link(" in body
+    assert re.search(r'<a [^>]*id="home-try-link" href="#/s/demo"', _home())
     # A refused route (the hosted build) leaves the block hidden.
     assert "box.hidden = !scans.length" in body and "if (!r.ok" in body
 

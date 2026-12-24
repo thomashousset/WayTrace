@@ -38,7 +38,7 @@ _FRONTEND_PATH = (
 
 _CSS_LINK = '<link rel="stylesheet" href="/styles.css">'
 # In the order the page loads them: app.js uses the others.
-_JS_FILES = ("display.js", "strata.js", "years.js", "query.js", "scenes.js", "pivots.js", "casefile.js", "eras.js",
+_JS_FILES = ("display.js", "demo.js", "hints.js", "guide.js", "strata.js", "years.js", "query.js", "scenes.js", "pivots.js", "casefile.js", "eras.js",
              "crossscan.js", "caseexport.js", "pagehistory.js", "app.js")
 
 

@@ -470,6 +470,9 @@ const Query = (() => {
     return [String(text || '').trim(), ...want.filter(w => !had.includes(w))].filter(Boolean).join(' ');
   }
 
-  return { parse, matcher, term, toggle, fold, expression, FIELDS };
+  // The terms of a query, as they were typed.
+  const split = (text) => _tokens(text).map(k => k.raw);
+
+  return { parse, matcher, term, toggle, split, fold, expression, FIELDS };
 })();
 if (typeof module !== 'undefined') module.exports = Query;
