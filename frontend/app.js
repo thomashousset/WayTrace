@@ -1469,6 +1469,7 @@ const I18N_EN = {
   'wait.dates': "Each finding keeps its dates: the first and the last time it was seen.",
   'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
+  'run.q.no': "Keep waiting",
   'run.q.pos': "Position in the queue",
   'run.q.of': "{p} of {n}",
   'run.q.wait': "Estimated wait",
@@ -3063,6 +3064,7 @@ const I18N = {
     'wait.dates': "Chaque trouvaille garde ses dates : la première et la dernière fois qu'elle a été vue.",
     'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
+    'run.q.no': "Continuer d'attendre",
     'run.q.pos': "Position dans la file",
     'run.q.of': "{p} sur {n}",
     'run.q.wait': "Attente estimée",
@@ -3671,7 +3673,7 @@ function relocalizeActiveView() {
     // phase chips and its Wayback credit keep the language they were built
     // in, so a switch has to drop it and let renderPublicScan rebuild. A
     // one-off stutter on an explicit language change is a fair price.
-    const runLive = document.querySelector('#public-scan-body .pub-run-live');
+    const runLive = document.querySelector('#public-scan-body .pub-run-live, #public-scan-body .pub-queue');
     if (runLive) runLive.remove();
     // Put the reader back exactly where they were: same open category, same
     // filter, same presence tab. A relabel must not also lose their place.
@@ -5149,19 +5151,28 @@ function renderPublicScan(job) {
     const eta = job.eta_seconds || 0;
     const total = Math.max(job.total_in_queue || pos, pos);
     meta.textContent = t('In queue');
-    body.innerHTML = `
+    // Built once, like the running page below: this answer comes every two
+    // seconds, and drawing the whole block again took the focus off its button
+    // and would take away the question asked before giving the scan up.
+    let queue = body.querySelector('.pub-queue');
+    if (!queue) {
+      body.innerHTML = `
       <div class="pub-queue">
         <dl class="pub-facts">
-          <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num">${esc(t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total)))}</dd></div>
-          <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta">${esc(eta ? formatEta(eta) : t('Starting shortly…'))}</dd></div>
+          <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num"></dd></div>
+          <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta"></dd></div>
         </dl>
-        <div class="pub-run-stop"><button type="button" class="btn" onclick="cancelPublicScan()">${esc(t('run.q.cancel'))}</button></div>
+        <div class="pub-run-stop">${_stopScanHTML(false)}</div>
         <p class="pub-run-note">${esc(t('run.close'))}</p>
         ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
       </div>
       ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
     `;
-    if (typeof wireCopyShareLink === 'function') wireCopyShareLink();
+      if (typeof wireCopyShareLink === 'function') wireCopyShareLink();
+      queue = body.querySelector('.pub-queue');
+    }
+    queue.querySelector('.pub-state-num').textContent = t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total));
+    queue.querySelector('.pub-state-eta').textContent = eta ? formatEta(eta) : t('Starting shortly…');
   } else if (status === 'running') {
     actions.style.display = 'none';
     // Percentage from REAL work: pages scraped X/N (the scrape phase is nearly
@@ -5819,27 +5830,22 @@ function _noScan(title, why, action) {
   `;
 }
 
-async function cancelPublicScan() {
-  if (!publicScanUrlId) return;
-  if (!confirm(t('Cancel this scan?'))) return;
-  await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId), {method: 'DELETE'});
-  location.hash = '#/';
-}
-
 /* A running scan had no way to be stopped from its own page: the only way out
    was the history, and a cross there that does not say it cancels. The server
    has known how to stop a download for a while (DELETE /api/s/{id} cancels
    the scan, frees its slot and deletes what it had fetched), so this is that
    call behind a button. The question is asked in place, like the deletion of
    a row in My scans: a scan is minutes of someone's time and of archive.org's,
-   one stray click must not throw it away. */
+   one stray click must not throw it away. A scan that waits its turn has
+   nothing to delete yet: the same buttons, with their own words. */
 function _stopScanHTML(asking) {
+  const waits = publicScanLastStatus === 'queued';
   if (!asking) {
-    return `<button type="button" class="btn pub-stop-btn" onclick="askStopScan(true)">${icon('stop')}${esc(t('scan.stop'))}</button>`;
+    return `<button type="button" class="btn pub-stop-btn" onclick="askStopScan(true)">${waits ? esc(t('run.q.cancel')) : icon('stop') + esc(t('scan.stop'))}</button>`;
   }
-  return `<span class="pub-stop-q">${esc(t('scan.stop_q'))}</span>`
-    + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
-    + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t('scan.stop_no'))}</button>`;
+  return `<span class="pub-stop-q">${esc(t(waits ? 'Cancel this scan?' : 'scan.stop_q'))}</span>`
+    + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t(waits ? 'run.q.cancel' : 'scan.stop_yes'))}</button>`
+    + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t(waits ? 'run.q.no' : 'scan.stop_no'))}</button>`;
 }
 function askStopScan(asking) {
   const box = document.querySelector('#public-scan-body .pub-run-stop');
@@ -5866,7 +5872,7 @@ async function confirmStopScan(btn) {
   }
   if (publicScanUrlId !== urlId) return;   // the reader moved to another scan meanwhile
   stopPublicScanPolling();
-  showToast(t('scan.stopped'));
+  showToast(t(publicScanLastStatus === 'queued' ? 'Scan cancelled' : 'scan.stopped'));
   location.hash = '#/';
 }
 
