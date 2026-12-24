@@ -14,7 +14,7 @@ from loguru import logger
 
 from config import settings
 from services import archive_events, archive_health, archive_rate, refusals
-from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get
+from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get, no_silent_retry
 from store import job_ref, store
 
 WAYBACK_URL = "https://web.archive.org/web/{timestamp}id_/{url}"
@@ -280,8 +280,9 @@ class RequestHeld(Exception):
 
 
 class _PacedHop:
-    def __init__(self, session, url: str, kwargs: dict):
+    def __init__(self, session, url: str, kwargs: dict, on_send=None):
         self._session, self._url, self._kwargs = session, url, kwargs
+        self._on_send = on_send
         self._request = None
 
     async def __aenter__(self):
@@ -294,6 +295,8 @@ class _PacedHop:
             # The breaker opened between two hops. Waited out here: giving
             # the chain up would mean asking for its first hop again later.
             await asyncio.sleep(max(1.0, min(archive_health.seconds_remaining(), 20)))
+        if self._on_send is not None:
+            self._on_send()
         self._request = self._session.get(self._url, **self._kwargs)
         return await self._request.__aenter__()
 
@@ -310,17 +313,19 @@ class PacedRedirects:
     took a rate token: the others, up to five, left unpaced and went out
     during a pause. Each hop after the first now waits for its own token,
     which also waits out a pause, and for the breaker to close if it opened
-    meanwhile. The first request is paced by the caller, as before."""
+    meanwhile. The first request is paced by the caller, as before, and
+    counted by it; `on_hop` is called as each of the others is sent."""
 
-    def __init__(self, session):
+    def __init__(self, session, on_hop=None):
         self._session = session
+        self._on_hop = on_hop
         self._hops = 0
 
     def get(self, url, **kwargs):
         self._hops += 1
         if self._hops == 1:
             return self._session.get(url, **kwargs)
-        return _PacedHop(self._session, url, kwargs)
+        return _PacedHop(self._session, url, kwargs, self._on_hop)
 
 
 def _is_connection_refused(exc: BaseException) -> bool:
@@ -1013,6 +1018,7 @@ async def scrape_snapshots(
 
     async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers,
                                      trace_configs=[trace]) as session:
+        no_silent_retry(session)
         # Started in spread order (pages queue at the semaphore in the order
         # their tasks start), kept in snapshot order for _collect.
         tasks: list = [None] * total

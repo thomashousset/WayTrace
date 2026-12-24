@@ -55,7 +55,7 @@ from config import settings
 from services import cc_politeness as polite
 from services import identity
 from services.filters import _evenly_spaced, is_usable_capture
-from services.net_guard import guarded_connector
+from services.net_guard import guarded_connector, no_silent_retry
 from services.scraper import read_body
 
 # The two origins. Requests are only ever built from these and from values
@@ -424,8 +424,8 @@ def _trim(per_crawl: list[list[dict]], cap: int) -> list[dict]:
 
 def session(**kwargs) -> aiohttp.ClientSession:
     """A session for Common Crawl: the guarded resolver, few connections."""
-    return aiohttp.ClientSession(connector=guarded_connector(limit=8, limit_per_host=4,
-                                                             keepalive_timeout=30), **kwargs)
+    return no_silent_retry(aiohttp.ClientSession(
+        connector=guarded_connector(limit=8, limit_per_host=4, keepalive_timeout=30), **kwargs))
 
 
 async def read_index(

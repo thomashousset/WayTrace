@@ -5,7 +5,7 @@ request *rate*. A burst - CDX pagination, several scans, a wave of retries - can
 still spike the aggregate rate past archive.org's tolerance and get the whole
 server IP throttled or connection-blocked (which has happened).
 
-Every archive.org call in the process (CDX, page scrape, favicon, probe) draws a
+Every archive.org call in the process (CDX, page scrape, favicon) draws a
 token from ONE shared bucket, so the aggregate rate is bounded regardless of how
 many scans or users are active.
 

@@ -524,7 +524,7 @@ owned by an account, nothing to anyone else.
 | `uptime_seconds` | Since the process started. |
 | `rate` | The request rate in force (`per_minute`), its `start`, `min` and `max`, the pause in progress (`pause_remaining`, seconds), and since the start the rate cuts (`refusals`), `pauses` and `paused_seconds`. |
 | `breaker` | The circuit breaker: `open`, `hard_block`, `cooldown_remaining`, `recent_failures`, `last_latency`, `seconds_since_last_success`, and for the index alone `index_paused`, `index_cooldown_remaining`, `index_recent_timeouts`, `index_timeouts_total`. |
-| `requests` | Requests sent to archive.org since the start, per endpoint (`cdx`, `cdx_resume`, `replay`, `favicon`, `probe`). |
+| `requests` | Requests sent to archive.org since the start, per endpoint (`cdx`, `cdx_resume`, `replay`, `favicon`). |
 | `incidents` | Abnormal answers: `since_start` per `endpoint/kind`, `last_24h` the same from the incident log, `last` the latest (`kind`, `endpoint`, `http_status`, `at`). |
 | `queue` | Scans `active` and `waiting`. |
 | `index_cache` | The cached indexes: `files`, `bytes`, `max_bytes`, `max_age_seconds`, queries `not_asked_again` for now (a recent failure), index requests `in_flight`. |

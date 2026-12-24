@@ -14,6 +14,7 @@ from loguru import logger
 
 from config import settings
 from services import archive_events, archive_health, archive_rate, identity, refusals, url_inventory
+from services.net_guard import no_silent_retry
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
 # Retry-After is read and bounded here exactly as it is for a page.
@@ -535,88 +536,18 @@ def build_cdx_params(
     return params
 
 
-# Approximate records per CDX "page" reported by ``showNumPages=true``.
-# Archive.org's CDX indexes data into blocks of roughly this size; the
-# multiplication is rough (within a factor of ~2) but sufficient for
-# depth-selection thresholding. The figure is **pre-filter**: it does
-# not account for the HTML/200 selection we now apply after the fetch.
-#
 # Measured 2026-09-06 on four domains (sodebo.com, ehesp.fr, security.nl,
 # nginx.org), the usable share of the returned rows is **45 to 70 %**, not the
 # 10 to 30 % this comment claimed before anyone measured it. That share sets how
 # far the request limit must be raised now that the filtering happens on our
 # side, so being wrong by a factor of three here would have picked a badly wrong
 # multiplier. See CDX_DILUTION_FACTOR.
-_CDX_RECORDS_PER_PAGE = 3000
 
 # Multiplier applied to the request limit to compensate for the rows we now
 # fetch and discard. Set from the worst usable share measured, 44.9 % on
 # sodebo.com, so a request still yields about as many usable captures as the
 # server-filtered query returned.
 CDX_DILUTION_FACTOR = 2.5
-
-
-async def cdx_size_probe(
-    domain: str,
-    *,
-    request_timeout: int = 15,
-) -> dict:
-    """Cheap CDX probe. return an approximate record-count estimate.
-
-    Hits ``cdx?url=*.<domain>/*&showNumPages=true`` and parses the
-    integer-only response. One small HTTP request, ~2-10 s on a healthy
-    archive.org. Used to drive the auto-depth picker before the heavy
-    crawl starts.
-
-    The result dict keys:
-      * ``ok`` (bool): probe succeeded.
-      * ``page_count`` (int): raw value returned by archive.org.
-      * ``estimated_records`` (int): ``page_count × _CDX_RECORDS_PER_PAGE``.
-      * ``error`` (str): set when ``ok=False``.
-    """
-    url = f"{CDX_URL}?url=*.{domain}/*&showNumPages=true"
-    timeout = aiohttp.ClientTimeout(total=request_timeout)
-    headers = {"User-Agent": await identity.current_user_agent()}
-    try:
-        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
-            async with archive_rate.slot(_get_global_sem()), session.get(url, allow_redirects=False) as resp:
-                if resp.status in (429, 503):
-                    asked = _asked_pause(resp.headers)
-                    if resp.status == 429:
-                        # Nothing is retried here, so there is no wait of our
-                        # own to share: the first back-off of an index request.
-                        _slow_everything_down(max(30.0, asked or 0.0))
-                    elif asked is not None:
-                        _slow_everything_down(asked)
-                if resp.status != 200:
-                    return {
-                        "ok": False, "page_count": 0, "estimated_records": 0,
-                        "error": f"HTTP {resp.status}",
-                    }
-                raw = (await resp.text()).strip()
-    except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-        return {
-            "ok": False, "page_count": 0, "estimated_records": 0,
-            "error": repr(exc),
-        }
-
-    try:
-        page_count = int(raw)
-    except ValueError:
-        return {
-            "ok": False, "page_count": 0, "estimated_records": 0,
-            "error": f"unexpected probe payload: {raw[:60]!r}",
-        }
-
-    estimated = page_count * _CDX_RECORDS_PER_PAGE
-    logger.info(
-        "CDX size probe for {}: {} pages -> ~{} records",
-        domain, page_count, estimated,
-    )
-    return {
-        "ok": True, "page_count": page_count,
-        "estimated_records": estimated, "error": "",
-    }
 
 
 def detect_and_strip_resume_key(data: list) -> tuple[str | None, list]:
@@ -887,6 +818,7 @@ async def _fetch_cdx_live(
     headers = {"User-Agent": await identity.current_user_agent()}
     async with aiohttp.ClientSession(timeout=timeout, headers=headers,
                                      trace_configs=[_connection_trace()]) as session:
+        no_silent_retry(session)
         for attempt in range(1 + retries):
             # Honour the wall-clock budget BEFORE issuing another retry.
             # Without this a 120s-per-request timeout × 4 retries can sit

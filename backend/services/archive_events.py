@@ -54,7 +54,8 @@ KINDS = frozenset({
 })
 
 # Where the request went. Kept coarse on purpose: the useful split is index
-# versus content, not one label per call site.
+# versus content, not one label per call site. "probe" is a request no version
+# since 3.0 sends; older rows carry it.
 ENDPOINTS = frozenset({"cdx", "cdx_resume", "replay", "favicon", "probe"})
 
 

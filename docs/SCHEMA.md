@@ -196,7 +196,7 @@ A value last seen on such a page is not proof that it was removed.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `requests` | object | Requests sent to archive.org by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`, `probe`. |
+| `requests` | object | Requests sent to archive.org by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`. |
 | `incidents` | object | Abnormal answers by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`, `http_refused` (a `403`, a block page) and `http_block` (the one of them that stopped the scan). |
 | `refusals` | integer | Times the rate governor was cut by a refusal. |
 | `pauses` | integer | Pauses every request was held for (a 429 or a 503 with Retry-After, a cut connection). |
