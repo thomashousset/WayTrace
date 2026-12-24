@@ -159,6 +159,10 @@ nothing: the rows are the ones the index request brings anyway.
   finalisation. Pages downloaded but not extracted are counted
   (`pages_unextracted`), the scan is saved as partial
   (`truncation_reason: "extract_budget"`), and the report says so.
+- **One page never costs the scan.** Markup nested past 512 levels is
+  flattened before it is parsed. A page still being read after two minutes is
+  left behind and counted as not read, the next ones go on in another thread,
+  and a scan that meets its time limit while it reads saves what it has.
 
 ## archive.org Politeness
 
