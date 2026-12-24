@@ -740,16 +740,16 @@ async def serve_app_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
 
 
-# The drawing of the strata and the language of the search field, loaded before
-# app.js, revalidated and compressed like it.
-@app.get("/strata.js", include_in_schema=False)
-async def serve_strata_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "strata.js"), "text/javascript")
+# What app.js is built on, loaded before it, revalidated and compressed like it:
+# the drawing of the strata, the language of the search field, the pivots.
+def _serve_module(name: str):
+    async def serve(request: Request):
+        return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
+    return serve
 
 
-@app.get("/query.js", include_in_schema=False)
-async def serve_query_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "query.js"), "text/javascript")
+for _name in ("strata.js", "query.js", "pivots.js"):
+    app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
 # index.html is read once at import; each request re-injects the instance
