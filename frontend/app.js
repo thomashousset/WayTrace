@@ -1131,6 +1131,19 @@ const I18N_EN = {
   'rp.g.scan': "other scan that has it",
   'qe.scan': "a saved copy does not know your other scans",
   'qe.scan_name': "no other scan with that name has a value in common with this one",
+  'xs.field': "A domain, or a value found in any scan",
+  'xs.field_ph': "e-mail, phone, account, identifier, domain…",
+  'xs.found_h': "Values",
+  'xs.scanned': "scanned",
+  'xs.failed': "The values could not be searched. Check that the server is running, then type again.",
+  'xs.nothing': "No value has \u201c{q}\u201d in {n} scans.",
+  'xs.nothing1': "No value has \u201c{q}\u201d in {n} scan.",
+  'xs.what': "What is searched names somebody or something: e-mails, phone numbers, people, companies, accounts, identifiers, icons. A secret is found by its fingerprint, when it is pasted whole. Paths, titles and libraries are not searched.",
+  'xs.truncated': "The first {n} lines. Type more of the value to see the others.",
+  'xs.waiting': "{n} older scans are still being read and are not searched yet.",
+  'xs.waiting1': "{n} older scan is still being read and is not searched yet.",
+  'xs.cut': "{n} scans have more values than are kept for this search: some may be missing.",
+  'xs.cut1': "{n} scan has more values than are kept for this search: some may be missing.",
   'qe.review': "to check, kept, set aside, none or note is expected",
   'kb.review': "To check, keep, set aside: the open finding or the selection",
   'kb.c': "Write a note on the open finding",
@@ -2736,6 +2749,20 @@ const I18N = {
     'rp.g.scan': "autre scan qui l'a",
     'qe.scan': "une copie enregistrée ne connaît pas vos autres scans",
     'qe.scan_name': "aucun autre scan de ce nom n'a de valeur en commun avec celui-ci",
+    'xs.field': "Un domaine, ou une valeur trouvée dans n'importe quel scan",
+    'xs.field_ph': "e-mail, téléphone, compte, identifiant, domaine…",
+    'xs.found_h': "Valeurs",
+    'xs.scanned': "scanné",
+    'xs.failed': "Les valeurs n'ont pas pu être cherchées. Vérifiez que le serveur tourne, puis retapez.",
+    'xs.nothing': "Aucune valeur ne contient « {q} » dans {n} scans.",
+    'xs.nothing1': "Aucune valeur ne contient « {q} » dans {n} scan.",
+    'xs.what': "Ce qui est cherché désigne quelqu'un ou quelque chose : e-mails, téléphones, personnes, entreprises, comptes, identifiants, icônes. Un secret se retrouve par son empreinte, quand il est collé en entier. Les chemins, les titres et les bibliothèques ne sont pas cherchés.",
+    'xs.truncated': "Les {n} premières lignes. Précisez la valeur pour voir les autres.",
+    'xs.waiting': "{n} scans plus anciens sont encore en cours de lecture et ne sont pas cherchés.",
+    'xs.waiting1': "{n} scan plus ancien est encore en cours de lecture et n'est pas cherché.",
+    'xs.cut': "{n} scans ont plus de valeurs que cette recherche n'en garde : il peut en manquer.",
+    'xs.cut1': "{n} scan a plus de valeurs que cette recherche n'en garde : il peut en manquer.",
+    'No scan of a domain with that name.': "Aucun scan d'un domaine de ce nom.",
     'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
     'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
     'kb.c': "Écrire une note sur la trouvaille ouverte",
@@ -4810,6 +4837,7 @@ function showVersionMark(version) {
 const CHANGELOG_NOTES = [
   { v: '3.1', date: '2026-12', fr: [
       "Le rapport s'ouvre sur ses trouvailles : un tableau, une recherche par champs, des regroupements, et depuis chaque valeur celles qui partagent le même identifiant.",
+      "Une valeur qu'un autre de vos scans a aussi le dit, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
       "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
       "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
       "Un dossier par domaine, gardé dans votre navigateur : à vérifier, retenue, écartée, et une note.",
@@ -4821,6 +4849,7 @@ const CHANGELOG_NOTES = [
       "Les mentions légales disent ce qui est envoyé, à qui, ce qui est conservé et combien de temps. Elles disaient à tort que le domaine saisi n'était jamais envoyé au serveur.",
     ], en: [
       "The report opens on its findings: a table, a search by fields, groups, and from each value the ones that share the same identifier.",
+      "A value that another of your scans has too says so, with a link to the other report; My scans looks a value up in every scan.",
       "The site is drawn year by year; clicking a year filters the whole report.",
       "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
       "A case file per domain, kept in your browser: to check, kept, set aside, and a note.",
@@ -12412,7 +12441,7 @@ function copyScanLink(uid) {
    used to read "No scans yet" (UX-48). The domain filter asks the server, so
    it finds a scan past the first 50, and "Show older scans" follows the
    server's cursor instead of stopping at 50 without a word (UX-51). */
-let _hist = { q: '', next: null, items: [], seq: 0, timer: null };
+let _hist = { q: '', typed: '', next: null, items: [], seq: 0, timer: null };
 async function _histFetch(more) {
   const seq = _hist.seq;
   const p = new URLSearchParams({ limit: '50' });
@@ -12475,15 +12504,18 @@ function _histDraw() {
   const list = $('myscans-list'), more = $('ms-more');
   if (!list) return;
   list.innerHTML = _hist.items.length ? _histTable(_hist.items)
-    : `<p class="hist-none">${esc(t('No scan matches that filter.'))}</p>`;
+    : `<p class="hist-none">${esc(t('No scan of a domain with that name.'))}</p>`;
   if (more) more.innerHTML = _hist.next
     ? `<button type="button" class="btn" onclick="_histMore(this)">${esc(t('hist.older'))}</button>` : '';
 }
 function _histFilter(v) {
   clearTimeout(_hist.timer);
   _hist.timer = setTimeout(async () => {
-    _hist.q = String(v || '').trim().toLowerCase().slice(0, 100);
+    // As it was typed for the values: the case of a secret is part of it.
+    _hist.typed = String(v || '').trim().slice(0, 500);
+    _hist.q = _hist.typed.toLowerCase().slice(0, 100);
     _hist.seq += 1;
+    Crossscan.find(_hist.typed);
     if (!await _histFetch(false)) { showToast(t('hist.error')); return; }
     _histDraw();
   }, 250);
@@ -12497,8 +12529,8 @@ async function renderMyScans() {
   const host = $('my-scans');
   if (!host) return;
   host.innerHTML = `<p class="hist-none">${esc(t('Loading your scans…'))}</p>`;
-  const q = _hist.q;
-  _hist = { q, next: null, items: [], seq: _hist.seq + 1, timer: null };
+  const q = _hist.q, typed = _hist.typed;
+  _hist = { q, typed, next: null, items: [], seq: _hist.seq + 1, timer: null };
   if (!await _histFetch(false)) {
     host.innerHTML = `<div class="hist-empty" role="alert"><h2 class="sec-h">${esc(t('hist.error'))}</h2>`
       + `<p>${esc(t('hist.error_p'))}</p>`
@@ -12511,10 +12543,12 @@ async function renderMyScans() {
       + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a></div>`;
     return;
   }
-  host.innerHTML = `<div class="hist-bar"><input class="ms-filter" type="search" id="ms-q" aria-label="${escAttr(t('filter by domain…'))}"`
-    + ` placeholder="${escAttr(t('filter by domain…'))}" value="${escAttr(q)}" spellcheck="false" oninput="_histFilter(this.value)"></div>`
-    + `<div class="hist-list" id="myscans-list"></div><div class="ms-more" id="ms-more"></div>`;
+  // One field: the scans whose domain has that text, then the values that do.
+  host.innerHTML = `<div class="hist-bar"><label class="label" for="ms-q">${esc(t('xs.field'))}</label><input class="ms-filter" type="search" id="ms-q"`
+    + ` placeholder="${escAttr(t('xs.field_ph'))}" value="${escAttr(typed)}" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="_histFilter(this.value)"></div>`
+    + `<div class="hist-list" id="myscans-list"></div><div class="ms-more" id="ms-more"></div><section class="hist-found" id="ms-found" aria-live="polite" hidden></section>`;
   _histDraw();
+  if (typed) Crossscan.find(typed);
 }
 
 // Delete affordance for a My-scans row. A scan is not trivially destroyed by a

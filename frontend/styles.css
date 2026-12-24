@@ -1506,8 +1506,22 @@
     .history-header { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
     .history-title { font-weight: var(--fw-medium); letter-spacing: normal; }
     .hist-bar { margin-bottom: var(--sp-3); }
-    .hist-bar .ms-filter { width: min(100%, 320px); height: var(--h-md); }
+    .hist-bar .label { display: block; margin-bottom: var(--sp-1); }
+    .hist-bar .ms-filter { width: min(100%, 440px); height: var(--h-md); }
     @media (max-width: 639px) { .hist-bar .ms-filter { width: 100%; } }
+    /* The values found, under the scans whose domain fits: a line per scan
+       that has one, the value written once. */
+    .hist-found { margin-top: var(--sp-6); }
+    .is-finding .hist-list:has(> .hist-none) { display: none; }
+    .is-finding .hist-list:has(> .hist-none) ~ .hist-found { margin-top: 0; }
+    .find-note { max-width: 75ch; margin-top: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    .find-t { --cols: minmax(0, 1fr) 190px minmax(0, 250px) 142px 150px 136px; }
+    .find-t .hist-h { color: var(--text-dim); }
+    .find-t tbody tr { padding: var(--sp-1-5) 0; align-items: baseline; }
+    .find-t .c-val code { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+    .find-t mark { border-radius: 2px; background: var(--mark); color: var(--text); }
+    .find-t tr:has(+ .is-again) { border-bottom-color: transparent; }
+    .find-t .find-u { display: none; }
     /* The page already says where to start: not twice. */
     .history-page:has(.hist-empty .btn-primary) .history-header .btn { display: none; }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
@@ -1556,7 +1570,25 @@
       .hist-t .c-act:has(.confirming) { position: static; grid-column: 1 / -1; grid-row: 4; justify-content: flex-start; margin-top: var(--sp-2); }
       .hist-t .myscans-actions.confirming { position: relative; padding: 0; background: none; }
     }
-    @media (max-width: 639px) { .history-title { font-size: 1.5rem; } .hist-t .hist-h { display: none; } }
+    @media (max-width: 1239px) { .find-t { --cols: minmax(0, 1fr) 140px minmax(0, 200px) 140px 150px; } .find-t .c-when { display: none; } .find-t tr { column-gap: var(--sp-4); } }
+    @media (max-width: 899px) {
+      .find-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .find-t tbody tr { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px var(--sp-4); min-height: 44px; padding: 10px 0; }
+      .find-t .is-again { padding-top: 0; }
+      .find-t td:empty { display: none; }
+      .find-t :is(.c-val, .c-cat) { grid-column: 1 / -1; }
+      .find-t .is-again .c-val { position: absolute; }
+      .find-t .c-cat { color: var(--text-dim); }
+      .find-t .c-dom { grid-column: 1 / 3; }
+      .find-t .c-when { display: block; grid-column: 3; color: var(--text-dim); }
+      .find-t .c-period { grid-column: 1; }
+      .find-t .c-state { grid-column: 2 / -1; }
+      /* Read in the order of the table, laid out by pairs. */
+      .find-t .c-when { order: 1; }
+      .find-t .c-period, .find-t .c-state { order: 2; }
+      .find-t .find-u { display: inline; }
+    }
+    @media (max-width: 639px) { .history-title { font-size: 1.5rem; } :is(.hist-t, .find-t) .hist-h { display: none; } }
     .error-msg { display: none; margin-bottom: var(--sp-4); }
     .error-msg.visible { display: block; }
 

@@ -1,10 +1,11 @@
 """What the page shows of the other scans (frontend/crossscan.js): beside a
-value, in its detail, in the filters, in the search."""
+value, in its detail, in the filters, in the search; and the search of a value
+in every scan, on the page that lists them."""
 import json
 import re
 
 from services.html_export import build_standalone_html
-from tests.node_page import FRONTEND, PAGE, module, needs_node, run_node
+from tests.node_page import FRONTEND, PAGE, module, needs_node, page, run_node
 from tests.test_report_query_language import JOB
 
 
@@ -119,6 +120,50 @@ def test_a_saved_copy_asks_nothing_names_no_other_domain_and_says_why():
     assert "other scan" not in out["html"] and not [u for u in out["asked"] or [] if "elsewhere" in u]
     html = build_standalone_html(JOB)
     assert "body.wt-export .q-scan { display: none; }" in html and "const Crossscan" in html
+
+
+# --- a value in every scan --------------------------------------------------------
+
+FOUND = {"query": "jane", "count": 3, "truncated": False, "searched": 5, "waiting": 0, "cut": 0, "values": [
+    {"value": "jane@a.example", "kind": "email", "category": "emails", "scans": [{**_there("b.example", 3), "value": "jane@a.example"}, {**_there("a.example"), "value": "jane@a.example"}]},
+    {"value": "<img src=x onerror=alert(1)>jane", "kind": "person", "category": "persons", "scans": [{**_there("evil'\"><b>.example", category="persons"), "value": "x"}]}]}
+
+
+def _listed(answer, q="jane", lang="en"):
+    body = f"page.win.__d = {json.dumps(answer)}; out = page.run('Crossscan.html({json.dumps(q)}, __d, {json.dumps(answer is None)})');"
+    return page(body, None, lang)
+
+
+@needs_node
+def test_the_scans_that_have_a_value_are_listed_under_it():
+    out = _listed(FOUND)
+    rows = re.findall(r'<tr role="row" class="find-row.*?</tr>', out)
+    assert len(rows) == 3
+    assert '<mark>jane</mark>@a.example' in rows[0] and 'href="#/s/id-b?at=emails.3"' in rows[0] and "Removed" in rows[0]
+    # Said once for the eye, again for whoever listens to the page.
+    assert '<span class="sr-only">jane@a.example</span>' in rows[1] and "<code>" not in rows[1]
+    assert "<img" not in out and "<b>" not in out
+
+
+@needs_node
+def test_what_was_not_searched_is_said():
+    out = _listed({**FOUND, "values": [], "count": 0, "searched": 1, "waiting": 2, "cut": 1})
+    assert "No value has “jane” in 1 scan." in out and "Paths, titles and libraries are not searched" in out
+    assert "2 older scans are still being read" in out and "1 scan has more values" in out
+    assert "The first 3 lines" in _listed({**FOUND, "truncated": True})
+    assert "0 scan." in _listed({**FOUND, "values": [], "count": 0, "searched": 0}, lang="fr")
+    assert 'role="alert"' in _listed(None) and _listed(FOUND, q="ja") == ""
+
+
+@needs_node
+def test_what_is_typed_goes_in_the_body_of_the_request_and_as_it_was_typed():
+    app = str(FRONTEND / "app.js")
+    out = run_node(f"""const sent = []; const page = require({json.dumps(str(PAGE))}).load({json.dumps(app)}, {{ fetch: async (u, o) => {{ sent.push([String(u), (o || {{}}).body || '']);
+        return {{ ok: true, status: 200, json: async () => /search/.test(u) ? {json.dumps(FOUND)} : {{ scans: [], next_before: null }} }}; }} }});
+      (async () => {{ sent.length = 0; page.run("_histFilter(' AKIAFake ')"); await new Promise(r => setTimeout(r, 400));
+        page.done({{ sent, drawn: /find-row/.test(page.el('ms-found').innerHTML), shown: page.el('ms-found').hidden }}); }})();""")
+    assert ["/api/search", '{"q":"AKIAFake"}'] in out["sent"] and out["drawn"] and not out["shown"]
+    assert [u for u, _ in out["sent"] if "local-scans" in u] == ["/api/local-scans?limit=50&q=akiafake"]
 
 
 @needs_node
