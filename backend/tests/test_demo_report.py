@@ -322,6 +322,18 @@ def test_the_two_languages_of_the_guide_say_the_same_things():
     assert set(en) == set(fr)
     for key in ("steps", "not", "searches"):
         assert len(en[key]) == len(fr[key])
+    assert [to for to, _ in en["cards_go"]] == [to for to, _ in fr["cards_go"]]
+
+
+def test_the_sample_shows_what_this_version_reads(job):
+    """Values read in a script, a robots.txt and a sitemap, a name a page gives
+    with its address, a machine of the internal network."""
+    found = [i for c, items in job["results"].items() if c != "highlights" for i in items]
+    assert {k for i in found for k in i.get("read_in", ())} == {"page", "script", "robots", "sitemap"}
+    assert any(p.get("declared", {}).get("email") for p in job["results"]["persons"]) and job["results"]["internal_hosts"]
+    assert any(e.get("named") for e in job["results"]["emails"])
+    from services.extractor.version import EXTRACTOR
+    assert job["meta"]["extractor"] == EXTRACTOR
 
 
 # --- the hints ---------------------------------------------------------------
