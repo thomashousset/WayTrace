@@ -496,6 +496,10 @@ class _GZipExceptStreamMiddleware(GZipMiddleware):
 # and shrinks about tenfold. Images and fonts are on Starlette's exclusion
 # list, and a response that already carries a Content-Encoding, like the entry
 # files below, is left alone.
+#
+# Inside it, the door of the sample report: it reads what the routes answer.
+from services import demo as _demo
+app.add_middleware(_demo.ReadOnly)
 app.add_middleware(_GZipExceptStreamMiddleware, minimum_size=1024, compresslevel=6)
 
 _STATIC_CACHE = "public, max-age=2592000"  # 30 days for icons/manifest
@@ -582,6 +586,8 @@ app.include_router(changes.router)
 app.include_router(watched.router)
 app.include_router(site_files_router.router)
 app.include_router(scan_archive_router.router)
+from routers import demo as demo_router
+app.include_router(demo_router.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
@@ -741,7 +747,8 @@ async def serve_app_js(request: Request):
 
 
 # What app.js is built on, loaded before it, revalidated and compressed like it:
-# the reader's display (first, so that a report is drawn with it),
+# the reader's display (first, so that a report is drawn with it), what is
+# different in the sample report, the hints of a report, the guide,
 # the drawing of the strata, the bars per year, the language of the search
 # field, the drawings outside a report, the pivots, the case file the reader
 # keeps in the browser, the eras of a site, what the scans have in common, the
@@ -754,7 +761,7 @@ def _serve_module(name: str):
     return serve
 
 
-for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
+for _name in ("display.js", "demo.js", "hints.js", "guide.js", "strata.js", "years.js", "query.js", "scenes.js",
               "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js",
               "cards.js", "cardview.js", "terms.js", "watch.js", "sitefiles.js", "scanarchive.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))

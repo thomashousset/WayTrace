@@ -68,7 +68,8 @@ of these records.
 
 Not in the file: the id of the scan, which opens it and can delete it, the
 address it was asked from, the account it belongs to, its options, the pages
-kept on disk. A scan that failed has no archive.
+kept on disk. A scan that failed has no archive, nor does the sample report:
+every instance has it, and its data is invented.
 
 ### The case file
 

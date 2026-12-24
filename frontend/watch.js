@@ -278,7 +278,7 @@ const Watch = (() => {
     const c = txt.set, month = (ts) => (/^\d{6}/.test(ts) ? ts.slice(0, 4) + '-' + ts.slice(4, 6) : ts);
     if (!txt.total) return `<p class="find-note">${esc(t('tm.t_none_kept'))}</p>`;
     const is = [...txt.by.keys()].sort((a, b) => a - b), some = txt.all ? is : is.slice(0, TERMS_SHOWN), not = c.terms.filter((_, i) => !txt.seen.has(i)).map(x => x.text);
-    const row = ([addr, x]) => { const href = 'https://web.archive.org/web/' + encodeURIComponent(x.last) + '/' + x.url, a = month(x.first), b = month(x.last), say = _r2OwnPath(addr);
+    const row = ([addr, x]) => { const href = Demo.web(_r2.job) + encodeURIComponent(x.last) + '/' + x.url, a = month(x.first), b = month(x.last), say = _r2OwnPath(addr);
       return `<tr role="row"><td role="cell" class="c-dom">${_safeHref(href) ? `<a href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('tm.t_open'))}">${esc(say)}</a>` : esc(say)}</td>`
         + `<td role="cell" class="c-num"><span class="tm-u">${esc(t('rp.col.occ'))} </span>${nfmt(x.n)}</td><td role="cell" class="c-period">${esc(a === b ? b : a + ' – ' + b)}</td>`
         + `<td role="cell" class="tm-ex">${esc(x.said[0])}<mark>${esc(x.said[1])}</mark>${esc(x.said[2])}</td></tr>`; };

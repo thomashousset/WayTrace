@@ -294,22 +294,18 @@ async def test_example_scan_returns_latest_completed(client, monkeypatch):
     r = await client.get("/api/example-scan")
     assert r.status_code == 200
     body = r.json()
-    assert body["url_id"] == "exdemo_new"
-    assert body["domain"] == "demo.example"
+    assert body == {"url_id": "exdemo_new", "domain": "demo.example", "invented": False}
+
+
+_SAMPLE = {"url_id": "demo", "domain": "acme-industries.example", "invented": True}
 
 
 @pytest.mark.anyio
-async def test_example_scan_404_when_not_scanned_yet(client, monkeypatch):
-    monkeypatch.setattr(settings, "example_scan_domain", "demo.example")
+@pytest.mark.parametrize("chosen", ["demo.example", ""], ids=["not scanned yet", "none chosen"])
+async def test_example_scan_is_the_sample_that_ships_without_another(client, monkeypatch, chosen):
+    monkeypatch.setattr(settings, "example_scan_domain", chosen)
     r = await client.get("/api/example-scan")
-    assert r.status_code == 404
-
-
-@pytest.mark.anyio
-async def test_example_scan_404_when_disabled(client, monkeypatch):
-    monkeypatch.setattr(settings, "example_scan_domain", "")
-    r = await client.get("/api/example-scan")
-    assert r.status_code == 404
+    assert r.status_code == 200 and r.json() == _SAMPLE
 
 
 @pytest.mark.anyio
@@ -327,7 +323,7 @@ async def test_example_scan_ignores_failed_and_other_domains(client, monkeypatch
         status="completed", meta={}, results={},
     )
     r = await client.get("/api/example-scan")
-    assert r.status_code == 404
+    assert r.json() == _SAMPLE
 
 
 # ---------- index.html instance-defaults injection ----------

@@ -163,6 +163,7 @@
          pages, so History stays here for that one case. renderAccountControl
          hides it the moment an account control exists, which is the only build
          where the menu does. -->
+    <a class="nav-btn nav-hide-sm" id="guide-btn" href="#/guide" data-i18n="nav.guide">Guide</a>
     <button class="nav-btn" id="history-btn" type="button" onclick="location.hash='#/history'" aria-label="History" data-i18n-aria="nav.history"><span class="nav-lbl" data-i18n="nav.history">History</span><svg class="ic nav-sm" aria-hidden="true"><use href="#i-history"/></svg></button>
     <!-- Settings, only where the instance exposes its configuration panel.
          Ships hidden; renderHomeStatus shows it once /api/service-status says
@@ -217,6 +218,11 @@
     <!-- Written by homeGuide when the input is not a website: an email address,
          a username, or a platform shared by millions. Stays empty otherwise. -->
     <p class="home-guide" id="home-guide" role="status" aria-live="polite" hidden></p>
+    <!-- The way in for whoever has no domain in mind: the sample every
+         instance ships (services/demo.py), or the report its operator chose. -->
+    <p class="home-try"><a class="home-sec-link" id="home-try-link" href="#/s/demo" data-i18n="home.sample.open">Open the sample report</a>
+      <span id="home-try-say" data-i18n="home.try.say">A fictitious company, twenty years of invented pages. Nothing to scan, no account.</span>
+      <a class="home-sec-link" href="#/guide" data-i18n="home.try.guide">How to read a report</a></p>
 
     <!-- What WayTrace shows, drawn from a site that does not exist and said to
          be so (Scenes.home). -->
@@ -230,12 +236,10 @@
 
     <div class="home-tables">
       <!-- What a scan brings back, with the columns of a report. The rows are
-           an illustration; the link opens the real sample report when the
-           instance keeps one. -->
+           an illustration. -->
       <section class="home-sec home-sample" aria-labelledby="home-sample-h">
         <div class="home-sec-h">
           <h2 class="sec-h" id="home-sample-h" data-i18n="home.sample.h">Examples of findings</h2>
-          <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span></a>
         </div>
         <table class="tbl" role="table" aria-labelledby="home-sample-h">
           <thead role="rowgroup"><tr role="row">
@@ -277,6 +281,7 @@
   <p class="home-foot">
     <span id="home-status-line"></span>
     <span class="sep" aria-hidden="true">·</span><a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a>
+    <span class="sep" aria-hidden="true">·</span><a href="#/guide" data-i18n="nav.guide">Guide</a>
     <span class="sep" aria-hidden="true">·</span><a href="#/legal" data-i18n="home.foot.legal">Legal</a>
     <span class="sep" aria-hidden="true">·</span><a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" data-i18n="home.foot.source">Source</a>
     <span class="sep" aria-hidden="true">·</span><a href="#/themes" data-i18n="home.foot.themes">Themes</a>
@@ -646,6 +651,9 @@
   </div>
 </div>
 
+<!-- Written by guide.js, in the reader's language. -->
+<div id="view-guide" class="view"><div class="page page-prose guide" id="guide-body"></div></div>
+
 <div id="view-legal" class="view">
   <div class="legal-page">
     <h1 data-i18n="legal.title">Legal notice and terms of use</h1>
@@ -757,8 +765,10 @@
           <details class="wt-menu rq-help" id="r2-qmenu" ontoggle="if (this.open) report2QueryFields()">
             <summary class="btn" data-i18n="rp.q.help">Syntax</summary>
             <div class="wt-menu-pop r2-qhelp">
-              <div id="r2-qhelp" data-i18n-html="rp.q.help_h"></div>
+              <div id="r2-qtry"></div>
+              <div id="r2-qhelp"></div>
               <div id="r2-qfields"></div>
+              <p class="to-guide"><a href="#/guide" data-i18n="hint.guide">Guide: an investigation step by step, the states, the search</a></p>
             </div>
           </details>
           <details class="wt-menu rq-saved" id="r2-saved" ontoggle="if (this.open) Watch.menu()">
@@ -928,6 +938,7 @@
       <span class="kb-key">?</span><span class="kb-desc" data-i18n="kb.help">Show this help overlay</span>
     </div>
     <div class="kb-footer" data-i18n="kb.foot">Shortcuts are ignored while typing in an input field.</div>
+    <p class="to-guide"><a href="#/guide" onclick="closeKbHelp()" data-i18n="hint.guide">Guide: an investigation step by step, the states, the search</a></p>
   </div>
 </div>
 
@@ -936,6 +947,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/display.js"></script>
+<script src="/demo.js"></script>
+<script src="/hints.js"></script>
+<script src="/guide.js"></script>
 <script src="/strata.js"></script>
 <script src="/years.js"></script>
 <script src="/query.js"></script>

@@ -99,8 +99,10 @@ const CaseExport = (() => {
      A report from before that list has one dated capture, and months. */
   const _capture = (x, n) => {
     const r = x.scan.pages[n - 1];
-    return r ? { at: instant(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` } : null;
+    return r ? { at: instant(r[0]), url: String(r[1]), href: link(x, r[2] || (x.invented ? '/s/demo/web/' : 'https://web.archive.org/web/') + r[0] + '/' + r[1]) } : null;
   };
+  // The captures of the sample report open on the instance (Demo.inFile).
+  const link = (x, href) => (x.link ? x.link(href) : href);
   function seen(f, x) {
     const m = f.metadata || {}, out = { first: null, last: null, n: Number(f.occurrences) || 1, whole: false };
     if (Array.isArray(x.scan.pages) && typeof m.pages === 'string' && m.pages) {
@@ -111,7 +113,7 @@ const CaseExport = (() => {
     }
     if (!out.first && m.source_url) {
       const w = /\/web\/(\d{14})[a-z_]*\/(.+)$/.exec(m.source_url) || /[?&]from=(\d{14})(?:&|$)/.exec(m.source_url) || [];
-      out.first = out.last = { at: instant(w[1]), url: w[2] || '', href: m.source_url };
+      out.first = out.last = { at: instant(w[1]), url: w[2] || '', href: link(x, m.source_url) };
     }
     return out;
   }
@@ -120,9 +122,9 @@ const CaseExport = (() => {
     const out = [], day = (c) => c.at.slice(0, 10), add = (role, d, href, at) => { if (!out.some(c => c.href === href)) out.push({ role, day: d, href, at: at || '' }); };
     if (s.first) add(!s.whole ? 'dated' : s.n > 1 ? 'first' : 'only', day(s.first), s.first.href, s.first.at);
     if (s.whole) add('last', day(s.last), s.last.href, s.last.at);
-    const proof = x.proof(f), st = x.state(f);
+    const proof = link(x, x.proof(f)), st = x.state(f);
     if (proof) add(['removed', 'page_gone', 'unread'].includes(st) ? st : 'proof', (f.metadata && f.metadata.presence_at) || '', proof);
-    return out.filter(c => LINKED.test(c.href));
+    return out.filter(c => (x.invented ? !!c.href : LINKED.test(c.href)));
   }
   function seenSay(f, x, s) {
     const a = String(f.first_seen || ''), b = String(f.last_seen || '');
@@ -279,7 +281,9 @@ const CaseExport = (() => {
     return out;
   }
   const plain = (line) => line.map(p => (typeof p === 'string' ? p : p.c != null ? p.c : `${p.s}: ${p.a}`)).join('');
-  const scopeText = (x) => [x.t('ce.what'), ...scope(x).map(plain), ...unread(x).map(plain)].join('\n');
+  // Among the events of a platform, the title is all one sees of it.
+  const titled = (x, key, when) => (x.invented ? x.t('demo.tag') + ' ' : '') + say(x, key, { d: x.scan.domain, s: _day(when) });
+  const scopeText = (x) => [...(x.invented ? [x.t('demo.note')] : []), x.t('ce.what'), ...scope(x).map(plain), ...unread(x).map(plain)].join('\n');
 
   /* ===== The report =====
      Blocks: [heading, level, line], [list, lines], [text, line], [value, text]
@@ -298,6 +302,7 @@ const CaseExport = (() => {
   function* report(x) {
     const s = x.scan, made = moment(x.now), mark = TLP[x.tlp], by = clean(x.by).trim();
     yield ['heading', 1, [x.t('ce.title') + ' ', { c: s.domain }]];
+    if (x.invented) yield ['text', [x.t('demo.note')]];
     yield ['list', [mark ? [say(x, 'ce.mark', { m: mark.name })] : null, by ? [x.t('ce.by') + ' ', ...prose(by)] : null,
       [say(x, 'ce.made', { d: _day(made), v: x.version ? 'WayTrace ' + x.version : 'WayTrace' })]].filter(Boolean)];
     yield ['heading', 2, [x.t('ce.h.read')]];
@@ -439,7 +444,7 @@ const CaseExport = (() => {
     yield flush().slice(2);
     for (const f of x.list) {
       const s = seen(f, x), list = things(f, x, s), refs = list.map(g => sco(..._observable[g.k](g)));
-      const links = captures(f, x, s).map(c => ({ source_name: c.href.startsWith('https://index.commoncrawl.org/') ? 'Common Crawl' : 'Wayback Machine',
+      const links = captures(f, x, s).map(c => ({ source_name: x.invented ? x.t('demo.source') : c.href.startsWith('https://index.commoncrawl.org/') ? 'Common Crawl' : 'Wayback Machine',
         description: say(x, 'ce.c.' + c.role) + (c.at || c.day ? ', ' + (c.at ? readable(c.at) : c.day) : ''), url: encoded(c.href) }));
       const about = { labels: ['waytrace:' + f.category, 'waytrace:' + x.state(f)], ...(links.length ? { external_references: links } : {}) };
       const also = noted(f, x), text = [`${x.label(f.category)}: ${clean(x.value(f))}`, seenSay(f, x, s), stateSay(f, x), ...(also ? [plain(also)] : [])];
@@ -462,7 +467,7 @@ const CaseExport = (() => {
       yield flush();
     }
     const all = [...made].filter(id => id !== author && !(mark && id === mark.stix.id));
-    if (made.size > kept) sdo('grouping', { name: say(x, 'ce.stix.name', { d: x.scan.domain, s: _day(when) }), description: scopeText(x), context: 'unspecified', object_refs: all });
+    if (made.size > kept) sdo('grouping', { name: titled(x, 'ce.stix.name', when), description: scopeText(x), context: 'unspecified', object_refs: all });
     yield flush();
     return { head: `{"type":"bundle","id":"bundle--${uuid5(OWN_NS, [...made].join())}","objects":[\n`, tail: '\n]}\n' };
   }
@@ -511,7 +516,7 @@ const CaseExport = (() => {
       for (const g of list) put(..._attribute[g.k](g), comment, s, g.k === 'ipv4' || g.k === 'ipv6' ? { alone: true } : null);
       yield '';
     }
-    const event = { info: say(x, 'ce.misp.info', { d: x.scan.domain, s: _day(when) }), date: _day(when), threat_level_id: '4', analysis: '0', distribution: '0', published: false,
+    const event = { info: titled(x, 'ce.misp.info', when), date: _day(when), threat_level_id: '4', analysis: '0', distribution: '0', published: false,
       ...(mark ? { Tag: [{ name: mark.name.toLowerCase() }] } : {}) };
     // The event is named after what it holds: another choice of findings is
     // another event, the same choice the same one.

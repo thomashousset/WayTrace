@@ -4,7 +4,7 @@ The interface, served by the FastAPI backend at `/`. No framework, no build
 step, no third-party host.
 
 - `index.html`, `app.js` and `styles.css`: the application. English and
-  French texts are in `app.js`.
+  French texts are in `app.js`, but for those of the guide.
 - `strata.js`, the drawing of a site's history, one layer per year;
   `scenes.js`, where it appears outside a report (home, a scan under way, the
   list of scans); `years.js`, the bars per year and the choice of a period;
@@ -19,7 +19,9 @@ step, no third-party host.
   and how they are compared, and `watch.js`, its page and where the terms are in
   a report; `sitefiles.js`, the scripts and other files of a site, asked for and
   found; `scanarchive.js`, a scan saved in one file and opened from one;
-  `display.js`, how a report is laid out. Loaded before `app.js`.
+  `display.js`, how a report is laid out; `demo.js`, what the sample report does
+  differently; `hints.js`, what a report says of itself where somebody stops;
+  `guide.js`, the page `#/guide`. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 

@@ -280,6 +280,27 @@ SCREENS = (
     Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-scans",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
 
+    # -- the sample report and the guide, on an instance without a scan --------
+    Screen("110-sample", "/s/demo", state="empty", sizes=EVERY, expect="#res-meta .demo-note",
+           note="The sample report every instance ships: said to be invented under the name of the site."),
+    Screen("111-sample-detail", "/s/demo?q=id%3A%3D10.12.4.17", state="empty", scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-case .fd-note",
+           note="A finding of the sample: what the case file is for, the captures, and no link to an archive."),
+    Screen("112-sample-changes", "/s/demo?view=changes&page=acme-industries.example%2Fteam", state="empty",
+           expect="#r2-main .ph-caps .ph-q", note="The history of a page of the sample."),
+    Screen("113-sample-compared", "/compare/demo/demo-2022", state="empty", expect="#view-compare.active .cmp-scans",
+           note="The two scans of the sample, three years apart."),
+    Screen("114-guide", "/guide", state="empty", sizes=EVERY, full=True, expect="#guide-body .g-steps li:nth-child(4)",
+           note="The guide: a question answered in the sample, the states, the search, the case file."),
+    Screen("115-states-explained", "/s/demo?p=unread", state="empty", sizes=("desktop",), do=("click:.r2-means > summary",),
+           expect=".r2-means[open] dd", note="What the states mean, in the rail and over the list of the one chosen."),
+    Screen("116-nothing-left", "/s/demo?q=cat%3Aapi_keys%20host%3Astaging&p=removed", state="empty", scroll="#r2-query",
+           expect="#r2-main .r2-loosen li", note="Several filters that leave nothing: what each one hides."),
+    Screen("117-page-text", "/s/demo?view=text", state="empty", expect="#pagesearch-results .ps-say",
+           note="The search in the text of the pages, before a word is typed."),
+    Screen("118-searches", "/s/demo", state="empty", do=("click:#r2-qmenu > summary",), expect="#r2-qhelp tr",
+           note="The Syntax menu opens on searches made from the report."),
+
     # -- what the scans have in common ----------------------------------------
     Screen("91-report-across-scans", "/s/{report}?q=scan%3A*", state="related", sizes=EVERY, expect="#r2-main .r2-across",
            note="The values two other scans have too: beside each value where, and in the rail a line per domain."),

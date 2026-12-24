@@ -49,7 +49,7 @@ const Crossscan = (() => {
   // one saved by an earlier version may wait its turn: asked again, twice.
   const AGAIN = [2000, 12000];
   async function load(job, turn = 0) {
-    if (IS_EXPORT || !job || !job.url_id) return;
+    if (IS_EXPORT || !job || !job.url_id || Demo.on(job)) return;
     const here = () => _r2.job === job;
     let d = null;
     try {

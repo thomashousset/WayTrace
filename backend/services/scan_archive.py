@@ -43,7 +43,7 @@ from loguru import logger
 import db
 from config import APP_VERSION, settings
 from services import scan_archive_schema as schema
-from services import strata, url_inventory, value_index
+from services import demo, strata, url_inventory, value_index
 from services.extractor import registry
 from services.extractor.captures import pack_table, table_json
 from services.extractor.highlights import compute_highlights
@@ -255,6 +255,10 @@ async def write(url_id: str, out: BinaryIO) -> dict:
     Everything the report is made of, and nothing that is about whoever ran
     the scan: not its id, which opens the scan and can delete it, not the
     address it was asked from, not the account it belongs to."""
+    if demo.is_demo(url_id):
+        # Opened elsewhere, it would be a scan like the others: only here do
+        # its views say that everything in it is invented.
+        raise NotArchivable("the sample report is in every instance, and its data is invented")
     raw = await db.get_job_raw(url_id)
     if raw is None or raw.get("status") != "completed":
         raise NotArchivable("only a completed scan can be written as an archive")
