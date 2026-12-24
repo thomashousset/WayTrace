@@ -2891,6 +2891,19 @@
 
     /* A finger: what is pressed in a line is as tall as the line. */
     @media (pointer: coarse) {
+      .nav-brand { min-height: 44px; }
+      .token { height: 36px; padding-inline: var(--sp-3) var(--sp-2); }
+      /* The box stays small, what answers around it does not. */
+      .r2-sel, .r2-selall, .r2-tlcmp { position: relative; }
+      .r2-sel::before, .r2-selall::before, .r2-tlcmp::before { content: ""; position: absolute; inset: -13px; }
+      .r2-scandetails > summary { display: inline-block; padding-block: 10px; margin-block: -10px; }
+      .r2-sortby select, .r2-groupby select, .selbar-case select { font-size: var(--fs-md); }
+      .home-ver-btn, .home-sec-link, .mk-go { min-height: 40px; }
+      .r2-grow .btn-link, .r2-filterbtn, .fd-h .btn-link, .r2-emptystate .btn-link { padding-block: 10px; margin-block: -10px; }
+      .u-cap, .cmp-page td a { padding-block: 10px; margin-block: -10px; }   /* taller to the finger, not to the eye */
+      .r2-filterx { right: 1px; width: 40px; }
+      .field > .input:has(~ .r2-filterx:not([hidden])) { padding-right: 44px; }
+      .st-mark::after { content: ""; position: absolute; inset: -6px -3px -10px; }
       .sc-dt label, .tl-go { min-height: 44px; }
       .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
       .src-crawls > summary { padding-block: 11px; }
