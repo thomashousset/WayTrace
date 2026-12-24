@@ -2115,6 +2115,7 @@
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
     .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .r2-vbtn.active .r2-vn { color: inherit; }
     .r2-qhelp { width: min(660px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
     .r2-qhelp table { width: 100%; border-collapse: collapse; }
     .r2-qhelp td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); vertical-align: top; }
@@ -2136,7 +2137,7 @@
     .r2-qerr ul { list-style: none; }
     .r2-qerr code { margin-right: var(--sp-1); font-size: var(--fs-sm); color: var(--warn); }
     /* What the reader decided of a row. */
-    .r2-rev { margin-left: var(--sp-1); font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .r2-rev { font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); }
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
     .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
     .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
@@ -2186,6 +2187,8 @@
     .r2-c, .r2-rgn { margin-left: auto; font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
     /* The rows at the group's level, before the total of the category. */
     .r2-c b { font-weight: var(--fw-regular); color: var(--text); }
+    /* On the tint of a chosen line the dim ink falls under 4.5:1 in some themes. */
+    :is(.r2-rlink, .r2-rall, .r2-rgh).on :is(.r2-c, .r2-rgn) { color: var(--text); }
     .r2-rlink.zero { color: var(--text-faint); }
     /* A view of the category above it, told by its indent. */
     .r2-rlink.r2-rsub { padding-left: calc(var(--sp-2) + var(--sp-4)); }
@@ -2304,7 +2307,10 @@
        cut, selectable for copy-paste. What qualifies it follows as words. */
     .r2-val-text { font: var(--fw-regular) var(--fs-val)/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
     .r2-val-text mark, .c-val mark { background: var(--mark); color: var(--text); border-radius: 2px; }
-    .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
+    /* The space is after the value, not before the word: a word sent to the
+       next line starts at its edge. */
+    .r2-val-text:has(+ .r2-chip), .r2-val-text:has(+ .r2-rev), .c-val .r2-chip:has(+ .r2-chip), .c-val .r2-chip:has(+ .r2-rev) { padding-right: var(--sp-2); }
+    .c-val .r2-chip { padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
     /* A state as a word, after its shape. */
     .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
     .st-word .glyph { flex: none; width: 8px; height: 8px; }
@@ -2331,7 +2337,6 @@
     .r2-chip-secret { color: var(--text); }
     .r2-chip-public { color: var(--text-faint); }
     /* Still there at the last capture: the one date that takes a colour. */
-    .r2-now { color: var(--state-present); }
     .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 
     /* The trace: when a value was seen, on the axis of the whole scan. One
