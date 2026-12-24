@@ -1,0 +1,22 @@
+{
+ "domain": "pension-alpenrose-hof.example",
+ "tld": "at",
+ "path": "/gaestebuch.php",
+ "date": "20050822",
+ "about": "Austrian guest house: guest-book entries signed by strangers, Austrian VAT number, owners in the footer.",
+ "expect": {
+  "persons": ["Rosalinde Steinlechner"],
+  "emails": ["urlaub@pension-alpenrose-hof.example", "g.obermoser@postkastl.example"],
+  "company_ids": ["AT:ATU99412058"],
+  "phones": ["+43512990147"],
+  "addresses": ["Dorfstraße 61 6165"]
+ },
+ "either": {
+  "persons": ["Gerlinde Obermoser"],
+  "organizations": ["Pension Alpenrose"]
+ },
+ "never": {
+  "persons": ["Frisches Brot", "Liebe Grüße", "Eintrag Nr"],
+  "phones": ["22 08 2005", "19 47 03"]
+ }
+}

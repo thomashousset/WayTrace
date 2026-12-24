@@ -1,0 +1,22 @@
+{
+ "domain": "choeur-du-bocage.example",
+ "tld": "fr",
+ "path": "/contact/",
+ "date": "20131014",
+ "about": "French choir on WordPress: a trap word in the address, a form with sample values, a concert list with dates and places.",
+ "expect": {
+  "emails": ["contact@choeur-du-bocage.example", "regine.thouvenot@bocage-mail.example"],
+  "phones": ["+33639980122"],
+  "persons": ["Régine Thouvenot", "Ludovic Hascoët"],
+  "social_profiles": ["facebook:choeurdubocage"],
+  "analytics_trackers": ["UA-9947715-2"]
+ },
+ "either": {
+  "organizations": ["Chœur du Bocage"]
+ },
+ "never": {
+  "persons": ["Requiem Fauré", "Gabriel Fauré", "Saint Lô", "Église Notre"],
+  "emails": ["votre@email.fr", "contact@choeur-du-bocage.example.pasdepub"],
+  "phones": ["06 12 34 56 78", "12 10 2013"]
+ }
+}
