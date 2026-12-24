@@ -8316,33 +8316,39 @@ function _r2OutDomains(list) {
   for (const f of list) {
     const h = _r2OutHost(f);
     if (!h) continue;
-    const g = by.get(h) || { host: h, links: 0, occ: 0, removed: 0, first: null, last: null };
-    g.links += 1; g.occ += Number(f.occurrences) || 1;
-    if (_r2IsRemoved(f)) g.removed += 1;
+    const g = by.get(h) || { host: h, links: 0, occ: 0, on: new Set(), states: new Set(), first: null, last: null };
+    g.links += 1;
+    // A capture that shows two of its links is one capture; a report from
+    // before the index of captures can only add the counts up.
+    if (f.metadata && f.metadata.pages) for (const p of _r2PagesOf(f)) g.on.add(p.n); else g.occ += Number(f.occurrences) || 1;
+    g.states.add(_r2State(f));
     if (f.first_seen && (!g.first || f.first_seen < g.first)) g.first = f.first_seen;
     if (f.last_seen && (!g.last || f.last_seen > g.last)) g.last = f.last_seen;
     by.set(h, g);
   }
-  return [...by.values()].sort((a, b) => b.links - a.links || b.occ - a.occ || a.host.localeCompare(b.host));
+  return [...by.values()].sort((a, b) => b.links - a.links || (b.on.size + b.occ) - (a.on.size + a.occ) || a.host.localeCompare(b.host));
 }
 // One line per site, in the table of every other list: drawn with the old
 // grid of the 2.x report, the view lost its columns when the table changed.
-// A site is removed only when every link to it is; its span runs from its
+// A site has the state of its link that is the most there: still there with
+// one of them, removed only when every link to it is. Its span runs from its
 // first link to its last.
 function _r2DomainRows(list) {
   const groups = _r2OutDomains(list);
+const R2_OUT_STATES = ['live', 'quiet', 'unread', 'gone', 'page_gone', 'removed'];
   const head = `<thead><tr>`
     + `<th scope="col" class="c-val">${esc(t('out.domain_col'))}</th>`
+  const said = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
     + `<th scope="col" class="c-state">${esc(t('rp.col.state'))}</th>`
-    + `<th scope="col" class="c-trace"><span class="th-lbl">${esc(t('rp.col.trace'))}</span>${_r2Axis()}</th>`
-    + `<th scope="col" class="c-first">${esc(t('rp.col.first'))}</th>`
-    + `<th scope="col" class="c-last">${esc(t('rp.col.last'))}</th>`
+    + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
+    + `<th scope="col" class="c-first">${esc(t('rp.col.first_s'))}</th>`
+    + `<th scope="col" class="c-last">${esc(t('rp.col.last_s'))}</th>`
     + `<th scope="col" class="c-occ t-right">${esc(t('rp.col.occ'))}</th>`
     + `<th scope="col" class="c-links">${esc(t('out.links'))}</th>`
     + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th>`
     + `</tr></thead>`;
   const rows = groups.map(g => {
-    const f = { first_seen: g.first, last_seen: g.last, metadata: { presence: g.removed === g.links ? 'removed' : null } };
+    const f = { first_seen: g.first, last_seen: g.last, metadata: { presence: said[R2_OUT_STATES.find(k => g.states.has(k))] || null } };
     const live = _r2IsLive(f);
     return `<tr class="r2-row r2-domrow" data-host="${escAttr(g.host)}">`
       + `<td class="c-val"><div class="r2-val"><span class="r2-val-text">${esc(g.host)}</span></div></td>`
@@ -8350,7 +8356,7 @@ function _r2DomainRows(list) {
       + `<td class="c-trace">${_r2Trace(f)}</td>`
       + `<td class="c-first t-date">${esc(g.first || '·')}</td>`
       + `<td class="c-last t-date">${live ? `<span class="r2-now" title="${escAttr(t('pres.live_t'))}">${esc(g.last)}</span>` : esc(g.last || '·')}</td>`
-      + `<td class="c-occ t-num">${nfmt(g.occ)}</td>`
+      + `<td class="c-occ t-num">${nfmt(g.on.size + g.occ)}</td>`
       + `<td class="c-links"><button type="button" class="btn-link r2-outlinks" onclick="report2OutShow(this.closest('tr').dataset.host)">${esc(t(g.links === 1 ? 'out.n_link' : 'out.n_links').replace('{n}', g.links))}</button></td>`
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy') + ': ' + g.host)}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button></td>`
       + `</tr>`;
@@ -8362,16 +8368,18 @@ function report2OutByDomain(on) {
   report2RenderMain(); report2RenderRail();
   _r2SyncUrl(true);
 }
-// From a domain back to its links: the per-link view, filtered on that host.
+// From a domain back to its links: the per-link view, filtered on that site.
+// Its name alone would also find "fox.example" for "x.example".
 function report2OutShow(host) {
   report2State.outByDomain = false;
-  report2State.filter = host;
+  report2State.filter = words;
+  const words = Query.term('site', host, true);
   report2State.filterCat = 'outgoing_links';
   report2State.filterTier = null;
   report2State.rows = {};
   const fi = document.getElementById('r2-filter');
-  if (fi) fi.value = host;
-  report2RenderMain(); report2RenderRail();
+  if (fi) fi.value = words;
+  report2Render();
   _r2SyncUrl(true);
   _r2Refocus(null, '#r2-filter');
 }
@@ -10719,12 +10727,14 @@ function _r2ListHead(title, n, note, kind) {
   const words = _r2Query() && _r2Q.words.length && !IS_EXPORT ? _r2Q.words.join(' ') : '';
   return `<div class="r2-dhead"><h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(n)}</span>${note || ''}`
     + (words ? `<button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(words)})">${esc(t('filter.pages'))}</button>` : '')
-    + `<span class="r2-dtools">${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
+    + `<span class="r2-dtools">` + (sites ? '' : `${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
     + _r2GroupOptions(kind)
-    + `</select></label>`
+    + `</select></label>`)
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('Copy column')}</span>`
     + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
-    + (report2State.group === 'id' ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
+  // The list of linked sites has an order of its own, and no groups.
+  const sites = kind === 'outgoing_links' && report2State.outByDomain;
+    + (report2State.group === 'id' && !sites ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
 function report2CatBlock(cat, isEmpty) {
   const total = _r2.byCat.get(cat) || [];
@@ -10739,7 +10749,7 @@ function report2CatBlock(cat, isEmpty) {
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
       <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" data-fk="outmode:links" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
-      <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" data-fk="outmode:domains" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(total).length}</span></button>
+      <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" data-fk="outmode:domains" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(list).length}</span></button>
     </div>` : ''}`;
 
   if (isEmpty) {
