@@ -620,6 +620,8 @@ EMAIL_PLACEHOLDER_DOMAINS = {
     "test.com", "test.org", "mail.com",
     "yourdomain.com", "yourcompany.com", "company.com",
     "acme.com", "localhost",
+    "domaine.fr", "domaine.com", "exemple.fr", "exemple.com", "votredomaine.fr", "votredomaine.com", "mondomaine.fr", "mondomaine.com",
+    "dominio.com", "dominio.es", "ejemplo.com", "ejemplo.es", "beispiel.de", "musterfirma.de",
 }
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 

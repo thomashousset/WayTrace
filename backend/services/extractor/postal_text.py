@@ -38,7 +38,7 @@ _GERMAN_RE = re.compile(
     rf" \d{{1,4}}(?: ?[a-z]\b)?(?:[ \-–]{{1,3}}\d{{1,4}})?){_GAP}(?:DE?-|A-|CH-)?(\d{{5}}) {_CITY}")
 _SPANISH_RE = re.compile(
     rf"(?<!\w)((?:calle|c/|avenida|avda\.?|av\.|plaza|pza\.?|paseo|p[ºo]\.?|camino|carretera|ctra\.?|ronda|traves[ií]a|glorieta|rambla|pol[ií]gono(?: industrial)?)"
-    rf"(?: {_W}){{1,7}},? (?:n[º°.o]{{1,2}} ?)?\d{{1,4}})(?:, [^\n\t,\d]{{0,12}}\d{{0,3}}[^\n\t,\d]{{0,8}}){{0,3}}{_GAP}(?:E-)?(\d{{5}}) {_CITY}", re.IGNORECASE)
+    rf"(?: {_W}){{1,7}},? (?:n[º°.o]{{1,2}} ?|nave )?\d{{1,4}})(?:, [^\n\t,\d]{{0,12}}\d{{0,3}}[^\n\t,\d]{{0,8}}){{0,3}}{_GAP}(?:E-)?(\d{{5}}) {_CITY}", re.IGNORECASE)
 _STREETS = r"(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.?|Boulevard|Blvd\.?|Way|Court|Ct\.?|Place|Pl\.?|Row|Square|Sq\.?|Terrace|Close|Crescent|Quay|Parade|Highway|Hwy\.?|Parkway|Pkwy\.?|Loop|Hill|Gardens|Mews|Grove|Walk)"
 _BRITISH_RE = re.compile(
     rf"(?<![\w.,])(\d{{1,4}}[A-Za-z]?,? (?:{_CAP} ){{1,3}}{_STREETS}){_GAP}((?:{_CAP}(?: {_CAP}){{0,2}}{_GAP}){{1,3}})([A-Z]{{1,2}}\d[\dA-Z]? \d[A-Z]{{2}})(?!\w)")
@@ -108,7 +108,7 @@ _LEGAL_WORDS = (
     "au capital", "siret", "siren", "rcs", "r.c.s", "hra", "hrb", "amtsgericht", "handelsregister", "impressum", "ust-id", "ust.-id", "ustid",
     "registro mercantil", "cif", "c.i.f", "nif", "n.i.f", "razón social", "razon social", "company number", "company no", "company registration",
     "registered in", "registered office", "registered number", "partita iva", "p.iva", "kvk", "mentions légales", "aviso legal", "raison sociale")
-_LEGAL_WINDOW = 250
+_LEGAL_WINDOW = 400
 
 
 def _legal_marks(low: str) -> list[int]:

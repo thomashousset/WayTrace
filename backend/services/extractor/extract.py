@@ -69,7 +69,7 @@ from .js_urls_extract import extract_js_urls
 from .labelled_phones import labelled_phones
 from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
-from .masked_emails import backwards, masked_emails
+from .masked_emails import backwards, masked_emails, unescaped, unmasked
 from .meta_info_extract import extract_meta_info, extract_title
 from .page_text import page_text, quiet_tree
 from .outgoing_links_extract import extract_outgoing_links
@@ -457,6 +457,19 @@ def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
     return 1 + len(look) - i + address.index("@") <= userinfo_at
 
 
+_SAMPLE_EMAIL_RE = re.compile(r"placeholder\s{0,3}=\s{0,3}(?:\"[^\"@<>]{1,60}@[^\"<>]{3,80}\"|'[^'@<>]{1,60}@[^'<>]{3,80}')", re.IGNORECASE)
+
+
+def _sample_emails(text: str) -> set[str]:
+    """The addresses a page only gives as the example of a form field."""
+    fields = [m.group() for m in _SAMPLE_EMAIL_RE.finditer(text)]
+    found = {m.group().lower() for field in set(fields) for m in email_matches(field)}
+    if not found:
+        return found
+    low, shown = prefilter.lowered(text), "\n".join(fields).lower()
+    return {address for address in list(found)[:50] if low.count(address) == shown.count(address)}
+
+
 def _cat_emails(ctx: ExtractionContext) -> None:
     """Extract emails from raw HTML + three obfuscation variants commonly
     seen on WP/Drupal/Cloudflare pages.
@@ -473,8 +486,13 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     """
     seen: set[str] = set()
 
+    # The sample values of a form ("nom@domaine.fr") are nobody's address.
+    samples = _sample_emails(ctx.raw_text)
+
     def _emit(email: str) -> None:
-        email = email.lower()
+        email = unmasked(email).lower()
+        if email in samples:
+            return
         local = email.split("@", 1)[0]
         if _EMAIL_JSON_ESCAPE_LEAK_RE.match(local):
             return
@@ -495,7 +513,7 @@ def _cat_emails(ctx: ExtractionContext) -> None:
         for m in _whole_emails(txt):
             if m.group().lower() in mirrors or _in_url_userinfo(txt, m.start(), m.group()):
                 continue
-            _emit(m.group())
+            _emit(unescaped(txt, m.start(), m.group()))
     # 3: Cloudflare
     for m in CF_EMAIL_RE.finditer(ctx.raw_text):
         decoded = _decode_cloudflare_email(m.group(1) or m.group(2))
@@ -635,6 +653,8 @@ _BUSINESS_ID_WINDOW = 40
 def _placeholder_phone(digits: str) -> bool:
     """01 23 45 67 89, 06 12 34 56 78, 1234567, 00 00 00 00 00: the numbers
     a template prints. A counting run of seven or a digit eight times."""
+    if digits.startswith(("0102030405", "102030405")):
+        return True
     run = up = 1
     for a, b in zip(digits, digits[1:]):
         run = run + 1 if a == b else 1
@@ -711,6 +731,11 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # blobs never reach the regex. ctx.visible_text comes from the shared
     # tree.text() which walks every text node, including noise tags.
     text = quiet_tree(ctx).text(separator=" ")
+    # What a label introduces is read whole, "(0221) 47 10 02 - 30"; the
+    # generic pattern stops at the dash, on a number that is not one.
+    page = page_text(ctx)
+    labelled = [(raw, re.sub(r"\D", "", normalize_phone(raw))) for raw in labelled_phones(page.text, page.tables)]
+    beginnings = {digits[:n] for _raw, digits in labelled for n in range(max(7, len(digits) - 4), len(digits))}
 
     def _record(raw: str) -> None:
         normalized = normalize_phone(raw)
@@ -752,7 +777,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
         digits_only = re.sub(r"[^\d]", "", normalized)
         if len(digits_only) < 7 or len(digits_only) > 15:
             continue
-        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only):
+        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only) or digits_only in beginnings:
             continue
         if "." in raw:
             # Any string containing a decimal point (prices, floats, CSS,
@@ -817,10 +842,8 @@ def _cat_phones(ctx: ExtractionContext) -> None:
 
     # Numbers behind a label or in a column headed "Phone", in the groupings
     # the patterns above do not know. One already read keeps its form.
-    page = page_text(ctx)
-    for raw in labelled_phones(page.text, page.tables):
+    for raw, digits in labelled:
         normalized = normalize_phone(raw)
-        digits = re.sub(r"\D", "", normalized)
         if (digits[-8:] in ctx.cache.get("phones", ()) or _placeholder_phone(digits) or _placeholder_phone(digits[1:])
                 or any(p.search(raw) for p in _PHONE_NEVER_RE)):
             continue

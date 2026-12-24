@@ -18,6 +18,8 @@ def _numbers(html):
     ("Handy 0152 28817386", {"015228817386"}),
     ("Mobil: +49 (0)172 / 99 25 904", {"491729925904"}),
     ("Tlf.: 910 00 01 60 | Fax 910 00 01 61", {"910000160", "910000161"}),
+    ("Tel.: (0221) 47 10 02 - 30", {"022147100230"}),
+    ("Office 804/555-0126", {"8045550126"}),
     ("Teléfono: 910 000 142 / 910 000 143", {"910000142", "910000143"}),
     ("<table><tr><td>Phone</td><td>x</td></tr><tr><td>212-555-0118 x4</td><td>y</td></tr></table>", {"2125550118"}),
 ])
@@ -37,7 +39,7 @@ def test_a_french_number_keeps_the_form_it_had():
 
 @pytest.mark.parametrize("html", [
     "Tel : du 12/03/2021 au 15/03/2021", "Mobile first since 2012 2013", "Téléphone 1234 poste 12",
-    "Phone 0123456789", "Hotline 9:00 - 18:00",
+    "Phone 0123456789", "Réf. 01-02-03-04-05", "Phone ratio 1/804/555-0126", "Hotline 9:00 - 18:00",
 ])
 def test_what_no_number_looks_like(html):
     assert _numbers(html) == set()
