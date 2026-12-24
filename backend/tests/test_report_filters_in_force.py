@@ -82,3 +82,9 @@ def test_a_highlight_opened_is_in_the_address_and_leaves_with_it():
     assert out["back"]["tokens"] == ["cat"] and len(out["back"]["rows"]) == 3
     assert all(out[q] is None for q in ("cat=api_keys&hl=99", "cat=emails&hl=0", "cat=api_keys&hl=1", "hl=x"))
     assert "API secrètes (AWS)" in out["title"], "the token of a highlight was in English in a French page"
+
+
+@needs_node
+def test_all_findings_lifts_the_tier_too():
+    out = page(SAY + """page.run("report2OpenTier('LEAK')"); page.run("report2OpenCat('__all__', true)"); out = say();""", JOB)
+    assert out["tokens"] == [] and len(out["rows"]) == 7 and out["url"] == "", "the line was pressed and nothing changed"

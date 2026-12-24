@@ -8578,7 +8578,9 @@ function report2OpenCat(c, fromRail, outDomains) {
   report2State.filterTier = null;
   if (c === 'outgoing_links') report2State.outByDomain = toDomains;
   if (c !== '__all__' || !_r2Query()) report2State.openCat = c;
-  if (c !== '__all__') report2State.tier = null;
+  // "All findings" is all of them: the tier that was open goes too. During a
+  // search it only lifts what narrows the matches.
+  if (c !== '__all__' || !_r2Query()) report2State.tier = null;
   report2State.pick = null;
   const fromSheet = _r2SheetOpen();
   report2State.rows = {}; report2Sheet(false); report2Render();
