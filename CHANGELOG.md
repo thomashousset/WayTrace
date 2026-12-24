@@ -9,7 +9,10 @@ stops when it is refused.
 
 **If you run your own instance, read this before updating.**
 
-- Nothing has to change in `.env`. Database migrations 26 and 27 run at start.
+- Nothing has to change in `.env`. Database migrations 26 to 28 run at start.
+  The scans already saved are then read one by one, beside the server, for what
+  they have in common: with hundreds of them it takes a few minutes, during which
+  a search says how many are left.
 - If you start uvicorn with a command of your own, add `--no-proxy-headers`:
   without it, uvicorn believes the `X-Forwarded-For` of a request that comes
   from the same machine even with `TRUST_PROXY_HEADERS=0`. The image, the

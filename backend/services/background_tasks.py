@@ -100,6 +100,11 @@ async def cleanup_loop() -> None:
             await asyncio.to_thread(log_files.purge_sync)
             from db import maintain
             await maintain()  # PRAGMA optimize + WAL checkpoint
+            # The scans saved before the index of shared values existed, or
+            # that could not be written in it. Last: on the first start after
+            # an update there may be hundreds of them, read one at a time.
+            from services import value_index
+            await value_index.catch_up()
         except asyncio.CancelledError:
             raise
         except Exception:

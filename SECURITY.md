@@ -122,7 +122,8 @@ the second lock.
 The instance keeps a log, `waytrace.log` (`LOG_DIR`), which names the domains
 looked up, those only previewed included. One file a day, deleted after
 `SCAN_RETENTION_DAYS`, like the scans; with `0` nothing is ever deleted.
-Deleting a scan by hand removes the scan at once, and the cached index of its
+Deleting a scan by hand removes the scan at once, with its values in the index
+the scans are compared by, and the cached index of its
 domain with the last scan of it, not the lines of the log about it: they go at
 the end of that period. The index of a domain only previewed stays 14 days at
 most. What archive.org refused is kept 90 days, without the domain once the

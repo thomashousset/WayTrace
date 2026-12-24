@@ -586,6 +586,51 @@ their first bytes, 128 KB each at most, 16 icons and 512 KB a scan. An SVG
 icon is hashed and never kept. A favicon without `image` has no copy; the
 number means something only to the instance that ran the scan.
 
+### Values compared between scans
+
+At the end of a scan, an index keeps the values that name somebody or something,
+which tells which of them the scans of other domains have
+([API.md](API.md#across-scans)). A category is in it when the same value on two
+unrelated sites means the same person, company, account or machine
+(`services/value_keys.py`).
+
+| Kind | Categories | Two values are the same when |
+|---|---|---|
+| `email` | `emails`, `messaging_handles` (XMPP, MSN, SIP), `gravatar_hashes` (the address behind the hash, when it was found) | the address is, whatever its case. |
+| `phone` | `phones`, `messaging_handles` (WhatsApp, Viber) | the number with its country code is, however it is written. |
+| `person` | `persons` | the words of the name are, in any order, without their accents. One word alone is not kept. |
+| `organization` | `organizations` | the name is, without its legal form (SA, Ltd...). |
+| `address` | `addresses` | the street with its number, and the postcode, are. |
+| `company` | `french_business_ids` | the SIREN is, taken out of a SIRET, a VAT number or an RCS entry. RNCP and Qualiopi numbers name a certification and are not kept. |
+| `account` | `social_profiles`, `github_repos` (the owner), `messaging_handles`, `analytics_trackers` (a `UA-` account without the number of its property), `adsense_ids` (the publisher), `affiliate_ids`, `verification_tags`, `captcha_providers` (the site key), `cookie_consent`, `support_chat`, `email_marketing`, `payment_processors`, `cdn_accounts`, `auth_providers`, `microsoft365_tenants`, `status_pages`, `job_boards`, `bug_bounty_programs`, `invite_links` (the workspace) | the service and the identifier are. |
+| `app` | `mobile_apps` | the store and the identifier are. |
+| `login` | `usernames`, `server_paths` (the account of the path) | the login is; five characters at least. |
+| `bucket`, `cloud`, `database` | `cloud_buckets`; `cloud_resource_ids`, `baas_configs`; `connection_strings` | the bucket, the resource, or the login, the server and the base are. |
+| `document` | `shared_documents`, `paste_and_file_hosting`, `invite_links` | the service and the code of the link are. |
+| `secret` | `api_keys`, `assigned_secrets`, `url_credentials`, `jwt_tokens`, `html_comments` and `hidden_fields` (one that holds a password) | the fingerprint is: the first 8 hex digits of its SHA-256 (`secret_sha8`). Nothing else of the secret is written. |
+| `pgp` | `pgp_keys` | the last 16 digits of the fingerprint are. |
+| `icon`, `avatar` | `favicons`, `gravatar_hashes` | the SHA-256 of the icon, or the hash of the avatar, is. |
+| `wallet`, `bank` | `crypto_addresses`, `bank_details` (IBAN; a BIC names a bank) | the address or the account number is. |
+| `darknet`, `domain` | `darknet_addresses`, `related_domains` (what the site states is its own) | the address is, without `www.`. |
+
+Left out inside those categories: what belongs to a provider rather than to the
+site (the addresses, the accounts and the company numbers of hosts, site
+builders, theme and library authors, their default icons, the applications of the
+social networks), the values of documentations and tests, passwords everybody
+uses, and identifiers that are a common word.
+
+Categories left out:
+
+- on every other site too: `technologies`, `js_libraries`, `cms_components`,
+  `hosting`, `http_headers`, `external_resources`, `csp_sources`,
+  `iframe_sources`, `js_urls`, `outgoing_links`, `internal_ips`;
+- of one site only: `endpoints`, `assets`, `sensitive_paths`,
+  `directory_listings`, `sitemaps_and_robots`, `rss_feeds`, `linked_documents`,
+  `subdomains`;
+- wording, which templates and translations repeat: `html_titles`, `meta_info`,
+  `source_code_leaks`, `error_messages`;
+- `analytics_ids`, which `analytics_trackers` holds.
+
 ## JSON Lines
 
 One JSON object per line, UTF-8, each line ending with `\n`; a line break
