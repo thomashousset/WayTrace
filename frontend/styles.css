@@ -1911,6 +1911,7 @@
     .rq-row1 { padding: var(--sp-1-5) 0; }
     .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
     .rq-filter { flex: 1 1 auto; min-width: 0; }
+    #report2:is(.is-urls, .is-alone) .rq-find { justify-content: flex-end; }
     .rq-filter .field { width: 100%; }
     .rq-cat { display: none; }
     /* The views: words, the open one in full colour on a stronger ground. */
@@ -2170,7 +2171,7 @@
       background: var(--surface2); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); color: var(--text);
     }
     .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
-    .selbar-n b { font-variant-numeric: tabular-nums; }
+    .selbar-n b { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
 
     /* The timeline. */
     .r2-tl .r2-dhead { margin-bottom: var(--sp-1); }

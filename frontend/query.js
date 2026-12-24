@@ -300,7 +300,13 @@ const Query = (() => {
   // Whether a word means one of these names: the name, its singular, its start.
   const _named = (list, v) => list.some(n => n === v || n === v + 's' || (v.length >= 3 && n.startsWith(v)));
   // A noted field by its name, or by either end of it: "role" for "claims.role".
-  const _noted = (k, name) => k === name || k.startsWith(name + '.') || k.endsWith('.' + name);
+  // A report has some eighty names and reads them once per finding: folded once.
+  const _names = new Map();
+  const _noted = (key, name) => {
+    let k = _names.get(key);
+    if (k === undefined) { if (_names.size > 2000) _names.clear(); _names.set(key, k = fold(key)); }
+    return k === name || k.startsWith(name + '.') || k.endsWith('.' + name);
+  };
   // The categories a word means: by the exact name, else by its start, else by
   // the start of one of its words.
   function _cats(cats, v) {
@@ -337,7 +343,7 @@ const Query = (() => {
       // "tier" is a level, and also the nature the extractor gives a key.
       else if (name === 'tier' && (c.noted || []).includes('tier') && !any.every(v => _named(c.levels || [], v))) field = null;
       if (!field) {
-        if (c.noted && c.noted.some(n => _noted(fold(n), name))) { terms.push({ ...t, field: 'note', name, there: k.value === '*' }); continue; }
+        if (c.noted && c.noted.some(n => _noted(n, name))) { terms.push({ ...t, field: 'note', name, there: k.value === '*' }); continue; }
         // "intercom:acme" is a value of this report, not a field of it.
         const whole = fold(k.raw.slice(k.neg ? 1 : 0).replace(/"/g, ''));
         if (!c.holds || c.holds(whole)) terms.push({ ...t, kind: 'word', any: [whole], said: [whole], re: null });
@@ -353,7 +359,7 @@ const Query = (() => {
         const n = _number(k.value);
         if (n) terms.push({ ...t, n }); else bad('number');
       } else if (field === 'has') {
-        const miss = c.noted && any.find(v => !c.noted.some(n => _noted(fold(n), v)));
+        const miss = c.noted && any.find(v => !c.noted.some(n => _noted(n, v)));
         if (miss) bad('field', miss); else terms.push(t);
       } else if (field === 'cat' && c.cats && !re) {
         const miss = any.find(v => !_cats(c.cats, v).length);
@@ -369,7 +375,7 @@ const Query = (() => {
   /* read: how to read a finding. value(f) the value, text(f) the folded text
      to search, notes(f) what was noted beside it as [name, text, [parts]],
      cat(f) state(f) level(f) review(f) the folded names each answers to, the
-     key first, pages(f) the folded addresses it was seen on, first(f) last(f)
+     key first, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
      its months or null, captures(f) their number, numbers(f) the captures it
      was seen on, facet(f, name) what is worked out from the value (id, shape,
      ext, folder, site, net, range), sharing(words) the set of the captures
@@ -393,7 +399,7 @@ const Query = (() => {
     };
     const note = (t) => (f, why) => {
       for (const [name, text, parts] of read.notes(f)) {
-        if (!_noted(fold(name), t.name)) continue;
+        if (!_noted(name, t.name)) continue;
         const list = parts || [text], hit = t.there ? list[0] : list.find(s => among(t, [s]));
         if (hit === undefined) continue;
         const low = fold(hit);
@@ -413,11 +419,11 @@ const Query = (() => {
         // "*": sorted, whatever the state; the first name of one that is not is "none".
         case 'review': if (t.any[0] === '*') return (f) => read.review(f)[0] !== 'none'; // falls through
         case 'state': case 'level': return (f) => t.any.some(v => _named(read[t.field](f), v));
-        case 'host': return (f) => read.pages(f).some(u => host(t, u.split('/')[0]));
+        case 'host': return (f) => read.hosts(f).some(h => host(t, h));
         case 'page': return (f) => among(t, read.pages(f));
         case 'id': case 'shape': case 'ext': case 'folder': case 'site': case 'net': case 'range': return (f) => among(t, read.facet(f, t.field));
         case 'with': { const on = read.sharing(t.any); return (f) => read.numbers(f).some(n => on.has(n)); }
-        case 'has': return (f) => t.any.every(v => read.notes(f).some(n => _noted(fold(n[0]), v)));
+        case 'has': return (f) => t.any.every(v => read.notes(f).some(n => _noted(n[0], v)));
         case 'before': return (f) => { const a = read.first(f); return a != null && a < t.months[0]; };
         case 'after': return (f) => { const b = read.last(f); return b != null && b > t.months[1]; };
         case 'in': return (f) => { const a = read.first(f), b = read.last(f); return a != null && a <= t.months[1] && (b == null ? a : b) >= t.months[0]; };

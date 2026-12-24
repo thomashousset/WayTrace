@@ -13,7 +13,7 @@
    on. A finding is { category, value, first_seen, last_seen, metadata }.
 
      const ix = Pivots.index(findings, { notes, domain });
-     Pivots.inside(i, findings, ix, { notes, pages, domain });
+     Pivots.inside(i, findings, ix, { notes, pages, hosts, domain });
      Pivots.outside(f, { domain, org, page, secrets });
 
    Everything in a finding was written by a page of someone else's site: the
@@ -326,7 +326,7 @@ const Pivots = (() => {
     const cat = ['cat', f.category, false], mine = (x) => x.category === f.category, brick = (x) => BRICKS.includes(x.category);
     for (const q of (TABLE[f.category] || { inside: ['page'] }).inside) {
       if (q === 'page') { for (const u of ctx.pages(f).slice(0, 3)) give({ kind: 'page', key: u, query: [['page', u, true]] }, where(x => ctx.pages(x).includes(u))); continue; }
-      if (q === 'pages') { const h = text(f.value).toLowerCase(); give({ kind: q, key: h, query: [['host', h, true]] }, where(x => ctx.pages(x).some(u => u.split('/')[0] === h))); continue; }
+      if (q === 'pages') { const h = text(f.value).toLowerCase(); give({ kind: q, key: h, query: [['host', h, true]] }, where(x => ctx.hosts(x).includes(h))); continue; }
       if (q === 'arrived' || q === 'left') {
         const at = q === 'left' ? 'last_seen' : 'first_seen', m = text(f[at]).slice(0, 7);
         if (/^\d{4}-\d{2}$/.test(m)) give({ kind: q, key: m, query: [['cat', 'bricks', false], [q === 'left' ? 'gone' : 'new', m, false]] }, where(x => brick(x) && text(x[at]).slice(0, 7) === m));
