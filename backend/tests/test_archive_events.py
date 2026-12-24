@@ -24,8 +24,10 @@ import asyncio
 import os
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
+from pathlib import Path
 
 import aiosqlite
 import pytest
@@ -122,6 +124,19 @@ async def test_la_valeur_brute_est_gardee_meme_illisible(base):
     ligne = (await _lignes(base))[0]
     assert ligne["retry_after"] is None
     assert ligne["retry_after_raw"] == "demain matin"
+
+
+@pytest.mark.asyncio
+async def test_un_nombre_demesure_est_enregistre_quand_meme(base):
+    """Au-dela de 63 bits SQLite refusait la ligne : l'incident n'etait nulle
+    part, et un redemarrage repartait sans la pause demandee."""
+    await archive_events.record("http_429", endpoint="replay", http_status=429,
+                                retry_after_raw="99999999999999999999")
+    lignes = await _lignes(base)
+    assert len(lignes) == 1 and lignes[0]["retry_after"] > 10 ** 9
+    assert lignes[0]["retry_after_raw"] == "99999999999999999999"
+    etat = archive_events.implied_state(archive_events.read_recent(Path(base), 3600), time.time())
+    assert 3500 < etat["pause_seconds"] <= 3600
 
 
 @pytest.mark.asyncio
