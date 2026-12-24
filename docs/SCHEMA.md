@@ -137,6 +137,7 @@ timings are measurements, not promises.
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
 | `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. With selected captures: those not asked for because another one, at the same URL, has the same digest; `snapshots_analyzed` plus this is the number handed to the scan. |
+| `site_files` | object | Only on a scan asked to read the scripts, `robots.txt` and sitemaps (`config.site_files`): `files` asked for, `by_kind`, `read` (those received, by kind), `pages_left_out` to make room for them, `candidates`, `left_out` by reason, and `reason` when none was read ([API.md](API.md#post-apiscanfiles)). They are counted among the pages of the other fields. |
 | `pages_same_content` | integer | Captures not downloaded because the index gives them the content of one that was read: they count as read, at their date ([the captures read](#the-captures-read)). |
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
@@ -311,6 +312,7 @@ any category; the category adds its own ([Categories](#categories)).
 | `appeared` | string | Only ever `"proved"`, and absent otherwise: the page that first showed the value had been read before without it. Absent, `first_seen` may only be the first reading of that page. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a subdomain seen in the URL of a capture only. Of a file known from the index (`source: "index"` in `sensitive_paths`), its last copy, which nobody read. When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that capture: the first one in `pages`. Two findings with the same number come from the same capture. In scans saved before `pages` was kept, the captures were numbered in the order they were read. |
+| `read_in` | list | What showed the value, when a file of the site did: `page`, `script`, `robots`, `sitemap`. Absent for a value only pages showed. A file is a page of its own for `presence`. |
 | `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
 Findings are sorted by `occurrences`, most frequent first.

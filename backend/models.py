@@ -156,6 +156,10 @@ class ScanConfig(BaseModel):
     # Common Crawl alone, or both merged into one report (services/sources.py).
     # Kept here so it travels with the job through the queue and a restart.
     source: Literal["wayback", "commoncrawl", "both"] = "wayback"
+    # Read the scripts, robots.txt and sitemaps of the site too. They take the
+    # place of some pages and are never added to them, so the scan asks the
+    # archive for no more than without it (services/site_files.py).
+    site_files: bool = False
 
     @field_validator("exclude_keywords")
     @classmethod

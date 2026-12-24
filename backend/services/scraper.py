@@ -546,6 +546,10 @@ async def scrape_snapshots(
     on (services/page_cache.py), from_cache is how many pages came from this
     server's disk, for which nothing was sent.
 
+    A snapshot marked `once` is worth one request and no more: no retry, and
+    no redirect followed. The scripts and other files read in place of pages
+    are (services/site_files.py).
+
     `deadline`, if given, is a time.monotonic() instant past which the scrape
     stops the same way the budget does. The pipeline derives it from the scan
     timeout, so a long scan keeps what it fetched instead of being killed by
@@ -726,7 +730,8 @@ async def scrape_snapshots(
         # sent (the breaker opened while it waited for its slot) has not used
         # up a try.
         attempt = 0
-        while result is None and attempt <= settings.scrape_max_retries:
+        max_retries = 0 if snap.get("once") else settings.scrape_max_retries
+        while result is None and attempt <= max_retries:
             if _cuts["given_up"]:
                 result = _abandoned(snap)
                 break
@@ -800,7 +805,7 @@ async def scrape_snapshots(
                     if archive_health.is_open():
                         continue
                     hops = PacedRedirects(session, time_left=_time_left)
-                    async with guarded_wayback_get(hops, url) as resp:
+                    async with guarded_wayback_get(hops, url, max_redirects=0 if snap.get("once") else 5) as resp:
                         status = resp.status
                         retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
                         _incident = archive_events.classify_status(status)
@@ -829,7 +834,7 @@ async def scrape_snapshots(
                             logger.warning(
                                 "Rate-limited (429) on {}, waiting {:.1f}s (attempt {}/{}, total 429s: {}{})",
                                 snap["url"], wait, attempt + 1,
-                                1 + settings.scrape_max_retries,
+                                1 + max_retries,
                                 _rate_limit_hits["count"],
                                 " [Retry-After honoured]" if retry_after is not None else "",
                             )
@@ -856,12 +861,12 @@ async def scrape_snapshots(
                             else:
                                 wait = 3 * (attempt + 1)
                             archive_health.record_failure()
-                            if attempt >= settings.scrape_max_retries:
+                            if attempt >= max_retries:
                                 result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_503"}
                                 break
                         elif status >= 500:
                             archive_health.record_failure()
-                            if attempt >= settings.scrape_max_retries:
+                            if attempt >= max_retries:
                                 result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_5xx"}
                                 break
                             wait = 3 * (attempt + 1)
@@ -985,7 +990,7 @@ async def scrape_snapshots(
                     )
                     logger.debug(
                         "Scrape failed for {} (attempt {}/{}): {}",
-                        url, attempt + 1, 1 + settings.scrape_max_retries, exc,
+                        url, attempt + 1, 1 + max_retries, exc,
                     )
                     if _is_connection_refused(exc):
                         logger.warning(
@@ -1017,7 +1022,7 @@ async def scrape_snapshots(
                         _set_global_pause(8 * (attempt + 1))
                         if kind == "conn_reset":
                             _count_cut()
-                    if attempt >= settings.scrape_max_retries:
+                    if attempt >= max_retries:
                         result = {
                             "timestamp": snap["timestamp"], "url": snap["url"],
                             "html": None, "error": "conn" if is_throttle else "client",
@@ -1031,7 +1036,7 @@ async def scrape_snapshots(
                 result = _abandoned(snap)
             if result is not None:
                 break
-            if attempt >= settings.scrape_max_retries:
+            if attempt >= max_retries:
                 # A 429 on the last try. The pause it asked for is set for
                 # the other pages; this one has no next try to wait for, and
                 # used to sleep up to ten minutes before saying so.
