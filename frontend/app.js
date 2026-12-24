@@ -8206,11 +8206,10 @@ function _r2Chip(f) {
     return (m.type && col !== 'type' ? ` <span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
       + (m.tier === 'secret' ? '' : ` <span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
   }
-  const c = m.version || m.type || m.platform || m.provider || m.service || m.kind
-    || (f.category === 'subdomains' && /(^|\.)(dev|staging|test|preprod|uat|api|admin|internal)\b/.test(f.value) ? f.value.split('.')[0] : '');
+  const c = m.version || m.type || m.platform || m.provider || m.service || m.kind;
   if (!c || (col && String(c) === _r2NoteText(f, col))) return '';
   // A word of the extractor's own vocabulary is translated; a vendor name is not.
-  const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : String(c);
+  const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : c === m.version ? String(c) : String(c).replace(/_/g, ' ');
   return ` <span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
 }
 
@@ -10316,7 +10315,9 @@ const _R2_TD = {
     return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
   page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
-  last: (f) => `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`,
+  // Where a row is not a line of cells, both dates are written here, as one
+  // piece that no line cuts in two (styles.css); a value seen once has one.
+  last: (f) => `<td class="c-last t-date"${f.first_seen && f.first_seen !== f.last_seen ? ` data-from="${escAttr(f.first_seen)}"` : ''}>${esc(String(f.last_seen || '·').slice(0, 4))}<span class="c-mo">${esc(String(f.last_seen || '').slice(4))}</span></td>`,
   trace: (f) => `<td class="c-trace">${_r2Trace(f)}</td>`,
   state: (f) => `<td class="c-state">${_r2StateTag(f)}</td>`,
   occ: (f) => `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`,
