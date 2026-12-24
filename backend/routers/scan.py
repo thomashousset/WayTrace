@@ -1034,8 +1034,9 @@ async def _scan_pipeline(
             inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
             selected, same, cdx_result = await _one_of_each(domain, config, snap_list)
-            # What the archive holds, when the index is there to say.
-            total_found = (cdx_result or {}).get("total_found") or len(snap_list)
+            # What the archive holds, when the index is there to say. The number
+            # of captures handed over is not it: "120 of 120 archived pages".
+            total_found = (cdx_result or {}).get("total_found")
             date_first = f"{snap_list[0]['timestamp'][:4]}-{snap_list[0]['timestamp'][4:6]}" if snap_list else None
             date_last = f"{snap_list[-1]['timestamp'][:4]}-{snap_list[-1]['timestamp'][4:6]}" if snap_list else None
         else:

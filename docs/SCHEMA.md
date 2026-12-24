@@ -123,7 +123,7 @@ timings are measurements, not promises.
 | Field | Type | Meaning |
 |---|---|---|
 | `domain` | string | As in the report. |
-| `total_snapshots_found` | integer | Usable captures (HTML pages answered `200`) in the part of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
+| `total_snapshots_found` | integer or null | Usable captures (HTML pages answered `200`) in the part of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; `null` without one: what the archive holds is not known then. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |

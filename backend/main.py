@@ -636,14 +636,13 @@ async def serve_security_txt():
     # self-hosted install that bothered to configure a contact.
     base = (getattr(settings, "public_base_url", "") or "").rstrip("/")
     lines = [
-        "# WayTrace is one small server run by one person.",
+        # Whoever runs this instance is not the author of WayTrace: nothing is
+        # said here in their name.
+        "# This is an instance of WayTrace, run by the contact below.",
         "#",
-        "# Reports are welcome and a person answers them. If you want to test",
-        "# actively, say so first so we can agree a scope: the scans on this",
-        "# server are investigations in progress that belong to the people who",
-        "# ran them, and that data is not mine to gamble with.",
-        "#",
-        "# There is no bounty. There is credit, and a straight answer.",
+        "# Before testing it actively, write first to agree a scope: the scans",
+        "# on this server belong to the people who ran them.",
+        "# A flaw in WayTrace itself goes to the project (see Policy).",
         f"Contact: {uri}",
         f"Expires: {expires}",
         "Preferred-Languages: en, fr",

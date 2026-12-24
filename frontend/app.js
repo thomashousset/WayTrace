@@ -894,6 +894,7 @@ const I18N_EN = {
   'rp.summary.show': "Show the summary",
   'rp.coverage': "Coverage",
   'rp.pages_read': "{a} of {b} archived pages read",
+  'rp.pages_read_n': "{a} pages read",
   'rp.pages_read_sel': "{a} of {b} chosen pages read",
   'rp.partial.h': "Partial scan: {a} of the {b} chosen pages read.",
   'rp.partial.slow': "archive.org slowed down ({p} min of pauses out of {m}), and a scan stops after {m} min.",
@@ -1924,7 +1925,7 @@ const I18N = {
     // Config panel: instance group title + tunable descriptions
     'Instance & identity': 'Instance et identité',
     'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l'en-tête et le titre de la page. Vide = WayTrace simple.",
-    'Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre. Vide = URL du projet.",
+    'Optional email or URL sent to archive.org in the User-Agent so they can reach you, and published in /.well-known/security.txt. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre, et publié dans /.well-known/security.txt. Vide = URL du projet.",
     'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n'a pas de choix enregistré. Vide = thème sombre par défaut.",
     'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d'extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
     'Save': 'Enregistrer',
@@ -2450,6 +2451,7 @@ const I18N = {
     'rp.summary.show': "Afficher la synthèse",
     'rp.coverage': "Couverture",
     'rp.pages_read': "{a} pages lues sur {b} archivées",
+    'rp.pages_read_n': "{a} pages lues",
     'rp.pages_read_sel': "{a} pages lues sur {b} choisies",
     'rp.partial.h': "Scan partiel : {a} pages lues sur les {b} choisies.",
     'rp.partial.slow': "archive.org a ralenti ({p} min de pause sur {m}), et un scan s'arrête au bout de {m} min.",
@@ -7822,7 +7824,7 @@ function renderResultsHeader(info) {
     const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
     el.innerHTML =
       `<div class="meta-list rm-line">`
-      + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : t('rp.pages_read').replace('{b}', found ? n(found) : '?')).replace('{a}', n(scr)))}</span>` : '')
+      + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : found ? t('rp.pages_read').replace('{b}', n(found)) : t('rp.pages_read_n')).replace('{a}', n(scr)))}</span>` : '')
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
       + (paths !== null ? `<span>${esc(n(paths))} ${esc(t(paths === 1 ? 'distinct address' : 'distinct addresses'))}</span>` : '')
       + `<span>${esc(t('rp.cats_of').replace('{c}', n(cats)).replace('{t}', n(scope.length)))}</span>`

@@ -213,3 +213,11 @@ def test_the_readme_gives_the_depths_of_the_interface(name):
     a_year = [int(n) for n in re.findall(r"^\| [^|]+ \| (\d+) (?:a year|par an)", (ROOT / name).read_text(encoding="utf-8"), re.M)]
     ladder, steps = _ladder()
     assert a_year == [ladder[steps["quick"]], ladder[steps["standard"]]]
+
+
+def test_the_server_accepts_every_theme_the_interface_offers():
+    # The setup page saves the theme as the default of the instance: one the
+    # server does not know failed the whole form.
+    block = APP[APP.index("const THEME_PRESETS"):]
+    offered = re.findall(r"\{id: '([a-z0-9-]+)',", block[:block.index("\n];")])
+    assert offered and set(offered) == set(runtime_config.THEME_PRESET_IDS)
