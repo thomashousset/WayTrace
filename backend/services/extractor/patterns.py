@@ -764,6 +764,7 @@ INTERNAL_IP_RE = re.compile(
 # --- Google Adsense ---
 
 ADSENSE_PUB_RE = re.compile(r"ca-pub-(\d{10,16})")
+ADSENSE_OLD_CLIENT_RE = re.compile(r"google_ad_client\s{0,5}=\s{0,5}[\"'](pub-\d{10,16})[\"']")
 ADSENSE_SLOT_RE = re.compile(r"""data-ad-slot\s*=\s*["'](\d{10,})["']""")
 # Google AdMob app publisher id (mobile ad SDK). Same keyspace as AdSense but a
 # distinct "ca-app-pub-" prefix, so it must be matched before/separately.
@@ -849,12 +850,12 @@ RCS_RE = re.compile(
     r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,
 )
-QUALIOPI_RE = re.compile(r"(?<![A-Za-z0-9])(\d{2})FOR(\d{5})(?:\.(\d+))?(?![A-Za-z0-9])")
 # "R.C.S. Rodez 299 412 759". The dots first: a pattern of its own.
 RCS_DOTTED_RE = re.compile(
     r"R\.(?<!\w\w\.)\s?C\.\s?S\.?\s{1,3}([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})"
     r"\s{1,3}(?:[AB]\s{1,3})?(\d{3}[ .]?\d{3}[ .]?\d{3})\b"
 )
+QUALIOPI_RE = re.compile(r"(?<![A-Za-z0-9])(\d{2})FOR(\d{5})(?:\.(\d+))?(?![A-Za-z0-9])")
 
 # RNCP (Répertoire National des Certifications Professionnelles) -
 # France Compétences certification IDs. Two surface forms:

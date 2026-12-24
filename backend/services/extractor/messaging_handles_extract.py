@@ -14,6 +14,7 @@ import re
 from urllib.parse import unquote
 
 from .helpers import first_group, update_entity
+from .page_text import page_text
 from .registry import KEY, CategorySpec, Rule
 
 # The parameters before the one wanted, each up to its "&": a ";" or "#"
@@ -50,16 +51,41 @@ def extract_messaging_handles(ctx) -> None:
                 value = f"{platform}:{handle}"
                 update_entity(store, value.lower(), ctx.month, {"value": value, "platform": platform, "handle": handle,
                                                                 "kind": _KINDS.get(platform, "username")})
+    _extract_in_words(ctx)
+
+
+# Given in words, as profiles and signatures of 1998-2010 did: "ICQ# 4471820",
+# "MSN : nom@hotmail.com", "Skype: jean.dupont75".
+_IN_WORDS = (
+    ("icq", re.compile(r"(?<!\w)ICQ(?: ?(?:UIN|number|num[ée]ro|n[°o]|Nr\.?))? ?[:#=]{1,2} ?(\d{5,9}|\d{2,3}(?:-\d{3}){1,2})(?![\d\-])", re.I)),
+    ("msn", re.compile(r"(?<!\w)MSN(?: Messenger)? ?: ?([A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,200}\.[A-Za-z]{2,24})", re.I)),
+    ("skype", re.compile(r"(?<!\w)Skype(?: ?(?:ID|name))? ?: ?((?:live:)?[A-Za-z][A-Za-z0-9_\-]{0,40}[.\d_][A-Za-z0-9._\-]{1,40})(?![\w@/])", re.I)),
+)
+_IN_WORDS_MARK_RE = re.compile(r"\b(?:icq|msn|skype)", re.I)
+
+
+def _extract_in_words(ctx) -> None:
+    if not _IN_WORDS_MARK_RE.search(ctx.raw_text):
+        return
+    text = page_text(ctx).text
+    for platform, pattern in _IN_WORDS:
+        for m in pattern.finditer(text):
+            handle = m.group(1).rstrip(".-")
+            if platform == "icq":
+                handle = handle.replace("-", "")
+            value = f"{platform}:{handle}"
+            update_entity(ctx.accum["messaging_handles"], value.lower(), ctx.month,
+                          {"value": value, "platform": platform, "handle": handle, "kind": _KINDS.get(platform, "username")})
 
 
 CATEGORY = CategorySpec(
     name="messaging_handles", level="PIVOT", group="identity",
     label={"en": "Messaging handles", "fr": "Identifiants de messagerie"},
     description={
-        "en": "Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, "
+        "en": "Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, "
               "and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on "
               "personal data.",
-        "fr": "Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, "
+        "fr": "Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, Skype, Viber, Line, Threema, SIP, "
               "Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si "
               "l'instance active les données personnelles.",
     },

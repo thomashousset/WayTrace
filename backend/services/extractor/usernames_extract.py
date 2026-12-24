@@ -65,6 +65,14 @@ def extract_usernames(ctx) -> None:
             if m:
                 _record(ctx, source, m.group(1))
                 break
+    # The page itself may be in somebody's home directory, and link to none.
+    try:
+        own = urlparse(ctx.page_url or "")
+        home = _PATHS[1][1].match(unquote(own.path or "")) if is_on_domain(own.hostname or "", ctx.domain) else None
+    except ValueError:
+        home = None
+    if home:
+        _record(ctx, "userdir", home.group(1))
     body = ctx.tree.css_first("body")
     if body is not None:
         for m in _BODY_AUTHOR_RE.finditer(body.attributes.get("class") or ""):

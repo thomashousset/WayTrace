@@ -1165,8 +1165,20 @@ def _host_is_a_path_segment(text: str, start: int) -> bool:
 
 
 def _cat_social_profiles(ctx: ExtractionContext) -> None:
+    _read_social_profiles(ctx, ctx.raw_text)
+    # The links of a JSON block, "https:\/\/www.linkedin.com\/company\/acme".
+    if "\\/\\/" in ctx.raw_text:
+        links = {m.group().replace("\\/", "/") for m in _ESCAPED_URL_RE.finditer(ctx.raw_text)}
+        if links:
+            _read_social_profiles(ctx, "\n".join(sorted(links)))
+
+
+_ESCAPED_URL_RE = re.compile(r"https?:\\/\\/[^\s\"'<>]{4,300}")
+
+
+def _read_social_profiles(ctx: ExtractionContext, text: str) -> None:
     for platform, pattern in SOCIAL_PATTERNS.items():
-        for match in pattern.finditer(ctx.raw_text):
+        for match in pattern.finditer(text):
             handle = _HANDLE_TRAILING_RE.sub("", match.group(1).rstrip("/"))
             if not handle or len(handle) < 2:
                 continue
@@ -1177,9 +1189,9 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
             # The host may begin with "www." or a country label: the match
             # starts at the platform name, so look before that label.
             host_start = match.start()
-            while host_start > 0 and (ctx.raw_text[host_start - 1].isalnum() or ctx.raw_text[host_start - 1] in ".-"):
+            while host_start > 0 and (text[host_start - 1].isalnum() or text[host_start - 1] in ".-"):
                 host_start -= 1
-            if _host_is_a_path_segment(ctx.raw_text, host_start):
+            if _host_is_a_path_segment(text, host_start):
                 continue
             reserved = _SOCIAL_RESERVED_BY_PLATFORM.get(platform)
             if reserved and handle.lower() in reserved:
@@ -1213,7 +1225,7 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
                 segment = seg.group(1).lower() if seg else "in"
                 url = f"https://linkedin.com/{segment}/{handle}"
                 if segment == "pub":
-                    tail = _LINKEDIN_PUB_TAIL_RE.match(ctx.raw_text, match.end())
+                    tail = _LINKEDIN_PUB_TAIL_RE.match(text, match.end())
                     if tail:
                         url += tail.group(0)
             else:
@@ -1505,7 +1517,7 @@ def _cat_api_keys(ctx: ExtractionContext) -> None:
 
 
 _DOC_EXTENSIONS = re.compile(
-    r'\.(?:pdf|doc|docx|xls|xlsx|csv|ppt|pptx|txt|rtf|odt|ods|epub)$',
+    r'\.(?:pdf|doc|docx|xls|xlsx|csv|ppt|pptx|txt|rtf|odt|ods|epub|ps)$',
     re.IGNORECASE,
 )
 
