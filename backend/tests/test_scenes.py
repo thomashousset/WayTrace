@@ -105,7 +105,7 @@ page.done({ en, fr: page.el('home-strata').innerHTML });
         assert word in out["en"]
     # Said in words, as an example, to who does not see it.
     assert re.search(r'role="img" aria-label="Example, a site that does not exist, from April 2003', out["en"])
-    assert "Refonte du site" in out["fr"] and "Exemple, un site fictif. Période : avril 2003 à octobre 2025." in out["fr"]
+    assert "Refonte du site" in out["fr"] and "Exemple, un site fictif. Période\u00a0: avril 2003 à octobre 2025." in out["fr"]
 
 
 # --- a scan under way --------------------------------------------------------

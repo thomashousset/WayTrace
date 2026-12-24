@@ -2124,8 +2124,8 @@ const I18N = {
     'kb.esc': 'Fermer tout tiroir ou calque ouvert',
     'kb.help': 'Afficher cette aide',
     'kb.foot': "Les raccourcis sont ignor\u00e9s pendant la saisie dans un champ.",
-    'every finding in this report': 'tous les r\u00e9sultats du rapport',
-    'findings were live then': "r\u00e9sultats du rapport \u00e9taient pr\u00e9sents \u00e0 cette date",
+    'every finding in this report': 'toutes les trouvailles du rapport',
+    'findings were live then': "trouvailles du rapport étaient présentes à cette date",
     'Mode': 'Mode',
     'mode.dark': 'Sombre',
     'mode.light': 'Clair',
@@ -2226,7 +2226,7 @@ const I18N = {
     'ms.failed': '\u00c9checs',
     'ms.all': 'Tous',
     'Most recent': 'Les plus r\u00e9cents',
-    'Most findings': 'Le plus de r\u00e9sultats',
+    'Most findings': 'Le plus de trouvailles',
     'No scan matches that filter.': 'Aucun scan ne correspond \u00e0 ce filtre.',
     'Today': "Aujourd'hui",
     'Yesterday': 'Hier',
@@ -2234,7 +2234,7 @@ const I18N = {
     'today': "aujourd'hui",
     'in 1 day': 'dans 1 jour',
     'in {n} days': 'dans {n} jours',
-    'ms.findings': 'r\u00e9sultats',
+    'ms.findings': 'trouvailles',
     'ms.pages': 'pages',
     'no reason recorded': 'aucune cause enregistr\u00e9e',
     'Re-run': 'Relancer',
@@ -2351,7 +2351,7 @@ const I18N = {
     'Delete?': 'Supprimer ?', 'Delete': 'Supprimer', 'Keep': 'Conserver', 'took': 'a pris',
     // --- Scope dynamic (density labels/hints) ---
     'Light': 'Léger', 'Fast': 'Rapide', 'Balanced': 'Équilibré', 'Dense': 'Dense', 'Deep': 'Profond', 'Max': 'Max',
-    '~2 snapshots/year, quick skim': '~2 snapshots/an, survol rapide',
+    '~2 snapshots/year, quick skim': '~2 captures/an, survol rapide',
     '~6/year, fast overview': '~6/an, aperçu rapide',
     '~12/year, recommended': '~12/an, recommandé',
     '~24/year, thorough': '~24/an, approfondi',
@@ -4795,7 +4795,7 @@ const CHANGELOG_NOTES = [
     ] },
 ];
 
-function _verNotes(n) { return n[LANG === 'fr' ? 'fr' : 'en'] || []; }
+function _verNotes(n) { return LANG === 'fr' ? (n.fr || []).map(_frSpaces) : n.en || []; }
 
 // A version shows its first few notes; the rest wait behind "See more", so
 // the page reads as a list of versions rather than one long wall of text.
@@ -5540,6 +5540,11 @@ const CAT_I18N_FR = {
 };
 Object.assign(I18N.fr, CAT_I18N_FR);
 // END GENERATED: category labels
+/* In French the marks : ; ? ! and the inside of « » take a space where no line
+   may break: on a narrow screen a line would start with the mark. Set here
+   once, so that the strings above stay plain to write. */
+function _frSpaces(text) { return String(text).replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0'); }
+for (const k of Object.keys(I18N.fr)) if (typeof I18N.fr[k] === 'string') I18N.fr[k] = _frSpaces(I18N.fr[k]);
 
 function catLabel(key) {
   return t(CAT_LABELS[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
@@ -7685,7 +7690,7 @@ function _r2ScanDetails(m, explain, fold) {
   if (total) rows.push([t('rp.d.requests'), nfmt(total)
     + (Object.keys(req).length > 1 ? ' (' + Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ') + ')' : '')]);
   if (m.connections_opened != null) rows.push([t('rp.d.connections'), nfmt(m.connections_opened)]);
-  if (a.rate_avg_per_minute != null) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
+  if (a.rate_avg_per_minute) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
   if (a.refusals) rows.push([t('rp.d.refusals'), nfmt(a.refusals)]);
   if (a.pauses) rows.push([t('rp.d.pauses'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);
   const inc = Object.entries(a.incidents || {});
@@ -7693,7 +7698,7 @@ function _r2ScanDetails(m, explain, fold) {
   for (const [k, label] of [['queued_seconds', 'rp.d.queued'], ['index_seconds', 'rp.d.index'],
     ['download_seconds', 'rp.d.download'], ['extraction_seconds', 'rp.d.extraction'],
     ['finalize_seconds', 'rp.d.finalize'], ['search_index_seconds', 'rp.d.search']]) {
-    if (tm[k] != null) rows.push([t(label), _r2Dur(tm[k])]);
+    if (Math.round(tm[k]) > 0) rows.push([t(label), _r2Dur(tm[k])]);   // a step under half a second says nothing
   }
   if (m.scan_duration_seconds != null) rows.push([t('rp.d.total'), _r2Dur(m.scan_duration_seconds)]);
   if (m.pages_indexed != null) rows.push([t('rp.d.indexed'), nfmt(m.pages_indexed) + (m.search_partial ? ' ' + t('rp.d.indexed_partial') : '')]);
@@ -7750,7 +7755,7 @@ function renderResultsHeader(info) {
     // actually means (a capture archive.org can no longer serve), not a tool
     // error, so it should not read like one.
     const explain = (LANG === 'fr')
-      ? `Sur ${found ? `<b>${n(found)}</b> snapshot${found > 1 ? 's' : ''} archivé${found > 1 ? 's' : ''}` : 'les snapshots archivés'}, `
+      ? `Sur ${found ? `<b>${n(found)}</b> capture${found > 1 ? 's' : ''} archivée${found > 1 ? 's' : ''}` : 'les captures archivées'}, `
         + (scr == null ? 'les pages ont été récupérées et analysées'
                        : `<b>${n(scr)}</b> page${scr > 1 ? 's' : ''} ${scr > 1 ? 'ont' : 'a'} été récupérée${scr > 1 ? 's' : ''} et analysée${scr > 1 ? 's' : ''}`)
         + (gaps ? `, <b>${n(gaps)}</b> n'étaient plus disponibles côté archive (lacunes d'archive)` : '')
@@ -8976,7 +8981,7 @@ function _r2CcDetails(m) {
     rows.push([t('cc.d.failed'), nfmt(cc.pages_failed) + (why ? ' (' + why + ')' : '')]);
   }
   if (cc.dropped_as_duplicate) rows.push([t('cc.d.dups'), nfmt(cc.dropped_as_duplicate)]);
-  const req = cc.requests || {};
+  const req = Object.fromEntries(Object.entries(cc.requests || {}).filter(([, v]) => Number(v) > 0));
   if (Object.keys(req).length) rows.push([t('cc.d.requests'), Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ')]);
   if (cc.request_budget != null) rows.push([t('cc.d.budget'), (cc.request_budget ? nfmt(cc.request_budget) : t('cc.d.nobudget')) + (cc.budget_exhausted ? ' · ' + t('cc.d.spent') : '')]);
   if (cc.partial) rows.push([t('cc.d.partial'), _ccStoppedText(cc.stopped)]);
