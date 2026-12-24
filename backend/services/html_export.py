@@ -39,7 +39,7 @@ _FRONTEND_PATH = (
 _CSS_LINK = '<link rel="stylesheet" href="/styles.css">'
 # In the order the page loads them: app.js uses the others.
 _JS_FILES = ("display.js", "strata.js", "years.js", "query.js", "scenes.js", "pivots.js", "casefile.js", "eras.js",
-             "crossscan.js", "caseexport.js", "pagehistory.js", "app.js")
+             "crossscan.js", "caseexport.js", "pagehistory.js", "cards.js", "cardview.js", "app.js")
 
 
 # What an exported report may do once opened from disk: run the script and the
