@@ -79,6 +79,7 @@ META = {
     "pages_indexed": F((INT, NULL)),
     "search_partial": F(BOOL),
     "text_lines": F(BOOL),
+    "extractor": F(INT),
     "demo": F(BOOL, required=False),
     "requests_sent": F((INT, NULL)),
     "connections_opened": F((INT, NULL)),
@@ -138,7 +139,7 @@ META_COMMONCRAWL = {
 # The meta of a completed scan whose index held no usable page.
 META_EMPTY_KEYS = {"domain", "total_snapshots_found", "snapshots_analyzed", "pages_scraped", "pages_failed",
                    "pages_deduped", "pages_attempted", "truncated", "truncation_reason", "date_first_seen",
-                   "date_last_seen", "categories_searched", "scan_duration_seconds", "timings", "archive", "urls"}
+                   "date_last_seen", "extractor", "categories_searched", "scan_duration_seconds", "timings", "archive", "urls"}
 
 META_EXTRACTION = {
     "pages_truncated": F(INT),

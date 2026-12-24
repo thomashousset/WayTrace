@@ -150,6 +150,10 @@ another. `tests/test_extraction_bench.py` fails when a category gets worse.
 The bench covers 19 of the categories, those that identify somebody or
 something; a new page can add to `KINDS`.
 
+In a release that changes what a page gives, raise `EXTRACTOR`
+(`services/extractor/version.py`), once: the comparison of a scan with an older
+one then says which differences may come from WayTrace and not from the site.
+
 `tests/test_category_registry.py` fails while a category is declared by half
 (a missing French text, a value read from a field it never stores, a level
 its rules do not give, a module not listed, a generated file not written

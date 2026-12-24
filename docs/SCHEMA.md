@@ -142,6 +142,7 @@ timings are measurements, not promises.
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
 | `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
+| `extractor` | integer | The version of the extraction that read the pages. Two scans with different ones differ without the site having changed: the comparison says it. Absent up to 3.1. |
 | `text_lines` | boolean | The text of the pages is kept with its line breaks, which the comparison of two captures of a page reads. Absent from the scans made before 3.1, whose texts are on one line. |
 | `demo` | boolean | `true` on the sample report, whose data is invented ([API.md](API.md#the-sample-report)). Absent from a scan. |
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
@@ -179,7 +180,7 @@ On a scan of both archives the counts above (`total_snapshots_found`,
 A completed scan whose index held no usable page has these fields only in
 its meta: `domain`, `total_snapshots_found`, `snapshots_analyzed`,
 `pages_scraped`, `pages_failed`, `pages_deduped`, `pages_attempted`,
-`truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`,
+`truncated`, `truncation_reason`, `date_first_seen`, `date_last_seen`, `extractor`,
 `categories_searched`, `scan_duration_seconds`, `timings`, `archive` and `urls`. Every list of its results
 is empty.
 

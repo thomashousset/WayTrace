@@ -2259,6 +2259,7 @@ const I18N_EN = {
   'cmp.ns.both': "By either scan",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
+  'cmp.silent_x': "Show {n} values that a difference between two versions of WayTrace may explain, and not the site.",
   'cmp.all': "Show up to 1,000",
   'cmp.abs.newer_than_scan': "newer than the earlier scan",
   'cmp.abs.newer_than_scan_t': "First seen after the latest capture the earlier scan could see: it could not have found it.",
@@ -2266,6 +2267,7 @@ const I18N_EN = {
   'cmp.abs.not_reread_t': "The other scan did not read the page this value was found on. Its absence says nothing.",
   'cmp.abs.reread_before': "page read, older captures only",
   'cmp.abs.reread_before_t': "The other scan read that page, but only at captures older than this value's sightings.",
+  'cmp.extractor': "These two scans were made by two versions of WayTrace that do not recognise the same values. A value only one of them has, on a page both read, may come from that and not from the site: these are folded at the end of each list. A value is called changed only when a capture the earlier scan could not yet see says so.",
   'cmp.abs.reread_after': "page read again without the value",
   'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
   'cmp.abs.maybe_not_searched': "perhaps not searched",
@@ -2292,6 +2294,8 @@ const I18N_EN = {
   'cmp.err.not_found': "One of the two scans does not exist, or no longer exists.",
   'cmp.err.expired': "One of the two scans has expired.",
   'cmp.err.error': "The comparison could not be read.",
+  'cmp.abs.other_extractor': "other version of WayTrace",
+  'cmp.abs.other_extractor_t': "The other scan read that page with another version of WayTrace, which may not recognise this value, or no longer take it for one. It is no proof of a change on the site.",
   'cmp.back': "Back to the report",
   // Common Crawl, a second archive.
   'cc.src.h': "Archive",
@@ -4458,6 +4462,7 @@ const I18N = {
     'cmp.f.met': "occurrences",
     'cmp.f.presence': "présence",
     'cmp.f.state': "état",
+    'cmp.silent_x': "Afficher {n} valeurs qu'une différence entre deux versions de WayTrace peut expliquer, et non le site.",
     'cmp.f.captures': "captures",
     'cmp.f.last_ok': "dernier 200",
     'cmp.urls.none.before': "Le scan le plus ancien n'a pas d'inventaire d'URL.",
@@ -4465,6 +4470,7 @@ const I18N = {
     'cmp.urls.none.both': "Aucun des deux scans n'a d'inventaire d'URL.",
     'cmp.err.h': "Ces deux scans ne peuvent pas être comparés",
     'cmp.err.same_scan': "Un scan comparé à lui-même ne montre aucun changement.",
+    'cmp.extractor': "Ces deux scans ont été faits par deux versions de WayTrace qui ne reconnaissent pas les mêmes valeurs. Une valeur qu'un seul des deux possède, sur une page que les deux ont lue, peut venir de là et non du site : elles sont repliées à la fin de chaque liste. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre.",
     'cmp.err.different_domains': "Seuls deux scans du même domaine peuvent être comparés.",
     'cmp.err.not_completed': "Seuls des scans terminés peuvent être comparés.",
     'cmp.err.not_found': "L'un des deux scans n'existe pas, ou plus.",
@@ -4491,6 +4497,8 @@ const I18N = {
     'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
     'cc.mode.p': "Avec une autre archive que la Wayback Machine, le serveur choisit lui-même les captures : toutes celles qui diffèrent, jusqu'au plafond de cette instance, pour la Wayback Machine, et un nombre plus bas pour Common Crawl. Les profondeurs ne s'appliquent pas ; les mots écartés et les catégories comptent toujours.",
+    'cmp.abs.other_extractor': "autre version de WayTrace",
+    'cmp.abs.other_extractor_t': "L'autre scan a lu cette page avec une autre version de WayTrace, qui ne reconnaît peut-être pas cette valeur, ou ne la retient plus. Ce n'est pas la preuve d'un changement du site.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
     'cc.by_archive': "Vue par chaque archive",
     'cc.caps1': "1 capture",
@@ -11445,7 +11453,7 @@ function _cmpWhen(iso) {
   if (isNaN(d)) return '';
   return d.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'unknown', 'not_listed'];
+const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'other_extractor', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
@@ -11527,7 +11535,8 @@ function cmpExpand(btn) {
 }
 // Absent because the other scan never read the page, or its index never
 // listed the address: that says how the scans differ, not the site.
-const CMP_SILENT = new Set(['not_reread', 'not_listed']);
+// Nor does the absence of what another version of the extraction read there.
+const CMP_SILENT = new Set(['not_reread', 'not_listed', 'other_extractor']);
 function _cmpRows(kind, list, urls, silent) {
   if (!list || !list.length) return '';
   const g = 'g' + (++_cmpGroup), first = silent ? 0 : CMP_FIRST, rest = list.length - first;
@@ -11537,18 +11546,19 @@ function _cmpRows(kind, list, urls, silent) {
       + `<td class="cmp-c-k">${esc(t('cmp.one.' + kind))}</td>`
       + `<td class="cmp-c-d t-date">${kind === 'changed' ? '' : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
       + `<td class="cmp-c-a">${kind === 'changed' ? _cmpChange(x.changes) : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
-    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : list[0].absence === 'other_extractor' ? 'cmp.silent_x' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
 }
 // What appeared, what is absent with the reasons that say something first,
 // what changed, then in one folded line what the scans did not both read.
 function _cmpTable(c, urls) {
   const rank = (x) => CMP_ABSENCE.indexOf(x.absence) === CMP_ABSENCE.indexOf('reread_after') ? 0 : 1;
-  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence));
+  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence) && x.absence !== 'other_extractor'), version = (l) => (l || []).filter(x => x.absence === 'other_extractor');
   return `<table class="dt cmp-dt"><thead><tr><th scope="col">${esc(t(urls ? 'urls.col.addr' : 'rp.col.value'))}</th><th scope="col" class="cmp-c-k">${esc(t('cmp.col.diff'))}</th>`
     + `<th scope="col" class="cmp-c-d">${esc(t('cmp.col.seen'))}</th><th scope="col" class="cmp-c-a">${esc(t('cmp.col.why'))}</th></tr></thead><tbody>`
     + _cmpRows('appeared', heard(c.appeared), urls) + _cmpRows('disappeared', heard(c.disappeared).sort((x, y) => rank(x) - rank(y)), urls)
     + _cmpRows('changed', c.changed, urls)
-    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true) + `</tbody></table>`;
+    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true)
+    + _cmpRows('appeared', version(c.appeared), urls, true) + _cmpRows('disappeared', version(c.disappeared), urls, true) + `</tbody></table>`;
 }
 const CMP_KINDS = ['appeared', 'disappeared', 'changed', 'unchanged'];
 function _cmpTotals(tt) {
@@ -11598,10 +11608,10 @@ function _cmpUrls(u) {
 }
 function _cmpHTML(d) {
   _cmp.data = d;
-  const f = d.findings || {};
+  const f = d.findings || {}, b = d.before || {}, a = d.after || {}, old = b.captures_recorded === false;
   return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
     + Demo.compared((d.before || {}).url_id) + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
-    + (f.dates_compared === false ? `<p class="cmp-note">${esc(t((d.before || {}).captures_recorded === false ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : '')
+    + (old !== (a.captures_recorded === false) ? `<p class="cmp-note">${esc(t(old ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : (b.extractor || null) !== (a.extractor || null) ? `<p class="cmp-note">${esc(t('cmp.extractor'))}</p>` : '')
     + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
 }

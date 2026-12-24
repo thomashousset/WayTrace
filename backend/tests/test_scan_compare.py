@@ -7,6 +7,7 @@ other scan never read again from a page it read again later without the
 value, and says when it cannot tell.
 """
 import json
+import re
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -305,6 +306,45 @@ def test_an_older_scan_is_known_by_the_captures_it_did_not_keep():
     assert changed == [0, 1]
     # A scan that had no page to read is not one of an older version.
     assert scan_compare.compare(_scan([], judged=False), new)["findings"]["dates_compared"] is True
+
+
+def test_two_versions_of_the_extraction_prove_no_change_of_the_site():
+    """The same page, read twice by two versions: what only one of them
+    recognises did not come nor go."""
+    def of(scan, version):
+        return {**scan, "meta": {**scan["meta"], **({"extractor": version} if version else {})}}
+    item = {**_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/team"), "occurrences": 4, "presence": "present"}
+    has, lacks = _scan([item], read={"/team": 20200502000000}), _scan([], read={"/team": 20200502000000})
+    for one, other, why in ((None, None, "reread_after"), (2, 2, "reread_after"), (None, 2, "other_extractor"), (3, 2, "other_extractor")):
+        assert _why(of(has, one), of(lacks, other)) == why
+        found = scan_compare.compare(of(lacks, one), of(has, other))["findings"]["categories"]["emails"]["appeared"]
+        assert found[0]["absence"] == why
+    # What the pages say by themselves stays said.
+    assert _why(of(has, None), of(_scan([]), 2)) == "not_reread"
+    later = {**item, "first_seen": "2025-02", "last_seen": "2025-02"}
+    out = scan_compare.compare(lacks, of(_scan([later], read={"/team": 20250202000000}), 2))
+    assert out["findings"]["categories"]["emails"]["appeared"][0]["absence"] == "newer_than_scan"
+    assert (out["before"]["extractor"], out["after"]["extractor"]) == (None, 2)
+    # Counted on more captures by the version that recognises more forms.
+    more = {**item, "occurrences": 9, "first_seen": "2010-01"}
+    out = scan_compare.compare(has, of(_scan([more]), 2))["findings"]
+    assert out["dates_compared"] is False and out["totals"]["changed"] == 0
+    assert scan_compare.compare(has, _scan([more]))["findings"]["totals"]["changed"] == 1
+
+
+@needs_node
+def test_the_page_folds_what_another_version_may_explain():
+    item = _email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/team")
+    old, new = _scan([], read={"/team": 20200502000000}), _scan([item], read={"/team": 20200502000000})
+    new["meta"]["extractor"] = 2
+    made = [scan_compare.compare(old, new), scan_compare.compare(new, new)]
+    out = page(f"""page.win.__d = {json.dumps(made)};
+      out.html = page.run("__d.map(_cmpHTML)"); out.fr = page.run("LANG = 'fr'; _cmpHTML(__d[0])");""")
+    assert "two versions of WayTrace" in out["html"][0] and "two versions of WayTrace" not in out["html"][1]
+    assert "older version of WayTrace" not in out["html"][0]
+    row = re.search(r"<tr data-g=[^>]*>(?:(?!</tr>).)*a@cmp\.example", out["html"][0])
+    assert " hidden" in row.group(0) and "Show 1 values that a difference between two versions" in out["html"][0]
+    assert "deux versions de WayTrace" in out["fr"]
 
 
 @needs_node
