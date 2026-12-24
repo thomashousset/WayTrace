@@ -266,6 +266,7 @@ interface writes the highlight in another language from its key and its
 | `leak.cloud_buckets.sensitive` | LEAK | {count} sensitive cloud storage object(s) or signed URL(s) |
 | `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) referenced |
 | `leak.connection_strings.credentials` | LEAK | {count} connection string(s) with credentials ({types}) |
+| `pivot.connection_strings.local` | PIVOT | {count} connection string(s) to the server itself (localhost), with a password |
 | `leak.directory_listings` | LEAK | {count} directory listing(s) exposed in archive |
 | `leak.jwt_tokens.sensitive_claims` | LEAK | {count} JWT token(s) with sensitive claims |
 | `leak.internal_ips` | LEAK | {count} internal IP address(es) leaked |
@@ -313,6 +314,7 @@ interface writes the highlight in another language from its key and its
 | `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
 | `context.html_titles` | CONTEXT | {count} page title(s) |
 | `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
+| `context.connection_strings.examples` | CONTEXT | {count} connection string(s) of a documentation (example host or password) |
 | `context.hosting` | CONTEXT | Hosting signals: {providers} |
 | `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
 | `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
@@ -391,7 +393,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
 | `js_urls` | `url` | `url`, `context` | | PIVOT |
-| `connection_strings` | `value` | `type`, `value`, `has_credentials` | | LEAK |
+| `connection_strings` | `value` | `type`, `value`, `has_credentials` | `sample` (`example`, `local`) | LEAK |
 | `crypto_addresses` | `address` | `type`, `address`, `validated`, `validation_method` | | PIVOT |
 | `favicons` | `url` | `url`, `type`, `sizes` | `md5`, `sha256`, `shodan` (the 16 newest) | PIVOT |
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |

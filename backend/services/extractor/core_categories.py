@@ -429,13 +429,14 @@ CORE: tuple[CategorySpec, ...] = (
         name="connection_strings", level="LEAK", group="sensitive",
         label={"en": "Connection strings", "fr": "Chaînes de connexion"},
         description={
-            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).",
-            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://...).",
+            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
+            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
         },
         fields=(("type", ""), ("value", KEY), ("has_credentials", False)),
         value=lambda item: item.get("value"),
         extract="extract:_cat_connection_strings",
         rules=LEGACY, value_doc="`value`",
+        other_fields="`sample` (`example`, `local`)",
     ),
     CategorySpec(
         name="crypto_addresses", level="PIVOT", group="sensitive",
