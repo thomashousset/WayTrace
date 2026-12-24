@@ -70,6 +70,12 @@ LOADING_MARKERS = (".skel",)
 
 _ACME = "acme-industries.example"
 
+# A list of watched terms as the browser keeps it (frontend/terms.js), in two cases.
+_WATCHED = "wt_terms:" + json.dumps({"v": 1, "groups": [
+    {"name": "Forges 2012", "on": True, "terms": ["Pierre Lefebvre", "+33 1 99 00 12 34", "meridian-outillage.example", "UA-3812345-9", "Nadia Benali"]},
+    {"name": "", "on": True, "terms": ["WordPress", "p.lefebvre@" + _ACME, "10.12.4.17", "nobody@nowhere.example"]}],
+    "searches": [{"name": "Leaks before 2012", "q": "level:leak before:2012"}, {"name": "People, not the press", "q": "cat:email,persons -presse"}]}, separators=(",", ":"))
+
 SCREENS = (
     # -- first run, and an instance that has not scanned anything yet --------
     Screen("01-setup-wizard", "/setup", state="fresh", sizes=EVERY, full=True,
@@ -280,6 +286,26 @@ SCREENS = (
            note="A text that is in a domain and in values: the scans, then the values."),
     Screen("97-history-value-not-found", "/history", state="related", do=("fill:#ms-q=nobody@nowhere.example",), expect="#ms-found .find-note",
            note="A value no scan has: what was searched is said."),
+
+    # -- the watched terms ------------------------------------------------------
+    Screen("110-terms-empty", "/terms", sizes=EVERY, expect="#view-terms.active #tm-in",
+           note="Watched terms, nothing in the list yet."),
+    Screen("111-terms", "/terms", storage=(_WATCHED,), sizes=EVERY, full=True, expect="#tm-body .tm-list tbody tr",
+           note="The list by case, the saved searches, the file."),
+    Screen("112-terms-added", "/terms", storage=(_WATCHED,), do=("fill:#tm-in=Paul Durand", "click:.tm-form button[type=submit]", "click:[data-fk='tm-ask:all']"), expect="#tm-body .tm-ask",
+           note="A term added, and the question asked before everything is erased."),
+    Screen("113-report-watched", "/s/{report}?q=term%3A*", storage=(_WATCHED,), sizes=EVERY, scroll="#r2-main@76", expect="#r2-main .r2-watch",
+           note="The findings that hold a watched term: which one beside each value, and in the rail by case."),
+    Screen("114-report-watched-rail", "/s/{report}", storage=(_WATCHED,), sizes=("mobile",), do=("click:#r2-catbtn", "wait:#r2-rail .r2-rwatch"), expect="#r2-rail.is-open .r2-rwatch",
+           note="On a phone, the same in the sheet of the filters."),
+    Screen("115-report-watched-detail", "/s/{report}?q=term%3A*", storage=(_WATCHED,), sizes=BOTH, scroll="#r2-main@76", do=("wait:#r2-main .r2-watch", "click:#r2-main .r2-row .r2-open"),
+           expect="#finding-drawer.open .fd-watch", note="The detail: the terms it holds, their case, and where they stand."),
+    Screen("116-report-searches-menu", "/s/{report}?q=level%3Aleak", storage=(_WATCHED,), sizes=BOTH, do=("click:#r2-saved > summary",), expect="#r2-saved[open] .tm-keep",
+           note="The searches kept, and the one in the field to keep under a name."),
+    Screen("117-report-texts-asked", "/s/{report}?view=text", storage=(_WATCHED,), sizes=BOTH, scroll="#r2-query@60", expect="#watch-texts [data-fk=tm-read]",
+           note="The text of the pages: what the button does is said before it is pressed."),
+    Screen("118-report-texts-found", "/s/{report}?view=text", storage=(_WATCHED,), sizes=EVERY, full=True, scroll="#r2-query@60", do=("click:#watch-texts [data-fk=tm-read]", "wait:#watch-texts .tm-t"),
+           expect="#watch-texts .tm-t tbody tr", note="The terms found in the texts, by page, with the words around them."),
 
     # -- an instance that offers Common Crawl (off by default) ------------------
     Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
