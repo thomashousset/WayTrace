@@ -5,6 +5,7 @@ from __future__ import annotations
 import bisect
 import re
 
+from .assigned_secrets_extract import mask_secrets
 from .patterns import INTERNAL_IP_RE
 
 _CSS_COLOR_PREFIXES = ("rgb", "rgba", "hsl")
@@ -199,9 +200,47 @@ def _mask_userinfo_before(before: str) -> str:
     return f"{before[:start]}{run[:scheme + 3]}{user}:****@"
 
 
+# The address a router, a virtual machine or Docker has out of the box: it
+# is the same on millions of networks, and a page that gives one explains how
+# to reach a device more often than it lets out the owner's own.
+_DEFAULT_ADDRESSES = frozenset("""
+    192.168.0.1 192.168.1.1 192.168.2.1 192.168.3.1 192.168.8.1 192.168.10.1 192.168.11.1 192.168.15.1 192.168.16.1
+    192.168.50.1 192.168.86.1 192.168.88.1 192.168.100.1 192.168.123.254 192.168.178.1 192.168.254.254
+    192.168.0.254 192.168.1.254 192.168.2.254
+    10.0.0.1 10.0.0.138 10.0.1.1 10.1.1.1 10.10.10.1 10.0.2.2 10.0.2.15 10.0.3.2
+    192.168.33.10 192.168.49.2 192.168.56.1 192.168.56.101 192.168.59.103 192.168.65.2 192.168.99.100 192.168.122.1
+""".split())
+# Docker's networks, and those of Kubernetes (flannel's pods, the first
+# services).
+_DOCKER_ADDRESS_RE = re.compile(r"172\.17\.0\.\d|172\.(?:1[89]|2\d)\.0\.[1-9]|10\.244\.\d{1,3}\.\d{1,3}|10\.96\.0\.10?")
+# The words of an explanation. The address that follows them is part of it,
+# and so is, a few lines further, one of the network of a default address
+# (192.168.1.10 next to 192.168.1.1).
+_HOWTO_RE = re.compile(
+    r"\b(?:par\s+exemple|for\s+example|for\s+instance|e\.g\.|zum\s+beispiel|z\.\s?b\.|por\s+ejemplo|ad\s+esempio"
+    r"|bijvoorbeeld|votre\s+(?:box|routeur|livebox|freebox)|your\s+(?:router|modem|gateway)|ihre[mnr]?\s+router)(?!\w)",
+    re.IGNORECASE)
+_HOWTO_RADIUS = 300
+_HOWTO_NEAR = 60
+
+
+def is_default_address(ip: str) -> bool:
+    return ip in _DEFAULT_ADDRESSES or _DOCKER_ADDRESS_RE.fullmatch(ip) is not None
+
+
+def _mark_examples(html: str, results: list[dict], positions: list[int]) -> None:
+    """``example`` on the addresses a page only explains with."""
+    networks = {r["ip"].rpartition(".")[0] for r in results if is_default_address(r["ip"])}
+    for found, pos in zip(results, positions):
+        radius = _HOWTO_RADIUS if found["ip"].rpartition(".")[0] in networks else _HOWTO_NEAR
+        if not is_default_address(found["ip"]) and _HOWTO_RE.search(html, max(0, pos - radius), pos):
+            found["example"] = True
+
+
 def extract_internal_ips(html: str) -> list[dict]:
     seen: set[str] = set()
     results: list[dict] = []
+    positions: list[int] = []
     spans = None   # computed on the first candidate only: most pages have none
 
     for match in INTERNAL_IP_RE.finditer(html):
@@ -237,6 +276,8 @@ def extract_internal_ips(html: str) -> list[dict]:
         ctx_end = min(len(html), match.end() + _CONTEXT_RADIUS)
         context = _mask_userinfo_before(html[ctx_start:match.start()]) + html[match.start():ctx_end]
 
-        results.append({"ip": ip, "context": context})
+        results.append({"ip": ip, "context": mask_secrets(context)})
+        positions.append(match.start())
 
+    _mark_examples(html, results, positions)
     return results

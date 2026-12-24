@@ -122,6 +122,7 @@ def test_two_secrets_under_one_name_are_two_findings():
     "<b>Fatal error</b>: Uncaught PDOException in PDO->__construct('mysql:host=sql', 'acme', 'Hetre#7781') "
     "thrown in <b>/srv/www/db.php</b> on line <b>14</b>",
     "<!-- cnx: Server=sql1;Database=crm;User ID=sa;Password=Hetre#7781; -->",
+    "<script>cam={ip:'192.168.4.22',user:'viewer',pass:'Hetre#7781'}</script>",
 ])
 def test_no_other_category_quotes_the_secret(html):
     results = scan(html)
