@@ -118,6 +118,13 @@ def test_the_synthetic_archive_holds_one_domain_per_state(tool):
     assert synthetic.icon(f"https://www.{synthetic.DOMAIN}/contact", "2020") is None
 
 
+def test_each_screen_has_a_number_of_its_own(tool):
+    """`--only 98` and the comparison with an earlier run go by it."""
+    import capture
+    numbers = [s.name.split("-", 1)[0] for s in capture.SCREENS]
+    assert sorted(numbers) == sorted(set(numbers))
+
+
 def test_every_fake_secret_is_visibly_one(tool):
     _, synthetic = tool
     for name, value in synthetic.KEYS.items():
