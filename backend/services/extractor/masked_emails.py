@@ -146,6 +146,7 @@ _SUM_RE = re.compile(r"(?<![\w$.'\"])(" + _TERM + r")\s{0,5}\+\s{0,5}(?:'@'|\"@\
 # ['jean', 'acme.fr'].join('@')
 _ARRAY_RE = re.compile(r"\[\s{0,3}(" + _TERM + r")\s{0,3},\s{0,3}(" + _TERM + r")\s{0,3}\]\s{0,3}\.join\(\s{0,3}(?:'@'|\"@\")\s{0,3}\)")
 _PART_RE = re.compile(_TERM)
+_LOOSE_AT_RE = re.compile(r"@['\"]|['\"]@")
 _SCRIPT_MARK_RE = re.compile(r"['\"]\s{0,5}\+|\+=\s{0,5}['\"]|\.join\(")
 # A bundle is not a script somebody wrote to hide an address, and there is
 # nothing to gain in following its variables.
@@ -160,6 +161,10 @@ def _in_script(script: str, is_password):
         # Only what the concatenation hid; and not the tail of a word.
         if m.group() not in script and not is_password(joined, m.start(), m.group()):
             yield m.group()
+    # No string of the script begins or ends with the sign: nothing is put
+    # together around it.
+    if not _LOOSE_AT_RE.search(joined):
+        return
     values: dict[str, str] = {}
     for m in _ASSIGN_RE.finditer(joined):
         name, sign, first, one, two = m.groups()
