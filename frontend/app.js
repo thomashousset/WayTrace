@@ -2444,6 +2444,7 @@ const I18N = {
     'cfg.saved': 'Enregistré.',
     'cfg.refused': 'Le serveur a refusé cette valeur.',
     'cfg.net': "Le serveur n'a pas pu être joint. Rien n'a été modifié.",
+    'cfg.noanswer': "Les réglages n'ont pas pu être lus : le serveur ne répond pas. Rechargez la page dans un instant.",
     'cfg.range': 'Saisissez un nombre entre {a} et {b}.',
     'scan.stop': 'Arrêter ce scan',
     'scan.stop_q': 'Arrêter et supprimer ce qui a été récupéré ?',
@@ -3847,16 +3848,22 @@ async function renderConfigPage() {
   // now that a link in the bar makes the page easy to find.
   const exposedEl = $('config-exposed');
   if (exposedEl) exposedEl.hidden = true;
+  let answer = null;
   try {
-    const r = await fetch(API + '/api/config');
-    if (!r.ok) throw new Error();
-    _cfgData = await r.json();
+    answer = await fetch(API + '/api/config');
+    if (!answer.ok) throw new Error();
+    _cfgData = await answer.json();
   } catch (_) {
+    // Refused, the panel is switched off. No answer, or an error of the
+    // server, says nothing of the panel.
+    const off = !!answer && (answer.status === 403 || answer.status === 404);
     groupsEl.innerHTML = '';
-    disabledEl.hidden = false;
+    disabledEl.hidden = !off;
+    $('config-noanswer').hidden = off;
     return;
   }
   disabledEl.hidden = true;
+  $('config-noanswer').hidden = true;
   if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
