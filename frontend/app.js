@@ -968,6 +968,7 @@ const I18N_EN = {
   'rp.tl.date': "Date",
   'rp.tl.proof': "Capture",
   'rp.tl.last_capture': "last capture that shows it",
+  'rp.tl.gone_capture': "first capture read without it",
   'rp.tl.no_event': "No event of this kind in these years.",
   'rp.tl.cmp_box': "Compare {c}",
   'rp.tl.cmp_clear': "Clear the comparison",
@@ -2536,6 +2537,7 @@ const I18N = {
     'rp.tl.date': "Date",
     'rp.tl.proof': "Capture",
     'rp.tl.last_capture': "dernière capture qui la montre",
+    'rp.tl.gone_capture': "première capture lue sans elle",
     'rp.tl.no_event': "Aucun événement de ce genre sur ces années.",
     'rp.tl.cmp_box': "Comparer {c}",
     'rp.tl.cmp_clear': "Effacer la comparaison",
@@ -11003,10 +11005,12 @@ function _r2LanesMore(shown, total) {
 function _r2TlFollowed() {
   const followed = _r2Selected().filter(f => _r2Month(f.first_seen) != null);
   if (!followed.length) return `<p class="tl-hint">${esc(t('rp.tl.follow_hint'))}</p>`;
-  const s = report2State, g = s.group;
-  s.group = ''; _r2.multi = true;
+  // The cells of its own heads below, whatever the table of the findings shows:
+  // drawn with those of the last one, a type stood under "Category".
+  const was = [_r2.cols, _r2.noteCol, _r2.groupAt];
+  _r2.cols = ['cat', 'first', 'last', 'trace', 'state', 'occ']; _r2.noteCol = ''; _r2.groupAt = null;
   let body = '';
-  try { body = _r2Rows(followed); } finally { s.group = g; }
+  try { body = _r2Rows(followed); } finally { [_r2.cols, _r2.noteCol, _r2.groupAt] = was; }
   const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
   return `<section class="tl-sec r2-follow"><div class="r2-dhead"><h2 class="r2-name">${esc(t('rp.tl.followed'))}</h2><span class="r2-cnt">${nfmt(followed.length)}</span></div>`
     + `<div class="dt-wrap"><table class="dt findings"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.sel.all'))}</span></th>${th('c-val', 'rp.col.value')}${th('c-cat', 'rp.col.cat')}`
@@ -11015,7 +11019,9 @@ function _r2TlFollowed() {
 }
 /* The log: what appeared and what was proved gone, the latest first. An
    event of appearance leads to the first capture that shows the value, one
-   of removal to the last. */
+   of removal is dated by its proof and leads to it: the capture of the page
+   without the value. A report from before the proofs only knows the last
+   capture that shows it. */
 function _r2TlLog(dated, yc) {
   const pick = report2State.log || (report2State.log = { kind: '', year: '' });
   const ev = [];
@@ -11028,12 +11034,13 @@ function _r2TlLog(dated, yc) {
   const cap = report2State.feedAll ? list.length : R2_LOG;
   const day = (p) => p.ts.replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3');
   const line = (e) => {
-    const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), p = up ? pages[0] : pages[pages.length - 1];
-    return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc((up ? f.first_seen : f.last_seen) || '')}</td>`
+    const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), proof = up ? '' : _r2Proof(f), last = pages[pages.length - 1];
+    const p = up ? pages[0] : proof ? { href: proof, ts: String(f.metadata.presence_at || '').replace(/-/g, '') } : last;
+    return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc(up ? f.first_seen : firstMonthStr(e.mi))}</td>`
       + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
       + `<td class="c-val"><span class="r2-val-text">${_r2Mark(_writtenValue(f))}</span></td>`
       + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
-      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
+      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(up ? 'rp.tl.first_capture' : proof ? 'rp.tl.gone_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
       + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
   };
   const opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
