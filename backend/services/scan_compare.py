@@ -40,10 +40,15 @@ since the archive seldom deletes captures. Nothing here sends a request.
 """
 from __future__ import annotations
 
+import re
+
 from services import url_inventory as ui
 from services.extractor.captures import capture_address, last_page
+from services.extractor.extract import _STAMP_RE
 from services.extractor.finalize import ALL_CATEGORIES
+from services.extractor.helpers import canonicalize_phone_key
 from services.extractor.item_values import item_value
+from services.extractor.link_keys import link_key, resolve
 
 # Fields of a finding whose change is reported.
 _FINDING_FIELDS = ("first_seen", "last_seen", "occurrences", "presence")
@@ -116,15 +121,39 @@ def _finding_view(item: dict, value: str) -> dict:
     return view
 
 
-def _by_value(category: str, items) -> dict[str, dict]:
-    out: dict[str, dict] = {}
+# Categories whose findings are known by the address they lead to.
+_ADDRESSES = frozenset({"linked_documents", "outgoing_links", "iframe_sources", "js_urls", "rss_feeds", "meta_info"})
+
+
+def _known_by(category: str, item: dict, value: str, domain: str, judged: bool) -> str:
+    """What the extraction knows this value by. A finding shows the first
+    writing it was met in, which depends on the pages a scan read: the same
+    link in http then in https, "0033 1..." then "+33 1...", would be one value
+    gone and another come."""
+    if category in _ADDRESSES and ("://" in value or value.startswith("/")):
+        # "/robots.txt" was one document on whatever host, before "last_read".
+        where = (item.get("address") if judged else None) or value
+        return link_key(resolve(f"http://{domain}/", where) or value).lower()
+    if category == "phones":
+        return canonicalize_phone_key(re.sub(r"[^\d]", "", value)) or value
+    if category == "html_comments":
+        return value[:80].lower() + _STAMP_RE.sub("#", value[80:].lower())
+    if category == "jwt_tokens" and not judged:
+        # Its fingerprint is not in the scans from before "last_read".
+        return value.partition(" #")[0]
+    return value
+
+
+def _by_value(category: str, items, domain: str = "", judged: bool = True) -> dict[str, tuple[str, dict]]:
+    """What each finding is known by -> (the value it shows, the finding)."""
+    out: dict[str, tuple[str, dict]] = {}
     for item in items or ():
         if not isinstance(item, dict):
             continue
         value = item_value(category, item)
         if value is None or value == "":
             continue
-        out.setdefault(str(value), item)
+        out.setdefault(_known_by(category, item, str(value), domain, judged), (str(value), item))
     return out
 
 
@@ -146,6 +175,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
     results_b = before.get("results") or {}
     results_a = after.get("results") or {}
     totals = _empty_totals()
+    domain = (before.get("meta") or {}).get("domain") or (after.get("meta") or {}).get("domain") or ""
     fields = _FINDING_FIELDS
     judged = [bool((side.get("meta") or {}).get("last_read")) for side in (before, after)]
     if judged[0] != judged[1]:
@@ -158,15 +188,16 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
     for cat in ALL_CATEGORIES:
         if only and cat != only:
             continue
-        old, new = _by_value(cat, results_b.get(cat)), _by_value(cat, results_a.get(cat))
+        old, new = (_by_value(cat, results.get(cat), domain, all(judged)) for results in (results_b, results_a))
         if not old and not new:
             continue
         part = _empty_totals()
         appeared, disappeared, changed = [], [], []
-        for value, item in new.items():
-            if value in old:
-                diff = {f: [field(old[value], f), field(item, f)] for f in fields
-                        if field(old[value], f) != field(item, f)}
+        for known, (value, item) in new.items():
+            if known in old:
+                earlier = old[known][1]
+                diff = {f: [field(earlier, f), field(item, f)] for f in fields
+                        if field(earlier, f) != field(item, f)}
                 if diff:
                     part["changed"] += 1
                     if len(changed) < limit:
@@ -180,8 +211,8 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
             part["absence"]["appeared"][why] += 1
             if len(appeared) < limit:
                 appeared.append({**_finding_view(item, value), "absence": why})
-        for value, item in old.items():
-            if value in new:
+        for known, (value, item) in old.items():
+            if known in new:
                 continue
             why = _absence(item, before, after, later_side=False)
             part["disappeared"] += 1

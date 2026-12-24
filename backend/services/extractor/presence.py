@@ -73,7 +73,8 @@ class Known:
     for (captures.CaptureLog.count_identical)."""
 
     def __init__(self, captures: list[dict], inventory: dict | None = None, counts=None) -> None:
-        self.captures = captures
+        # "-": the index has no digest for this one, which is no content to share.
+        self.captures = [{**r, "digest": None} if r.get("digest") == "-" else r for r in captures]
         self.answers = {e[COL["key"]]: e for e in inventory["entries"]} if inventory else {}
         self.counts = counts or (lambda row: True)
         # What the index says of the addresses the pages name, and the files
@@ -197,14 +198,14 @@ class Judge:
             return (_WWW_RE.match(url) is not None) == key[0] or page.admits(timestamp)
 
         listed = {c[0] for of in (self._of.get(key, ()), self._of.get(page.sibling, ())) for c in of}
-        last_ok = ""
+        last_there = ""      # of all the forms: a 200, or an answer the index does not give
         gone = []
         for e in entries:
             urls = e[COL["urls"]]
             ok = e[COL["last_ok"]]
             if ok is not None:
                 timestamp = f"{ok[0]:014d}"
-                last_ok = max(last_ok, timestamp)
+                last_there = max(last_there, timestamp)
                 if timestamp not in listed and speaks(urls[ok[1]], timestamp):
                     captures.append((timestamp, 0))
             if e[COL["gone"]] is not None:
@@ -212,14 +213,16 @@ class Judge:
                 gone.append((f"{ts:014d}", urls[form]))
             for status, _first, last, _count in e[COL["statuses"]]:
                 timestamp = f"{last:014d}"
-                if status == 0 and timestamp not in listed:
+                if status == 0:
                     # A capture the index gives no status for, most often one
                     # that repeats an earlier one: there, and not read.
-                    captures.append((timestamp, 0))
+                    last_there = max(last_there, timestamp)
+                    if timestamp not in listed:
+                        captures.append((timestamp, 0))
                 elif status >= 400:
                     page.unsure = max(page.unsure, timestamp)
         page.gone = min(((timestamp, url_inventory.WAYBACK.format(ts=timestamp, url=url)) for timestamp, url in gone
-                         if timestamp > last_ok and speaks(url, timestamp)), default=None)
+                         if timestamp > last_there and speaks(url, timestamp)), default=None)
 
     # -- one value -----------------------------------------------------------
 
@@ -303,10 +306,16 @@ class Judge:
 
 def merge_presence(into: dict, entry: dict) -> None:
     """Two readings of one value, each judged: what is said of a value on
-    the pages of both. ``into`` keeps the capture it was first seen on."""
-    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 3, REMOVED: 4, QUIET: 5}
-    mine, theirs = into.get("presence"), entry.get("presence")
-    rank = ranks.get(mine, 2) - ranks.get(theirs, 2)
+    the pages of both. ``into`` keeps the capture it was first seen on, and
+    has its own dates still."""
+    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 4, REMOVED: 5}
+
+    def _rank(one: dict, other: dict) -> int:
+        if one.get("presence") != QUIET:
+            return ranks.get(one.get("presence"), 2)
+        # As in Judge._presence: it decides unless the other saw the value later.
+        return 3 if (one.get("presence_at") or "")[:7] >= (other.get("last_seen") or "") else 6
+    rank = _rank(into, entry) - _rank(entry, into)
     if rank > 0 or (rank == 0 and (entry.get("presence_at") or "") > (into.get("presence_at") or "")):
         for name in ("presence", "presence_at", "proof", "unread", "quiet_pages"):
             if name in entry:

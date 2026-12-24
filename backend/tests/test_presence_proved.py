@@ -150,6 +150,40 @@ def test_a_capture_the_index_only_calls_a_repetition_counts_by_its_digest(scan):
     assert _said(jane) == ("unread", "2018-06-01") and jane["unread"] == 1
 
 
+def test_what_an_address_says_is_not_said_by_a_copy_of_the_page_elsewhere(scan):
+    """A host known by the address of its captures, and a token written in one,
+    are not in the content two captures share. vieux.acme-atelier.fr, gone
+    since 2014, was "last seen in 2023", on a capture of the new site."""
+    token = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0"
+             ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c")
+    old = f"http://vieux.{D}"
+    caps = [cap("20120601", old + "/", JANE), cap("20140601", old + ":80/", JANE), cap("20230601", W + "/", JANE),
+            cap("20130601", W + f"/reset?t={token}", "nouveau"), cap("20130901", W + f"/reset?t={token}", "nouveau"),
+            cap("20220601", W + "/reset?t=1", "nouveau")]
+    results, job, sent = scan(caps)
+    assert len(sent) == 2 and job["meta"]["pages_same_content"] == 4
+    host, = [s for s in results["subdomains"] if s["value"] == f"vieux.{D}"]
+    assert (host["first_seen"], host["last_seen"], host["occurrences"], host["pages"]) == ("2012-06", "2014-06", 2, "1,4")
+    found, = results["jwt_tokens"]
+    assert (found["first_seen"], found["last_seen"], found["pages"]) == ("2013-06", "2013-09", "2-3")
+    # What the page itself says is on all of them.
+    assert _jane(results)["pages"] == "1,4,6"
+
+
+def test_two_captures_without_a_digest_are_not_the_same_page(scan):
+    """"-" is how the index says that it has none: two of them were taken for
+    one content, and an address seen in 2012 was "still there" in 2023, on
+    the word of a capture nobody read and that no longer shows it."""
+    caps = [cap("20120601", W + "/contact", JANE, digest="-"), cap("20230601", W + "/contact", "nouvelle page", digest="-"),
+            cap("20230601", f"https://{D}/contact", "parking", digest="-"), OTHER]
+    results, job, _ = scan(caps)
+    jane = _jane(results)
+    assert job["meta"]["pages_same_content"] == 0
+    assert (jane["last_seen"], jane["pages"]) == ("2012-06", "1") and _said(jane) == ("unread", "2012-06-01")
+    # One capture nobody read, not two: nothing says the bare domain is the same site.
+    assert jane["unread"] == 1
+
+
 def test_what_was_not_asked_for_does_not_count_as_read(scan):
     results, job, _ = scan([*YEARS, OTHER], date_to="2015-12")
     jane = _jane(results)
@@ -224,6 +258,28 @@ def test_a_page_moved_to_the_same_address_with_a_slash_is_not_gone(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", status="301"),
             cap("20190101", W + "/contact/", JANE + " toujours"), OTHER]
     assert _said(_jane(scan(caps)[0])) == ("quiet", "2019-01-01")
+
+
+def test_a_repeated_capture_of_the_address_with_a_slash_is_a_page_still_there(scan):
+    """The index gives no status for a capture that repeats an earlier one.
+    One of /contact/, two years after /contact answered 404, was left out of
+    the question: the value was "gone since 2016", its page archived in 2018."""
+    results, _, _ = scan([cap("20120601", W + "/contact", JANE), cap("20140601", W + "/contact/", "autre"),
+                          cap("20160601", W + "/contact", status="404"),
+                          cap("20180601", W + "/contact/", mime="warc/revisit", status="-", digest="Z" * 32), OTHER])
+    jane = _jane(results)
+    assert _said(jane) == ("unread", "2014-06-01") and jane["unread"] == 1
+
+
+def test_a_captcha_known_by_its_script_alone_is_seen_each_time(scan):
+    """It was written down once a scan: on the next capture of its page it was
+    "removed", its script still there."""
+    script = "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js'></script>"
+    key = "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js'></script><div data-sitekey='0x4AAAAAAADnPIDROrmt1Wwj'></div>"
+    caps = [cap("20190101", W + "/contact", script), cap("20210101", W + "/devis", key),
+            cap("20220101", W + "/contact", script + "x"), cap("20240601", W + "/contact", script + "y"), OTHER]
+    found = {c["sitekey"]: c for c in scan(caps)[0]["captcha_providers"] if c["provider"] == "turnstile"}
+    assert _said(found[""]) == ("present", "2024-06-01") and found[""]["pages"] == "1-4"
 
 
 def test_an_error_that_may_pass_proves_nothing(scan):
@@ -332,6 +388,24 @@ def _state(name, at, proof=1, **more):
 def test_two_judgements_of_one_value_make_one(mine, theirs, said):
     merge_presence(mine, theirs)
     assert mine == said
+
+
+def test_a_tracker_last_seen_on_a_page_nobody_archived_since_is_not_removed(scan):
+    """One extractor reads the id in the settings of the tag, the other in its
+    address too. The second page was seen by the second only: "removed" said
+    the first, and it won over the page that still showed the tag two years
+    later, when nobody came back."""
+    tag = "<script>h._hjSettings={hjid:1234567,hjsv:6}</script>"
+    script = "<script src='https://static.hotjar.com/c/hotjar-1234567.js?sv=6'></script>"
+    results, _, _ = scan([cap("20120601", W + "/", tag), cap("20140601", W + "/", "sans"),
+                          cap("20160601", W + "/devis", script), OTHER])
+    one, = [t for t in results["analytics_trackers"] if t["id"] == "1234567"]
+    assert _said(one) == ("quiet", "2016-06-01") and one["pages"] == "1,3"
+    # The other way round, the page that showed it last decides.
+    results, _, _ = scan([cap("20120601", W + "/devis", script), cap("20160601", W + "/", tag),
+                          cap("20180601", W + "/", "sans"), OTHER])
+    one, = [t for t in results["analytics_trackers"] if t["id"] == "1234567"]
+    assert _said(one) == ("removed", "2018-06-01")
 
 
 def test_a_tracker_two_extractors_read_keeps_the_state_of_both():

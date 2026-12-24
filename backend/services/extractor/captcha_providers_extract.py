@@ -101,13 +101,15 @@ def extract_captcha_providers(
 
     # If we already have a keyed entry for a provider, skip the script
     # fallback. Otherwise record a sitekey-less entry so the provider
-    # itself is still surfaced.
-    seen_providers = {f.get("provider") for f in accum["captcha_providers"].values()}
+    # itself is still surfaced; once there, on every page that shows it, or
+    # the next one would be proof of its removal.
+    keyed = {f.get("provider") for f in accum["captcha_providers"].values() if f.get("sitekey")}
+    done = set()
     for pattern, provider in _PROVIDER_SCRIPT_PATTERNS:
-        if pattern.search(raw_text):
-            if provider in seen_providers:
-                continue
+        if provider not in done and pattern.search(raw_text):
             key = f"{provider}:_script_only"
+            if provider in keyed and key not in accum["captcha_providers"]:
+                continue
             update_entity(
                 accum["captcha_providers"],
                 key,
@@ -118,4 +120,4 @@ def extract_captcha_providers(
                     "pivot_url": "",
                 },
             )
-            seen_providers.add(provider)
+            done.add(provider)

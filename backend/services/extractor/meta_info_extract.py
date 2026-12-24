@@ -10,6 +10,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
+from .assigned_secrets_extract import without
 from .helpers import update_entity
 from .kept import cut
 from .link_keys import link_key, resolve
@@ -21,7 +22,7 @@ def _address_key(base_url: str, href: str) -> str:
     return link_key(resolve(base_url, href) or href).lower()
 
 
-def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "") -> None:
+def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "", secrets=()) -> None:
     """Extract site-level meta info and HTML head content.
 
     Covers (as prefixed keys in the meta_info accumulator):
@@ -46,11 +47,11 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
       - base:          <base href>
 
     A text past the length kept for its kind ends with "…" and the finding
-    has its ``full_length`` (kept.py).
+    has its ``full_length`` (kept.py). The ``secrets`` of the page are masked.
     """
     for node in tree.css("meta[property], meta[name]"):
         prop = (node.attributes.get("property") or node.attributes.get("name") or "")
-        content = (node.attributes.get("content") or "").strip()
+        content = without((node.attributes.get("content") or "").strip(), secrets)
         if not content or len(content) < 3:
             continue
         prop_lower = prop.lower()
@@ -113,7 +114,7 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
     # meta_info (titles deserve a dedicated tab).
     title_node = tree.css_first("head > title")
     if title_node is not None:
-        title_text = (title_node.text() or "").strip()
+        title_text = without((title_node.text() or "").strip(), secrets)
         if title_text and len(title_text) >= 3:
             update_entity(accum["html_titles"], f"title:{title_text[:120].lower()}", month,
                           {"property": "title", **cut("content", title_text, 300)})

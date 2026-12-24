@@ -43,6 +43,11 @@ class Secret(NamedTuple):
     secret: str
 
 
+# As long as a password somebody typed: masked wherever it stands on the page,
+# a shorter one would take ordinary words with it.
+SHORTEST = 5
+
+
 # --- the name --------------------------------------------------------------
 
 # The word that announces a secret, inside a longer name or alone. Three
@@ -312,6 +317,14 @@ def mask_secrets(text: str) -> str:
     return _KEYED_PASSWORD_RE.sub(r"\1****", text)
 
 
+def without(text: str, secrets) -> str:
+    """``text`` with each of these secrets replaced by ``****``."""
+    for secret in secrets:
+        if secret in text:
+            text = text.replace(secret, "****")
+    return text
+
+
 def _in_server_code(text: str, pos: int) -> bool:
     """Inside an unprocessed ``<?php ... ?>`` block, which source_code_leaks
     reports, its passwords masked."""
@@ -328,7 +341,10 @@ def _has_a_known_format(value: str) -> bool:
 def extract_assigned_secrets(ctx) -> None:
     text = ctx.raw_text
     seen: set[str] = set()
-    for s in find_secrets(text):
+    found = find_secrets(text)
+    # For the categories that quote the page, read after this one.
+    ctx.cache["secrets"] = sorted({s.secret for s in found if len(s.secret) >= SHORTEST}, key=lambda s: (-len(s), s))
+    for s in found:
         key = f"{s.shown}|{sha8(s.secret)}"
         if key in seen or _has_a_known_format(s.secret) or _in_server_code(text, s.start):
             continue

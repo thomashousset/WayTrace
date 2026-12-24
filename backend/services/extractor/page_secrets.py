@@ -12,11 +12,9 @@ from __future__ import annotations
 import html as _html
 import re
 
-from .assigned_secrets_extract import find_secrets, secret_in
+from .assigned_secrets_extract import SHORTEST, find_secrets, secret_in, without  # noqa: F401
 from .comment_credentials import credentials_of, iter_comments
 
-# As long as a password somebody typed; shorter ones would mask ordinary words.
-_SHORTEST = 5
 # Read in a comment before looking for what it says (extract._COMMENT_READ).
 _COMMENT_READ = 100_000
 _INPUT_RE = re.compile(r"<input\b[^<>]{1,4000}>", re.IGNORECASE)
@@ -33,12 +31,4 @@ def secrets_of(text: str) -> list[str]:
                   for m in _ATTRIBUTE_RE.finditer(tag.group(0))}
         if "name" in fields and "value" in fields and secret_in(fields["name"], fields["value"]):
             found.add(fields["value"])
-    return sorted((s for s in found if len(s) >= _SHORTEST), key=lambda s: (-len(s), s))
-
-
-def without(text: str, secrets: list[str]) -> str:
-    """``text`` with each of these secrets replaced by ``****``."""
-    for secret in secrets:
-        if secret in text:
-            text = text.replace(secret, "****")
-    return text
+    return sorted((s for s in found if len(s) >= SHORTEST), key=lambda s: (-len(s), s))

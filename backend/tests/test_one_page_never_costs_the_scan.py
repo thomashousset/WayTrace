@@ -6,6 +6,7 @@ after thousands of requests to archive.org. Real run_scan and pipeline; the
 download is faked, and so is the extraction of the pages that misbehave.
 """
 import asyncio
+import base64
 import json
 import threading
 import time
@@ -99,6 +100,32 @@ async def test_a_page_that_never_comes_back_is_left_behind(scan, monkeypatch):
     before = json.dumps(row["results"], sort_keys=True)
     await asyncio.sleep(0.2)
     assert json.dumps((await get_job_by_url_id(row["url_id"]))["results"], sort_keys=True) == before
+
+
+@pytest.mark.asyncio
+async def test_a_page_the_extraction_raises_on_costs_that_page(scan):
+    def process(page):
+        if _is(page, 7):
+            raise RuntimeError("no extractor expected this")
+    row = await scan(process)
+    assert row["status"] == "completed" and _emails(row) == _all_but(7)
+    assert row["meta"]["pages_unextracted"] == 1 and row["meta"]["pages_scraped"] == 60
+
+
+@pytest.mark.asyncio
+async def test_a_token_nested_too_deep_costs_nothing(scan):
+    """27 KB of "[" in the claims of a token: reading them raised, and the
+    scan was saved as failed, with none of its other pages."""
+    def part(text):
+        return base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
+    token = ".".join((part('{"alg":"HS256"}'), part('{"sub":' + "[" * 20_000 + "]" * 20_000 + "}"), "c2lnbmF0dXJl" * 4))
+
+    def process(page):
+        if _is(page, 7):
+            page["html"] += f"<p>{token}</p>"
+    row = await scan(process)
+    assert row["status"] == "completed" and _emails(row) == _all_but()
+    assert row["meta"]["pages_unextracted"] == 0
 
 
 @pytest.mark.asyncio

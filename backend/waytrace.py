@@ -1124,7 +1124,9 @@ def _configure_logging(verbosity: int) -> None:
     (DEBUG); none by default, the command says what went wrong in its own
     words. Nothing is written to a log file."""
     from loguru import logger
+    from services.log_files import clean
     logger.remove()
+    logger.configure(patcher=clean)
     level = "CRITICAL" if verbosity <= 0 else "INFO" if verbosity == 1 else "DEBUG"
     logger.add(sys.stderr, level=level, format="{level: <8} {message}", diagnose=False)
 
