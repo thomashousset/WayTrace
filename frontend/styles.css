@@ -1449,6 +1449,8 @@
     .wt-menu-pop a span { font-size: var(--fs-xs); color: var(--text-dim); }
     @media (max-width: 639px) {
       .results-header { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+      /* The 320px basis is a width on a wide screen; in a column it would be a height. */
+      .results-domain-row, .results-meta { flex: none; }
       /* On a phone the actions take the width: side by side at their natural
          size they wrap to two or three lines each. */
       .results-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); width: 100%; }
@@ -2409,7 +2411,7 @@
     .dsp-o input { flex: none; align-self: flex-start; margin-top: 3px; accent-color: var(--accent-fill); }
     .dsp-o small { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     .dsp-foot { padding-top: var(--sp-3); }
-    .themes-display { max-width: 640px; font-size: var(--fs-base); }
+    .themes-display { max-width: 640px; margin-bottom: var(--sp-8); font-size: var(--fs-base); }
 
     /* The sort as a choice, where the head of the table is not on screen. */
     .r2-sortby { display: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
