@@ -51,9 +51,9 @@ import synthetic  # noqa: E402
 
 PREFIX = "/__capture__/"
 # "commoncrawl" turns the second archive on, scans the main domain from both,
-# and turns it off again before "live": the other screens show a stock
+# and turns it off again before "starting": the other screens show a stock
 # instance, where Common Crawl is off.
-STATES = ("fresh", "empty", "seeded", "commoncrawl", "live")
+STATES = ("fresh", "empty", "seeded", "commoncrawl", "starting", "live")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -232,11 +232,13 @@ def _host_of(url: str) -> str:
     return re.sub(r"^[a-z]+://", "", url).split("/", 1)[0].lower()
 
 
-def _make_doubles(stall_at: int):
+def _make_doubles(stall_at: int, before_the_first=lambda: False):
     """The three functions that stand in for archive.org. ``stall_at`` is the
-    page the download of the running scan never gets past."""
+    page the download of the running scan never gets past; while
+    ``before_the_first()`` holds, it does not even get that first page."""
     from services.cdx import CdxRefused
     from services import favicon_hash
+    from services.scraper import _spread_order
     from store import store
 
     async def fetch_cdx_snapshots(domain: str, **_options) -> dict:
@@ -271,10 +273,13 @@ def _make_doubles(stall_at: int):
             job = await store.get_job(job_id)
             if job is not None:
                 job.setdefault("live_counts", None)
-        results = []
-        for done, snap in enumerate(snapshots, 1):
-            page = synthetic.page(snap["url"], snap["timestamp"])
-            results.append(page)
+            if before_the_first():
+                await asyncio.Event().wait()    # until the scan is cancelled
+        # In the order the real download starts them, spread over the whole
+        # period, and handed back in the order of the selection.
+        results = [None] * total
+        for done, i in enumerate(_spread_order(total) if total else [], 1):
+            page = results[i] = synthetic.page(snapshots[i]["url"], snapshots[i]["timestamp"])
             if on_page is not None:
                 await on_page(page)
             if done % every == 0 or done == total:
@@ -486,10 +491,12 @@ class CaptureServer:
       empty   wizard completed, still no scan
       seeded  finished scans in the history: a rich report, a sparse one, one
               with no page, two failures, one expired
-      live    plus a scan in progress and two waiting in the queue
+      commoncrawl  plus a report made from both archives
+      starting     a scan that has chosen its pages and read none of them yet
+      live    that one stopped; a scan in progress and two waiting in the queue
 
     ``ids`` maps a name (report, sparse, nopage, failed, refused, expired,
-    missing, running, queued) to the id of that scan once it exists.
+    missing, starting, running, queued) to the id of that scan once it exists.
     """
 
     def __init__(self, scratch: str | os.PathLike | None = None, *, port: int = 0,
@@ -501,6 +508,7 @@ class CaptureServer:
         self.rich_cap = rich_cap      # pages read for the rich report; None reads them all
         self.spaced = spaced          # one second between scans, so the history has a stable order
         self.stall_at = stall_at      # the page the running scan stops at
+        self.no_page_yet = False      # it stops before the first one instead
         self.quiet_seconds = quiet_seconds   # how long its counts must hold still before pictures
         self.notes: list[str] = []    # things worth telling whoever runs the tool
         self.guard = NetworkGuard()
@@ -583,11 +591,14 @@ class CaptureServer:
         self._set(settings, "database_url", str(self.scratch / "waytrace.db"))
         self._set(db, "_db_path", None)
 
-        index, download, favicons = _make_doubles(self.stall_at)
+        index, download, favicons = _make_doubles(self.stall_at, lambda: self.no_page_yet)
         self._set(cdx, "fetch_cdx_snapshots", index)
         self._set(scan, "fetch_cdx_snapshots", index)
         self._set(scraper, "scrape_snapshots", download)
         self._set(scan, "scrape_snapshots", download)
+        # Batches of twenty-five pages whatever the speed of this machine: the
+        # figures of the running scan must be the same on every run.
+        self._set(scan, "_BATCH_MAX_WAIT_SECONDS", float("inf"))
         self._set(favicon_hash, "hash_favicons", favicons)
         self._set(scan, "hash_favicons", favicons)
         self._set(store_module, "generate_url_id", _stable_ids())
@@ -847,10 +858,21 @@ class CaptureServer:
         self._set(settings, "commoncrawl_enabled", True)
         self.ids["merged"] = self._scan(synthetic.DOMAIN, cap=60, force=True, source="both")
 
-    def _enter_live(self) -> None:
+    def _enter_starting(self) -> None:
         from config import settings
         # Back to a stock instance for the screens that follow.
         self._set(settings, "commoncrawl_enabled", False)
+        self.no_page_yet = True
+        self.ids["starting"] = self._scan(synthetic.RUNNING_DOMAIN, ends=None)
+        deadline = time.monotonic() + 60
+        while not str((self.request("GET", f"/api/s/{self.ids['starting']}")[1] or {}).get("step")).startswith("Scraping"):
+            if time.monotonic() > deadline:
+                raise RuntimeError("the starting scan never chose its pages")
+            time.sleep(0.1)
+
+    def _enter_live(self) -> None:
+        self.request("DELETE", f"/api/s/{self.ids['starting']}")
+        self.no_page_yet = False
         self.ids["running"] = self._scan(synthetic.RUNNING_DOMAIN, ends=None)
         # Stalled, and done extracting what it had: the counts on the running
         # page must be the same on every run, so wait until they stop moving.

@@ -49,8 +49,8 @@ functions replaced (index, page download, favicon download), then submits
 scans through the API. What the pictures show went through the real queue,
 extractors, highlights and database: a rich report (46 categories, about 1,700
 findings, some still present, some removed, some undetermined), a sparse one,
-an empty one, two failures, an expired scan, a scan stopped at page 132 of
-400, and two waiting behind it. Every secret in it spells FAKE.
+an empty one, two failures, an expired scan, a scan about to read its first
+page, a scan stopped at page 132 of 400, and two waiting behind it. Every secret in it spells FAKE.
 
 ## Why Firefox, and how a page is made ready
 
