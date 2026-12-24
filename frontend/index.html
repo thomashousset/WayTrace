@@ -197,8 +197,9 @@
   <div class="home-page">
     <div class="home-top">
       <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
-      <!-- The version: hover or tap opens what is new in it. -->
-      <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
+      <!-- The version: a mouse over it, or a press by any means, opens what is
+           new in it. -->
+      <div class="home-ver" id="home-ver" hidden onpointerenter="verPopHover(event, true)" onpointerleave="verPopHover(event, false)">
         <button type="button" class="home-ver-btn" onclick="toggleVerPop(event)" aria-expanded="false" aria-controls="home-ver-pop">
           <span class="home-ver-n"></span><span class="home-ver-new" data-i18n="ver.badge">What's new</span>
         </button>
