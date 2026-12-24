@@ -2396,6 +2396,8 @@
     .dt .c-page { width: calc(200px * var(--tk)); }
     .dt tbody .c-page { overflow-wrap: anywhere; }
     .dt .c-state { width: calc(106px * var(--tk)); white-space: nowrap; }
+    /* "Not captured since" ran into a count of three digits. */
+    :lang(en) .dt.findings .c-state { width: calc(146px * var(--tk)); }
     .dt .c-trace { width: 190px; }
     .dt tbody .c-trace { padding-top: 9px; }
     .dt .c-first { width: calc(71px * var(--tk)); }
