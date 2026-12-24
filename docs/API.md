@@ -475,7 +475,8 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
   "domain": "example.com",
   "before": { "url_id": "...", "created_at": "...", "completed_at": "...", "pages_scraped": 240,
               "snapshots_analyzed": 240, "date_first_seen": "2004-03", "date_last_seen": "2024-12",
-              "index_last": "2024-12", "reads_recorded": true, "categories_recorded": true },
+              "index_last": "2024-12", "reads_recorded": true, "captures_recorded": true,
+              "categories_recorded": true },
   "after": { "...": "the same" },
   "coverage": { "known": true, "read_by_both": 180, "read_only_before": 60, "read_only_after": 90 },
   "findings": {
@@ -485,6 +486,7 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
                              "disappeared": { "not_reread": 6, "reread_before": 0, "reread_after": 1,
                                               "maybe_not_searched": 0, "unknown": 0 } } },
     "compared": 68,
+    "dates_compared": true,
     "not_searched": { "before": ["usernames", "bank_details", "messaging_handles"],
                       "after": ["usernames", "bank_details", "messaging_handles"] },
     "categories": {
@@ -523,11 +525,16 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
 `captures`, `last_ok` for an address), as `[before, after]`. An address one
 index lists and the other does not (`not_listed`) was most often outside the
 other index's window or past its `URL_INVENTORY_MAX` cut: the archive seldom
-deletes captures. When only one of the two scans was made since each finding
-is judged on the index (`meta.last_read` tells), their `occurrences` are not
-compared, the older one having counted a value several times a page, and
-`presence` is compared as removed or not. `urls.available` is `false`, with `missing` (`before`,
+deletes captures. `urls.available` is `false`, with `missing` (`before`,
 `after` or `both`), when a scan has no inventory.
+
+A scan made with version 3.0 or earlier did not keep the captures it read
+(`captures_recorded` is `false`) and dated, counted and judged its values
+another way. Set against a scan made since, `findings.dates_compared` is
+`false`: `first_seen` and `occurrences` are not compared, and a value is in
+`changed` only when a capture the earlier scan could not see says so, by its
+`last_seen`, or by a `presence` of `removed` or `page_gone` dated after the
+last capture of that scan's index.
 
 Refused: the same scan twice (`422`, `error: "same_scan"`), two domains
 (`422`, `"different_domains"`), a scan not completed (`409`,

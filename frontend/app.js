@@ -1638,6 +1638,8 @@ const I18N_EN = {
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
   'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
+  'cmp.older.before': "The earlier scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture that scan could not yet see says so. Some values may appear only because the newer version recognises them.",
+  'cmp.older.after': "The later scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture the earlier scan could not yet see says so. Some values may be absent only because the older version does not recognise them.",
   'cmp.appeared': "Appeared",
   'cmp.disappeared': "Absent",
   'cmp.changed': "Changed",
@@ -3209,6 +3211,8 @@ const I18N = {
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
     'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
+    'cmp.older.before': "Le scan le plus ancien a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que ce scan ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'apparaître que parce que la nouvelle version les reconnaît.",
+    'cmp.older.after': "Le scan le plus récent a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'être absentes que parce que la version antérieure ne les reconnaît pas.",
     'cmp.appeared': "Apparues",
     'cmp.disappeared': "Absentes",
     'cmp.changed': "Changées",
@@ -10162,6 +10166,7 @@ function _cmpHTML(d) {
   const f = d.findings || {};
   return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
     + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + (f.dates_compared === false ? `<p class="cmp-note">${esc(t((d.before || {}).captures_recorded === false ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : '')
     + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
 }
