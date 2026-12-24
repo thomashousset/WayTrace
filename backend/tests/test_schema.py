@@ -101,6 +101,8 @@ META = {
     "urls": F(OBJ),
     # Only where pages are kept on disk (services/page_cache.py).
     "pages_from_cache": F(INT, required=False),
+    # Only on a scan read from a file (services/scan_archive.py).
+    "imported": F(OBJ, required=False),
     # Only on a scan that read Common Crawl (services/sources.py).
     "source": F(STR, required=False, enum={"commoncrawl", "both"}),
     "sources": F(LIST, required=False),

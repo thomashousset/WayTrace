@@ -163,6 +163,7 @@ timings are measurements, not promises.
 | `timings` | object | Seconds per phase: below. |
 | `archive` | object | What the scan cost archive.org: below. |
 | `urls` | object | Summary of the URL inventory built from the capture index: counts by state and kind, years, what was kept. Its fields, and the inventory itself (`/api/s/{url_id}/urls`), are described in [docs/API.md](API.md). Built from the Wayback index only: a scan of Common Crawl alone has `{"available": false, "reason": "commoncrawl"}`. |
+| `imported` | object | Only on a scan read from a [WayTrace archive](ARCHIVE_FORMAT.md) and not made by this instance, whose content nothing proves: `at`, when it was imported; `exported_at` and `written_by`, the date and the version the file gives; `sha256`, its checksum; `again`, whether the scan it was written from was itself imported; `left_out`, how many values could not be written in the file; `not_kept`, the findings left out because the instance does not collect these personal data, by category. |
 | `source` | string | Only on a scan that read Common Crawl: the source asked for, `commoncrawl` or `both`. Absent means `wayback`. |
 | `sources` | list of strings | Only on a scan that read Common Crawl: the archives the report was made from, `wayback` and/or `commoncrawl`. Absent means `["wayback"]`. |
 | `sources_failed` | object | Only when an archive of a scan of both could not be read and the other made the report: `{"wayback": "cdx_timeout"}`, with the [failure code](#enumerations) of the archive that failed. |

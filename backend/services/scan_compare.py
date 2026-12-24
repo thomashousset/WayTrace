@@ -363,6 +363,8 @@ def _side(scan: dict) -> dict:
         "captures_recorded": _by_capture(scan),
         # Whether it recorded which categories it searched.
         "categories_recorded": isinstance(meta.get("categories_searched"), list),
+        # Read from a file: what it says is not proved (scan_archive.py).
+        "imported": bool(meta.get("imported")),
     }
 
 

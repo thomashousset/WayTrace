@@ -212,6 +212,12 @@ class Settings(BaseSettings):
     page_cache_enabled: bool = False
     # Most disk space they may take, in MB: past it the oldest are deleted.
     page_cache_max_mb: int = 500
+    # Take the scans written in a file by another instance, or by this one
+    # (services/scan_archive.py): from the page that lists the scans, POST
+    # /api/import and the command line. Ignored where the Settings page is
+    # switched off (config_panel_enabled): such an instance is open to
+    # visitors, and a visitor's file is not to be opened there.
+    scan_import_enabled: bool = True
     # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
     # built from the capture index rows the scan already holds: no request is
     # added for it. Past this many, the least telling ones are left out (and
