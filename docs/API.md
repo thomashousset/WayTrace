@@ -522,7 +522,12 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
 
 `changes` lists only the fields that differ (`first_seen`, `last_seen`,
 `occurrences`, `presence` for a finding; `state`, `first_seen`, `last_seen`,
-`captures`, `last_ok` for an address), as `[before, after]`. An address one
+`captures`, `last_ok` for an address), as `[before, after]`. `occurrences` is
+the number of captures read that show the value; between two scans of version
+3.0 or earlier (`captures_recorded` is `false` on both), the number of times
+the value was met, several to a page. `captures` is the number of captures of
+the address in the index. `date_first_seen` and `date_last_seen` of each scan
+are the months of the first and the last page it chose. An address one
 index lists and the other does not (`not_listed`) was most often outside the
 other index's window or past its `URL_INVENTORY_MAX` cut: the archive seldom
 deletes captures. `urls.available` is `false`, with `missing` (`before`,
