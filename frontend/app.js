@@ -1143,6 +1143,8 @@ const I18N_EN = {
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
   'st.peak': "{n} in {m}",
+  'st.era': "{n}: from {a} to {b}",
+  'st.era_f': "Show only what was on record then",
   'st.how': "One layer per year of appearance. Click a year, or drag over several, to filter.",
   'filter.bad': "Left out of the search:",
   'qe.date': "a date is expected, such as 2012, 2012-09 or 2010..2014",
@@ -2546,6 +2548,8 @@ const I18N = {
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
     'st.leak1': "1 fuite vue pour la première fois en {m}",
     'st.peak': "{n} en {m}",
+    'st.era': "{n} : de {a} à {b}",
+    'st.era_f': "N'afficher que ce qui était relevé alors",
     'st.how': "Une couche par année d'apparition. Cliquez une année, ou glissez sur plusieurs, pour filtrer.",
     'filter.bad': "Laissé hors de la recherche :",
     'qe.date': "une date est attendue, comme 2012, 2012-09 ou 2010..2014",
@@ -8815,16 +8819,28 @@ function report2RenderStrata() {
   for (const f of rows) if (_r2RowTier(f) === 'LEAK') { const a = _r2Month(f.first_seen); if (a != null) by.set(a, (by.get(a) || 0) + 1); }
   const lane = [...by].sort((x, y) => x[0] - y[0]).map(([mi, n]) => ({ m: mi, n,
     title: t(n === 1 ? 'st.leak1' : 'st.leaks').replace('{n}', nfmt(n)).replace('{m}', _monthName(firstMonthStr(mi))) }));
+  // What the site ran on, when it changed: named under the drawing, each name
+  // a filter on its years. A history without a cut says nothing.
+  const eras = _r2Eras().map(e => {
+    const y0 = Math.floor(e.from / 12), y1 = Math.floor(e.to / 12);
+    return { ...e, y0, y1, on: !!p && p.from === y0 && p.to === y1,
+      title: t('st.era').replace('{n}', () => e.name).replace('{a}', _monthName(firstMonthStr(e.from))).replace('{b}', _monthName(firstMonthStr(e.to))) + '. ' + t('st.era_f') };
+  });
   box.innerHTML = `<div class="st-head"><h2>${esc(t('st.title'))}</h2><p>${esc(t('st.how'))}</p></div>`
     + Strata.html(m, {
-      lane, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
+      lane, eras, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
       aria: t('st.aria').replace('{a}', _monthName(firstMonthStr(m.lo))).replace('{b}', _monthName(firstMonthStr(m.hi))).replace('{n}', nfmt(m.count)),
     })
     + (m.peak.n ? `<span class="st-peak">${esc(t('st.peak').replace('{n}', nfmt(m.peak.n)).replace('{m}', _monthName(firstMonthStr(m.peak.month))))}</span>` : '');
+  const pick = (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); };
   Strata.bind(box, m, { tip: _strataTip,
     onMark: (mi) => { const s = report2State; s.tier = 'LEAK'; s.openCat = '__all__'; s.view = 'cats'; report2SetPeriod(Math.floor(mi / 12), Math.floor(mi / 12)); },
     // The same years again lift the choice.
-    onPick: (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); } });
+    onEra: (k) => { const e = eras[k]; if (e) pick(e.y0, e.y1); }, onPick: pick });
+}
+// The parts of the history of the site (eras.js), worked out once.
+function _r2Eras() {
+  return _r2.eras || (_r2.eras = Eras.of(_r2.findings, { domain: _r2PivotCtx().domain, meta: _r2.info && _r2.info.scanMeta, page: (f) => _r2Read.pages(f)[0] || '' }).filter(e => e.names.length));
 }
 // Values on record per year: how many of the report's values were seen at
 // some point of each year. The archive's own captures per year are not in a
