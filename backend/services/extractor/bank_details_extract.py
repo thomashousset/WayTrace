@@ -75,7 +75,7 @@ CATEGORY = CategorySpec(
               "The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.",
         "fr": "Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après "
               "BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si "
-              "l’instance active les données personnelles.",
+              "l'instance active les données personnelles.",
     },
     fields=(("value", KEY), ("kind", ""), ("country", "")),
     value=("value",),

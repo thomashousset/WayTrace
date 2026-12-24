@@ -191,8 +191,8 @@ CATEGORY = CategorySpec(
     description={
         "en": "Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): "
               "database credentials, include paths, data sources. Passwords assigned in the code are masked.",
-        "fr": "Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté "
-              "serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans "
+        "fr": "Code serveur que la page archivée affiche au lieu de l'exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté "
+              "serveur) : identifiants de base, chemins d'inclusion, sources de données. Les mots de passe affectés dans "
               "le code sont masqués.",
     },
     fields=(("value", KEY), ("language", ""), ("snippet", ""), ("has_credentials", False)),

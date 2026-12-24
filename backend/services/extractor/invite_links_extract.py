@@ -54,7 +54,7 @@ def extract_invite_links(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="invite_links", level="PIVOT", group="content",
-    label={"en": "Invitation links", "fr": "Liens d’invitation"},
+    label={"en": "Invitation links", "fr": "Liens d'invitation"},
     description={
         "en": "Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom "
               "(and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, "

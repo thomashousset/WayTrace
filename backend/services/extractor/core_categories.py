@@ -280,7 +280,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="linked_documents", level="LEAK", group="content",
-        label={"en": "Linked documents (PDF, etc.)", "fr": "Documents liés (PDF, etc.)"},
+        label={"en": "Linked documents (PDF, etc.)", "fr": "Documents liés"},
         description={
             "en": "Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.",
             "fr": "Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.",
@@ -648,7 +648,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Chat & support widgets", "fr": "Chat et support"},
         description={
             "en": "Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.",
-            "fr": "Widgets de chat et d’assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L’identifiant regroupe les sites d’un même exploitant.",
+            "fr": "Widgets de chat et d'assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L'identifiant regroupe les sites d'un même exploitant.",
         },
         fields=(("vendor", ""), ("tenant_id", ""), ("pivot_url", "")),
         value=_value_support_chat,
@@ -687,7 +687,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Mobile apps", "fr": "Applications mobiles"},
         description={
             "en": "Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).",
-            "fr": "Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).",
+            "fr": "Applications iOS et Android liées par les bannières d'application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l'application (éditeur, avis, versions).",
         },
         fields=(("store", ""), ("app_id", ""), ("pivot_url", "")),
         value=lambda item: item.get("pivot_url") or f"{item.get('store','')}:{item.get('app_id','')}",
@@ -699,7 +699,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Media & content CDNs", "fr": "Hébergement de médias"},
         description={
             "en": "Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.",
-            "fr": "Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.",
+            "fr": "Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l'exploitant.",
         },
         fields=(("vendor", ""), ("account_id", ""), ("pivot_url", "")),
         value=_value_cdn_accounts,

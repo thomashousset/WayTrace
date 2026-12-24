@@ -147,11 +147,11 @@ def extract_error_messages(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="error_messages", level="LEAK", group="sensitive",
-    label={"en": "Error messages", "fr": "Messages d’erreur"},
+    label={"en": "Error messages", "fr": "Messages d'erreur"},
     description={
         "en": "Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, "
               "Rails, Node, Tomcat...): file paths, database users and hosts, software versions.",
-        "fr": "Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, "
+        "fr": "Pages d'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, "
               ".NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, "
               "versions des logiciels.",
     },

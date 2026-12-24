@@ -61,7 +61,7 @@ CATEGORY = CategorySpec(
               "personal data.",
         "fr": "Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, "
               "Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si "
-              "l’instance active les données personnelles.",
+              "l'instance active les données personnelles.",
     },
     fields=(("value", KEY), ("platform", ""), ("handle", ""), ("kind", "")),
     value=("value",),
