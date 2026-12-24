@@ -108,7 +108,11 @@ three:
 A capture is there when its page was downloaded and read, even in part, or
 when the index gives it the content of one that was (same path, same digest):
 the scan does not download the same page twice, and the value was there at
-that date too (`meta.pages_same_content` counts them). One the archive did not
+that date too (`meta.pages_same_content` counts them). Not for what its HTTP
+headers said, which are not in the digest: a value read in the headers
+(`http_headers`, and what `hosting`, `subdomains`, `csp_sources`,
+`related_domains` and `darknet_addresses` take from them) has the captures
+downloaded only. One the archive did not
 give is not.
 
 ### meta
@@ -119,7 +123,7 @@ timings are measurements, not promises.
 | Field | Type | Meaning |
 |---|---|---|
 | `domain` | string | As in the report. |
-| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (advanced mode, or `--include-subdomain`), the number of captures handed to the scan. |
+| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
@@ -128,7 +132,7 @@ timings are measurements, not promises.
 | `pages_abandoned` | integer | Pages not asked for because archive.org cut the connection on nearly every request. |
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
-| `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. |
+| `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. With selected captures: those not asked for because another one, at the same URL, has the same digest; `snapshots_analyzed` plus this is the number handed to the scan. |
 | `pages_same_content` | integer | Captures not downloaded because the index gives them the content of one that was read: they count as read, at their date ([the captures read](#the-captures-read)). |
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |

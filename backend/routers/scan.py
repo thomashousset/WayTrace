@@ -33,6 +33,7 @@ from models import (
 from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
+from services import same_content as by_content
 from services import sources as scan_sources
 from services import strata
 from services.extractor import (
@@ -904,6 +905,20 @@ def _cc_selection(cc: dict | None, config: ScanConfig | None,
     return filtered, kept, overlap
 
 
+async def _one_of_each(domain: str, config: ScanConfig | None, chosen: list[dict]):
+    """(the captures to ask for, those that share a content, the index they
+    were chosen from) of a scan handed its captures. One capture of each
+    content, unless the scan was asked for them all (services/same_content.py)."""
+    try:
+        index = await cached_index(domain)
+        if config is not None and (config.depth == "max" or not config.smart_dedup):
+            return chosen, [], index
+        return (*await asyncio.to_thread(by_content.one_of_each, chosen, index), index)
+    except Exception as exc:
+        logger.warning("Captures of the same content not told apart, all are asked for: {!r}", exc)
+        return chosen, [], None
+
+
 async def _known_captures(domain: str, index: dict | None, packed: bytes | None, config: ScanConfig | None,
                           selected: list[dict] | None, cc: dict | None, use_wb: bool, pages: list[dict]):
     """The index the scan holds, as evidence of what became of each value
@@ -978,6 +993,8 @@ async def _scan_pipeline(
         # The answer of the index, kept to the end: what it lists and nobody
         # read is what tells a value removed from one not looked at.
         cdx_result = None
+        # Of the captures handed to the scan, those that share a content.
+        same: list[list[dict]] = []
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
@@ -985,8 +1002,9 @@ async def _scan_pipeline(
             )
             inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
-            total_found = len(snap_list)
-            selected = snap_list
+            selected, same, cdx_result = await _one_of_each(domain, config, snap_list)
+            # What the archive holds, when the index is there to say.
+            total_found = (cdx_result or {}).get("total_found") or len(snap_list)
             date_first = f"{snap_list[0]['timestamp'][:4]}-{snap_list[0]['timestamp'][4:6]}" if snap_list else None
             date_last = f"{snap_list[-1]['timestamp'][:4]}-{snap_list[-1]['timestamp'][4:6]}" if snap_list else None
         else:
@@ -1080,8 +1098,8 @@ async def _scan_pipeline(
         # the page draws its axis, then the layers as they come.
         stamps = [s["timestamp"] for s in (*selected, *cc_selected)]
         period = tuple(f"{ts[:4]}-{ts[4:6]}" for ts in (min(stamps), max(stamps))) if stamps else (None, None)
-        # Handed its captures, the scan has not read the index: no count of it.
-        history = {"captures": None if selected_snapshots else total_found, "pages": n_selected}
+        # Handed its captures, a scan may have no index: no count of it then.
+        history = {"captures": None if cdx_result is None else total_found, "pages": n_selected}
 
         def _history(accum: dict, other: dict | None = None) -> dict:
             return {**history, **(strata.live(accum, other, period) or {})}
@@ -1130,8 +1148,8 @@ async def _scan_pipeline(
                 budget=cc["budget"]))
         else:
             scrape_task = asyncio.ensure_future(
-                scrape_snapshots(selected, job_id, on_page=_on_page, stats=scrape_stats,
-                                 deadline=_scrape_deadline(start))
+                by_content.download(scrape_snapshots, selected, same, job_id, on_page=_on_page, stats=scrape_stats,
+                                      deadline=_scrape_deadline(start))
             )
         scrape_task.add_done_callback(lambda _t: _q.put_nowait(_DONE))
 
@@ -1371,6 +1389,8 @@ async def _scan_pipeline(
         # meaning is not obvious.
         pages_attempted = len(pages)
         selected_total = len(selected) + len(cc_selected)
+        if selected_snapshots:
+            pages_deduped = len(selected_snapshots) - len(selected)
         truncated = pages_attempted < selected_total
         truncation_reason = None
         if truncated:
@@ -1547,6 +1567,7 @@ def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse
     unique_paths: set[str] = set()
     unique_content: set[tuple[str, str]] = set()
     by_path: dict[str, list[dict]] = {}
+    contents = {(s["timestamp"], s["url"]): n for s, n in zip(html_snaps, by_content.numbered(html_snaps))}
     for snap in html_snaps:
         path = _normalize_path(snap["url"])
         unique_paths.add(path)
@@ -1581,6 +1602,7 @@ def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse
                     timestamp=s["timestamp"],
                     url=s["url"],
                     digest=s.get("digest"),
+                    content=contents[s["timestamp"], s["url"]],
                 )
                 for s in snaps
             ],
