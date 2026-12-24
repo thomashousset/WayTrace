@@ -125,6 +125,16 @@ it. To add one:
 5. Add its row to the "What it extracts" table of `README.md` and
    `README.fr.md`, and correct the number of categories there.
 
+A change to what an extractor reads is judged on annotated pages:
+`python -m tests.extraction_bench` (from `backend/`) gives, category by
+category, how many values are found, missed and invented on fictional pages
+from 1997 to 2025, and `--details` lists them. Correct the extractor on the
+`tuning` pages. The `held_out` ones say what a correction is worth elsewhere:
+once one has been used to correct something, move it to `tuning` and write
+another. `tests/test_extraction_bench.py` fails when a category gets worse.
+The bench covers 19 of the categories, those that identify somebody or
+something; a new page can add to `KINDS`.
+
 `tests/test_category_registry.py` fails while a category is declared by half
 (a missing French text, a value read from a field it never stores, a level
 its rules do not give, a module not listed, a generated file not written
