@@ -4712,6 +4712,29 @@ function showVersionMark(version) {
 // User-facing release notes, newest first. `hosted` notes concern the hosted
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
+  { v: '3.1', date: '2026-12', fr: [
+      "Le rapport s'ouvre sur ses trouvailles : un tableau, une recherche par champs, des regroupements, et depuis chaque valeur celles qui partagent le même identifiant.",
+      "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
+      "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
+      "Un dossier par domaine, gardé dans votre navigateur : à vérifier, retenue, écartée, et une note.",
+      "Menu Affichage : tableau, liste, valeurs seules, colonnes, taille du texte. Nouveau thème par défaut ; l'ancien s'appelle Ambre.",
+      "Moins de requêtes vers archive.org : une page identique n'est téléchargée qu'une fois, et un scan s'arrête quand l'accès est refusé.",
+      "Une page qui bloque la lecture ne fait plus perdre le scan, et un scan qui atteint sa limite de durée garde ce qu'il a lu.",
+      "Nouvelle catégorie : les mots de passe et secrets écrits à côté de leur nom. Les fichiers sensibles que l'archive garde sans qu'aucune page y mène sont listés aussi.",
+      "Face à un scan plus ancien, les jetons JWT et certains liens paraissent nouveaux sans l'être : ils sont écrits ou reconnus autrement.",
+      "Les mentions légales disent ce qui est envoyé, à qui, ce qui est conservé et combien de temps. Elles disaient à tort que le domaine saisi n'était jamais envoyé au serveur.",
+    ], en: [
+      "The report opens on its findings: a table, a search by fields, groups, and from each value the ones that share the same identifier.",
+      "The site is drawn year by year; clicking a year filters the whole report.",
+      "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
+      "A case file per domain, kept in your browser: to check, kept, set aside, and a note.",
+      "A Display menu: table, list, values only, columns, size of the text. A new default theme; the former one is called Ambre.",
+      "Fewer requests to archive.org: an identical page is downloaded once, and a scan stops when access is refused.",
+      "A page that blocks the reading no longer loses the scan, and a scan that reaches its time limit keeps what it has read.",
+      "A new category: passwords and secrets written next to their name. Sensitive files the archive holds and no page leads to are listed too.",
+      "Against an older scan, JWT tokens and some links look new without being so: they are written or recognised another way.",
+      "The legal page says what is sent, to whom, what is kept and for how long. It wrongly said that the domain typed was never sent to the server.",
+    ] },
   { v: '3.0', date: '2026-12', fr: [
       "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des trouvailles groupées par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
       "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
