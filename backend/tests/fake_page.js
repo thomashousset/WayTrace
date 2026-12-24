@@ -81,7 +81,7 @@ function load(appPath, opts = {}) {
   win.window = win; win.self = win; win.globalThis = win;
   const ctx = vm.createContext(win);
   // The scripts of index.html, in its order: app.js uses the two before it.
-  let src = ['strata.js', 'query.js'].map(n => path.join(path.dirname(appPath), n))
+  let src = ['strata.js', 'years.js', 'query.js'].map(n => path.join(path.dirname(appPath), n))
     .filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n;') + '\n;' + fs.readFileSync(appPath, 'utf8');
   // The module-level bindings a test needs to read.
   src += '\n;window.__T = { get r2() { return _r2; }, get urls() { return _urls; }, get state() { return report2State; }, setLang(l) { LANG = l; } };';

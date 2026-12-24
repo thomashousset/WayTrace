@@ -749,7 +749,6 @@ const I18N_EN = {
   'cut.t': 'Full value: {v}',
   'scope.customise': 'Open every line',
   'scope.fold': 'Fold every line',
-  'scope.go_reco': 'Scan with recommended settings',
   'est.range': '{a} to {b} min',
   'est.queue': '{n} scans ahead of yours.',
   'est.queue1': '1 scan ahead of yours.',
@@ -832,7 +831,7 @@ const I18N_EN = {
   'scope.need_sub': 'Tick at least one subdomain.',
   'scope.need_cat': 'Tick at least one category.',
   'cap.self_over': 'This selection asks for {raw} pages, above the {cap} this instance scans per scan. Pick a lighter depth, narrow the period, or untick subdomains. {d} fits.',
-  'cap.self_near': 'This instance scans up to {cap} snapshots per scan.',
+  'cap.self_near': "This instance scans up to {cap} pages per scan.",
   'cap.self_settings': 'Change it in Settings.',
   'cap.self_api': 'That is the most one scan can list, whatever the setting.',
   // The report's own labels (summary, query bar, table, timeline, detail).
@@ -1041,7 +1040,6 @@ const I18N_EN = {
   'rp.d.indexed_partial': "(spread over the period, not all)",
   'rp.d.note': "Counted for this scan alone when it ran alone; with several scans at once, each one's figures include the others'.",
   // The scope page: depths, the lines of what will be analysed, the summary.
-  'scope.depth.h': "How deep",
   'scope.fb.or': "or launch the scan anyway",
   'scope.cats.title': "Categories",
   'scope.depth.quick': "Quick",
@@ -1050,13 +1048,8 @@ const I18N_EN = {
   'scope.depth.quick_d': "About one page a month across the archive. Enough to see the shape of the site.",
   'scope.depth.standard_d': "About four pages a month. Most findings of a mid-size site show up at this depth.",
   'scope.depth.full_d': "Every archived page in scope. The only depth that can prove a removal on rarely archived pages.",
-  'scope.depth.reco': "Recommended",
+  'scope.depth.reco': "recommended",
   'scope.depth.over': "Above the ceiling of {cap} pages",
-  'scope.page': "page",
-  'scope.pages': "pages",
-  'scope.what.h': "What will be analysed",
-  'scope.what.sub': "Open a line to change it",
-  'scope.set.period': "Period",
   'scope.set.left': "Pages left out",
   'scope.set.change': "Change",
   'scope.excl.label': "Leave out pages whose address contains",
@@ -1064,22 +1057,41 @@ const I18N_EN = {
   'scope.sum.depth': "Depth",
   'scope.n_of_m': "{n} of {m}",
   'scope.none': "None",
+  'scope.empty.none': "The Wayback Machine holds no HTML page of it, so there is nothing to scan. Check the spelling, or try the domain without its subdomain.",
+  'scope.empty.other': "Scan another domain",
+  'scope.years.h': "Archived pages per year",
+  'scope.years.how': "Click a year, or drag over several, to read only those.",
+  'scope.years.tap': "Tap a year to read only that one.",
+  'scope.years.all': "All years",
+  'scope.to': "to",
+  'scope.key.part': "read by this scan",
+  'scope.key.all': "archived",
+  'scope.year.say': "{y}: {n} archived pages, {p} read by this scan",
+  'scope.tip.all': "{n} archived",
+  'scope.tip.part': "{n} read by this scan",
+  'scope.col.time': "Expected time",
+  'scope.col.what': "What you get",
+  'scope.col.sub': "Subdomain",
+  'scope.col.path': "Path",
+  'scope.col.share': "Share",
+  'scope.h.pages_c': "Archived pages",
+  'scope.h.span': "{a} to {b}",
+  'scope.sum.read': "{n} pages to read",
+  'scope.sum.read1': "1 page to read",
+  'scope.sum.over': "{n} pages: too many for one scan.",
   'scope.left.path1': "1 section",
   'scope.left.paths': "{n} sections",
   'scope.left.words': "containing {w}",
-  'scope.year1': "one year",
-  'scope.years': "all {n} years",
-  'scope.thin': "Only {n} pages: the report will be thin. Widen the period or pick a deeper level.",
-  'scope.now': "starts right away",
-  'scope.busy': "starts when the running scan ends",
-  'scope.paused': "starts when archive.org's pause ends",
+  'scope.thin': "With so few pages the report will be thin. Widen the period or pick a deeper level.",
+  'scope.now': "It starts right away.",
+  'scope.busy': "It starts when the running scan ends.",
+  'scope.paused': "It starts when archive.org's pause ends.",
   'scope.h.page1': "archived page",
   'scope.h.pages': "archived pages",
   'scope.h.sub1': "subdomain",
   'scope.h.subs': "subdomains",
   'scope.prev.h': "You scanned this domain {a} ago",
   'scope.prev.h0': "You already scanned this domain",
-  'scope.prev.p': "A new scan adds to what you know; it does not replace that report.",
   'scope.prev.open': "Open that report",
   'scope.paths.meta': "{k} of {n} paths kept, most archived first.",
   'scope.paths.more': "Showing {s}: filter to see the others.",
@@ -1282,7 +1294,6 @@ const I18N_EN = {
   'cmp.err.error': "The comparison could not be read.",
   'cmp.back': "Back to the report",
   // Common Crawl, a second archive.
-  'cc.intro': "WayTrace reads only what the archives already hold for this domain: the Wayback Machine's captures and Common Crawl's crawls.",
   'cc.src.h': "Archive",
   'cc.src.wayback': "Wayback Machine",
   'cc.src.commoncrawl': "Common Crawl",
@@ -1290,7 +1301,6 @@ const I18N_EN = {
   'cc.srcs.h': "What each archive holds",
   'cc.f.pages': "Pages",
   'cc.f.paths': "Addresses",
-  'cc.f.hosts': "Hosts",
   'cc.f.span': "Period",
   'cc.crawls': "{n} crawls read",
   'cc.crawl': "Crawl",
@@ -1302,7 +1312,6 @@ const I18N_EN = {
   'cc.stopped.cc_budget': "request budget of the scan",
   'cc.stopped.commoncrawl_paused': "Common Crawl asked for a pause",
   'cc.stopped.blocked': "Common Crawl refused this server",
-  'cc.mode.h': "Common Crawl captures are chosen by the server",
   'cc.mode.p': "With another archive than the Wayback Machine, no list of captures is sent: the scan picks those of each archive at the standard depth. Words left out and categories still apply.",
   'cc.sum.p': "Up to {n} archived pages to choose from; the server picks them.",
   'cc.by_archive': "Seen by each archive",
@@ -1353,7 +1362,6 @@ const I18N = {
     'cut.t': 'Valeur complète : {v}',
     'scope.customise': 'Tout déplier',
     'scope.fold': 'Tout replier',
-    'scope.go_reco': 'Analyser avec les réglages conseillés',
     'est.range': '{a} à {b} min',
     'est.queue': '{n} scans en attente avant le vôtre.',
     'est.queue1': '1 scan en attente avant le vôtre.',
@@ -1430,7 +1438,6 @@ const I18N = {
     'exp.nofilters': 'Aucun filtre actif',
     'Markdown': 'Markdown', 'JSON': 'JSON', 'CSV': 'CSV', 'pages': 'pages',
     'Timeline &amp; density': 'Chronologie et densité',
-    'scope.intro': "WayTrace ne lit que ce que la <b>Wayback Machine</b> a déjà archivé pour ce domaine. Une sélection plus large veut dire un scan plus long.",
     // --- messages d'échec de scan, rédigés côté serveur (routers/scan.py) ---
     // La clé est la phrase anglaise exacte que renvoie classify_failure. Si
     // elle change là-bas sans être changée ici, t() renvoie l'anglais, ce qui
@@ -1855,12 +1862,12 @@ const I18N = {
     'most-archived paths. untick to skip a noisy section': 'pages les plus archivées. décochez pour ignorer une section bruyante',
     'filter pages…': 'filtrer les pages…',
     'Timeline & density': 'Chronologie et densité',
-    'click a year, then another, to set a range': 'cliquez sur une année, puis une autre, pour définir une plage',
     'Pick exact months': 'Choisir des mois précis',
     'Pick exact dates': 'Choisir des dates précises',
-    'snapshots per day': 'snapshots par jour',
     'all archived days': 'tous les jours archivés',
     'Done': 'Terminé',
+    'Previous month': "Mois précédent",
+    'Next month': "Mois suivant",
     'Mo': 'Lu', 'Tu': 'Ma', 'We': 'Me', 'Th': 'Je', 'Fr': 'Ve', 'Sa': 'Sa', 'Su': 'Di',
     'January': 'Janvier', 'February': 'Février', 'March': 'Mars', 'April': 'Avril',
     'May': 'Mai', 'June': 'Juin', 'July': 'Juillet', 'August': 'Août',
@@ -1944,7 +1951,6 @@ const I18N = {
     'expires': 'expire',
     'Copied ✓': 'Copié ✓',
     'Density': 'Densité',
-    'Full range': 'Plage complète',
     'Exclude URLs': 'Exclure des URL',
     'drop noisy paths by keyword (e.g. a whole blog)': 'écartez les chemins bruyants par mot-clé (ex. tout un blog)',
     'type a word, press Enter, e.g. blog': 'tapez un mot, Entrée, ex. blog',
@@ -1980,9 +1986,7 @@ const I18N = {
     'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucun snapshot HTML archivé pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
     'Archived pages were analysed but no signals matched any category. Try a wider date range or a denser snapshot selection.': "Des pages archivées ont été analysées mais aucun signal ne correspond à une catégorie. Essayez une plage de dates plus large ou une sélection plus dense.",
     'Could not enumerate subdomains': "Impossible d'énumérer les sous-domaines",
-    'No archived pages found for this domain.': "Aucune page archivée trouvée pour ce domaine.",
     'No archived pages for this domain': "Aucune page archivée pour ce domaine",
-    'The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.': "La Wayback Machine n’a aucune page HTML archivée pour ce domaine, il n’y a donc rien à analyser. Vérifiez l’orthographe, essayez sans sous-domaine, ou analysez un autre domaine.",
     // --- Category labels (English value used as key) ---
     // --- Findings count + generic description ---
     'finding': 'résultat', 'findings': 'résultats',
@@ -2024,7 +2028,7 @@ const I18N = {
     'scope.need_sub': 'Cochez au moins un sous-domaine.',
     'scope.need_cat': 'Cochez au moins une catégorie.',
     'cap.self_over': 'Cette sélection demande {raw} pages, au-dessus des {cap} que cette instance analyse par scan. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. {d} passe.',
-    'cap.self_near': "Cette instance analyse jusqu'à {cap} snapshots par scan.",
+    'cap.self_near': "Cette instance analyse jusqu'à {cap} pages par scan.",
     'cap.self_settings': 'Modifiable dans les Réglages.',
     'cap.self_api': "C'est le maximum qu'un scan peut lister, quel que soit le réglage.",
     'config.exposed': "Cette page n'a pas de mot de passe. Toute personne qui atteint cette adresse peut modifier ces réglages et redémarrer le serveur. Gardez l'instance sur un réseau de confiance.",
@@ -2237,7 +2241,6 @@ const I18N = {
     'rp.d.indexed_partial': "(réparties sur la période, pas toutes)",
     'rp.d.note': "Comptés pour ce seul scan quand il tournait seul ; avec plusieurs scans à la fois, les chiffres de chacun incluent ceux des autres.",
     // The scope page: depths, the lines of what will be analysed, the summary.
-    'scope.depth.h': "Profondeur",
     'scope.fb.or': "ou lancez quand même le scan",
     'scope.depth.quick': "Rapide",
     'scope.depth.standard': "Standard",
@@ -2245,13 +2248,8 @@ const I18N = {
     'scope.depth.quick_d': "Environ une page par mois sur toute l'archive. Assez pour voir la forme du site.",
     'scope.depth.standard_d': "Environ quatre pages par mois. La plupart des trouvailles d'un site moyen apparaissent à cette profondeur.",
     'scope.depth.full_d': "Toutes les pages archivées retenues. La seule profondeur qui peut prouver un retrait sur des pages rarement archivées.",
-    'scope.depth.reco': "Conseillé",
+    'scope.depth.reco': "conseillée",
     'scope.depth.over': "Au-delà du plafond de {cap} pages",
-    'scope.page': "page",
-    'scope.pages': "pages",
-    'scope.what.h': "Ce qui sera analysé",
-    'scope.what.sub': "Ouvrez une ligne pour la modifier",
-    'scope.set.period': "Période",
     'scope.set.left': "Pages écartées",
     'scope.set.change': "Modifier",
     'scope.excl.label': "Écarter les pages dont l'adresse contient",
@@ -2259,22 +2257,41 @@ const I18N = {
     'scope.sum.depth': "Profondeur",
     'scope.n_of_m': "{n} sur {m}",
     'scope.none': "Aucune",
+    'scope.empty.none': "La Wayback Machine ne garde aucune page HTML de ce domaine : il n'y a rien à analyser. Vérifiez l'orthographe, ou essayez le domaine sans son sous-domaine.",
+    'scope.empty.other': "Analyser un autre domaine",
+    'scope.years.h': "Pages archivées par année",
+    'scope.years.how': "Cliquez une année, ou glissez sur plusieurs, pour ne lire que celles-là.",
+    'scope.years.tap': "Touchez une année pour ne lire que celle-là.",
+    'scope.years.all': "Toutes les années",
+    'scope.to': "à",
+    'scope.key.part': "lues par ce scan",
+    'scope.key.all': "archivées",
+    'scope.year.say': "{y} : {n} pages archivées, {p} lues par ce scan",
+    'scope.tip.all': "{n} archivées",
+    'scope.tip.part': "{n} lues par ce scan",
+    'scope.col.time': "Durée estimée",
+    'scope.col.what': "Ce que ça donne",
+    'scope.col.sub': "Sous-domaine",
+    'scope.col.path': "Chemin",
+    'scope.col.share': "Part",
+    'scope.h.pages_c': "Pages archivées",
+    'scope.h.span': "{a} à {b}",
+    'scope.sum.read': "{n} pages à lire",
+    'scope.sum.read1': "1 page à lire",
+    'scope.sum.over': "{n} pages : trop pour un seul scan.",
     'scope.left.path1': "1 rubrique",
     'scope.left.paths': "{n} rubriques",
     'scope.left.words': "contenant {w}",
-    'scope.year1': "une année",
-    'scope.years': "les {n} années",
-    'scope.thin': "Seulement {n} pages : le rapport sera maigre. Élargissez la période ou choisissez une profondeur plus grande.",
-    'scope.now': "démarre tout de suite",
-    'scope.busy': "démarre à la fin du scan en cours",
-    'scope.paused': "démarre à la fin de la pause d'archive.org",
+    'scope.thin': "Avec si peu de pages, le rapport sera maigre. Élargissez la période ou choisissez une profondeur plus grande.",
+    'scope.now': "Il démarre tout de suite.",
+    'scope.busy': "Il démarre à la fin du scan en cours.",
+    'scope.paused': "Il démarre à la fin de la pause demandée par archive.org.",
     'scope.h.page1': "page archivée",
     'scope.h.pages': "pages archivées",
     'scope.h.sub1': "sous-domaine",
     'scope.h.subs': "sous-domaines",
     'scope.prev.h': "Vous avez analysé ce domaine il y a {a}",
     'scope.prev.h0': "Vous avez déjà analysé ce domaine",
-    'scope.prev.p': "Un nouveau scan s'ajoute à ce que vous savez ; il ne remplace pas ce rapport.",
     'scope.prev.open': "Ouvrir ce rapport",
     'scope.paths.meta': "{k} chemins gardés sur {n}, les plus archivés d'abord.",
     'scope.paths.more': "{s} affichés : filtrez pour voir les autres.",
@@ -2475,7 +2492,6 @@ const I18N = {
     'cmp.err.error': "La comparaison n'a pas pu être lue.",
     'cmp.back': "Retour au rapport",
     // Common Crawl, a second archive, and its settings.
-    'cc.intro': "WayTrace ne lit que ce que les archives conservent déjà pour ce domaine : les captures de la Wayback Machine et les collectes de Common Crawl.",
     'cc.src.h': "Archive",
     'cc.src.wayback': "Wayback Machine",
     'cc.src.commoncrawl': "Common Crawl",
@@ -2483,7 +2499,6 @@ const I18N = {
     'cc.srcs.h': "Ce que chaque archive contient",
     'cc.f.pages': "Pages",
     'cc.f.paths': "Adresses",
-    'cc.f.hosts': "Hôtes",
     'cc.f.span': "Période",
     'cc.crawls': "{n} collectes lues",
     'cc.crawl': "Collecte",
@@ -2495,7 +2510,6 @@ const I18N = {
     'cc.stopped.cc_budget': "budget de requêtes du scan",
     'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
-    'cc.mode.h': "Les captures Common Crawl sont choisies par le serveur",
     'cc.mode.p': "Avec une autre archive que la Wayback Machine, aucune liste de captures n'est envoyée : le scan choisit celles de chaque archive à la profondeur standard. Les mots écartés et les catégories s'appliquent toujours.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
     'cc.by_archive': "Vu par chaque archive",
@@ -5437,9 +5451,8 @@ const SCOPE_DEPTHS = [
 const SCOPE_STANDARD = 4;
 let scopeRangeFrom = null;   // inclusive year; both null = all years (timeline highlight)
 let scopeRangeTo = null;
-let scopeRangeAnchor = null;  // first click of an in-progress range selection
 // Month-precise range ("YYYY-MM" | null), the source of truth for selection.
-// Year-bar clicks set it to that year's 01..12; the homepage calendar can set
+// A choice of years sets it to their 01..12; the homepage calendar can set
 // exact months. Kept in sync with scopeRangeFrom/To (years) for the histogram.
 let scopeMonthFrom = null;
 let scopeMonthTo = null;
@@ -5543,7 +5556,7 @@ function _renderScopeSource() {
   const box = document.getElementById('scope-src');
   if (!box) return;
   if (!_ccOn() || scopeFallback) { box.hidden = true; return; }
-  box.innerHTML = `<span class="ov" id="scope-src-h">${esc(t('cc.src.h'))}</span>`
+  box.innerHTML = `<span id="scope-src-h">${esc(t('cc.src.h'))}</span>`
     + `<div class="seg" role="radiogroup" aria-labelledby="scope-src-h">`
     + SCOPE_SOURCES.map(s => `<button type="button" class="seg-opt${s === scopeSource ? ' active' : ''}" role="radio" aria-checked="${s === scopeSource}"`
       + ` data-src="${s}" onclick="scopeSetSource(${jsArg(s)})">${esc(t('cc.src.' + s))}</button>`).join('')
@@ -5566,28 +5579,27 @@ function _ccStoppedText(code) {
 function _scopeSourcesHTML(src) {
   if (!src) return '';
   const wb = src.wayback || {}, cc = src.commoncrawl || {};
-  const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '';
-  const facts = (o) => `<dl class="r2-facts">`
-    + `<div><dt>${esc(t('cc.f.pages'))}</dt><dd>${nfmt(o.html_snapshots || 0)}</dd></div>`
-    + `<div><dt>${esc(t('cc.f.paths'))}</dt><dd>${nfmt(o.unique_paths || 0)}</dd></div>`
-    + `<div><dt>${esc(t('cc.f.hosts'))}</dt><dd>${nfmt(o.hosts || 0)}</dd></div>`
-    + (span(o.date_range) ? `<div><dt>${esc(t('cc.f.span'))}</dt><dd>${esc(span(o.date_range))}</dd></div>` : '')
-    + `</dl>`;
+  const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '·';
+  const row = (name, o) => `<tr><th scope="row">${esc(name)}</th><td class="t-num">${nfmt(o.html_snapshots || 0)}</td>`
+    + `<td class="t-num">${nfmt(o.unique_paths || 0)}</td><td class="t-num">${nfmt(o.hosts || 0)}</td><td class="t-date">${esc(span(o.date_range))}</td></tr>`;
   const crawls = Array.isArray(cc.crawls) ? cc.crawls : [];
-  const ccBody = cc.available === false
-    ? `<p class="u-note">${esc(_failureText(cc.error))}</p>`
-    : facts(cc)
-      + (crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
-        + `<table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
-        + `<th scope="col" class="t-num">${esc(t('cc.read'))}</th><th scope="col" class="t-num">${esc(t('cc.usable'))}</th><th scope="col"></th></tr></thead><tbody>`
-        + crawls.map(c => `<tr><td class="mono">${esc(c.id || '')}</td><td class="mono">${esc((c.from || '') + ' → ' + (c.to || ''))}</td>`
-          + `<td class="t-num">${esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0)))}</td>`
-          + `<td class="t-num">${nfmt(c.usable || 0)}</td><td>${c.error ? `<span class="tag tag-warn">${esc(_ccStoppedText(c.error))}</span>` : ''}</td></tr>`).join('')
-        + `</tbody></table></details>` : '')
-      + (cc.partial ? `<p class="u-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '');
-  return `<section class="src-cards" aria-labelledby="scope-srcs-h"><h2 class="ov" id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2>`
-    + `<div class="src-grid"><div class="card src-card"><b class="src-name">${esc(t('cc.src.wayback'))}</b>${facts(wb)}</div>`
-    + `<div class="card src-card"><b class="src-name">${esc(t('cc.src.commoncrawl'))}</b>${ccBody}</div></div></section>`;
+  return `<section class="sc-sec" aria-labelledby="scope-srcs-h"><div class="sc-h"><h2 id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2></div>`
+    + `<div class="sc-wide"><table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.src.h'))}</th><th scope="col" class="t-right">${esc(t('cc.f.pages'))}</th>`
+    + `<th scope="col" class="t-right">${esc(t('cc.f.paths'))}</th><th scope="col" class="t-right">${esc(t('Subdomains'))}</th><th scope="col">${esc(t('cc.f.span'))}</th></tr></thead><tbody>`
+    + row(t('cc.src.wayback'), wb)
+    + (cc.available === false
+      ? `<tr><th scope="row">${esc(t('cc.src.commoncrawl'))}</th><td colspan="4">${esc(_failureText(cc.error))}</td></tr>`
+      : row(t('cc.src.commoncrawl'), cc))
+    + `</tbody></table></div>`
+    + (cc.available !== false && cc.partial ? `<p class="sc-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '')
+    + (cc.available !== false && crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
+      + `<div class="sc-wide"><table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
+      + `<th scope="col" class="t-right">${esc(t('cc.read'))}</th><th scope="col" class="t-right">${esc(t('cc.usable'))}</th><th scope="col">${esc(t('rp.col.state'))}</th></tr></thead><tbody>`
+      + crawls.map(c => `<tr><th scope="row">${esc(c.id || '')}</th><td class="t-date">${esc((c.from || '') + ' → ' + (c.to || ''))}</td>`
+        + `<td class="t-num">${esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0)))}</td>`
+        + `<td class="t-num">${nfmt(c.usable || 0)}</td><td>${c.error ? esc(_ccStoppedText(c.error)) : ''}</td></tr>`).join('')
+      + `</tbody></table></div></details>` : '')
+    + `</section>`;
 }
 // A source other than the Wayback Machine has no selection of captures here:
 // the server picks those of each archive. The settings that make one are
@@ -5598,26 +5610,19 @@ function _scopeSourceMode() {
     const e = document.getElementById(id);
     if (e && other) e.style.display = 'none';
   });
-  // The opening sentence names the archives this scan reads.
-  const intro = document.querySelector('.scope-intro'), introCc = document.getElementById('scope-intro-cc');
-  if (intro && introCc) { intro.hidden = other; introCc.hidden = !other; }
   const note = document.getElementById('scope-src-note');
   if (note) {
     note.hidden = !other;
-    if (other) note.innerHTML = icon('info') + `<div class="callout-body"><span class="callout-title">${esc(t('cc.mode.h'))}</span>${esc(t('cc.mode.p'))}</div>`;
+    if (other) note.textContent = t('cc.mode.p');
   }
   const panel = document.getElementById('scope-sources');
   if (panel) { panel.innerHTML = _scopeSourcesHTML(_scopeSources); panel.hidden = !_scopeSources; }
 }
-function _scopeOtherSummary(what) {
+function _scopeOtherSummary() {
   const src = _scopeSources || {};
   const n = scopeSource === 'commoncrawl' ? ((src.commoncrawl || {}).html_snapshots || 0)
     : ((src.wayback || {}).html_snapshots || 0) + ((src.commoncrawl || {}).html_snapshots || 0);
-  const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '';
-  return `<p class="sum-big"><b class="scope-est-n">${esc(t('cc.src.' + scopeSource))}</b></p>`
-    + `<p class="sum-warn">${esc(t('cc.sum.p').replace('{n}', nfmt(n)))}</p>`
-    + `<dl class="sum-facts">${fact(t('scope.sum.depth'), t('scope.depth.standard'))}${fact(t('scope.set.left'), what.paths)}${fact(t('scope.cats.title'), what.cats)}</dl>`
-    + `<p class="sum-compact">${esc(t('cc.src.' + scopeSource))}</p>`;
+  return `<p class="sum-line">${esc(t('cc.sum.p').replace('{n}', nfmt(n)))}</p>`;
 }
 
 /* While archive.org lists the captures: the shape of the page to come,
@@ -5637,6 +5642,7 @@ function _scopeWaitStart(domain) {
   }, 500);
 }
 function _scopeLoadingOff() {
+  patienceStop($('scope-patience'));   // or its sentence stays on the page it waited for
   $('scope-loading').style.display = 'none';
   clearInterval(_scopeWaitTimer);
   _scopeWaitTimer = null;
@@ -5656,7 +5662,7 @@ async function loadScope(domain) {
   scopeExcludedPaths = new Set();
   scopeExcludeKeywords = [];
   scopeFallback = false;
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null; scopeDensityIdx = SCOPE_STANDARD;
+  scopeRangeFrom = null; scopeRangeTo = null; scopeDensityIdx = SCOPE_STANDARD;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
   $('scope-domain').textContent = domain;
@@ -5666,15 +5672,15 @@ async function loadScope(domain) {
   $('scope-launch-btn').disabled = false;
   $('scope-launch-btn').classList.remove('is-blocked');
   $('scope-sub').textContent = '';
-  { const intro = document.querySelector('.scope-intro'); if (intro) { intro.style.display = ''; intro.hidden = false; } }
-  { const ic = $('scope-intro-cc'); if (ic) ic.hidden = true; }
   { const fb = $('scope-fallback-actions'); if (fb) { fb.hidden = true; fb.innerHTML = ''; } }
   // A fallback page hid what needs the index; a retry that reads it shows
   // those again.
   ['scope-depth', 'scope-set-period', 'scope-card-subs'].forEach(id => { const e = $(id); if (e) e.style.display = ''; });
   { const o = $('scope-output'); if (o) o.classList.remove('is-fallback'); }
+  { const e = $('scope-estimate'); if (e) e.style.display = ''; }
+  $('scope-launch-btn').classList.add('btn-primary');
   { const p = $('scope-prev'); if (p) { p.hidden = true; p.innerHTML = ''; } }
-  { const c = $('scope-depth-cards'); if (c) c.innerHTML = ''; }
+  { const c = $('scope-depth-rows'); if (c) c.innerHTML = ''; }
   { const p = $('scope-sources'); if (p) { p.hidden = true; p.innerHTML = ''; } }
   { const n = $('scope-src-note'); if (n) n.hidden = true; }
   _scopeHeadArgs = null;
@@ -5781,11 +5787,12 @@ function _scopeHead(n, subs) {
   n = Number(n) || 0;
   const firsts = subs.map(s => s.first).filter(Boolean).sort();
   const lasts = subs.map(s => s.last).filter(Boolean).sort();
-  const span = firsts.length && lasts.length ? `${firsts[0]} → ${lasts[lasts.length - 1]}` : '';
+  const span = firsts.length && lasts.length
+    ? t('scope.h.span').replace('{a}', _monthName(firsts[0])).replace('{b}', _monthName(lasts[lasts.length - 1])) : '';
   const k = subs.length;
-  $('scope-sub').innerHTML = `<span class="scope-meta"><span><b>${nfmt(n)}</b> ${esc(t(n === 1 ? 'scope.h.page1' : 'scope.h.pages'))}</span>`
-    + `<span><b>${nfmt(k)}</b> ${esc(t(k === 1 ? 'scope.h.sub1' : 'scope.h.subs'))}</span>`
-    + (span ? `<span class="mono">${esc(span)}</span>` : '') + `</span>`;
+  $('scope-sub').innerHTML = `<p class="scope-meta"><span>${nfmt(n)} ${esc(t(n === 1 ? 'scope.h.page1' : 'scope.h.pages'))}</span>`
+    + `<span>${nfmt(k)} ${esc(t(k === 1 ? 'scope.h.sub1' : 'scope.h.subs'))}</span>`
+    + (span ? `<span>${esc(span)}</span>` : '') + `</p>`;
 }
 
 /* A report of this domain already kept here (UX-34): said before the choice,
@@ -5804,9 +5811,7 @@ async function _scopePrevious(domain) {
     const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
     const ago = (Date.now() - when.getTime()) / 1000;
     const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
-    box.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>`
-      + `<div class="callout-body"><span class="callout-title">${esc(head)}</span>${esc(t('scope.prev.p'))}</div>`
-      + `<div class="callout-actions"><a class="btn btn-sm" href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a></div>`;
+    box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
     box.hidden = false;
   } catch (_) {}
 }
@@ -5839,7 +5844,6 @@ function _applyScopePrefill() {
 function showScopeEmpty(refused) {
   _scopeLoadingOff();
   $('scope-adv').style.display = 'none';
-  { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   const sub = $('scope-sub'); if (sub) sub.textContent = '';
   const el = $('scope-empty');
   if (!el) return;
@@ -5879,23 +5883,23 @@ function showFallbackScopeUI(domain, detailMsg) {
   if ($('scope-depth')) $('scope-depth').style.display = 'none';
   if ($('scope-set-period')) $('scope-set-period').style.display = 'none';
   { const o = $('scope-output'); if (o) o.classList.add('is-fallback'); }
-  // The guided intro describes the 1/2/3 cards, which are hidden in fallback.
-  { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   $('scope-sub').innerHTML =
-    '<b>' + t('We could not read the archive index for this domain.') + '</b> '
-    + t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.')
-    + ' ' + t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')
-    + (detailMsg ? '<br><span style="color:var(--text-dim)">' + esc(String(detailMsg)) + '</span>' : '');
+    '<h2 class="sc-lead">' + esc(t('We could not read the archive index for this domain.')) + '</h2><p>'
+    + esc(t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.'))
+    + ' ' + esc(t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')) + '</p>'
+    + (detailMsg ? '<p>' + esc(String(detailMsg)) + '</p>' : '');
 
   // Retry first, launch anyway second. The retry replays the preflight, which
   // is one request, against a scan that costs thousands and holds the queue.
   const actions = $('scope-fallback-actions');
   if (actions) {
     actions.innerHTML =
-      '<button type="button" class="btn" id="scope-retry-preflight">'
+      '<button type="button" class="btn btn-primary" id="scope-retry-preflight">'
       + esc(t('Try reading the index again')) + '</button>'
       + '<span class="scope-fb-hint">' + esc(t('scope.fb.or')) + '</span>';
     actions.hidden = false;
+    // One main action on the page, and here it is the retry.
+    $('scope-launch-btn').classList.remove('btn-primary');
     const retry = $('scope-retry-preflight');
     if (retry) retry.addEventListener('click', () => { actions.hidden = true; loadScope(domain); });
   }
@@ -5921,17 +5925,16 @@ function renderScopeSubList() {
   if (!list) return;
   const q = ($('scope-sub-filter')?.value || '').trim().toLowerCase();
   const rows = _scopeSubSorted().filter(s => !q || s.subdomain.toLowerCase().includes(q));
+  const a = document.activeElement, at = a && list.contains(a) ? a.dataset.sub : null;
   list.innerHTML = rows.map(s => {
     const on = scopeCheckedSubs.has(s.subdomain);
-    const pad = _scopeSubDepth(s.subdomain) * 16;
-    return `<label class="scope-item${on ? ' checked' : ''}">
-        <input type="checkbox" ${on ? 'checked' : ''} onchange="onScopeSubToggle(${jsArg(s.subdomain)}, this.checked)">
-        <div class="scope-item-name"><span class="scope-item-indent" style="width:${pad}px"></span>${esc(s.subdomain)}</div>
-        <div class="scope-item-count">${nfmt(s.snapshot_count)} ${
-          s.snapshot_count === 1 ? t('snapshot') : t('snapshots')}</div>
-        <div class="scope-item-range">${s.first || '?'} - ${s.last || '?'}</div>
-      </label>`;
+    return `<tr class="scope-item${on ? ' checked' : ''}"><td class="c-name"><label style="--in:${_scopeSubDepth(s.subdomain)}">`
+      + `<input type="checkbox" data-sub="${escAttr(s.subdomain)}"${on ? ' checked' : ''} onchange="onScopeSubToggle(${jsArg(s.subdomain)}, this.checked)">`
+      + `<span class="scope-item-name">${esc(s.subdomain)}</span></label></td>`
+      + `<td class="t-num c-n" data-u="${escAttr(t('ms.pages'))}">${nfmt(s.snapshot_count)}</td><td class="t-date c-d">${esc(s.first || '·')}</td><td class="t-date c-d">${esc(s.last || '·')}</td></tr>`;
   }).join('');
+  // Drawn again by the box that was ticked: it keeps the focus.
+  if (at != null) [...list.querySelectorAll('input')].find(i => i.dataset.sub === at)?.focus();
   const meta = $('scope-sub-meta');
   if (meta) meta.textContent = t('scope.n_of_m').replace('{n}', nfmt(scopeCheckedSubs.size)).replace('{m}', nfmt(scopeSubdomains.length));
 }
@@ -5942,12 +5945,6 @@ function onScopeSubToggle(name, checked) {
   renderScopeTimeline();
 }
 
-function toggleAllScopes() {
-  const allOn = scopeCheckedSubs.size === scopeSubdomains.length;
-  scopeCheckedSubs = allOn ? new Set() : new Set(scopeSubdomains.map(s => s.subdomain));
-  renderScopeSubList();
-  renderScopeTimeline();
-}
 // Two buttons that each say what they do, like the category list further
 // down the page, instead of one whose effect depended on the current state.
 function setAllScopes(on) {
@@ -5994,8 +5991,8 @@ async function _loadScopeCap() {
   _scopeCap = (ceiling != null && ceiling > 0) ? Math.min(ceiling, bound) : bound;
 }
 
-// --- Pages / paths (step 2): show the most-archived paths with their share
-// of all snapshots, colour-coded, and let the user untick noisy sections. ---
+// --- Pages / paths: the most archived paths with their share of the whole,
+// each with a box to leave it out. ---
 function renderScopePaths() {
   const card = $('scope-card-paths'), list = $('scope-paths-list');
   if (!list) return;
@@ -6007,22 +6004,15 @@ function renderScopePaths() {
   const sorted = groups.slice().sort((a, b) => (b.count || 0) - (a.count || 0));
   const filtered = sorted.filter(pg => !q || pg.path.toLowerCase().includes(q));
   const shown = filtered.slice(0, 60);
+  const a = document.activeElement, at = a && list.contains(a) ? a.dataset.path : null;
   list.innerHTML = shown.map(pg => {
-    const pct = (pg.count || 0) / total * 100;
-    // Colour code: a path that dominates the archive is likely noise worth
-    // dropping (red), a sizable share is amber, the long tail is neutral/green.
-    const lvl = pct >= 35 ? 'lvl-red' : (pct >= 12 ? 'lvl-amber' : '');
     const off = scopeExcludedPaths.has(pg.path);
-    const pctTxt = pct >= 10 ? pct.toFixed(0) + '%' : pct.toFixed(1) + '%';
-    return `<label class="scope-path${off ? ' excluded' : ''}" title="${escAttr(pg.path)} · ${nfmt(pg.count || 0)} ${escAttr(t('snapshots'))}">
-        <input type="checkbox" ${off ? '' : 'checked'} onchange="onScopePathToggle(${jsArg(pg.path)}, this.checked)">
-        <span class="scope-path-name">${esc(pg.path)}</span>
-        <span class="scope-path-share">
-          <span class="scope-path-bar ${lvl}"><i style="width:${Math.max(3, pct).toFixed(1)}%"></i></span>
-          <span class="scope-path-pct">${pctTxt}</span>
-        </span>
-      </label>`;
+    return `<tr class="scope-path${off ? ' excluded' : ''}"><td class="c-name"><label>`
+      + `<input type="checkbox" data-path="${escAttr(pg.path)}"${off ? '' : ' checked'} onchange="onScopePathToggle(${jsArg(pg.path)}, this.checked)">`
+      + `<span class="scope-path-name">${esc(pg.path)}</span></label></td>`
+      + `<td class="t-num c-n">${nfmt(pg.count || 0)}</td><td class="t-num c-pc">${esc(_pct((pg.count || 0) / total))}</td></tr>`;
   }).join('');
+  if (at != null) [...list.querySelectorAll('input')].find(i => i.dataset.path === at)?.focus();
   const meta = $('scope-paths-meta');
   if (meta) {
     // The list stops at 60 paths: said, with the way to the others (UX-25).
@@ -6030,6 +6020,11 @@ function renderScopePaths() {
     meta.textContent = t('scope.paths.meta').replace('{k}', nfmt(kept)).replace('{n}', nfmt(groups.length))
       + (filtered.length > shown.length ? ' ' + t('scope.paths.more').replace('{s}', nfmt(shown.length)) : '');
   }
+}
+// A share as each language writes it: "3.9%", "3,9 %".
+function _pct(x) {
+  const d = x < 0.0995 ? 1 : 0;
+  return x.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-US', { style: 'percent', minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
 function onScopePathToggle(path, checked) {
@@ -6059,7 +6054,7 @@ function renderScopeChips() {
   const el = $('scope-excl-chips');
   if (!el) return;
   el.innerHTML = scopeExcludeKeywords.map(k =>
-    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="remove" onclick="removeScopeKeyword(${jsArg(k)})">${icon('x')}</button></span>`
+    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', () => k))}" onclick="removeScopeKeyword(${jsArg(k)})">${icon('x')}</button></span>`
   ).join('');
 }
 function renderScopePresets() {
@@ -6067,7 +6062,7 @@ function renderScopePresets() {
   if (!el) return;
   const avail = SCOPE_EXCL_PRESETS.filter(p => !scopeExcludeKeywords.includes(p));
   el.innerHTML = avail.length
-    ? esc(t('scope.common')) + ' ' + avail.map(p => `<button type="button" class="btn btn-ghost btn-sm" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
+    ? esc(t('scope.common')) + ' ' + avail.map(p => `<button type="button" class="btn btn-ghost" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
     : '';
 }
 
@@ -6239,59 +6234,66 @@ function _scopeAssembleSelected() {
   return picked.map(s => ({ timestamp: s.ts, url: s.url }));
 }
 
+/* The archive, a bar a year: what it holds of the parts kept, and in the
+   accent what this scan will read of it. The period is chosen on the bars, as
+   on the strata of a report: a click takes a year, a drag a range, the same
+   years again lift the choice. */
 function renderScopeTimeline() {
-  const card = $('scope-card-timeline'), host = $('scope-histogram');
-  if (!host) return;
-  const hosts = _scopeCheckedHosts();
-  const kws = scopeExcludeKeywords;
-  const scoped = _scopeSnaps().filter(s =>
-    hosts.has(s.host) && !kws.some(kw => s.url.toLowerCase().includes(kw)));
-  if (!scoped.length) { if (card) card.style.display = 'none'; updateScopeEstimate(); return; }
-  if (card) card.style.display = '';
-  const counts = {};
-  for (const s of scoped) counts[s.year] = (counts[s.year] || 0) + 1;
-  const yrs = Object.keys(counts).map(Number);
-  const minY = Math.min(...yrs), maxY = Math.max(...yrs);
-  const maxC = Math.max(...Object.values(counts));
-  let bars = '';
-  for (let y = minY; y <= maxY; y++) {
-    const c = counts[y] || 0;
-    const h = maxC ? Math.max(2, Math.round(c / maxC * 100)) : 2;
-    const inRange = (scopeRangeFrom == null || y >= scopeRangeFrom) &&
-                    (scopeRangeTo == null || y <= scopeRangeTo);
-    const picked = inRange && (scopeRangeFrom != null || scopeRangeTo != null);
-    bars += `<button type="button" class="scope-bar${inRange ? ' in-range' : ''}" aria-pressed="${picked}" `
-      + `data-year="${y}" onclick="onScopeBar(${Number(y)})" title="${y}: ${nfmt(c)} ${escAttr(t('snapshots'))}" `
-      + `style="--h:${h}%"><span class="scope-bar-fill"></span>`
-      + `<span class="scope-bar-yr">'${(y + '').slice(2)}</span></button>`;
-  }
-  host.innerHTML = bars;
   updateScopeEstimate();
   if ($('scal-pop') && !$('scal-pop').hidden) scalRender();
 }
+function _scopeDrawYears(picked) {
+  const host = $('scope-histogram'), card = $('scope-card-timeline');
+  if (!host) return;
+  const all = new Map(), read = new Map();
+  for (const s of _scalScoped()) all.set(s.year, (all.get(s.year) || 0) + 1);
+  for (const p of picked || []) { const y = Number(p.timestamp.slice(0, 4)); read.set(y, (read.get(y) || 0) + 1); }
+  const rows = Years.fill([...all].map(([y, n]) => ({ y, n, part: read.get(y) || 0 })));
+  if (card) card.style.display = rows.length ? '' : 'none';
+  if (!rows.length) return;
+  const by = new Map(rows.map(r => [r.y, r]));
+  host.innerHTML = Years.html(rows, { from: scopeRangeFrom, to: scopeRangeTo, aria: t('scope.years.h'),
+    say: (r) => t('scope.year.say').replace('{y}', r.y).replace('{n}', nfmt(r.n)).replace('{p}', nfmt(r.part || 0)) });
+  Years.bind(host, {
+    tip: (y) => { const r = by.get(y) || { n: 0 };
+      return `<span class="st-tip-h">${Number(y)}</span><span>${esc(t('scope.tip.all').replace('{n}', nfmt(r.n)))}</span><span>${esc(t('scope.tip.part').replace('{n}', nfmt(r.part || 0)))}</span>`; },
+    onPick: (a, b) => { if (scopeRangeFrom === a && scopeRangeTo === b) resetScopeRange(); else scopePickYears(a, b); },
+  });
+  const lo = rows[0].y, hi = rows[rows.length - 1].y;
+  const opts = (sel) => rows.map(r => `<option value="${r.y}"${r.y === sel ? ' selected' : ''}>${r.y}</option>`).join('');
+  const clamp = (y, or) => (y == null ? or : Math.min(hi, Math.max(lo, y)));
+  $('scope-y0').innerHTML = opts(clamp(scopeRangeFrom, lo));
+  $('scope-y1').innerHTML = opts(clamp(scopeRangeTo, hi));
+  const some = scopeDayFrom != null || scopeDayTo != null;
+  $('scope-all-years').hidden = !some;
+  // Exact dates only: whole years are already in the two lists.
+  const whole = !some || ((!scopeDayFrom || scopeDayFrom.endsWith('0101')) && (!scopeDayTo || scopeDayTo.endsWith('1231')));
+  $('scope-val-period').textContent = whole ? '' : `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`;
+}
 
-function onScopeBar(y) {
-  if (scopeRangeAnchor == null) {
-    scopeRangeAnchor = y; scopeRangeFrom = y; scopeRangeTo = y;
-  } else {
-    scopeRangeFrom = Math.min(scopeRangeAnchor, y);
-    scopeRangeTo = Math.max(scopeRangeAnchor, y);
-    scopeRangeAnchor = null;
-  }
-  // Clicking a year selects whole years; widen the day + month range to match
-  // so the precise filter and the calendar stay consistent.
+// Whole years, from the bars or the lists; the day and month ranges widen to
+// match, so the filter and the calendar stay consistent.
+function scopePickYears(a, b) {
+  scopeRangeFrom = Math.min(a, b); scopeRangeTo = Math.max(a, b);
   scopeMonthFrom = scopeRangeFrom + '-01';
   scopeMonthTo = scopeRangeTo + '-12';
   scopeDayFrom = '' + scopeRangeFrom + '0101';
   scopeDayTo = '' + scopeRangeTo + '1231';
   renderScopeTimeline();
 }
+function scopePeriodFromLists() {
+  const a = $('scope-y0'), y0 = Number(a.value), y1 = Number($('scope-y1').value);
+  const first = Number(a.options[0].value), last = Number(a.options[a.options.length - 1].value);
+  if (y0 === first && y1 === last) resetScopeRange(); else scopePickYears(y0, y1);
+}
 
 function resetScopeRange() {
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null;
+  const had = document.activeElement === $('scope-all-years');
+  scopeRangeFrom = null; scopeRangeTo = null;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
   renderScopeTimeline();
+  if (had) $('scope-y0').focus();   // the button goes with the choice it lifts
 }
 
 // --- Precise day-by-day calendar (step 3): a popup showing per-day archive
@@ -6392,23 +6394,23 @@ function scalRender() {
     const intensity = maxC && c ? (0.25 + 0.75 * c / maxC).toFixed(2) : 0;
     const dot = c > 0 ? `<span class="scal-dot" style="opacity:${intensity}"></span>` : '';
     cells += `<button type="button" class="${cls}" onclick="scalPick(${jsArg(key)})" onmouseenter="scalHoverDay(${jsArg(key)})"`
-      + ` title="${_fmtDay(key)}: ${c} snapshot${c === 1 ? '' : 's'}">${d}${dot}</button>`;
+      + ` title="${escAttr(`${_fmtDay(key)}: ${nfmt(c)} ${t(c === 1 ? 'scope.h.page1' : 'scope.h.pages')}`)}">${d}${dot}</button>`;
   }
   const sel = (scopeDayFrom || scopeDayTo)
     ? `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`
     : (t('all archived days') || 'all archived days');
   pop.innerHTML = `
     <div class="mrp-cal-head">
-      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(-1)" aria-label="Previous month">${icon('chevron-left')}</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(-1)" aria-label="${escAttr(t('Previous month'))}">${icon('chevron-left')}</button>
       <span class="mrp-cal-year">${t(monthNames[scalViewM]) || monthNames[scalViewM]} ${scalViewY}</span>
-      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(1)" aria-label="Next month">${icon('chevron-right')}</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(1)" aria-label="${escAttr(t('Next month'))}">${icon('chevron-right')}</button>
     </div>
     <div class="scal-wdrow">${wd}</div>
     <div class="scal-daygrid" onmouseleave="scalHoverDay(null)">${cells}</div>
-    <div class="scal-legend"><i></i> ${t('snapshots per day')} · <span style="color:var(--text-dim)">${sel}</span></div>
+    <p class="scal-legend">${esc(sel)}</p>
     <div class="mrp-manual">
-      <button type="button" class="btn btn-sm mrp-set" onclick="scalResetRange()">${t('Full range')}</button>
-      <button type="button" class="btn btn-sm mrp-set" style="margin-left:auto" onclick="scalClose()">${t('Done') || 'Done'}</button>
+      <button type="button" class="btn btn-ghost" onclick="scalResetRange()">${esc(t('scope.years.all'))}</button>
+      <button type="button" class="btn scal-done" onclick="scalClose()">${esc(t('Done'))}</button>
     </div>`;
 }
 
@@ -6438,13 +6440,13 @@ function scalPick(key) {
 function scalResetRange() {
   scopeDayFrom = null; scopeDayTo = null;
   scopeMonthFrom = null; scopeMonthTo = null;
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null;
+  scopeRangeFrom = null; scopeRangeTo = null;
   scalAnchor = null; scalHover = null;
   renderScopeTimeline();
   scalRender();
 }
 
-// One of the three depths, picked on its card.
+// One of the three depths, picked on its line.
 function scopePickDepth(idx) {
   scopeDensityIdx = idx;
   updateScopeEstimate();
@@ -6482,56 +6484,53 @@ function _scopeDepthName(idx) {
   return d ? t('scope.depth.' + d.key) : t(SCOPE_DENSITY[idx].label);
 }
 
-/* The three depth cards, measured on the current selection. Built once, then
-   updated in place, so a radio that has the focus keeps it while the counts
-   change around it. A depth over the ceiling cannot be picked, and says why. */
+/* The three depths, a line each, measured on the current selection. Built
+   once, then updated in place, so a radio that has the focus keeps it while
+   the counts change around it. A depth over the ceiling cannot be picked, and
+   says why. */
 function _renderScopeDepths(st) {
-  const host = $('scope-depth-cards');
+  const host = $('scope-depth-rows');
   if (!host) return;
   if (host.children.length !== SCOPE_DEPTHS.length) {
-    host.innerHTML = SCOPE_DEPTHS.map(d => `<label class="depth-card">`
-      + `<input type="radio" name="scope-depth" value="${d.idx}" onchange="scopePickDepth(${Number(d.idx)})">`
-      + `<span class="depth-name">${esc(t('scope.depth.' + d.key))}</span>`
-      + `<span class="depth-pages"><b></b> <span></span></span>`
-      + `<span class="depth-time"></span>`
-      + `<span class="depth-desc">${esc(t('scope.depth.' + d.key + '_d'))}</span>`
-      + (d.idx === SCOPE_STANDARD ? `<span class="tag depth-tag">${esc(t('scope.depth.reco'))}</span>` : '')
-      + `</label>`).join('');
+    host.innerHTML = SCOPE_DEPTHS.map(d => `<tr class="depth-row" onclick="scopeDepthRow(event, ${Number(d.idx)})">`
+      + `<td class="d-name"><label><input type="radio" name="scope-depth" value="${d.idx}" aria-describedby="depth-d-${d.key}" onchange="scopePickDepth(${Number(d.idx)})">`
+      + `<span>${esc(t('scope.depth.' + d.key))}</span></label>${d.idx === SCOPE_STANDARD ? ` <span class="d-reco">${esc(t('scope.depth.reco'))}</span>` : ''}</td>`
+      + `<td class="d-pages t-num" data-u="${escAttr(t('ms.pages'))}"></td><td class="d-time"></td>`
+      + `<td class="d-desc" id="depth-d-${d.key}">${esc(t('scope.depth.' + d.key + '_d'))}</td></tr>`).join('');
   }
   SCOPE_DEPTHS.forEach((d, i) => {
-    const card = host.children[i];
+    const row = host.children[i];
     const n = st.raw[d.idx];
     const over = n > _scopeCap;
-    const inp = card.querySelector('input');
+    const inp = row.querySelector('input');
     inp.checked = scopeDensityIdx === d.idx;
     inp.disabled = over && !inp.checked;
-    card.classList.toggle('is-over', over);
-    card.querySelector('.depth-pages b').textContent = nfmt(n);
-    card.querySelector('.depth-pages span').textContent = t(n === 1 ? 'scope.page' : 'scope.pages');
-    card.querySelector('.depth-time').textContent = over
+    row.classList.toggle('is-over', over);
+    row.classList.toggle('is-on', inp.checked);
+    row.querySelector('.d-pages').textContent = nfmt(n);
+    row.querySelector('.d-time').textContent = over
       ? t('scope.depth.over').replace('{cap}', nfmt(_scopeCap)) : _scopeEta(n);
   });
 }
+// The whole line picks its depth, not only the box and the name.
+function scopeDepthRow(ev, idx) {
+  if (ev.target.closest('label, input')) return;
+  const inp = ev.currentTarget.querySelector('input');
+  if (!inp || inp.disabled) return;
+  inp.checked = true;
+  inp.focus({ preventScroll: true });
+  scopePickDepth(idx);
+}
 
-/* What will be analysed, one value a line: written on the lines, and returned
-   for the summary beside the button. */
-function _scopeWhat(st) {
-  const span = st.y0 == null ? '' : st.y1 - st.y0 + 1;
-  const period = (scopeDayFrom || scopeDayTo)
-    ? `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`
-    : (span ? `${st.y0} → ${st.y1} · ` + t(span === 1 ? 'scope.year1' : 'scope.years').replace('{n}', span) : t('all dates'));
+// What is left out, on its line of the settings.
+function _scopeWhat() {
   const left = [];
   if (scopeExcludedPaths.size) {
     left.push(t(scopeExcludedPaths.size === 1 ? 'scope.left.path1' : 'scope.left.paths').replace('{n}', nfmt(scopeExcludedPaths.size)));
   }
   if (scopeExcludeKeywords.length) left.push(t('scope.left.words').replace('{w}', () => scopeExcludeKeywords.join(', ')));
-  const paths = left.length ? left.join(' · ') : t('scope.none');
-  const ofm = (n, m) => t('scope.n_of_m').replace('{n}', nfmt(n)).replace('{m}', nfmt(m));
-  const subs = ofm(scopeCheckedSubs.size, scopeSubdomains.length);
-  const cats = _scopeCatState ? ofm(_scopeCatState.set.size, _scopeCatState.choices.length) : '';
-  const pv = $('scope-val-period'); if (pv) pv.textContent = period;
-  const lv = $('scope-val-paths'); if (lv) lv.textContent = paths;
-  return { period, subs, paths, cats };
+  const lv = $('scope-val-paths');
+  if (lv) lv.textContent = left.length ? left.join(', ') : t('scope.none');
 }
 
 /* "Open every line" folds and unfolds the lines of settings at once (the
@@ -6562,7 +6561,7 @@ function _scopeLaunchLabel() {
 // A language switch redraws what the page wrote itself. No choice is lost:
 // every list is drawn from the state.
 function _scopeRelabel() {
-  const c = $('scope-depth-cards'); if (c) c.innerHTML = '';
+  const c = $('scope-depth-rows'); if (c) c.innerHTML = '';
   if (_scopeHeadArgs && !scopeFallback) _scopeHead(_scopeHeadArgs[0], _scopeHeadArgs[1]);
   renderScopeSubList();
   renderScopePaths();
@@ -6576,21 +6575,31 @@ function _scopeCustomPref() { try { return localStorage.getItem('wt_scope_custom
 function updateScopeEstimate() {
   const el = $('scope-estimate');
   if (!el) return;
-  const st = _scopeStats();
-  const what = _scopeWhat(st);
+  _scopeWhat();
   if (scopeFallback) return;
+  const b = $('scope-launch-btn'), note = $('scope-cap-note');
+  const block = (on) => { if (b) { b.disabled = on; b.classList.toggle('is-blocked', on); } };
+  const noNote = () => { if (note) { note.hidden = true; note.innerHTML = ''; } };
   if (scopeSource !== 'wayback') {
     const nothing = _scopeCatState && _scopeCatState.set.size === 0 ? t('scope.need_cat') : '';
-    el.style.display = '';
-    el.innerHTML = nothing ? `<p class="sum-warn lvl-capped"><strong>${esc(nothing)}</strong></p>` : _scopeOtherSummary(what);
-    const lb = $('scope-launch-btn');
-    if (lb) { lb.disabled = !!nothing; lb.classList.toggle('is-blocked', !!nothing); }
-    const cn = $('scope-cap-note'); if (cn) { cn.hidden = true; cn.innerHTML = ''; }
+    el.innerHTML = nothing ? `<p class="sum-line is-warn">${esc(nothing)}</p>` : _scopeOtherSummary();
+    block(!!nothing);
+    noNote();
     return;
   }
+  const st = _scopeStats();
   _renderScopeDepths(st);
-  const n = _scopeAssembleSelected().length;
-  const etaTxt = _scopeEta(n);
+  const picked = _scopeAssembleSelected(), n = picked.length;
+  _scopeDrawYears(picked);
+  const nothing = _scopeNothingTicked();
+  if (nothing) {
+    // Said where the count would be, next to the button it disables.
+    el.innerHTML = `<p class="sum-line is-warn">${esc(nothing)}</p>`;
+    block(true);
+    if (!_scopeCustomOpen()) setScopeCustom(true, false);   // the boxes to tick are in the lines
+    noNote();
+    return;
+  }
   // When it starts: after the scans ahead of it, after the one running when
   // there is a single slot (UX-27), after a pause archive.org asked for.
   const svc = _lastSvc || {};
@@ -6605,88 +6614,48 @@ function updateScopeEstimate() {
   // sampled to the cap, so it is never refused.
   const raw = st.raw[scopeDensityIdx];
   const over = raw > _scopeCap;
-  const nothing = _scopeNothingTicked();
-  const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-  const fact = (k, v, cls) => v ? `<div><dt>${esc(k)}</dt><dd${cls ? ` class="${cls}"` : ''}>${esc(v)}</dd></div>` : '';
-  const facts = `<dl class="sum-facts">`
-    + fact(t('scope.sum.depth'), _scopeDepthName(scopeDensityIdx))
-    + fact(t('scope.set.period'), what.period)
-    + fact(t('Subdomains'), what.subs)
-    + fact(t('scope.set.left'), what.paths)
-    + fact(t('scope.cats.title'), what.cats)
-    + `</dl>`;
-  if (nothing) {
-    // Said where the count would be, next to the button it disables.
-    el.style.display = '';
-    el.innerHTML = `<p class="sum-warn lvl-capped"><span class="scope-est-dot lvl-capped"></span><strong>${esc(nothing)}</strong></p>`
-      + facts + `<p class="sum-compact lvl-capped">${esc(nothing)}</p>`;
-    const b = $('scope-launch-btn');
-    if (b) { b.disabled = true; b.classList.add('is-blocked'); }
-    if (!_scopeCustomOpen()) setScopeCustom(true, false);   // the boxes to tick are in the lines
-    const capNote = $('scope-cap-note');
-    if (capNote) { capNote.hidden = true; capNote.innerHTML = ''; }
-    return;
-  }
-  const lvl = over ? 'lvl-capped' : (n < 25 ? 'lvl-thin' : 'lvl-good');
-  const shown = over ? raw : n;
-  const pagesW = t(shown === 1 ? 'scope.page' : 'scope.pages');
-  // One line under the count, only when there is something to say (UX-28).
-  const warn = over ? cap1(t('too many for one scan')) + '.' : (n < 25 ? t('scope.thin').replace('{n}', nfmt(n)) : '');
-  el.style.display = '';
-  el.innerHTML = `<p class="sum-big"><b class="scope-est-n ${lvl}">${nfmt(shown)}</b> ${esc(pagesW)}</p>`
-    + (over ? '' : `<p class="sum-time"><span class="scope-est-t">${esc(etaTxt)}</span>`
-      + (queueTxt ? ` <span class="sum-queue">· ${esc(queueTxt)}</span>` : '') + `</p>`)
-    + (warn ? `<p class="sum-warn ${lvl}"><span class="scope-est-dot ${lvl}"></span>${esc(warn)}</p>` : '')
-    + facts
-    + `<p class="sum-compact"><b class="${lvl}">${nfmt(shown)}</b> ${esc(pagesW)} · `
-    + (over ? esc(t('too many for one scan')) : esc(etaTxt)) + `</p>`;
-
+  el.innerHTML = over
+    ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
+    : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
+      + (queueTxt ? ` <span class="sum-queue">${esc(queueTxt)}</span>` : '') + `</p>`
+      // One line under the count, only when there is something to say (UX-28).
+      + (n < 25 ? `<p class="sum-warn">${esc(t('scope.thin'))}</p>` : '');
   // The launch button is the honest place to refuse: greyed out, with the two
   // levers named and one of them a single click away.
-  const btn = $('scope-launch-btn');
-  if (btn) {
-    btn.disabled = over;
-    btn.classList.toggle('is-blocked', over);
-  }
-  // Over the ceiling, a lighter depth is the first way out, on the cards. When
-  // even the lightest is over, the way out is in the lines: open them.
+  block(over);
+  // Over the ceiling, a lighter depth is the first way out, on its line. When
+  // even the lightest is over, the way out is in the settings: open them.
   if (over && st.raw[SCOPE_DEPTHS[0].idx] > _scopeCap && !_scopeCustomOpen()) setScopeCustom(true, false);
-  const note = $('scope-cap-note');
-  if (note) {
-    note.hidden = false;
-    note.classList.toggle('is-capped', over);
-    const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
-    const best = _scopeFitIdx(st.raw);
-    const fitBtn = `<button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">`
-      + `${esc(t('Fit it for me'))}</button>`;
-    // Somebody running their own instance was told to "run WayTrace locally".
-    // They are told what their instance does and where to change it instead.
-    const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
-    const b = (v) => `<strong>${esc(v)}</strong>`;
-    // The operator's ceiling is what binds, or the size of one scan request.
-    const ownTail = (_scopeCeiling != null && _scopeCeiling > 0 && _scopeCeiling <= _scopeCap)
-      ? (_lastSvc && _lastSvc.config_panel ? ` <a href="#/config">${esc(t('cap.self_settings'))}</a>` : '')
-      : ' ' + esc(t('cap.self_api'));
-    if (own) {
-      note.innerHTML = over
-        ? esc(t('cap.self_over')).replace('{raw}', b(nfmt(raw))).replace('{cap}', b(nfmt(_scopeCap)))
-            .replace('{d}', b(_scopeDepthName(best))) + ownTail + ' ' + fitBtn
-        : (raw > _scopeCap * 0.7 ? esc(t('cap.self_near')).replace('{cap}', b(nfmt(_scopeCap))) + ownTail : '');
-      if (!note.innerHTML) note.hidden = true;
-    } else if (over) {
-      note.innerHTML = (LANG === 'fr'
-        ? `Cette sélection demande <strong>${nfmt(raw)}</strong> pages, au-dessus des <strong>${nfmt(_scopeCap)}</strong> qu'un scan hébergé traite. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. <strong>${esc(_scopeDepthName(best))}</strong> passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
-        : `This selection asks for <strong>${nfmt(raw)}</strong> pages, above the <strong>${nfmt(_scopeCap)}</strong> a hosted scan handles. Pick a lighter depth, narrow the period, or untick subdomains. <strong>${esc(_scopeDepthName(best))}</strong> fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
-        + ' ' + fitBtn;
-    } else if (raw > _scopeCap * 0.7) {
-      note.innerHTML = LANG === 'fr'
-        ? `Un scan hébergé traite jusqu'à ${nfmt(_scopeCap)} pages. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
-        : `A hosted scan handles up to ${nfmt(_scopeCap)} pages. For bigger jobs you can run WayTrace locally: ${repo}.`;
-    } else {
-      note.hidden = true;
-      note.innerHTML = '';
-    }
+  if (!note) return;
+  const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
+  const best = _scopeDepthName(_scopeFitIdx(st.raw));
+  const fitBtn = ` <button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">${esc(t('Fit it for me'))}</button>`;
+  // Somebody running their own instance was told to "run WayTrace locally".
+  // They are told what their instance does and where to change it instead.
+  const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
+  // The operator's ceiling is what binds, or the size of one scan request.
+  const ownTail = (_scopeCeiling != null && _scopeCeiling > 0 && _scopeCeiling <= _scopeCap)
+    ? (_lastSvc && _lastSvc.config_panel ? ` <a href="#/config">${esc(t('cap.self_settings'))}</a>` : '')
+    : ' ' + esc(t('cap.self_api'));
+  const near = !over && raw > _scopeCap * 0.7;
+  let said = '';
+  if (own) {
+    said = over
+      ? esc(t('cap.self_over').replace('{raw}', nfmt(raw)).replace('{cap}', nfmt(_scopeCap)).replace('{d}', best)) + ownTail + fitBtn
+      : (near ? esc(t('cap.self_near').replace('{cap}', nfmt(_scopeCap))) + ownTail : '');
+  } else if (over) {
+    said = (LANG === 'fr'
+      ? `Cette sélection demande ${nfmt(raw)} pages, au-dessus des ${nfmt(_scopeCap)} qu'un scan hébergé traite. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. ${esc(best)} passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
+      : `This selection asks for ${nfmt(raw)} pages, above the ${nfmt(_scopeCap)} a hosted scan handles. Pick a lighter depth, narrow the period, or untick subdomains. ${esc(best)} fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
+      + fitBtn;
+  } else if (near) {
+    said = LANG === 'fr'
+      ? `Un scan hébergé traite jusqu'à ${nfmt(_scopeCap)} pages. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
+      : `A hosted scan handles up to ${nfmt(_scopeCap)} pages. For bigger jobs you can run WayTrace locally: ${repo}.`;
   }
+  note.innerHTML = said;
+  note.hidden = !said;
+  note.classList.toggle('is-capped', over);
 }
 
 async function launchScopedScan() {
