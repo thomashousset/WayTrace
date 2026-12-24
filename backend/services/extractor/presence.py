@@ -73,7 +73,8 @@ class Known:
     for (captures.CaptureLog.count_identical)."""
 
     def __init__(self, captures: list[dict], inventory: dict | None = None, counts=None) -> None:
-        self.captures = captures
+        # "-": the index has no digest for this one, which is no content to share.
+        self.captures = [{**r, "digest": None} if r.get("digest") == "-" else r for r in captures]
         self.answers = {e[COL["key"]]: e for e in inventory["entries"]} if inventory else {}
         self.counts = counts or (lambda row: True)
         # What the index says of the addresses the pages name, and the files
