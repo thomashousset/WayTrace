@@ -161,3 +161,16 @@ page.run("_cfgFlat = { k: { key: 'k', type: 'int', value: 5, default: 5, min: 0,
 await page.run("_cfgSyncRows(['k'], { k: 5 })"); out.hidden = reset.hidden;
 """)
     assert out == {"on": "field", "hidden": True}
+
+
+@needs_node
+def test_a_server_that_does_not_answer_is_not_a_panel_switched_off():
+    # server-cut: with the server stopped, the settings said that the panel was
+    # disabled on this instance.
+    out = _later("""
+for (const [name, answer] of [['cut', null], ['broken', 502], ['off', 404]]) {
+  page.win.fetch = async () => { if (!answer) throw new TypeError('NetworkError'); return { ok: false, status: answer, json: async () => ({}) }; };
+  await page.run('renderConfigPage()'); out[name] = [!page.el('config-disabled').hidden, !page.el('config-noanswer').hidden];
+}
+""")
+    assert out == {"cut": [False, True], "broken": [False, True], "off": [True, False]}

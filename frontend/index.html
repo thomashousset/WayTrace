@@ -553,6 +553,7 @@
     <h1 data-i18n="config.title">Settings</h1>
     <p class="themes-sub" data-i18n="config.sub">What can be changed while the server runs; the rest is set in .env. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
+    <div id="config-noanswer" class="scope-cap-note is-capped" role="alert" hidden data-i18n="cfg.noanswer">The settings could not be read: the server does not answer. Reload the page in a moment.</div>
     <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
     <label class="config-find"><span class="sr-only" data-i18n="cfg.find">find a setting…</span><span class="field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="config-find" type="search" autocomplete="off" spellcheck="false" placeholder="find a setting…" data-i18n-ph="cfg.find" oninput="configFind(this.value)"></span></label>
