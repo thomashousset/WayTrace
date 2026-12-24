@@ -148,7 +148,7 @@ def test_nothing_an_archived_page_wrote_runs_in_the_report():
                     assert re.match(r"https?://|#/s/", value), value
                 if name.startswith("on"):
                     # A call of the page's own, its arguments literals.
-                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave)\((.*)\)", value, re.S)
+                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave|CardView\.openFrom)\((.*)\)", value, re.S)
                     assert call, value
                     args = re.sub(r"(^|, )(?:this(?:\.value)?|event)(?=,|$)", r"\g<1>0", call.group(2))
                     args = re.sub(r"(^|, )'([\w-]*)'(?=,|$)", r'\g<1>"\g<2>"', args)      # a word written in app.js itself

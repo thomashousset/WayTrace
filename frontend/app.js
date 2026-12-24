@@ -548,7 +548,7 @@ function _reportTabTitle() {
   if (!job || !job.domain) return;
   const n = _r2.findings.length;
   const s = report2State;
-  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab')
+  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab') : s.view === 'cards' ? t('cd.tab')
     : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
   const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
   if (where) parts.push(where);
@@ -1115,7 +1115,7 @@ const I18N_EN = {
   'cf.sel_none': "not sorted",
   'cf.said': "{v}: {s}",
   'cf.export': "Add my case file ({n})",
-  'cf.export_d': "The state and the note of each finding, added in this browser.",
+  'cf.export_d': "The state and the note of each finding, added in this browser. What you decided of the cards goes in the HTML report only.",
   'cf.export_err': "The export could not be downloaded.",
   'rp.g.review': "case file",
   // What the other scans have too (crossscan.js).
@@ -1633,6 +1633,126 @@ const I18N_EN = {
   'hist.error': "The list of scans could not be loaded.",
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
+  'cd.colon': ": ",
+  'cd.tab': "Cards",
+  'cd.h': "Cards",
+  'cd.desc': "An identical identifier or the word of a page puts two findings on one card. A resemblance of names never does: it is only shown. A name is one card, even if two people bear it.",
+  'cd.all': "All",
+  'cd.t.person': "People and accounts",
+  'cd.t.org': "Organisations",
+  'cd.t.infra': "Infrastructure",
+  'cd.t.like': "Names to compare",
+  'cd.show': "Show",
+  'cd.k.person': "Person",
+  'cd.k.account': "Account",
+  'cd.k.mail': "E-mail address",
+  'cd.k.login': "Login",
+  'cd.k.org': "Organisation",
+  'cd.k.dom': "Mail domain",
+  'cd.k.company': "Company number",
+  'cd.k.host': "Host",
+  'cd.k.bucket': "Bucket",
+  'cd.k.tag': "Service account",
+  'cd.find': "Find a card",
+  'cd.find_ph': "a name, an address, a login",
+  'cd.none': "This scan found nothing a card can be made of: no person, account, organisation, host or service account.",
+  'cd.none_f': "No card fits these choices.",
+  'cd.none_l': "No two names look alike among these cards.",
+  'cd.c.card': "Card",
+  'cd.c.kind': "Kind",
+  'cd.c.ids': "Also on it",
+  'cd.c.first': "First seen",
+  'cd.c.last': "Last seen",
+  'cd.c.pages': "Pages",
+  'cd.c.captures': "Captures",
+  'cd.c.like': "To compare",
+  'cd.c.like_t': "Cards whose name looks like this one",
+  'cd.sort.ids': "Most findings",
+  'cd.sort.name': "Name",
+  'cd.sort.first': "First seen",
+  'cd.sort.last': "Last seen",
+  'cd.sort.captures': "Most captures",
+  'cd.sort.like': "Most names to compare",
+  'cd.more': "and {n} more",
+  'cd.next': "Show {n} more",
+  'cd.back': "All cards",
+  'cd.gone': "This card is not in this report. It may come from another scan of the site.",
+  'cd.f.seen': "{k}. From {a} to {b}, on {p} page(s) and {c} capture(s).",
+  'cd.f.dated': "{k}. From {a} to {b}.",
+  'cd.f.undated': "{k}. No date is known.",
+  'cd.f.job': "The structured data of a page gives as role: {v}.",
+  'cd.f.homonym': "The pages give this name {n} personal addresses: one person, or several with the same name.",
+  'cd.f.names': "The links to this address give several names: {v}.",
+  'cd.f.wide': "{v} is written in {n} findings of this report: as part of the site itself, it links nothing here.",
+  'cd.f.many': "{n} other cards have the name {v}: too many for a resemblance to mean anything.",
+  'cd.m.h': "On this card",
+  'cd.m.value': "Identifier",
+  'cd.m.why': "Why it is there",
+  'cd.m.act': "Decision",
+  'cd.m.anchor': "The card is made from it",
+  'cd.how.same': "Identical",
+  'cd.how.declared': "Said by a page",
+  'cd.how.reader': "Your decision",
+  'cd.how.name': "Resemblance",
+  'cd.w.acct': "the account {v}, on the same service",
+  'cd.w.page': "the page {v}, on the same service",
+  'cd.w.login': "the login {v}, letter for letter",
+  'cd.w.email': "it has the address {v}",
+  'cd.w.host': "it has the host {v}",
+  'cd.w.tag': "the account {v}",
+  'cd.w.bucket': "the bucket {v}",
+  'cd.w.siren': "the company number {v}",
+  'cd.w.vendor': "the same account, on the same service",
+  'cd.w.dom': "a shared mailbox at {v}",
+  'cd.w.gravatar': "this hash is that of {v}",
+  'cd.w.data': "the structured data of a page gives it to {n}",
+  'cd.w.link': "a link to this address has the name {n}",
+  'cd.w.site': "{n} gives {v} as its site, and this is a shared mailbox there",
+  'cd.w.reader': "you put it on this card",
+  'cd.both': "{n} capture(s) in common",
+  'cd.both_none': "no capture in common",
+  'cd.also': "also on: ",
+  'cd.sep': "Take out",
+  'cd.sep_t': "Take {v} out of this card",
+  'cd.l.h': "Names that look alike",
+  'cd.l.d': "Nothing but the name links these cards. The number of captures that show both helps to judge; it proves nothing.",
+  'cd.l.card': "Other card",
+  'cd.l.how': "What looks alike",
+  'cd.l.both': "Captures with both",
+  'cd.l.full': "the same letters: {v}",
+  'cd.l.initial': "an initial and the name: {v}",
+  'cd.l.others': "it could also be {v}",
+  'cd.unite': "Same: put together",
+  'cd.unite_t': "Put {a} and {b} on one card",
+  'cd.not': "Not the same",
+  'cd.not_t': "{a} and {b} are not the same",
+  'cd.r.h': "Linked cards",
+  'cd.r.d': "Linked, and not the same: these stay cards of their own.",
+  'cd.r.how': "Link",
+  'cd.r.org': "the structured data of a page names {v} as the employer",
+  'cd.r.several': "the pages give {v} to several names",
+  'cd.r.mailbox': "the pages give it {v}, which is not a person's own",
+  'cd.r.site': "several organisations give {v} as their site",
+  'cd.r.at': "an address at {v}",
+  'cd.r.other': "{v} is common to both, which bear two names",
+  'cd.a.h': "Kept apart by you",
+  'cd.a.undo': "Undo",
+  'cd.a.undo_t': "Let {v} be on this card again",
+  'cd.p.h': "Pages",
+  'cd.p.d': "The pages that show one of its findings at least. The dates open the captures on web.archive.org.",
+  'cd.p.page': "Page",
+  'cd.p.old': "This scan is from before WayTrace kept the captures of each finding: only one page is known for each.",
+  'cd.u.h': "Put together with another card",
+  'cd.u.l': "Its name or one of its identifiers",
+  'cd.u.none': "No other card has these words.",
+  'cd.where': "Kept in this browser only, in the case file of this domain. Nothing is sent, and a shared link does not carry it.",
+  'cd.said.unite': "{a} and {b} are on one card",
+  'cd.said.apart': "{a} and {b} are kept apart",
+  'cd.said.undo': "Decision undone",
+  'cd.fd': "Its card",
+  'cd.fd_on': "On the cards",
+  'note.named': "Name on its links",
+  'note.declared': "Said by its structured data",
   'ph.added': "{n} line(s) added",
   'ph.added_too': "{n} added",
   'ph.also': "Also show the {n} page(s) where only dates, counters or the order differ",
@@ -2414,7 +2534,7 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage et votre dossier (les statuts et les notes que vous donnez aux trouvailles, rangés sous le nom du domaine). Rien de tout cela n'est envoyé au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage et votre dossier (les statuts et les notes que vous donnez aux trouvailles, les fiches que vous réunissez ou séparez, rangés sous le nom du domaine). Rien de tout cela n'est envoyé au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
@@ -2936,7 +3056,7 @@ const I18N = {
     'cf.sel_none': "non triée",
     'cf.said': "{v} : {s}",
     'cf.export': "Y joindre mon dossier ({n})",
-    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur.",
+    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur. Vos décisions sur les fiches ne vont que dans le rapport HTML.",
     'cf.export_err': "L'export n'a pas pu être téléchargé.",
     'rp.g.review': "dossier",
     // What the other scans have too (crossscan.js).
@@ -3456,6 +3576,126 @@ const I18N = {
     'hist.error': "La liste des scans n'a pas pu être chargée.",
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
+    'cd.colon': " : ",
+    'cd.tab': "Fiches",
+    'cd.h': "Fiches",
+    'cd.desc': "Un identifiant identique ou la parole d'une page met deux trouvailles sur une même fiche. Une ressemblance de noms, jamais : elle est seulement montrée. Un nom fait une seule fiche, même porté par deux personnes.",
+    'cd.all': "Toutes",
+    'cd.t.person': "Personnes et comptes",
+    'cd.t.org': "Organisations",
+    'cd.t.infra': "Infrastructure",
+    'cd.t.like': "Noms à comparer",
+    'cd.show': "Afficher",
+    'cd.k.person': "Personne",
+    'cd.k.account': "Compte",
+    'cd.k.mail': "Adresse e-mail",
+    'cd.k.login': "Identifiant",
+    'cd.k.org': "Organisation",
+    'cd.k.dom': "Domaine de messagerie",
+    'cd.k.company': "Numéro d'entreprise",
+    'cd.k.host': "Hôte",
+    'cd.k.bucket': "Bucket",
+    'cd.k.tag': "Compte de service",
+    'cd.find': "Chercher une fiche",
+    'cd.find_ph': "un nom, une adresse, un identifiant",
+    'cd.none': "Ce scan n'a rien trouvé dont faire une fiche : ni personne, ni compte, ni organisation, ni hôte, ni compte de service.",
+    'cd.none_f': "Aucune fiche ne correspond à ces choix.",
+    'cd.none_l': "Aucun nom ne se ressemble parmi ces fiches.",
+    'cd.c.card': "Fiche",
+    'cd.c.kind': "Nature",
+    'cd.c.ids': "Aussi dessus",
+    'cd.c.first': "Vue dès",
+    'cd.c.last': "Vue jusqu'à",
+    'cd.c.pages': "Pages",
+    'cd.c.captures': "Captures",
+    'cd.c.like': "À comparer",
+    'cd.c.like_t': "Fiches dont le nom ressemble à celui-ci",
+    'cd.sort.ids': "Le plus de trouvailles",
+    'cd.sort.name': "Nom",
+    'cd.sort.first': "Première apparition",
+    'cd.sort.last': "Dernière apparition",
+    'cd.sort.captures': "Le plus de captures",
+    'cd.sort.like': "Le plus de noms à comparer",
+    'cd.more': "et {n} autre(s)",
+    'cd.next': "En montrer {n} de plus",
+    'cd.back': "Toutes les fiches",
+    'cd.gone': "Cette fiche n'est pas dans ce rapport. Elle vient peut-être d'un autre scan du site.",
+    'cd.f.seen': "{k}. Du {a} au {b}, sur {p} page(s) et {c} capture(s).",
+    'cd.f.dated': "{k}. De {a} à {b}.",
+    'cd.f.undated': "{k}. Aucune date connue.",
+    'cd.f.job': "Les données structurées d'une page donnent pour fonction : {v}.",
+    'cd.f.homonym': "Les pages donnent à ce nom {n} adresses personnelles : une personne, ou plusieurs du même nom.",
+    'cd.f.names': "Les liens vers cette adresse donnent plusieurs noms : {v}.",
+    'cd.f.wide': "{v} est écrit dans {n} trouvailles de ce rapport : il fait partie du site lui-même, et ne relie rien ici.",
+    'cd.f.many': "{n} autres fiches portent le nom {v} : trop pour qu'une ressemblance dise quelque chose.",
+    'cd.m.h': "Sur cette fiche",
+    'cd.m.value': "Identifiant",
+    'cd.m.why': "Raison",
+    'cd.m.act': "Décision",
+    'cd.m.anchor': "La fiche part de là",
+    'cd.how.same': "Identique",
+    'cd.how.declared': "Dit par une page",
+    'cd.how.reader': "Votre décision",
+    'cd.how.name': "Ressemblance",
+    'cd.w.acct': "le compte {v}, sur le même service",
+    'cd.w.page': "la page {v}, sur le même service",
+    'cd.w.login': "l'identifiant {v}, à la lettre près",
+    'cd.w.email': "elle porte l'adresse {v}",
+    'cd.w.host': "elle porte l'hôte {v}",
+    'cd.w.tag': "le compte {v}",
+    'cd.w.bucket': "le bucket {v}",
+    'cd.w.siren': "le numéro d'entreprise {v}",
+    'cd.w.vendor': "le même compte, sur le même service",
+    'cd.w.dom': "une boîte partagée de {v}",
+    'cd.w.gravatar': "cette empreinte est celle de {v}",
+    'cd.w.data': "les données structurées d'une page la donnent à {n}",
+    'cd.w.link': "un lien vers cette adresse porte le nom {n}",
+    'cd.w.site': "{n} donne {v} comme son site, et c'en est une boîte partagée",
+    'cd.w.reader': "vous l'avez mise sur cette fiche",
+    'cd.both': "{n} capture(s) en commun",
+    'cd.both_none': "aucune capture en commun",
+    'cd.also': "aussi sur : ",
+    'cd.sep': "Retirer",
+    'cd.sep_t': "Retirer {v} de cette fiche",
+    'cd.l.h': "Noms qui se ressemblent",
+    'cd.l.d': "Rien d'autre que le nom ne relie ces fiches. Le nombre de captures qui montrent les deux aide à juger ; il ne prouve rien.",
+    'cd.l.card': "Autre fiche",
+    'cd.l.how': "Ce qui se ressemble",
+    'cd.l.both': "Captures communes",
+    'cd.l.full': "les mêmes lettres : {v}",
+    'cd.l.initial': "une initiale et le nom : {v}",
+    'cd.l.others': "ce pourrait aussi être {v}",
+    'cd.unite': "Même : réunir",
+    'cd.unite_t': "Réunir {a} et {b} sur une fiche",
+    'cd.not': "Pas la même",
+    'cd.not_t': "{a} et {b} ne sont pas la même",
+    'cd.r.h': "Fiches liées",
+    'cd.r.d': "Liées, sans être la même : elles gardent chacune leur fiche.",
+    'cd.r.how': "Lien",
+    'cd.r.org': "les données structurées d'une page donnent {v} pour employeur",
+    'cd.r.several': "les pages donnent {v} à plusieurs noms",
+    'cd.r.mailbox': "les pages lui donnent {v}, qui n'appartient pas à une personne",
+    'cd.r.site': "plusieurs organisations donnent {v} comme leur site",
+    'cd.r.at': "une adresse chez {v}",
+    'cd.r.other': "{v} est commun aux deux, qui portent deux noms",
+    'cd.a.h': "Séparées par vous",
+    'cd.a.undo': "Annuler",
+    'cd.a.undo_t': "Laisser {v} revenir sur cette fiche",
+    'cd.p.h': "Pages",
+    'cd.p.d': "Les pages qui montrent au moins une de ses trouvailles. Les dates ouvrent les captures sur web.archive.org.",
+    'cd.p.page': "Page",
+    'cd.p.old': "Ce scan date d'avant que WayTrace garde les captures de chaque trouvaille : une seule page est connue pour chacune.",
+    'cd.u.h': "Réunir avec une autre fiche",
+    'cd.u.l': "Son nom ou l'un de ses identifiants",
+    'cd.u.none': "Aucune autre fiche n'a ces mots.",
+    'cd.where': "Gardé dans ce navigateur seulement, dans le dossier de ce domaine. Rien n'est envoyé, et un lien partagé ne l'emporte pas.",
+    'cd.said.unite': "{a} et {b} sont sur une même fiche",
+    'cd.said.apart': "{a} et {b} sont séparées",
+    'cd.said.undo': "Décision annulée",
+    'cd.fd': "Sa fiche",
+    'cd.fd_on': "Sur les fiches",
+    'note.named': "Nom sur ses liens",
+    'note.declared': "Dit par ses données structurées",
     'ph.added': "{n} ligne(s) ajoutée(s)",
     'ph.added_too': "{n} ajoutée(s)",
     'ph.also': "Montrer aussi les {n} page(s) où seuls des dates, des compteurs ou l'ordre diffèrent",
@@ -9070,6 +9310,7 @@ function report2KeyActivate(ev) {
 }
 function report2SetView(v) {
   if (v === 'changes') PageHistory.toList();
+  if (v === 'cards') CardView.toList();
   report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true);
   // From the selection bar ("follow in the timeline"), gone in that view.
   _r2Refocus(null, document.querySelector('#r2-query .r2-views [aria-selected="true"]'));
@@ -9168,6 +9409,7 @@ function _r2UrlQuery() {
   if (s.group && s.view === 'cats') p.set('g', s.group);
   if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
   if (s.view === 'changes') { p.set('view', 'changes'); PageHistory.write(p); }
+  if (s.view === 'cards') { p.set('view', 'cards'); CardView.write(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
   if (s.view === 'activity' && s.tlCmp.length) p.set('cmp', s.tlCmp.join(','));
@@ -9212,6 +9454,7 @@ function _r2ReadUrlState(query) {
   s.group = _r2GroupOk(p.get('g')) ? p.get('g') : '';
   s.urls = _urlsReadParams(p);
   PageHistory.read(p);
+  CardView.read(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
   s.tlCmp = (p.get('cmp') || '').split(',').map(name).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).slice(0, R2_CMP_MAX);
@@ -9764,7 +10007,7 @@ Display.onChange(() => {
   _r2MeasureQuery();
 });
 
-const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-changes', 'changes'], ['r2-vbtn-marks', 'marks']];
+const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-cards', 'cards'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-changes', 'changes'], ['r2-vbtn-marks', 'marks']];
 // The views that need the server: an offline copy has no tab for them (styles.css).
 const R2_ONLINE = ['text', 'changes'];
 function report2Render() {
@@ -9784,7 +10027,7 @@ function report2Render() {
   // filters. An offline copy has no list to filter.
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
   document.getElementById('report2')?.classList.toggle('is-norail', report2State.view === 'urls' && (IS_EXPORT || !(_urlsMeta() || {}).available));
-  document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes'].includes(report2State.view));
+  document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes', 'cards'].includes(report2State.view));
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
   const nMarks = document.getElementById('r2-nmarks');
@@ -10798,6 +11041,7 @@ function report2RenderMain() {
   if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); _r2Refocus(fk); return; }
   if (report2State.view === 'text') { main.innerHTML = ''; return; }
   if (report2State.view === 'changes') { PageHistory.render(); return; }
+  if (report2State.view === 'cards') { CardView.render(); return; }
   if (report2State.view === 'marks') { main.innerHTML = report2MarksHTML(); _r2Refocus(fk); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
@@ -11875,6 +12119,7 @@ function renderV2InLegacyView(job) {
   report2State.favAll = false;
   report2State.urls = _urlsBlank();
   PageHistory.read(new URLSearchParams());
+  CardView.read(new URLSearchParams());
   exportSkipCats = new Set();
   exportPick = null;
   _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
@@ -12524,7 +12769,8 @@ window.addEventListener('storage', (ev) => {
 function _caseExportLine() {
   const box = document.getElementById('v2-exp-case');
   if (!box) return;
-  const n = _caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0;
+  // The decisions of the cards are written in a saved report only.
+  const n = (_caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0) + (_r2.case ? _r2.case.links().length : 0);
   box.hidden = !n;
   const label = document.getElementById('v2-exp-case-l');
   if (label) label.textContent = t('cf.export').replace('{n}', nfmt(n));
@@ -12719,6 +12965,7 @@ function renderFindingDrawer(finding) {
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
     + line(t('ph.fd.page'), PageHistory.linkOf(f))
+    + line(t('cd.fd'), CardView.linkOf(f))
     + _fdNotes(f, line)
     + line(t('note.copy_url'), _safeHref(m.copy_url) && _r2IsArchive(m.copy_url) ? `<a href="${_safeHref(m.copy_url)}" target="_blank" rel="noopener noreferrer">${esc(m.copy_at || t('rp.src.page'))}</a>` : '')
     + `</dl>` + (_r2SrcDetail(f) || '');

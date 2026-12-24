@@ -49,11 +49,11 @@ def _phone_css() -> str:
 
 def test_the_view_tabs_are_words_at_every_width():
     tabs = re.findall(r'<button id="r2-vbtn-[a-z]+"[^>]*>.*?</button>', INDEX)
-    assert len(tabs) == 6
+    assert len(tabs) == 7
     for tab in tabs:
         assert 'role="tab"' in tab and 'aria-controls="r2-main"' in tab
         assert re.search(r'data-i18n="[^"]+">[\w ]+<', tab) and "<svg" not in tab
-    # On a phone the six of them scroll in their line, none is hidden.
+    # On a phone the seven of them scroll in their line, none is hidden.
     assert ".r2-views { flex: 1 1 100%;" in _phone_css() and "overflow-x: auto" in _phone_css()
     assert 'id="r2-main" role="tabpanel"' in INDEX
     # One tab in the Tab order, the arrows for the others.

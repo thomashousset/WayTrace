@@ -13,7 +13,8 @@ step, no third-party host.
   each finding, kept in the browser; `caseexport.js`, the report, the STIX
   bundle and the MISP event made from it; `eras.js`, the periods of a site;
   `crossscan.js`, what the other scans have too and the search of a value in all
-  of them; `pagehistory.js`, what changed on a page from one capture to the
+  of them; `cards.js`, which findings designate the same person, organisation
+  or host, and `cardview.js`, the view of them; `pagehistory.js`, what changed on a page from one capture to the
   next; `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.

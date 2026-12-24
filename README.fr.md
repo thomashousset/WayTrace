@@ -286,6 +286,14 @@ suivante : les lignes retirées et ajoutées, entre quelles dates, et les
 trouvailles parties avec elles. Une date, un compteur ou une ligne seulement
 déplacée sont montrés, sans être comptés.
 
+La vue Fiches réunit ce qui désigne la même personne ou le même compte, la même
+organisation ou le même élément d'infrastructure (un compte publicitaire, un
+bucket, un hôte), avec ses dates, ses pages et ses captures. Chaque trouvaille
+d'une fiche dit pourquoi elle y est : le même identifiant, ou la parole d'une
+page (les données structurées d'une personne, le texte d'un lien vers une
+adresse). Deux noms qui se ressemblent sont seulement montrés côte à côte :
+vous les réunissez ou non, et ce choix reste dans votre dossier.
+
 ## Fonctionnement
 
 ```
