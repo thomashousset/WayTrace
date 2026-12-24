@@ -150,7 +150,7 @@ def test_a_path_left_out_leaves_the_bars_too():
     out = _page("""
 page.win.__T.setLang('fr');
 page.run("onScopePathToggle('/b', false)");
-page.done({ said: /aria-label="2015 : 100 pages archivées, 50 lues par ce scan"/.test(page.el('scope-histogram').innerHTML),
+page.done({ said: /aria-label="2015\\u00a0: 100 pages archivées, 50 lues par ce scan"/.test(page.el('scope-histogram').innerHTML),
   left: page.text('scope-val-paths'), share: /91(&nbsp;|[^0-9])%/.test(page.el('scope-paths-list').innerHTML) });
 """)
     assert out["said"], "the bar still counts the pages of the path left out"

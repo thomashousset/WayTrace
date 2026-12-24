@@ -58,9 +58,9 @@ def _run(lang):
 @needs_node
 def test_french_says_chosen_why_and_what_next():
     out = _run("fr")
-    assert out["cut"] == ("Scan partiel : <b>187</b> pages lues sur les <b>514</b> choisies. "
+    assert out["cut"] == ("Scan partiel\u00a0: <b>187</b> pages lues sur les <b>514</b> choisies. "
                           "archive.org a ralenti (18 min de pause sur 25), et un scan s'arrête au bout de 25 min. "
-                          "Les <b>327</b> autres n'ont pas été lues. « Scanner plus » lance un nouveau scan : "
+                          "Les <b>327</b> autres n'ont pas été lues. «\u00a0Scanner plus\u00a0» lance un nouveau scan\u00a0: "
                           "une période plus courte lui donne moins de pages à lire.")
     assert out["full"] == ""
     # Few pauses: archive.org is not blamed.
