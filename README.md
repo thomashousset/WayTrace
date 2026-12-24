@@ -153,6 +153,10 @@ python -m waytrace scan example.com --include-subdomain shop.example.com \
 # The scans already saved, then one of them as a standalone page
 python -m waytrace list
 python -m waytrace export <url_id> -o report.html
+
+# What changed on its pages from one capture to the next
+python -m waytrace changes <url_id>
+python -m waytrace changes <url_id> --page example.com/team
 ```
 
 With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
