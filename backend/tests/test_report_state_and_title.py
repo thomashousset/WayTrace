@@ -59,7 +59,7 @@ def test_only_what_differs_from_a_fresh_report_is_written():
     # A report opens on all its findings (it opened on the first category of
     # the rail, which looked like the whole report): '__all__' is the default.
     for default in ("s.view === 'activity'", "s.presence !== 'all'", "s.openCat !== '__all__'",
-                    "!s.period", "s.sort.col === 'occ' && s.sort.dir === 'desc'"):
+                    "!s.period", "s.sort.col === 'level' && s.sort.dir === 'asc'"):
         assert default.lstrip("!") in q
 
 
