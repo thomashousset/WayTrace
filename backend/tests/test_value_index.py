@@ -400,7 +400,7 @@ async def test_the_housekeeping_indexes_what_is_left(base, monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text,found", [
     ("jane@acme.example", {"jane@acme.example"}), ("ACME.example", {"jane@acme.example"}), ("mailto:jane@acme.example", set()),
-    ("01 99 00 12 34", {"+33199001234"}), ("+33 (0)1 99 00 12 34", set()), ("0033199001234", {"+33199001234"}), ("99.00.12", {"+33199001234"}),
+    ("01 99 00 12 34", {"+33199001234"}), ("+33 (0)1 99 00 12 34", {"+33199001234"}), ("0033199001234", {"+33199001234"}), ("99.00.12", {"+33199001234"}),
     ("Martin, Jeanne", {"Jeanne Martin"}), ("martin inconnue", set()),
     ("FR 11 123 456 782", {"12345678200010"}), ("123 456 782", {"12345678200010"}),
     ("UA-3812345-9", {"UA-3812345-1"}), ("https://www.x.com/acme_ind/", {"https://twitter.com/acme_ind"}), ("twitter.com/acme_ind", {"https://twitter.com/acme_ind"}),

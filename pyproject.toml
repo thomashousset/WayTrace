@@ -16,7 +16,6 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "slow: takes more than a second",
-    "e2e: drives a real browser, opt-in with WT_E2E=1",
     "frontend_text: reads the frontend sources as text, to be rewritten with the interface",
 ]
 

@@ -37,15 +37,30 @@ python -m pytest tests -q     # a few minutes, no network needed
   or patch `fetch_cdx_snapshots` / `scrape_snapshots` as the pipeline tests do.
 - **The suite writes nothing in the repository.** Its database, log and CDX
   cache go to a temporary directory.
-- The browser tests in `tests/e2e` are skipped unless you opt in:
-  `playwright install chromium`, then `WT_E2E=1 python -m pytest tests/e2e`.
 - Lint with `ruff check .` from the repository root (`pip install ruff`; CI
   uses the version pinned in `.github/workflows/ci.yml`). The rule set in
   `pyproject.toml` is narrow on purpose: real errors only, no formatting.
 
-CI runs three jobs on every pull request: the lint, the suite on Python 3.12
-and 3.13, and a build of the Docker image followed by a smoke test (the
-container starts and answers on `/api/health`).
+CI runs four jobs on every pull request: the lint, the suite on Python 3.12
+and 3.13, the essential journeys of the interface in Firefox, and a build of
+the Docker image followed by a smoke test (the container starts and answers on
+`/api/health`).
+
+## The interface in a browser
+
+The suite reads the page as text or runs it under Node on a fake document.
+`tools/e2e` opens it in a headless Firefox, against the same synthetic archive
+as the screenshots below, and uses it with a real mouse, keyboard and finger:
+
+```bash
+backend/.venv/bin/python tools/e2e/bench.py --essential        # a few minutes
+backend/.venv/bin/python tools/e2e/bench.py --only report      # some journeys
+```
+
+A change to `frontend/` goes through it before a pull request. It fails on a
+script error, a request that fails, a control under another one, a page wider
+than its window, a keyboard left nowhere. A new thing to do on a page gets a
+journey: one function, see `tools/e2e/README.md`.
 
 ## Screenshots of the interface
 

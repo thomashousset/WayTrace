@@ -12,7 +12,7 @@ freezes the page, so the function that adds rows must never call a render of
 the whole panel, and it must hand control back to the browser between slices.
 
 These read app.js as text, like the other frontend tests here. The behaviour
-itself is driven in a browser by tests/e2e/test_report2.py.
+itself is driven in a browser by tools/e2e (report_long_lists, six_thousand_lines).
 """
 import re
 from pathlib import Path

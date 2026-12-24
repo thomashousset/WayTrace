@@ -1585,6 +1585,7 @@ const I18N_EN = {
   'wait.dates': "Each finding keeps its dates: the first and the last time it was seen.",
   'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
+  'run.q.no': "Keep waiting",
   'run.q.pos': "Position in the queue",
   'run.q.of': "{p} of {n}",
   'run.q.wait': "Estimated wait",
@@ -2674,6 +2675,7 @@ const I18N = {
     'cfg.saved': 'Enregistré.',
     'cfg.refused': 'Le serveur a refusé cette valeur.',
     'cfg.net': "Le serveur n'a pas pu être joint. Rien n'a été modifié.",
+    'cfg.noanswer': "Les réglages n'ont pas pu être lus : le serveur ne répond pas. Rechargez la page dans un instant.",
     'cfg.range': 'Saisissez un nombre entre {a} et {b}.',
     'scan.stop': 'Arrêter ce scan',
     'scan.stop_q': 'Arrêter et supprimer ce qui a été récupéré ?',
@@ -3410,6 +3412,7 @@ const I18N = {
     'wait.dates': "Chaque trouvaille garde ses dates : la première et la dernière fois qu'elle a été vue.",
     'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
+    'run.q.no': "Continuer d'attendre",
     'run.q.pos': "Position dans la file",
     'run.q.of': "{p} sur {n}",
     'run.q.wait': "Attente estimée",
@@ -4136,21 +4139,27 @@ function relocalizeActiveView() {
     // phase chips and its Wayback credit keep the language they were built
     // in, so a switch has to drop it and let renderPublicScan rebuild. A
     // one-off stutter on an explicit language change is a fair price.
-    const runLive = document.querySelector('#public-scan-body .pub-run-live');
+    const runLive = document.querySelector('#public-scan-body .pub-run-live, #public-scan-body .pub-queue');
     if (runLive) runLive.remove();
     // Put the reader back exactly where they were: same open category, same
     // filter, same presence tab. A relabel must not also lose their place.
-    const keep = Object.assign({}, report2State);
+    const keep = Object.assign({}, report2State), detail = _r2.job && document.body.classList.contains('fd-open') ? _r2.openIdx : null;
     renderPublicScan(_lastScanPayload);
     if (_r2 && _r2.job) {
       Object.assign(report2State, keep);
       renderReport2(_r2.info, _r2.findings, _r2.job);
+      // The detail beside the list too: it closes with the report drawn again.
+      if (detail != null && _r2.findings[detail]) { openFindingDrawer(_r2.findings[detail].id); _lastFocusBeforeDrawer = null; }
     }
     return;
   }
   if (active.id === 'view-history' && typeof renderMyScans === 'function') {
     renderMyScans();
   }
+  // Drawn by JS, and never on this list: they kept their first language.
+  if (active.id === 'view-themes') { const l = $('themes-display'); if (l) l.innerHTML = Display.form(t); }
+  if (active.id === 'view-compare') { if (_cmp.data) _cmpShow(); else if (_cmp.a) loadCompare(_cmp.a, _cmp.b); }
+  if (active.id === 'view-config' && _cfgData) _cfgRedraw();
 }
 
 function toggleLang() { setLang(LANG === 'fr' ? 'en' : 'fr'); }
@@ -4310,19 +4319,47 @@ async function renderConfigPage() {
   // now that a link in the bar makes the page easy to find.
   const exposedEl = $('config-exposed');
   if (exposedEl) exposedEl.hidden = true;
+  let answer = null;
   try {
-    const r = await fetch(API + '/api/config');
-    if (!r.ok) throw new Error();
-    _cfgData = await r.json();
+    answer = await fetch(API + '/api/config');
+    if (!answer.ok) throw new Error();
+    _cfgData = await answer.json();
   } catch (_) {
+    // Refused, the panel is switched off. No answer, or an error of the
+    // server, says nothing of the panel.
+    const off = !!answer && (answer.status === 403 || answer.status === 404);
     groupsEl.innerHTML = '';
-    disabledEl.hidden = false;
+    disabledEl.hidden = !off;
+    $('config-noanswer').hidden = off;
     return;
   }
   disabledEl.hidden = true;
+  $('config-noanswer').hidden = true;
   if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
+  _cfgDraw();
+}
+// The page in another language: drawn again from what was read, with what is
+// typed in its fields and not saved.
+function _cfgRedraw() {
+  const rows = () => [...document.querySelectorAll('#config-groups .config-row')];
+  const typed = new Map(rows().map(r => { const el = _cfgControlEl(r, _cfgFlat[r.dataset.key]);
+    return [r.dataset.key, { on: el.checked, text: el.value, cats: el._catSelected && [...el._catSelected], open: !!r.querySelector('details')?.open }]; }));
+  _cfgDraw();
+  rows().forEach(r => {
+    const el = _cfgControlEl(r, _cfgFlat[r.dataset.key]), was = typed.get(r.dataset.key);
+    if (!was) return;
+    if (was.open) r.querySelector('details').open = true;
+    // Only what was changed: a line nobody touched is not judged.
+    if (was.cats ? was.cats.slice().sort().join() === [...el._catSelected].sort().join() : el.checked === was.on && el.value === was.text) return;
+    if (was.cats) { el._catSelected.clear(); was.cats.forEach(c => el._catSelected.add(c)); _catPickerSync(el); }
+    else if (el.type === 'checkbox') el.checked = was.on; else el.value = was.text;
+    _cfgRefreshRow(r);
+  });
+}
+function _cfgDraw() {
+  const groupsEl = $('config-groups');
   const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
   groupsEl.innerHTML = _cfgOrder(_cfgData.groups).map(g => `
     <section class="config-group">
@@ -4451,6 +4488,10 @@ async function _cfgSyncRows(keys, sent) {
     _cfgRefreshRow(row);
     const reset = row.querySelector('.config-reset');
     if (reset) reset.hidden = !spec.overridden;
+    // The button pressed is gone once it has done its work: the keyboard goes
+    // to the setting it was about.
+    const at = document.activeElement;
+    if (at && at.hidden && row.contains(at)) (spec.type === 'multichoice' ? row.querySelector('summary') : _cfgControlEl(row, spec))?.focus();
   });
 }
 
@@ -4776,6 +4817,9 @@ function navigate(hash) {
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
   const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
   if (!valid.has(view)) view = 'notfound';
+  // An address cut before what it was about (a link copied by half): these
+  // pages had nothing to draw, and stayed blank or waiting for good.
+  if ((view === 'scan-public' || view === 'scope') && !parts[1] || view === 'compare' && !(parts[1] && parts[2])) view = 'notfound';
   // An address with a broken escape ("#/s/%E0%A4%A") is an address this
   // page does not know: decodeURIComponent threw in the middle of the view
   // change, which showed "Something went wrong" over the previous view.
@@ -4790,6 +4834,10 @@ function navigate(hash) {
     const el = $('view-' + v);
     if (el) el.classList.toggle('active', v === view);
   });
+  // The control that had the keyboard went with the page it stood in, and the
+  // next Tab started again from the top of the document: it goes on from the
+  // new page.
+  if (document.activeElement?.closest('.view:not(.active)')) $('wt-main')?.focus({ preventScroll: true });
 
   [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
     const b = $(id);
@@ -5373,16 +5421,37 @@ function _renderVerPop(short) {
     + `<a class="hv-all" href="#/changelog">${esc(more > 0 ? t('ver.more_n').replace('{n}', more) : t('ver.all'))} <span aria-hidden="true">→</span></a>`;
 }
 
+// A mouse over the badge opens it. A finger is not one: its press comes with a
+// "mouse over" of its own, which opened the notes just before the press closed
+// them. For the same reason a press never closes what the mouse has opened.
+let _verHover = false;
+function _verPopShow(on) {
+  const el = document.getElementById('home-ver');
+  if (!el) return;
+  el.classList.toggle('open', on);
+  el.querySelector('.home-ver-btn').setAttribute('aria-expanded', String(on));
+}
+function verPopHover(ev, on) {
+  if (ev.pointerType !== 'mouse') return;
+  _verHover = on;
+  _verPopShow(on);
+}
 function toggleVerPop(ev) {
   const el = document.getElementById('home-ver');
   if (!el) return;
   ev && ev.stopPropagation();
-  el.classList.toggle('open');
-  el.querySelector('.home-ver-btn').setAttribute('aria-expanded', el.classList.contains('open'));
+  _verPopShow(_verHover || !el.classList.contains('open'));
 }
 document.addEventListener('click', (e) => {
   const el = document.getElementById('home-ver');
-  if (el && el.classList.contains('open') && !el.contains(e.target)) toggleVerPop();
+  if (el && el.classList.contains('open') && !el.contains(e.target)) _verPopShow(false);
+});
+document.addEventListener('keydown', (e) => {
+  const el = document.getElementById('home-ver');
+  if (e.key !== 'Escape' || !el || !el.classList.contains('open')) return;
+  const inside = el.contains(document.activeElement);
+  _verPopShow(false);
+  if (inside) el.querySelector('.home-ver-btn').focus();
 });
 
 function renderChangelogPage() {
@@ -5592,19 +5661,28 @@ function renderPublicScan(job) {
     const eta = job.eta_seconds || 0;
     const total = Math.max(job.total_in_queue || pos, pos);
     meta.textContent = t('In queue');
-    body.innerHTML = `
+    // Built once, like the running page below: this answer comes every two
+    // seconds, and drawing the whole block again took the focus off its button
+    // and would take away the question asked before giving the scan up.
+    let queue = body.querySelector('.pub-queue');
+    if (!queue) {
+      body.innerHTML = `
       <div class="pub-queue">
         <dl class="pub-facts">
-          <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num">${esc(t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total)))}</dd></div>
-          <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta">${esc(eta ? formatEta(eta) : t('Starting shortly…'))}</dd></div>
+          <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num"></dd></div>
+          <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta"></dd></div>
         </dl>
-        <div class="pub-run-stop"><button type="button" class="btn" onclick="cancelPublicScan()">${esc(t('run.q.cancel'))}</button></div>
+        <div class="pub-run-stop">${_stopScanHTML(false)}</div>
         <p class="pub-run-note">${esc(t('run.close'))}</p>
         ${typeof _closeTabLine === 'function' ? _closeTabLine() : ''}
       </div>
       ${typeof renderPrivacyCard === 'function' ? renderPrivacyCard(job) : ''}
     `;
-    if (typeof wireCopyShareLink === 'function') wireCopyShareLink();
+      if (typeof wireCopyShareLink === 'function') wireCopyShareLink();
+      queue = body.querySelector('.pub-queue');
+    }
+    queue.querySelector('.pub-state-num').textContent = t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total));
+    queue.querySelector('.pub-state-eta').textContent = eta ? formatEta(eta) : t('Starting shortly…');
   } else if (status === 'running') {
     actions.style.display = 'none';
     // Percentage from REAL work: pages scraped X/N (the scrape phase is nearly
@@ -6262,27 +6340,22 @@ function _noScan(title, why, action) {
   `;
 }
 
-async function cancelPublicScan() {
-  if (!publicScanUrlId) return;
-  if (!confirm(t('Cancel this scan?'))) return;
-  await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId), {method: 'DELETE'});
-  location.hash = '#/';
-}
-
 /* A running scan had no way to be stopped from its own page: the only way out
    was the history, and a cross there that does not say it cancels. The server
    has known how to stop a download for a while (DELETE /api/s/{id} cancels
    the scan, frees its slot and deletes what it had fetched), so this is that
    call behind a button. The question is asked in place, like the deletion of
    a row in My scans: a scan is minutes of someone's time and of archive.org's,
-   one stray click must not throw it away. */
+   one stray click must not throw it away. A scan that waits its turn has
+   nothing to delete yet: the same buttons, with their own words. */
 function _stopScanHTML(asking) {
+  const waits = publicScanLastStatus === 'queued';
   if (!asking) {
-    return `<button type="button" class="btn pub-stop-btn" onclick="askStopScan(true)">${icon('stop')}${esc(t('scan.stop'))}</button>`;
+    return `<button type="button" class="btn pub-stop-btn" onclick="askStopScan(true)">${waits ? esc(t('run.q.cancel')) : icon('stop') + esc(t('scan.stop'))}</button>`;
   }
-  return `<span class="pub-stop-q">${esc(t('scan.stop_q'))}</span>`
-    + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t('scan.stop_yes'))}</button>`
-    + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t('scan.stop_no'))}</button>`;
+  return `<span class="pub-stop-q">${esc(t(waits ? 'Cancel this scan?' : 'scan.stop_q'))}</span>`
+    + `<button type="button" class="btn btn-danger pub-stop-yes" onclick="confirmStopScan(this)">${esc(t(waits ? 'run.q.cancel' : 'scan.stop_yes'))}</button>`
+    + `<button type="button" class="btn btn-ghost pub-stop-no" onclick="askStopScan(false)">${esc(t(waits ? 'run.q.no' : 'scan.stop_no'))}</button>`;
 }
 function askStopScan(asking) {
   const box = document.querySelector('#public-scan-body .pub-run-stop');
@@ -6309,7 +6382,7 @@ async function confirmStopScan(btn) {
   }
   if (publicScanUrlId !== urlId) return;   // the reader moved to another scan meanwhile
   stopPublicScanPolling();
-  showToast(t('scan.stopped'));
+  showToast(t(publicScanLastStatus === 'queued' ? 'Scan cancelled' : 'scan.stopped'));
   location.hash = '#/';
 }
 
@@ -6654,8 +6727,21 @@ function _go(hash) {
   // A tab sent to the background meanwhile skips it too (InvalidStateError).
   vt.ready.catch(e => { if (e?.name !== 'AbortError' && e?.name !== 'InvalidStateError') throw e; });
 }
+// What was open over the page left goes with it: the detail of a value stayed
+// over the history once Back had led there, on a phone over the whole screen.
+// Between two states of one report, a detail beside the list stays.
+function _closeOverPage(hash) {
+  const open = (id, c) => !!document.getElementById(id)?.classList.contains(c || 'open');
+  const same = _scanRoute(hash), docked = same && _r2.job && same.id === _r2.job.url_id && open('view-results', 'active') && _fdDocked();
+  if (open('kb-overlay', 'visible')) closeKbHelp();
+  if (_r2SheetOpen()) report2Sheet(false);
+  if (open('export-drawer')) closeExportDrawer();
+  if (open('finding-drawer') && !docked) closeFindingDrawer();
+  document.querySelectorAll('details.wt-menu[open]').forEach(d => { d.open = false; });
+}
 window.addEventListener('hashchange', () => {
   if (!_isRoute(location.hash)) return;
+  _closeOverPage(location.hash);
   // Back or Forward between two states of the report on screen: apply the
   // state, do not fetch and rebuild the scan.
   if (_r2RestoreFromUrl()) return;
@@ -7138,21 +7224,27 @@ function _scopeHead(n, subs) {
 /* A report of this domain already kept here (UX-34): said before the choice,
    with the way to it, so a second scan is a decision and not an accident. The
    hosted build refuses this route, and then nothing is shown. */
+let _scopePrev = null;      // the scan the line is about, for a change of language
+function _scopePreviousShow() {
+  const box = $('scope-prev'), s = _scopePrev;
+  if (!box || !s) return;
+  const at = s.completed_at || s.created_at || '';
+  const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
+  const ago = (Date.now() - when.getTime()) / 1000;
+  const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
+  box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
+  box.hidden = false;
+}
 async function _scopePrevious(domain) {
-  const box = $('scope-prev');
-  if (!box) return;
+  _scopePrev = null;
   try {
     const r = await fetch(API + '/api/local-scans?limit=5&q=' + encodeURIComponent(domain));
     if (!r.ok || scopeDomain !== domain) return;
     const d = await r.json();
     const s = (d.scans || []).find(x => x.domain === domain && x.status === 'completed');
     if (!s || scopeDomain !== domain) return;
-    const at = s.completed_at || s.created_at || '';
-    const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
-    const ago = (Date.now() - when.getTime()) / 1000;
-    const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
-    box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
-    box.hidden = false;
+    _scopePrev = s;
+    _scopePreviousShow();
   } catch (_) {}
 }
 
@@ -7932,6 +8024,7 @@ function _scopeRelabel() {
   renderScopeTimeline();
   _scopeSyncToggle();
   _scopeLaunchLabel();
+  if (!$('scope-prev')?.hidden) _scopePreviousShow();
 }
 function _scopeCustomPref() { try { return localStorage.getItem('wt_scope_custom') === '1'; } catch (_) { return false; } }
 
@@ -9123,6 +9216,7 @@ function report2Filter(v) {
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
   report2RenderSummary(); report2RenderTokens(); report2RenderMain(); report2RenderRail();
+  _r2FromTop();
   _r2StrataSoon();
   _r2SyncUrlSoon();
 }
@@ -9132,6 +9226,10 @@ const _r2StrataSoon = _debounce(() => report2RenderStrata(), 200);
 function report2QueryFields() {
   const box = document.getElementById('r2-qfields');
   if (!box) return;
+  // Written here and not by applyI18n, which leaves an element as it is in the
+  // page in English: the table was then empty.
+  const help = document.getElementById('r2-qhelp');
+  if (help) help.innerHTML = t('rp.q.help_h');
   const list = [..._r2Known().counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   box.innerHTML = list.length ? `<h3>${esc(t('rp.q.fields'))}</h3><div class="r2-qfs">`
     + list.map(([k, n]) => `<button type="button" onclick="report2StartField(${jsArg(k)})"><code>${esc(k)}</code> ${nfmt(n)}</button>`).join('') + `</div>` : '';
@@ -9187,9 +9285,20 @@ function _scanRoute(hash) {
   if (!m) return null;
   try { return { id: decodeURIComponent(m[1]), query: m[2] || '' }; } catch (_) { return null; }
 }
+/* Another list than the one on screen is read from its first line. It takes
+   the place of the other one, and from the end of a long category the next
+   one opened on its own end, its title and its most serious values above. */
+function _r2FromTop() {
+  const main = document.getElementById('r2-main'), q = document.getElementById('r2-query');
+  if (!main || !q) return;
+  const over = getComputedStyle(q).position === 'sticky' ? q : document.querySelector('.navbar');
+  const by = main.getBoundingClientRect().top - over.getBoundingClientRect().bottom;
+  if (by < -1) window.scrollTo({ top: window.scrollY + by, behavior: 'instant' });
+}
 // push: a new entry (category, view, tab), so Back returns to the previous
 // one. Otherwise the current entry is rewritten (typing in the filter).
 function _r2SyncUrl(push) {
+  if (push) _r2FromTop();
   if (IS_EXPORT || !_r2.job || !publicScanUrlId || _r2.job.url_id !== publicScanUrlId) return;
   const here = _scanRoute(location.hash);
   if (!here || here.id !== publicScanUrlId) return;
@@ -10592,6 +10701,10 @@ function _cmpAbsence(a) {
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
 }
 let _cmp = { a: null, b: null, data: null, seq: 0, sort: 'level' };
+function _cmpShow() {
+  document.title = (_cmp.data.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
+  document.getElementById('cmp-body').innerHTML = _cmpHTML(_cmp.data);
+}
 async function loadCompare(a, b) {
   const host = document.getElementById('cmp-body');
   if (!host) return;
@@ -10611,8 +10724,7 @@ async function loadCompare(a, b) {
       return;
     }
     _cmp.data = d;
-    document.title = (d.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
-    host.innerHTML = _cmpHTML(d);
+    _cmpShow();
   } catch (_) {
     if (seq === _cmp.seq) host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.error'))}</p></div>`;
   }
@@ -12574,7 +12686,18 @@ function _r2Near(f) {
   return (f._near = out);
 }
 let _fdAll = false;
-function report2NearAll() { _fdAll = true; const f = _r2.findings[_r2.openIdx]; if (f) { renderFindingDrawer(f); _fdAll = false; } }
+function report2NearAll() {
+  const f = _r2.findings[_r2.openIdx], body = document.getElementById('fd-body');
+  if (!f || !body) return;
+  // The button is gone with the detail it stood in: the first of the lines it
+  // brings takes the focus, in the list it was under.
+  const at = document.activeElement?.closest('#fd-body .fd-dl > div'), lines = () => [...body.querySelectorAll('.fd-dl > div')];
+  const list = () => (at ? lines()[k]?.querySelectorAll('.fd-nv button') : body.querySelectorAll('.is-near .fd-cooccur-item')) || [];
+  const k = at ? lines().indexOf(at) : -1, had = list().length;
+  _fdAll = true;
+  try { renderFindingDrawer(f); } finally { _fdAll = false; }
+  _r2Refocus(null, list()[had] || '#fd-body .fd-hero-value');
+}
 
 /* ---- What a finding shares ----
    Groups of findings, one line each: what is in common, its value, how many
@@ -13093,6 +13216,9 @@ function askDeleteMyScan(btn, ev) {
     `<span class="myscans-confirm-q">${esc(t('Delete?'))}</span>`
     + `<button class="btn btn-danger btn-sm myscans-del-yes" type="button" onclick="confirmDeleteMyScan(this, event)">${esc(t('Delete'))}</button>`
     + `<button class="btn btn-ghost btn-sm myscans-del-no" type="button" onclick="cancelDeleteMyScan(this, event)">${esc(t('Keep'))}</button>`;
+  // The button pressed was just replaced: the careful answer takes the focus,
+  // as where a scan is stopped (askStopScan).
+  box.querySelector('.myscans-del-no')?.focus();
 }
 
 function cancelDeleteMyScan(btn, ev) {
@@ -13102,6 +13228,7 @@ function cancelDeleteMyScan(btn, ev) {
   box.classList.remove('confirming');
   box.innerHTML = `<button class="btn btn-ghost btn-icon btn-sm myscans-del" title="${escAttr(box.dataset.label || '')}"`
     + ` aria-label="${escAttr(box.dataset.label || '')}" onclick="askDeleteMyScan(this, event)">${icon('trash', 'ic-sm')}</button>`;
+  box.querySelector('.myscans-del')?.focus();
 }
 
 // Delete a scan the current visitor owns (the url_id is the capability). Only
@@ -13111,6 +13238,7 @@ async function confirmDeleteMyScan(btn, ev) {
   const box = btn.closest('.myscans-actions');
   const urlId = box && box.dataset.uid;
   if (!urlId) return;
+  const at = [...document.querySelectorAll('#my-scans .myscans-actions')].indexOf(box);
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(urlId), { method: 'DELETE' });
     if (!r.ok && r.status !== 404) {
@@ -13118,7 +13246,10 @@ async function confirmDeleteMyScan(btn, ev) {
       showToast(t('Error: ') + (d.detail || r.statusText));
       return;
     }
-    renderMyScans();
+    await renderMyScans();
+    // The line is gone: the one that took its place, or what is left.
+    const left = document.querySelectorAll('#my-scans .myscans-del');
+    if (_r2FocusLost()) (left[Math.min(at, left.length - 1)] || document.querySelector('#my-scans a, #my-scans button'))?.focus();
   } catch (e) {
     showToast(t('Network error: ') + e.message);
   }
@@ -13143,16 +13274,22 @@ function _pageSearchCoverage(d) {
   return `<div class="ps-note">${esc(msg)}</div>`;
 }
 
+// Each search takes a number: an answer that comes after another search was
+// made is dropped, or the pages of the first word stood under the second.
+let _pageSearchSeq = 0;
 async function runPageSearch() {
   const box = document.getElementById('pagesearch-results');
   const q = (document.getElementById('pagesearch-input').value || '').trim();
+  const seq = ++_pageSearchSeq, late = () => seq !== _pageSearchSeq;
   if (!box) return;
   if (!q || !publicScanUrlId) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="ps-note">${esc(t('Searching…'))}</div>`;
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId) + '/search?q=' + encodeURIComponent(q));
+    if (late()) return;
     if (!r.ok) { box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`; return; }
     const d = await r.json();
+    if (late()) return;
     const cover = _pageSearchCoverage(d) + _ccSearchNote();
     if (!d.results || !d.results.length) {
       box.innerHTML = `<div class="ps-note">${esc(t('No pages matched.'))}</div>` + cover;
@@ -13168,7 +13305,7 @@ async function runPageSearch() {
         + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
     }).join('');
   } catch (e) {
-    box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`;
+    if (!late()) box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`;
   }
 }
 
@@ -13187,6 +13324,13 @@ const debouncedPageSearch = _debounce(() => runPageSearch(), 300);
 
 /* ===== KEYBOARD SHORTCUTS ===== */
 
+// One does not type in a box to tick: after ticking the values of a report,
+// the keys are still those of the report.
+function _isTyping(at) {
+  const tag = (at && at.tagName) || '';
+  return tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/^(checkbox|radio)$/.test(at.type));
+}
+
 function showKbHelp() {
   const el = document.getElementById('kb-overlay');
   el.classList.add('visible');
@@ -13201,8 +13345,7 @@ function closeKbHelp() {
 
 document.addEventListener('keydown', (e) => {
   // Skip shortcuts while typing in an input/textarea/select. except Esc
-  const tag = (document.activeElement && document.activeElement.tagName) || '';
-  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  const isTyping = _isTyping(document.activeElement);
 
   if (e.key === 'Escape') {
     // Esc always handled: closes any open drawer/overlay

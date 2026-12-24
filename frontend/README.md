@@ -40,6 +40,6 @@ To work on it, run the backend (see the root [README](../README.md)) and open
 browser reload is enough. One exception: with an instance name or a default
 theme set, `index.html` is read once, when the server starts.
 
-The browser tests are in `backend/tests/e2e` and are skipped unless asked for,
-see [CONTRIBUTING.md](../CONTRIBUTING.md). The other frontend tests in
-`backend/tests` read these files as text.
+The interface is walked in a real Firefox by `tools/e2e`, see its
+[README](../tools/e2e/README.md). The frontend tests in `backend/tests` read
+these files as text, or run them under Node on a fake page.
