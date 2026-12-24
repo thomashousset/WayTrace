@@ -784,8 +784,9 @@ def unpack(blob: bytes) -> dict:
 
 def attach_pages(inventory: dict, pages: list[dict]) -> dict:
     """What the scan did with each address: which ones it downloaded, and the
-    latest capture of each it read through to the end. Read means downloaded,
-    extracted, and not cut by a limit of the extractor: only such a reading
+    latest capture of each it read through to the end. Read means downloaded
+    whole, extracted, not cut by a limit of the extractor, and the page
+    itself rather than an anti-robot screen or an outage: only such a reading
     says what a page did not carry (same rule as extractor.process_page).
 
     `pages` maps address -> [latest capture downloaded, latest capture read or
@@ -801,7 +802,7 @@ def attach_pages(inventory: dict, pages: list[dict]) -> dict:
         mark = seen.setdefault(key, [0, None])
         if ts > mark[0]:
             mark[0] = ts
-        if not p.get("unextracted") and not p.get("extraction"):
+        if not any(p.get(k) for k in ("unextracted", "extraction", "truncated", "not_the_page")):
             if mark[1] is None or ts > mark[1]:
                 mark[1] = ts
     inventory["pages"] = seen

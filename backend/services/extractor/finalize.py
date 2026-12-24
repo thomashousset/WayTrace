@@ -13,6 +13,7 @@ from .captures import capture_table  # noqa: F401
 from .extract import extract_page
 from .highlights import compute_highlights
 from .jwt_extract import extract_jwts
+from .not_the_page import not_the_page
 from .dirlist_extract import detect_directory_listing
 from .helpers import TOUCHED, ts_to_month, update_entity
 from .patterns import SOCIAL_PATTERNS
@@ -397,6 +398,13 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         TOUCHED.reset(ctx)
         # The pre-filter keeps the page's texts while it is being read.
         prefilter.forget_texts()
+    # An anti-robot screen, a site down that day, the shell of a JavaScript
+    # application: read, and not what the site published at this address.
+    other = not_the_page(page["html"])
+    if other:
+        page["not_the_page"] = other
+    else:
+        page.pop("not_the_page", None)
 
     # Which address carried each value. (When this address was last read is
     # recorded at the end, once it is known whether the page was read whole.)
@@ -435,9 +443,10 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         page.pop("extraction", None)
     # When this address was last read. A page whose extraction failed proves
     # nothing about what it lacked, so it does not count as a capture; neither
-    # does a page a limit cut short: a value it did not get to is not a value
-    # that was removed.
-    if processed and not cut:
+    # does a page a limit cut short, one whose transfer broke off, or one that
+    # is not the page: a value it did not get to is not a value that was
+    # removed.
+    if processed and not cut and not page.get("truncated") and not other:
         caps = accum.setdefault("_captures", {})
         if page["timestamp"] > caps.get(addr, ""):
             caps[addr] = page["timestamp"]
