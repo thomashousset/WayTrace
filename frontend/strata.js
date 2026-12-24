@@ -10,9 +10,10 @@
    the words to print, and is told what was pointed at. It is loaded before
    app.js and inlined with it in the exported report.
 
-     const m = Strata.compute([{ a, b }, ...]);   months, as year * 12 + 0..11
+     const m = Strata.compute([{ a, b, n }, ...]);   months, as year * 12 + 0..11
      el.innerHTML = Strata.html(m, { pins, aria, tail, period });
-     Strata.bind(el, m, { tip, onPick }); */
+     Strata.bind(el, m, { tip, onPick });
+     Strata.morph(el, m, next, ms);   the same drawing, moved to new data */
 const Strata = (() => {
   const W = 1000, H = 1000;            // the drawing's own units, stretched to its box
   const MAX_POINTS = 200;              // columns kept on a long history
@@ -25,28 +26,31 @@ const Strata = (() => {
     return hi - lo >= 9 ? 3 : 1;
   }
 
-  /* rows: { a, b } first and last month of each value, b optional. Rows with
-     no first month are not dated and are left out. null when nothing is dated
-     or when everything fits in one month: there is no history to draw. */
-  function compute(rows) {
-    let lo = Infinity, hi = -Infinity;
+  /* rows: { a, b, n } first and last month of a value, b optional; n when the
+     row stands for several values. Rows with no first month are not dated and
+     are left out. null when nothing is dated or when everything fits in one
+     month: there is no history to draw. bounds { lo, hi }, months, widen the
+     axis beyond the rows: a period known before its values are. */
+  function compute(rows, bounds) {
+    let lo = Infinity, hi = -Infinity, count = 0;
+    if (bounds && Number.isFinite(bounds.lo) && Number.isFinite(bounds.hi)) { lo = bounds.lo; hi = bounds.hi; }
     const list = [];
     for (const r of rows || []) {
       if (!r || !Number.isFinite(r.a)) continue;
-      const b = Number.isFinite(r.b) && r.b >= r.a ? r.b : r.a;
-      list.push([r.a, b]);
+      const b = Number.isFinite(r.b) && r.b >= r.a ? r.b : r.a, w = r.n > 0 ? r.n : 1;
+      list.push([r.a, b, w]); count += w;
       if (r.a < lo) lo = r.a;
       if (b > hi) hi = b;
     }
-    if (!list.length || hi <= lo) return null;
+    if ((!list.length && !bounds) || !(hi > lo)) return null;
     const unit = _unit(lo, hi), first = Math.floor(lo / unit), n = hi - lo + 1;
     const nL = Math.floor(hi / unit) - first + 1;
     const diff = Array.from({ length: nL }, () => new Float64Array(n + 1));
     const size = new Array(nL).fill(0), up = new Float64Array(n);
-    for (const [a, b] of list) {
+    for (const [a, b, w] of list) {
       const k = Math.floor(a / unit) - first;
-      diff[k][a - lo] += 1; diff[k][b - lo + 1] -= 1;
-      size[k] += 1; up[a - lo] += 1;
+      diff[k][a - lo] += w; diff[k][b - lo + 1] -= w;
+      size[k] += w; up[a - lo] += w;
     }
     // alive[k][i]: values of layer k on record in month i; total[i]: of all.
     const alive = diff.map(d => { let s = 0; const o = new Float64Array(n); for (let i = 0; i < n; i++) { s += d[i]; o[i] = s; } return o; });
@@ -59,7 +63,7 @@ const Strata = (() => {
     let max = 1; for (const v of surface) if (v > max) max = v;
     const layers = [];
     for (let k = 0; k < nL; k++) if (size[k]) layers.push({ k, from: (first + k) * unit, to: (first + k) * unit + unit - 1, size: size[k] });
-    return { lo, hi, n, unit, nL, first, layers, alive, smooth, total, surface, up, max, count: list.length };
+    return { lo, hi, n, unit, nL, first, layers, alive, smooth, total, surface, up, max, count };
   }
 
   const x01 = (m, i) => i / (m.n - 1);
@@ -139,12 +143,14 @@ const Strata = (() => {
       const i = Math.max(0, y * 12 - m.lo), x = x01(m, i);
       if (y === y0) out.push({ x: 0, t: y, end: 'l' });
       else if (y === y1) out.push({ x: 1, t: y, end: 'r' });
-      else if ((y - y0) % step === 0 && x < 0.95 && x > 0.04) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1 });
+      else if ((y - y0) % step === 0 && x < 0.91 && x > 0.09) out.push({ x, t: y, end: '', minor: ((y - y0) / step) % 2 === 1 });
     }
     return out;
   }
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const _figs = (m, paths) => paths.map(({ l, d }) => `<path class="st-l" data-k="${l.k}" d="${d}" style="--p:${shade(m, l.k)}%"/>`).join('');
 
   /* opts.pins    [{ m, label, sub, tone: 'leak' | 'mark' }], most telling first
      opts.aria    the drawing said in words
@@ -152,17 +158,19 @@ const Strata = (() => {
                   value that left from one not captured again yet
      opts.period  { from, to } years in force: the rest is veiled
      opts.enter   true to lay the layers down from left to right, once
+     opts.still   the pins are marks to read, not buttons to press
      opts.mini    the drawing alone: no axis, no pins */
   function html(m, opts) {
     if (!m) return '';
     const o = opts || {};
-    const figs = _paths(m).map(({ l, d }) => `<path class="st-l" data-k="${l.k}" d="${d}" style="--p:${shade(m, l.k)}%"/>`).join('');
+    const figs = _figs(m, _paths(m));
     const tail = Math.min(0.5, Math.max(0, (o.tail || 0) / (m.n - 1)));
     const svg = `<svg class="st-fig" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${figs}</svg>`;
     if (o.mini) return `<div class="strata strata-mini" role="img" aria-label="${esc(o.aria)}">${svg}</div>`;
+    const [open, shut] = o.still ? ['<span', '</span>'] : ['<button type="button"', '</button>'];
     const pins = placePins(m, o.pins).map(p =>
-      `<button type="button" class="st-pin is-${p.tone === 'leak' ? 'leak' : 'mark'} is-${p.side}${p.rank > 1 ? ' is-extra' : ''}" data-pin="${p.rank}"`
-      + ` style="--x:${pct(p.x)};--s:${pct(p.s)};--o:${p.o}px"><span class="st-pin-l"><b>${esc(p.label)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span></button>`).join('');
+      `${open} class="st-pin is-${p.tone === 'leak' ? 'leak' : 'mark'} is-${p.side}${p.rank > 1 ? ' is-extra' : ''}" data-pin="${p.rank}"`
+      + ` style="--x:${pct(p.x)};--s:${pct(p.s)};--o:${p.o}px"><span class="st-pin-l"><b>${esc(p.label)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span>${shut}`).join('');
     let veil = '';
     if (o.period) {
       const a = Math.max(0, x01(m, o.period.from * 12 - m.lo)), b = Math.min(1, x01(m, o.period.to * 12 + 12 - m.lo));
@@ -174,6 +182,34 @@ const Strata = (() => {
       + (tail ? `<i class="st-tail" style="width:${pct(tail)}"></i>` : '')
       + veil + `<i class="st-cur" hidden></i></div>`
       + pins + `<div class="st-axis" aria-hidden="true">${ax}</div><div class="st-tip" hidden></div></div>`;
+  }
+
+  /* The drawing of root moved from one state of its data to the next: each
+     layer slides to its new thickness, a new one grows out of the ground, and
+     nothing is drawn again. Both models must cover the same months; when they
+     do not, or when ms is 0, the new state is simply put in place. */
+  const _moving = new WeakMap();
+  function morph(root, from, to, ms) {
+    const svg = root && root.querySelector('.st-fig');
+    if (!svg || !to) return;
+    cancelAnimationFrame(_moving.get(svg));
+    const put = (m) => {
+      const paths = _paths(m), old = svg.querySelectorAll('.st-l');
+      const same = old.length === paths.length && paths.every((p, i) => old[i].dataset.k === String(p.l.k));
+      if (!same) { svg.innerHTML = _figs(m, paths); return; }
+      paths.forEach((p, i) => old[i].setAttribute('d', p.d));
+    };
+    if (!(ms > 0) || !from || from.lo !== to.lo || from.hi !== to.hi || from.unit !== to.unit) { put(to); return; }
+    const mix = (a, b, f) => a + (b - a) * f;
+    let t0 = null;
+    const step = (now) => {
+      if (t0 == null) t0 = now;
+      const x = Math.min(1, (now - t0) / ms), f = 1 - Math.pow(1 - x, 3);
+      put(x === 1 ? to : { ...to, max: mix(from.max, to.max, f),
+        smooth: to.smooth.map((a, k) => a.map((v, i) => mix(from.smooth[k][i], v, f))) });
+      if (x < 1 && svg.isConnected) _moving.set(svg, requestAnimationFrame(step));
+    };
+    _moving.set(svg, requestAnimationFrame(step));
   }
 
   // What is under a point of the drawing: the month, its year, and the layer.
@@ -232,6 +268,6 @@ const Strata = (() => {
     if (o.onPin) box.querySelectorAll('.st-pin').forEach(b => b.addEventListener('click', () => o.onPin(Number(b.dataset.pin))));
   }
 
-  return { compute, html, bind, at, axis, placePins, shade };
+  return { compute, html, bind, morph, at, axis, placePins, shade };
 })();
 if (typeof module !== 'undefined') module.exports = Strata;
