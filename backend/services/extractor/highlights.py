@@ -95,6 +95,14 @@ HIGHLIGHT_KEYS: dict[str, str] = {
 
 # Lower integer = higher priority. BACKGROUND is never highlighted.
 SEVERITY_ORDER = {"LEAK": 0, "PIVOT": 1, "CONTEXT": 2, "BACKGROUND": 3}
+# Among the leaks, what opens something comes first, then the files, then
+# what describes the servers: ten spreadsheets linked for years used to stand
+# before the password of the database.
+_LEAK_ORDER = {category: rank for rank, category in enumerate((
+    "assigned_secrets", "api_keys", "connection_strings", "url_credentials", "jwt_tokens", "pgp_keys", "html_comments",
+    "source_code_leaks",
+    "sensitive_paths", "cloud_buckets", "directory_listings", "linked_documents", "endpoints", "assets",
+))}
 
 # Common public mailboxes that don't carry PIVOT weight.
 _GENERIC_EMAIL_LOCAL_PARTS = (
@@ -258,6 +266,28 @@ def _bucket_is_sensitive(item: dict) -> bool:
     tail = path.split("/", 1)[1] if "/" in path else ""
     words |= set(_NAME_SPLIT_RE.split(tail.lower()))
     return bool(words & _SENSITIVE_NAME_WORDS)
+
+
+def _without_repeats(highlights: list[dict]) -> list[dict]:
+    """``highlights`` (the most serious first), each value named once per
+    category. The level of a row is read from the value it shows, and two
+    findings can show the same one: two tokens cut at the same length,
+    "bilan.pdf" in two folders, a login masked in two places. Named again
+    further down, the lead or the example used to hide the leak."""
+    named: dict[str, set[str]] = {}
+    kept = []
+    for h in highlights:
+        values = h.get("values")
+        if values:
+            taken = named.setdefault(h["category"].removesuffix("_public"), set())
+            fresh = [v for v in values if str(v) not in taken]
+            taken.update(str(v) for v in values)
+            if not fresh:
+                continue
+            if len(fresh) < len(values):
+                h["values"] = fresh
+        kept.append(h)
+    return kept
 
 
 def compute_highlights(results: dict, domain: str) -> list[dict]:
@@ -1123,5 +1153,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             _add(rule.level, spec.name, rule.title.format(count=len(chosen)), detail, rule.tip, items=chosen,
                  key=rule.key, params={"count": len(chosen)})
 
-    highlights.sort(key=lambda h: (SEVERITY_ORDER.get(h["severity"], 99), h["category"]))
-    return highlights
+    highlights.sort(key=lambda h: (
+        SEVERITY_ORDER.get(h["severity"], 99),
+        _LEAK_ORDER.get(h["category"], len(_LEAK_ORDER)) if h["severity"] == "LEAK" else 0,
+        h["category"],
+    ))
+    return _without_repeats(highlights)
