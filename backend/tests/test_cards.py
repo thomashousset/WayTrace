@@ -112,6 +112,21 @@ def test_a_name_too_common_is_counted_and_not_listed():
 
 # --- shared mailboxes ---------------------------------------------------------------
 
+def test_a_list_of_members_does_not_drown_what_there_is_to_compare():
+    """A page can name two thousand people (a register, an alumni list). Each
+    is a card with nothing else on it; only the mailboxes that spell one of
+    the names are to compare, and two people do not look alike for a surname."""
+    first = "Jean Marie Pierre Paul Anne Claire Louis Hugo Emma Alice Marc Luc Nina Rose Leo".split()
+    last = [f"Du{a}o{b}ier" for a in "bcdfghjklmnp" for b in "bcdfghjklmnp"][:140]
+    names = [_person(f"{f} {n}", str(1 + i % 600)) for i, (n, f) in enumerate((n, f) for n in last for f in first)]
+    boxes = [_mail(f"{f.lower()}.{n.lower()}@acme.example") for n in last[:20] for f in first[:5]]
+    cards = _build(names + boxes)
+    assert len(names) == 2100 and len(cards) == 2200
+    assert sum(len(c["like"]) for c in cards) == 2 * len(boxes)
+    # Those with something on them are told from the others, and come first in the list.
+    assert sum(bool(c["like"] or c["links"] or c["leaves"] or len(c["on"]) > 1) for c in cards) <= 2 * len(boxes) + 1
+
+
 def test_a_shared_mailbox_belongs_to_a_domain_and_never_to_a_person():
     cards = _by(_build([_person("Pierre Lefebvre", email=["contact@acme.example"]), _person("Jeanne Martin"), _mail("contact@acme.example", "Jeanne Martin"), _mail("info@acme.example"),
                         _mail("info@partner.example"), _mail("contact@gmail.com"), _mail("j.martin@acme.example")]))

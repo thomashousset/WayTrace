@@ -44,7 +44,8 @@ _STATE = """() => {
 # Pressing these on the page they lead to, or in the state they set, rightly
 # changes nothing.
 _STILL = ('.nav-brand', '[aria-current=page]', '.active', '.on', '[aria-selected=true]', '[aria-pressed=true]', ':checked',
-          'input:not([type=checkbox], [type=radio])', 'select', 'a[href^="mailto:"]')
+          'input:not([type=checkbox], [type=radio])', 'select', 'a[href^="mailto:"]',
+          '[data-fk=tm-imp]')      # opens the window of the system, which the page does not see
 
 
 async def explore(p, route, prepare=None, within=None, seen=None):
