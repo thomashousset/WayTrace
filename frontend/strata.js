@@ -99,12 +99,14 @@ const Strata = (() => {
     return out.reverse();
   }
 
-  // The colour of a layer by its age, on the scale of the stylesheet: --st-0
-  // for the oldest year of the drawing, --st-4 for the latest.
-  function shade(m, k) {
-    const x = (m.nL > 1 ? k / (m.nL - 1) : 1) * 4, i = Math.min(3, Math.floor(x)), w = Math.round((x - i) * 100);
+  // The colour of the k-th of n years, on the scale of the stylesheet: --st-0
+  // for the first of them, --st-4 for the last. A year has the same colour in
+  // every drawing of a page: its layer, its bar, its cells.
+  function hue(k, n) {
+    const x = (n > 1 ? k / (n - 1) : 1) * 4, i = Math.min(3, Math.floor(x)), w = Math.round((x - i) * 100);
     return w === 0 ? `var(--st-${i})` : w === 100 ? `var(--st-${i + 1})` : `color-mix(in oklab, var(--st-${i}), var(--st-${i + 1}) ${w}%)`;
   }
+  const shade = (m, k) => hue(k, m.nL);
 
   /* Where each pin's label goes: beside its line, on the side with room, as
      low as the surface and the labels already placed allow. Worked out for a
@@ -283,6 +285,6 @@ const Strata = (() => {
     if (o.onPin) box.querySelectorAll('.st-pin').forEach(b => b.addEventListener('click', () => o.onPin(Number(b.dataset.pin))));
   }
 
-  return { compute, html, bind, morph, at, axis, placePins, shade };
+  return { compute, html, bind, morph, at, axis, placePins, shade, hue };
 })();
 if (typeof module !== 'undefined') module.exports = Strata;

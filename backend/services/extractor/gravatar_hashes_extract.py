@@ -56,7 +56,7 @@ CATEGORY = CategorySpec(
     description={
         "en": "Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, "
               "that address: an exact match computed offline, never a guess.",
-        "fr": "Empreintes d’avatars (Gravatar, Libravatar) et, quand l’une est l’empreinte d’une adresse extraite "
+        "fr": "Empreintes d'avatars (Gravatar, Libravatar) et, quand l'une est l'empreinte d'une adresse extraite "
               "par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.",
     },
     fields=(("value", KEY), ("algo", ""), ("matched_email", "")),

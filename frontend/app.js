@@ -718,6 +718,19 @@ const I18N_EN = {
   'adm.load_failed': "Could not load.",
   'adm.confirm_delete_feature': "Delete this suggestion?",
   'cfg.default': '(default)',
+  'cfg.warn': "Aggressive for archive.org.",
+  'cfg.nolimit': "No limit",
+  'cfg.cats': "Choose the categories",
+  'cfg.col.name': "Setting",
+  'cfg.col.value': "Value",
+  'cfg.col.rec': "Recommended",
+  'cfg.find': "find a setting…",
+  'cfg.none': "No setting matches these words.",
+  'ver.v': "Version",
+  'legal.back': "Back to the home page",
+  'nav.ph': "Scan a domain",
+  'nav.find': "Scan a domain",
+  'nav.close': "Close",
   // Auth sentences that carry a number, rebuilt from a key.
   // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
@@ -771,7 +784,6 @@ const I18N_EN = {
   'cut.t': 'Full value: {v}',
   'scope.customise': 'Open every line',
   'scope.fold': 'Fold every line',
-  'scope.go_reco': 'Scan with recommended settings',
   'est.range': '{a} to {b} min',
   'est.queue': '{n} scans ahead of yours.',
   'est.queue1': '1 scan ahead of yours.',
@@ -785,11 +797,9 @@ const I18N_EN = {
   'out.n_links': '{n} links',
   'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Star it on GitHub</a>',
   'home.hint_touch': 'Tap <b>Scan</b> to choose subdomains, dates and density before launching.',
-  'ver.current': 'current',
+  'ver.current': "installed",
   'ver.all': 'Full changelog',
   'ver.more_n': '{n} more changes',
-  'ver.see_more': 'Show {n} more',
-  'ver.see_less': 'See less',
   'ver.new_in': 'New in v{v}',
   'wait.p': 'Your scan will start by itself when the countdown ends, with every choice on this page. Keep this tab open.',
   'wait.full_h': 'Every scan slot is taken right now.',
@@ -854,7 +864,7 @@ const I18N_EN = {
   'scope.need_sub': 'Tick at least one subdomain.',
   'scope.need_cat': 'Tick at least one category.',
   'cap.self_over': 'This selection asks for {raw} pages, above the {cap} this instance scans per scan. Pick a lighter depth, narrow the period, or untick subdomains. {d} fits.',
-  'cap.self_near': 'This instance scans up to {cap} snapshots per scan.',
+  'cap.self_near': "This instance scans up to {cap} pages per scan.",
   'cap.self_settings': 'Change it in Settings.',
   'cap.self_api': 'That is the most one scan can list, whatever the setting.',
   // The report's own labels (summary, query bar, table, timeline, detail).
@@ -942,20 +952,26 @@ const I18N_EN = {
   'rp.fd.open': "Open the archived page",
   'rp.tl.empty': "Nothing to place in time",
   'rp.tl.empty_p': "None of the values listed carries a date.",
-  'rp.tl.first_capture': "first capture",
+  'rp.tl.first_capture': "first capture that shows it",
   'rp.tl.undated': "{n} without a date left out",
-  'rp.tl.desc': "The values of the table, each year at its true place. Appeared: first seen that year. Removed: last seen that year, then proved gone.",
-  'rp.tl.alive': "On record",
-  'rp.tl.peak': "most in {y}: {n}",
   'rp.tl.no_removal': "No value of this list was proved removed.",
-  'rp.tl.bycat': "By category, values on record per year",
+  'rp.tl.bycat': "Categories, values on record each year",
   'rp.tl.cmp': "Compared categories",
-  'rp.tl.cmp_hint': "Tick categories below to see them here side by side, year by year.",
+  'rp.tl.cmp_hint': "One box a year: the fuller it is, the more of the category's values were on record. Press one to list them; tick categories to set them side by side.",
+  'rp.tl.up': "Appeared",
+  'rp.tl.down': "Removed",
+  'rp.tl.up1': "Appeared",
+  'rp.tl.both': "All events",
+  'rp.tl.event': "Event",
+  'rp.tl.date': "Date",
+  'rp.tl.proof': "Capture",
+  'rp.tl.last_capture': "last capture that shows it",
+  'rp.tl.no_event': "No event of this kind in these years.",
   'rp.tl.cmp_box': "Compare {c}",
   'rp.tl.cmp_clear': "Clear the comparison",
   'rp.tl.followed': "Followed values",
-  'rp.tl.follow_hint': "Tick values in the table to follow them here, side by side.",
-  'rp.tl.log': "Log, newest first",
+  'rp.tl.follow_hint': "Tick values in the findings to follow them here, side by side.",
+  'rp.tl.log': "Log",
   'rp.scanned': "Scanned {d}",
   'rp.cats_of': "{c} of {t} categories",
   'fd.proof': "See the capture that shows it",
@@ -1075,7 +1091,6 @@ const I18N_EN = {
   'rp.d.indexed_partial': "(spread over the period, not all)",
   'rp.d.note': "Counted for this scan alone when it ran alone; with several scans at once, each one's figures include the others'.",
   // The scope page: depths, the lines of what will be analysed, the summary.
-  'scope.depth.h': "How deep",
   'scope.fb.or': "or launch the scan anyway",
   'scope.cats.title': "Categories",
   'scope.depth.quick': "Quick",
@@ -1084,13 +1099,8 @@ const I18N_EN = {
   'scope.depth.quick_d': "About one page a month across the archive. Enough to see the shape of the site.",
   'scope.depth.standard_d': "About four pages a month. Most findings of a mid-size site show up at this depth.",
   'scope.depth.full_d': "Every archived page in scope. The only depth that can prove a removal on rarely archived pages.",
-  'scope.depth.reco': "Recommended",
+  'scope.depth.reco': "recommended",
   'scope.depth.over': "Above the ceiling of {cap} pages",
-  'scope.page': "page",
-  'scope.pages': "pages",
-  'scope.what.h': "What will be analysed",
-  'scope.what.sub': "Open a line to change it",
-  'scope.set.period': "Period",
   'scope.set.left': "Pages left out",
   'scope.set.change': "Change",
   'scope.excl.label': "Leave out pages whose address contains",
@@ -1098,22 +1108,41 @@ const I18N_EN = {
   'scope.sum.depth': "Depth",
   'scope.n_of_m': "{n} of {m}",
   'scope.none': "None",
+  'scope.empty.none': "The Wayback Machine holds no HTML page of it, so there is nothing to scan. Check the spelling, or try the domain without its subdomain.",
+  'scope.empty.other': "Scan another domain",
+  'scope.years.h': "Archived pages per year",
+  'scope.years.how': "Click a year, or drag over several, to read only those.",
+  'scope.years.tap': "Tap a year to read only that one.",
+  'scope.years.all': "All years",
+  'scope.to': "to",
+  'scope.key.part': "read by this scan",
+  'scope.key.all': "archived",
+  'scope.year.say': "{y}: {n} archived pages, {p} read by this scan",
+  'scope.tip.all': "{n} archived",
+  'scope.tip.part': "{n} read by this scan",
+  'scope.col.time': "Expected time",
+  'scope.col.what': "What you get",
+  'scope.col.sub': "Subdomain",
+  'scope.col.path': "Path",
+  'scope.col.share': "Share",
+  'scope.h.pages_c': "Archived pages",
+  'scope.h.span': "{a} to {b}",
+  'scope.sum.read': "{n} pages to read",
+  'scope.sum.read1': "1 page to read",
+  'scope.sum.over': "{n} pages: too many for one scan.",
   'scope.left.path1': "1 section",
   'scope.left.paths': "{n} sections",
   'scope.left.words': "containing {w}",
-  'scope.year1': "one year",
-  'scope.years': "all {n} years",
-  'scope.thin': "Only {n} pages: the report will be thin. Widen the period or pick a deeper level.",
-  'scope.now': "starts right away",
-  'scope.busy': "starts when the running scan ends",
-  'scope.paused': "starts when archive.org's pause ends",
+  'scope.thin': "With so few pages the report will be thin. Widen the period or pick a deeper level.",
+  'scope.now': "It starts right away.",
+  'scope.busy': "It starts when the running scan ends.",
+  'scope.paused': "It starts when archive.org's pause ends.",
   'scope.h.page1': "archived page",
   'scope.h.pages': "archived pages",
   'scope.h.sub1': "subdomain",
   'scope.h.subs': "subdomains",
   'scope.prev.h': "You scanned this domain {a} ago",
   'scope.prev.h0': "You already scanned this domain",
-  'scope.prev.p': "A new scan adds to what you know; it does not replace that report.",
   'scope.prev.open': "Open that report",
   'scope.paths.meta': "{k} of {n} paths kept, most archived first.",
   'scope.paths.more': "Showing {s}: filter to see the others.",
@@ -1206,19 +1235,19 @@ const I18N_EN = {
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
   'urls.tab': "URLs",
-  'urls.h': "Addresses the archive lists",
-  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the rows the index already brought: no extra request.",
+  'urls.h': "Addresses",
+  'urls.desc': "Every address of the domain the capture index lists, with what the server answered over time. Built from the index already read: no extra request.",
   'urls.addresses': "addresses",
-  'urls.rows': "from {n} index rows",
-  'urls.sensitive': "sensitive names",
-  'urls.downloaded': "read by this scan",
+  'urls.sensitive': "Sensitive names",
+  'urls.downloaded': "Read by this scan",
+  'urls.downloaded_t': "Addresses whose page this scan downloaded and read",
   'urls.sampling.h': "Removals cannot be seen in this inventory",
   'urls.sampling.p': "The index could only give one capture per address, so no later answer shows an address went away.",
   'urls.dropped': "{n} addresses left out past the ceiling; {k} kept, the most telling first.",
   'urls.cached': "Built from a copy of the index kept {a} ago: captures made since are not in it.",
   'urls.filters': "Filters of the inventory",
   'urls.q': "part of an address…",
-  'urls.status': "Answered",
+  'urls.status': "Answer",
   'urls.any': "any code",
   'urls.sort.first_seen': "First capture, oldest",
   'urls.sort.r_first_seen': "First capture, newest",
@@ -1227,18 +1256,12 @@ const I18N_EN = {
   'urls.sort.r_captures': "Most captured",
   'urls.sort.address': "Address",
   'urls.col.addr': "Address",
-  'urls.col.period': "Captured",
   'urls.col.answers': "Answers over time",
   'urls.col.caps': "Captures",
-  'urls.col.links': "Archived captures",
-  'urls.first': "first",
-  'urls.last': "last",
   'urls.proof': "Proof",
-  'urls.proof.before': "Last answer 200",
-  'urls.proof.after': "Then",
-  'urls.proof.ok': "Captured answering on {d}.",
-  'urls.proof.gone': "Captured again on {d}, answering {s}.",
-  'urls.proof.redirect': "Captured again on {d}, redirected from this very address.",
+  'urls.proof.ok': "Last captured answering 200:",
+  'urls.proof.gone': "Then captured answering {s}:",
+  'urls.proof.redirect': "Then captured redirecting from this very address:",
   'urls.proof.open': "Open the capture",
   'urls.read': "read",
   'urls.read_t': "Downloaded and read by this scan, last on {d}",
@@ -1247,24 +1270,39 @@ const I18N_EN = {
   'urls.st.removed_t': "Answered 200, then captured again answering 404 or 410.",
   'urls.st.redirect': "Redirected away",
   'urls.st.redirect_t': "Answered 200, then captured again redirecting from this very address.",
-  'urls.st.live': "Answering",
+  'urls.st.live': "Answers",
   'urls.st.live_t': "Last answered 200 within the twelve months that end with the latest capture of the domain.",
   'urls.st.quiet': "Not captured since {d}",
+  'urls.st.quiet_s': "Not captured lately",
+  'urls.all': "All addresses",
+  'urls.col.kind': "Type",
+  'urls.first_t': "Open the first capture",
+  'urls.last_t': "Open the last capture",
+  'urls.key.redir': "redirect",
+  'urls.key.err': "error",
+  'urls.y.h': "Captures per year",
+  'urls.y.how': "Click a year, or drag over several, to list the addresses captured then.",
+  'urls.y.tap': "Tap a year to list the addresses captured then.",
+  'urls.y.say': "{y}: {n} captures",
+  'urls.y.n': "{n} captures",
+  'urls.y.gone': "{n} addresses removed",
+  'urls.y.gone1': "1 address removed",
+  'urls.y.quiet1': "1 answered 200 for the last time",
   'urls.st.quiet_t': "The last answer 200 is older than a year before the latest capture of the domain. The archive does not say it went away.",
   'urls.st.never': "Never answered 200",
   'urls.st.never_t': "Every capture of this address answered something else than 200.",
   'urls.s.removed': "Removed",
-  'urls.s.live': "Answering",
+  'urls.s.live': "Still answer",
   'urls.s.gone_quiet': "Not captured lately",
   'urls.s.never_ok': "Never 200",
-  'urls.k.page': "page",
-  'urls.k.document': "document",
-  'urls.k.archive': "archive",
-  'urls.k.script': "script",
-  'urls.k.stylesheet': "style sheet",
-  'urls.k.image': "image",
-  'urls.k.data': "data",
-  'urls.k.other': "other",
+  'urls.k.page': "Page",
+  'urls.k.document': "Document",
+  'urls.k.archive': "Archive",
+  'urls.k.script': "Script",
+  'urls.k.stylesheet': "Style sheet",
+  'urls.k.image': "Image",
+  'urls.k.data': "Data",
+  'urls.k.other': "Other",
   'urls.sens.vcs': "version control",
   'urls.sens.env': "environment file",
   'urls.sens.key_material': "key material",
@@ -1277,14 +1315,10 @@ const I18N_EN = {
   'urls.sens.export': "export",
   'urls.sens.info_page': "info page",
   'urls.sens.os_artifact': "OS artifact",
-  'urls.y.captures': "captures",
-  'urls.y.removed': "removed",
-  'urls.y.quiet': "last answer 200",
-  'urls.y.scale': "(each row on its own scale)",
-  'urls.y.aria': "Captures in the index per year:",
+  'urls.y.quiet': "{n} answered 200 for the last time",
   'urls.loading': "Reading the inventory…",
   'urls.nomatch': "No address matches these filters.",
-  'urls.count': "{n} of {m} addresses",
+  'urls.count': "{n} of {m} shown",
   'urls.more': "Show more addresses",
   'urls.err': "The inventory could not be read.",
   'urls.err.filter': "The server refused these filters.",
@@ -1302,24 +1336,34 @@ const I18N_EN = {
   'urls.exp.filtered': "with the filters in force",
   'cmp.with': "Compare with…",
   'cmp.pick': "Other scans of this domain",
-  'cmp.title': "Two scans compared",
+  'cmp.title': "Comparison of two scans",
   'cmp.loading': "Comparing the two scans…",
   'cmp.before': "Earlier scan",
   'cmp.after': "Later scan",
   'cmp.pages': "Pages read",
+  'cmp.scan': "Scan",
+  'cmp.date': "Run on",
+  'cmp.addr': "Addresses read",
+  'cmp.alone': "By this scan only",
+  'cmp.every': "All categories",
+  'cmp.sort': "Sort by: {k}",
+  'cmp.col.diff': "Difference",
+  'cmp.col.seen': "Seen",
+  'cmp.col.why': "What can be said",
+  'cmp.one.appeared': "Appeared",
+  'cmp.one.disappeared': "Absent",
+  'cmp.one.changed': "Changed",
+  'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
+  'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
   'cmp.span': "Values seen",
   'cmp.index_last': "Latest capture",
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
-  'cmp.cov': "Pages read",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
-  'cmp.cov.before': "{n} by the earlier one only",
-  'cmp.cov.both': "{n} by both",
-  'cmp.cov.after': "{n} by the later one only",
-  'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: each says what can be told about why.",
-  'cmp.appeared': "appeared",
-  'cmp.disappeared': "absent from the later scan",
-  'cmp.changed': "changed",
-  'cmp.unchanged': "unchanged",
+  'cmp.note': "The two scans did not read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
+  'cmp.appeared': "Appeared",
+  'cmp.disappeared': "Absent",
+  'cmp.changed': "Changed",
+  'cmp.unchanged': "Unchanged",
   'cmp.same': "No finding differs between the two scans.",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
@@ -1355,7 +1399,6 @@ const I18N_EN = {
   'cmp.err.error': "The comparison could not be read.",
   'cmp.back': "Back to the report",
   // Common Crawl, a second archive.
-  'cc.intro': "WayTrace reads only what the archives already hold for this domain: the Wayback Machine's captures and Common Crawl's crawls.",
   'cc.src.h': "Archive",
   'cc.src.wayback': "Wayback Machine",
   'cc.src.commoncrawl': "Common Crawl",
@@ -1363,7 +1406,6 @@ const I18N_EN = {
   'cc.srcs.h': "What each archive holds",
   'cc.f.pages': "Pages",
   'cc.f.paths': "Addresses",
-  'cc.f.hosts': "Hosts",
   'cc.f.span': "Period",
   'cc.crawls': "{n} crawls read",
   'cc.crawl': "Crawl",
@@ -1375,7 +1417,6 @@ const I18N_EN = {
   'cc.stopped.cc_budget': "request budget of the scan",
   'cc.stopped.commoncrawl_paused': "Common Crawl asked for a pause",
   'cc.stopped.blocked': "Common Crawl refused this server",
-  'cc.mode.h': "Common Crawl captures are chosen by the server",
   'cc.mode.p': "With another archive than the Wayback Machine, no list of captures is sent: the scan picks those of each archive at the standard depth. Words left out and categories still apply.",
   'cc.sum.p': "Up to {n} archived pages to choose from; the server picks them.",
   'cc.by_archive': "Seen by each archive",
@@ -1426,12 +1467,11 @@ const I18N = {
     'cut.t': 'Valeur complète : {v}',
     'scope.customise': 'Tout déplier',
     'scope.fold': 'Tout replier',
-    'scope.go_reco': 'Analyser avec les réglages conseillés',
     'est.range': '{a} à {b} min',
     'est.queue': '{n} scans en attente avant le vôtre.',
     'est.queue1': '1 scan en attente avant le vôtre.',
-    'filter.all': '{n} résultats pour « {q} »',
-    'fd.title': 'Résultat',
+    'filter.all': '{n} trouvailles pour « {q} »',
+    'fd.title': 'Trouvaille',
     'out.mode': 'Afficher les liens sortants',
     'out.links': 'Liens',
     'out.domains': 'Domaines uniques',
@@ -1442,13 +1482,11 @@ const I18N = {
     'home.hint_touch': 'Touchez <b>Analyser</b> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'home.foot.changelog': 'Nouveautés',
     'ver.page_sub': "Les changements de chaque version, de la plus récente à la plus ancienne.",
-    'ver.page_h': 'Ce qui a changé',
+    'ver.page_h': "Nouveautés",
     'ver.pop': 'Nouveautés',
     'ver.more_n': '{n} autres nouveautés',
-    'ver.see_more': 'Voir les {n} autres',
-    'ver.see_less': 'Voir moins',
     'ver.badge': 'Nouveautés',
-    'ver.current': 'actuelle',
+    'ver.current': "installée",
     'ver.all': 'Toutes les nouveautés',
     'ver.new_in': 'Nouveautés de la v{v}',
     'wait.p': 'Votre scan démarrera tout seul à la fin du compte à rebours, avec tous les choix de cette page. Gardez cet onglet ouvert.',
@@ -1483,9 +1521,9 @@ const I18N = {
     'guide.email': 'WayTrace analyse un site, pas une boîte mail.',
     'guide.email_h': "C'est une adresse e-mail.",
     'same page': 'même page',
-    'export.csv_d': 'Une ligne par résultat, pour un tableur',
-    'export.json_d': 'Tous les résultats, pour vos outils',
-    'export.jsonl_d': 'Une ligne par résultat, avec son niveau, pour une chaîne de traitement',
+    'export.csv_d': 'Une ligne par trouvaille, pour un tableur',
+    'export.json_d': 'Toutes les trouvailles, pour vos outils',
+    'export.jsonl_d': 'Une ligne par trouvaille, avec son niveau, pour une chaîne de traitement',
     'export.html_d': "Rapport lisible, s'ouvre hors ligne",
     'kept until {d}': "conservé jusqu'au {d}",
     'adm.tab.features': "Idées",
@@ -1503,7 +1541,6 @@ const I18N = {
     'exp.nofilters': 'Aucun filtre actif',
     'Markdown': 'Markdown', 'JSON': 'JSON', 'CSV': 'CSV', 'pages': 'pages',
     'Timeline &amp; density': 'Chronologie et densité',
-    'scope.intro': "WayTrace ne lit que ce que la <b>Wayback Machine</b> a déjà archivé pour ce domaine. Une sélection plus large veut dire un scan plus long.",
     // --- messages d'échec de scan, rédigés côté serveur (routers/scan.py) ---
     // La clé est la phrase anglaise exacte que renvoie classify_failure. Si
     // elle change là-bas sans être changée ici, t() renvoie l'anglais, ce qui
@@ -1556,42 +1593,42 @@ const I18N = {
     'Cancel this scan?': 'Annuler ce scan ?',
     'Delete this scan permanently?': 'Supprimer définitivement ce scan ?',
     'themes.title': 'Apparence',
-    'themes.sub': "Choisissez un thème, ou composez le vôtre. Chaque thème a un visage sombre et un visage clair; le bouton Light/Dark de la barre de navigation bascule entre les deux. Votre choix est enregistré dans ce navigateur.",
+    'themes.sub': "Chaque thème a une version sombre et une version claire ; le bouton soleil ou lune de la barre passe de l'une à l'autre. Votre choix reste dans ce navigateur.",
     'themes.custom': 'Palette personnalisée',
-    'themes.customsub': "Choisissez un fond et un accent pour chaque mode; surfaces, bordures et surlignages sont dérivés automatiquement pour que le résultat reste cohérent.",
-    'themes.darkface': 'Visage sombre',
-    'themes.lightface': 'Visage clair',
+    'themes.customsub': "Un fond et un accent pour chaque version ; les surfaces, les bordures et les surlignages en sont tirés.",
+    'themes.darkface': "Version sombre",
+    'themes.lightface': "Version claire",
     'themes.bg': 'Fond',
     'themes.bg2': 'Fond',
     'themes.accent': 'Accent',
     'themes.accent2': 'Accent',
     'themes.reset': 'Revenir au thème par défaut',
     'config.title': 'Réglages',
-    'config.sub': "Ces valeurs par défaut viennent de nombreux tests, mais tout l'intérêt est que vous pouvez tout régler : chaque paramètre de scan et d'archive.org de cette installation, enregistré localement et appliqué quand vous cliquez sur Enregistrer. La zone orange est agressive; la zone rouge comporte un risque réel qu'archive.org bloque votre IP. Votre machine, vos règles. Si vous trouvez un meilleur équilibre, partagez votre expérience.",
+    'config.sub': "Tout ce qui règle cette installation. Un changement s'enregistre ligne par ligne et s'applique aux scans suivants. Au-delà des valeurs conseillées, archive.org peut bloquer votre adresse IP : la ligne le dit.",
     'config.disabled': "Le panneau de réglages est désactivé sur cette instance.",
     'config.safe': 'Revenir aux valeurs sûres',
     'config.runsetup': 'Relancer la configuration',
     // First-run setup wizard
     'setup.title': 'Configurez votre instance WayTrace',
-    'setup.lead': "Quelques choix facultatifs pour faire de cette instance la vôtre. Vous pourrez tout modifier plus tard dans les Réglages.",
-    'setup.skip': 'Passer pour l’instant',
-    'setup.name.title': 'Nom de l’instance',
-    'setup.name.desc': "Affiché dans la barre de navigation et l’onglet du navigateur. Laissez vide pour garder WayTrace tel quel.",
+    'setup.lead': "Quelques choix facultatifs. Tout se modifie plus tard dans les Réglages.",
+    'setup.skip': 'Passer pour l\'instant',
+    'setup.name.title': 'Nom de l\'instance',
+    'setup.name.desc': "Affiché dans la barre de navigation et l'onglet du navigateur. Laissez vide pour garder WayTrace tel quel.",
     'setup.name.ph': 'WayTrace',
     'setup.name.preview': 'Aperçu',
     'setup.theme.title': 'Apparence',
-    'setup.theme.desc': "Choisissez le thème par défaut que verront les nouveaux visiteurs. Chaque thème a une face claire et une face sombre.",
+    'setup.theme.desc': "Le thème que verront les nouveaux visiteurs. Chacun a une version claire et une version sombre.",
     'setup.theme.dark': 'Sombre',
     'setup.theme.light': 'Clair',
     'setup.identity.title': 'Identité archive.org',
-    'setup.identity.desc': "Chaque requête envoyée à archive.org porte un identifiant stable propre à cette instance, pour que votre trafic ne soit jamais confondu avec celui d'une autre installation. C’est une attribution honnête, pas un déguisement, et il ne change jamais.",
-    'setup.identity.id': 'ID d’instance',
-    'setup.identity.contact': 'Contact de l’opérateur (facultatif)',
+    'setup.identity.desc': "Chaque requête envoyée à archive.org porte un identifiant propre à cette instance, pour que votre trafic ne soit pas confondu avec celui d'une autre installation. Il ne change jamais.",
+    'setup.identity.id': 'ID d\'instance',
+    'setup.identity.contact': 'Contact de l\'opérateur (facultatif)',
     'setup.identity.contact.ph': 'vous@example.com',
     'setup.identity.contact.hint': "Fortement recommandé. Sans contact, la seule chose qu'archive.org puisse faire de votre trafic est le bloquer ; avec, ils peuvent d'abord vous demander de ralentir. Laissez vide pour utiliser l'URL du projet.",
     'setup.identity.ua': 'User-Agent',
     'setup.cats.title': 'Catégories par défaut',
-    'setup.cats.desc': "Les catégories de renseignement que WayTrace extrait par défaut. Toutes sont activées au départ ; vous pouvez aussi les restreindre pour un scan précis.",
+    'setup.cats.desc': "Les catégories que WayTrace extrait par défaut. Toutes sont activées au départ ; vous pouvez aussi les restreindre pour un scan précis.",
     'setup.back': 'Retour',
     'setup.save': 'Enregistrer et démarrer',
     // Category picker (shared)
@@ -1605,30 +1642,28 @@ const I18N = {
     'setup.grp.other': 'Autres',
     '{n} of {m}': '{n} sur {m}',
     'generated on first scan': 'généré au premier scan',
-    'Could not save your settings.': "Impossible d’enregistrer vos réglages.",
+    'Could not save your settings.': "Impossible d'enregistrer vos réglages.",
     // Per-scan category control (advanced scan step)
     'scope.cats.title': 'Catégories',
     'all {m} categories': 'les {m} catégories',
     '{n} of {m} categories': '{n} catégories sur {m}',
     // Config panel: instance group title + tunable descriptions
     'Instance & identity': 'Instance et identité',
-    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l’en-tête et le titre de la page. Vide = WayTrace simple.",
-    'Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu’ils puissent vous joindre. Vide = URL du projet.",
-    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n’a pas de choix enregistré. Vide = thème sombre par défaut.",
-    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d’extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
+    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l'en-tête et le titre de la page. Vide = WayTrace simple.",
+    'Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre. Vide = URL du projet.",
+    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n'a pas de choix enregistré. Vide = thème sombre par défaut.",
+    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d'extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
     'Save': 'Enregistrer',
-    'Set to unlimited': 'Définir sur illimité',
     'Some changed settings need a restart to take effect.': 'Certains réglages modifiés nécessitent un redémarrage pour prendre effet.',
     'Restart now': 'Redémarrer maintenant',
     'Restarting…': 'Redémarrage…',
     'Restart is taking longer than expected. Reload the page manually.': 'Le redémarrage prend plus de temps que prévu. Rechargez la page manuellement.',
-    'Archive.org politeness': 'Politesse archive.org',
-    'Snapshot selection': 'Sélection des snapshots',
+    'Archive.org politeness': "Rythme demandé à archive.org",
+    'Snapshot selection': "Pages par scan",
     'Scans & queue': "Scans et file d'attente",
     'Advanced': 'Avancé',
-    'recommended': 'recommandé',
-    'reset': 'réinitialiser',
-    'restart required': 'redémarrage requis',
+    'reset': "Réinitialiser",
+    'restart required': "Demande un redémarrage",
     'days': 'jours',
     'bytes': 'octets',
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
@@ -1649,8 +1684,8 @@ const I18N = {
     'First pause after archive.org refuses connections.': 'Première pause quand archive.org refuse les connexions.',
     'Ceiling of the escalating refusal pause.': "Plafond de la pause qui s'allonge à chaque refus.",
     'Quiet gap that resets the refusal escalation.': "Accalmie qui remet l'escalade des refus à zéro.",
-    'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Plafond dur de snapshots par scan. 0 retire le plafond et scanne le domaine en entier.',
-    'Scans running at the same time; the rest wait in queue.': 'Scans exécutés en même temps; les autres patientent en file.',
+    'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Nombre maximal de pages par scan. 0 retire le plafond et scanne le domaine en entier.',
+    'Scans running at the same time; the rest wait in queue.': "Scans exécutés en même temps ; les autres patientent en file.",
     'Hard cap on running plus waiting scans.': 'Plafond dur des scans en cours et en attente.',
     'Hard wall-clock limit of a single scan.': "Durée maximale d'un scan.",
     'Download-phase budget; past it the scan analyzes what it already has. 0 disables the budget.': "Budget de la phase de téléchargement; au-delà, le scan analyse ce qu'il a déjà. 0 désactive le budget.",
@@ -1684,15 +1719,15 @@ const I18N = {
     'home.adv.summary': 'Pré-filtres (optionnel)',
     'home.adv.exclude': 'Exclure les URL contenant',
     'home.adv.daterange': 'Plage de dates',
-    'home.adv.hint': "Les sous-domaines et la densité des snapshots se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
+    'home.adv.hint': "Les sous-domaines et la profondeur se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
     'home.hint': 'Appuyez sur <kbd>Entrée</kbd> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'Pages analysed from': 'Pages analysées depuis',
     'Querying archive.org': 'Interrogation archive.org',
-    'Selecting snapshots': 'Sélection des snapshots',
+    'Selecting snapshots': 'Sélection des captures',
     'Fetching pages': 'Récupération des pages',
     'Extracting & cross-referencing': 'Extraction & recoupement',
     'Extracting & cross-referencing…': 'Extraction & recoupement…',
-    'findings so far': 'résultats trouvés',
+    'findings so far': 'trouvailles jusqu\'ici',
     // Report 2.0
     'Categories': 'Catégories',
     'Activity': 'Activité',
@@ -1709,12 +1744,12 @@ const I18N = {
     'any word in the archived HTML…': "n'importe quel mot du HTML archivé…",
     'Loading your scans…': 'Chargement de vos scans…',
     'public': 'public',
-    'No findings': 'Aucun résultat',
+    'No findings': 'Aucune trouvaille',
     'Filter by presence': 'Filtrer par présence',
     'All': 'Tout',
     'none still present': 'rien n\'est encore présent',
     'nothing matches the filter': 'rien ne correspond au filtre',
-    'Other findings on the same archived page': 'Autres résultats sur la même page archivée',
+    'Other findings on the same archived page': 'Autres trouvailles sur la même page archivée',
     'Seen together on the same archived page': 'Vus ensemble sur la même page archivée',
     'view page': 'voir la page',
     'WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.': 'WayTrace a cherché dans les {c} catégories sur {n} pages archivées et n\'a rien trouvé à extraire.',
@@ -1725,7 +1760,7 @@ const I18N = {
     'shown': 'affichés',
     'copy column': 'copier la colonne',
     'values': 'valeurs',
-    'Searched across every snapshot, found nothing in this category.': 'Cherché sur tous les snapshots, rien trouvé dans cette catégorie.',
+    'Searched across every snapshot, found nothing in this category.': 'Cherché sur toutes les captures, rien trouvé dans cette catégorie.',
     'Showing first': 'Affiche les',
     'of': 'sur',
     'Activity of': 'Activité de',
@@ -1744,7 +1779,7 @@ const I18N = {
     'Copy': 'Copier',
     'Retry': 'Réessayer',
     'Scan complete': 'Scan terminé',
-    'Filter extracted results': 'Filtrer les résultats extraits',
+    'Filter extracted results': 'Filtrer les trouvailles',
     'Search the archived pages': 'Chercher dans les pages archivées',
     'Copied': 'Copié',
     'home.ethic': "Conçu pour les chercheurs en sécurité, les équipes, les journalistes et les professionnels curieux. Utilisez ce que vous trouvez de façon responsable : signalez les risques aux personnes qui possèdent les données, jamais contre elles.",
@@ -1776,7 +1811,7 @@ const I18N = {
     'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que des données déjà archivées publiquement, sans les enrichir, et ne conserve les scans que pour une durée limitée. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan (voir Contact).",
     'legal.h6': '6. Données conservées',
     'legal.p6': 'Selon les cas, les données sont conservées sur ce serveur ou uniquement dans votre navigateur :',
-    'legal.p6b': '<strong>Résultats des scans :</strong> supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
+    'legal.p6b': 'Résultats des scans : supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
     // Ces libelles servent aussi a la version auto-hebergee: ils doivent rester
     // hors des blocs serveur, sinon build_public.py les emporte et l interface
     // locale repasse en anglais.
@@ -1788,11 +1823,11 @@ const I18N = {
     'err.archive_paused':
       "Les scans sont en pause pour que ce serveur ne se fasse pas bloquer par archive.org. Réessayez dans quelques minutes.",
     'err.cdx_malformed':
-      "Archive.org a renvoyé pour ce domaine un index de snapshots que nous n'avons pas su lire.",
+      "Archive.org a renvoyé pour ce domaine un index de captures que nous n'avons pas su lire.",
     'err.cdx_timeout':
-      "L'index des snapshots d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
+      "L'index des captures d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
     'err.cdx_error':
-      "Archive.org a refusé la requête vers l'index des snapshots. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+      "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté, réessayez dans quelques minutes.",
     'err.cdx_refused':
       "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':
@@ -1820,7 +1855,7 @@ const I18N = {
     'mode.light': 'Clair',
     'Language': 'Langue',
     'All palettes': 'Toutes les palettes',
-    'snapshot': 'snapshot',
+    'snapshot': 'capture',
     'selected': 's\u00e9lectionn\u00e9s',
     'No filters active (will export all selected categories)':
       "Aucun filtre actif (toutes les cat\u00e9gories coch\u00e9es seront export\u00e9es)",
@@ -1839,9 +1874,22 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "<strong>Dans votre navigateur :</strong> le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
+    'cfg.warn': "Agressif pour archive.org.",
+    'cfg.nolimit': "Sans limite",
+    'cfg.cats': "Choisir les catégories",
+    'cfg.col.name': "Réglage",
+    'cfg.col.value': "Valeur",
+    'cfg.col.rec': "Conseillé",
+    'cfg.find': "chercher un réglage…",
+    'cfg.none': "Aucun réglage ne correspond à ces mots.",
+    'ver.v': "Version",
+    'legal.back': "Retour à l'accueil",
+    'nav.ph': "Analyser un domaine",
+    'nav.find': "Analyser un domaine",
+    'nav.close': "Fermer",
     'Offline copy.': 'Copie hors ligne.',
     // Sign-in and account errors: the auth router answers with a sentence,
     // not a code, so these are keyed by the sentence itself.
@@ -1866,10 +1914,10 @@ const I18N = {
       "Ce serveur a été lancé avec --reload ou --workers et ne peut pas redémarrer de lui-même. Arrêtez-le là où il a été lancé, puis relancez-le.",
     'api.unexpected':
       "La requête n'a pas abouti. Réessayez dans un instant.",
-    'finding': 'résultat',
+    'finding': 'trouvaille',
     'category': 'catégorie',
     'scan of': 'scan du',
-    'Downloaded {n} findings': '{n} résultats téléchargés',
+    'Downloaded {n} findings': '{n} trouvailles téléchargées',
     'This scan was taken on {d} and nothing in this file updates.':
       'Ce scan date du {d}, rien dans ce fichier ne se met à jour.',
     'Nothing in this file updates.': 'Rien dans ce fichier ne se met à jour.',
@@ -1919,7 +1967,7 @@ const I18N = {
     'legal.h7': '7. Données sources',
     'legal.p7': "Toutes les captures proviennent de l'Internet Archive. WayTrace ne les héberge pas et ne garantit ni leur disponibilité, ni leur exactitude, ni leur exhaustivité : les résultats peuvent être incomplets. L'utilisation de ces données est également soumise aux <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Pour faire retirer une page de l'archive, contactez directement l'Internet Archive.",
     'legal.h8': '8. Licence',
-    'legal.p8': "WayTrace est un logiciel libre sous <strong>licence MIT</strong>. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
+    'legal.p8': "WayTrace est un logiciel libre sous licence MIT. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
     'legal.h9': '9. Limitation de responsabilité',
     'legal.p9': "WayTrace est fourni comme outil d'aide à la recherche, « en l'état » et sans garantie. Dans les limites permises par la loi, l'auteur et l'exploitant déclinent toute responsabilité pour les dommages liés à l'utilisation de l'outil ou de ses résultats, ainsi que pour le contenu des pages archivées.",
     // --- Scope / scan journey (static labels) ---
@@ -1929,28 +1977,28 @@ const I18N = {
     'most-archived paths. untick to skip a noisy section': 'pages les plus archivées. décochez pour ignorer une section bruyante',
     'filter pages…': 'filtrer les pages…',
     'Timeline & density': 'Chronologie et densité',
-    'click a year, then another, to set a range': 'cliquez sur une année, puis une autre, pour définir une plage',
     'Pick exact months': 'Choisir des mois précis',
     'Pick exact dates': 'Choisir des dates précises',
-    'snapshots per day': 'snapshots par jour',
     'all archived days': 'tous les jours archivés',
     'Done': 'Terminé',
+    'Previous month': "Mois précédent",
+    'Next month': "Mois suivant",
     'Mo': 'Lu', 'Tu': 'Ma', 'We': 'Me', 'Th': 'Je', 'Fr': 'Ve', 'Sa': 'Sa', 'Su': 'Di',
     'January': 'Janvier', 'February': 'Février', 'March': 'Mars', 'April': 'Avril',
     'May': 'Mai', 'June': 'Juin', 'July': 'Juillet', 'August': 'Août',
     'September': 'Septembre', 'October': 'Octobre', 'November': 'Novembre', 'December': 'Décembre',
-    'all dates': 'toutes les dates', 'snapshots': 'snapshots', 'est.': 'est.', 'density': 'densité',
+    'all dates': 'toutes les dates', 'snapshots': 'captures', 'est.': 'est.', 'density': 'densité',
     'good coverage': 'bonne couverture',
     'thin coverage, raise density or range': 'couverture faible, augmentez la densité ou la plage',
     'sampled to fit the cap': 'échantillonné pour tenir dans le plafond',
-    'More density = more snapshots = longer scan.': 'Plus de densité = plus de snapshots = scan plus long.',
+    'More density = more snapshots = longer scan.': 'Plus de densité = plus de captures = scan plus long.',
     // --- History rows + results meta ---
     'No scans yet.': 'Aucun scan pour le moment.',
     'Run a scan': 'Lancer un scan',
     'Public': 'Public', 'Private': 'Privé',
     'completed': 'terminé', 'running': 'en cours', 'failed': 'échec',
     'cancelled': 'annulé', 'pending': 'en attente',
-    'findings': 'résultats', 'snapshots analysed': 'snapshots analysés', 'pages scraped': 'pages récupérées',
+    'findings': 'trouvailles', 'snapshots analysed': 'captures analysées', 'pages scraped': 'pages récupérées',
     'distinct': 'distincts', 'archived': 'archivés', 'of': 'sur',
     'Download HTML': 'Télécharger HTML', 'Copy link': 'Copier le lien',
     'Scan more': 'Scanner plus',
@@ -1962,11 +2010,11 @@ const I18N = {
     // Progress steps, written by the backend and shown verbatim on the one
     // screen people sit and watch.
     'Starting scan...': 'Démarrage du scan…',
-    'Fetching snapshots from CDX API...': 'Interrogation de l’index des snapshots d’archive.org…',
-    'Selecting diverse snapshots...': 'Sélection de snapshots variés…',
-    'Using selected snapshots...': 'Utilisation des snapshots choisis…',
+    'Fetching snapshots from CDX API...': 'Interrogation de l\'index des captures d\'archive.org…',
+    'Selecting diverse snapshots...': 'Sélection de captures variées…',
+    'Using selected snapshots...': 'Utilisation des captures choisies…',
     'Scraping {n} archived pages…': 'Récupération de {n} pages archivées…',
-    'No HTML snapshots found': 'Aucun snapshot HTML trouvé',
+    'No HTML snapshots found': 'Aucune capture HTML trouvée',
     'estimating…': 'estimation…',
     'Scraped {done} / {total} archived pages': '{done} / {total} pages archivées récupérées',
     '~{s}s left': '~{s}s restantes',
@@ -1979,8 +2027,8 @@ const I18N = {
     'more': 'de plus',
     'of': 'sur',
     'pages scraped': 'pages récupérées',
-    'snapshots analysed': 'snapshots analysés',
-    'snapshot analysed': 'snapshot analysé',
+    'snapshots analysed': 'captures analysées',
+    'snapshot analysed': 'capture analysée',
     'That address rejected our previous emails, so we cannot send a sign-in link to it. Write to us and we will sort it out.':
       "Cette adresse a rejeté nos messages précédents, nous ne pouvons plus lui envoyer de lien de connexion. Écrivez nous et on règle ça.",
     'Maintenance in progress. Scanning may be unavailable for a short while.': 'Maintenance en cours. Le scan peut être indisponible quelques instants.',
@@ -2016,13 +2064,12 @@ const I18N = {
     'expires': 'expire',
     'Copied ✓': 'Copié ✓',
     'Density': 'Densité',
-    'Full range': 'Plage complète',
     'Exclude URLs': 'Exclure des URL',
     'drop noisy paths by keyword (e.g. a whole blog)': 'écartez les chemins bruyants par mot-clé (ex. tout un blog)',
     'type a word, press Enter, e.g. blog': 'tapez un mot, Entrée, ex. blog',
     'Add': 'Ajouter',
     'Launch scan': 'Lancer le scan',
-    'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu’il a gardé de ce domaine…',
+    'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu\'il a gardé de ce domaine…',
     'Delete scan': 'Supprimer le scan',
     'Delete this scan permanently? This cannot be undone.': 'Supprimer définitivement ce scan ? Cette action est irréversible.',
     'Delete?': 'Supprimer ?', 'Delete': 'Supprimer', 'Keep': 'Conserver', 'took': 'a pris',
@@ -2048,23 +2095,21 @@ const I18N = {
     'Failed': 'Échec',
     // --- Empty-state banner + fallback (dynamic) ---
     'No Wayback Machine data for this domain.': "Aucune donnée Wayback Machine pour ce domaine.",
-    'No findings extracted.': 'Aucun résultat extrait.',
-    'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucun snapshot HTML archivé pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
+    'No findings extracted.': 'Aucune trouvaille.',
+    'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucune page HTML archivée pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
     'Archived pages were analysed but no signals matched any category. Try a wider date range or a denser snapshot selection.': "Des pages archivées ont été analysées mais aucun signal ne correspond à une catégorie. Essayez une plage de dates plus large ou une sélection plus dense.",
     'Could not enumerate subdomains': "Impossible d'énumérer les sous-domaines",
-    'No archived pages found for this domain.': "Aucune page archivée trouvée pour ce domaine.",
     'No archived pages for this domain': "Aucune page archivée pour ce domaine",
-    'The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.': "La Wayback Machine n’a aucune page HTML archivée pour ce domaine, il n’y a donc rien à analyser. Vérifiez l’orthographe, essayez sans sous-domaine, ou analysez un autre domaine.",
     // --- Category labels (English value used as key) ---
     // --- Findings count + generic description ---
-    'finding': 'résultat', 'findings': 'résultats',
+    'finding': 'trouvaille', 'findings': 'trouvailles',
     'Every signal extracted across the archived history. Pick a category above to see what each pivot is and focus the table.': "Tous les signaux extraits de l'historique archivé. Choisissez une catégorie ci-dessus pour voir ce qu'est chaque pivot et filtrer la table.",
     // --- Category descriptions ---
     // --- Finding drawer + tab empty states ---
     'Source page': 'Page source',
     'Co-occurring on same page': 'Co-occurrence sur la même page',
-    'No other findings share this source page.': "Aucun autre résultat ne partage cette page source.",
-    'No source page recorded for this finding (mined from the archive index, or an older scan).': "Aucune page source enregistrée pour ce résultat (extrait de l'index d'archive, ou ancien scan).",
+    'No other findings share this source page.': "Aucune autre trouvaille ne partage cette page source.",
+    'No source page recorded for this finding (mined from the archive index, or an older scan).': "Aucune page source enregistrée pour cette trouvaille (tirée de l'index d'archive, ou ancien scan).",
     'Hashes': 'Empreintes',
     'No subdomains found in the archive.': "Aucun sous-domaine trouvé dans l'archive.",
     'No pivots to graph yet': 'Aucun pivot à représenter pour le moment',
@@ -2080,7 +2125,7 @@ const I18N = {
     'urls.exp.offline': "Cette copie hors ligne contient {n} des {m} adresses : celles que l'archive montre retirées, les plus récentes d'abord, puis celles dont le nom est sensible. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'urls.exp.offline_none': "La liste des adresses n'est pas dans cette copie hors ligne. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'fd.fav.kept': "La copie que ce scan a téléchargée pour hacher l'icône, affichée depuis cette instance.",
-    'filter.in': '{n} résultats pour « {q} » dans {c}',
+    'filter.in': '{n} trouvailles pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
     'cfg.saved': 'Enregistré.',
@@ -2096,7 +2141,7 @@ const I18N = {
     'scope.need_sub': 'Cochez au moins un sous-domaine.',
     'scope.need_cat': 'Cochez au moins une catégorie.',
     'cap.self_over': 'Cette sélection demande {raw} pages, au-dessus des {cap} que cette instance analyse par scan. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. {d} passe.',
-    'cap.self_near': "Cette instance analyse jusqu'à {cap} snapshots par scan.",
+    'cap.self_near': "Cette instance analyse jusqu'à {cap} pages par scan.",
     'cap.self_settings': 'Modifiable dans les Réglages.',
     'cap.self_api': "C'est le maximum qu'un scan peut lister, quel que soit le réglage.",
     'config.exposed': "Cette page n'a pas de mot de passe. Toute personne qui atteint cette adresse peut modifier ces réglages et redémarrer le serveur. Gardez l'instance sur un réseau de confiance.",
@@ -2188,20 +2233,26 @@ const I18N = {
     'rp.fd.open': "Ouvrir la page archivée",
     'rp.tl.empty': "Rien à placer dans le temps",
     'rp.tl.empty_p': "Aucune des valeurs listées n'est datée.",
-    'rp.tl.first_capture': "première capture",
+    'rp.tl.first_capture': "première capture qui la montre",
     'rp.tl.undated': "{n} sans date écartées",
-    'rp.tl.desc': "Les valeurs du tableau, chaque année à sa vraie place. Apparues : vues pour la première fois cette année-là. Retirées : vues pour la dernière fois cette année-là, puis disparues de façon prouvée.",
-    'rp.tl.alive': "Relevées",
-    'rp.tl.peak': "maximum en {y} : {n}",
     'rp.tl.no_removal': "Aucune valeur de cette liste n'a de retrait prouvé.",
-    'rp.tl.bycat': "Par catégorie, valeurs relevées par année",
+    'rp.tl.bycat': "Catégories, valeurs relevées chaque année",
     'rp.tl.cmp': "Catégories comparées",
-    'rp.tl.cmp_hint': "Cochez des catégories ci-dessous pour les voir ici côte à côte, année par année.",
+    'rp.tl.cmp_hint': "Une case par année : plus elle est pleine, plus la catégorie comptait de valeurs. Cliquez une case pour les lister ; cochez des catégories pour les mettre côte à côte.",
+    'rp.tl.up': "Apparues",
+    'rp.tl.down': "Retirées",
+    'rp.tl.up1': "Apparue",
+    'rp.tl.both': "Tous les événements",
+    'rp.tl.event': "Événement",
+    'rp.tl.date': "Date",
+    'rp.tl.proof': "Capture",
+    'rp.tl.last_capture': "dernière capture qui la montre",
+    'rp.tl.no_event': "Aucun événement de ce genre sur ces années.",
     'rp.tl.cmp_box': "Comparer {c}",
     'rp.tl.cmp_clear': "Effacer la comparaison",
     'rp.tl.followed': "Valeurs suivies",
-    'rp.tl.follow_hint': "Cochez des valeurs dans le tableau pour les suivre ici, côte à côte.",
-    'rp.tl.log': "Journal, du plus récent au plus ancien",
+    'rp.tl.follow_hint': "Cochez des valeurs dans les trouvailles pour les suivre ici, côte à côte.",
+    'rp.tl.log': "Journal",
     'rp.scanned': "Scanné le {d}",
     'rp.cats_of': "{c} catégories sur {t}",
     'fd.proof': "Voir la capture qui le montre",
@@ -2320,7 +2371,6 @@ const I18N = {
     'rp.d.indexed_partial': "(réparties sur la période, pas toutes)",
     'rp.d.note': "Comptés pour ce seul scan quand il tournait seul ; avec plusieurs scans à la fois, les chiffres de chacun incluent ceux des autres.",
     // The scope page: depths, the lines of what will be analysed, the summary.
-    'scope.depth.h': "Profondeur",
     'scope.fb.or': "ou lancez quand même le scan",
     'scope.depth.quick': "Rapide",
     'scope.depth.standard': "Standard",
@@ -2328,13 +2378,8 @@ const I18N = {
     'scope.depth.quick_d': "Environ une page par mois sur toute l'archive. Assez pour voir la forme du site.",
     'scope.depth.standard_d': "Environ quatre pages par mois. La plupart des trouvailles d'un site moyen apparaissent à cette profondeur.",
     'scope.depth.full_d': "Toutes les pages archivées retenues. La seule profondeur qui peut prouver un retrait sur des pages rarement archivées.",
-    'scope.depth.reco': "Conseillé",
+    'scope.depth.reco': "conseillée",
     'scope.depth.over': "Au-delà du plafond de {cap} pages",
-    'scope.page': "page",
-    'scope.pages': "pages",
-    'scope.what.h': "Ce qui sera analysé",
-    'scope.what.sub': "Ouvrez une ligne pour la modifier",
-    'scope.set.period': "Période",
     'scope.set.left': "Pages écartées",
     'scope.set.change': "Modifier",
     'scope.excl.label': "Écarter les pages dont l'adresse contient",
@@ -2342,22 +2387,41 @@ const I18N = {
     'scope.sum.depth': "Profondeur",
     'scope.n_of_m': "{n} sur {m}",
     'scope.none': "Aucune",
+    'scope.empty.none': "La Wayback Machine ne garde aucune page HTML de ce domaine : il n'y a rien à analyser. Vérifiez l'orthographe, ou essayez le domaine sans son sous-domaine.",
+    'scope.empty.other': "Analyser un autre domaine",
+    'scope.years.h': "Pages archivées par année",
+    'scope.years.how': "Cliquez une année, ou glissez sur plusieurs, pour ne lire que celles-là.",
+    'scope.years.tap': "Touchez une année pour ne lire que celle-là.",
+    'scope.years.all': "Toutes les années",
+    'scope.to': "à",
+    'scope.key.part': "lues par ce scan",
+    'scope.key.all': "archivées",
+    'scope.year.say': "{y} : {n} pages archivées, {p} lues par ce scan",
+    'scope.tip.all': "{n} archivées",
+    'scope.tip.part': "{n} lues par ce scan",
+    'scope.col.time': "Durée estimée",
+    'scope.col.what': "Ce que ça donne",
+    'scope.col.sub': "Sous-domaine",
+    'scope.col.path': "Chemin",
+    'scope.col.share': "Part",
+    'scope.h.pages_c': "Pages archivées",
+    'scope.h.span': "{a} à {b}",
+    'scope.sum.read': "{n} pages à lire",
+    'scope.sum.read1': "1 page à lire",
+    'scope.sum.over': "{n} pages : trop pour un seul scan.",
     'scope.left.path1': "1 rubrique",
     'scope.left.paths': "{n} rubriques",
     'scope.left.words': "contenant {w}",
-    'scope.year1': "une année",
-    'scope.years': "les {n} années",
-    'scope.thin': "Seulement {n} pages : le rapport sera maigre. Élargissez la période ou choisissez une profondeur plus grande.",
-    'scope.now': "démarre tout de suite",
-    'scope.busy': "démarre à la fin du scan en cours",
-    'scope.paused': "démarre à la fin de la pause d'archive.org",
+    'scope.thin': "Avec si peu de pages, le rapport sera maigre. Élargissez la période ou choisissez une profondeur plus grande.",
+    'scope.now': "Il démarre tout de suite.",
+    'scope.busy': "Il démarre à la fin du scan en cours.",
+    'scope.paused': "Il démarre à la fin de la pause demandée par archive.org.",
     'scope.h.page1': "page archivée",
     'scope.h.pages': "pages archivées",
     'scope.h.sub1': "sous-domaine",
     'scope.h.subs': "sous-domaines",
     'scope.prev.h': "Vous avez analysé ce domaine il y a {a}",
     'scope.prev.h0': "Vous avez déjà analysé ce domaine",
-    'scope.prev.p': "Un nouveau scan s'ajoute à ce que vous savez ; il ne remplace pas ce rapport.",
     'scope.prev.open': "Ouvrir ce rapport",
     'scope.paths.meta': "{k} chemins gardés sur {n}, les plus archivés d'abord.",
     'scope.paths.more': "{s} affichés : filtrez pour voir les autres.",
@@ -2446,19 +2510,19 @@ const I18N = {
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
     'urls.tab': "URL",
-    'urls.h': "Adresses que l'archive répertorie",
-    'urls.desc': "Chaque adresse du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir des lignes que l'index a déjà apportées : aucune requête de plus.",
+    'urls.h': "Adresses",
+    'urls.desc': "Toutes les adresses du domaine que l'index des captures répertorie, avec ce que le serveur a répondu au fil du temps. Construit à partir de l'index déjà lu : aucune requête de plus.",
     'urls.addresses': "adresses",
-    'urls.rows': "à partir de {n} lignes d'index",
-    'urls.sensitive': "noms sensibles",
-    'urls.downloaded': "lues par ce scan",
+    'urls.sensitive': "Noms sensibles",
+    'urls.downloaded': "Lues par ce scan",
+    'urls.downloaded_t': "Adresses dont ce scan a téléchargé et lu une page",
     'urls.sampling.h': "Les retraits ne sont pas visibles dans cet inventaire",
     'urls.sampling.p': "L'index n'a pu donner qu'une capture par adresse : aucune réponse ultérieure ne peut montrer qu'une adresse a disparu.",
     'urls.dropped': "{n} adresses écartées au-delà du plafond ; {k} gardées, les plus parlantes d'abord.",
     'urls.cached': "Construit à partir d'une copie de l'index conservée il y a {a} : les captures faites depuis n'y sont pas.",
     'urls.filters': "Filtres de l'inventaire",
     'urls.q': "partie d'une adresse…",
-    'urls.status': "A répondu",
+    'urls.status': "Réponse",
     'urls.any': "tout code",
     'urls.sort.first_seen': "Première capture, la plus ancienne",
     'urls.sort.r_first_seen': "Première capture, la plus récente",
@@ -2467,18 +2531,12 @@ const I18N = {
     'urls.sort.r_captures': "Les plus capturées",
     'urls.sort.address': "Adresse",
     'urls.col.addr': "Adresse",
-    'urls.col.period': "Capturée",
     'urls.col.answers': "Réponses au fil du temps",
     'urls.col.caps': "Captures",
-    'urls.col.links': "Captures archivées",
-    'urls.first': "première",
-    'urls.last': "dernière",
     'urls.proof': "Preuve",
-    'urls.proof.before': "Dernière réponse 200",
-    'urls.proof.after': "Ensuite",
-    'urls.proof.ok': "Capturée en réponse 200 le {d}.",
-    'urls.proof.gone': "Capturée de nouveau le {d}, avec la réponse {s}.",
-    'urls.proof.redirect': "Capturée de nouveau le {d}, redirigée depuis cette même adresse.",
+    'urls.proof.ok': "Dernière capture en réponse 200 :",
+    'urls.proof.gone': "Puis une capture en réponse {s} :",
+    'urls.proof.redirect': "Puis une capture qui redirige depuis cette même adresse :",
     'urls.proof.open': "Ouvrir la capture",
     'urls.read': "lue",
     'urls.read_t': "Téléchargée et lue par ce scan, la dernière fois le {d}",
@@ -2487,24 +2545,39 @@ const I18N = {
     'urls.st.removed_t': "A répondu 200, puis a été capturée de nouveau avec la réponse 404 ou 410.",
     'urls.st.redirect': "Redirigée",
     'urls.st.redirect_t': "A répondu 200, puis a été capturée de nouveau en redirigeant depuis cette même adresse.",
-    'urls.st.live': "Répond",
+    'urls.st.live': "Répond encore",
     'urls.st.live_t': "Dernière réponse 200 dans les douze mois qui finissent à la dernière capture du domaine.",
-    'urls.st.quiet': "Plus capturée depuis {d}",
+    'urls.st.quiet': "Sans capture depuis le {d}",
+    'urls.st.quiet_s': "Sans capture récente",
+    'urls.all': "Toutes les adresses",
+    'urls.col.kind': "Type",
+    'urls.first_t': "Ouvrir la première capture",
+    'urls.last_t': "Ouvrir la dernière capture",
+    'urls.key.redir': "redirection",
+    'urls.key.err': "erreur",
+    'urls.y.h': "Captures par année",
+    'urls.y.how': "Cliquez une année, ou glissez sur plusieurs, pour lister les adresses capturées alors.",
+    'urls.y.tap': "Touchez une année pour lister les adresses capturées alors.",
+    'urls.y.say': "{y} : {n} captures",
+    'urls.y.n': "{n} captures",
+    'urls.y.gone': "{n} adresses retirées",
+    'urls.y.gone1': "1 adresse retirée",
+    'urls.y.quiet1': "1 a répondu 200 pour la dernière fois",
     'urls.st.quiet_t': "La dernière réponse 200 date de plus d'un an avant la dernière capture du domaine. L'archive ne dit pas qu'elle a disparu.",
     'urls.st.never': "Jamais en 200",
     'urls.st.never_t': "Chaque capture de cette adresse a répondu autre chose que 200.",
     'urls.s.removed': "Retirées",
-    'urls.s.live': "Répondent",
-    'urls.s.gone_quiet': "Plus capturées récemment",
+    'urls.s.live': "Répondent encore",
+    'urls.s.gone_quiet': "Sans capture récente",
     'urls.s.never_ok': "Jamais en 200",
-    'urls.k.page': "page",
-    'urls.k.document': "document",
-    'urls.k.archive': "archive",
-    'urls.k.script': "script",
-    'urls.k.stylesheet': "feuille de style",
-    'urls.k.image': "image",
-    'urls.k.data': "données",
-    'urls.k.other': "autre",
+    'urls.k.page': "Page",
+    'urls.k.document': "Document",
+    'urls.k.archive': "Archive",
+    'urls.k.script': "Script",
+    'urls.k.stylesheet': "Feuille de style",
+    'urls.k.image': "Image",
+    'urls.k.data': "Données",
+    'urls.k.other': "Autre",
     'urls.sens.vcs': "gestion de versions",
     'urls.sens.env': "fichier d'environnement",
     'urls.sens.key_material': "clé",
@@ -2517,14 +2590,10 @@ const I18N = {
     'urls.sens.export': "export",
     'urls.sens.info_page': "page d'informations",
     'urls.sens.os_artifact': "fichier système",
-    'urls.y.captures': "captures",
-    'urls.y.removed': "retirées",
-    'urls.y.quiet': "dernière réponse 200",
-    'urls.y.scale': "(chaque rangée à son échelle)",
-    'urls.y.aria': "Captures de l'index par année :",
+    'urls.y.quiet': "{n} ont répondu 200 pour la dernière fois",
     'urls.loading': "Lecture de l'inventaire…",
     'urls.nomatch': "Aucune adresse ne correspond à ces filtres.",
-    'urls.count': "{n} adresses sur {m}",
+    'urls.count': "{n} sur {m} affichées",
     'urls.more': "Afficher plus d'adresses",
     'urls.err': "L'inventaire n'a pas pu être lu.",
     'urls.err.filter': "Le serveur a refusé ces filtres.",
@@ -2542,24 +2611,34 @@ const I18N = {
     'urls.exp.filtered': "avec les filtres en cours",
     'cmp.with': "Comparer avec…",
     'cmp.pick': "Autres scans de ce domaine",
-    'cmp.title': "Deux scans comparés",
+    'cmp.title': "Comparaison de deux scans",
     'cmp.loading': "Comparaison des deux scans…",
     'cmp.before': "Scan le plus ancien",
     'cmp.after': "Scan le plus récent",
     'cmp.pages': "Pages lues",
+    'cmp.scan': "Scan",
+    'cmp.date': "Fait le",
+    'cmp.addr': "Adresses lues",
+    'cmp.alone': "Par ce scan seulement",
+    'cmp.every': "Toutes les catégories",
+    'cmp.sort': "Trier par : {k}",
+    'cmp.col.diff': "Différence",
+    'cmp.col.seen': "Vue",
+    'cmp.col.why': "Ce qu'on peut en dire",
+    'cmp.one.appeared': "Apparue",
+    'cmp.one.disappeared': "Absente",
+    'cmp.one.changed': "Changée",
+    'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
+    'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
     'cmp.span': "Valeurs vues",
     'cmp.index_last': "Dernière capture",
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
-    'cmp.cov': "Pages lues",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
-    'cmp.cov.before': "{n} par le plus ancien seulement",
-    'cmp.cov.both': "{n} par les deux",
-    'cmp.cov.after': "{n} par le plus récent seulement",
-    'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : chacune dit ce qu'on peut savoir de la raison.",
-    'cmp.appeared': "apparues",
-    'cmp.disappeared': "absentes du scan récent",
-    'cmp.changed': "changées",
-    'cmp.unchanged': "inchangées",
+    'cmp.note': "Les deux scans n'ont pas lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
+    'cmp.appeared': "Apparues",
+    'cmp.disappeared': "Absentes",
+    'cmp.changed': "Changées",
+    'cmp.unchanged': "Inchangées",
     'cmp.same': "Aucune trouvaille ne diffère entre les deux scans.",
     'cmp.truncated': "Cette liste est coupée à la limite.",
     'cmp.others': "Afficher les {n} autres",
@@ -2595,7 +2674,6 @@ const I18N = {
     'cmp.err.error': "La comparaison n'a pas pu être lue.",
     'cmp.back': "Retour au rapport",
     // Common Crawl, a second archive, and its settings.
-    'cc.intro': "WayTrace ne lit que ce que les archives conservent déjà pour ce domaine : les captures de la Wayback Machine et les collectes de Common Crawl.",
     'cc.src.h': "Archive",
     'cc.src.wayback': "Wayback Machine",
     'cc.src.commoncrawl': "Common Crawl",
@@ -2603,7 +2681,6 @@ const I18N = {
     'cc.srcs.h': "Ce que chaque archive contient",
     'cc.f.pages': "Pages",
     'cc.f.paths': "Adresses",
-    'cc.f.hosts': "Hôtes",
     'cc.f.span': "Période",
     'cc.crawls': "{n} collectes lues",
     'cc.crawl': "Collecte",
@@ -2615,7 +2692,6 @@ const I18N = {
     'cc.stopped.cc_budget': "budget de requêtes du scan",
     'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
-    'cc.mode.h': "Les captures Common Crawl sont choisies par le serveur",
     'cc.mode.p': "Avec une autre archive que la Wayback Machine, aucune liste de captures n'est envoyée : le scan choisit celles de chaque archive à la profondeur standard. Les mots écartés et les catégories s'appliquent toujours.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
     'cc.by_archive': "Vu par chaque archive",
@@ -3019,7 +3095,11 @@ function _cfgRiskLevel(spec, val) {
 // Human, translated rendering of a value (∞ for the infinite sentinel).
 function _cfgFmtValue(spec, val) {
   if (spec.infinite_at != null && val === spec.infinite_at) return '∞';
-  return String(val);
+  return typeof val === 'number' ? nfmt(val) : String(val);
+}
+// What a value does to archive.org, in words: nothing while it is at ease.
+function _cfgRiskText(level) {
+  return level === 'down' ? t('Real risk that archive.org blocks your IP.') : level === 'warn' ? t('cfg.warn') : '';
 }
 
 function _cfgInput(s) {
@@ -3051,34 +3131,30 @@ function _cfgInput(s) {
 }
 
 function _cfgRow(s) {
-  const risk = _cfgRiskLevel(s, s.value);
+  const risk = _cfgRiskText(_cfgRiskLevel(s, s.value)), wide = s.type === 'multichoice';
   const infBtn = (s.infinite_at != null)
-    ? `<button class="btn btn-sm config-inf" type="button" data-key="${s.key}" title="${escAttr(t('Set to unlimited'))}">∞</button>` : '';
-  const recVal = s.recommended != null ? _cfgFmtValue(s, s.recommended) : '';
-  const rec = recVal && s.type !== 'bool'
-    ? `<small class="config-rec">${esc(t('recommended'))} ${esc(recVal)}${s.unit ? ' ' + esc(t(s.unit)) : ''}</small>` : '';
-  const warn = `<small class="config-warn" ${risk === 'down' ? '' : 'hidden'}>${esc(t('Real risk that archive.org blocks your IP.'))}</small>`
+    ? `<button class="btn config-inf" type="button" data-key="${s.key}">${esc(t('cfg.nolimit'))}</button>` : '';
+  const rec = s.recommended != null && s.type !== 'bool' && !wide
+    ? _cfgFmtValue(s, s.recommended) + (s.unit && s.recommended !== s.infinite_at ? ' ' + t(s.unit) : '') : '';
+  const said = `<small class="config-warn"${risk ? '' : ' hidden'}>${esc(risk)}</small>`
     + `<small class="config-err" role="alert" hidden></small>`;
-  const restartBadge = s.restart ? `<span class="badge config-badge">${esc(t('restart required'))}</span>` : '';
-  const resetBtn = `<button class="btn btn-sm config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
-  const saveBtn = `<button class="btn btn-sm btn-primary config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`;
-  return `
-    <div class="config-row${s.type === 'multichoice' ? ' config-row-block' : ''}" data-key="${s.key}">
-      <div class="config-info">
-        <span class="config-key">${esc(s.key.toUpperCase())}</span>
-        <small class="config-desc">${esc(t(s.desc))}</small>
-        ${warn}
-      </div>
-      <div class="config-ctl">
-        <span class="config-ctl-line">
-          ${s.risk ? `<span class="hs-dot ${risk}"></span>`
-                   : `<span class="hs-dot hs-dot-none"></span>`}
-          ${_cfgInput(s)}
-          <span class="config-unit">${s.unit ? esc(t(s.unit)) : ''}</span>
-        </span>
-        ${rec}${restartBadge}${infBtn}${saveBtn}${resetBtn}
-      </div>
-    </div>`;
+  const acts = `<button class="btn btn-primary config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`
+    + infBtn + `<button class="btn btn-ghost config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
+  const id = 'cfg-' + s.key;
+  const info = `<label class="config-desc"${wide ? '' : ` for="${id}"`}>${esc(t(s.desc))}</label><code class="config-key">${esc(s.key.toUpperCase())}</code>`
+    + (s.restart ? `<small class="config-restart">${esc(t('restart required'))}</small>` : '');
+  // The categories: a line that says how many are on, the list folded under it.
+  if (wide) {
+    return `<tr class="config-row config-row-block" data-key="${s.key}"><td colspan="4"><div class="config-info">${info}</div>
+        <details class="config-fold"><summary><span class="btn-link">${esc(t('cfg.cats'))}</span></summary>${_cfgInput(s)}</details>
+        ${said}<div class="config-acts">${acts}</div></td></tr>`;
+  }
+  return `<tr class="config-row" data-key="${s.key}">
+      <td class="config-info"><div class="config-id">${info}</div>${said}</td>
+      <td class="config-ctl"><span class="config-ctl-line">${_cfgInput(s)}<span class="config-unit">${s.unit ? esc(t(s.unit)) : ''}</span></span></td>
+      <td class="config-rec" data-l="${escAttr(t('cfg.col.rec'))}">${esc(rec)}</td>
+      <td class="config-acts">${acts}</td>
+    </tr>`;
 }
 
 function _cfgReadInput(spec, el) {
@@ -3093,17 +3169,14 @@ function _cfgReadInput(spec, el) {
 // == all == canonical [] so the saved value keeps "all, future-proof" meaning.
 function _cfgReadMulti(spec, container) {
   const sel = (container && container._catSelected) || new Set();
-  const choices = (container && container._catChoices) || spec.choices || [];
-  const list = choices.filter(c => sel.has(c));
-  return list.length === choices.length ? [] : list;
+  return _catsToSend(sel, (container && container._catChoices) || spec.choices || [], spec.choices || []);
 }
 
-// Normalise a stored multichoice value to compare against a live read: an empty
-// list and a full list are both "all". Returns choices-ordered array.
-function _normCats(v, choices) {
+// The stored value, read as the boxes would give it back: a list that covers
+// every box is "all", whatever it leaves out that no box shows.
+function _normCats(v, shown, all) {
   const arr = Array.isArray(v) ? v : [];
-  if (!arr.length || arr.length === choices.length) return [];
-  return choices.filter(c => arr.includes(c));
+  return arr.length ? _catsToSend(new Set(arr), shown, all) : [];
 }
 
 // The row's editable control, by type (multichoice uses a container, not <input>).
@@ -3127,7 +3200,7 @@ function _cfgRefreshRow(row) {
   // under the field instead, and the value stays as typed.
   let problem = '';
   if (spec.type === 'multichoice') {
-    dirty = JSON.stringify(val) !== JSON.stringify(_normCats(spec.value, spec.choices || []));
+    dirty = JSON.stringify(val) !== JSON.stringify(_normCats(spec.value, el._catChoices || spec.choices || [], spec.choices || []));
   } else {
     const isNum = spec.type === 'int' || spec.type === 'float';
     const numBad = isNum && (!isFinite(val)
@@ -3140,10 +3213,8 @@ function _cfgRefreshRow(row) {
   _cfgRowError(row, problem);
   if (save) save.hidden = !dirty;
   row.classList.toggle('dirty', dirty);
-  const dot = row.querySelector('.hs-dot');
-  if (dot) dot.className = 'hs-dot ' + _cfgRiskLevel(spec, val);
-  const warn = row.querySelector('.config-warn');
-  if (warn) warn.hidden = _cfgRiskLevel(spec, val) !== 'down';
+  const warn = row.querySelector('.config-warn'), risk = _cfgRiskText(_cfgRiskLevel(spec, val));
+  if (warn) { warn.hidden = !risk; warn.textContent = risk; }
 }
 
 async function renderConfigPage() {
@@ -3167,11 +3238,14 @@ async function renderConfigPage() {
   if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
-  groupsEl.innerHTML = _cfgData.groups.map(g => `
-    <section class="scope-card config-group">
-      <div class="scope-card-title">${esc(t(g.title))}</div>
-      <div class="config-rows">${g.settings.map(_cfgRow).join('')}</div>
+  const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
+  groupsEl.innerHTML = _cfgOrder(_cfgData.groups).map(g => `
+    <section class="config-group">
+      <h2>${esc(t(g.title))}</h2>
+      <table class="dt config-dt"><thead><tr>${th('config-info', 'cfg.col.name')}${th('config-ctl', 'cfg.col.value')}${th('config-rec', 'cfg.col.rec')}<th scope="col" class="config-acts"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead>
+      <tbody>${g.settings.map(_cfgRow).join('')}</tbody></table>
     </section>`).join('');
+  configFind($('config-find')?.value || '');
   groupsEl.querySelectorAll('.config-row').forEach(row => {
     const spec = _cfgFlat[row.dataset.key];
     if (spec && spec.type === 'multichoice') {
@@ -3213,6 +3287,30 @@ async function renderConfigPage() {
     await _cfgSyncRows([key], { [key]: _cfgFlat[key].default });
   }));
   _cfgRenderRestartBar();
+}
+
+// The pace asked of archive.org and the limits of a scan first: what most
+// people come to change. The identity of the instance follows.
+const CFG_FIRST = ['Archive.org politeness', 'Snapshot selection', 'Scans & queue'];
+function _cfgOrder(groups) {
+  const at = (g) => { const k = CFG_FIRST.indexOf(g.title); return k < 0 ? CFG_FIRST.length : k; };
+  return groups.map((g, i) => [g, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]);
+}
+// Narrows the page to the settings whose text or key holds the words typed.
+// A setting changed and not saved stays in view, whatever is typed.
+function configFind(text) {
+  const q = Query.fold(text).trim();
+  document.querySelectorAll('#config-groups .config-group').forEach(g => {
+    let n = 0;
+    g.querySelectorAll('.config-row').forEach(r => {
+      const on = !q || r.classList.contains('dirty') || Query.fold(r.querySelector('.config-info').textContent).includes(q);
+      r.hidden = !on;
+      if (on) n += 1;
+    });
+    g.hidden = !n;
+  });
+  const none = $('config-none');
+  if (none) none.hidden = !q || !!document.querySelector('#config-groups .config-group:not([hidden])');
 }
 
 // The message under a field: a refusal by the server, or the bounds of a
@@ -3367,11 +3465,13 @@ async function renderSetupWizard() {
   const flat = {};
   if (cfg && cfg.groups) cfg.groups.forEach(g => g.settings.forEach(s => { flat[s.key] = s; }));
 
-  const choices = _catChoicesShown((flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice(),
+  const all = (flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice();
+  const choices = _catChoicesShown(all,
     !!(flat.personal_data_categories && flat.personal_data_categories.value === true));
   const curCats = ((flat.default_categories && flat.default_categories.value) || []).filter(c => choices.includes(c));
   const selected = new Set(curCats.length ? curCats : choices); // all on by default
   _setupState.choices = choices;
+  _setupState.all = all;
   _setupState.catsSet = selected;
   _setupState.instanceId = (cfg && cfg.instance_id) || '';
 
@@ -3474,9 +3574,7 @@ async function setupSave() {
   const contact = ($('setup-contact') && $('setup-contact').value || '').trim();
   const choices = _setupState.choices || [];
   const selected = _setupState.catsSet || new Set();
-  const cats = choices.filter(c => selected.has(c));
-  // All selected = canonical empty ("all categories", future-proof).
-  const catsPayload = (cats.length === choices.length) ? [] : cats;
+  const catsPayload = _catsToSend(selected, choices, _setupState.all || choices);
   const payload = {
     instance_name: name,
     operator_contact: contact,
@@ -3549,6 +3647,18 @@ function _legalTocSpy(heads) {
 // The field a domain is typed in. On the home page that is the one in the
 // middle of the page: the bar's own is hidden there, and focus used to go to
 // it all the same, so the first letters typed appeared nowhere.
+/* On a phone the domain field does not fit beside the controls: a button puts
+   it over the bar, Escape, its cross or the launch takes it away. */
+function navFind(open) {
+  const bar = document.querySelector('.navbar'), btn = $('nav-find');
+  if (!bar || !btn) return;
+  const was = bar.classList.contains('is-finding');
+  bar.classList.toggle('is-finding', !!open);
+  btn.setAttribute('aria-expanded', String(!!open));
+  if (open) $('domain-input')?.focus();
+  else if (was && document.activeElement && bar.contains(document.activeElement)) btn.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.navbar.is-finding')) navFind(false); });
 function focusDomainField() {
   // No focus by script on a touch screen: it raises the keyboard over a page
   // the visitor has not asked to type in yet.
@@ -3596,8 +3706,13 @@ function navigate(hash) {
     if (el) el.classList.toggle('active', v === view);
   });
 
-  $('history-btn')?.classList.toggle('active', view === 'history');
-  $('settings-btn')?.classList.toggle('active', view === 'config');
+  [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
+    const b = $(id);
+    if (!b) return;
+    b.classList.toggle('active', view === v);
+    if (view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  navFind(false);
   stopPublicScanPolling();
   // Clear v2 public mode when navigating away from /s/{url_id}.
   if (view !== 'scan-public') v2PublicMode = false;
@@ -4046,9 +4161,9 @@ function showVersionMark(version) {
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
   { v: '3.0', date: '2026-12', fr: [
-      "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des résultats groupés par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
+      "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des trouvailles groupées par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
       "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
-      "22 nouveaux types de résultats, 70 en tout : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
+      "22 nouveaux types de trouvailles : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
       "Inventaire daté de chaque adresse archivée, avec la preuve de ce qui a été supprimé, et comparaison de deux scans d'un même domaine.",
       "Liens sortants : les domaines uniques ont leur ligne dans la liste des catégories, et « copier la colonne » copie les domaines.",
       "Les pages archivées sont lues en entier et dans leur encodage, et une pause demandée par archive.org arrête toutes les requêtes, même après un redémarrage.",
@@ -4059,7 +4174,7 @@ const CHANGELOG_NOTES = [
     ], en: [
       "A new interface: a report that opens on a summary, findings grouped by level, a sortable table and a timeline, in French down to the highlights.",
       "Choosing a scan: three depths in pages and minutes, Standard by default.",
-      "22 new kinds of findings, 70 in all: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
+      "22 new kinds of findings: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
       "A dated inventory of every archived address, with the proof of what was removed, and two scans of a domain compared.",
       "Outgoing links: unique domains have their own line in the list of categories, and \u201ccopy column\u201d copies the domains.",
       "Archived pages are read in full and in their own encoding, and a pause asked by archive.org stops every request, even after a restart.",
@@ -4159,25 +4274,13 @@ document.addEventListener('click', (e) => {
 function renderChangelogPage() {
   const host = document.getElementById('changelog-list');
   if (!host) return;
-  host.innerHTML = CHANGELOG_NOTES.map((n, i) => {
-    const notes = _verNotes(n), more = notes.length - CL_SHOWN;
-    const li = (x, k) => `<li${k >= CL_SHOWN ? ' class="cl-extra"' : ''}>${esc(x)}</li>`;
-    return `
-    <section class="cl-ver${i === 0 ? ' cl-cur' : ''}">
-      <div class="cl-side"><h2>v${esc(n.v)}</h2><span class="cl-date">${esc(n.date)}</span>
-        ${i === 0 ? `<span class="cl-now">${esc(t('ver.current'))}</span>` : ''}</div>
-      <div><ul class="cl-notes" id="cl-notes-${i}">${notes.map(li).join('')}</ul>
-        ${more > 0 ? `<button type="button" class="btn btn-ghost btn-sm cl-more" aria-expanded="false" aria-controls="cl-notes-${i}" data-n="${more}" onclick="clToggle(this)">${esc(t('ver.see_more').replace('{n}', more))}</button>` : ''}</div>
-    </section>`;
-  }).join('');
+  host.innerHTML = CHANGELOG_NOTES.map((n, i) => `
+    <section class="cl-ver">
+      <h2>${esc(`${t('ver.v')} ${n.v}, ${_monthName(n.date)}`)}${i === 0 ? ` (${esc(t('ver.current'))})` : ''}</h2>
+      <ul class="cl-notes">${_verNotes(n).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    </section>`).join('');
 }
 
-function clToggle(btn) {
-  const open = btn.getAttribute('aria-expanded') !== 'true';
-  btn.setAttribute('aria-expanded', String(open));
-  document.getElementById(btn.getAttribute('aria-controls'))?.classList.toggle('open', open);
-  btn.textContent = open ? t('ver.see_less') : t('ver.see_more').replace('{n}', btn.dataset.n);
-}
 
 // A line that changes every few seconds while archive.org answers, so a wait
 // of a minute or two does not look like a frozen page. Decorative: the
@@ -4764,7 +4867,7 @@ const CAT_I18N_FR = {
   'Organizations declared in JSON-LD / structured data.': 'Organisations déclarées en JSON-LD / données structurées.',
   'Postal addresses': 'Adresses postales',
   'Postal addresses declared in JSON-LD / structured data.': 'Adresses postales déclarées en JSON-LD / données structurées.',
-  'Linked documents (PDF, etc.)': 'Documents liés (PDF, etc.)',
+  'Linked documents (PDF, etc.)': 'Documents liés',
   'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.': 'Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.',
   'HTML comments': 'Commentaires HTML',
   'HTML comments in source. Often leak tooling, TODOs and internal notes.': 'Commentaires HTML dans le source. Révèlent souvent l\'outillage, des TODO et des notes internes.',
@@ -4825,55 +4928,55 @@ const CAT_I18N_FR = {
   'Auth providers': 'Fournisseurs d\'authentification',
   'Identity providers (Auth0, Okta, Cognito, Keycloak...) and their tenant slugs.': 'Fournisseurs d\'identité (Auth0, Okta, Cognito, Keycloak...) et leurs slugs de tenant.',
   'Chat & support widgets': 'Chat et support',
-  'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.': 'Widgets de chat et d’assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L’identifiant regroupe les sites d’un même exploitant.',
+  'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.': 'Widgets de chat et d\'assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L\'identifiant regroupe les sites d\'un même exploitant.',
   'Marketing & CRM': 'Marketing et CRM',
   'Marketing-automation / CRM embeds and their account id (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot on the shared account.': 'Intégrations de marketing automatisé et de CRM et leur identifiant de compte (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot sur le compte partagé.',
   'Payment & commerce': 'Paiement et commerce',
   'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.': 'Solutions de paiement et identifiants marchands (boutique Shopify, bouton PayPal, vendeur Paddle, Gumroad, Snipcart...). Le même identifiant ailleurs désigne le même vendeur.',
   'Mobile apps': 'Applications mobiles',
-  'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).',
+  'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d\'application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l\'application (éditeur, avis, versions).',
   'Media & content CDNs': 'Hébergement de médias',
-  'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.',
+  'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l\'exploitant.',
   'Unprocessed server code': 'Code serveur non exécuté',
-  'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
-  'Credentials in URLs': 'Identifiants dans les adresses web',
+  'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l\'exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d\'inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
+  'Credentials in URLs': 'Identifiants dans une URL',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
   'Passwords and secrets': 'Mots de passe et secrets',
-  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans le tableau d’environnement d’une page de débogage (DB_PASSWORD), dans une trace d’erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
-  'Error messages': 'Messages d’erreur',
-  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
+  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans le tableau d\'environnement d\'une page de débogage (DB_PASSWORD), dans une trace d\'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
+  'Error messages': 'Messages d\'erreur',
+  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d\'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
-  'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d’hébergement, la pile, souvent un nom de compte.',
+  'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d\'hébergement, la pile, souvent un nom de compte.',
   'Sensitive files': 'Fichiers sensibles',
-  'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d’environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d’information, outils d’administration.',
+  'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d\'environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d\'information, outils d\'administration.',
   'CMS components': 'Composants de CMS',
   'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
   'JavaScript libraries': 'Bibliothèques JavaScript',
   'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.': 'Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : chaque montée de version avec sa date.',
   'Third-party resources': 'Ressources tierces',
-  'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.': 'Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne d’approvisionnement du site au fil du temps, avec ou sans empreinte d’intégrité, en http simple ou non.',
+  'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.': 'Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne d\'approvisionnement du site au fil du temps, avec ou sans empreinte d\'intégrité, en http simple ou non.',
   'Content security policy': 'Politique de sécurité du contenu',
-  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l’exploitant faisait confiance, datés.',
+  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l\'exploitant faisait confiance, datés.',
   'Related domains': 'Domaines liés',
   'Other domains the site states are its own, with the kind of statement: canonical, hreflang, meta refresh and redirects, frames, JSON-LD organisations, allowed origins, cookie domains.': 'Autres domaines que le site déclare comme siens, avec la nature de la déclaration : canonical, hreflang, meta refresh et redirections, cadres, organisations JSON-LD, origines autorisées, domaines des cookies.',
   'Microsoft 365 tenants': 'Comptes Microsoft 365',
-  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l’identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
+  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l\'identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
   'Backend-as-a-service projects': 'Projets Firebase, Supabase et équivalents',
   'The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is the same owner.': 'Le projet que nomme une configuration de backend en service (projet, application et expéditeur Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même projet ailleurs désigne le même exploitant.',
   'Cloud resources': 'Ressources cloud',
   'Identifiers of cloud resources (API Gateway, CloudFront, AWS account numbers, Azure apps, GCP projects, Heroku apps, Cloudflare workers) and developers\' tunnels (ngrok, localtunnel) left in pages.': 'Identifiants de ressources cloud (API Gateway, CloudFront, numéros de compte AWS, applications Azure, projets GCP, applications Heroku, workers Cloudflare) et tunnels de développeurs (ngrok, localtunnel) laissés dans les pages.',
-  'Affiliate ids': 'Identifiants d’affiliation',
-  'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d’affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
+  'Affiliate ids': 'Identifiants d\'affiliation',
+  'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d\'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
   'Gravatar hashes': 'Avatars Gravatar',
-  'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d’avatars (Gravatar, Libravatar) et, quand l’une est l’empreinte d’une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
+  'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d\'avatars (Gravatar, Libravatar) et, quand l\'une est l\'empreinte d\'une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
   'Account names': 'Identifiants de comptes',
-  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d’auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l’instance active les données personnelles.',
+  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l\'instance active les données personnelles.',
   'Bank details': 'Coordonnées bancaires',
-  'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l’instance active les données personnelles.',
-  'Invitation links': 'Liens d’invitation',
+  'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l\'instance active les données personnelles.',
+  'Invitation links': 'Liens d\'invitation',
   'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.': 'Invitations à un espace de travail, un groupe ou une réunion : Slack, groupes Telegram et WhatsApp privés, Zoom (et si son mot de passe était dans le lien), Teams (avec son locataire), Meet, Webex, Signal, Matrix, groupes Facebook, serveurs Discord.',
   'Messaging handles': 'Identifiants de messagerie',
-  'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l’instance active les données personnelles.',
+  'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l\'instance active les données personnelles.',
   'Shared documents': 'Documents partagés',
   'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.': 'Documents et espaces partagés par lien : Google Docs, Sheets et Drive, SharePoint et OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, rapports Power BI publics.',
   'Pastes and file drops': 'Partage de texte et de fichiers',
@@ -4932,8 +5035,8 @@ function renderCatPicker(container, selected, choices, onChange) {
   const head = `<div class="catpick-bar">
       <span class="catpick-count" data-catcount></span>
       <span class="catpick-tools">
-        <button type="button" class="scope-mini-btn" data-catall data-i18n="setup.cat.all">Select all</button>
-        <button type="button" class="scope-mini-btn" data-catnone data-i18n="setup.cat.none">Select none</button>
+        <button type="button" class="btn" data-catall data-i18n="setup.cat.all">Select all</button>
+        <button type="button" class="btn" data-catnone data-i18n="setup.cat.none">Select none</button>
       </span>
     </div>`;
   const body = groups.map(g => {
@@ -4986,7 +5089,7 @@ function _catPickerRefresh(container) {
   _catGroupsFor(choices).forEach(g => {
     const on = g.cats.filter(c => selected.has(c)).length;
     const gc = container.querySelector('[data-groupcount="' + g.key + '"]');
-    if (gc) gc.textContent = on + '/' + g.cats.length;
+    if (gc) gc.textContent = t('scope.n_of_m').replace('{n}', nfmt(on)).replace('{m}', nfmt(g.cats.length));
     const gt = container.querySelector('input[data-catgroup="' + g.key + '"]');
     if (gt) { gt.checked = on === g.cats.length; gt.indeterminate = on > 0 && on < g.cats.length; }
   });
@@ -5561,9 +5664,8 @@ const SCOPE_DEPTHS = [
 const SCOPE_STANDARD = 4;
 let scopeRangeFrom = null;   // inclusive year; both null = all years (timeline highlight)
 let scopeRangeTo = null;
-let scopeRangeAnchor = null;  // first click of an in-progress range selection
 // Month-precise range ("YYYY-MM" | null), the source of truth for selection.
-// Year-bar clicks set it to that year's 01..12; the homepage calendar can set
+// A choice of years sets it to their 01..12; the homepage calendar can set
 // exact months. Kept in sync with scopeRangeFrom/To (years) for the histogram.
 let scopeMonthFrom = null;
 let scopeMonthTo = null;
@@ -5641,9 +5743,10 @@ function _scopeSelectedCategories() {
   const {choices, set, seedSet} = _scopeCatState;
   const sel = choices.filter(c => set.has(c));
   if (!sel.length) return null;   // guard: empty selection => use default, not "extract nothing"
+  const merged = Object.keys(MERGED_INTO).filter(c => sel.includes(MERGED_INTO[c]));
   const seed = choices.filter(c => seedSet.has(c));
   const unchanged = sel.length === seed.length && sel.every((c, i) => c === seed[i]);
-  return unchanged ? null : sel;
+  return unchanged ? null : sel.concat(merged);
 }
 
 /* ---- Common Crawl, a second archive, off unless the instance turns it on ----
@@ -5667,7 +5770,7 @@ function _renderScopeSource() {
   const box = document.getElementById('scope-src');
   if (!box) return;
   if (!_ccOn() || scopeFallback) { box.hidden = true; return; }
-  box.innerHTML = `<span class="ov" id="scope-src-h">${esc(t('cc.src.h'))}</span>`
+  box.innerHTML = `<span id="scope-src-h">${esc(t('cc.src.h'))}</span>`
     + `<div class="seg" role="radiogroup" aria-labelledby="scope-src-h">`
     + SCOPE_SOURCES.map(s => `<button type="button" class="seg-opt${s === scopeSource ? ' active' : ''}" role="radio" aria-checked="${s === scopeSource}"`
       + ` data-src="${s}" onclick="scopeSetSource(${jsArg(s)})">${esc(t('cc.src.' + s))}</button>`).join('')
@@ -5690,28 +5793,29 @@ function _ccStoppedText(code) {
 function _scopeSourcesHTML(src) {
   if (!src) return '';
   const wb = src.wayback || {}, cc = src.commoncrawl || {};
-  const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '';
-  const facts = (o) => `<dl class="r2-facts">`
-    + `<div><dt>${esc(t('cc.f.pages'))}</dt><dd>${nfmt(o.html_snapshots || 0)}</dd></div>`
-    + `<div><dt>${esc(t('cc.f.paths'))}</dt><dd>${nfmt(o.unique_paths || 0)}</dd></div>`
-    + `<div><dt>${esc(t('cc.f.hosts'))}</dt><dd>${nfmt(o.hosts || 0)}</dd></div>`
-    + (span(o.date_range) ? `<div><dt>${esc(t('cc.f.span'))}</dt><dd>${esc(span(o.date_range))}</dd></div>` : '')
-    + `</dl>`;
+  const span = (d) => d && d.first ? `${d.first} → ${d.last || ''}` : '·';
+  // The names of the columns go with the cells: a phone has no room for heads.
+  const td = (key, v, cls) => `<td class="${cls}" data-l="${escAttr(t(key))}">${v}</td>`;
+  const row = (name, o) => `<tr><th scope="row">${esc(name)}</th>` + td('cc.f.pages', nfmt(o.html_snapshots || 0), 't-num')
+    + td('cc.f.paths', nfmt(o.unique_paths || 0), 't-num') + td('Subdomains', nfmt(o.hosts || 0), 't-num') + td('cc.f.span', esc(span(o.date_range)), 't-date') + `</tr>`;
   const crawls = Array.isArray(cc.crawls) ? cc.crawls : [];
-  const ccBody = cc.available === false
-    ? `<p class="u-note">${esc(_failureText(cc.error))}</p>`
-    : facts(cc)
-      + (crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
-        + `<table class="dt src-dt"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
-        + `<th scope="col" class="t-num">${esc(t('cc.read'))}</th><th scope="col" class="t-num">${esc(t('cc.usable'))}</th><th scope="col"></th></tr></thead><tbody>`
-        + crawls.map(c => `<tr><td class="mono">${esc(c.id || '')}</td><td class="mono">${esc((c.from || '') + ' → ' + (c.to || ''))}</td>`
-          + `<td class="t-num">${esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0)))}</td>`
-          + `<td class="t-num">${nfmt(c.usable || 0)}</td><td>${c.error ? `<span class="tag tag-warn">${esc(_ccStoppedText(c.error))}</span>` : ''}</td></tr>`).join('')
-        + `</tbody></table></details>` : '')
-      + (cc.partial ? `<p class="u-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '');
-  return `<section class="src-cards" aria-labelledby="scope-srcs-h"><h2 class="ov" id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2>`
-    + `<div class="src-grid"><div class="card src-card"><b class="src-name">${esc(t('cc.src.wayback'))}</b>${facts(wb)}</div>`
-    + `<div class="card src-card"><b class="src-name">${esc(t('cc.src.commoncrawl'))}</b>${ccBody}</div></div></section>`;
+  return `<section class="sc-sec" aria-labelledby="scope-srcs-h"><div class="sc-h"><h2 id="scope-srcs-h">${esc(t('cc.srcs.h'))}</h2></div>`
+    + `<div class="sc-wide"><table class="dt src-dt dt-stack"><thead><tr><th scope="col">${esc(t('cc.src.h'))}</th><th scope="col" class="t-right">${esc(t('cc.f.pages'))}</th>`
+    + `<th scope="col" class="t-right">${esc(t('cc.f.paths'))}</th><th scope="col" class="t-right">${esc(t('Subdomains'))}</th><th scope="col">${esc(t('cc.f.span'))}</th></tr></thead><tbody>`
+    + row(t('cc.src.wayback'), wb)
+    + (cc.available === false
+      ? `<tr><th scope="row">${esc(t('cc.src.commoncrawl'))}</th><td colspan="4" data-l="">${esc(_failureText(cc.error))}</td></tr>`
+      : row(t('cc.src.commoncrawl'), cc))
+    + `</tbody></table></div>`
+    + (cc.available !== false && cc.partial ? `<p class="sc-note">${esc(t('cc.partial').replace('{r}', _ccStoppedText(cc.stopped)))}</p>` : '')
+    + (cc.available !== false && crawls.length ? `<details class="src-crawls"><summary>${esc(t('cc.crawls').replace('{n}', nfmt(crawls.length)))}</summary>`
+      + `<div class="sc-wide"><table class="dt src-dt dt-stack"><thead><tr><th scope="col">${esc(t('cc.crawl'))}</th><th scope="col">${esc(t('cc.f.span'))}</th>`
+      + `<th scope="col" class="t-right">${esc(t('cc.read'))}</th><th scope="col" class="t-right">${esc(t('cc.usable'))}</th><th scope="col">${esc(t('rp.col.state'))}</th></tr></thead><tbody>`
+      + crawls.map(c => `<tr><th scope="row">${esc(c.id || '')}</th>` + td('cc.f.span', esc((c.from || '') + ' → ' + (c.to || '')), 't-date')
+        + td('cc.read', esc(t('cc.read_v').replace('{a}', nfmt(c.pages_read || 0)).replace('{b}', nfmt(c.pages_total || 0))), 't-num')
+        + td('cc.usable', nfmt(c.usable || 0), 't-num') + td('rp.col.state', c.error ? esc(_ccStoppedText(c.error)) : '', '') + `</tr>`).join('')
+      + `</tbody></table></div></details>` : '')
+    + `</section>`;
 }
 // A source other than the Wayback Machine has no selection of captures here:
 // the server picks those of each archive. The settings that make one are
@@ -5722,26 +5826,19 @@ function _scopeSourceMode() {
     const e = document.getElementById(id);
     if (e && other) e.style.display = 'none';
   });
-  // The opening sentence names the archives this scan reads.
-  const intro = document.querySelector('.scope-intro'), introCc = document.getElementById('scope-intro-cc');
-  if (intro && introCc) { intro.hidden = other; introCc.hidden = !other; }
   const note = document.getElementById('scope-src-note');
   if (note) {
     note.hidden = !other;
-    if (other) note.innerHTML = icon('info') + `<div class="callout-body"><span class="callout-title">${esc(t('cc.mode.h'))}</span>${esc(t('cc.mode.p'))}</div>`;
+    if (other) note.textContent = t('cc.mode.p');
   }
   const panel = document.getElementById('scope-sources');
   if (panel) { panel.innerHTML = _scopeSourcesHTML(_scopeSources); panel.hidden = !_scopeSources; }
 }
-function _scopeOtherSummary(what) {
+function _scopeOtherSummary() {
   const src = _scopeSources || {};
   const n = scopeSource === 'commoncrawl' ? ((src.commoncrawl || {}).html_snapshots || 0)
     : ((src.wayback || {}).html_snapshots || 0) + ((src.commoncrawl || {}).html_snapshots || 0);
-  const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '';
-  return `<p class="sum-big"><b class="scope-est-n">${esc(t('cc.src.' + scopeSource))}</b></p>`
-    + `<p class="sum-warn">${esc(t('cc.sum.p').replace('{n}', nfmt(n)))}</p>`
-    + `<dl class="sum-facts">${fact(t('scope.sum.depth'), t('scope.depth.standard'))}${fact(t('scope.set.left'), what.paths)}${fact(t('scope.cats.title'), what.cats)}</dl>`
-    + `<p class="sum-compact">${esc(t('cc.src.' + scopeSource))}</p>`;
+  return `<p class="sum-line">${esc(t('cc.sum.p').replace('{n}', nfmt(n)))}</p>`;
 }
 
 /* While archive.org lists the captures: the shape of the page to come,
@@ -5761,6 +5858,7 @@ function _scopeWaitStart(domain) {
   }, 500);
 }
 function _scopeLoadingOff() {
+  patienceStop($('scope-patience'));   // or its sentence stays on the page it waited for
   $('scope-loading').style.display = 'none';
   clearInterval(_scopeWaitTimer);
   _scopeWaitTimer = null;
@@ -5780,7 +5878,7 @@ async function loadScope(domain) {
   scopeExcludedPaths = new Set();
   scopeExcludeKeywords = [];
   scopeFallback = false;
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null; scopeDensityIdx = SCOPE_STANDARD;
+  scopeRangeFrom = null; scopeRangeTo = null; scopeDensityIdx = SCOPE_STANDARD;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
   $('scope-domain').textContent = domain;
@@ -5790,15 +5888,15 @@ async function loadScope(domain) {
   $('scope-launch-btn').disabled = false;
   $('scope-launch-btn').classList.remove('is-blocked');
   $('scope-sub').textContent = '';
-  { const intro = document.querySelector('.scope-intro'); if (intro) { intro.style.display = ''; intro.hidden = false; } }
-  { const ic = $('scope-intro-cc'); if (ic) ic.hidden = true; }
   { const fb = $('scope-fallback-actions'); if (fb) { fb.hidden = true; fb.innerHTML = ''; } }
   // A fallback page hid what needs the index; a retry that reads it shows
   // those again.
   ['scope-depth', 'scope-set-period', 'scope-card-subs'].forEach(id => { const e = $(id); if (e) e.style.display = ''; });
   { const o = $('scope-output'); if (o) o.classList.remove('is-fallback'); }
+  { const e = $('scope-estimate'); if (e) e.style.display = ''; }
+  $('scope-launch-btn').classList.add('btn-primary');
   { const p = $('scope-prev'); if (p) { p.hidden = true; p.innerHTML = ''; } }
-  { const c = $('scope-depth-cards'); if (c) c.innerHTML = ''; }
+  { const c = $('scope-depth-rows'); if (c) c.innerHTML = ''; }
   { const p = $('scope-sources'); if (p) { p.hidden = true; p.innerHTML = ''; } }
   { const n = $('scope-src-note'); if (n) n.hidden = true; }
   _scopeHeadArgs = null;
@@ -5905,11 +6003,12 @@ function _scopeHead(n, subs) {
   n = Number(n) || 0;
   const firsts = subs.map(s => s.first).filter(Boolean).sort();
   const lasts = subs.map(s => s.last).filter(Boolean).sort();
-  const span = firsts.length && lasts.length ? `${firsts[0]} → ${lasts[lasts.length - 1]}` : '';
+  const span = firsts.length && lasts.length
+    ? t('scope.h.span').replace('{a}', _monthName(firsts[0])).replace('{b}', _monthName(lasts[lasts.length - 1])) : '';
   const k = subs.length;
-  $('scope-sub').innerHTML = `<span class="scope-meta"><span><b>${nfmt(n)}</b> ${esc(t(n === 1 ? 'scope.h.page1' : 'scope.h.pages'))}</span>`
-    + `<span><b>${nfmt(k)}</b> ${esc(t(k === 1 ? 'scope.h.sub1' : 'scope.h.subs'))}</span>`
-    + (span ? `<span class="mono">${esc(span)}</span>` : '') + `</span>`;
+  $('scope-sub').innerHTML = `<p class="scope-meta"><span>${nfmt(n)} ${esc(t(n === 1 ? 'scope.h.page1' : 'scope.h.pages'))}</span>`
+    + `<span>${nfmt(k)} ${esc(t(k === 1 ? 'scope.h.sub1' : 'scope.h.subs'))}</span>`
+    + (span ? `<span>${esc(span)}</span>` : '') + `</p>`;
 }
 
 /* A report of this domain already kept here (UX-34): said before the choice,
@@ -5928,9 +6027,7 @@ async function _scopePrevious(domain) {
     const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
     const ago = (Date.now() - when.getTime()) / 1000;
     const head = isFinite(ago) && ago >= 0 ? t('scope.prev.h').replace('{a}', _r2Ago(ago)) : t('scope.prev.h0');
-    box.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>`
-      + `<div class="callout-body"><span class="callout-title">${esc(head)}</span>${esc(t('scope.prev.p'))}</div>`
-      + `<div class="callout-actions"><a class="btn btn-sm" href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a></div>`;
+    box.innerHTML = `${esc(head)}. <a href="#/s/${encodeURIComponent(s.url_id)}">${esc(t('scope.prev.open'))}</a>`;
     box.hidden = false;
   } catch (_) {}
 }
@@ -5963,7 +6060,6 @@ function _applyScopePrefill() {
 function showScopeEmpty(refused) {
   _scopeLoadingOff();
   $('scope-adv').style.display = 'none';
-  { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   const sub = $('scope-sub'); if (sub) sub.textContent = '';
   const el = $('scope-empty');
   if (!el) return;
@@ -6003,23 +6099,23 @@ function showFallbackScopeUI(domain, detailMsg) {
   if ($('scope-depth')) $('scope-depth').style.display = 'none';
   if ($('scope-set-period')) $('scope-set-period').style.display = 'none';
   { const o = $('scope-output'); if (o) o.classList.add('is-fallback'); }
-  // The guided intro describes the 1/2/3 cards, which are hidden in fallback.
-  { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   $('scope-sub').innerHTML =
-    '<b>' + t('We could not read the archive index for this domain.') + '</b> '
-    + t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.')
-    + ' ' + t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')
-    + (detailMsg ? '<br><span style="color:var(--text-dim)">' + esc(String(detailMsg)) + '</span>' : '');
+    '<h2 class="sc-lead">' + esc(t('We could not read the archive index for this domain.')) + '</h2><p>'
+    + esc(t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.'))
+    + ' ' + esc(t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')) + '</p>'
+    + (detailMsg ? '<p>' + esc(String(detailMsg)) + '</p>' : '');
 
   // Retry first, launch anyway second. The retry replays the preflight, which
   // is one request, against a scan that costs thousands and holds the queue.
   const actions = $('scope-fallback-actions');
   if (actions) {
     actions.innerHTML =
-      '<button type="button" class="btn" id="scope-retry-preflight">'
+      '<button type="button" class="btn btn-primary" id="scope-retry-preflight">'
       + esc(t('Try reading the index again')) + '</button>'
       + '<span class="scope-fb-hint">' + esc(t('scope.fb.or')) + '</span>';
     actions.hidden = false;
+    // One main action on the page, and here it is the retry.
+    $('scope-launch-btn').classList.remove('btn-primary');
     const retry = $('scope-retry-preflight');
     if (retry) retry.addEventListener('click', () => { actions.hidden = true; loadScope(domain); });
   }
@@ -6045,17 +6141,16 @@ function renderScopeSubList() {
   if (!list) return;
   const q = ($('scope-sub-filter')?.value || '').trim().toLowerCase();
   const rows = _scopeSubSorted().filter(s => !q || s.subdomain.toLowerCase().includes(q));
+  const a = document.activeElement, at = a && list.contains(a) ? a.dataset.sub : null;
   list.innerHTML = rows.map(s => {
     const on = scopeCheckedSubs.has(s.subdomain);
-    const pad = _scopeSubDepth(s.subdomain) * 16;
-    return `<label class="scope-item${on ? ' checked' : ''}">
-        <input type="checkbox" ${on ? 'checked' : ''} onchange="onScopeSubToggle(${jsArg(s.subdomain)}, this.checked)">
-        <div class="scope-item-name"><span class="scope-item-indent" style="width:${pad}px"></span>${esc(s.subdomain)}</div>
-        <div class="scope-item-count">${nfmt(s.snapshot_count)} ${
-          s.snapshot_count === 1 ? t('snapshot') : t('snapshots')}</div>
-        <div class="scope-item-range">${s.first || '?'} - ${s.last || '?'}</div>
-      </label>`;
+    return `<tr class="scope-item${on ? ' checked' : ''}"><td class="c-name"><label style="--in:${_scopeSubDepth(s.subdomain)}">`
+      + `<input type="checkbox" data-sub="${escAttr(s.subdomain)}"${on ? ' checked' : ''} onchange="onScopeSubToggle(${jsArg(s.subdomain)}, this.checked)">`
+      + `<span class="scope-item-name">${esc(s.subdomain)}</span></label></td>`
+      + `<td class="t-num c-n" data-u="${escAttr(t('ms.pages'))}">${nfmt(s.snapshot_count)}</td><td class="t-date c-d">${esc(s.first || '·')}</td><td class="t-date c-d">${esc(s.last || '·')}</td></tr>`;
   }).join('');
+  // Drawn again by the box that was ticked: it keeps the focus.
+  if (at != null) [...list.querySelectorAll('input')].find(i => i.dataset.sub === at)?.focus();
   const meta = $('scope-sub-meta');
   if (meta) meta.textContent = t('scope.n_of_m').replace('{n}', nfmt(scopeCheckedSubs.size)).replace('{m}', nfmt(scopeSubdomains.length));
 }
@@ -6066,12 +6161,6 @@ function onScopeSubToggle(name, checked) {
   renderScopeTimeline();
 }
 
-function toggleAllScopes() {
-  const allOn = scopeCheckedSubs.size === scopeSubdomains.length;
-  scopeCheckedSubs = allOn ? new Set() : new Set(scopeSubdomains.map(s => s.subdomain));
-  renderScopeSubList();
-  renderScopeTimeline();
-}
 // Two buttons that each say what they do, like the category list further
 // down the page, instead of one whose effect depended on the current state.
 function setAllScopes(on) {
@@ -6118,8 +6207,8 @@ async function _loadScopeCap() {
   _scopeCap = (ceiling != null && ceiling > 0) ? Math.min(ceiling, bound) : bound;
 }
 
-// --- Pages / paths (step 2): show the most-archived paths with their share
-// of all snapshots, colour-coded, and let the user untick noisy sections. ---
+// --- Pages / paths: the most archived paths with their share of the whole,
+// each with a box to leave it out. ---
 function renderScopePaths() {
   const card = $('scope-card-paths'), list = $('scope-paths-list');
   if (!list) return;
@@ -6131,22 +6220,15 @@ function renderScopePaths() {
   const sorted = groups.slice().sort((a, b) => (b.count || 0) - (a.count || 0));
   const filtered = sorted.filter(pg => !q || pg.path.toLowerCase().includes(q));
   const shown = filtered.slice(0, 60);
+  const a = document.activeElement, at = a && list.contains(a) ? a.dataset.path : null;
   list.innerHTML = shown.map(pg => {
-    const pct = (pg.count || 0) / total * 100;
-    // Colour code: a path that dominates the archive is likely noise worth
-    // dropping (red), a sizable share is amber, the long tail is neutral/green.
-    const lvl = pct >= 35 ? 'lvl-red' : (pct >= 12 ? 'lvl-amber' : '');
     const off = scopeExcludedPaths.has(pg.path);
-    const pctTxt = pct >= 10 ? pct.toFixed(0) + '%' : pct.toFixed(1) + '%';
-    return `<label class="scope-path${off ? ' excluded' : ''}" title="${escAttr(pg.path)} · ${nfmt(pg.count || 0)} ${escAttr(t('snapshots'))}">
-        <input type="checkbox" ${off ? '' : 'checked'} onchange="onScopePathToggle(${jsArg(pg.path)}, this.checked)">
-        <span class="scope-path-name">${esc(pg.path)}</span>
-        <span class="scope-path-share">
-          <span class="scope-path-bar ${lvl}"><i style="width:${Math.max(3, pct).toFixed(1)}%"></i></span>
-          <span class="scope-path-pct">${pctTxt}</span>
-        </span>
-      </label>`;
+    return `<tr class="scope-path${off ? ' excluded' : ''}"><td class="c-name"><label>`
+      + `<input type="checkbox" data-path="${escAttr(pg.path)}"${off ? '' : ' checked'} onchange="onScopePathToggle(${jsArg(pg.path)}, this.checked)">`
+      + `<span class="scope-path-name">${esc(pg.path)}</span></label></td>`
+      + `<td class="t-num c-n">${nfmt(pg.count || 0)}</td><td class="t-num c-pc">${esc(_pct((pg.count || 0) / total))}</td></tr>`;
   }).join('');
+  if (at != null) [...list.querySelectorAll('input')].find(i => i.dataset.path === at)?.focus();
   const meta = $('scope-paths-meta');
   if (meta) {
     // The list stops at 60 paths: said, with the way to the others (UX-25).
@@ -6154,6 +6236,11 @@ function renderScopePaths() {
     meta.textContent = t('scope.paths.meta').replace('{k}', nfmt(kept)).replace('{n}', nfmt(groups.length))
       + (filtered.length > shown.length ? ' ' + t('scope.paths.more').replace('{s}', nfmt(shown.length)) : '');
   }
+}
+// A share as each language writes it: "3.9%", "3,9 %".
+function _pct(x) {
+  const d = x < 0.0995 ? 1 : 0;
+  return x.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-US', { style: 'percent', minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
 function onScopePathToggle(path, checked) {
@@ -6183,7 +6270,7 @@ function renderScopeChips() {
   const el = $('scope-excl-chips');
   if (!el) return;
   el.innerHTML = scopeExcludeKeywords.map(k =>
-    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="remove" onclick="removeScopeKeyword(${jsArg(k)})">${icon('x')}</button></span>`
+    `<span class="scope-chip">${esc(k)}<button type="button" aria-label="${escAttr(t('rp.remove_filter').replace('{f}', () => k))}" onclick="removeScopeKeyword(${jsArg(k)})">${icon('x')}</button></span>`
   ).join('');
 }
 function renderScopePresets() {
@@ -6191,7 +6278,7 @@ function renderScopePresets() {
   if (!el) return;
   const avail = SCOPE_EXCL_PRESETS.filter(p => !scopeExcludeKeywords.includes(p));
   el.innerHTML = avail.length
-    ? esc(t('scope.common')) + ' ' + avail.map(p => `<button type="button" class="btn btn-ghost btn-sm" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
+    ? esc(t('scope.common')) + ' ' + avail.map(p => `<button type="button" class="btn btn-ghost" onclick="addScopeKeyword(${jsArg(p)})">${esc(p)}</button>`).join('')
     : '';
 }
 
@@ -6363,59 +6450,66 @@ function _scopeAssembleSelected() {
   return picked.map(s => ({ timestamp: s.ts, url: s.url }));
 }
 
+/* The archive, a bar a year: what it holds of the parts kept, and in the
+   accent what this scan will read of it. The period is chosen on the bars, as
+   on the strata of a report: a click takes a year, a drag a range, the same
+   years again lift the choice. */
 function renderScopeTimeline() {
-  const card = $('scope-card-timeline'), host = $('scope-histogram');
-  if (!host) return;
-  const hosts = _scopeCheckedHosts();
-  const kws = scopeExcludeKeywords;
-  const scoped = _scopeSnaps().filter(s =>
-    hosts.has(s.host) && !kws.some(kw => s.url.toLowerCase().includes(kw)));
-  if (!scoped.length) { if (card) card.style.display = 'none'; updateScopeEstimate(); return; }
-  if (card) card.style.display = '';
-  const counts = {};
-  for (const s of scoped) counts[s.year] = (counts[s.year] || 0) + 1;
-  const yrs = Object.keys(counts).map(Number);
-  const minY = Math.min(...yrs), maxY = Math.max(...yrs);
-  const maxC = Math.max(...Object.values(counts));
-  let bars = '';
-  for (let y = minY; y <= maxY; y++) {
-    const c = counts[y] || 0;
-    const h = maxC ? Math.max(2, Math.round(c / maxC * 100)) : 2;
-    const inRange = (scopeRangeFrom == null || y >= scopeRangeFrom) &&
-                    (scopeRangeTo == null || y <= scopeRangeTo);
-    const picked = inRange && (scopeRangeFrom != null || scopeRangeTo != null);
-    bars += `<button type="button" class="scope-bar${inRange ? ' in-range' : ''}" aria-pressed="${picked}" `
-      + `data-year="${y}" onclick="onScopeBar(${Number(y)})" title="${y}: ${nfmt(c)} ${escAttr(t('snapshots'))}" `
-      + `style="--h:${h}%"><span class="scope-bar-fill"></span>`
-      + `<span class="scope-bar-yr">'${(y + '').slice(2)}</span></button>`;
-  }
-  host.innerHTML = bars;
   updateScopeEstimate();
   if ($('scal-pop') && !$('scal-pop').hidden) scalRender();
 }
+function _scopeDrawYears(picked) {
+  const host = $('scope-histogram'), card = $('scope-card-timeline');
+  if (!host) return;
+  const all = new Map(), read = new Map();
+  for (const s of _scalScoped()) all.set(s.year, (all.get(s.year) || 0) + 1);
+  for (const p of picked || []) { const y = Number(p.timestamp.slice(0, 4)); read.set(y, (read.get(y) || 0) + 1); }
+  const rows = Years.fill([...all].map(([y, n]) => ({ y, n, part: read.get(y) || 0 })));
+  if (card) card.style.display = rows.length ? '' : 'none';
+  if (!rows.length) return;
+  const by = new Map(rows.map(r => [r.y, r]));
+  host.innerHTML = Years.html(rows, { from: scopeRangeFrom, to: scopeRangeTo, aria: t('scope.years.h'),
+    say: (r) => t('scope.year.say').replace('{y}', r.y).replace('{n}', nfmt(r.n)).replace('{p}', nfmt(r.part || 0)) });
+  Years.bind(host, {
+    tip: (y) => { const r = by.get(y) || { n: 0 };
+      return `<span class="st-tip-h">${Number(y)}</span><span>${esc(t('scope.tip.all').replace('{n}', nfmt(r.n)))}</span><span>${esc(t('scope.tip.part').replace('{n}', nfmt(r.part || 0)))}</span>`; },
+    onPick: (a, b) => { if (scopeRangeFrom === a && scopeRangeTo === b) resetScopeRange(); else scopePickYears(a, b); },
+  });
+  const lo = rows[0].y, hi = rows[rows.length - 1].y;
+  const opts = (sel) => rows.map(r => `<option value="${r.y}"${r.y === sel ? ' selected' : ''}>${r.y}</option>`).join('');
+  const clamp = (y, or) => (y == null ? or : Math.min(hi, Math.max(lo, y)));
+  $('scope-y0').innerHTML = opts(clamp(scopeRangeFrom, lo));
+  $('scope-y1').innerHTML = opts(clamp(scopeRangeTo, hi));
+  const some = scopeDayFrom != null || scopeDayTo != null;
+  $('scope-all-years').hidden = !some;
+  // Exact dates only: whole years are already in the two lists.
+  const whole = !some || ((!scopeDayFrom || scopeDayFrom.endsWith('0101')) && (!scopeDayTo || scopeDayTo.endsWith('1231')));
+  $('scope-val-period').textContent = whole ? '' : `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`;
+}
 
-function onScopeBar(y) {
-  if (scopeRangeAnchor == null) {
-    scopeRangeAnchor = y; scopeRangeFrom = y; scopeRangeTo = y;
-  } else {
-    scopeRangeFrom = Math.min(scopeRangeAnchor, y);
-    scopeRangeTo = Math.max(scopeRangeAnchor, y);
-    scopeRangeAnchor = null;
-  }
-  // Clicking a year selects whole years; widen the day + month range to match
-  // so the precise filter and the calendar stay consistent.
+// Whole years, from the bars or the lists; the day and month ranges widen to
+// match, so the filter and the calendar stay consistent.
+function scopePickYears(a, b) {
+  scopeRangeFrom = Math.min(a, b); scopeRangeTo = Math.max(a, b);
   scopeMonthFrom = scopeRangeFrom + '-01';
   scopeMonthTo = scopeRangeTo + '-12';
   scopeDayFrom = '' + scopeRangeFrom + '0101';
   scopeDayTo = '' + scopeRangeTo + '1231';
   renderScopeTimeline();
 }
+function scopePeriodFromLists() {
+  const a = $('scope-y0'), y0 = Number(a.value), y1 = Number($('scope-y1').value);
+  const first = Number(a.options[0].value), last = Number(a.options[a.options.length - 1].value);
+  if (y0 === first && y1 === last) resetScopeRange(); else scopePickYears(y0, y1);
+}
 
 function resetScopeRange() {
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null;
+  const had = document.activeElement === $('scope-all-years');
+  scopeRangeFrom = null; scopeRangeTo = null;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
   renderScopeTimeline();
+  if (had) $('scope-y0').focus();   // the button goes with the choice it lifts
 }
 
 // --- Precise day-by-day calendar (step 3): a popup showing per-day archive
@@ -6516,23 +6610,23 @@ function scalRender() {
     const intensity = maxC && c ? (0.25 + 0.75 * c / maxC).toFixed(2) : 0;
     const dot = c > 0 ? `<span class="scal-dot" style="opacity:${intensity}"></span>` : '';
     cells += `<button type="button" class="${cls}" onclick="scalPick(${jsArg(key)})" onmouseenter="scalHoverDay(${jsArg(key)})"`
-      + ` title="${_fmtDay(key)}: ${c} snapshot${c === 1 ? '' : 's'}">${d}${dot}</button>`;
+      + ` title="${escAttr(`${_fmtDay(key)}: ${nfmt(c)} ${t(c === 1 ? 'scope.h.page1' : 'scope.h.pages')}`)}">${d}${dot}</button>`;
   }
   const sel = (scopeDayFrom || scopeDayTo)
     ? `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`
     : (t('all archived days') || 'all archived days');
   pop.innerHTML = `
     <div class="mrp-cal-head">
-      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(-1)" aria-label="Previous month">${icon('chevron-left')}</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(-1)" aria-label="${escAttr(t('Previous month'))}">${icon('chevron-left')}</button>
       <span class="mrp-cal-year">${t(monthNames[scalViewM]) || monthNames[scalViewM]} ${scalViewY}</span>
-      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(1)" aria-label="Next month">${icon('chevron-right')}</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="scalNudgeMonth(1)" aria-label="${escAttr(t('Next month'))}">${icon('chevron-right')}</button>
     </div>
     <div class="scal-wdrow">${wd}</div>
     <div class="scal-daygrid" onmouseleave="scalHoverDay(null)">${cells}</div>
-    <div class="scal-legend"><i></i> ${t('snapshots per day')} · <span style="color:var(--text-dim)">${sel}</span></div>
+    <p class="scal-legend">${esc(sel)}</p>
     <div class="mrp-manual">
-      <button type="button" class="btn btn-sm mrp-set" onclick="scalResetRange()">${t('Full range')}</button>
-      <button type="button" class="btn btn-sm mrp-set" style="margin-left:auto" onclick="scalClose()">${t('Done') || 'Done'}</button>
+      <button type="button" class="btn btn-ghost" onclick="scalResetRange()">${esc(t('scope.years.all'))}</button>
+      <button type="button" class="btn scal-done" onclick="scalClose()">${esc(t('Done'))}</button>
     </div>`;
 }
 
@@ -6562,13 +6656,13 @@ function scalPick(key) {
 function scalResetRange() {
   scopeDayFrom = null; scopeDayTo = null;
   scopeMonthFrom = null; scopeMonthTo = null;
-  scopeRangeFrom = null; scopeRangeTo = null; scopeRangeAnchor = null;
+  scopeRangeFrom = null; scopeRangeTo = null;
   scalAnchor = null; scalHover = null;
   renderScopeTimeline();
   scalRender();
 }
 
-// One of the three depths, picked on its card.
+// One of the three depths, picked on its line.
 function scopePickDepth(idx) {
   scopeDensityIdx = idx;
   updateScopeEstimate();
@@ -6606,56 +6700,53 @@ function _scopeDepthName(idx) {
   return d ? t('scope.depth.' + d.key) : t(SCOPE_DENSITY[idx].label);
 }
 
-/* The three depth cards, measured on the current selection. Built once, then
-   updated in place, so a radio that has the focus keeps it while the counts
-   change around it. A depth over the ceiling cannot be picked, and says why. */
+/* The three depths, a line each, measured on the current selection. Built
+   once, then updated in place, so a radio that has the focus keeps it while
+   the counts change around it. A depth over the ceiling cannot be picked, and
+   says why. */
 function _renderScopeDepths(st) {
-  const host = $('scope-depth-cards');
+  const host = $('scope-depth-rows');
   if (!host) return;
   if (host.children.length !== SCOPE_DEPTHS.length) {
-    host.innerHTML = SCOPE_DEPTHS.map(d => `<label class="depth-card">`
-      + `<input type="radio" name="scope-depth" value="${d.idx}" onchange="scopePickDepth(${Number(d.idx)})">`
-      + `<span class="depth-name">${esc(t('scope.depth.' + d.key))}</span>`
-      + `<span class="depth-pages"><b></b> <span></span></span>`
-      + `<span class="depth-time"></span>`
-      + `<span class="depth-desc">${esc(t('scope.depth.' + d.key + '_d'))}</span>`
-      + (d.idx === SCOPE_STANDARD ? `<span class="tag depth-tag">${esc(t('scope.depth.reco'))}</span>` : '')
-      + `</label>`).join('');
+    host.innerHTML = SCOPE_DEPTHS.map(d => `<tr class="depth-row" onclick="scopeDepthRow(event, ${Number(d.idx)})">`
+      + `<td class="d-name"><label><input type="radio" name="scope-depth" value="${d.idx}" aria-describedby="depth-d-${d.key}" onchange="scopePickDepth(${Number(d.idx)})">`
+      + `<span>${esc(t('scope.depth.' + d.key))}</span></label>${d.idx === SCOPE_STANDARD ? ` <span class="d-reco">${esc(t('scope.depth.reco'))}</span>` : ''}</td>`
+      + `<td class="d-pages t-num" data-u="${escAttr(t('ms.pages'))}"></td><td class="d-time"></td>`
+      + `<td class="d-desc" id="depth-d-${d.key}">${esc(t('scope.depth.' + d.key + '_d'))}</td></tr>`).join('');
   }
   SCOPE_DEPTHS.forEach((d, i) => {
-    const card = host.children[i];
+    const row = host.children[i];
     const n = st.raw[d.idx];
     const over = n > _scopeCap;
-    const inp = card.querySelector('input');
+    const inp = row.querySelector('input');
     inp.checked = scopeDensityIdx === d.idx;
     inp.disabled = over && !inp.checked;
-    card.classList.toggle('is-over', over);
-    card.querySelector('.depth-pages b').textContent = nfmt(n);
-    card.querySelector('.depth-pages span').textContent = t(n === 1 ? 'scope.page' : 'scope.pages');
-    card.querySelector('.depth-time').textContent = over
+    row.classList.toggle('is-over', over);
+    row.classList.toggle('is-on', inp.checked);
+    row.querySelector('.d-pages').textContent = nfmt(n);
+    row.querySelector('.d-time').textContent = over
       ? t('scope.depth.over').replace('{cap}', nfmt(_scopeCap)) : _scopeEta(n);
   });
 }
+// The whole line picks its depth, not only the box and the name.
+function scopeDepthRow(ev, idx) {
+  if (ev.target.closest('label, input')) return;
+  const inp = ev.currentTarget.querySelector('input');
+  if (!inp || inp.disabled) return;
+  inp.checked = true;
+  inp.focus({ preventScroll: true });
+  scopePickDepth(idx);
+}
 
-/* What will be analysed, one value a line: written on the lines, and returned
-   for the summary beside the button. */
-function _scopeWhat(st) {
-  const span = st.y0 == null ? '' : st.y1 - st.y0 + 1;
-  const period = (scopeDayFrom || scopeDayTo)
-    ? `${_fmtDay(scopeDayFrom)} → ${_fmtDay(scopeDayTo || scopeDayFrom)}`
-    : (span ? `${st.y0} → ${st.y1} · ` + t(span === 1 ? 'scope.year1' : 'scope.years').replace('{n}', span) : t('all dates'));
+// What is left out, on its line of the settings.
+function _scopeWhat() {
   const left = [];
   if (scopeExcludedPaths.size) {
     left.push(t(scopeExcludedPaths.size === 1 ? 'scope.left.path1' : 'scope.left.paths').replace('{n}', nfmt(scopeExcludedPaths.size)));
   }
   if (scopeExcludeKeywords.length) left.push(t('scope.left.words').replace('{w}', () => scopeExcludeKeywords.join(', ')));
-  const paths = left.length ? left.join(' · ') : t('scope.none');
-  const ofm = (n, m) => t('scope.n_of_m').replace('{n}', nfmt(n)).replace('{m}', nfmt(m));
-  const subs = ofm(scopeCheckedSubs.size, scopeSubdomains.length);
-  const cats = _scopeCatState ? ofm(_scopeCatState.set.size, _scopeCatState.choices.length) : '';
-  const pv = $('scope-val-period'); if (pv) pv.textContent = period;
-  const lv = $('scope-val-paths'); if (lv) lv.textContent = paths;
-  return { period, subs, paths, cats };
+  const lv = $('scope-val-paths');
+  if (lv) lv.textContent = left.length ? left.join(', ') : t('scope.none');
 }
 
 /* "Open every line" folds and unfolds the lines of settings at once (the
@@ -6686,7 +6777,7 @@ function _scopeLaunchLabel() {
 // A language switch redraws what the page wrote itself. No choice is lost:
 // every list is drawn from the state.
 function _scopeRelabel() {
-  const c = $('scope-depth-cards'); if (c) c.innerHTML = '';
+  const c = $('scope-depth-rows'); if (c) c.innerHTML = '';
   if (_scopeHeadArgs && !scopeFallback) _scopeHead(_scopeHeadArgs[0], _scopeHeadArgs[1]);
   renderScopeSubList();
   renderScopePaths();
@@ -6700,21 +6791,31 @@ function _scopeCustomPref() { try { return localStorage.getItem('wt_scope_custom
 function updateScopeEstimate() {
   const el = $('scope-estimate');
   if (!el) return;
-  const st = _scopeStats();
-  const what = _scopeWhat(st);
+  _scopeWhat();
   if (scopeFallback) return;
+  const b = $('scope-launch-btn'), note = $('scope-cap-note');
+  const block = (on) => { if (b) { b.disabled = on; b.classList.toggle('is-blocked', on); } };
+  const noNote = () => { if (note) { note.hidden = true; note.innerHTML = ''; } };
   if (scopeSource !== 'wayback') {
     const nothing = _scopeCatState && _scopeCatState.set.size === 0 ? t('scope.need_cat') : '';
-    el.style.display = '';
-    el.innerHTML = nothing ? `<p class="sum-warn lvl-capped"><strong>${esc(nothing)}</strong></p>` : _scopeOtherSummary(what);
-    const lb = $('scope-launch-btn');
-    if (lb) { lb.disabled = !!nothing; lb.classList.toggle('is-blocked', !!nothing); }
-    const cn = $('scope-cap-note'); if (cn) { cn.hidden = true; cn.innerHTML = ''; }
+    el.innerHTML = nothing ? `<p class="sum-line is-warn">${esc(nothing)}</p>` : _scopeOtherSummary();
+    block(!!nothing);
+    noNote();
     return;
   }
+  const st = _scopeStats();
   _renderScopeDepths(st);
-  const n = _scopeAssembleSelected().length;
-  const etaTxt = _scopeEta(n);
+  const picked = _scopeAssembleSelected(), n = picked.length;
+  _scopeDrawYears(picked);
+  const nothing = _scopeNothingTicked();
+  if (nothing) {
+    // Said where the count would be, next to the button it disables.
+    el.innerHTML = `<p class="sum-line is-warn">${esc(nothing)}</p>`;
+    block(true);
+    if (!_scopeCustomOpen()) setScopeCustom(true, false);   // the boxes to tick are in the lines
+    noNote();
+    return;
+  }
   // When it starts: after the scans ahead of it, after the one running when
   // there is a single slot (UX-27), after a pause archive.org asked for.
   const svc = _lastSvc || {};
@@ -6729,88 +6830,48 @@ function updateScopeEstimate() {
   // sampled to the cap, so it is never refused.
   const raw = st.raw[scopeDensityIdx];
   const over = raw > _scopeCap;
-  const nothing = _scopeNothingTicked();
-  const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-  const fact = (k, v, cls) => v ? `<div><dt>${esc(k)}</dt><dd${cls ? ` class="${cls}"` : ''}>${esc(v)}</dd></div>` : '';
-  const facts = `<dl class="sum-facts">`
-    + fact(t('scope.sum.depth'), _scopeDepthName(scopeDensityIdx))
-    + fact(t('scope.set.period'), what.period)
-    + fact(t('Subdomains'), what.subs)
-    + fact(t('scope.set.left'), what.paths)
-    + fact(t('scope.cats.title'), what.cats)
-    + `</dl>`;
-  if (nothing) {
-    // Said where the count would be, next to the button it disables.
-    el.style.display = '';
-    el.innerHTML = `<p class="sum-warn lvl-capped"><span class="scope-est-dot lvl-capped"></span><strong>${esc(nothing)}</strong></p>`
-      + facts + `<p class="sum-compact lvl-capped">${esc(nothing)}</p>`;
-    const b = $('scope-launch-btn');
-    if (b) { b.disabled = true; b.classList.add('is-blocked'); }
-    if (!_scopeCustomOpen()) setScopeCustom(true, false);   // the boxes to tick are in the lines
-    const capNote = $('scope-cap-note');
-    if (capNote) { capNote.hidden = true; capNote.innerHTML = ''; }
-    return;
-  }
-  const lvl = over ? 'lvl-capped' : (n < 25 ? 'lvl-thin' : 'lvl-good');
-  const shown = over ? raw : n;
-  const pagesW = t(shown === 1 ? 'scope.page' : 'scope.pages');
-  // One line under the count, only when there is something to say (UX-28).
-  const warn = over ? cap1(t('too many for one scan')) + '.' : (n < 25 ? t('scope.thin').replace('{n}', nfmt(n)) : '');
-  el.style.display = '';
-  el.innerHTML = `<p class="sum-big"><b class="scope-est-n ${lvl}">${nfmt(shown)}</b> ${esc(pagesW)}</p>`
-    + (over ? '' : `<p class="sum-time"><span class="scope-est-t">${esc(etaTxt)}</span>`
-      + (queueTxt ? ` <span class="sum-queue">· ${esc(queueTxt)}</span>` : '') + `</p>`)
-    + (warn ? `<p class="sum-warn ${lvl}"><span class="scope-est-dot ${lvl}"></span>${esc(warn)}</p>` : '')
-    + facts
-    + `<p class="sum-compact"><b class="${lvl}">${nfmt(shown)}</b> ${esc(pagesW)} · `
-    + (over ? esc(t('too many for one scan')) : esc(etaTxt)) + `</p>`;
-
+  el.innerHTML = over
+    ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
+    : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
+      + (queueTxt ? ` <span class="sum-queue">${esc(queueTxt)}</span>` : '') + `</p>`
+      // One line under the count, only when there is something to say (UX-28).
+      + (n < 25 ? `<p class="sum-warn">${esc(t('scope.thin'))}</p>` : '');
   // The launch button is the honest place to refuse: greyed out, with the two
   // levers named and one of them a single click away.
-  const btn = $('scope-launch-btn');
-  if (btn) {
-    btn.disabled = over;
-    btn.classList.toggle('is-blocked', over);
-  }
-  // Over the ceiling, a lighter depth is the first way out, on the cards. When
-  // even the lightest is over, the way out is in the lines: open them.
+  block(over);
+  // Over the ceiling, a lighter depth is the first way out, on its line. When
+  // even the lightest is over, the way out is in the settings: open them.
   if (over && st.raw[SCOPE_DEPTHS[0].idx] > _scopeCap && !_scopeCustomOpen()) setScopeCustom(true, false);
-  const note = $('scope-cap-note');
-  if (note) {
-    note.hidden = false;
-    note.classList.toggle('is-capped', over);
-    const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
-    const best = _scopeFitIdx(st.raw);
-    const fitBtn = `<button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">`
-      + `${esc(t('Fit it for me'))}</button>`;
-    // Somebody running their own instance was told to "run WayTrace locally".
-    // They are told what their instance does and where to change it instead.
-    const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
-    const b = (v) => `<strong>${esc(v)}</strong>`;
-    // The operator's ceiling is what binds, or the size of one scan request.
-    const ownTail = (_scopeCeiling != null && _scopeCeiling > 0 && _scopeCeiling <= _scopeCap)
-      ? (_lastSvc && _lastSvc.config_panel ? ` <a href="#/config">${esc(t('cap.self_settings'))}</a>` : '')
-      : ' ' + esc(t('cap.self_api'));
-    if (own) {
-      note.innerHTML = over
-        ? esc(t('cap.self_over')).replace('{raw}', b(nfmt(raw))).replace('{cap}', b(nfmt(_scopeCap)))
-            .replace('{d}', b(_scopeDepthName(best))) + ownTail + ' ' + fitBtn
-        : (raw > _scopeCap * 0.7 ? esc(t('cap.self_near')).replace('{cap}', b(nfmt(_scopeCap))) + ownTail : '');
-      if (!note.innerHTML) note.hidden = true;
-    } else if (over) {
-      note.innerHTML = (LANG === 'fr'
-        ? `Cette sélection demande <strong>${nfmt(raw)}</strong> pages, au-dessus des <strong>${nfmt(_scopeCap)}</strong> qu'un scan hébergé traite. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. <strong>${esc(_scopeDepthName(best))}</strong> passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
-        : `This selection asks for <strong>${nfmt(raw)}</strong> pages, above the <strong>${nfmt(_scopeCap)}</strong> a hosted scan handles. Pick a lighter depth, narrow the period, or untick subdomains. <strong>${esc(_scopeDepthName(best))}</strong> fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
-        + ' ' + fitBtn;
-    } else if (raw > _scopeCap * 0.7) {
-      note.innerHTML = LANG === 'fr'
-        ? `Un scan hébergé traite jusqu'à ${nfmt(_scopeCap)} pages. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
-        : `A hosted scan handles up to ${nfmt(_scopeCap)} pages. For bigger jobs you can run WayTrace locally: ${repo}.`;
-    } else {
-      note.hidden = true;
-      note.innerHTML = '';
-    }
+  if (!note) return;
+  const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
+  const best = _scopeDepthName(_scopeFitIdx(st.raw));
+  const fitBtn = ` <button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">${esc(t('Fit it for me'))}</button>`;
+  // Somebody running their own instance was told to "run WayTrace locally".
+  // They are told what their instance does and where to change it instead.
+  const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
+  // The operator's ceiling is what binds, or the size of one scan request.
+  const ownTail = (_scopeCeiling != null && _scopeCeiling > 0 && _scopeCeiling <= _scopeCap)
+    ? (_lastSvc && _lastSvc.config_panel ? ` <a href="#/config">${esc(t('cap.self_settings'))}</a>` : '')
+    : ' ' + esc(t('cap.self_api'));
+  const near = !over && raw > _scopeCap * 0.7;
+  let said = '';
+  if (own) {
+    said = over
+      ? esc(t('cap.self_over').replace('{raw}', nfmt(raw)).replace('{cap}', nfmt(_scopeCap)).replace('{d}', best)) + ownTail + fitBtn
+      : (near ? esc(t('cap.self_near').replace('{cap}', nfmt(_scopeCap))) + ownTail : '');
+  } else if (over) {
+    said = (LANG === 'fr'
+      ? `Cette sélection demande ${nfmt(raw)} pages, au-dessus des ${nfmt(_scopeCap)} qu'un scan hébergé traite. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. ${esc(best)} passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
+      : `This selection asks for ${nfmt(raw)} pages, above the ${nfmt(_scopeCap)} a hosted scan handles. Pick a lighter depth, narrow the period, or untick subdomains. ${esc(best)} fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
+      + fitBtn;
+  } else if (near) {
+    said = LANG === 'fr'
+      ? `Un scan hébergé traite jusqu'à ${nfmt(_scopeCap)} pages. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
+      : `A hosted scan handles up to ${nfmt(_scopeCap)} pages. For bigger jobs you can run WayTrace locally: ${repo}.`;
   }
+  note.innerHTML = said;
+  note.hidden = !said;
+  note.classList.toggle('is-capped', over);
 }
 
 async function launchScopedScan() {
@@ -7506,7 +7567,15 @@ function _r2ScopeCats(byCat) {
 // The categories that collect personal data stay out of every picker while
 // the instance does not run them.
 function _catChoicesShown(choices, personalOn) {
-  return personalOn ? choices : choices.filter(c => !(CAT_META[c] && CAT_META[c].personal));
+  return choices.filter(c => !MERGED_AWAY_CATS.has(c) && (personalOn || !(CAT_META[c] && CAT_META[c].personal)));
+}
+// The list to send for the boxes ticked among those shown: none for all of
+// them (the instance then runs what a later version adds too). A category
+// merged into another at display goes with the one it is shown in.
+const MERGED_INTO = { analytics_ids: 'analytics_trackers' };
+function _catsToSend(selected, shown, all) {
+  if (shown.every(c => selected.has(c))) return [];
+  return all.filter(c => (shown.includes(c) && selected.has(c)) || (MERGED_INTO[c] && selected.has(MERGED_INTO[c])));
 }
 let _r2RawHighlights = [];   // kept so the rail can order by consequence
 
@@ -7525,6 +7594,7 @@ let report2State = {
   hlAll: false,        // summary: every highlight instead of the first few
   group: '',           // how the table gathers its rows (R2_GROUPS)
   feedAll: false,      // timeline log: every event instead of the newest
+  log: null,           // timeline log: { kind, year } of the events listed, empty for all
   tlCmp: [],           // timeline: categories ticked to be compared on one scale, in the order ticked
   rows: {},            // list -> rows asked for beyond the first page ('lanes:__tl__' for the timeline)
   favAll: false,       // favicon strip: every era instead of the first few
@@ -8373,9 +8443,11 @@ function report2Render() {
     b.tabIndex = on ? 0 : -1;
     if (on) document.getElementById('r2-main')?.setAttribute('aria-labelledby', id);
   });
-  // The inventory is a list of its own: the rail, the presence tabs and the
-  // filters of the findings step aside while it is open.
+  // The inventory is a list of its own: the search, the period and the tokens
+  // of the findings step aside while it is open, and the rail holds its own
+  // filters. An offline copy has no list to filter.
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
+  document.getElementById('report2')?.classList.toggle('is-norail', report2State.view === 'urls' && (IS_EXPORT || !(_urlsMeta() || {}).available));
   document.getElementById('report2')?.classList.toggle('is-alone', report2State.view === 'text' || report2State.view === 'marks');
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
@@ -8485,6 +8557,7 @@ function _r2StrataRows() {
 function report2RenderStrata() {
   const box = document.getElementById('r2-strata');
   if (!box) return;
+  if (report2State.view === 'urls') { _urlsYears(box); return; }
   const rows = _r2StrataRows();
   const p = report2State.period;
   // Drawn again only when what it shows changed: a sort, a tick or a scroll
@@ -8531,15 +8604,6 @@ function _r2YearCounts(rows) {
     if (yd >= 0 && yd < n) down[yd] += 1;
   }
   return { lo, hi, n, alive, up, down };
-}
-// One bar per year, from the first year of the scan; a year at zero hatched.
-function _r2Bars(counts, cls, labels) {
-  const max = Math.max(1, ...counts);
-  const y0 = Math.floor(_r2.globalLo / 12);
-  return `<div class="r2-bars ${cls || ''}" role="img" aria-label="${escAttr(labels || '')}">`
-    + counts.map((c, i) => c
-      ? `<i style="--h:${Math.max(4, Math.round(c / max * 100))}%" title="${y0 + i}: ${c}"></i>`
-      : `<i class="is-gap" title="${y0 + i}: 0"></i>`).join('') + `</div>`;
 }
 /* A scan cut short by its download time: how many of the chosen pages it
    read, why it stopped, and what reads the rest, in plain words. The
@@ -8630,6 +8694,7 @@ function report2RenderRail() {
   if (!rail) return;
   const fk = _r2FocusKey();
   const s = report2State;
+  if (s.view === 'urls') { _urlsRail(rail); _r2Refocus(fk); return; }
   const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
   const count = (c) => filtering ? _r2CatList(c).length : _r2.byCat.get(c).length;
   // The rows of a category at its group's level, beside its total when only
@@ -8730,7 +8795,7 @@ const URL_STATES = ['removed', 'live', 'gone_quiet', 'never_ok'];
 const URL_KINDS = ['page', 'document', 'archive', 'script', 'stylesheet', 'image', 'data', 'other'];
 const URL_SORTS = ['first_seen', 'last_seen', 'captures', 'address'];
 const URL_STATUS = ['', '2xx', '3xx', '4xx', '404', '410', '5xx'];
-function _urlsBlank() { return { state: [], kind: [], status: '', q: '', from: '', to: '', sensitive: '', sort: 'first_seen' }; }
+function _urlsBlank() { return { state: [], kind: [], status: '', q: '', from: '', to: '', sensitive: '', downloaded: '', sort: 'first_seen' }; }
 let _urls = { key: null, items: [], next: null, total: 0, seq: 0, timer: null, open: new Set(), error: '' };
 function _urlsMeta() {
   const m = (_r2.job && _r2.job.meta) || (_r2.info && _r2.info.scanMeta) || {};
@@ -8746,6 +8811,7 @@ function _urlsParams() {
   if (f.from) p.set('from', f.from);
   if (f.to) p.set('to', f.to);
   if (f.sensitive) p.set('sensitive', f.sensitive);
+  if (f.downloaded) p.set('downloaded', f.downloaded);
   if (f.sort && f.sort !== 'first_seen') p.set('sort', f.sort);
   return p;
 }
@@ -8759,6 +8825,7 @@ function _urlsReadParams(p) {
   const day = (v) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(v || '') ? v : '');
   f.from = day(p.get('uf')); f.to = day(p.get('ut'));
   f.sensitive = ['true', 'false'].includes(p.get('usn')) ? p.get('usn') : '';
+  f.downloaded = ['true', 'false'].includes(p.get('ur')) ? p.get('ur') : '';
   const so = /^(-?)([a-z_]{4,10})$/.exec(p.get('uso') || '');
   f.sort = so && URL_SORTS.includes(so[2]) ? so[1] + so[2] : 'first_seen';
   return f;
@@ -8772,6 +8839,7 @@ function _urlsWriteParams(p) {
   if (f.from) p.set('uf', f.from);
   if (f.to) p.set('ut', f.to);
   if (f.sensitive) p.set('usn', f.sensitive);
+  if (f.downloaded) p.set('ur', f.downloaded);
   if (f.sort && f.sort !== 'first_seen') p.set('uso', f.sort);
 }
 // The export links of the inventory carry the filters in force.
@@ -8792,60 +8860,54 @@ function _urlsExportLinks() {
 function _urlDay(d) { return d ? String(d).slice(0, 10) : '…'; }
 // The state of an address in words that claim no more than the archive shows.
 function _urlStateTag(u) {
-  if (u.state === 'removed') {
-    const redirect = u.removed_by === 'redirect';
-    return `<span class="tag tag-removed" title="${escAttr(t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t(redirect ? 'urls.st.redirect' : 'urls.st.removed'))}</span>`;
-  }
-  if (u.state === 'live') return `<span class="tag tag-present" title="${escAttr(t('urls.st.live_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.live'))}</span>`;
-  if (u.state === 'gone_quiet') return `<span class="tag tag-undet" title="${escAttr(t('urls.st.quiet_t'))}"><span class="glyph" aria-hidden="true"></span>${esc(t('urls.st.quiet').replace('{d}', () => _urlDay(u.last_ok)))}</span>`;
-  return `<span class="tag" title="${escAttr(t('urls.st.never_t'))}">${esc(t('urls.st.never'))}</span>`;
+  const redirect = u.removed_by === 'redirect';
+  const [cls, word, tip] = u.state === 'removed' ? ['removed', redirect ? 'urls.st.redirect' : 'urls.st.removed', t(redirect ? 'urls.st.redirect_t' : 'urls.st.removed_t')]
+    : u.state === 'live' ? ['present', 'urls.st.live', t('urls.st.live_t')]
+    : u.state === 'gone_quiet' ? ['undet', 'urls.st.quiet_s', t('urls.st.quiet').replace('{d}', () => _urlDay(u.last_ok)) + '. ' + t('urls.st.quiet_t')]
+    : ['never', 'urls.st.never', t('urls.st.never_t')];
+  return `<span class="st-word" title="${escAttr(tip)}"><span class="glyph glyph-${cls}" aria-hidden="true"></span>${esc(t(word))}</span>`;
 }
 // The answers of an address over time, on the axis of the whole index.
 function _urlMonths(d) { const m = /^(\d{4})-(\d{2})/.exec(d || ''); return m ? (+m[1]) * 12 + (+m[2] - 1) : null; }
 function _urlFrieze(u, lo, hi) {
   const runs = Array.isArray(u.statuses) ? u.statuses : [];
   if (!runs.length || lo == null || hi == null) return '<span class="dim">·</span>';
-  const span = Math.max(1, hi - lo);
+  const span = Math.max(1, hi - lo), at = (m) => Math.max(0, Math.min(100, (m - lo) / span * 100));
   const cls = (s) => s == null ? 'sf-none' : (s < 300 ? 'sf-ok' : (s < 400 ? 'sf-redir' : (s < 500 ? 'sf-gone' : 'sf-err')));
   const said = runs.map(r => `${r.status == null ? '?' : r.status} ${_urlDay(r.from)} → ${_urlDay(r.to)} (${r.captures})`).join(', ');
-  return `<span class="sfz" role="img" aria-label="${escAttr(said)}" title="${escAttr(said)}">` + runs.map(r => {
+  return `<span class="trace sfz" role="img" aria-label="${escAttr(said)}" title="${escAttr(said)}"><span class="trace-in">` + runs.map(r => {
     const a = _urlMonths(r.from), b = _urlMonths(r.to);
     if (a == null) return '';
-    const x = Math.max(0, Math.min(100, (a - lo) / span * 100)), w = Math.max(0, ((b == null ? a : b) - a) / span * 100);
-    return `<i class="${cls(r.status)}" style="left:${x.toFixed(1)}%;width:${w.toFixed(1)}%"></i>`;
-  }).join('') + `</span>`;
+    return `<i class="${cls(r.status)}" style="left:${at(a).toFixed(1)}%;width:${Math.max(0, at(b == null ? a : b) - at(a)).toFixed(1)}%"></i>`;
+  }).join('') + `</span></span>`;
 }
 // The rule a sensitive name matched, in words when this build knows it.
 function _urlSensLabel(k) { const v = t('urls.sens.' + k); return v === 'urls.sens.' + k ? String(k) : v; }
-function _urlLink(href, label) {
-  return _safeHref(href) ? `<a class="u-cap" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('external', 'ic-sm')}</a>` : '';
+function _urlLink(href, label, title) {
+  return _safeHref(href) ? `<a class="u-cap" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${escAttr(title)}"` : ''}>${esc(label)}</a>` : esc(label);
 }
 function _urlRow(u, i, lo, hi) {
-  const open = _urls.open.has(u.address);
-  const proof = u.state === 'removed';
+  const open = _urls.open.has(u.address), proof = u.state === 'removed';
   const kind = URL_KINDS.includes(u.kind) ? t('urls.k.' + u.kind) : (u.kind || '');
+  // The host steps back: it is the same on most lines, the path is not.
+  const addr = String(u.address || u.url || ''), cut = addr.indexOf('/'), host = cut > 0 ? addr.slice(0, cut) : '';
+  const own = _r2.job && host === _r2.job.domain;
+  const note = (cls, text, tip) => `<span class="u-note-w ${cls}" title="${escAttr(tip)}">${esc(text)}</span>`;
   return `<tr class="u-row${open ? ' is-open' : ''}">`
-    + `<td class="u-state">${_urlStateTag(u)}</td>`
-    + `<td class="u-addr"><span class="u-a mono">${esc(u.address || u.url || '')}</span>`
-    + `<span class="u-tags"><span class="r2-chip">${esc(kind)}</span>`
-    + (u.sensitive ? `<span class="r2-chip u-sens" title="${escAttr(t('urls.sens_t'))}">${icon('alert', 'ic-sm')}${esc(_urlSensLabel(u.sensitive))}</span>` : '')
-    + (u.downloaded ? `<span class="r2-chip u-read" title="${escAttr(t('urls.read_t').replace('{d}', () => _urlDay(u.read_last)))}">${icon('download', 'ic-sm')}${esc(t('urls.read'))}</span>` : '')
-    + `</span></td>`
-    + `<td class="u-period mono">${esc(_urlDay(u.first_seen))} → ${esc(_urlDay(u.last_seen))}</td>`
+    + `<td class="u-addr"><span class="r2-val-text">${host ? `<span class="u-host${own ? ' is-own' : ''}">${esc(host)}</span>` : ''}${esc(addr.slice(host.length))}</span>`
+    + (u.sensitive ? note('u-sens', _urlSensLabel(u.sensitive), t('urls.sens_t')) : '')
+    + (u.downloaded ? note('u-read', t('urls.read'), t('urls.read_t').replace('{d}', () => _urlDay(u.read_last))) : '') + `</td>`
+    + `<td class="u-kind">${esc(kind)}</td>`
+    + `<td class="u-state">${_urlStateTag(u)}`
+    + (proof ? ` <button type="button" class="btn-link u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '') + `</td>`
+    + `<td class="u-first t-date">${_urlLink(u.first_capture_url, _urlDay(u.first_seen), t('urls.first_t'))}</td>`
+    + `<td class="u-last t-date">${_urlLink(u.last_capture_url, _urlDay(u.last_seen), t('urls.last_t'))}</td>`
     + `<td class="u-frieze">${_urlFrieze(u, lo, hi)}</td>`
-    + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td>`
-    + `<td class="u-links">${_urlLink(u.first_capture_url, t('urls.first'))}${_urlLink(u.last_capture_url, t('urls.last'))}`
-    + (proof ? `<button type="button" class="btn btn-sm u-proofbtn" data-fk="uproof:${Number(i)}" aria-expanded="${open}" onclick="urlsToggleProof(${Number(i)})">${esc(t('urls.proof'))}</button>` : '')
-    + `</td></tr>`
-    + (proof && open ? `<tr class="u-proofrow"><td colspan="6"><div class="u-proof">`
-      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.before'))}</span>`
-      + `<p>${esc(t('urls.proof.ok').replace('{d}', () => _urlDay(u.last_ok)))}</p>${_urlLink(u.last_ok_capture_url, t('urls.proof.open'))}</div>`
-      + `<div class="u-pside"><span class="ov">${esc(t('urls.proof.after'))}</span>`
-      + `<p>${esc(u.removed_by === 'redirect'
-          ? t('urls.proof.redirect').replace('{d}', () => _urlDay(u.gone && u.gone.date))
-          : t('urls.proof.gone').replace('{s}', () => String((u.gone && u.gone.status) || '')).replace('{d}', () => _urlDay(u.gone && u.gone.date)))}</p>`
-      + `${_urlLink(u.gone && u.gone.capture_url, t('urls.proof.open'))}</div>`
-      + `</div></td></tr>` : '');
+    + `<td class="u-caps t-num">${nfmt(u.captures || 0)}</td></tr>`
+    + (proof && open ? `<tr class="u-proofrow"><td colspan="7">`
+      + `<p>${esc(t('urls.proof.ok'))} ${_urlLink(u.last_ok_capture_url, _urlDay(u.last_ok), t('urls.proof.open'))}</p>`
+      + `<p>${esc(u.removed_by === 'redirect' ? t('urls.proof.redirect') : t('urls.proof.gone').replace('{s}', () => String((u.gone && u.gone.status) || '')))} `
+      + `${_urlLink(u.gone && u.gone.capture_url, _urlDay(u.gone && u.gone.date), t('urls.proof.open'))}</p></td></tr>` : '');
 }
 function urlsToggleProof(i) {
   const u = _urls.items[i];
@@ -8856,34 +8918,72 @@ function urlsToggleProof(i) {
 // Why there is no inventory, in the words of meta.urls.reason.
 function _urlsNone(reason) {
   const key = ['disabled', 'no_index', 'old_index', 'error', 'not_completed', 'not_recorded'].includes(reason) ? reason : 'error';
-  return `<div class="empty r2-noresults">${icon('archive', 'ic-lg')}<div class="r2-noresults-title">${esc(t('urls.none'))}</div>`
-    + `<div class="r2-noresults-sub">${esc(t('urls.none.' + key))}</div></div>`;
+  return `<div class="empty r2-noresults"><h2 class="r2-noresults-title">${esc(t('urls.none'))}</h2>`
+    + `<p class="r2-noresults-sub">${esc(t('urls.none.' + key))}</p></div>`;
 }
 function _urlsChips(name, values, counts) {
   const f = report2State.urls;
+  const shape = { removed: 'removed', live: 'present', gone_quiet: 'undet', never_ok: 'never' };
   return values.filter(v => !counts || counts[v]).map(v => {
     const on = f[name].includes(v);
-    const label = name === 'state' ? t('urls.s.' + v) : t('urls.k.' + v);
-    return `<button type="button" class="chip-btn${on ? ' on' : ''}" data-fk="uchip:${name}:${v}" aria-pressed="${on}" onclick="urlsToggle(${jsArg(name)},${jsArg(v)})">${esc(label)}`
-      + (counts ? ` <span class="t-num">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
+    return `<button type="button" class="r2-rlink${on ? ' on' : ''}" data-fk="uchip:${name}:${v}" aria-pressed="${on}" onclick="urlsToggle(${jsArg(name)},${jsArg(v)})">`
+      + (name === 'state' ? `<span class="glyph glyph-${shape[v]}" aria-hidden="true"></span>` : '')
+      + `<span class="r2-rname">${esc(t((name === 'state' ? 'urls.s.' : 'urls.k.') + v))}</span>` + (counts ? `<span class="r2-c">${nfmt(counts[v] || 0)}</span>` : '') + `</button>`;
   }).join('');
 }
-function _urlsYears(m) {
-  const ys = Array.isArray(m.years) ? m.years : [];
-  if (!ys.length) return '';
-  const maxC = Math.max(1, ...ys.map(y => y.captures || 0));
-  const maxR = Math.max(1, ...ys.map(y => (y.removed || 0) + (y.went_quiet || 0)));
-  const bars = ys.map(y => `<i style="--h:${Math.max(2, Math.round((y.captures || 0) / maxC * 100))}%" title="${escAttr(y.year + ': ' + nfmt(y.captures || 0) + ' ' + t('urls.y.captures'))}"></i>`).join('');
-  const lows = ys.map(y => {
-    const r = y.removed || 0, q = y.went_quiet || 0;
-    const tip = `${y.year}: ${nfmt(r)} ${t('urls.y.removed')}, ${nfmt(q)} ${t('urls.y.quiet')}`;
-    return `<span title="${escAttr(tip)}"><i class="u-yr" style="--h:${r ? Math.max(8, Math.round(r / maxR * 100)) : 0}%"></i><i class="u-yq" style="--h:${q ? Math.max(8, Math.round(q / maxR * 100)) : 0}%"></i></span>`;
-  }).join('');
-  const label = ys.map(y => `${y.year}: ${y.captures || 0}`).join(', ');
-  return `<div class="u-years"><div class="u-ybars" role="img" aria-label="${escAttr(t('urls.y.aria') + ' ' + label)}" style="--n:${ys.length}">${bars}</div>`
-    + `<div class="u-ylows" aria-hidden="true" style="--n:${ys.length}">${lows}</div>`
-    + `<div class="u-yaxis" aria-hidden="true"><span>${esc(ys[0].year)}</span><span>${esc(ys[ys.length - 1].year)}</span></div>`
-    + `<p class="u-ylegend"><span><i class="u-lc"></i>${esc(t('urls.y.captures'))}</span><span><i class="u-lr"></i>${esc(t('urls.y.removed'))}</span><span><i class="u-lq"></i>${esc(t('urls.y.quiet'))}</span><span class="dim">${esc(t('urls.y.scale'))}</span></p></div>`;
+// The rail while the inventory is open: its states, its kinds of files and
+// the names worth a look, each with its count. Several may be on at once.
+function _urlsRail(rail) {
+  const m = _urlsMeta(), btn = document.getElementById('r2-catbtn');
+  if (!m || !m.available) { rail.innerHTML = ''; return; }
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const n = f.state.length + f.kind.length + (f.sensitive ? 1 : 0) + (f.downloaded ? 1 : 0);
+  const flag = (name, label, count, tip) => !count ? '' : `<button type="button" class="r2-rlink${f[name] === 'true' ? ' on' : ''}" data-fk="uchip:${name}" aria-pressed="${f[name] === 'true'}" title="${escAttr(tip)}" onclick="urlsSet(${jsArg(name)}, ${jsArg(f[name] === 'true' ? '' : 'true')})">`
+    + `<span class="r2-rname">${esc(label)}</span><span class="r2-c">${nfmt(count)}</span></button>`;
+  const group = (name, html) => html ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(name)}"><div class="r2-rgt">${esc(name)}</div>${html}</div>` : '';
+  rail.innerHTML = `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('rp.filters'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
+    + `<button type="button" class="r2-rall${n ? '' : ' on'}" data-fk="uchip:all" aria-pressed="${!n}" onclick="urlsAll()"><span class="r2-rname">${esc(t('urls.all'))}</span><span class="r2-c">${nfmt(m.addresses || 0)}</span></button>`
+    + flag('sensitive', t('urls.sensitive'), m.sensitive, t('urls.sens_t')) + flag('downloaded', t('urls.downloaded'), m.downloaded, t('urls.downloaded_t'))
+    + group(t('rp.col.state'), _urlsChips('state', URL_STATES, m.by_state || {}))
+    + group(t('urls.col.kind'), _urlsChips('kind', URL_KINDS, m.by_kind || {}));
+  if (btn) btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(t('rp.filters'))}</span><span class="r2-c">${n ? nfmt(n) : ''}</span>${icon('chevron-down', 'ic-sm')}`;
+}
+function urlsAll() {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  f.state = []; f.kind = []; f.sensitive = ''; f.downloaded = '';
+  _urlsChanged(false);
+}
+/* The captures of the index, a bar a year, where the strata of the findings
+   are: the inventory has its own time, and the same gesture chooses in it.
+   Under the bars, a ring for each year in which addresses were proved gone. */
+function _urlsYears(box) {
+  const m = _urlsMeta(), ys = m && m.available && Array.isArray(m.years) ? m.years : [];
+  const rows = Years.fill(ys.map(y => ({ y: Number(y.year), n: y.captures || 0, part: y.captures || 0, gone: y.removed || 0, quiet: y.went_quiet || 0 })));
+  _r2Strata = { of: _r2.findings, key: null };   // the strata are drawn again on the way back
+  box.hidden = !rows.length;
+  if (!rows.length) { box.innerHTML = ''; return; }
+  const fk = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.y : null;
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const yr = (v) => (v ? Number(String(v).slice(0, 4)) : null), by = new Map(rows.map(r => [r.y, r]));
+  const gone = (r) => t(r.gone === 1 ? 'urls.y.gone1' : 'urls.y.gone').replace('{n}', nfmt(r.gone));
+  box.innerHTML = `<div class="st-head"><h2>${esc(t('urls.y.h'))}</h2>${IS_EXPORT ? '' : `<p><span class="if-mouse">${esc(t('urls.y.how'))}</span><span class="if-touch">${esc(t('urls.y.tap'))}</span></p>`}</div>`
+    + `<div class="u-years">` + Years.html(rows, { from: yr(f.from), to: yr(f.to), still: IS_EXPORT, aria: t('urls.y.h'),
+      say: (r) => t('urls.y.say').replace('{y}', r.y).replace('{n}', nfmt(r.n)) + (r.gone ? ', ' + gone(r) : ''),
+      lane: rows.filter(r => r.gone).map(r => ({ y: r.y, n: r.gone, title: `${r.y}: ${gone(r)}` })) }) + `</div>`;
+  Years.bind(box, {
+    tip: (y) => { const r = by.get(y); return !r ? '' : `<span class="st-tip-h">${Number(y)}</span><span>${esc(t('urls.y.n').replace('{n}', nfmt(r.n)))}</span>`
+      + (r.gone ? `<span>${esc(gone(r))}</span>` : '') + (r.quiet ? `<span>${esc(t(r.quiet === 1 ? 'urls.y.quiet1' : 'urls.y.quiet').replace('{n}', nfmt(r.quiet)))}</span>` : ''); },
+    onPick: IS_EXPORT ? null : (a, b) => urlsYears(a, b),
+    onMark: IS_EXPORT ? null : (y) => { f.state = ['removed']; urlsYears(y, y, true); },
+  });
+  if (fk) box.querySelector(`.yr[data-y="${Number(fk)}"]`)?.focus({ preventScroll: true });
+}
+// The addresses captured in these years; the same years again lift the choice.
+function urlsYears(a, b, keep) {
+  const f = report2State.urls || (report2State.urls = _urlsBlank());
+  const same = !keep && f.from === String(a) && f.to === String(b);
+  f.from = same ? '' : String(a); f.to = same ? '' : String(b);
+  _urlsChanged(false);
 }
 function report2UrlsHTML() {
   const m = _urlsMeta();
@@ -8895,21 +8995,15 @@ function report2UrlsHTML() {
   const years = [];
   for (let y = parseInt(y0, 10); y && y <= parseInt(y1, 10); y++) years.push(String(y));
   const opt = (v, cur, label) => `<option value="${escAttr(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
-  const facts = [
-    `<span><b>${nfmt(m.addresses || 0)}</b> ${esc(t('urls.addresses'))}</span>`,
-    `<span>${esc(t('urls.rows').replace('{n}', nfmt(m.rows_read || 0)))}</span>`,
-    m.index_first ? `<span class="mono">${esc(m.index_first)} → ${esc(m.index_last || '')}</span>` : '',
-    m.sensitive ? `<span><b>${nfmt(m.sensitive)}</b> ${esc(t('urls.sensitive'))}</span>` : '',
-    `<span><b>${nfmt(m.downloaded || 0)}</b> ${esc(t('urls.downloaded'))}</span>`,
-  ].filter(Boolean).join('');
   const notes = []
-    .concat(m.sampling === 'one_per_address' ? [`<div class="callout callout-warn" role="note">${icon('alert')}<div class="callout-body"><span class="callout-title">${esc(t('urls.sampling.h'))}</span>${esc(t('urls.sampling.p'))}</div></div>`] : [])
-    .concat(m.dropped ? [`<p class="u-note">${esc(t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0)))}</p>`] : [])
-    .concat(m.index_age_seconds ? [`<p class="u-note">${esc(t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds)))}</p>`] : []);
+    .concat(m.sampling === 'one_per_address' ? [t('urls.sampling.h') + '. ' + t('urls.sampling.p')] : [])
+    .concat(m.dropped ? [t('urls.dropped').replace('{n}', nfmt(m.dropped)).replace('{k}', nfmt(m.kept || 0))] : [])
+    .concat(m.index_age_seconds ? [t('urls.cached').replace('{a}', _r2Ago(m.index_age_seconds))] : []);
+  const key = `<span class="u-key">${[['sf-ok', '200'], ['sf-redir', t('urls.key.redir')], ['sf-gone', '404, 410'], ['sf-err', t('urls.key.err')]].map(([c, w]) => `<span><i class="${c}"></i>${esc(w)}</span>`).join('')}</span>`;
   const head = `<section class="u-view" aria-labelledby="u-h">`
-    + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt">${nfmt(m.addresses || 0)}</span></div><p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
-    + `<p class="u-facts">${facts}</p>` + notes.join('')
-    + _urlsYears(m);
+    + `<div class="r2-dhead"><h2 class="r2-name" id="u-h">${esc(t('urls.h'))}</h2><span class="r2-cnt" id="u-total"></span><span class="r2-filtered" id="u-count"></span></div>`
+    + `<p class="r2-ddesc">${esc(t('urls.desc'))}</p>`
+    + notes.map(x => `<p class="u-note" role="note">${esc(x)}</p>`).join('');
   // An offline copy cannot ask for the list (its policy forbids every
   // request): it shows what the export embedded, the removed addresses and
   // those with a sensitive name, and says that the rest is on the instance.
@@ -8918,36 +9012,45 @@ function report2UrlsHTML() {
     const note = x
       ? t('urls.exp.offline').replace('{n}', () => nfmt(x.items.length)).replace('{m}', () => nfmt(m.addresses || 0))
       : t('urls.exp.offline_none');
-    return head + `<div class="callout callout-info" role="note">${icon('info')}<div class="callout-body">${esc(note)}</div></div>`
-      + (x && x.items.length ? _urlsTable() : '') + `</section>`;
+    return head + `<p class="u-note" role="note">${esc(note)}</p>` + (x && x.items.length ? key + _urlsTable() : '') + `</section>`;
   }
   return head
-    + `<div class="u-filters" role="group" aria-label="${escAttr(t('urls.filters'))}">`
-    + `<div class="u-chips">${_urlsChips('state', URL_STATES, m.by_state || {})}</div>`
-    + `<div class="u-chips">${_urlsChips('kind', URL_KINDS, m.by_kind || {})}`
-    + (m.sensitive ? `<button type="button" class="chip-btn${f.sensitive === 'true' ? ' on' : ''}" data-fk="uchip:sensitive" aria-pressed="${f.sensitive === 'true'}" onclick="urlsSet('sensitive', ${jsArg(f.sensitive === 'true' ? '' : 'true')})">${icon('alert', 'ic-sm')} ${esc(t('urls.sensitive'))} <span class="t-num">${nfmt(m.sensitive)}</span></button>` : '')
-    + `</div>`
-    + `<div class="u-row2">`
+    + `<div class="u-row2" role="group" aria-label="${escAttr(t('urls.filters'))}">`
     + `<label class="r2-search u-q"><span class="sr-only">${esc(t('urls.q'))}</span><span class="field">${icon('search')}<input class="input" id="u-q" type="search" spellcheck="false" autocomplete="off" placeholder="${escAttr(t('urls.q'))}" value="${escAttr(f.q)}" oninput="urlsSet('q', this.value, true)"></span></label>`
-    + `<label class="u-sel"><span>${esc(t('urls.status'))}</span><select data-fk="usel:status" onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.from'))}</span><select data-fk="usel:from" onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('rp.period.to'))}</span><select data-fk="usel:to" onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label>`
-    + `<label class="u-sel"><span>${esc(t('Sort'))}</span><select data-fk="usel:sort" onchange="urlsSet('sort', this.value)">`
+    + `<label class="u-sel">${esc(t('urls.status'))}<select class="input" data-fk="usel:status" onchange="urlsSet('status', this.value)">${URL_STATUS.map(v => opt(v, f.status, v || t('urls.any'))).join('')}</select></label>`
+    + `<span class="u-span"><label class="u-sel">${esc(t('rp.period.from'))}<select class="input" data-fk="usel:from" onchange="urlsSet('from', this.value)">${opt('', f.from, '…')}${years.map(y => opt(y, f.from, y)).join('')}</select></label>`
+    + `<label class="u-sel">${esc(t('scope.to'))}<select class="input" data-fk="usel:to" onchange="urlsSet('to', this.value)">${opt('', f.to, '…')}${years.map(y => opt(y, f.to, y)).join('')}</select></label></span>`
+    // The heads of the columns sort; a narrow screen has none and gets the list.
+    + `<label class="u-sel u-sort">${esc(t('Sort'))}<select class="input" data-fk="usel:sort" onchange="urlsSet('sort', this.value)">`
     + ['first_seen', '-first_seen', 'last_seen', '-last_seen', '-captures', 'address'].map(v => opt(v, f.sort, t('urls.sort.' + v.replace('-', 'r_')))).join('')
     + `</select></label>`
-    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost btn-sm" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
-    + `</div></div>`
-    + `<div class="u-count" id="u-count"></div>`
+    + (_urlsParams().toString().replace(/(^|&)sort=[^&]*/, '') ? `<button type="button" class="btn btn-ghost" data-fk="uclear" onclick="urlsClear()">${esc(t('rp.clear_all'))}</button>` : '')
+    + key + `</div>`
     + _urlsTable()
     + `<div class="u-more" id="u-more"></div>`
     + `</section>`;
 }
+// The head of a column that sorts: the list is asked again in that order,
+// dates and counts from the greatest first.
+function _urlTh(col, label, cls) {
+  const s = (report2State.urls || _urlsBlank()).sort, on = s.replace('-', '') === col;
+  const sort = on ? (s[0] === '-' ? 'descending' : 'ascending') : 'none';
+  const next = on ? (s[0] === '-' ? col : '-' + col) : (col === 'address' ? col : '-' + col);
+  return IS_EXPORT ? `<th scope="col" class="${cls}">${esc(label)}</th>`
+    : `<th scope="col" class="${cls}" aria-sort="${sort}"><button type="button" class="th-sort" data-fk="uth:${col}" onclick="urlsSet('sort', ${jsArg(next)})">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
+}
 function _urlsTable() {
-  return `<div class="u-tablewrap"><table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
-    + `<th scope="col" class="u-state">${esc(t('rp.col.state'))}</th><th scope="col">${esc(t('urls.col.addr'))}</th>`
-    + `<th scope="col" class="u-period">${esc(t('urls.col.period'))}</th><th scope="col" class="u-frieze">${esc(t('urls.col.answers'))}</th>`
-    + `<th scope="col" class="u-caps t-num">${esc(t('urls.col.caps'))}</th><th scope="col" class="u-links"><span class="sr-only">${esc(t('urls.col.links'))}</span></th>`
-    + `</tr></thead><tbody id="u-list"></tbody></table></div>`;
+  const m = _urlsMeta() || {}, lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
+  const y0 = String(m.index_first || '').slice(0, 4), y1 = String(m.index_last || '').slice(0, 4);
+  const mid = lo != null && hi - lo >= 48 ? Math.round((Number(y0) + Number(y1)) / 2) : 0;
+  const axis = `<span class="axis" aria-hidden="true"><span class="axis-in"><i class="ax-l" style="--x:0%">${esc(y0)}</i>`
+    + (mid ? `<i style="--x:${((mid * 12 - lo) / Math.max(1, hi - lo) * 100).toFixed(1)}%">${mid}</i>` : '') + `<i class="ax-r" style="--x:100%">${esc(y1)}</i></span></span>`;
+  return `<table class="dt u-dt"><caption class="sr-only">${esc(t('urls.h'))}</caption><thead><tr>`
+    + _urlTh('address', t('urls.col.addr'), 'u-addr') + `<th scope="col" class="u-kind">${esc(t('urls.col.kind'))}</th><th scope="col" class="u-state">${esc(t('rp.col.state'))}</th>`
+    + _urlTh('first_seen', t('rp.col.first_s'), 'u-first') + _urlTh('last_seen', t('rp.col.last_s'), 'u-last')
+    + `<th scope="col" class="u-frieze">${axis}<span class="sr-only">${esc(t('urls.col.answers'))}</span></th>`
+    + _urlTh('captures', t('urls.col.caps'), 'u-caps t-right')
+    + `</tr></thead><tbody id="u-list"></tbody></table>`;
 }
 // The addresses an HTML export embedded (routers/public._export_urls).
 function _urlsExcerpt() {
@@ -8961,15 +9064,17 @@ function _urlsDrawList() {
   const m = _urlsMeta() || {};
   const lo = _urlMonths(m.index_first), hi = _urlMonths(m.index_last);
   if (_urls.error) {
-    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(_urls.error)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="u-empty">${esc(_urls.error)}</td></tr>`;
   } else if (_urls.key === null) {
-    body.innerHTML = `<tr><td colspan="6" class="u-empty">${esc(t('urls.loading'))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="u-empty">${esc(t('urls.loading'))}</td></tr>`;
   } else {
     body.innerHTML = _urls.items.length ? _urls.items.map((u, i) => _urlRow(u, i, lo, hi)).join('')
-      : `<tr><td colspan="6" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
+      : `<tr><td colspan="7" class="u-empty">${esc(t('urls.nomatch'))}</td></tr>`;
   }
   const said = _urls.key === null || IS_EXPORT ? '' : (_urls.error || t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total)));
-  if (count) count.textContent = _urls.error ? '' : said;
+  const total = document.getElementById('u-total');
+  if (total) total.textContent = _urls.error || _urls.key === null ? '' : nfmt(_urls.total);
+  if (count) count.textContent = _urls.error || _urls.items.length >= _urls.total ? '' : t('urls.count').replace('{n}', nfmt(_urls.items.length)).replace('{m}', nfmt(_urls.total));
   if (said) _r2Announce(said);
   if (more) more.innerHTML = _urls.next && !_urls.error
     ? `<button type="button" class="btn" data-fk="umore" onclick="urlsMore(this)">${esc(t('urls.more'))}</button>` : '';
@@ -9042,6 +9147,8 @@ function _urlsChanged(typing) {
   clearTimeout(_urls.timer);
   const go = () => { _r2SyncUrl(!typing); _urlsExportLinks(); _urlsFetch(false); };
   if (typing) { _urls.timer = setTimeout(go, 250); return; }
+  report2RenderStrata();
+  report2RenderRail();
   report2RenderMain();
   _r2SyncUrl(true);
   _urlsExportLinks();
@@ -9065,7 +9172,7 @@ async function _r2LoadComparable(job) {
     const scans = (d.scans || []).filter(s => s && s.url_id);
     if (!scans.length) return;
     const me = encodeURIComponent(job.url_id);
-    pop.innerHTML = `<p class="cmp-pop-h ov">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
+    pop.innerHTML = `<p class="cmp-pop-h">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
       const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
         s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
         s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
@@ -9085,15 +9192,15 @@ function _cmpWhen(iso) {
 const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
-  return `<span class="tag cmp-abs cmp-abs-${k}" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
+  return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
 }
-let _cmp = { a: null, b: null, data: null, seq: 0 };
+let _cmp = { a: null, b: null, data: null, seq: 0, sort: 'level' };
 async function loadCompare(a, b) {
   const host = document.getElementById('cmp-body');
   if (!host) return;
   const seq = ++_cmp.seq;
-  _cmp = { a, b, data: null, seq };
-  host.innerHTML = `<div class="myscans-note">${esc(t('cmp.loading'))}</div>`;
+  _cmp = { a, b, data: null, seq, sort: 'level' };
+  host.innerHTML = `<p class="cmp-note" role="status">${esc(t('cmp.loading'))}</p>`;
   document.title = t('cmp.title') + ' · WayTrace';
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(a) + '/compare?with=' + encodeURIComponent(b));
@@ -9102,44 +9209,45 @@ async function loadCompare(a, b) {
     if (!r.ok) {
       const code = (d.detail && d.detail.error) || (r.status === 404 ? 'not_found' : (r.status === 410 ? 'expired' : 'error'));
       const key = ['same_scan', 'different_domains', 'not_completed', 'not_found', 'expired'].includes(code) ? code : 'error';
-      host.innerHTML = `<div class="empty pub-error">${icon('alert', 'ic-lg pub-error-icon')}<h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.' + key))}</p>`
-        + `<div class="pub-error-acts"><a class="btn" href="#/s/${encodeURIComponent(a)}">${esc(t('cmp.back'))}</a></div></div>`;
+      host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.' + key))}</p>`
+        + `<a class="btn" href="#/s/${encodeURIComponent(a)}">${esc(t('cmp.back'))}</a></div>`;
       return;
     }
     _cmp.data = d;
     document.title = (d.domain || '') + ' · ' + t('cmp.title') + ' · WayTrace';
     host.innerHTML = _cmpHTML(d);
   } catch (_) {
-    if (seq === _cmp.seq) host.innerHTML = `<div class="empty pub-error"><h2>${esc(t('cmp.err.h'))}</h2><p>${esc(t('cmp.err.error'))}</p></div>`;
+    if (seq === _cmp.seq) host.innerHTML = `<div class="cmp-err"><h1 class="page-title">${esc(t('cmp.err.h'))}</h1><p class="cmp-note">${esc(t('cmp.err.error'))}</p></div>`;
   }
 }
-function _cmpSide(s, which) {
-  const facts = [
-    s.pages_scraped != null ? `<div><dt>${esc(t('cmp.pages'))}</dt><dd>${nfmt(s.pages_scraped)}</dd></div>` : '',
-    s.date_first_seen ? `<div><dt>${esc(t('cmp.span'))}</dt><dd class="mono">${esc(s.date_first_seen)} → ${esc(s.date_last_seen || '')}</dd></div>` : '',
-    s.index_last ? `<div><dt>${esc(t('cmp.index_last'))}</dt><dd class="mono">${esc(s.index_last)}</dd></div>` : '',
-  ].join('');
-  return `<a class="card cmp-side" href="#/s/${encodeURIComponent(s.url_id)}"><span class="ov">${esc(t('cmp.' + which))}</span>`
-    + `<b class="cmp-when">${esc(_cmpWhen(s.completed_at || s.created_at))}</b>`
-    + `<dl class="r2-facts">${facts}</dl>`
-    + (s.reads_recorded === false ? `<p class="u-note">${esc(t('cmp.noreads'))}</p>` : '')
-    + `</a>`;
+// The two scans, a line each: when, and how far they read the same pages.
+function _cmpScans(d) {
+  const c = d.coverage || {}, known = !!c.known, both = c.read_by_both || 0;
+  // The names of the columns go with the cells: a phone has no room for heads.
+  const td = (key, v, cls) => `<td${cls ? ` class="${cls}"` : ''} data-l="${escAttr(t(key))}">${v}</td>`;
+  const row = (s, which, alone) => `<tr><th scope="row">${esc(t('cmp.' + which))}</th>`
+    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>`)
+    + td('cmp.pages', s.pages_scraped != null ? nfmt(s.pages_scraped) : '·', 't-num')
+    + (known ? td('cmp.addr', nfmt(both + alone), 't-num') + td('cmp.alone', nfmt(alone), 't-num') : '')
+    + td('cmp.span', esc(s.date_first_seen ? `${s.date_first_seen} → ${s.date_last_seen || ''}` : '·'), 't-date') + td('cmp.index_last', esc(s.index_last || '·'), 't-date') + `</tr>`;
+  const b = d.before || {}, a = d.after || {};
+  return `<div class="sc-wide"><table class="dt src-dt dt-stack cmp-scans"><thead><tr><th scope="col">${esc(t('cmp.scan'))}</th><th scope="col">${esc(t('cmp.date'))}</th><th scope="col" class="t-right">${esc(t('cmp.pages'))}</th>`
+    + (known ? `<th scope="col" class="t-right">${esc(t('cmp.addr'))}</th><th scope="col" class="t-right">${esc(t('cmp.alone'))}</th>` : '')
+    + `<th scope="col">${esc(t('cmp.span'))}</th><th scope="col">${esc(t('cmp.index_last'))}</th></tr></thead><tbody>`
+    + row(b, 'before', c.read_only_before || 0) + row(a, 'after', c.read_only_after || 0) + `</tbody></table></div>`
+    + (known ? '' : `<p class="cmp-note">${esc(t(b.reads_recorded === false || a.reads_recorded === false ? 'cmp.noreads' : 'cmp.cov.unknown'))}</p>`);
 }
-function _cmpCoverage(c) {
-  if (!c || !c.known) return `<p class="u-note">${esc(t('cmp.cov.unknown'))}</p>`;
-  const both = c.read_by_both || 0, b = c.read_only_before || 0, a = c.read_only_after || 0;
-  const n = Math.max(1, both + a + b);
-  return `<div class="cmp-cov"><div class="presbar" aria-hidden="true">`
-    + (b ? `<i class="p-removed" style="flex:${b / n}"></i>` : '') + (both ? `<i class="p-present" style="flex:${both / n}"></i>` : '') + (a ? `<i class="p-undet" style="flex:${a / n}"></i>` : '')
-    + `</div><p class="cmp-cov-l"><span><i class="cmp-key p-removed"></i>${esc(t('cmp.cov.before').replace('{n}', nfmt(b)))}</span>`
-    + `<span><i class="cmp-key p-present"></i><b>${esc(t('cmp.cov.both').replace('{n}', nfmt(both)))}</b></span>`
-    + `<span><i class="cmp-key p-undet"></i>${esc(t('cmp.cov.after').replace('{n}', nfmt(a)))}</span></p></div>`;
+// A value, which opens the report that holds it with the search set on it.
+function _cmpVal(v, uid, urls) {
+  const s = String(v == null ? '' : v), shown = `<code class="cmp-v">${esc(s.slice(0, 300))}</code>`;
+  if (!uid || !s || s.length > 200 || s.includes('"')) return shown;
+  const q = urls ? 'view=urls&uq=' + encodeURIComponent(s) : 'q=' + encodeURIComponent('"' + s + '"');
+  return `<a href="#/s/${encodeURIComponent(uid)}?${q}">${shown}</a>`;
 }
-function _cmpVal(v) { return `<code class="cmp-v">${esc(String(v == null ? '' : v).slice(0, 300))}</code>`; }
 function _cmpChange(ch) {
   const lab = (k) => { const v = t('cmp.f.' + k); return v === 'cmp.f.' + k ? k : v; };
-  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch"><span class="dim">${esc(lab(k))}</span> `
-    + `<span class="mono">${esc(String(pair[0] == null ? '–' : pair[0]))}</span> → <span class="mono">${esc(String(pair[1] == null ? '–' : pair[1]))}</span></span>`).join('');
+  const val = (k, v) => v == null || v === '' ? '–' : k === 'state' ? t('urls.s.' + v) : k === 'presence' && v === 'removed' ? t('rp.st.removed') : String(v);
+  return Object.entries(ch || {}).map(([k, pair]) => `<span class="cmp-ch">${esc(`${lab(k)} ${val(k, pair[0])} → ${val(k, pair[1])}`)}</span>`).join(', ');
 }
 // Ten rows a group at first; the others are one click away, already loaded.
 const CMP_FIRST = 10;
@@ -9153,30 +9261,43 @@ function cmpExpand(btn) {
   // The button is gone with its row: the first line it brought takes the focus.
   _r2Refocus(null, shown[0]);
 }
-function _cmpRows(kind, list, urls) {
+// Absent because the other scan never read the page, or its index never
+// listed the address: that says how the scans differ, not the site.
+const CMP_SILENT = new Set(['not_reread', 'not_listed']);
+function _cmpRows(kind, list, urls, silent) {
   if (!list || !list.length) return '';
-  const g = 'g' + (++_cmpGroup);
-  const rest = list.length - CMP_FIRST;
-  return `<tr class="cmp-grp"><th colspan="3" scope="rowgroup">${esc(t('cmp.' + kind))} <span class="t-num">${nfmt(list.length)}</span></th></tr>`
-    + list.map((x, i) => `<tr data-g="${g}"${i >= CMP_FIRST ? ' hidden' : ''}><td class="cmp-c-v">${_cmpVal(urls ? x.address : x.value)}`
-      + (urls && x.state ? ` <span class="r2-chip">${esc(t('urls.s.' + x.state))}</span>` : '') + `</td>`
-      + `<td class="cmp-c-d mono">${kind === 'changed' ? _cmpChange(x.changes) : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
-      + `<td class="cmp-c-a">${kind === 'changed' ? '' : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
-    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="3"><button type="button" class="btn btn-ghost btn-sm" data-g="${g}" onclick="cmpExpand(this)">${esc(t('cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+  const g = 'g' + (++_cmpGroup), first = silent ? 0 : CMP_FIRST, rest = list.length - first;
+  const uid = kind === 'disappeared' ? _cmp.data && _cmp.data.before && _cmp.data.before.url_id : _cmp.data && _cmp.data.after && _cmp.data.after.url_id;
+  return list.map((x, i) => `<tr data-g="${g}"${i >= first ? ' hidden' : ''}><td class="cmp-c-v">${_cmpVal(urls ? x.address : x.value, uid, urls)}`
+      + (urls && x.state ? ` <span class="u-note-w">${esc(t('urls.s.' + x.state))}</span>` : '') + `</td>`
+      + `<td class="cmp-c-k">${esc(t('cmp.one.' + kind))}</td>`
+      + `<td class="cmp-c-d t-date">${kind === 'changed' ? '' : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
+      + `<td class="cmp-c-a">${kind === 'changed' ? _cmpChange(x.changes) : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
 }
+// What appeared, what is absent with the reasons that say something first,
+// what changed, then in one folded line what the scans did not both read.
+function _cmpTable(c, urls) {
+  const rank = (x) => CMP_ABSENCE.indexOf(x.absence) === CMP_ABSENCE.indexOf('reread_after') ? 0 : 1;
+  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence));
+  return `<table class="dt cmp-dt"><thead><tr><th scope="col">${esc(t(urls ? 'urls.col.addr' : 'rp.col.value'))}</th><th scope="col" class="cmp-c-k">${esc(t('cmp.col.diff'))}</th>`
+    + `<th scope="col" class="cmp-c-d">${esc(t('cmp.col.seen'))}</th><th scope="col" class="cmp-c-a">${esc(t('cmp.col.why'))}</th></tr></thead><tbody>`
+    + _cmpRows('appeared', heard(c.appeared), urls) + _cmpRows('disappeared', heard(c.disappeared).sort((x, y) => rank(x) - rank(y)), urls)
+    + _cmpRows('changed', c.changed, urls)
+    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true) + `</tbody></table>`;
+}
+const CMP_KINDS = ['appeared', 'disappeared', 'changed', 'unchanged'];
 function _cmpTotals(tt) {
-  return ['appeared', 'disappeared', 'changed', 'unchanged'].map(k =>
-    `<span><b>${nfmt((tt || {})[k] || 0)}</b> ${esc(t('cmp.' + k))}</span>`).join('');
+  return CMP_KINDS.map(k => `<span class="cmp-n${(tt || {})[k] ? '' : ' is-zero'}"><span class="cmp-n-l">${esc(t('cmp.' + k))} </span>${nfmt((tt || {})[k] || 0)}</span>`).join('');
 }
 function _cmpCat(cat, c, open) {
   const tt = c.totals || {};
   if (!(tt.appeared || tt.disappeared || tt.changed)) return '';
-  return `<details class="cmp-cat" id="cmp-cat-${escAttr(cat)}"${open ? ' open' : ''}><summary class="cmp-cat-h">`
-    + `${icon('chevron-right', 'ic-sm cmp-chev')}`
-    + `<h3 class="r2-name">${esc(catLabel(cat))}</h3><span class="cmp-tt">${_cmpTotals(tt)}</span></summary>`
-    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', c.appeared)}${_cmpRows('disappeared', c.disappeared)}${_cmpRows('changed', c.changed)}</tbody></table></div>`
-    + (c.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll(${jsArg(cat)}, this)">${esc(t('cmp.all'))}</button></p>` : '')
-    + `</details>`;
+  return `<details class="cmp-cat" id="cmp-cat-${escAttr(cat)}"${open ? ' open' : ''}><summary class="cmp-line">`
+    + `${icon('chevron-right', 'ic-sm cmp-chev')}<h3>${esc(catLabel(cat))}</h3>${_cmpTotals(tt)}</summary>`
+    + `<div class="cmp-in">${_cmpTable(c)}`
+    + (c.truncated ? `<p class="cmp-note">${esc(t('cmp.truncated'))} <button type="button" class="btn-link" onclick="compareAll(${jsArg(cat)}, this)">${esc(t('cmp.all'))}</button></p>` : '')
+    + `</div></details>`;
 }
 // A list cut at the limit is asked for again alone, up to 1000 values.
 async function compareAll(cat, btn) {
@@ -9196,38 +9317,60 @@ async function compareAll(cat, btn) {
     el.outerHTML = cat === 'urls' ? _cmpUrls(d.urls) : _cmpCat(cat, ((d.findings || {}).categories || {})[cat] || {}, true);
     // Drawn again whole, the button with it: the focus goes to its heading.
     const now = document.getElementById(id);
-    if (had && now) _r2Refocus(null, now.querySelector('summary') || now.querySelector('h3'));
+    if (had && now) _r2Refocus(null, now.querySelector('summary') || now.querySelector('h2'));
   } catch (_) { if (btn) btn.removeAttribute('aria-disabled'); }
 }
 function _cmpUrls(u) {
   if (!u) return '';
-  if (!u.available) return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3></div><p class="u-note">${esc(t('cmp.urls.none.' + (['before', 'after', 'both'].includes(u.missing) ? u.missing : 'both')))}</p></section>`;
+  if (!u.available) return `<section class="tl-sec" id="cmp-urls"><div class="r2-dhead"><h2 class="r2-name">${esc(t('urls.h'))}</h2></div><p class="cmp-note">${esc(t('cmp.urls.none.' + (['before', 'after', 'both'].includes(u.missing) ? u.missing : 'both')))}</p></section>`;
+  // An address that went from answering to removed leads the transitions.
   const tr = Object.entries(u.transitions || {}).sort((x, y) => (y[0] === 'live->removed') - (x[0] === 'live->removed') || y[1] - x[1]);
-  const trs = tr.map(([k, n]) => {
-    const [from, to] = k.split('->');
-    return `<span class="cmp-tr${k === 'live->removed' ? ' is-key' : ''}"><b>${nfmt(n)}</b> ${esc(t('urls.s.' + from))} → ${esc(t('urls.s.' + to))}</span>`;
-  }).join('');
-  return `<section class="cmp-cat" id="cmp-urls"><div class="r2-dhead"><h3 class="r2-name">${esc(t('urls.tab'))}</h3><span class="cmp-tt">${_cmpTotals(u.totals)}</span></div>`
-    + (trs ? `<p class="cmp-trs">${trs}</p>` : '')
-    + `<div class="u-tablewrap"><table class="dt cmp-dt"><tbody>${_cmpRows('appeared', u.appeared, true)}${_cmpRows('disappeared', u.disappeared, true)}${_cmpRows('changed', u.changed, true)}</tbody></table></div>`
-    + (u.truncated ? `<p class="u-note">${esc(t('cmp.truncated'))} <button type="button" class="btn btn-sm" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
+  const trs = !tr.length ? '' : `<table class="dt cmp-trs"><thead><tr><th scope="col">${esc(t('cmp.before'))}</th><th scope="col">${esc(t('cmp.after'))}</th><th scope="col" class="t-right">${esc(t('urls.h'))}</th></tr></thead><tbody>`
+    + tr.map(([k, n]) => { const [from, to] = k.split('->'); return `<tr><td>${esc(t('urls.s.' + from))}</td><td>${esc(t('urls.s.' + to))}</td><td class="t-num">${nfmt(n)}</td></tr>`; }).join('') + `</tbody></table>`;
+  return `<section class="tl-sec" id="cmp-urls"><div class="cmp-line is-head"><h2 class="r2-name" tabindex="-1">${esc(t('urls.h'))}</h2>${_cmpTotals(u.totals)}</div>`
+    + trs + `<div class="cmp-in">${_cmpTable(u, true)}</div>`
+    + (u.truncated ? `<p class="cmp-note">${esc(t('cmp.truncated'))} <button type="button" class="btn-link" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
     + `</section>`;
 }
 function _cmpHTML(d) {
-  const f = d.findings || {}, cats = f.categories || {};
-  // Levels belong to one report's highlights: the categories come here by
-  // how much differs, what appeared or is absent before what only changed.
-  const moved = (c) => { const tt = cats[c].totals || {}; return (tt.appeared || 0) + (tt.disappeared || 0); };
-  const order = Object.keys(cats).sort((x, y) => moved(y) - moved(x)
-    || ((cats[y].totals || {}).changed || 0) - ((cats[x].totals || {}).changed || 0));
-  let opened = 0;
-  const body = order.map(c => { const h = _cmpCat(c, cats[c], opened < 2); if (h) opened += 1; return h; }).join('');
-  return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p class="pub-meta">${esc(t('cmp.title'))}</p></header>`
-    + `<div class="cmp-sides">${_cmpSide(d.before || {}, 'before')}<span class="cmp-arrow" aria-hidden="true">→</span>${_cmpSide(d.after || {}, 'after')}</div>`
-    + `<section class="cmp-sum"><h2 class="ov">${esc(t('cmp.cov'))}</h2>${_cmpCoverage(d.coverage)}<p class="cmp-tt cmp-tt-all">${_cmpTotals(f.totals)}</p>`
-    + `<p class="u-note">${esc(t('cmp.note'))}</p></section>`
-    + (body || `<p class="myscans-note">${esc(t('cmp.same'))}</p>`)
+  _cmp.data = d;
+  const f = d.findings || {};
+  return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
+    + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
+}
+/* The categories, a line each that unfolds, their four counts in columns.
+   The registry's levels come first in the order the report uses, and inside
+   a level the category that differs most; a head sorts by its own count. */
+function _cmpOrder(cats) {
+  const tt = (c) => cats[c].totals || {}, moved = (c) => (tt(c).appeared || 0) + (tt(c).disappeared || 0) + (tt(c).changed || 0);
+  const level = (c) => { const m = CAT_META[c] || {}; return (m.group === 'sensitive' ? 0 : 10) + Math.max(0, TIERS.indexOf(m.level || 'BACKGROUND')); };
+  const by = CMP_KINDS.includes(_cmp.sort) ? (x, y) => (tt(y)[_cmp.sort] || 0) - (tt(x)[_cmp.sort] || 0) : (x, y) => level(x) - level(y);
+  return Object.keys(cats).sort((x, y) => by(x, y) || moved(y) - moved(x));
+}
+function _cmpFindings(f) {
+  const cats = f.categories || {};
+  let opened = 0;
+  const body = _cmpOrder(cats).map(c => { 
+    // Open on the first two that say something, not on what one scan missed.
+    const x = cats[c], says = (x.changed || []).length || [...(x.appeared || []), ...(x.disappeared || [])].some(v => !CMP_SILENT.has(v.absence));
+    const h = _cmpCat(c, x, says && opened < 2);
+    if (h && says) opened += 1;
+    return h;
+  }).join('');
+  if (!body) return `<p class="cmp-note">${esc(t('cmp.same'))}</p>`;
+  const head = (k) => `<span class="cmp-n"><button type="button" class="th-sort" data-fk="cmpsort:${k}" aria-pressed="${_cmp.sort === k}" title="${escAttr(t('cmp.sort').replace('{k}', () => t('cmp.' + k)))}" onclick="cmpSort(${jsArg(k)})">${esc(t('cmp.' + k))}${icon('arrow-up', 'ic-sm')}</button></span>`;
+  return `<div class="cmp-line is-head cmp-heads"><h2 class="r2-name">${esc(t('rp.table'))}</h2>${CMP_KINDS.map(head).join('')}</div>`
+    + `<div class="cmp-line cmp-all"><span>${esc(t('cmp.every'))}</span>${_cmpTotals(f.totals)}</div>` + body;
+}
+// By one of the counts; the same head again goes back to the levels.
+function cmpSort(k) {
+  if (!_cmp.data) return;
+  _cmp.sort = _cmp.sort === k || !CMP_KINDS.includes(k) ? 'level' : k;
+  const host = document.getElementById('cmp-findings'), fk = _r2FocusKey();
+  if (host) host.innerHTML = _cmpFindings(_cmp.data.findings || {});
+  _r2Refocus(fk);
 }
 
 function report2RenderMain() {
@@ -9565,7 +9708,7 @@ function report2ShowMore(btn) {
     const block = anchor.closest('.r2-catblock');
     const note = !lanes && block && block.querySelector('.r2-dhead .r2-filtered');
     if (note) note.textContent = _r2ShownNote(shown, list.length, cat === '__list__' ? list.length : (_r2.byCat.get(cat) || []).length);
-    const next = lanes ? _r2MoreHTML(kind, cat, shown, list.length) : _r2MoreRow(cat, shown, list.length, _r2.multi);
+    const next = lanes ? _r2LanesMore(shown, list.length) : _r2MoreRow(cat, shown, list.length, _r2.multi);
     anchor.insertAdjacentHTML('afterend', next);
     const after = anchor.nextElementSibling;
     anchor.remove();
@@ -9735,6 +9878,7 @@ function report2OpenRow(row) {
   const i = parseInt(row.dataset.i, 10);
   const f = _r2.findings[i];
   if (!f) return;
+  _r2.openRow = row;
   openFindingDrawer(f.id);
 }
 // A click on the free space of a row opens its detail. Not a click on one of
@@ -9749,11 +9893,13 @@ document.addEventListener('click', (ev) => {
 });
 
 /* ---- Timeline ----
-   One axis for the whole view, each year at its true place. It answers what
-   the list cannot: when values appeared, when the site took them down, which
-   categories were alive when, and how the values one is following lived. It
-   shows the rows of the table: the same category, tier, filter, presence and
-   period. */
+   The strata over the page show the values on record; this view shows what
+   moved. A table, one column of it an axis of the years: what appeared and
+   what was proved gone, then each category, then the values one follows, and
+   the log of every event. It holds the rows of the findings table: the same
+   category, level, filter, state and period. Whatever is drawn leads back to
+   the values: a year of a category lists them, a year of the first two lines
+   narrows the log. */
 function _r2TlCats(rows) {
   const by = new Map();
   for (const f of rows) {
@@ -9766,30 +9912,58 @@ function _r2TlCats(rows) {
     .map(([cat, list]) => ({ cat, list }));
 }
 let _r2Tl = null;        // the years of the timeline being drawn
-// A category's lane: how many of its values were on record each year, each
-// lane on its own scale (its count says its size). The box ticks it into the
-// comparison above the lanes, what 2.x called composing the activity: the
+// A category's line: how many of its values were on record each year, each
+// line on its own scale (its count says its size). The box ticks it into the
+// comparison above the others, what 2.x called composing the activity: the
 // categories one chose, side by side, out of a list of fifty.
 function _r2TlLane(entry, opts) {
   const o = (opts && typeof opts === 'object') ? opts : {};
-  const yc = _r2YearCounts(entry.list);
+  const yc = _r2YearCounts(entry.list), name = catLabel(entry.cat);
   const max = Math.max(1, ...yc.alive);
-  const w = 100 / yc.n;
   const cells = yc.alive.map((c, i) => c
-    ? `<i style="left:${(i * w).toFixed(2)}%;width:${w.toFixed(2)}%;--o:${(0.18 + 0.82 * c / max).toFixed(2)}" title="${yc.lo + i}: ${c}"></i>` : '').join('');
-  const tier = _r2Tier(entry.cat).toLowerCase();
+    ? `<i data-y="${yc.lo + i}" style="${_r2TlAt(i, yc.n)};--f:${Strata.hue(i, yc.n)};--o:${Math.round(18 + 82 * c / max)}%" title="${escAttr(`${name}, ${yc.lo + i}: ${nfmt(c)}`)}"></i>` : '').join('');
+  const said = yc.alive.map((c, i) => `${yc.lo + i}: ${c}`).join(', ');
   const on = report2State.tlCmp.includes(entry.cat);
-  const box = `<input type="checkbox" class="r2-tlcmp" data-cat="${escAttr(entry.cat)}" data-fk="${o.inCmp ? 'tlcmp-in' : 'tlcmp'}:${escAttr(entry.cat)}"${on ? ' checked' : ''}`
-    + ` aria-label="${escAttr(t('rp.tl.cmp_box').replace('{c}', () => catLabel(entry.cat)))}" onclick="report2TlCompare(this.dataset.cat, this.checked)">`;
-  return `<div class="r2-lane r2-lane-cmp">${box}<span class="r2-lbl lvl tier-${tier}" title="${escAttr(catLabel(entry.cat))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(entry.cat))}</span><span class="r2-c">${nfmt(entry.list.length)}</span></span>`
-    + `<div class="r2-track r2-density">${cells}</div></div>`;
+  return `<tr class="r2-lane r2-lane-cmp"><td class="c-sel"><input type="checkbox" class="r2-tlcmp" data-cat="${escAttr(entry.cat)}" data-fk="${o.inCmp ? 'tlcmp-in' : 'tlcmp'}:${escAttr(entry.cat)}"${on ? ' checked' : ''}`
+    + ` aria-label="${escAttr(t('rp.tl.cmp_box').replace('{c}', () => name))}" onclick="report2TlCompare(this.dataset.cat, this.checked)"></td>`
+    + `<td class="tl-name"><button type="button" class="lvl tier-${_r2Tier(entry.cat).toLowerCase()} tl-go" onclick="report2TlOpen(${jsArg(entry.cat)})"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(name)}</span></button></td>`
+    + `<td class="t-num tl-n">${nfmt(entry.list.length)}</td>`
+    + `<td class="tl-track"><span class="r2-density" role="img" aria-label="${escAttr(said)}" onclick="report2TlYear(event, ${jsArg(entry.cat)})">${cells}</span></td></tr>`;
+}
+// Where a year sits on the axis of the view, as a left and a width.
+function _r2TlAt(i, n) { return `left:${(i / n * 100).toFixed(2)}%;width:${(100 / n).toFixed(2)}%`; }
+// A year pressed on the line of a category: its values on record that year.
+function report2TlYear(ev, cat) {
+  const y = Number(ev.target.dataset && ev.target.dataset.y);
+  if (!y) return;
+  report2State.period = { from: y, to: y };
+  report2TlOpen(cat);
+}
+// A category pressed in the timeline: its findings. With words in the search
+// it is narrowed to that category, never widened from it.
+function report2TlOpen(cat) {
+  report2State.view = 'cats';
+  report2State.filterCat = null;
+  report2OpenCat(cat, true);
+}
+// One of the first two lines: how many values appeared, or were proved gone,
+// each year. A bar narrows the log to that year.
+function _r2TlMoves(kind, counts, yc) {
+  const max = Math.max(1, ...counts), total = counts.reduce((a, c) => a + c, 0);
+  const name = t(kind === 'up' ? 'rp.tl.up' : 'rp.tl.down');
+  const picked = report2State.log || {};
+  const bars = counts.map((c, i) => c
+    ? `<button type="button" class="tl-bar is-${kind}${picked.kind === kind && Number(picked.year) === yc.lo + i ? ' is-on' : ''}" tabindex="-1" style="${_r2TlAt(i, yc.n)};--f:${Strata.hue(i, yc.n)}" title="${escAttr(`${name}, ${yc.lo + i}: ${nfmt(c)}`)}" onclick="report2TlLog(${jsArg(kind)}, ${Number(yc.lo + i)}, true)"><i style="height:${Math.max(6, Math.round(c / max * 100))}%"></i></button>` : '').join('');
+  return `<tr class="tl-moves"><td class="c-sel"></td><td class="tl-name">${kind === 'down' ? '<span class="glyph glyph-removed" aria-hidden="true"></span>' : '<span class="glyph glyph-up" aria-hidden="true"></span>'}${esc(name)}</td>`
+    + `<td class="t-num tl-n">${nfmt(total)}</td><td class="tl-track"><span class="tl-bars" role="group" aria-label="${escAttr(name + ', ' + counts.map((c, i) => `${yc.lo + i}: ${c}`).join(', '))}">${bars}</span></td></tr>`;
 }
 // The ticked categories, side by side, in the order they were ticked.
 function _r2TlCompareHTML(cats) {
   const picked = report2State.tlCmp.map(c => cats.find(e => e.cat === c)).filter(Boolean);
-  if (!picked.length) return `<p class="meta">${esc(t('rp.tl.cmp_hint'))}</p>`;
-  return `<div class="r2-lanes">${picked.map(e => _r2TlLane(e, { inCmp: true })).join('')}</div>`
-    + `<button type="button" class="btn btn-ghost btn-sm r2-tlcmp-clear" onclick="report2TlCompare(null, false)">${esc(t('rp.tl.cmp_clear'))}</button>`;
+  if (!picked.length) return '';
+  return `<tbody class="r2-tlsec-cmp"><tr class="r2-grow"><th scope="rowgroup" colspan="4"><span class="r2-gl" tabindex="-1">${esc(t('rp.tl.cmp'))}</span>`
+    + `<button type="button" class="btn-link r2-tlcmp-clear" onclick="report2TlCompare(null, false)">${esc(t('rp.tl.cmp_clear'))}</button></th></tr>`
+    + picked.map(e => _r2TlLane(e, { inCmp: true })).join('') + `</tbody>`;
 }
 function report2TlCompare(cat, on) {
   const s = report2State;
@@ -9797,80 +9971,108 @@ function report2TlCompare(cat, on) {
   else if (on && !s.tlCmp.includes(cat)) s.tlCmp = s.tlCmp.concat(cat).slice(-R2_CMP_MAX);
   else if (!on) s.tlCmp = s.tlCmp.filter(c => c !== cat);
   // The box keeps the focus where it was ticked; one unticked inside the
-  // comparison is gone, and the focus goes to the heading of the comparison.
+  // comparison is gone, and the focus goes to the heading of the list.
   const fk = _r2FocusKey();
   const y = window.scrollY;
   report2RenderMain();
   window.scrollTo(0, y);
   _r2SyncUrl(false);
-  _r2Refocus(fk, '#r2-main .r2-tlsec-cmp h3');
+  _r2Refocus(fk, '#r2-main .r2-tlsec-bycat .r2-gl');
 }
 const R2_CMP_MAX = 8;    // categories compared at once
 function _r2TlAxis(y0, y1) {
-  const n = y1 - y0 + 1;
-  const step = n <= 10 ? 1 : n <= 20 ? 2 : 5;
-  let out = '';
-  for (let y = y0; y <= y1; y++) {
-    if ((y - y0) % step && y !== y1) continue;
-    out += `<i style="--x:${((y - y0 + 0.5) / n * 100).toFixed(2)}%">${y}</i>`;
-  }
-  return `<div class="r2-years axis">${out}</div>`;
+  const rows = Years.axis(Array.from({ length: y1 - y0 + 1 }, (_, i) => ({ y: y0 + i })));
+  return `<span class="tl-axis" aria-hidden="true">` + rows.map(a =>
+    `<i class="${a.minor ? 'is-minor' : ''}" style="left:${((a.i + 0.5) / (y1 - y0 + 1) * 100).toFixed(2)}%">${a.y}</i>`).join('') + `</span>`;
 }
 function report2TimelineHTML() {
   const { rows } = _r2List();
   const dated = rows.filter(f => _r2Month(f.first_seen) != null);
   if (!dated.length) {
-    return `<div class="r2-catblock r2-tl-empty"><div class="empty">${icon('gantt', 'ic-lg')}<h3>${esc(t('rp.tl.empty'))}</h3><p>${esc(t('rp.tl.empty_p'))}</p></div></div>`;
+    return `<div class="r2-catblock r2-tl-empty"><div class="empty"><h3>${esc(t('rp.tl.empty'))}</h3><p>${esc(t('rp.tl.empty_p'))}</p></div></div>`;
   }
-  const yc = _r2YearCounts(dated);
-  const label = (arr) => arr.map((c, i) => `${yc.lo + i}: ${c}`).join(', ');
-  const peak = (arr) => { let k = 0; arr.forEach((c, i) => { if (c > arr[k]) k = i; }); return arr[k] ? { y: yc.lo + k, n: arr[k] } : null; };
-  const pUp = peak(yc.up), pDown = peak(yc.down);
-  const cats = _r2TlCats(dated);
+  const yc = _r2YearCounts(dated), cats = _r2TlCats(dated);
   const nLanes = Math.min(cats.length, Math.max(R2_LANES, report2State.rows['lanes:__tl__'] || 0));
+  return `<div class="r2-catblock r2-tl">`
+    + `<div class="r2-dhead"><h2 class="r2-name">${esc(t('Timeline'))}</h2><span class="r2-cnt">${nfmt(dated.length)}</span>`
+    + (dated.length < rows.length ? `<span class="r2-filtered">${esc(t('rp.tl.undated').replace('{n}', nfmt(rows.length - dated.length)))}</span>` : '') + `</div>`
+    + `<p class="r2-ddesc">${esc(t('rp.tl.cmp_hint'))}</p>`
+    + `<table class="dt tl-dt"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.tl.cmp'))}</span></th><th scope="col" class="tl-name">${esc(t('rp.col.cat'))}</th>`
+    + `<th scope="col" class="t-right tl-n">${esc(t('rp.table'))}</th><th scope="col" class="tl-track">${_r2TlAxis(yc.lo, yc.hi)}<span class="sr-only">${esc(t('rp.tl.bycat'))}</span></th></tr></thead>`
+    + `<tbody>${_r2TlMoves('up', yc.up, yc)}${_r2TlMoves('down', yc.down, yc)}</tbody>`
+    + _r2TlCompareHTML(cats)
+    + `<tbody class="r2-tlsec-bycat"><tr class="r2-grow"><th scope="rowgroup" colspan="4"><span class="r2-gl">${esc(t('rp.tl.bycat'))}</span></th></tr>`
+    + cats.slice(0, nLanes).map(_r2TlLane).join('') + _r2LanesMore(nLanes, cats.length) + `</tbody></table>`
+    + _r2TlFollowed() + report2Favicons() + _r2TlLog(dated, yc) + `</div>`;
+}
+// The bar under the first lanes, in a line of the same table.
+function _r2LanesMore(shown, total) {
+  const bar = _r2MoreHTML('lanes', '__tl__', shown, total);
+  return bar ? `<tr class="r2-more-row"><td colspan="4">${bar}</td></tr>` : '';
+}
+// The values ticked in the findings, on the lines of the findings table: the
+// box lets go of one, the line opens its detail.
+function _r2TlFollowed() {
   const followed = _r2Selected().filter(f => _r2Month(f.first_seen) != null);
-  // The log: what appeared and what was taken down, month by month, newest first.
+  if (!followed.length) return `<p class="tl-hint">${esc(t('rp.tl.follow_hint'))}</p>`;
+  const s = report2State, g = s.group;
+  s.group = ''; _r2.multi = true;
+  let body = '';
+  try { body = _r2Rows(followed); } finally { s.group = g; }
+  const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
+  return `<section class="tl-sec r2-follow"><div class="r2-dhead"><h2 class="r2-name">${esc(t('rp.tl.followed'))}</h2><span class="r2-cnt">${nfmt(followed.length)}</span></div>`
+    + `<div class="dt-wrap"><table class="dt findings"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.sel.all'))}</span></th>${th('c-val', 'rp.col.value')}${th('c-cat', 'rp.col.cat')}`
+    + th('c-first', 'rp.col.first_s') + th('c-last', 'rp.col.last_s') + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
+    + th('c-state', 'rp.col.state') + th('c-occ t-right', 'rp.col.occ') + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+}
+/* The log: what appeared and what was proved gone, the latest first. An
+   event of appearance leads to the first capture that shows the value, one
+   of removal to the last. */
+function _r2TlLog(dated, yc) {
+  const pick = report2State.log || (report2State.log = { kind: '', year: '' });
   const ev = [];
   for (const f of dated) {
     ev.push({ mi: _r2Month(f.first_seen), kind: 'up', f });
     if (_r2GoneMonth(f) != null) ev.push({ mi: _r2GoneMonth(f), kind: 'down', f });
   }
-  ev.sort((x, y) => y.mi - x.mi || (x.kind === 'down' ? -1 : 1));
-  const cap = report2State.feedAll ? ev.length : R2_LOG;
-  const log = ev.slice(0, cap).map(e => {
-    const when = (e.kind === 'up' ? e.f.first_seen : e.f.last_seen) || '';
-    const src = e.kind === 'down' && e.f.metadata && _safeHref(e.f.metadata.source_url)
-      ? ` <a href="${_safeHref(e.f.metadata.source_url)}" target="_blank" rel="noopener">${esc(t('rp.tl.first_capture'))} ↗</a>` : '';
-    return `<div class="r2-ev ${e.kind}"><span class="r2-when">${esc(when)}</span><span class="r2-mk" aria-hidden="true"></span>`
-      + `<span class="r2-txt">${_r2Cut(e.f.value, 72)} <span class="r2-verb">${esc(t(e.kind === 'up' ? 'appeared' : 'removed'))}</span>`
-      + ` <span class="r2-sub">${esc(catLabel(e.f.category))}${e.f.occurrences ? ' · ' + nfmt(Number(e.f.occurrences) || 1) + '×' : ''}</span>${src}</span></div>`;
-  }).join('');
-  const axis = _r2TlAxis(yc.lo, yc.hi);
-  const row = (name, bars, note) => `<div class="r2-tlrow"><span class="r2-tlrow-h">${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</span>${bars}</div>`;
-  return `<div class="r2-catblock r2-tl">`
-    + `<div class="r2-dhead"><h2 class="r2-name">${esc(t('Timeline'))}</h2><span class="r2-cnt">${nfmt(dated.length)}</span>`
-    + (dated.length < rows.length ? `<span class="r2-filtered">${esc(t('rp.tl.undated').replace('{n}', rows.length - dated.length))}</span>` : '') + `</div>`
-    + `<p class="r2-ddesc">${esc(t('rp.tl.desc'))}</p>`
-    + `<section class="r2-tlsec card">`
-    + `<div class="r2-tlrow r2-tlaxis"><span class="r2-tlrow-h"></span>${axis}</div>`
-    + row(t('rp.tl.alive'), _r2Bars(yc.alive, 'r2-bars-alive', label(yc.alive)))
-    + row(t('appeared'), _r2Bars(yc.up, 'r2-bars-up', label(yc.up)), pUp ? t('rp.tl.peak').replace('{y}', pUp.y).replace('{n}', pUp.n) : '')
-    + row(t('removed'), yc.down.some(Boolean) ? _r2Bars(yc.down, 'r2-bars-down', label(yc.down)) : `<p class="meta">${esc(t('rp.tl.no_removal'))}</p>`, pDown ? t('rp.tl.peak').replace('{y}', pDown.y).replace('{n}', pDown.n) : '')
-    + `</section>`
-    + `<section class="r2-tlsec card r2-tlsec-cmp"><h3 class="ov" tabindex="-1">${esc(t('rp.tl.cmp'))}</h3>${_r2TlCompareHTML(cats)}</section>`
-    + `<section class="r2-tlsec card r2-tlsec-bycat"><h3 class="ov">${esc(t('rp.tl.bycat'))}</h3>`
-    + `<div class="r2-lanes">${cats.slice(0, nLanes).map(_r2TlLane).join('')}${_r2MoreHTML('lanes', '__tl__', nLanes, cats.length)}</div></section>`
-    + `<section class="r2-tlsec card"><h3 class="ov">${esc(t('rp.tl.followed'))}</h3>`
-    + (followed.length
-      ? `<div class="r2-follow">${followed.map(f => `<div class="r2-lane"><span class="r2-lbl">${_r2Cut(f.value, 40, 'r2-k')}</span><span class="r2-track">${_r2Trace(f)}</span></div>`).join('')}</div>`
-      : `<p class="meta">${esc(t('rp.tl.follow_hint'))}</p>`)
-    + `</section>`
-    + report2Favicons()
-    + `<section class="r2-tlsec card r2-feed"><h3 class="ov">${esc(t('rp.tl.log'))}</h3>`
-    + `<div class="r2-evleg"><span><i class="up"></i> ${t('appeared')}</span><span><i class="down"></i> ${t('removed')}</span></div>`
-    + log
-    + (ev.length > cap ? `<button class="btn btn-sm r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', ev.length - cap))}</button>` : '')
-    + `</section></div>`;
+  const list = ev.filter(e => (!pick.kind || e.kind === pick.kind) && (!pick.year || Math.floor(e.mi / 12) === Number(pick.year)));
+  list.sort((x, y) => y.mi - x.mi || (x.kind === y.kind ? 0 : x.kind === 'down' ? -1 : 1));
+  const cap = report2State.feedAll ? list.length : R2_LOG;
+  const day = (p) => p.ts.replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3');
+  const line = (e) => {
+    const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), p = up ? pages[0] : pages[pages.length - 1];
+    return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc((up ? f.first_seen : f.last_seen) || '')}</td>`
+      + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
+      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span></td>`
+      + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
+      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
+      + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
+  };
+  const opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
+  let years = opt('', pick.year, t('scope.years.all'));
+  for (let y = yc.hi; y >= yc.lo; y--) years += opt(y, pick.year, y);
+  return `<section class="tl-sec r2-feed" id="tl-log"><div class="r2-dhead"><h2 class="r2-name" tabindex="-1">${esc(t('rp.tl.log'))}</h2><span class="r2-cnt">${nfmt(list.length)}</span>`
+    + `<span class="r2-dtools"><label class="r2-groupby"><span class="sr-only">${esc(t('rp.tl.event'))}</span><select class="input input-sm" data-fk="tllog:kind" onchange="report2TlLog(this.value, null)">`
+    + opt('', pick.kind, t('rp.tl.both')) + opt('up', pick.kind, t('rp.tl.up')) + opt('down', pick.kind, t('rp.tl.down')) + `</select></label>`
+    + `<label class="r2-groupby"><span class="sr-only">${esc(t('rp.period'))}</span><select class="input input-sm" data-fk="tllog:year" onchange="report2TlLog(null, this.value)">${years}</select></label></span></div>`
+    + (list.length ? `<table class="dt tl-log"><thead><tr><th scope="col" class="tl-when">${esc(t('rp.tl.date'))}</th><th scope="col" class="tl-what">${esc(t('rp.tl.event'))}</th><th scope="col">${esc(t('rp.col.value'))}</th>`
+      + `<th scope="col" class="tl-cat">${esc(t('rp.col.cat'))}</th><th scope="col" class="tl-proof">${esc(t('rp.tl.proof'))}</th><th scope="col" class="tl-open"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>`
+      + list.slice(0, cap).map(line).join('') + `</tbody></table>` : `<p class="tl-hint">${esc(t(pick.kind === 'down' && !pick.year ? 'rp.tl.no_removal' : 'rp.tl.no_event'))}</p>`)
+    + (list.length > cap ? `<button type="button" class="btn r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', nfmt(list.length - cap)))}</button>` : '')
+    + `</section>`;
+}
+// The events of the log, by kind and by year: from its two lists, or from a
+// bar of the first two lines, pressed again to take them all back.
+function report2TlLog(kind, year, bar) {
+  const p = report2State.log || (report2State.log = { kind: '', year: '' });
+  const same = bar && p.kind === kind && Number(p.year) === Number(year);
+  if (kind !== null) p.kind = same ? '' : ['up', 'down'].includes(kind) ? kind : '';
+  if (year !== null) p.year = same ? '' : (Number(year) || '');
+  report2State.feedAll = false;
+  const y = window.scrollY;
+  report2RenderMain();
+  window.scrollTo(0, y);
+  if (bar && !same) document.getElementById('tl-log')?.scrollIntoView({ block: 'start', behavior: _motionOk() ? 'smooth' : 'auto' });
 }
 // The button goes with the cut it lifts: the first event it brought takes
 // the focus.
@@ -9937,13 +10139,12 @@ function report2Favicons() {
     const m = f.metadata || {};
     const hash = (m.md5 || m.sha256 || '').slice(0, 8);
     const span = [f.first_seen, f.last_seen].filter(Boolean).join(' → ');
-    return `<div class="r2-favera">${_r2FavTile(f)}
-      <span class="r2-favm"><b>${esc(span || '·')}</b>${hash ? esc(hash) : ''}</span></div>`;
-  }).join('<span class="r2-favarr">→</span>');
+    return `<li class="r2-favera">${_r2FavTile(f)}<span class="r2-favm">${esc(span || '·')}${hash ? `<code>${esc(hash)}</code>` : ''}</span></li>`;
+  }).join('');
   const rest = report2State.favAll ? 0 : favs.length - 6;
-  return `<section class="r2-tlsec card r2-favstrip"><h3 class="ov r2-favlbl">${t('Favicon over time')}</h3><div class="r2-favrow">${cells}`
-    + (rest > 0 ? `<button type="button" class="btn btn-sm r2-favmore" title="${escAttr(t('more.fav').replace('{n}', rest))}" onclick="report2FavAll()">+${rest}</button>` : '')
-    + `</div></section>`;
+  return `<section class="tl-sec r2-favstrip"><div class="r2-dhead"><h2 class="r2-name">${esc(t('Favicon over time'))}</h2><span class="r2-cnt">${nfmt(favs.length)}</span></div><ul class="r2-favrow">${cells}</ul>`
+    + (rest > 0 ? `<button type="button" class="btn r2-favmore" onclick="report2FavAll()">${esc(t('more.fav').replace('{n}', nfmt(rest)))}</button>` : '')
+    + `</section>`;
 }
 function report2FavAll() {
   report2State.favAll = true;
@@ -10090,6 +10291,7 @@ function renderV2InLegacyView(job) {
   report2State.pick = null;
   report2State.hlAll = false;
   report2State.feedAll = false;
+  report2State.log = null;
   report2State.view = 'cats';
   report2State.group = '';
   report2State.rows = {};
@@ -10535,10 +10737,14 @@ function closeFindingDrawer() {
 function report2Step(by) {
   const rows = [...document.querySelectorAll('#r2-main .r2-row[data-i]')];
   if (!rows.length) return;
-  const at = rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
+  // The log names a value twice, when it came and when it went: the line
+  // last stepped on or clicked counts, not the first that holds it.
+  const here = rows.indexOf(_r2.openRow);
+  const at = here >= 0 && Number(_r2.openRow.dataset.i) === _r2.openIdx ? here : rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
   const row = rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + by))];
   const f = _r2.findings[Number(row.dataset.i)];
   if (!f) return;
+  _r2.openRow = row;
   openFindingDrawer(f.id);
   row.scrollIntoView({ block: 'nearest' });
 }

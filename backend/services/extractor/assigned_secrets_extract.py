@@ -339,8 +339,8 @@ CATEGORY = CategorySpec(
               "environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. "
               "The value is masked; its fingerprint tells when the same one comes back.",
         "fr": "Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, "
-              "JWT_SECRET), dans le tableau d’environnement d’une page de débogage (DB_PASSWORD), dans une trace "
-              "d’erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la "
+              "JWT_SECRET), dans le tableau d'environnement d'une page de débogage (DB_PASSWORD), dans une trace "
+              "d'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la "
               "même revient.",
     },
     fields=(("value", KEY), ("kind", ""), ("name", ""), ("user", ""), ("secret_sha8", "")),

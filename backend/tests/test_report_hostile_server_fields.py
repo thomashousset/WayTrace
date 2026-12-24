@@ -92,7 +92,10 @@ RESULTS = {
 JOB = {"url_id": "AbC'\");pwn('PWN13", "domain": "acme.example", "status": "completed",
        "created_at": "2026-12-01T10:00:00", "completed_at": "2026-12-01T10:05:00", "results": RESULTS,
        "meta": {"snapshots_analyzed": 12, "pages_scraped": 11, "total_snapshots_found": 400,
-                "urls": {"available": True, "addresses": 2, "index_first": "2004-01-01", "index_last": "2025-01-01"}}}
+                "urls": {"available": True, "addresses": 2, "index_first": "2004-01-01", "index_last": "2025-01-01",
+                         "sensitive": NUM, "downloaded": NUM, "by_state": {"removed": NUM}, "by_kind": {"page": NUM},
+                         "years": [{"year": "2019", "captures": NUM, "removed": NUM, "went_quiet": NUM}, {"year": NUM, "captures": 2},
+                                   {"year": "2020", "captures": 4, "removed": 1}]}}}
 URLS = [{"address": "acme.example/a", "url": "https://acme.example/a", "kind": "page", "state": "removed",
          "removed_by": "gone", "first_seen": "2004-01-01", "last_seen": "2021-01-01", "captures": NUM,
          "statuses": [], "last_ok": "2020-01-01",
@@ -172,4 +175,4 @@ page.done(({ errors, html: page.sinks.map(s => s.html) }));
     assert hits == [], sorted(set(map(str, hits)))[:12]
     joined = "\n".join(out["html"])
     # The renderers did run over the hostile values: they are on the page, as text.
-    assert "PWN1" in joined and "cat-key-test" in joined and "acme.example/a" in joined
+    assert "PWN1" in joined and "cat-key-test" in joined and ">acme.example</span>/a" in joined
