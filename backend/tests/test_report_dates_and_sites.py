@@ -85,3 +85,17 @@ def test_a_long_list_shown_whole_is_not_drawn_again_in_one_go():
     out = page("""page.run('report2State.rows.__list__ = 1500; report2RenderMain()'); const html = page.el('r2-main').innerHTML;
       out = { rows: html.split('class="r2-row').length - 1, more: />([\\d,]+ of [\\d,]+ displayed)</.exec(html)[1] };""", many)
     assert out == {"rows": 1000, "more": "1,000 of 1,500 displayed"}
+
+
+@needs_node
+def test_a_scan_that_read_no_page_does_not_say_it_searched():
+    """It "searched all 67 categories across 0 archived pages", and over the
+    pages chosen when none of them could be read."""
+    def said(**meta):
+        job = {**JOB, "pages": [], "results": {"emails": [], "highlights": []}, "meta": meta}
+        out = page("out = { main: page.el('r2-main').textContent, rail: page.el('r2-rail').textContent };", job)
+        return " ".join(out["main"].split()), " ".join(out["rail"].split())
+    main, rail = said(snapshots_analyzed=40, pages_scraped=0)
+    assert "read no archived page" in main and "searched" not in main + rail and "State" not in rail
+    main, rail = said(snapshots_analyzed=40, pages_scraped=12)
+    assert "across 12 archived pages" in main and "(searched)" in rail
