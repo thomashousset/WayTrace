@@ -51,7 +51,7 @@ GROUPS: dict[str, tuple[str, str]] = {
 # CATEGORY and is not listed here fails tests/test_category_registry.py.
 CATEGORY_MODULES: tuple[str, ...] = (
     # Leaks and development leftovers.
-    "source_code_leaks_extract", "url_credentials_extract", "error_messages_extract",
+    "source_code_leaks_extract", "url_credentials_extract", "assigned_secrets_extract", "error_messages_extract",
     "server_paths_extract", "sensitive_paths_extract",
     # Technical surface, dated.
     "cms_components_extract", "js_libraries_extract", "external_resources_extract", "csp_sources_extract",

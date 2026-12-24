@@ -103,6 +103,8 @@ CONTRACT = {
                           "<pre>&lt;?php echo $x; ?&gt;</pre>"),
     "url_credentials": ('<a href="https://deploy:S3cr3tPass@staging.other.org/">x</a>',
                         '<a href="https://user:password@staging.other.org/">x</a>'),
+    "assigned_secrets": ('<script>var cfg={"clientSecret":"mB7xQ2vLr9TzK4nWc8Yp"};</script>',
+                         '<script>var cfg={"clientSecret":"your-client-secret","passwordHint":"8 characters"};</script>'),
     "error_messages": ("<b>Warning</b>: mysql_connect(): Access denied for user 'acme'@'db1' in "
                        "<b>/home/acme/public_html/db.php</b> on line <b>12</b>",
                        "<p>Our store is back on line. No exception.</p>"),

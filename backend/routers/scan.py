@@ -40,6 +40,8 @@ from services.extractor import (
     summarize_extraction_limits,
 )
 from services.extractor.helpers import remove_nodes
+from services.extractor import guards
+from services.extractor.assigned_secrets_extract import find_secrets, mask_secrets
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
@@ -72,6 +74,23 @@ def _visible_text(html: str | None) -> str:
         return root.text(separator=" ", strip=True) if root is not None else ""
     except Exception:
         return ""
+
+
+def _searchable_text(html: str | None) -> str:
+    """The text of a page as the page index keeps it: visible, its passwords
+    masked, cut to size.
+
+    Every finding masks the passwords it quotes, and the page index gave them
+    back in the results of a search. The secrets are looked for in the page
+    itself, where their name and their value still have their tags between
+    them ("DB_PASSWORD" in one cell, its value in the next), then in the text."""
+    text = _visible_text(html)
+    if not text:
+        return ""
+    known = {s.secret for s in find_secrets(guards.regex_text(html)) if len(s.secret) >= 5}
+    for secret in sorted(known, key=len, reverse=True):
+        text = text.replace(secret, "****")
+    return mask_secrets(mask_url_passwords(text))[:FTS_MAX_CHARS_PER_PAGE]
 
 
 # ---------------------------------------------------------------------------
@@ -1114,11 +1133,7 @@ async def _scan_pipeline(
                 # visible text the page index stores. The scraper's result
                 # list holds every page until the scan ends, so a 3000-page
                 # scan used to carry all its HTML to the very end.
-                # The password of a URL login is masked here as it is in
-                # every finding (finalize_accum): kept in the page index, it
-                # came back in the search results. Masked before the cut, so
-                # that a URL cut in two is not left half recognised.
-                p["text"] = mask_url_passwords(_visible_text(p["html"]))[:FTS_MAX_CHARS_PER_PAGE]
+                p["text"] = _searchable_text(p["html"])
                 p["html"] = ""
                 _pace["chars"] += _chars
                 _pace["seconds"] += time.monotonic() - _t0

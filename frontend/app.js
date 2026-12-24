@@ -2626,6 +2626,12 @@ const I18N = {
     'hl.pivot.cloud_buckets.referenced.tip': "Vérifiez les droits du bucket (aws s3 ls, gsutil ls)",
     'hl.leak.connection_strings.credentials': "{count} chaîne(s) de connexion avec mot de passe ({types})",
     'hl.leak.connection_strings.credentials.tip': "Les identifiants étaient dans le HTML archivé : considérez-les compromis, changez-les",
+    'hl.pivot.connection_strings.local': "{count} chaîne(s) de connexion au serveur lui-même (localhost), avec mot de passe",
+    'hl.pivot.connection_strings.local.tip': "Elle n'ouvre rien de l'extérieur ; le même utilisateur ou mot de passe peut servir ailleurs sur le site",
+    'hl.context.connection_strings.examples': "{count} chaîne(s) de connexion d'une documentation (hôte ou mot de passe d'exemple)",
+    'hl.context.connection_strings.examples.tip': "Écrites pour être lues : la piste est le logiciel documenté, pas l'identifiant",
+    'hl.leak.assigned_secrets': "{count} mot(s) de passe ou secret(s) lisible(s) dans les pages",
+    'hl.leak.assigned_secrets.tip': "Lisez la valeur dans la copie archivée : considérez qu'elle a été vue, changez-la partout où elle sert encore",
     'hl.leak.directory_listings': "{count} dossier(s) dont le contenu était listé",
     'hl.leak.directory_listings.tip': "Vérifiez si les fichiers listés sont encore accessibles",
     'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT contenant des données sensibles",
@@ -2638,10 +2644,14 @@ const I18N = {
     'hl.pivot.emails.named.tip': "Recoupez avec HIBP, LinkedIn, les commits GitHub. Le schéma de nommage du personnel permet de deviner les collègues",
     'hl.pivot.emails.personal': "{count} adresse(s) e-mail personnelle(s)",
     'hl.pivot.emails.personal.tip': "Une adresse personnelle publiée par le site : souvent celle de son auteur ou de son propriétaire",
-    'hl.leak.endpoints.sensitive_paths': "{count} fichier(s) sensible(s) archivé(s)",
-    'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
-    'hl.leak.assets.sensitive_paths': "{count} fichier(s) sensible(s) archivé(s)",
-    'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
+    'hl.leak.endpoints.sensitive_paths': "{count} fichier(s) sensible(s) lié(s)",
+    'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun, et s'il est encore servi",
+    'hl.leak.assets.sensitive_paths': "{count} fichier(s) sensible(s) lié(s)",
+    'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun, et s'il est encore servi",
+    'hl.pivot.endpoints.telling_names': "{count} chemin(s) au nom évocateur, à vérifier",
+    'hl.pivot.endpoints.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
+    'hl.pivot.assets.telling_names': "{count} archive(s) au nom évocateur, à vérifier",
+    'hl.pivot.assets.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
     'hl.pivot.endpoints.routes': "{count} page(s) d'administration, d'API ou de connexion",
     'hl.pivot.endpoints.routes.tip': "Testez chaque chemin en ligne : d'anciens chemins de préproduction survivent souvent aux déploiements",
     'hl.pivot.analytics_trackers': "{count} identifiant(s) de mesure d'audience ({types})",
@@ -2705,7 +2715,9 @@ const I18N = {
     'hl.pivot.html_comments.notes': "{count} commentaire(s) laissé(s) par les développeurs",
     'hl.pivot.html_comments.notes.tip': "Les notes de développeur nomment des environnements, des chemins et des comptes que la page ne montre pas",
     'hl.leak.linked_documents.sensitive': "{count} document(s) sensible(s)",
-    'hl.leak.linked_documents.sensitive.tip': "Exports, sauvegardes et fichiers internes : vérifiez la copie archivée et s'ils sont encore servis",
+    'hl.leak.linked_documents.sensitive.tip': "Listes de mots de passe, exports de clients, fichiers confidentiels : vérifiez la copie archivée et s'ils sont encore servis",
+    'hl.pivot.linked_documents.telling_names': "{count} document(s) au nom évocateur, à vérifier",
+    'hl.pivot.linked_documents.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
     'hl.context.emails.generic': "{count} adresse(s) générique(s) @{domain}",
     'hl.context.emails.generic.tip': "Des boîtes fonctionnelles : les services que le site expose",
     'hl.context.linked_documents': "{count} document(s) en lien",
@@ -2720,6 +2732,8 @@ const I18N = {
     'hl.context.html_titles.tip': "Les titres datent les changements de nom et de vocation du site",
     'hl.context.internal_ips.loopback': "{count} adresse(s) locale(s) (127.0.0.1, localhost)",
     'hl.context.internal_ips.loopback.tip': "Le plus souvent un tutoriel ou une URL de développement restée dans la page ; le port et le chemin disent lequel",
+    'hl.context.internal_ips.defaults': "{count} adresse(s) par défaut d'une box, d'une machine virtuelle ou de Docker",
+    'hl.context.internal_ips.defaults.tip': "La même sur des millions de réseaux : la page explique comment joindre un appareil, elle ne décrit pas le réseau du propriétaire",
     'hl.context.hosting': "Hébergement : {providers}",
     'hl.context.hosting.tip': "Identifie le fournisseur d'infrastructure ; oriente la suite",
     'hl.context.cookie_consent': "Bandeau cookies : {platforms}",
@@ -4567,6 +4581,7 @@ const CAT_LABELS = {
   cdn_accounts: 'Media & content CDNs',
   source_code_leaks: 'Unprocessed server code',
   url_credentials: 'Credentials in URLs',
+  assigned_secrets: 'Passwords and secrets',
   error_messages: 'Error messages',
   server_paths: 'Server paths',
   sensitive_paths: 'Sensitive files',
@@ -4648,6 +4663,7 @@ const CAT_META = {
   cdn_accounts: {level: 'PIVOT', group: 'tech', personal: false},
   source_code_leaks: {level: 'LEAK', group: 'sensitive', personal: false},
   url_credentials: {level: 'LEAK', group: 'sensitive', personal: false},
+  assigned_secrets: {level: 'LEAK', group: 'sensitive', personal: false},
   error_messages: {level: 'LEAK', group: 'sensitive', personal: false},
   server_paths: {level: 'LEAK', group: 'sensitive', personal: false},
   sensitive_paths: {level: 'LEAK', group: 'sensitive', personal: false},
@@ -4722,7 +4738,7 @@ const CAT_I18N_FR = {
   'JavaScript URLs': 'URL JavaScript',
   'URLs referenced inside JavaScript (API bases, internal/staging/debug paths).': 'URL référencées dans le JavaScript (bases d\'API, chemins internes/staging/debug).',
   'Connection strings': 'Chaînes de connexion',
-  'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).': 'Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://...).',
+  'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).': 'Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://, ADO.NET...).',
   'Crypto wallets': 'Portefeuilles crypto',
   'Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators.': 'Adresses de portefeuilles crypto (BTC, ETH, XMR, LTC...). Traçables on-chain ; la réutilisation d\'adresse relie les opérateurs.',
   'Favicons': 'Icônes du site',
@@ -4771,6 +4787,8 @@ const CAT_I18N_FR = {
   'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
   'Credentials in URLs': 'Identifiants dans les adresses web',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
+  'Passwords and secrets': 'Mots de passe et secrets',
+  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans le tableau d’environnement d’une page de débogage (DB_PASSWORD), dans une trace d’erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
   'Error messages': 'Messages d’erreur',
   'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
@@ -4828,7 +4846,7 @@ function catLabel(key) {
    falls into "Other" so the picker always covers the full choice set. */
 // BEGIN GENERATED: category groups (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_GROUPS = [
-  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'error_messages', 'server_paths', 'sensitive_paths']},
+  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths']},
   {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'messaging_handles']},
   {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts', 'cms_components', 'js_libraries', 'external_resources', 'csp_sources', 'baas_configs', 'cloud_resource_ids']},
   {key: 'setup.grp.analytics', en: 'Analytics & tracking', cats: ['analytics_trackers', 'adsense_ids', 'verification_tags', 'analytics_ids', 'cookie_consent', 'support_chat', 'email_marketing', 'affiliate_ids']},
@@ -7155,7 +7173,7 @@ const CAT_DESCRIPTIONS = {
   verification_tags: 'Domain-verification tokens (Google, Microsoft, Facebook...). Tie the domain to registrant accounts.',
   iframe_sources: 'Embedded iframe sources: third-party widgets and embedded apps.',
   js_urls: 'URLs referenced inside JavaScript (API bases, internal/staging/debug paths).',
-  connection_strings: 'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).',
+  connection_strings: 'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).',
   crypto_addresses: 'Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators.',
   favicons: 'Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys.',
   outgoing_links: 'External domains linked from the site. Useful for relationship mapping.',
@@ -7180,6 +7198,7 @@ const CAT_DESCRIPTIONS = {
   cdn_accounts: 'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.',
   source_code_leaks: 'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.',
   url_credentials: 'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.',
+  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in the environment table of a debug page (DB_PASSWORD), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
   error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
@@ -7207,6 +7226,7 @@ const CAT_DESCRIPTIONS = {
 const CAT_VALUE_TERMS = {
   source_code_leaks: ['value'],
   url_credentials: ['value'],
+  assigned_secrets: ['value'],
   error_messages: ['value'],
   server_paths: ['value'],
   sensitive_paths: ['value'],
@@ -7593,7 +7613,7 @@ function renderReport2(info, findings, job) {
   const atTier = (c) => byCat.get(c).filter(_r2RowAtGroup).length;
   // Among the leaks, what opens a door comes before what names a file: a list
   // sorted by size put twelve spreadsheets in front of the keys.
-  const FIRST = ['api_keys', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_ips', 'server_paths'];
+  const FIRST = ['api_keys', 'assigned_secrets', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_ips', 'server_paths'];
   const first = (c) => { const k = _r2Tier(c) === 'LEAK' ? FIRST.indexOf(c) : -1; return k < 0 ? FIRST.length : k; };
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
     .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || first(a) - first(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length

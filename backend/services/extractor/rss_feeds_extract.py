@@ -11,6 +11,7 @@ from urllib.parse import urljoin
 from selectolax.parser import HTMLParser
 
 from .helpers import update_entity, url_runs
+from .link_keys import link_key
 
 
 # URL tail patterns that almost always denote a feed.
@@ -90,7 +91,7 @@ def _emit(accum: dict, url: str, feed_type: str, title: str, month: str) -> None
         return
     update_entity(
         accum["rss_feeds"],
-        url,
+        link_key(url),
         month,
         {"url": url, "feed_type": feed_type, "title": title},
     )

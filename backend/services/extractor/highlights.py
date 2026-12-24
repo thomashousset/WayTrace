@@ -11,9 +11,12 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from services.extractor.comment_credentials import read_comment
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
+from services.extractor.internal_ips_extract import is_default_address
 from services.extractor.registry import REGISTRY
+from services.extractor.sensitive_names import ARCHIVE_RE, archive_level, document_level, is_label
 
 
 # Every highlight a rule of this module gives, by its key: the key stays the
@@ -29,15 +32,18 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "leak.cloud_buckets.sensitive": "{count} sensitive cloud storage object(s) or signed URL(s)",
     "pivot.cloud_buckets.referenced": "{count} cloud bucket(s) referenced",
     "leak.connection_strings.credentials": "{count} connection string(s) with credentials ({types})",
+    "pivot.connection_strings.local": "{count} connection string(s) to the server itself (localhost), with a password",
     "leak.directory_listings": "{count} directory listing(s) exposed in archive",
     "leak.jwt_tokens.sensitive_claims": "{count} JWT token(s) with sensitive claims",
     "leak.internal_ips": "{count} internal IP address(es) leaked",
     "pivot.subdomains": "{count} subdomain(s) discovered",
     "pivot.emails.named": "{count} named mailbox(es) @{domain}",
     "pivot.emails.personal": "{count} personal mailbox(es) (consumer webmail)",
-    "leak.endpoints.sensitive_paths": "{count} sensitive file path(s) archived",
-    "leak.assets.sensitive_paths": "{count} sensitive file path(s) archived",
-    "pivot.endpoints.routes": "{count} admin / API / auth endpoint(s) archived",
+    "leak.endpoints.sensitive_paths": "{count} sensitive file path(s) linked",
+    "leak.assets.sensitive_paths": "{count} sensitive file path(s) linked",
+    "pivot.endpoints.telling_names": "{count} path(s) with a telling name, to check",
+    "pivot.assets.telling_names": "{count} archive(s) with a telling name, to check",
+    "pivot.endpoints.routes": "{count} admin / API / auth endpoint(s) linked",
     "pivot.analytics_trackers": "{count} analytics tracker ID(s) ({types})",
     "pivot.persons": "{count} named person(s)",
     "pivot.technologies.changes": "{count} technology change(s) over time ({changes})",
@@ -69,6 +75,7 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "leak.html_comments.credentials": "{count} HTML comment(s) holding a credential",
     "pivot.html_comments.notes": "{count} developer comment(s) (TODO, debug, paths, queries)",
     "leak.linked_documents.sensitive": "{count} sensitive document(s) linked",
+    "pivot.linked_documents.telling_names": "{count} document(s) with a telling name, to check",
     "context.emails.generic": "{count} generic mailbox(es) @{domain}",
     "context.linked_documents": "{count} document(s) linked",
     "context.status_pages": "{count} status page(s) referenced",
@@ -76,6 +83,8 @@ HIGHLIGHT_KEYS: dict[str, str] = {
     "context.iframe_sources": "{count} embedded frame(s)",
     "context.html_titles": "{count} page title(s)",
     "context.internal_ips.loopback": "{count} loopback address(es) in pages",
+    "context.internal_ips.defaults": "{count} default address(es) of a router, a virtual machine or Docker",
+    "context.connection_strings.examples": "{count} connection string(s) of a documentation (example host or password)",
     "context.hosting": "Hosting signals: {providers}",
     "context.cookie_consent": "CMP detected: {platforms}",
     "context.rss_feeds": "{count} feed(s) discovered",
@@ -86,6 +95,14 @@ HIGHLIGHT_KEYS: dict[str, str] = {
 
 # Lower integer = higher priority. BACKGROUND is never highlighted.
 SEVERITY_ORDER = {"LEAK": 0, "PIVOT": 1, "CONTEXT": 2, "BACKGROUND": 3}
+# Among the leaks, what opens something comes first, then the files, then
+# what describes the servers: ten spreadsheets linked for years used to stand
+# before the password of the database.
+_LEAK_ORDER = {category: rank for rank, category in enumerate((
+    "assigned_secrets", "api_keys", "connection_strings", "url_credentials", "jwt_tokens", "pgp_keys", "html_comments",
+    "source_code_leaks",
+    "sensitive_paths", "cloud_buckets", "directory_listings", "linked_documents", "endpoints", "assets",
+))}
 
 # Common public mailboxes that don't carry PIVOT weight.
 _GENERIC_EMAIL_LOCAL_PARTS = (
@@ -123,25 +140,18 @@ def _email_role(value: str) -> bool:
     return local in _ROLE_LOCAL_PARTS
 
 
-# An HTML comment that holds a credential, or a developer's note worth
-# reading (EXT-85). Others stay in the background.
-_COMMENT_CREDENTIAL_RE = re.compile(
-    r"pass(?:word|wd)?\s*[:=]|mot\s+de\s+passe|\bmdp\s*[:=]|\bpwd\s*[:=]|api[_\-]?key\s*[:=]"
-    r"|secret\s*[:=]|token\s*[:=]|identifiants?\s*:",
-    re.IGNORECASE,
-)
+# An HTML comment holds a credential (comment_credentials.py says which, when
+# the page is read) or a developer's note worth reading (EXT-85). Others stay
+# in the background.
+def _holds_credential(comment: dict) -> bool:
+    return bool(comment.get("has_credentials")) or bool(read_comment(comment.get("comment", ""))[1])
+
+
 _COMMENT_NOTE_RE = re.compile(
     r"\b(?:todo|fixme|hack|xxx|debug|test\s+account|staging|preprod|recette|ne\s+pas\s+publier"
     r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
     re.IGNORECASE,
 )
-# A document nobody publishes on purpose (EXT-84).
-_SENSITIVE_DOCUMENT_RE = re.compile(
-    r"(?:^|[/_.\-])(?:backup|sauvegarde|dump|export|salaires?|paie|clients?|passwords?|mdp|confidentiel"
-    r"|interne|internal|private|prive)(?:[/_.\-]|$)",
-    re.IGNORECASE,
-)
-
 # An admin, API or authentication route. The prefix must end where a path
 # segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
 # /administration-des-ventes, /authors/jean and /login-help-article.
@@ -152,17 +162,32 @@ _INTERESTING_ENDPOINT_RE = re.compile(
     re.IGNORECASE,
 )
 # A file nobody publishes on purpose: configuration, version-control
-# metadata, database tools, dumps and backups, keys. A leak, not a lead.
+# metadata, database tools, dumps, keys. A leak, not a lead. Archives and
+# folders are judged on their name (sensitive_names.py).
 _SENSITIVE_PATH_RE = re.compile(
     r"(?:^|/)(?:\.env|\.git|\.svn|\.hg|\.htpasswd|\.htaccess|\.DS_Store|wp-config|config\.(?:php|inc|ya?ml|json)"
     r"|phpinfo|phpmyadmin|adminer|server-status|server-info|web\.config|composer\.(?:json|lock)|id_rsa|id_dsa)"
     r"(?:[./\-_]|$)"
-    # A folder or file named for what it holds; not a word of a slug
-    # (/blog/backup-strategies, /produits/pma-3000).
-    r"|(?:^|/)(?:dumps?|backups?|sauvegardes?|pma)(?:[./]|$)"
-    r"|\.(?:sql|bak|old|orig|swp|log|zip|tar|tgz|gz|7z|kdbx|pem|key|pfx|p12)$",
+    r"|\.(?:sql|bak|swp|log|kdbx|pem|key|pfx|p12)$"
+    # The old copy of a page is its source code; of anything else, a name.
+    r"|\.(?:php\d?|phtml|inc|aspx?|ashx|config|jsp|cfm|py|rb|pl|ini|ya?ml|conf|cfg|json|xml|properties)\.(?:old|orig)$",
     re.IGNORECASE,
 )
+# A folder or file named for what it holds; not a word of a slug
+# (/blog/backup-strategies, /produits/pma-3000).
+_TELLING_PATH_RE = re.compile(
+    r"(?:^|/)(?:dumps?|backups?|sauvegardes?|pma)(?:[./]|$)|\.(?:old|orig)$", re.IGNORECASE)
+
+
+def _path_level(path: str) -> str:
+    """The level the name of a path gives it: LEAK, PIVOT or "" ."""
+    if _SENSITIVE_PATH_RE.search(path):
+        return "LEAK"
+    if ARCHIVE_RE.search(path):
+        return archive_level(path) or ""
+    return "PIVOT" if _TELLING_PATH_RE.search(path) and not is_label(path) else ""
+
+
 # Third-party hosts whose public API paths (/maps/api/js, /api/player.js)
 # are not the target's routes.
 _PUBLIC_API_HOSTS = (
@@ -212,9 +237,10 @@ def _first_month(results: dict) -> str:
     return min(months) if months else ""
 
 
-# An object no site means to serve: dumps, backups, archives, exports, keys.
+# An object no site means to serve: dumps, exports, keys. An archive is
+# judged on its name, like those of the site itself: a press kit is not one.
 _SENSITIVE_OBJECT_RE = re.compile(
-    r"\.(?:sql|bak|dump|old|zip|tar|t?gz|7z|rar|csv|xlsx?|env|pem|key|pfx|p12|kdbx|log|db|sqlite3?)$",
+    r"\.(?:sql|bak|dump|old|csv|xlsx?|env|pem|key|pfx|p12|kdbx|log|db|sqlite3?)$",
     re.IGNORECASE,
 )
 # Words of a bucket or object name, split on . - _ /, that say what it holds.
@@ -233,13 +259,35 @@ def _bucket_is_sensitive(item: dict) -> bool:
     if _SIGNED_URL_RE.search(value):
         return True
     path = value.split("?", 1)[0].split("#", 1)[0]
-    if _SENSITIVE_OBJECT_RE.search(path):
+    if _SENSITIVE_OBJECT_RE.search(path) or (ARCHIVE_RE.search(path) and archive_level(path) == "LEAK"):
         return True
     name = (item.get("bucket") or bucket_key(value)).split(":", 1)[-1]
     words = set(_NAME_SPLIT_RE.split(name.lower()))
     tail = path.split("/", 1)[1] if "/" in path else ""
     words |= set(_NAME_SPLIT_RE.split(tail.lower()))
     return bool(words & _SENSITIVE_NAME_WORDS)
+
+
+def _without_repeats(highlights: list[dict]) -> list[dict]:
+    """``highlights`` (the most serious first), each value named once per
+    category. The level of a row is read from the value it shows, and two
+    findings can show the same one: two tokens cut at the same length,
+    "bilan.pdf" in two folders, a login masked in two places. Named again
+    further down, the lead or the example used to hide the leak."""
+    named: dict[str, set[str]] = {}
+    kept = []
+    for h in highlights:
+        values = h.get("values")
+        if values:
+            taken = named.setdefault(h["category"].removesuffix("_public"), set())
+            fresh = [v for v in values if str(v) not in taken]
+            taken.update(str(v) for v in values)
+            if not fresh:
+                continue
+            if len(fresh) < len(values):
+                h["values"] = fresh
+        kept.append(h)
+    return kept
 
 
 def compute_highlights(results: dict, domain: str) -> list[dict]:
@@ -382,7 +430,23 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             params={"count": len(names)},
         )
 
-    cred_conns = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
+    # The strings of a documentation (``sample``, set by the extractor) are
+    # not the site's: below, with the context. One that only opens on the
+    # machine itself is a lead: the password may serve elsewhere.
+    with_credentials = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
+    cred_conns = [c for c in with_credentials if not c.get("sample")]
+    local_conns = [c for c in with_credentials if c.get("sample") == "local"]
+    example_conns = [c for c in with_credentials if c.get("sample") == "example"]
+    if local_conns:
+        _add(
+            "PIVOT", "connection_strings",
+            f"{len(local_conns)} connection string(s) to the server itself (localhost), with a password",
+            ", ".join(c.get("value", "")[:60] for c in local_conns[:3]),
+            "It opens nothing from outside; the same user or password may serve elsewhere on the site",
+            items=local_conns,
+            key="pivot.connection_strings.local",
+            params={"count": len(local_conns)},
+        )
     if cred_conns:
         types = set(c.get("type", "") for c in cred_conns)
         _add(
@@ -421,11 +485,15 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
 
     # A loopback address (127.x) names the machine that reads the page: on a
     # public page it is a tutorial ("open http://127.0.0.1:8000") or a dev
-    # leftover, not a map of the owner's network. Private, link-local and
-    # carrier ranges stay leaks.
+    # leftover, not a map of the owner's network. Nor is the address every
+    # router, virtual machine or Docker has out of the box. Other private,
+    # link-local and carrier ranges stay leaks.
     all_ips = results.get("internal_ips", [])
-    loopback = [i for i in all_ips if str(i.get("ip", "")).startswith("127.")]
-    ips = [i for i in all_ips if not str(i.get("ip", "")).startswith("127.")]
+    loopback, default_ips, ips = [], [], []
+    for i in all_ips:
+        ip = str(i.get("ip", ""))
+        (loopback if ip.startswith("127.") else
+         default_ips if i.get("example") or is_default_address(ip) else ips).append(i)
     if ips:
         _add(
             "LEAK", "internal_ips",
@@ -490,27 +558,41 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             params={"count": len(personal_emails)},
         )
 
+    # What proves the archive holds the file is in the index, not here: these
+    # are paths the pages link to.
     endpoints = results.get("endpoints", [])
-    for category, key in (("endpoints", "path"), ("assets", "path")):
-        sensitive_paths = [e for e in results.get(category, []) if _SENSITIVE_PATH_RE.search(e.get(key, ""))]
+    path_levels = {c: [(e, _path_level(e.get("path", ""))) for e in results.get(c, [])] for c in ("endpoints", "assets")}
+    for category, what in (("endpoints", "path(s)"), ("assets", "archive(s)")):
+        sensitive_paths = [e for e, level in path_levels[category] if level == "LEAK"]
+        telling_paths = [e for e, level in path_levels[category] if level == "PIVOT"]
         if sensitive_paths:
             _add(
                 "LEAK", category,
-                f"{len(sensitive_paths)} sensitive file path(s) archived",
-                ", ".join(e.get(key, "") for e in sensitive_paths[:5]),
-                "Configuration, dumps and backups: check whether each is still served, and what the archived copy holds",
+                f"{len(sensitive_paths)} sensitive file path(s) linked",
+                ", ".join(e.get("path", "") for e in sensitive_paths[:5]),
+                "Configuration, dumps and backups: check whether the archive holds a copy of each, and whether it is still served",
                 items=sensitive_paths,
                 key=f"leak.{category}.sensitive_paths",
                 params={"count": len(sensitive_paths)},
             )
+        if telling_paths:
+            _add(
+                "PIVOT", category,
+                f"{len(telling_paths)} {what} with a telling name, to check",
+                ", ".join(e.get("path", "") for e in telling_paths[:5]),
+                "Only the name tells: open the archived copy to see what it is",
+                items=telling_paths,
+                key=f"pivot.{category}.telling_names",
+                params={"count": len(telling_paths)},
+            )
     interesting_endpoints = [
-        e for e in endpoints
-        if _INTERESTING_ENDPOINT_RE.match(e.get("path", "")) and not _SENSITIVE_PATH_RE.search(e.get("path", ""))
+        e for e, level in path_levels["endpoints"]
+        if not level and _INTERESTING_ENDPOINT_RE.match(e.get("path", ""))
     ]
     if interesting_endpoints:
         _add(
             "PIVOT", "endpoints",
-            f"{len(interesting_endpoints)} admin / API / auth endpoint(s) archived",
+            f"{len(interesting_endpoints)} admin / API / auth endpoint(s) linked",
             ", ".join(e.get("path", "") for e in interesting_endpoints[:5]),
             "Check each path live. old staging paths often survive deploys",
             items=interesting_endpoints,
@@ -870,7 +952,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     comments = results.get("html_comments", [])
-    credential_comments = [c for c in comments if _COMMENT_CREDENTIAL_RE.search(c.get("comment", ""))]
+    credential_comments = [c for c in comments if _holds_credential(c)]
     note_comments = [c for c in comments if c not in credential_comments and _COMMENT_NOTE_RE.search(c.get("comment", ""))]
     if credential_comments:
         _add(
@@ -894,16 +976,28 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         )
 
     documents = results.get("linked_documents", [])
-    sensitive_docs = [d for d in documents if _SENSITIVE_DOCUMENT_RE.search(_path_of(d.get("url", "")) or d.get("url", ""))]
+    doc_levels = [(d, document_level(_path_of(d.get("address") or d.get("url", "")) or d.get("url", ""))) for d in documents]
+    sensitive_docs = [d for d, level in doc_levels if level == "LEAK"]
+    telling_docs = [d for d, level in doc_levels if level == "PIVOT"]
     if sensitive_docs:
         _add(
             "LEAK", "linked_documents",
             f"{len(sensitive_docs)} sensitive document(s) linked",
             ", ".join(d.get("url", "")[:80] for d in sensitive_docs[:3]),
-            "Exports, backups and internal files: check the archived copy and whether it is still served",
+            "Password lists, customer exports, confidential files: check the archived copy and whether it is still served",
             items=sensitive_docs,
             key="leak.linked_documents.sensitive",
             params={"count": len(sensitive_docs)},
+        )
+    if telling_docs:
+        _add(
+            "PIVOT", "linked_documents",
+            f"{len(telling_docs)} document(s) with a telling name, to check",
+            ", ".join(d.get("url", "")[:80] for d in telling_docs[:3]),
+            "Only the name tells: open the archived copy to see what it is",
+            items=telling_docs,
+            key="pivot.linked_documents.telling_names",
+            params={"count": len(telling_docs)},
         )
 
     # ----- CONTEXT: understanding the target -----------------------------
@@ -917,7 +1011,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             key="context.emails.generic",
             params={"count": len(role_emails), "domain": domain},
         )
-    ordinary_docs = [d for d in documents if d not in sensitive_docs]
+    ordinary_docs = [d for d, level in doc_levels if not level]
     for category, items, label, tip in (
         ("linked_documents", ordinary_docs, "document(s) linked", "Document metadata (author, software, dates) often names people"),
         ("status_pages", results.get("status_pages", []), "status page(s) referenced", "Incident history dates outages and migrations"),
@@ -939,6 +1033,27 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             items=loopback,
             key="context.internal_ips.loopback",
             params={"count": len(loopback)},
+        )
+
+    if default_ips:
+        _add(
+            "CONTEXT", "internal_ips",
+            f"{len(default_ips)} default address(es) of a router, a virtual machine or Docker",
+            ", ".join(i.get("ip", "") for i in default_ips[:5]),
+            "The same on millions of networks: the page explains how to reach a device, it does not map the owner's network",
+            items=default_ips,
+            key="context.internal_ips.defaults",
+            params={"count": len(default_ips)},
+        )
+    if example_conns:
+        _add(
+            "CONTEXT", "connection_strings",
+            f"{len(example_conns)} connection string(s) of a documentation (example host or password)",
+            ", ".join(c.get("value", "")[:60] for c in example_conns[:3]),
+            "Written to be read: the software it documents is the lead, not the login",
+            items=example_conns,
+            key="context.connection_strings.examples",
+            params={"count": len(example_conns)},
         )
 
     hosts = results.get("hosting", [])
@@ -1038,5 +1153,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             _add(rule.level, spec.name, rule.title.format(count=len(chosen)), detail, rule.tip, items=chosen,
                  key=rule.key, params={"count": len(chosen)})
 
-    highlights.sort(key=lambda h: (SEVERITY_ORDER.get(h["severity"], 99), h["category"]))
-    return highlights
+    highlights.sort(key=lambda h: (
+        SEVERITY_ORDER.get(h["severity"], 99),
+        _LEAK_ORDER.get(h["category"], len(_LEAK_ORDER)) if h["severity"] == "LEAK" else 0,
+        h["category"],
+    ))
+    return _without_repeats(highlights)

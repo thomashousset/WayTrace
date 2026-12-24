@@ -289,6 +289,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("url") or item.get("value"),
         extract="extract:_cat_linked_documents",
         rules=LEGACY, value_doc="`url`",
+        other_fields="`address` (the resolved URL, when `url` alone does not tell which file it is)",
     ),
     CategorySpec(
         name="html_comments", level="LEAK", group="content",
@@ -301,6 +302,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("comment", "")[:200],
         extract="extract:_cat_html_comments",
         rules=LEGACY, value_doc="`comment`, first 200 characters",
+        other_fields="`has_credentials`, `secret_sha8`",
     ),
     CategorySpec(
         name="meta_info", level="BACKGROUND", group="content",
@@ -375,6 +377,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("ip") or item.get("value"),
         extract="extract:_cat_internal_ips",
         rules=LEGACY, value_doc="`ip`",
+        other_fields="`example` (the page only explains with it)",
     ),
     CategorySpec(
         name="adsense_ids", level="PIVOT", group="analytics",
@@ -428,13 +431,14 @@ CORE: tuple[CategorySpec, ...] = (
         name="connection_strings", level="LEAK", group="sensitive",
         label={"en": "Connection strings", "fr": "Chaînes de connexion"},
         description={
-            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).",
-            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://...).",
+            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
+            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
         },
         fields=(("type", ""), ("value", KEY), ("has_credentials", False)),
         value=lambda item: item.get("value"),
         extract="extract:_cat_connection_strings",
         rules=LEGACY, value_doc="`value`",
+        other_fields="`sample` (`example`, `local`)",
     ),
     CategorySpec(
         name="crypto_addresses", level="PIVOT", group="sensitive",
