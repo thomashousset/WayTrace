@@ -259,6 +259,11 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
 | `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
 
+The investigation report (Markdown), the STIX 2.1 bundle and the MISP event have
+no endpoint: the page builds them in the browser, because they carry the notes
+of the reader, which are never sent
+([what the browser exports](SCHEMA.md#what-the-browser-exports)).
+
 The exports, the search, the inventory, the favicons and the comparison answer `404` for
 an unknown scan and `410` for an expired one. They read the saved scan: one
 that is still queued or running has no findings saved yet, and comes out

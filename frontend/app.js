@@ -1282,7 +1282,95 @@ const I18N_EN = {
   'pv.none.ordinary': "Nothing is offered: too common to say anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
-  'exp.listed': "Only what the report lists with its filters: {n} of {m} findings.",
+  'exp.fmt.report': "Report",
+  'exp.fmt.report_d': "Markdown: each finding with its dates, its captures and your note",
+  'exp.fmt.stix_d': "JSON bundle for a threat intelligence platform",
+  'exp.fmt.misp_d': "JSON event to import, nothing flagged for detection",
+  'exp.fmt.markdown': "Markdown list",
+  'exp.fmt.markdown_d': "One line per finding, to paste",
+  'exp.what': "Findings",
+  'exp.pick.kept': "Kept in the case file",
+  'exp.pick.ticked': "Selected in the table",
+  'exp.pick.listed': "What the report lists with its filters",
+  'exp.pick.all': "All",
+  'exp.opts': "What is written with them",
+  'exp.no_aside': "Leave out the {n} set aside",
+  'exp.notes': "Add my notes ({n})",
+  'exp.tlp': "Marking",
+  'exp.tlp.none': "None",
+  'exp.org': "Your organisation",
+  'exp.org_p': "Not given",
+  'exp.say.stix': "A domain, an address (email, IP, URL), an account, a piece of software or an icon becomes a dated observation; any other value, a note on the domain. No indicator is made: having been on an archived page is not a sign of compromise.",
+  'exp.say.misp': "One attribute per value, with its dates, and its captures in the comment. None is flagged for detection (to_ids), and the event is limited to your organisation until you publish it.",
+  'exp.print': "Print",
+  'exp.busy': "Preparing…",
+  'exp.failed': "The file could not be made.",
+  'exp.print_max': "{n} findings are too many to print, {m} at most. Download the file instead.",
+  'ce.title': "Investigation report:",
+  'ce.mark': "Marking: {m}",
+  'ce.by': "Author:",
+  'ce.made': "Written on {d} with {v}",
+  'ce.h.read': "What was read",
+  'ce.h.unread': "What was not read",
+  'ce.h.found': "Findings",
+  'ce.h.limits': "Limits of the method",
+  'ce.domain': "Domain scanned:",
+  'ce.scan': "Scan finished on {d}",
+  'ce.src.wayback': "Source: the Wayback Machine (web.archive.org)",
+  'ce.src.commoncrawl': "Source: Common Crawl",
+  'ce.src.both': "Sources: the Wayback Machine (web.archive.org) and Common Crawl",
+  'ce.read_of': "Captures read: {a} of the {b} usable ones in the index",
+  'ce.read_n': "Captures read: {a}",
+  'ce.read_same': "{n} of them were not downloaded: the index gives them the same content as one that was",
+  'ce.span': "First capture read: {a}; last: {b}",
+  'ce.pick.kept': "This document: {n} finding(s) out of {m}, those kept in the case file",
+  'ce.pick.ticked': "This document: {n} finding(s) out of {m}, those selected in the report",
+  'ce.pick.listed': "This document: {n} finding(s) out of {m}, those the report listed with its search and its filters",
+  'ce.pick.all': "This document: {n} finding(s) out of {m}",
+  'ce.aside': "Left out: {n} finding(s) set aside in the case file",
+  'ce.skipped': "Categories left out: {c}",
+  'ce.un.index': "{n} of the usable captures of the index, in all",
+  'ce.un.gaps': "{n} capture(s) chosen for the scan, which the archive did not give",
+  'ce.un.blocked': "{n} capture(s) refused by archive.org",
+  'ce.un.abandoned': "{n} capture(s) not asked for, archive.org having cut the connection",
+  'ce.un.time': "{n} capture(s) chosen, which the scan had no time to ask for",
+  'ce.un.extract': "{n} page(s) downloaded, then left for lack of time",
+  'ce.un.shown': "{n} capture(s) showing an anti-robot screen, an outage or an empty application instead of the page",
+  'ce.un.narrow': "The index of this domain is far larger than the part of it that could be read: this is a narrow sample",
+  'ce.un.cats': "Categories this scan did not look for: {c}",
+  'ce.nothing': "No finding.",
+  'ce.undated': "No date.",
+  'ce.seen1': "Seen on {a}, in one capture",
+  'ce.seen': "First seen on {a}, last seen on {b}, in {n} captures",
+  'ce.seen_m': "First seen in {a}, last seen in {b}, in {n} capture(s)",
+  'ce.seen_m1': "Seen in {a}, in {n} capture(s)",
+  'ce.unknown': "What became of it is not established",
+  'ce.on': "Read on",
+  'ce.on_last': ", and last on",
+  'ce.caps': "Proof:",
+  'ce.noted': "Noted with it:",
+  'ce.c.first': "first capture",
+  'ce.c.last': "last capture",
+  'ce.c.dated': "dated capture",
+  'ce.c.only': "only capture",
+  'ce.c.proof': "last capture of its page",
+  'ce.c.removed': "capture without it",
+  'ce.c.page_gone': "capture where its page is gone",
+  'ce.c.unread': "last reading of its page",
+  'ce.case': "Case file: {s}",
+  'ce.note': "Note:",
+  'ce.limit1': "An archive is not the site. It holds what was captured on certain days: what was published in between, or on a page nobody captured, is not here.",
+  'ce.limit2': "The dates of first and last sight are those of captures this scan read, not those of publication or removal.",
+  'ce.limit3': "Removed means that the pages where the value was read have been read again later without it. It may be on another page, or elsewhere.",
+  'ce.limit4': "Values are picked out of the pages by automatic rules. One can be wrong, be an example, or belong to someone else: open the capture before relying on it.",
+  'ce.limit5': "That a value was on a page says neither that it was in use, nor that it still is. Nothing was asked of the site, and nothing was tried.",
+  'ce.limit6': "Four asterisks stand for a password the scan masked. Other keys are written as they were found: protect this document accordingly.",
+  'ce.limit7': "The links open the archive, which can withdraw a capture at any time: keep a copy of those you rely on.",
+  'ce.what': "Values read in archived pages. That a value is here does not make it an indicator of compromise.",
+  'ce.stix.name': "{d}: findings in archived pages, scan of {s}",
+  'ce.stix.rel': "The pages of {d} give this domain as their own ({r}).",
+  'ce.misp.info': "{d}: findings in archived pages, scan of {s}",
+  'ce.misp.site': "Domain scanned.",
   'st.lane': "Leaks, by the month they first appear",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
@@ -1867,8 +1955,6 @@ const I18N = {
     'notfound.title': 'Page introuvable',
     'notfound.sub': "Cette page n'existe pas ou a été déplacée.",
     'exp.format': 'Format',
-    'exp.filters': 'Filtres actifs',
-    'exp.nofilters': 'Aucun filtre actif',
     'Markdown': 'Markdown', 'JSON': 'JSON', 'CSV': 'CSV', 'pages': 'pages',
     'Timeline &amp; density': 'Chronologie et densité',
     // --- messages d'échec de scan, rédigés côté serveur (routers/scan.py) ---
@@ -2194,8 +2280,6 @@ const I18N = {
     'All palettes': 'Toutes les palettes',
     'snapshot': 'capture',
     'selected': 's\u00e9lectionn\u00e9s',
-    'No filters active (will export all selected categories)':
-      "Aucun filtre actif (toutes les cat\u00e9gories coch\u00e9es seront export\u00e9es)",
     'Download': 'T\u00e9l\u00e9charger',
     'Report a bug': 'Signaler un bug',
     // Balisage statique : sans data-i18n, rien ne les voyait.
@@ -2901,7 +2985,95 @@ const I18N = {
     'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
-    'exp.listed': "Seulement ce que le rapport liste avec ses filtres : {n} trouvailles sur {m}.",
+    'exp.fmt.report': "Rapport",
+    'exp.fmt.report_d': "Markdown : chaque trouvaille avec ses dates, ses captures et votre note",
+    'exp.fmt.stix_d': "Paquet JSON pour une plateforme de renseignement sur la menace",
+    'exp.fmt.misp_d': "Événement JSON à importer, rien n'est signalé pour la détection",
+    'exp.fmt.markdown': "Liste Markdown",
+    'exp.fmt.markdown_d': "Une ligne par trouvaille, à coller",
+    'exp.what': "Trouvailles",
+    'exp.pick.kept': "Retenues dans le dossier",
+    'exp.pick.ticked': "Sélectionnées dans le tableau",
+    'exp.pick.listed': "Ce que le rapport liste avec ses filtres",
+    'exp.pick.all': "Toutes",
+    'exp.opts': "Ce qui est écrit avec elles",
+    'exp.no_aside': "Laisser de côté les {n} écartées",
+    'exp.notes': "Joindre mes notes ({n})",
+    'exp.tlp': "Marquage",
+    'exp.tlp.none': "Aucun",
+    'exp.org': "Votre organisation",
+    'exp.org_p': "Non précisée",
+    'exp.say.stix': "Un domaine, une adresse (e-mail, IP, URL), un compte, un logiciel ou une icône devient une observation datée ; toute autre valeur, une note sur le domaine. Aucun indicateur n'est créé : avoir été sur une page archivée n'est pas un signe de compromission.",
+    'exp.say.misp': "Un attribut par valeur, avec ses dates, et ses captures dans le commentaire. Aucun n'est signalé pour la détection (to_ids), et l'événement reste limité à votre organisation tant que vous ne le publiez pas.",
+    'exp.print': "Imprimer",
+    'exp.busy': "Préparation…",
+    'exp.failed': "Le fichier n'a pas pu être fabriqué.",
+    'exp.print_max': "{n} trouvailles, c'est trop pour une impression ({m} au plus). Téléchargez plutôt le fichier.",
+    'ce.title': "Rapport d'enquête :",
+    'ce.mark': "Marquage : {m}",
+    'ce.by': "Auteur :",
+    'ce.made': "Établi le {d} avec {v}",
+    'ce.h.read': "Ce qui a été lu",
+    'ce.h.unread': "Ce qui n'a pas été lu",
+    'ce.h.found': "Trouvailles",
+    'ce.h.limits': "Limites de la méthode",
+    'ce.domain': "Domaine scanné :",
+    'ce.scan': "Scan terminé le {d}",
+    'ce.src.wayback': "Source : la Wayback Machine (web.archive.org)",
+    'ce.src.commoncrawl': "Source : Common Crawl",
+    'ce.src.both': "Sources : la Wayback Machine (web.archive.org) et Common Crawl",
+    'ce.read_of': "Captures lues : {a} sur les {b} utilisables de l'index",
+    'ce.read_n': "Captures lues : {a}",
+    'ce.read_same': "{n} d'entre elles n'ont pas été téléchargées : l'index leur donne le même contenu qu'à une autre, qui l'a été",
+    'ce.span': "Première capture lue : {a} ; dernière : {b}",
+    'ce.pick.kept': "Ce document : {n} trouvaille(s) sur {m}, retenues dans le dossier",
+    'ce.pick.ticked': "Ce document : {n} trouvaille(s) sur {m}, sélectionnées dans le rapport",
+    'ce.pick.listed': "Ce document : {n} trouvaille(s) sur {m}, ce que le rapport listait avec sa recherche et ses filtres",
+    'ce.pick.all': "Ce document : {n} trouvaille(s) sur {m}",
+    'ce.aside': "Laissées de côté : {n} trouvaille(s) écartée(s) dans le dossier",
+    'ce.skipped': "Catégories laissées de côté : {c}",
+    'ce.un.index': "{n} des captures utilisables de l'index, en tout",
+    'ce.un.gaps': "{n} capture(s) choisie(s) pour le scan, que l'archive n'a pas donnée(s)",
+    'ce.un.blocked': "{n} capture(s) refusée(s) par archive.org",
+    'ce.un.abandoned': "{n} capture(s) non demandée(s), archive.org ayant coupé la connexion",
+    'ce.un.time': "{n} capture(s) choisie(s), que le scan n'a pas eu le temps de demander",
+    'ce.un.extract': "{n} page(s) téléchargée(s), puis laissée(s) faute de temps",
+    'ce.un.shown': "{n} capture(s) montrant un écran anti-robot, une panne ou une application vide au lieu de la page",
+    'ce.un.narrow': "L'index de ce domaine est bien plus grand que la partie qui a pu en être lue : ceci est un échantillon étroit",
+    'ce.un.cats': "Catégories que ce scan n'a pas cherchées : {c}",
+    'ce.nothing': "Aucune trouvaille.",
+    'ce.undated': "Sans date.",
+    'ce.seen1': "Vue le {a}, dans une capture",
+    'ce.seen': "Vue la première fois le {a}, la dernière le {b}, dans {n} captures",
+    'ce.seen_m': "Vue la première fois en {a}, la dernière en {b}, dans {n} capture(s)",
+    'ce.seen_m1': "Vue en {a}, dans {n} capture(s)",
+    'ce.unknown': "Ce qu'elle est devenue n'est pas établi",
+    'ce.on': "Lue sur",
+    'ce.on_last': ", et la dernière fois sur",
+    'ce.caps': "Preuves :",
+    'ce.noted': "Noté avec elle :",
+    'ce.c.first': "première capture",
+    'ce.c.last': "dernière capture",
+    'ce.c.dated': "capture datée",
+    'ce.c.only': "seule capture",
+    'ce.c.proof': "dernière capture de sa page",
+    'ce.c.removed': "capture sans elle",
+    'ce.c.page_gone': "capture où sa page a disparu",
+    'ce.c.unread': "dernière lecture de sa page",
+    'ce.case': "Dossier : {s}",
+    'ce.note': "Note :",
+    'ce.limit1': "Une archive n'est pas le site. Elle garde ce qui a été capturé certains jours : ce qui a été publié entre deux captures, ou sur une page que personne n'a capturée, n'apparaît pas ici.",
+    'ce.limit2': "Les dates de première et de dernière vue sont celles de captures lues par ce scan, pas celles de la publication ou du retrait.",
+    'ce.limit3': "Retirée veut dire que les pages où la valeur a été lue ont été relues plus tard sans elle. Elle peut se trouver sur une autre page, ou ailleurs.",
+    'ce.limit4': "Les valeurs sont repérées dans les pages par des règles automatiques. Il peut y en avoir une fausse, un exemple, ou celle d'un tiers : ouvrez la capture avant de vous appuyer dessus.",
+    'ce.limit5': "Qu'une valeur ait été sur une page ne dit ni qu'elle servait, ni qu'elle sert encore. Rien n'a été demandé au site, et rien n'a été essayé.",
+    'ce.limit6': "Quatre astérisques remplacent un mot de passe que le scan a masqué. Les autres clés sont écrites telles qu'elles ont été trouvées : protégez ce document en conséquence.",
+    'ce.limit7': "Les liens ouvrent l'archive, qui peut retirer une capture à tout moment : gardez une copie de celles sur lesquelles vous vous appuyez.",
+    'ce.what': "Valeurs lues dans des pages archivées. Qu'une valeur figure ici n'en fait pas un indicateur de compromission.",
+    'ce.stix.name': "{d} : trouvailles dans les pages archivées, scan du {s}",
+    'ce.stix.rel': "Les pages de {d} donnent ce domaine pour le leur ({r}).",
+    'ce.misp.info': "{d} : trouvailles dans les pages archivées, scan du {s}",
+    'ce.misp.site': "Domaine scanné.",
     'Source on GitHub': "Code source sur GitHub",
     'Light or dark': "Clair ou sombre",
     'Report view': "Vues du rapport",
@@ -4841,6 +5013,7 @@ const CHANGELOG_NOTES = [
       "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
       "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
       "Un dossier par domaine, gardé dans votre navigateur : à vérifier, retenue, écartée, et une note.",
+      "Les trouvailles retenues sortent en rapport Markdown ou imprimé, avec leurs captures et vos notes, ou en fichier STIX 2.1 ou MISP.",
       "Menu Affichage : tableau, liste, valeurs seules, colonnes, taille du texte. Nouveau thème par défaut ; l'ancien s'appelle Ambre.",
       "Moins de requêtes vers archive.org : une page identique n'est téléchargée qu'une fois, et un scan s'arrête quand l'accès est refusé.",
       "Une page qui bloque la lecture ne fait plus perdre le scan, et un scan qui atteint sa limite de durée garde ce qu'il a lu.",
@@ -4853,6 +5026,7 @@ const CHANGELOG_NOTES = [
       "The site is drawn year by year; clicking a year filters the whole report.",
       "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
       "A case file per domain, kept in your browser: to check, kept, set aside, and a note.",
+      "The findings you kept go out as a report, in Markdown or on paper, with their captures and your notes, or as a STIX 2.1 or MISP file.",
       "A Display menu: table, list, values only, columns, size of the text. A new default theme; the former one is called Ambre.",
       "Fewer requests to archive.org: an identical page is downloaded once, and a scan stops when access is refused.",
       "A page that blocks the reading no longer loses the scan, and a scan that reaches its time limit keeps what it has read.",
@@ -9245,7 +9419,7 @@ function _r2Announce(text) {
 // click and once one of its items is chosen.
 function wtMenuDismiss(ev) {
   document.querySelectorAll('details.wt-menu[open]').forEach(d => {
-    if (ev.type === 'keydown' ? ev.key === 'Escape' : (!d.contains(ev.target) || ev.target.closest('.wt-menu-pop a'))) {
+    if (ev.type === 'keydown' ? ev.key === 'Escape' : (!d.contains(ev.target) || ev.target.closest('.wt-menu-pop :is(a, .wt-menu-b)'))) {
       d.open = false;
       if (ev.type === 'keydown') d.querySelector('summary')?.focus();
     }
@@ -10979,8 +11153,9 @@ function report2RenderSelbar() {
   if (!n) { bar.innerHTML = ''; return; }
   bar.innerHTML = `<span class="selbar-n"><b>${nfmt(n)}</b> ${esc(t(n === 1 ? 'rp.sel.n1' : 'rp.sel.n'))}</span>`
     + `<button type="button" class="btn btn-sm" onclick="report2CopySelection(event)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button>`
-    + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('csv')">${icon('download', 'ic-sm')} CSV</button>`
-    + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('json')">${icon('download', 'ic-sm')} JSON</button>`
+    + `<button type="button" class="btn btn-sm selbar-fmt" onclick="report2ExportSelection('csv')">${icon('download', 'ic-sm')} CSV</button>`
+    + `<button type="button" class="btn btn-sm selbar-fmt" onclick="report2ExportSelection('json')">${icon('download', 'ic-sm')} JSON</button>`
+    + `<button type="button" class="btn btn-sm" onclick="report2ExportTicked()">${icon('download', 'ic-sm')} ${esc(t('Export'))}…</button>`
     + (report2State.view === 'activity' ? '' : `<button type="button" class="btn btn-sm" onclick="report2SetView('activity')">${icon('gantt', 'ic-sm')} ${esc(t('rp.sel.follow'))}</button>`)
     + (_r2.case && !_r2.case.readOnly ? `<label class="selbar-case">${esc(t('cf.sel'))} <select class="input input-sm" data-fk="sel-case" onchange="report2CaseSel(this.value)"><option value="">…</option>${CaseFile.STATES.map(s => `<option value="${s}">${esc(t('cf.' + s).toLowerCase())}</option>`).join('')}<option value="none">${esc(t('cf.sel_none'))}</option></select></label>` : '')
     + `<button type="button" class="btn btn-ghost btn-sm" onclick="report2SelectNone()">${esc(t('rp.sel.clear'))}</button>`;
@@ -10991,6 +11166,8 @@ function report2CopySelection(ev) {
     showToast(ok ? t('Copied') + ' ' + list.length + ' ' + t('values') : t('Copy failed'));
   }).catch(() => {});
 }
+// Every format, for the ticked values.
+function report2ExportTicked() { openExportDrawer('', 'ticked'); }
 function report2ExportSelection(format) {
   const list = _r2Selected();
   if (!list.length) return;
@@ -11375,7 +11552,8 @@ function renderV2InLegacyView(job) {
     const taken = (job.created_at || '').slice(0, 10);
     actions.innerHTML = `<div class="export-banner">${t('Offline copy.')} `
       + `${taken ? esc(t('This scan was taken on {d} and nothing in this file updates.')
-                        .replace('{d}', taken)) : esc(t('Nothing in this file updates.'))}</div>`;
+                        .replace('{d}', taken)) : esc(t('Nothing in this file updates.'))}</div>
+      <button type="button" class="btn" onclick="openExportDrawer()">${icon('download')} ${t('Export')}</button>`;
   } else if (actions) {
     // A date the reader can plan around ("kept until 21 Nov"), with the
     // countdown on hover. "expires in 3649d" asked them to do the sum.
@@ -11403,6 +11581,9 @@ function renderV2InLegacyView(job) {
           <a href="/api/s/${uid}/export.json" download onclick="report2CaseExport(event, 'json')"><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
           <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
+          <span class="wt-menu-sep"></span>
+          ${[['report', t('exp.fmt.report'), t('exp.fmt.report_d')], ['stix', 'STIX 2.1', t('exp.fmt.stix_d')], ['misp', 'MISP', t('exp.fmt.misp_d')]].map(([k, name, d]) => `<button type="button" class="wt-menu-b" onclick="openExportDrawer(${jsArg(k)})"><b>${esc(name)}…</b><span>${esc(d)}</span></button>`).join('')}
+          <span class="wt-menu-sep"></span>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
           <a id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
         </div>
@@ -11446,6 +11627,7 @@ function renderV2InLegacyView(job) {
   report2State.favAll = false;
   report2State.urls = _urlsBlank();
   exportSkipCats = new Set();
+  exportPick = null;
   _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
   if (document.getElementById('finding-drawer')?.classList.contains('open')) closeFindingDrawer();
   // A reload, or a link somebody was sent, opens the report where its address
@@ -11492,28 +11674,51 @@ function makeSourceLink(f) {
 
 /* ===== EXPORT DRAWER ===== */
 
-let exportFormat = 'json';
+let exportFormat = 'report';
 let exportSkipCats = new Set();      // the categories unticked, for the time of a report
+let exportPick = null;               // which findings, once chosen; else what _exportPick() says
+let exportTlp = null;                // the marking, once chosen; else AMBER for an exchange, none for a report
+let exportOrg = '';                  // the author's organisation, for the time of the page
+const EXPORT_PRINT_MAX = 2000;
 
-// What the drawer exports: the rows the report lists when something narrows
-// it, every finding otherwise.
-function _exportRows() {
-  const s = report2State, on = _r2InForce();
+// The formats of caseexport.js: made for somebody else to read.
+const _exportCase = () => !!CaseExport.FORMATS[exportFormat];
+
+// The findings the drawer can export, by where they come from: the case file,
+// the ticked rows, the rows the report lists when something narrows it, all.
+function _exportPicks() {
+  const s = report2State, on = _r2InForce(), all = allFindings || [];
   const narrowed = !!(_r2Query() || on.cat || on.tier || on.pick || s.presence !== 'all' || s.period);
-  return { narrowed, rows: narrowed ? _r2List().rows : (allFindings || []) };
+  return { kept: _caseUsed() ? all.filter(f => (_caseOf(f) || {}).s === 'kept') : [], ticked: s.selected ? _r2Selected() : [], listed: narrowed ? _r2List().rows : null, all };
+}
+// What was chosen, as long as there is something in it. By default the kept
+// findings for a report or an exchange, and what the report lists for a list.
+function _exportPick(picks) {
+  if (exportPick && (exportPick === 'all' || exportPick === 'listed' ? picks[exportPick] : picks[exportPick].length)) return exportPick;
+  return _exportCase() && picks.kept.length ? 'kept' : picks.listed ? 'listed' : 'all';
+}
+function _exportRows() {
+  const picks = _exportPicks(), pick = _exportPick(picks), rows = picks[pick];
+  const aside = _exportCase() && _caseUsed() ? rows.filter(f => (_caseOf(f) || {}).s === 'aside').length : 0;
+  const leave = aside && (document.getElementById('exp-aside') || {}).checked;
+  return { pick, rows: leave ? rows.filter(f => (_caseOf(f) || {}).s !== 'aside') : rows, aside, left: leave ? aside : 0, picks };
 }
 
-function openExportDrawer() {
-  _lastFocusBeforeDrawer = document.activeElement;
+function openExportDrawer(format, pick) {
+  const from = document.activeElement;
+  // From a menu, the way back is its button: the item goes with the menu.
+  _lastFocusBeforeDrawer = (from && from.closest && from.closest('.wt-menu')?.querySelector('summary')) || from;
+  if (pick) exportPick = pick;
   const drawer = document.getElementById('export-drawer');
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
   drawer.inert = false;
-  renderExportCategories();
-  renderExportFiltersHint();
+  const org = document.getElementById('exp-org');
+  if (org) org.value = exportOrg;
+  selectExportFormat(format || exportFormat);
   _trapFocus(drawer);
   setTimeout(() => {
-    const firstBtn = drawer.querySelector('.exp-format-opt.active') || drawer.querySelector('button');
+    const firstBtn = drawer.querySelector('input[name="exp-format"]:checked') || drawer.querySelector('button');
     if (firstBtn) firstBtn.focus();
   }, 50);
 }
@@ -11529,10 +11734,45 @@ function closeExportDrawer() {
 
 function selectExportFormat(fmt) {
   exportFormat = fmt;
-  document.querySelectorAll('#exp-format-group .exp-format-opt').forEach(b => {
-    b.classList.toggle('active', b.getAttribute('data-format') === fmt);
-  });
+  document.querySelectorAll('#exp-format-group input').forEach(b => { b.checked = b.value === fmt; });
+  renderExportPicks();
+  renderExportOptions();
+  renderExportCategories();
 }
+function selectExportPick(pick) {
+  exportPick = pick;
+  renderExportOptions();
+  renderExportCategories();
+}
+
+function renderExportPicks() {
+  const box = document.getElementById('exp-picks');
+  if (!box) return;
+  const picks = _exportPicks(), on = _exportPick(picks);
+  box.innerHTML = Object.entries(picks).filter(([k, rows]) => rows && (rows.length || k === 'all' || k === 'listed')).map(([k, rows]) => `
+    <label class="exp-opt"><input type="radio" name="exp-pick" value="${k}" ${k === on ? 'checked' : ''} onchange="selectExportPick(this.value)">
+      <span>${esc(t('exp.pick.' + k))}</span><span class="exp-opt-n">${nfmt(rows.length)}</span></label>`).join('');
+}
+// What goes with the findings: their marking, who signs, the notes. Only what
+// the format has a place for.
+function renderExportOptions() {
+  const on = _exportCase(), el = (id) => document.getElementById(id);
+  const show = (id, yes) => { const b = el(id); if (b) b.hidden = !yes; };
+  show('exp-opts', on);
+  const say = el('exp-say'), said = exportFormat === 'stix' || exportFormat === 'misp';
+  show('exp-say', said);
+  if (say && said) say.textContent = t('exp.say.' + exportFormat);
+  const { rows, aside } = _exportRows(), notes = on ? rows.filter(f => (_caseOf(f) || {}).n).length : 0;
+  show('exp-aside-row', on && aside);
+  show('exp-notes-row', on && notes);
+  // An event of MISP is created by the organisation that imports it.
+  show('exp-org-row', on && exportFormat !== 'misp');
+  if (el('exp-aside-l')) el('exp-aside-l').textContent = _plural(t('exp.no_aside').replace('{n}', nfmt(aside)));
+  if (el('exp-notes-l')) el('exp-notes-l').textContent = t('exp.notes').replace('{n}', nfmt(notes));
+  if (el('exp-tlp')) el('exp-tlp').value = _exportTlp();
+  show('exp-print', exportFormat === 'report');
+}
+const _exportTlp = () => (exportTlp !== null ? exportTlp : exportFormat === 'report' ? '' : 'amber');
 
 function renderExportCategories() {
   const list = document.getElementById('exp-cat-list');
@@ -11541,7 +11781,7 @@ function renderExportCategories() {
   for (const f of _exportRows().rows) counts[f.category] = (counts[f.category] || 0) + 1;
   const cats = Object.keys(counts).sort();
   if (cats.length === 0) {
-    list.innerHTML = `<div class="exp-filters-hint">${esc(t('No findings'))}</div>`;
+    list.innerHTML = `<div class="exp-none">${esc(t('No findings'))}</div>`;
     return;
   }
   list.innerHTML = cats.map(c => `
@@ -11559,14 +11799,38 @@ function toggleExportCat(cat, checked) {
   else exportSkipCats.add(cat);
 }
 
-function renderExportFiltersHint() {
-  const { narrowed, rows } = _exportRows();
-  document.getElementById('exp-filters-hint').textContent = narrowed
-    ? t('exp.listed').replace('{n}', nfmt(rows.length)).replace('{m}', nfmt((allFindings || []).length))
-    : t('No filters active (will export all selected categories)');
-}
-
 function buildExportData() { return _exportRows().rows.filter(f => !exportSkipCats.has(f.category)); }
+
+// The whole of a value whose row shows the beginning.
+function _wholeValue(f) {
+  const [field] = VALUE_BEGINNINGS[f.category] || [], m = f.metadata || {}, rest = field ? String(m[field] || '') : '';
+  return !rest ? f.value : f.category === 'hidden_fields' ? `${m.name || ''}:${rest}` : rest;
+}
+/* What caseexport.js writes from: the scan, the findings chosen, and the words
+   of the page. Nothing of it goes to the server. */
+function _exportInput() {
+  const { pick, rows, left } = _exportRows(), job = _r2.job || {};
+  const list = rows.filter(f => !exportSkipCats.has(f.category));
+  if (pick !== 'listed') {
+    // The order of the report: its categories, then the level, then how often.
+    const at = new Map(_r2.found.map((c, i) => [c, i]));
+    list.sort((a, b) => at.get(a.category) - at.get(b.category) || _r2Rank(a) - _r2Rank(b) || (b.occurrences || 1) - (a.occurrences || 1));
+  }
+  const states = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
+  return {
+    scan: job, list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
+    by: exportFormat === 'misp' ? '' : exportOrg.trim(), tlp: _exportTlp(), notes: !!(document.getElementById('exp-notes') || {}).checked,
+    review: _caseOf, value: _wholeValue, label: catLabel, proof: _r2Proof, say: _r2StateSay,
+    // Not what only means something in WayTrace (how it was found, its level),
+    // nor the text and the length of a value that is written whole.
+    noted: (f) => _notedBeside(f).filter(([k, v]) => !['source', 'full_length', (VALUE_BEGINNINGS[f.category] || [])[0]].includes(k) && !(k === 'tier' && TIERS.includes(v))).map(([k, , parts]) => [_noteName(k), parts.filter(v => v !== 'true').map(v => (k === 'type' ? v.replace(/_/g, ' ') : k === 'index_answer' ? t(v === 'copy' ? 'note.index.copy' : 'note.index.never') : v))])
+      .concat([['MD5', 'md5'], ['SHA-256', 'sha256'], ['Shodan', 'shodan']].filter(([, k]) => f.metadata && f.metadata[k] != null && f.metadata[k] !== '').map(([name, k]) => [name, [String(f.metadata[k])]])),
+    state: (f) => states[_r2State(f)] || 'unknown', word: (f) => t(R2_STATE[_r2State(f)].label),
+    cats: _r2ScopeCats(), failed: _r2SourcesFailed(job.meta || {}),
+    t, plural: _plural, num: nfmt, lang: LANG === 'fr' ? 'fr' : 'en', version: WT_VERSION, now: new Date().toISOString(),
+    pause: () => new Promise(r => setTimeout(r, 0)),
+  };
+}
 
 // What makes a spreadsheet read a cell as a formula. The same list as
 // _FORMULA_LEAD in backend/routers/public.py, so the CSV built here and the
@@ -11575,39 +11839,14 @@ function buildExportData() { return _exportRows().rows.filter(f => !exportSkipCa
 // fold to their ASCII twin before deciding what a cell is.
 const _CSV_FORMULA_LEAD = /^[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/;
 
-// A line break of any kind. A Markdown value that keeps one can start a
-// heading, a list or a table of its own on the next line.
-const _MD_LINE_BREAKS = /[\r\n\v\f\u0085\u2028\u2029]+/g;
-
-/* A finding's value in the Markdown export, as inline code. Markdown is the
-   format that gets pasted into a written report, and a value is whatever an
-   archived page contained. Written as is, "![x](https://attacker.example/p.png)"
-   loads a remote image for every reader of that report, "[intranet](https://...)"
-   is a link in disguise, "<img ...>" passes through as HTML, and a line break
-   followed by "| a | b |" draws a table. Inside a code span nothing is markup.
-   The fence is one backtick longer than the longest run in the value, so the
-   value cannot close it, and line breaks become spaces, so it cannot leave
-   its line. Nothing else is touched: what stands between the fences is the
-   value as it was found, ready to be copied. */
-function _mdCode(value) {
-  const text = String(value == null ? '' : value).replace(_MD_LINE_BREAKS, ' ');
-  const longest = (text.match(/`+/g) || []).reduce((n, run) => Math.max(n, run.length), 0);
-  const fence = '`'.repeat(longest + 1);
-  // A code span drops one space on each side when it has one on both: that
-  // is what keeps a value's own first or last backtick apart from the fence,
-  // and it must not eat the spaces of a value that has them.
-  const pad = (text === '' || text[0] === '`' || text.endsWith('`')
-    || (text[0] === ' ' && text.endsWith(' '))) ? ' ' : '';
-  return fence + pad + text + pad + fence;
-}
-
-/* A short label in the Markdown export (domain, category name, date): kept
-   as text, on one line, with the characters Markdown and HTML act on escaped. */
-function _mdText(value) {
-  return String(value == null ? '' : value)
-    .replace(_MD_LINE_BREAKS, ' ')
-    .replace(/[\\`*_{}\[\]<>|~&!#]/g, '\\$&');
-}
+/* A value in Markdown is inline code, a label is text with its markup escaped
+   (caseexport.js). Markdown is the format that gets pasted into a written
+   report, and a value is whatever an archived page contained: written as is,
+   "![x](https://attacker.example/p.png)" loads a remote image for every reader
+   of that report, "[intranet](https://...)" is a link in disguise, "<img ...>"
+   passes through as HTML, and a line break followed by "| a | b |" draws a
+   table. */
+const _mdCode = CaseExport.mdCode, _mdText = CaseExport.mdText;
 
 function formatExport(findings, format) {
   // The case file goes with the findings, once there is one.
@@ -11703,35 +11942,63 @@ function formatExport(findings, format) {
   return '';
 }
 
-async function copyExport() {
-  const data = buildExportData();
-  const text = formatExport(data, exportFormat);
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast(t('Copied') + ' ' + nfmt(data.length) + ' ' + t(data.length === 1 ? 'finding' : 'findings'));
-  } catch (e) {
-    showToast(t('Copy failed'));
+/* The file the drawer asks for: { parts, name, mime, n }. The formats made
+   for somebody else are built a few milliseconds at a time, and the buttons
+   wait meanwhile: a second press would build it twice. */
+async function _exportFile() {
+  const domain = document.getElementById('res-domain').textContent || 'waytrace', fmt = exportFormat;
+  if (!_exportCase()) {
+    const data = buildExportData();
+    return { parts: [formatExport(data, fmt)], n: data.length, name: `${domain}-findings.${fmt === 'markdown' ? 'md' : fmt}`,
+      mime: fmt === 'json' ? 'application/json' : fmt === 'csv' ? 'text/csv' : 'text/markdown' };
+  }
+  const x = _exportInput(), made = await CaseExport.build(fmt, x);
+  return { parts: made.parts, n: x.list.length, name: `${domain}-${fmt}.${made.ext}`, mime: made.mime };
+}
+async function _exportBusy(ev, work) {
+  const foot = [...document.querySelectorAll('#export-drawer .exp-footer button')], b = ev && ev.currentTarget, label = b && b.textContent;
+  foot.forEach(x => { x.disabled = true; });
+  if (b) b.textContent = t('exp.busy');
+  try { return await work(); } catch (_) { showToast(t('exp.failed')); } finally {
+    foot.forEach(x => { x.disabled = false; });
+    if (b) { b.textContent = label; if (document.getElementById('export-drawer').classList.contains('open')) b.focus(); }
   }
 }
 
-function downloadExport() {
-  const data = buildExportData();
-  const text = formatExport(data, exportFormat);
-  const ext = exportFormat === 'markdown' ? 'md' : exportFormat;
-  const mime = exportFormat === 'json' ? 'application/json'
-    : exportFormat === 'csv' ? 'text/csv'
-    : 'text/markdown';
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  const domain = document.getElementById('res-domain').textContent || 'waytrace';
-  a.download = `${domain}-findings.${ext}`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast(t('Downloaded {n} findings').replace('{n}', data.length));
+function copyExport(ev) {
+  return _exportBusy(ev, async () => {
+    const f = await _exportFile(), ok = await copyText(f.parts.join(''), null);
+    showToast(ok ? t('Copied') + ' ' + nfmt(f.n) + ' ' + t(f.n === 1 ? 'finding' : 'findings') : t('Copy failed'));
+  });
+}
+
+function downloadExport(ev) {
+  return _exportBusy(ev, async () => {
+    const f = await _exportFile(), url = URL.createObjectURL(new Blob(f.parts, { type: f.mime }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast(t('Downloaded {n} findings').replace('{n}', nfmt(f.n)));
+  });
+}
+
+/* The report on paper: the same text, laid out as a sheet that takes the place
+   of the page while it prints (styles.css, .is-sheet). */
+function printExport(ev) {
+  return _exportBusy(ev, async () => {
+    const x = _exportInput(), sheet = document.getElementById('print-sheet');
+    if (x.list.length > EXPORT_PRINT_MAX) { showToast(t('exp.print_max').replace('{n}', nfmt(x.list.length)).replace('{m}', nfmt(EXPORT_PRINT_MAX))); return; }
+    sheet.innerHTML = (await CaseExport.build('sheet', x)).parts.join('');
+    document.body.classList.add('is-sheet');
+    const title = document.title;
+    document.title = `${x.scan.domain || 'waytrace'}-report`;   // the name a browser gives the PDF
+    window.addEventListener('afterprint', () => { document.body.classList.remove('is-sheet'); sheet.innerHTML = ''; document.title = title; }, { once: true });
+    window.print();
+  });
 }
 
 // Close on Escape
@@ -12154,13 +12421,16 @@ function _fdOutside(f) {
 /* What the extractor noted, by the name it gave it. A value is a filter on
    itself, a list has a line for each of its values. */
 const _r2IsArchive = (u) => /^https:\/\/web\.archive\.org\/web\/\d/.test(String(u || ''));
-function _fdNotes(f, line) {
+function _notedBeside(f) {
   const own = String(f.value);
   // A list of several stands for the first of them, kept beside it.
   const has = new Set(_r2Notes(f).map(n => n[0]));
   const skip = (k) => k === 'leak' || k === 'copy_url' || (k === 'context' && has.has('contexts')) || (k === 'form_action' && has.has('form_actions'));
   // Not what the value already says: a comment is noted whole beside itself.
-  return _r2Notes(f).filter(([k, v]) => !skip(k) && v !== own && !(v.length > 12 && own.includes(v)) && !['md5', 'sha256', 'shodan', 'image'].includes(k)).map(([k, , parts]) => {
+  return _r2Notes(f).filter(([k, v]) => !skip(k) && v !== own && !(v.length > 12 && own.includes(v)) && !['md5', 'sha256', 'shodan', 'image'].includes(k));
+}
+function _fdNotes(f, line) {
+  return _notedBeside(f).map(([k, , parts]) => {
     const some = _fdAll ? parts : parts.slice(0, 12);
     return line(_noteName(k), some.map(v => _fdNote(k, v)).join('')
       + (some.length < parts.length ? `<button type="button" class="btn-link" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(parts.length)))}</button>` : ''));
