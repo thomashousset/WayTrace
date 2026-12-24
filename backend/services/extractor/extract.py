@@ -37,6 +37,7 @@ from .helpers import (
     ts_to_month,
     update_entity,
 )
+from .link_keys import base_of, link_key, object_key, resolve
 from .patterns import (
     API_KEY_PATTERNS,
     CF_EMAIL_RE,
@@ -1257,7 +1258,7 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
         for match in pattern.finditer(ctx.raw_text):
             url = _bucket_url(match.group(0))
             # One object, whatever cache-busting parameter follows it.
-            key = url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0]
+            key = object_key(url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0])
             update_entity(ctx.accum["cloud_buckets"], key, ctx.month,
                           {"value": url, "bucket": bucket_key(url)})
 
@@ -1523,14 +1524,20 @@ def _cat_linked_documents(ctx: ExtractionContext) -> None:
         # href, otherwise viewers/proxies produce false positives.
         path_only = href.split("#", 1)[0].split("?", 1)[0]
         if _DOC_EXTENSIONS.search(path_only):
-            if path_only in seen:
+            # Known by where it leads: "bilan.pdf" is another document in
+            # another folder, and the same one once the site is in https.
+            address = resolve(base_of(ctx), path_only) or path_only
+            key = link_key(address)
+            if key in seen:
                 continue
-            seen.add(path_only)
+            seen.add(key)
+            # Said when the writing alone does not tell which file it is.
+            said = path_only.startswith("/") and key.startswith((ctx.domain + "/", "//")) or "//" in path_only
             ext = re.search(r'\.(\w+)$', path_only)
             ext_str = ext.group(1).lower() if ext else "unknown"
             update_entity(
-                ctx.accum["linked_documents"], path_only, ctx.month,
-                {"url": href, "extension": ext_str},
+                ctx.accum["linked_documents"], key, ctx.month,
+                {"url": href, "extension": ext_str, **({} if said else {"address": address})},
             )
 
 
@@ -1596,7 +1603,7 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
 
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
-    extract_meta_info(ctx.tree, ctx.month, ctx.accum)
+    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx))
 
 
 def _cat_hidden_fields(ctx: ExtractionContext) -> None:
@@ -1625,14 +1632,24 @@ def _cat_verification_tags(ctx: ExtractionContext) -> None:
         update_entity(ctx.accum["verification_tags"], key, ctx.month, tag)
 
 
+def _record_link(ctx: ExtractionContext, category: str, link: dict) -> None:
+    """Store a finding that is an address (``link["url"]``) under the key of
+    that address, once per page."""
+    key = link_key(resolve(base_of(ctx), link["url"]) or link["url"])
+    seen = ctx.cache.setdefault(f"links:{category}", set())
+    if key not in seen:
+        seen.add(key)
+        update_entity(ctx.accum[category], key, ctx.month, link)
+
+
 def _cat_iframe_sources(ctx: ExtractionContext) -> None:
     for iframe in extract_iframe_sources(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["iframe_sources"], iframe["url"], ctx.month, iframe)
+        _record_link(ctx, "iframe_sources", iframe)
 
 
 def _cat_js_urls(ctx: ExtractionContext) -> None:
     for js_url in extract_js_urls(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["js_urls"], js_url["url"], ctx.month, js_url)
+        _record_link(ctx, "js_urls", js_url)
 
 
 def _cat_connection_strings(ctx: ExtractionContext) -> None:
@@ -1652,7 +1669,7 @@ def _cat_favicons(ctx: ExtractionContext) -> None:
 
 def _cat_outgoing_links(ctx: ExtractionContext) -> None:
     for link in extract_outgoing_links(ctx.html, ctx.domain, tree=ctx.tree):
-        update_entity(ctx.accum["outgoing_links"], link["url"], ctx.month, link)
+        _record_link(ctx, "outgoing_links", link)
 
 
 def _cat_hosting(ctx: ExtractionContext) -> None:

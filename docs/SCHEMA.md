@@ -379,7 +379,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
-| `linked_documents` | `url` | `url`, `extension` | | LEAK |
+| `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |

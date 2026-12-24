@@ -11,9 +11,16 @@ import re
 from selectolax.parser import HTMLParser
 
 from .helpers import update_entity
+from .link_keys import link_key, resolve
 
 
-def extract_meta_info(tree: HTMLParser, month: str, accum: dict) -> None:
+def _address_key(base_url: str, href: str) -> str:
+    """What an address of the head is known by: the one it leads to
+    (link_keys.py), in lowercase as these keys always were."""
+    return link_key(resolve(base_url, href) or href).lower()
+
+
+def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "") -> None:
     """Extract site-level meta info and HTML head content.
 
     Covers (as prefixed keys in the meta_info accumulator):
@@ -54,7 +61,7 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict) -> None:
             update_entity(accum["meta_info"], f"og_type:{content.lower()}", month,
                           {"property": prop, "content": content[:120]})
         elif prop_lower == "og:url":
-            update_entity(accum["meta_info"], f"og_url:{content.lower()}", month,
+            update_entity(accum["meta_info"], f"og_url:{_address_key(base_url, content)}", month,
                           {"property": prop, "content": content[:300]})
 
         elif prop_lower in ("og:image", "twitter:image"):
@@ -113,20 +120,21 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict) -> None:
         if not href or len(href) < 3:
             continue
         if rel == "canonical":
-            update_entity(accum["meta_info"], f"canonical:{href.lower()}", month,
+            update_entity(accum["meta_info"], f"canonical:{_address_key(base_url, href)}", month,
                           {"property": "link:canonical", "content": href[:500]})
         elif rel == "alternate":
             hreflang = (node.attributes.get("hreflang") or "").strip().lower()
-            key = f"alternate:{hreflang}:{href.lower()}" if hreflang else f"alternate:{href.lower()}"
+            address = _address_key(base_url, href)
+            key = f"alternate:{hreflang}:{address}" if hreflang else f"alternate:{address}"
             update_entity(accum["meta_info"], key, month,
                           {"property": "link:alternate", "content": href[:500], "hreflang": hreflang})
         elif rel == "manifest":
-            update_entity(accum["meta_info"], f"manifest:{href.lower()}", month,
+            update_entity(accum["meta_info"], f"manifest:{_address_key(base_url, href)}", month,
                           {"property": "link:manifest", "content": href[:500]})
 
     base_node = tree.css_first("base[href]")
     if base_node is not None:
         base_href = (base_node.attributes.get("href") or "").strip()
         if base_href and len(base_href) >= 3:
-            update_entity(accum["meta_info"], f"base:{base_href.lower()}", month,
+            update_entity(accum["meta_info"], f"base:{_address_key('', base_href)}", month,
                           {"property": "base", "content": base_href[:500]})

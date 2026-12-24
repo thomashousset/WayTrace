@@ -115,7 +115,7 @@ def test_an_oversized_inline_script_is_read_up_to_the_limit(monkeypatch):
     monkeypatch.setattr(guards, "MAX_REGEX_TEXT_CHARS", 2_000)
     script = 'var a="https://api.acme-corp.fr/v1/first";' + "x=1;" * 800 + 'var b="https://api.acme-corp.fr/v1/second";'
     page, accum = _run(f"<html><body><script>{script}</script></body></html>")
-    urls = set(accum["js_urls"])
+    urls = {u["url"] for u in accum["js_urls"].values()}
     assert "https://api.acme-corp.fr/v1/first" in urls and "https://api.acme-corp.fr/v1/second" not in urls
     assert page["extraction"]["truncated"] is True
 
