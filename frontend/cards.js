@@ -113,10 +113,11 @@ const Cards = (() => {
         const d = v.replace(/\D/g, ''), s = String(m.siren || (d.length === 14 ? d.slice(0, 9) : d.length >= 9 ? d.slice(-9) : ''));
         return s ? { type: 'org', keys: ['siren:' + s] } : null;
       }
+      case 'company_registrations': return v ? { type: 'org', keys: ['reg:' + low(v)] } : null;     // the register is in the value
       case 'analytics_trackers': return low(v) === domain ? null : infra(tagKey(v, m.type));     // Plausible's account is the name of the site
       case 'adsense_ids': return m.type === 'adsense_publisher' || /pub-\d+$/i.test(v) ? infra(tagKey(v, '')) : null;
       case 'cloud_buckets': return infra(m.bucket || v ? 'bucket:' + low(m.bucket || v) : '');
-      case 'internal_ips': case 'subdomains': return host(v);
+      case 'internal_ips': case 'subdomains': case 'internal_hosts': return host(v);
       case 'related_domains': return host(m.domain);
       case 'connection_strings': return host(dbHost(v));
       case 'url_credentials': return host(m.host || dbHost(v));
@@ -179,7 +180,7 @@ const Cards = (() => {
   }
   const count = (l) => l.reduce((n, [a, b]) => n + b - a + 1, 0);
 
-  const RANK = ['persons', 'organizations', 'emails', 'usernames', 'social_profiles', 'messaging_handles', 'github_repos', 'french_business_ids', 'subdomains', 'internal_ips',
+  const RANK = ['persons', 'organizations', 'emails', 'usernames', 'social_profiles', 'messaging_handles', 'github_repos', 'french_business_ids', 'company_registrations', 'subdomains', 'internal_ips', 'internal_hosts',
     'analytics_trackers', 'adsense_ids', 'cloud_buckets'];
   const rank = (c) => { const i = RANK.indexOf(c); return i < 0 ? RANK.length : i; };
   const LIKE_MAX = 12;             // cards of one name written on each other; past it, only their number
@@ -283,7 +284,7 @@ const Cards = (() => {
       c.names = [...new Set(b.m.flatMap(i => alias.get(i) || []))].slice(0, 5);
       const kind = s.keys.length ? s.keys[0].slice(0, s.keys[0].indexOf(':')) : '';
       c.title = s.name || (c.type === 'person' && c.names.length === 1 ? c.names[0] : s.dom || (kind === 'host' || kind === 'login' ? s.keys[0].slice(kind.length + 1) : val(anchor)));
-      c.kind = c.type === 'person' ? (s.name || c.names.length === 1 ? 'person' : 'account') : c.type === 'org' ? (s.dom ? 'dom' : kind === 'siren' ? 'company' : 'org') : kind === 'host' || kind === 'bucket' ? kind : 'tag';
+      c.kind = c.type === 'person' ? (s.name || c.names.length === 1 ? 'person' : 'account') : c.type === 'org' ? (s.dom ? 'dom' : kind === 'siren' || kind === 'reg' ? 'company' : 'org') : kind === 'host' || kind === 'bucket' ? kind : 'tag';
       for (const i of b.m) of.set(i, c);
       list.push(c);
     }
@@ -368,7 +369,7 @@ const Cards = (() => {
     for (const k of s.keys) {
       const cut = k.indexOf(':'), kind = k.slice(0, cut), id = k.slice(cut + 1);
       if (kind === 'login') { if (letters(id).length >= WORD_MIN) out.push([kind, '~' + letters(id), id]); }
-      else if (kind === 'email' || kind === 'host' || kind === 'siren') out.push([kind, id, id]);
+      else if (kind === 'email' || kind === 'host' || kind === 'siren' || kind === 'reg') out.push([kind, id, id]);
       else if (kind === 'tag') { const own = id.split(' ').pop(); out.push([kind, own, own]); }
       else if (kind === 'bucket') { const name = id.split(':').pop().split('/')[0]; if (name.length >= WORD_MIN) out.push([kind, name, name]); }
     }

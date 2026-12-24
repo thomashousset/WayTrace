@@ -1442,6 +1442,27 @@ const I18N_EN = {
   'pv.none.internal': "Nothing is offered: it names an account and a server of the target.",
   'pv.none.code': "Nothing is offered: code often quotes a secret.",
   'pv.none.local': "Nothing is offered: it means something in this report only.",
+  // Where a name was read, and the other words the extractor notes.
+  'kw.persons.text:civility': "a title before it (Mr, Mrs, Dr)",
+  'kw.persons.text:role': "a role beside it",
+  'kw.persons.text:table': "a table of people",
+  'kw.persons.text:card': "a team page",
+  'kw.persons.text:comment': "signature of a comment",
+  'kw.persons.text:author': "link to an author's page",
+  'kw.persons.text:data': "the page's data",
+  'kw.persons.text:sender': "sender of a message",
+  'kw.persons.text:mailbox': "spelt by an address of the page",
+  'kw.persons.json-ld:Person': "structured data",
+  'kw.persons.json-ld:author-str': "author in the structured data",
+  'kw.persons.meta:author': "author meta tag",
+  'kw.persons.html:class': "byline",
+  'kw.internal_hosts.suffix': "internal domain",
+  'kw.internal_hosts.url': "link",
+  'kw.internal_hosts.share': "network share",
+  'kw.company_registrations.register': "register",
+  'kw.company_registrations.vat': "VAT",
+  'kw.company_registrations.tax_id': "tax number",
+  'pv.none.host': "Nothing is offered: this name only exists inside the network of the target.",
   'pv.none.private': "Nothing is offered: a private address does not exist outside.",
   'pv.none.comment': "Nothing is offered: this comment may hold an identifier.",
   'pv.none.bank': "Nothing is offered: nothing justifies giving a bank account to anyone.",
@@ -1872,6 +1893,7 @@ const I18N_EN = {
   'cd.w.tag': "the account {v}",
   'cd.w.bucket': "the bucket {v}",
   'cd.w.siren': "the company number {v}",
+  'cd.w.reg': "the company number {v}",
   'cd.w.vendor': "the same account, on the same service",
   'cd.w.dom': "a shared mailbox at {v}",
   'cd.w.gravatar': "this hash is that of {v}",
@@ -2237,6 +2259,7 @@ const I18N_EN = {
   'cmp.one.disappeared': "Absent",
   'cmp.one.changed': "Changed",
   'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
+  'cmp.silent_x': "Show {n} values that a difference between two versions of WayTrace may explain, and not the site.",
   'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
   'cmp.span': "Period of the pages",
   'cmp.index_last': "Latest capture",
@@ -2244,6 +2267,7 @@ const I18N_EN = {
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
   'cmp.note': "The two scans may not have read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
   'cmp.older.before': "The earlier scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture that scan could not yet see says so. Some values may appear only because the newer version recognises them.",
+  'cmp.extractor': "These two scans were made by two versions of WayTrace that do not recognise the same values. A value only one of them has, on a page both read, may come from that and not from the site: these are folded at the end of each list. A value is called changed only when a capture the earlier scan could not yet see says so.",
   'cmp.older.after': "The later scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture the earlier scan could not yet see says so. Some values may be absent only because the older version does not recognise them.",
   'cmp.appeared': "Appeared",
   'cmp.disappeared': "Absent",
@@ -2259,7 +2283,6 @@ const I18N_EN = {
   'cmp.ns.both': "By either scan",
   'cmp.truncated': "This list is cut at the limit.",
   'cmp.others': "Show the {n} others",
-  'cmp.silent_x': "Show {n} values that a difference between two versions of WayTrace may explain, and not the site.",
   'cmp.all': "Show up to 1,000",
   'cmp.abs.newer_than_scan': "newer than the earlier scan",
   'cmp.abs.newer_than_scan_t': "First seen after the latest capture the earlier scan could see: it could not have found it.",
@@ -2267,11 +2290,12 @@ const I18N_EN = {
   'cmp.abs.not_reread_t': "The other scan did not read the page this value was found on. Its absence says nothing.",
   'cmp.abs.reread_before': "page read, older captures only",
   'cmp.abs.reread_before_t': "The other scan read that page, but only at captures older than this value's sightings.",
-  'cmp.extractor': "These two scans were made by two versions of WayTrace that do not recognise the same values. A value only one of them has, on a page both read, may come from that and not from the site: these are folded at the end of each list. A value is called changed only when a capture the earlier scan could not yet see says so.",
   'cmp.abs.reread_after': "page read again without the value",
   'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
   'cmp.abs.maybe_not_searched': "perhaps not searched",
   'cmp.abs.maybe_not_searched_t': "The other scan found nothing in this category and did not record whether it searched it, or it did not search another category that also fills this one.",
+  'cmp.abs.other_extractor': "other version of WayTrace",
+  'cmp.abs.other_extractor_t': "The other scan read that page with another version of WayTrace, which may not recognise this value, or no longer take it for one. It is no proof of a change on the site.",
   'cmp.abs.unknown': "cannot tell",
   'cmp.abs.unknown_t': "No source page, or a scan from before the pages read were recorded.",
   'cmp.abs.not_listed': "not listed by the other index",
@@ -2294,8 +2318,6 @@ const I18N_EN = {
   'cmp.err.not_found': "One of the two scans does not exist, or no longer exists.",
   'cmp.err.expired': "One of the two scans has expired.",
   'cmp.err.error': "The comparison could not be read.",
-  'cmp.abs.other_extractor': "other version of WayTrace",
-  'cmp.abs.other_extractor_t': "The other scan read that page with another version of WayTrace, which may not recognise this value, or no longer take it for one. It is no proof of a change on the site.",
   'cmp.back': "Back to the report",
   // Common Crawl, a second archive.
   'cc.src.h': "Archive",
@@ -3623,6 +3645,26 @@ const I18N = {
     'pv.none.internal': "Rien n'est proposé : elle nomme un compte et un serveur de la cible.",
     'pv.none.code': "Rien n'est proposé : du code cite souvent un secret.",
     'pv.none.local': "Rien n'est proposé : cela n'a de sens que dans ce rapport.",
+    'kw.persons.text:civility': "une civilité devant (M., Mme, Dr)",
+    'kw.persons.text:role': "une fonction à côté",
+    'kw.persons.text:table': "un tableau de personnes",
+    'kw.persons.text:card': "une page d'équipe",
+    'kw.persons.text:comment': "signature d'un commentaire",
+    'kw.persons.text:author': "lien vers une page d'auteur",
+    'kw.persons.text:data': "les données de la page",
+    'kw.persons.text:sender': "expéditeur d'un message",
+    'kw.persons.text:mailbox': "épelé par une adresse de la page",
+    'kw.persons.json-ld:Person': "données structurées",
+    'kw.persons.json-ld:author-str': "auteur dans les données structurées",
+    'kw.persons.meta:author': "balise meta author",
+    'kw.persons.html:class': "signature d'article",
+    'kw.internal_hosts.suffix': "domaine interne",
+    'kw.internal_hosts.url': "lien",
+    'kw.internal_hosts.share': "partage réseau",
+    'kw.company_registrations.register': "registre",
+    'kw.company_registrations.vat': "TVA",
+    'kw.company_registrations.tax_id': "numéro fiscal",
+    'pv.none.host': "Rien n'est proposé : ce nom n'existe qu'à l'intérieur du réseau de la cible.",
     'pv.none.private': "Rien n'est proposé : une adresse privée n'existe pas à l'extérieur.",
     'pv.none.comment': "Rien n'est proposé : ce commentaire contient peut-être un identifiant.",
     'pv.none.bank': "Rien n'est proposé : rien ne justifie de confier un compte bancaire à quelqu'un.",
@@ -4054,6 +4096,7 @@ const I18N = {
     'cd.w.tag': "le compte {v}",
     'cd.w.bucket': "le bucket {v}",
     'cd.w.siren': "le numéro d'entreprise {v}",
+    'cd.w.reg': "le numéro d'entreprise {v}",
     'cd.w.vendor': "le même compte, sur le même service",
     'cd.w.dom': "une boîte partagée de {v}",
     'cd.w.gravatar': "cette empreinte est celle de {v}",
@@ -4419,6 +4462,7 @@ const I18N = {
     'cmp.one.disappeared': "Absente",
     'cmp.one.changed': "Changée",
     'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
+    'cmp.silent_x': "Afficher {n} valeurs qu'une différence entre deux versions de WayTrace peut expliquer, et non le site.",
     'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
     'cmp.span': "Période des pages",
     'cmp.index_last': "Dernière capture",
@@ -4426,6 +4470,7 @@ const I18N = {
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
     'cmp.note': "Les deux scans n'ont pas forcément lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
     'cmp.older.before': "Le scan le plus ancien a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que ce scan ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'apparaître que parce que la nouvelle version les reconnaît.",
+    'cmp.extractor': "Ces deux scans ont été faits par deux versions de WayTrace qui ne reconnaissent pas les mêmes valeurs. Une valeur qu'un seul des deux possède, sur une page que les deux ont lue, peut venir de là et non du site : elles sont repliées à la fin de chaque liste. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre.",
     'cmp.older.after': "Le scan le plus récent a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'être absentes que parce que la version antérieure ne les reconnaît pas.",
     'cmp.appeared': "Apparues",
     'cmp.disappeared': "Absentes",
@@ -4452,6 +4497,8 @@ const I18N = {
     'cmp.abs.reread_after_t': "L'autre scan a lu cette page à une capture aussi récente que la dernière où la valeur apparaît, ou plus tard, et ne l'y a pas trouvée.",
     'cmp.abs.maybe_not_searched': "peut-être pas cherchée",
     'cmp.abs.maybe_not_searched_t': "L'autre scan n'a rien trouvé dans cette catégorie et n'a pas enregistré s'il l'a cherchée, ou il n'a pas cherché une autre catégorie qui la remplit aussi.",
+    'cmp.abs.other_extractor': "autre version de WayTrace",
+    'cmp.abs.other_extractor_t': "L'autre scan a lu cette page avec une autre version de WayTrace, qui ne reconnaît peut-être pas cette valeur, ou ne la retient plus. Ce n'est pas la preuve d'un changement du site.",
     'cmp.abs.unknown': "impossible à dire",
     'cmp.abs.unknown_t': "Pas de page source, ou un scan d'avant l'enregistrement des pages lues.",
     'cmp.abs.not_listed': "absente de l'autre index",
@@ -4462,7 +4509,6 @@ const I18N = {
     'cmp.f.met': "occurrences",
     'cmp.f.presence': "présence",
     'cmp.f.state': "état",
-    'cmp.silent_x': "Afficher {n} valeurs qu'une différence entre deux versions de WayTrace peut expliquer, et non le site.",
     'cmp.f.captures': "captures",
     'cmp.f.last_ok': "dernier 200",
     'cmp.urls.none.before': "Le scan le plus ancien n'a pas d'inventaire d'URL.",
@@ -4470,7 +4516,6 @@ const I18N = {
     'cmp.urls.none.both': "Aucun des deux scans n'a d'inventaire d'URL.",
     'cmp.err.h': "Ces deux scans ne peuvent pas être comparés",
     'cmp.err.same_scan': "Un scan comparé à lui-même ne montre aucun changement.",
-    'cmp.extractor': "Ces deux scans ont été faits par deux versions de WayTrace qui ne reconnaissent pas les mêmes valeurs. Une valeur qu'un seul des deux possède, sur une page que les deux ont lue, peut venir de là et non du site : elles sont repliées à la fin de chaque liste. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre.",
     'cmp.err.different_domains': "Seuls deux scans du même domaine peuvent être comparés.",
     'cmp.err.not_completed': "Seuls des scans terminés peuvent être comparés.",
     'cmp.err.not_found': "L'un des deux scans n'existe pas, ou plus.",
@@ -4497,8 +4542,6 @@ const I18N = {
     'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
     'cc.mode.p': "Avec une autre archive que la Wayback Machine, le serveur choisit lui-même les captures : toutes celles qui diffèrent, jusqu'au plafond de cette instance, pour la Wayback Machine, et un nombre plus bas pour Common Crawl. Les profondeurs ne s'appliquent pas ; les mots écartés et les catégories comptent toujours.",
-    'cmp.abs.other_extractor': "autre version de WayTrace",
-    'cmp.abs.other_extractor_t': "L'autre scan a lu cette page avec une autre version de WayTrace, qui ne reconnaît peut-être pas cette valeur, ou ne la retient plus. Ce n'est pas la preuve d'un changement du site.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
     'cc.by_archive': "Vue par chaque archive",
     'cc.caps1': "1 capture",
@@ -9650,7 +9693,16 @@ function _r2Chip(f) {
   return ` <span class="r2-chip">${esc(_r2Short(word, 28))}</span>`;
 }
 // What a sensitive file is, in the words the list of addresses has for it.
-function _r2KindWord(cat, k) { return (cat === 'sensitive_paths' ? _urlSensLabel(k) : String(k)).replace(/_/g, ' '); }
+function _r2KindWord(cat, k) { return (_r2Word(cat, 'kind', k) || String(k)).replace(/_/g, ' '); }
+// The extractor's own word for a noted field, in the reader's language; ''
+// where what is noted was read on a page, or is a name.
+function _r2Word(cat, field, v) {
+  if (field === 'read_in') return SiteFiles.kind(v);
+  if (field !== (cat === 'persons' ? 'context' : 'kind')) return '';
+  if (cat === 'sensitive_paths') return _urlSensLabel(v);
+  const key = `kw.${cat}.${v}`, w = t(key);
+  return w === key ? '' : w;
+}
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
   if (!s || typeof s !== 'string') return null;
@@ -11867,8 +11919,8 @@ function _r2Head() {
 }
 const _R2_TD = {
   cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
-  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), v = f.category === 'sensitive_paths' ? _r2KindWord(f.category, own) : own, w = _r2Short(v, 160);
-    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
+  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), word = _r2Word(f.category, _r2.noteCol, own), v = (word || own).replace(/_/g, word ? ' ' : '_'), w = _r2Short(v, 160);
+    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) && !word ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
   page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
   // Where a row is not a line of cells, both dates are written here, as one
@@ -11950,7 +12002,7 @@ function _r2GroupsOf(f, by) {
   if (by === 'site') return facet('site', 'rp.g.nosite');
   if (by.startsWith('f:')) {
     const name = by.slice(2), own = _r2Notes(f).find(n => n[0] === name);
-    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short(v.replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
+    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short((_r2Word(f.category, name, v) || v).replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
   }
   const p = _r2PagesOf(f)[0], addr = _r2Read.pages(f)[0];
   if (!p || !addr) return none('rp.g.nopage');
@@ -13580,13 +13632,12 @@ function _notedBeside(f) {
 function _fdNotes(f, line) {
   return _notedBeside(f).map(([k, , parts]) => {
     const some = _fdAll ? parts : parts.slice(0, 12);
-    return line(_noteName(k), some.map(v => _fdNote(k, v)).join('')
+    return line(_noteName(k), some.map(v => _fdNote(k, v, _r2Word(f.category, k, v))).join('')
       + (some.length < parts.length ? `<button type="button" class="btn-link" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(parts.length)))}</button>` : ''));
   }).join('');
 }
-function _fdNote(k, v) {
+function _fdNote(k, v, word) {
   if (v === 'true') return esc(t('note.yes'));
-  const word = k === 'read_in' ? SiteFiles.kind(v) : '';
   if (k === 'index_answer') return esc(t(v === 'copy' ? 'note.index.copy' : 'note.index.never'));
   const s = String(v), flat = s.length <= 200 && !/[\r\n]/.test(s), when = /\.(exp|iat|nbf|auth_time)$/.test(k) && /^\d{9,10}$/.test(s) ? new Date(Number(s) * 1000).toISOString().slice(0, 10) : '';
   const copy = `<button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`;

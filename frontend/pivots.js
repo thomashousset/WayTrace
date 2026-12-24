@@ -223,7 +223,7 @@ const Pivots = (() => {
     server_paths: { inside: ['page', 'os_user'], outside: [], none: 'local' },
     sensitive_paths: { inside: ['page', 'kind'], outside: [['wayback', WB('{url}')], ['target', '{url}']] },
     directory_listings: { inside: ['page'], outside: [['wayback', WB('{url}*')], ['target', '{url}']] },
-    internal_hosts: { inside: ['page', 'kind'], outside: [], none: 'internal' },
+    internal_hosts: { inside: ['page', 'kind'], outside: [], none: 'host' },
     internal_ips: { inside: ['net', 'page'], outside: [], none: 'private' },
     html_comments: { inside: ['page'], outside: [['ghcode', GH('{excerpt}'), 'harmless']], none: 'comment' },
     hidden_fields: { inside: ['form_action', 'page', 'name'], outside: [], none: 'local' },
