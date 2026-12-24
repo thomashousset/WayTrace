@@ -197,14 +197,14 @@ class Judge:
             return (_WWW_RE.match(url) is not None) == key[0] or page.admits(timestamp)
 
         listed = {c[0] for of in (self._of.get(key, ()), self._of.get(page.sibling, ())) for c in of}
-        last_ok = ""
+        last_there = ""      # of all the forms: a 200, or an answer the index does not give
         gone = []
         for e in entries:
             urls = e[COL["urls"]]
             ok = e[COL["last_ok"]]
             if ok is not None:
                 timestamp = f"{ok[0]:014d}"
-                last_ok = max(last_ok, timestamp)
+                last_there = max(last_there, timestamp)
                 if timestamp not in listed and speaks(urls[ok[1]], timestamp):
                     captures.append((timestamp, 0))
             if e[COL["gone"]] is not None:
@@ -212,14 +212,16 @@ class Judge:
                 gone.append((f"{ts:014d}", urls[form]))
             for status, _first, last, _count in e[COL["statuses"]]:
                 timestamp = f"{last:014d}"
-                if status == 0 and timestamp not in listed:
+                if status == 0:
                     # A capture the index gives no status for, most often one
                     # that repeats an earlier one: there, and not read.
-                    captures.append((timestamp, 0))
+                    last_there = max(last_there, timestamp)
+                    if timestamp not in listed:
+                        captures.append((timestamp, 0))
                 elif status >= 400:
                     page.unsure = max(page.unsure, timestamp)
         page.gone = min(((timestamp, url_inventory.WAYBACK.format(ts=timestamp, url=url)) for timestamp, url in gone
-                         if timestamp > last_ok and speaks(url, timestamp)), default=None)
+                         if timestamp > last_there and speaks(url, timestamp)), default=None)
 
     # -- one value -----------------------------------------------------------
 

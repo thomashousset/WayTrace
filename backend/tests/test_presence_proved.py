@@ -226,6 +226,17 @@ def test_a_page_moved_to_the_same_address_with_a_slash_is_not_gone(scan):
     assert _said(_jane(scan(caps)[0])) == ("quiet", "2019-01-01")
 
 
+def test_a_repeated_capture_of_the_address_with_a_slash_is_a_page_still_there(scan):
+    """The index gives no status for a capture that repeats an earlier one.
+    One of /contact/, two years after /contact answered 404, was left out of
+    the question: the value was "gone since 2016", its page archived in 2018."""
+    results, _, _ = scan([cap("20120601", W + "/contact", JANE), cap("20140601", W + "/contact/", "autre"),
+                          cap("20160601", W + "/contact", status="404"),
+                          cap("20180601", W + "/contact/", mime="warc/revisit", status="-", digest="Z" * 32), OTHER])
+    jane = _jane(results)
+    assert _said(jane) == ("unread", "2014-06-01") and jane["unread"] == 1
+
+
 def test_an_error_that_may_pass_proves_nothing(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20200101", W + "/contact", status="503"), OTHER]
     assert "presence" not in _jane(scan(caps)[0])
