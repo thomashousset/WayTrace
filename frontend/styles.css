@@ -1790,6 +1790,8 @@
        detail in its title and in the panel. */
     .src-b { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 16px; padding: 0 3px;
       border: 1px solid var(--border); border-radius: var(--radius-sm); font: var(--fw-medium) var(--fs-2xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .c-val .src-b { margin-left: var(--sp-1-5); }
+    .c-val .src-b + .src-b { margin-left: 3px; }
     .src-b-commoncrawl { border-color: var(--border-strong); color: var(--text-dim); }
     .fd-section-label.fd-srcs { margin-top: var(--sp-4); }
 
@@ -2223,6 +2225,12 @@
     .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
     .dt thead .c-sel { padding-top: 0; }
     .dt .c-cat { width: calc(184px * var(--tk)); }
+    /* A name longer than its column takes a second line, as the value does. */
+    @media (min-width: 1200px) {
+      .findings .c-cat .lvl { align-items: flex-start; height: auto; }
+      .findings .c-cat .lvl-w { white-space: normal; }
+      .findings .c-cat .shape { margin-top: .5em; }
+    }
     .dt .c-note { width: calc(190px * var(--tk)); }
     .dt tbody .c-note { overflow-wrap: anywhere; }
     .dt .c-note code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-sm); }
@@ -2298,7 +2306,7 @@
 
     /* The bar under a capped list: a count, then "show more" and "show all". */
     .r2-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
-    .r2-more-row > td { padding: 0; border-bottom: 0; }
+    .dt tbody .r2-more-row > td { height: auto; padding: 0; border-bottom: 0; }
     .r2-more-lanes { padding-left: 0; padding-right: 0; }
     .r2-morebtn:disabled { cursor: progress; }
 
@@ -2415,14 +2423,19 @@
       .findings .c-first { order: 6; }
       .findings .c-last { order: 7; }
       .findings .c-last::before { content: "\2192\00a0"; color: var(--text-faint); }
+      /* From and to are one piece, never cut between two lines; a value seen
+         once has a single date. */
+      .findings > tbody > tr.r2-row > td.c-first.t-date:has(~ .c-last) { display: none; }
+      .findings > tbody > tr.r2-row > td.c-first ~ td.c-last.t-date { margin-left: 0; }
+      .findings > tbody > tr.r2-row > td.c-first ~ td.c-last::before { content: none; }
+      .findings > tbody > tr.r2-row > td.c-first ~ td.c-last[data-from]::before { content: attr(data-from) "\00a0\2192\00a0"; color: inherit; }
       .findings .c-occ { order: 8; text-align: right; }
       .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
       .findings > tbody > tr.r2-row > td.c-src { display: none; }
       .findings .c-links { order: 9; }
       .findings > tbody > tr.r2-domrow { padding-left: var(--sp-2); }  /* no box to tick */
-      .findings .lvl-w { max-width: 132px; }
       .findings > tbody > tr.r2-more-row { display: block; }
-      .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
+      .findings > tbody > tr.r2-more-row > td { display: block; height: auto; padding: 0 var(--sp-2) var(--sp-2); border: 0; }
     }
     /* ---- The reader's display (display.js, data-* on <html>) ----
        The menu: one question a block, its answers as words. */
@@ -2467,7 +2480,8 @@
       :root[data-view="compact"] .findings .c-last { order: 2; }
       :root[data-view="compact"] .findings .c-copy { order: 3; margin: 0; align-self: center; }
       :root[data-view="compact"] .findings .c-copy .src-link { display: none; }
-      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-sel { top: 0; bottom: 0; display: flex; align-items: center; padding: 0; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-sel { top: 0; bottom: 0; display: flex; align-items: center; height: auto; padding: 0; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-last.t-date::before { content: none; }
     }
 
     /* List: the whole value across, what qualifies it on a line under it. */
@@ -2602,15 +2616,28 @@
       :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-cat, :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-occ { display: none; }
       /* Two lines, not three: the second holds the state, the trace and
          both dates in 320px. */
-      .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
-      .findings .trace { min-width: 36px; }
-      :where(:root[data-cols="default"][data-view="table"]) .findings.has-note > tbody > tr.r2-row > td.c-trace { display: none; }
-      /* Sorting and gathering side by side, each name over its choice. */
-      .r2-dtools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); width: 100%; margin-left: 0; }
-      .r2-dtools label { display: grid; flex: 1; gap: 2px; }
-      .r2-dtools .r2-sortby { align-items: end; }
-      .r2-dtools select { width: 100% !important; max-width: none !important; }
-      .r2-dtools .r2-copycol { justify-self: start; padding-left: 0; }
+      .findings > tbody > tr.r2-row { column-gap: var(--sp-2); min-height: 72px; padding-right: 44px; }
+      :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-trace { display: none; }
+      /* Copy over open, at the right edge: the value and the line under it
+         have the same width, and each button half the height of the row. */
+      :root:not([data-view="values"]) .findings > tbody > tr.r2-row > td.c-copy.c-copy { position: absolute; top: 0; bottom: 0; right: -8px; display: flex; flex-direction: column; align-self: stretch; width: 44px; margin: 0; padding: 0; }
+      .findings > tbody > tr.r2-row .r2-copy { flex: 1 1 0; width: 100%; height: auto; max-height: 48px; }
+      :root[data-view] .findings > tbody > tr.r2-row > td.c-val.c-val { flex: 1 1 100%; }
+      /* The name of the list and its copy on one line, then sorting and
+         gathering side by side, each name over its choice. How many of the
+         rows are drawn is said where they stop. */
+      .r2-dhead { position: relative; align-items: baseline; gap: 0 var(--sp-2); }
+      .r2-dhead:has(.r2-copycol) > .r2-name { max-width: calc(100% - 180px); }
+      .r2-dhead > .r2-filtered { display: none; }
+      .r2-dhead:has(.r2-dtools)::after { content: ""; order: 1; flex-basis: 100%; }
+      .r2-dtools { display: contents; }
+      .r2-dtools > label, .r2-dtools label { display: grid; flex: 1 1 0; gap: 2px; }
+      .r2-dtools > .r2-sortby, .r2-dtools > .r2-groupby { flex: 1 1 calc(50% - var(--sp-2)); order: 2; min-width: 0; }
+      .r2-dtools > .r2-sortby { align-items: end; }
+      .r2-dtools select.input { width: 100%; max-width: none; padding-inline: var(--sp-2) 18px; }
+      .r2-dtools > .r2-copycol { position: absolute; top: calc(12px - var(--h-sm) / 2); right: 0; padding: 0; }
+      .r2-dhead + .r2-ddesc { margin-top: var(--sp-2); }
+      .r2-dhead > .r2-filterbtn { order: 1; flex-basis: 100%; text-align: left; }
       /* A line of the timeline takes two: the category and its count, then
          its years under them. The axis stays, alone, as the head. */
       .tl-dt, .tl-dt thead, .tl-dt tbody { display: block; }
@@ -2797,6 +2824,17 @@
       .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
       .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
       .ms-filter { flex: 1 1 100%; }
+    }
+
+    /* On a phone the value has the line, but for the year it was last seen:
+       the copy is in the detail a touch opens, and in the selection. */
+    @media (max-width: 639px) {
+      :root[data-view="list"] .findings > tbody > tr.r2-row { padding-right: 44px; }
+      :root[data-view="list"][data-cols="default"] .findings > tbody > tr.r2-row > td.c-trace.c-trace { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row { min-height: 38px; padding-right: 0; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-copy.c-copy, :root[data-view="compact"] .findings :is(.c-mo, .r2-chip) { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-val.c-val { flex: 1 1 0; }
+      :root[data-view="values"] .findings > tbody > tr.r2-row { min-height: 0; padding-right: 0; }
     }
 
     /* A finger: what is pressed in a line is as tall as the line. */
