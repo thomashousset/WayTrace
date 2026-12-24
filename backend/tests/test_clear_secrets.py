@@ -65,13 +65,13 @@ def test_a_finding_shows_the_name_it_was_given_under():
 def test_a_doubtful_word_is_masked_where_it_stands_and_nowhere_else():
     """"tilleul" may be the password; it is also a tree of the page."""
     text = _searchable_text("<p>Identifiant : chorale<br>Mot de passe : tilleul</p><p>Le tilleul de la place</p>")
-    assert text == "Identifiant : chorale Mot de passe : **** Le tilleul de la place"
+    assert text == "Identifiant : chorale\nMot de passe : ****\nLe tilleul de la place"
 
 
 def test_a_password_is_masked_where_only_the_page_shows_that_its_line_ends():
-    # The text of the page puts the next line after it, without a break.
+    # The passwords are looked for in the text of the page on one line.
     text = _searchable_text("<p>Identifiant : chorale<br>Mot de passe : tilleul<br>Retour aux partitions</p>")
-    assert "tilleul" not in text and text.endswith("**** Retour aux partitions")
+    assert "tilleul" not in text and text.endswith("****\nRetour aux partitions")
 
 
 def test_other_categories_quote_it_masked():

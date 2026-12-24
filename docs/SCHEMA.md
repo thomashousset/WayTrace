@@ -137,6 +137,7 @@ timings are measurements, not promises.
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
 | `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
+| `text_lines` | boolean | The text of the pages is kept with its line breaks, which the comparison of two captures of a page reads. Absent from the scans made before 3.1, whose texts are on one line. |
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
 | `connections_opened` | integer or null | Connections the download opened. |
 | `pages_redated` | integer | Pages archive.org answered with another capture than the one asked for (the nearest it could give). Each is dated by the capture received, not by the one asked for. |
