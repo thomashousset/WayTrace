@@ -18,15 +18,18 @@ step, no third-party host.
 What it does:
 
 - Home, scope (years, depth, subdomains and pages left out before launching),
-  scan history, and a Settings page on a self-hosted instance. Views are hash
-  routes (`#/scope`, `#/history`, `#/config`, `#/s/<url_id>`).
+  scan history, the comparison of two scans, and a Settings page on a
+  self-hosted instance. Views are hash routes (`#/scope`, `#/history`,
+  `#/config`, `#/s/<url_id>`, `#/compare/<url_id>/<url_id>`).
 - Follows a scan by polling `GET /api/s/{url_id}`: every second while it
   runs, every two seconds while it waits in the queue. The same address
   returns the report once the scan is finished.
-- The report: one section per extraction category, a filter over the whole
-  report, a search in the text of the archived pages, the Activity view.
-- Exports: JSON, CSV and a standalone HTML file from the server, and JSON,
-  CSV or Markdown built in the browser from the findings already in the page.
+- The report: the strata, the table of the findings with its search field, its
+  filters and its groups, the detail of a finding, the timeline, the addresses
+  of the site, the text of the archived pages, the highlights.
+- Exports: JSON, JSON Lines, CSV and a standalone HTML file from the server, and
+  JSON, CSV or Markdown built in the browser from the findings already in the
+  page.
 
 To work on it, run the backend (see the root [README](../README.md)) and open
 <http://localhost:8000>. These files are read again when they change, so a

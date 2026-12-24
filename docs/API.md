@@ -47,8 +47,10 @@ same bytes at the same URL (`null` when the index gives no digest). A scan
 handed several of them downloads one.
 
 **Errors:** `503` with `error: "archive_paused"` while requests to archive.org
-are paused, `502` when the index could not be read, with `detail.error` one of
-`archive_paused`, `cdx_refused` (archive.org does not serve this domain),
+are paused, or `"archive_busy_local"` while another WayTrace process of this
+machine (a command-line scan) has its turn with archive.org, both with
+`retry_after` in seconds; `502` when the index could not be read, with
+`detail.error` one of `cdx_refused` (archive.org does not serve this domain),
 `cdx_malformed`, `cdx_timeout`, `cdx_error`, `unexpected`, and a sentence in
 `detail.message`.
 
@@ -240,7 +242,7 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}` | The scan: progress while it runs (see above), then `status`, `meta` (counts, coverage, dates), `results` (one list per category, plus `highlights`) and `pages`, the captures read: each finding carries the numbers of those that show it (see [SCHEMA.md](SCHEMA.md#the-captures-read)). Compressed with gzip when the client accepts it. |
 | `GET /api/s/{url_id}/search?q=...&limit=50` | Full-text search inside the scan's archived pages. Returns `results`, `count`, and `pages_indexed`, `pages_scraped` and `partial`, which say how much of the scan the search covers. |
 | `GET /api/s/{url_id}/export.html` | Standalone HTML report (offline viewing). The favicons the scan kept are embedded in it as `data:` images, and from the URL inventory the addresses shown removed then those with a sensitive name, 300 at most; it loads nothing from anywhere. |
-| `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta`, `pages` and `results` as JSON. |
+| `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta`, `pages` and `results` as JSON. A failed scan has `meta.error`, and `{}` for `results`. |
 | `GET /api/s/{url_id}/export.jsonl` | JSON Lines (`application/x-ndjson`): a `scan` record, then one `finding` record per line, with the same keys for every category. The format of `python -m waytrace scan --format jsonl`; fields in [SCHEMA.md](SCHEMA.md). |
 | `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source`, `captures`, `presence`, `presence_at`, `proof`: the first capture that shows the value, the last one, and how many do; then `presence`, `presence_at` and `proof`, whether it is still there, the day that settles it and the address of the capture that proves it (empty where nothing is said, and for a scan saved before they were kept, `presence` aside). A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
 | `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
@@ -531,6 +533,7 @@ owned by an account, nothing to anyone else.
 |---|---|
 | `GET /api/health` | `{ status, active_jobs, uptime_seconds, version, commit, built_at, instance }`. `commit` and `built_at` are empty outside a Docker build. `instance` is a salted hash of the instance id (not the id archive.org sees): the command line compares it with its own to tell a server working in another database, which does not take turns with it. |
 | `GET /api/stats` | `{ total_scans_run, active_jobs }`. |
+| `GET /.well-known/security.txt`, `GET /security.txt` | Where to report a vulnerability of this instance: the `OPERATOR_CONTACT`, published to whoever can reach it. `404` when none is set. |
 | `GET /api/service-status` | One call for the interface: `archive` (archive.org health and the current request rate) and `service`, described below; with `COMMONCRAWL_ENABLED`, `commoncrawl` too: `state` (`ok`, `slow`, `paused`), `message`, `cooldown_remaining`, and the state of each host (`index`, `data`). |
 | `GET /api/archive-status` | archive.org health alone: `state` (`ok`, `slow` or `paused`), `message`, `cooldown_remaining`, `last_latency`, `rate_per_minute`. |
 | `GET /api/diagnostics` | For whoever runs the instance, after archive.org has slowed it down or blocked it. Answered only when `CONFIG_PANEL_ENABLED` (`404` otherwise). Names no domain and no scan. Described below. |
@@ -590,7 +593,9 @@ the environment.
 - **`403` with `error: "cross_origin"`**: a `POST`, `PUT`, `PATCH` or `DELETE`
   sent by a page of another origin. A request that carries neither an
   `Origin` nor a `Sec-Fetch-Site` header (curl, a script) is not concerned.
-  An origin listed in `CORS_ORIGINS` is let in.
+  An origin listed in `CORS_ORIGINS` is let in, for `GET`, `POST` and
+  `DELETE`: `PUT /api/config` fails its preflight request, so an interface
+  served elsewhere cannot save a setting.
 - **`413`, `Request body too large.`**: the body is longer than
   `MAX_REQUEST_BODY_BYTES` (2 MB by default).
 

@@ -9,7 +9,7 @@ Thanks for your interest in WayTrace.
    ```bash
    git checkout -b feature/your-feature
    ```
-3. Install the backend in editable mode:
+3. Install the dependencies:
    ```bash
    cd backend
    python3 -m venv .venv && source .venv/bin/activate
@@ -26,7 +26,7 @@ Thanks for your interest in WayTrace.
 
 ```bash
 cd backend
-python -m pytest tests -q     # about a minute, no network needed
+python -m pytest tests -q     # a few minutes, no network needed
 ```
 
 - **The suite never touches the network.** `tests/conftest.py` blocks every
