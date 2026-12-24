@@ -124,4 +124,4 @@ def test_an_address_noted_beside_a_value_is_copied_not_opened():
                                          "url": "https://www.a.example/login", "first_seen": "2012-09", "last_seen": "2012-09", "occurrences": 1}]
     out = page("""page.run("openFindingDrawer(_r2.findings.find(f => f.category === 'auth_providers').id)"); out = page.el('fd-body').innerHTML;""", job)
     assert 'data-copy="https://www.a.example/login"' in out
-    assert not re.search(r'href="[^"]*(okta|/login)', out)
+    assert not re.search(r'href="https://(?!web\.archive\.org/)', out)

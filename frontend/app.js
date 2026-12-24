@@ -1019,6 +1019,7 @@ const I18N_EN = {
   'note.value': "Value",
   'note.provider_id': "Provider number",
   'note.sizes': "Sizes",
+  'note.yes': "yes",
   'note.slug': "Identifier",
   'note.url': "Address",
   'note.pivot_url': "Pivot",
@@ -1035,16 +1036,85 @@ const I18N_EN = {
   'rp.col.last_s': "Last",
   'rp.col.first_s': "First",
   'kb.j': "Next or previous finding",
-  'fd.p.new': "Everything first seen then",
-  'fd.p.host': "Everything on this host",
-  'fd.p.page': "Everything on this page",
-  'fd.p.with': "Everything on the same captures",
   'fd.caps.one': "This scan only kept the first one.",
   'fd.caps': "Captures that show it",
   'fd.all': "Show all {n}",
   'fd.near.t': "on {k} of the {n} captures of this value",
   'fd.near': "Seen with it",
-  'fd.pivot': "Pivot",
+  'pv.id': "Same identifier",
+  'pv.other': "Also in common",
+  'pv.out': "Look elsewhere",
+  'pv.out.note': "Opened by a click only. Each service also sees your IP address.",
+  'pv.out.service': "Service",
+  'pv.out.learns': "What it learns",
+  'pv.filter': "filter",
+  'pv.filter.t': "List them in the table: {q}",
+  'pv.back': "Back to {v}",
+  'pv.copy': "Copy the address",
+  'pv.near.note': "On the same captures: neighbours, not proof of a link.",
+  'pv.near.on': "Captures",
+  'pv.k.ip': "IP address",
+  'pv.k.email': "E-mail",
+  'pv.k.host': "Host",
+  'pv.k.ident': "Identifier",
+  'pv.k.account': "Account",
+  'pv.k.number': "Number",
+  'pv.k.file': "File",
+  'pv.k.person': "Person",
+  'pv.k.siren': "SIREN",
+  'pv.g.page': "Same page",
+  'pv.g.pages': "On its pages",
+  'pv.g.host': "Seen on this host",
+  'pv.g.month': "First seen then",
+  'pv.g.field': "Same {n}",
+  'pv.g.shape': "Same but the numbers",
+  'pv.g.folder': "Same folder",
+  'pv.g.site': "Same site",
+  'pv.g.net': "Same /24 network",
+  'pv.g.range': "Same number range",
+  'pv.g.mail': "Same mail domain",
+  'pv.g.arrived': "Set up the same month",
+  'pv.g.left': "Last seen the same month",
+  'pv.l.address': "the address looked up",
+  'pv.l.domain': "the domain looked up",
+  'pv.l.domain_account': "the domain looked up, and your account",
+  'pv.l.search_noscan': "the search; no scan is started",
+  'pv.l.search_account': "the search, and your account",
+  'pv.l.string': "the text searched",
+  'pv.l.string_account': "the text searched, and your account",
+  'pv.l.email_account': "the e-mail address, and your account",
+  'pv.l.ident': "the identifier searched",
+  'pv.l.repo': "the repository opened; its owner sees totals only",
+  'pv.l.pgp': "the address or key searched",
+  'pv.l.company': "the company looked up",
+  'pv.l.company_state': "the company looked up; a service of the French State",
+  'pv.l.name': "the name searched",
+  'pv.l.name_account': "the name searched, and who you are",
+  'pv.l.place': "the place searched",
+  'pv.l.profile': "your visit, and your account if you are signed in",
+  'pv.l.handle': "the account name searched",
+  'pv.l.wallet': "the wallet looked up",
+  'pv.l.bucket': "the bucket searched",
+  'pv.l.package': "the package looked up",
+  'pv.l.product': "the product searched",
+  'pv.l.visit': "your visit",
+  'pv.l.tenant': "the tenant looked up; the organisation sees nothing",
+  'pv.l.target': "at the target: opening it writes your visit in its logs",
+  'pv.s.profile': "Public profile",
+  'pv.s.store': "App store",
+  'pv.s.entra': "Microsoft, public settings",
+  'pv.none.secret': "Nothing is offered: looking up a secret would hand it over.",
+  'pv.none.token': "Nothing is offered: an online decoder would keep the token. Its claims are read above.",
+  'pv.none.internal': "Nothing is offered: it names an account and a server of the target.",
+  'pv.none.code': "Nothing is offered: code often quotes a secret.",
+  'pv.none.local': "Nothing is offered: it means something in this report only.",
+  'pv.none.private': "Nothing is offered: a private address does not exist outside.",
+  'pv.none.comment': "Nothing is offered: this comment may hold an identifier.",
+  'pv.none.bank': "Nothing is offered: nothing justifies giving a bank account to anyone.",
+  'pv.none.console': "Its console belongs to the target: opening it would be a visit.",
+  'pv.none.invite': "Opening the invitation is knocking at the door.",
+  'pv.none.document': "Nothing is offered: the owner of an open document sees its readers.",
+  'pv.none.ordinary': "Nothing is offered: too common to say anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
   'st.leaks': "{n} leaks first seen in {m}",
@@ -1459,7 +1529,7 @@ const I18N = {
     'est.queue': '{n} scans en attente avant le vôtre.',
     'est.queue1': '1 scan en attente avant le vôtre.',
     'filter.all': '{n} résultats pour « {q} »',
-    'fd.title': 'Résultat',
+    'fd.title': 'Trouvaille',
     'out.mode': 'Afficher les liens sortants',
     'out.links': 'Liens',
     'out.domains': 'Domaines uniques',
@@ -2316,6 +2386,7 @@ const I18N = {
     'note.value': "Valeur",
     'note.provider_id': "Numéro du fournisseur",
     'note.sizes': "Tailles",
+    'note.yes': "oui",
     'note.slug': "Identifiant",
     'note.url': "Adresse",
     'note.pivot_url': "Pivot",
@@ -2332,16 +2403,85 @@ const I18N = {
     'rp.col.last_s': "Dernière",
     'rp.col.first_s': "Première",
     'kb.j': "Trouvaille suivante ou précédente",
-    'fd.p.new': "Tout ce qui est apparu alors",
-    'fd.p.host': "Tout ce qui est sur cet hôte",
-    'fd.p.page': "Tout ce qui est sur cette page",
-    'fd.p.with': "Tout ce qui est sur les mêmes captures",
     'fd.caps.one': "Ce scan n'a gardé que la première.",
     'fd.caps': "Captures qui la montrent",
     'fd.all': "Tout afficher ({n})",
     'fd.near.t': "sur {k} des {n} captures de cette valeur",
     'fd.near': "Vues avec elle",
-    'fd.pivot': "Pivoter",
+    'pv.id': "Même identifiant",
+    'pv.other': "Autres points communs",
+    'pv.out': "Chercher ailleurs",
+    'pv.out.note': "Rien ne s'ouvre sans un clic. Chaque service voit aussi votre adresse IP.",
+    'pv.out.service': "Service",
+    'pv.out.learns': "Ce qu'il apprend",
+    'pv.filter': "filtrer",
+    'pv.filter.t': "Les lister dans le tableau : {q}",
+    'pv.back': "Retour à {v}",
+    'pv.copy': "Copier l'adresse",
+    'pv.near.note': "Sur les mêmes captures : un voisinage, pas la preuve d'un lien.",
+    'pv.near.on': "Captures",
+    'pv.k.ip': "Adresse IP",
+    'pv.k.email': "E-mail",
+    'pv.k.host': "Hôte",
+    'pv.k.ident': "Identifiant",
+    'pv.k.account': "Compte",
+    'pv.k.number': "Numéro",
+    'pv.k.file': "Fichier",
+    'pv.k.person': "Personne",
+    'pv.k.siren': "SIREN",
+    'pv.g.page': "Même page",
+    'pv.g.pages': "Sur ses pages",
+    'pv.g.host': "Vues sur cet hôte",
+    'pv.g.month': "Apparues ce mois-là",
+    'pv.g.field': "Même {n}",
+    'pv.g.shape': "Mêmes, aux chiffres près",
+    'pv.g.folder': "Même dossier",
+    'pv.g.site': "Même site",
+    'pv.g.net': "Même réseau /24",
+    'pv.g.range': "Même tranche de numéros",
+    'pv.g.mail': "Même domaine d'e-mail",
+    'pv.g.arrived': "Installées le même mois",
+    'pv.g.left': "Parties le même mois",
+    'pv.l.address': "l'adresse consultée",
+    'pv.l.domain': "le domaine cherché",
+    'pv.l.domain_account': "le domaine cherché et votre compte",
+    'pv.l.search_noscan': "la recherche ; aucun scan n'est lancé",
+    'pv.l.search_account': "la recherche et votre compte",
+    'pv.l.string': "le texte cherché",
+    'pv.l.string_account': "le texte cherché et votre compte",
+    'pv.l.email_account': "l'adresse e-mail et votre compte",
+    'pv.l.ident': "l'identifiant cherché",
+    'pv.l.repo': "le dépôt consulté ; son propriétaire ne voit que des totaux",
+    'pv.l.pgp': "l'adresse ou la clé cherchée",
+    'pv.l.company': "l'entreprise consultée",
+    'pv.l.company_state': "l'entreprise consultée ; un service de l'État",
+    'pv.l.name': "le nom cherché",
+    'pv.l.name_account': "le nom cherché et votre identité",
+    'pv.l.place': "le lieu cherché",
+    'pv.l.profile': "votre visite, et votre compte si vous êtes connecté",
+    'pv.l.handle': "le nom de compte cherché",
+    'pv.l.wallet': "le portefeuille consulté",
+    'pv.l.bucket': "le seau cherché",
+    'pv.l.package': "le paquet consulté",
+    'pv.l.product': "le produit cherché",
+    'pv.l.visit': "votre visite",
+    'pv.l.tenant': "le locataire consulté ; l'organisation n'en voit rien",
+    'pv.l.target': "chez la cible : l'ouvrir inscrirait votre visite dans ses journaux",
+    'pv.s.profile': "Profil public",
+    'pv.s.store': "Magasin d'applications",
+    'pv.s.entra': "Microsoft, configuration publique",
+    'pv.none.secret': "Rien n'est proposé : chercher un secret ailleurs, c'est le donner.",
+    'pv.none.token': "Rien n'est proposé : un décodeur en ligne garderait le jeton. Ses revendications sont lues plus haut.",
+    'pv.none.internal': "Rien n'est proposé : elle nomme un compte et un serveur de la cible.",
+    'pv.none.code': "Rien n'est proposé : du code cite souvent un secret.",
+    'pv.none.local': "Rien n'est proposé : cela n'a de sens que dans ce rapport.",
+    'pv.none.private': "Rien n'est proposé : une adresse privée n'existe pas à l'extérieur.",
+    'pv.none.comment': "Rien n'est proposé : ce commentaire contient peut-être un identifiant.",
+    'pv.none.bank': "Rien n'est proposé : rien ne justifie de confier un compte bancaire à quelqu'un.",
+    'pv.none.console': "Sa console appartient à la cible : l'ouvrir serait une visite.",
+    'pv.none.invite': "Ouvrir l'invitation, c'est se présenter à la porte.",
+    'pv.none.document': "Rien n'est proposé : le propriétaire d'un document ouvert voit ses lecteurs.",
+    'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
@@ -10625,10 +10765,12 @@ function openFindingDrawer(findingId) {
   // value inside the detail keeps the same way back.
   if (!was) _lastFocusBeforeDrawer = document.activeElement;
   _r2.openIdx = _r2.idx ? _r2.idx.get(finding) : null;
+  _fdTrail = [];
   document.querySelectorAll('#r2-main .r2-row.is-open').forEach(r => r.classList.remove('is-open'));
   const row = document.querySelector(`#r2-main .r2-row[data-i="${Number(_r2.openIdx)}"]`);
   if (row) row.classList.add('is-open');
   renderFindingDrawer(finding);
+  _fdBackShown();
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
   drawer.inert = false;
@@ -10689,6 +10831,123 @@ function _r2Near(f) {
 let _fdAll = false;
 function report2NearAll() { _fdAll = true; const f = _r2.findings[_r2.openIdx]; if (f) { renderFindingDrawer(f); _fdAll = false; } }
 
+/* ---- What a finding shares ----
+   Groups of findings, one line each: what is in common, its value, how many
+   others have it, and a filter that lists them in the table. A group small
+   enough to be read opens in place; the identifiers open by themselves. */
+function _fdGroups(f) {
+  const i = _r2.idx.get(f), list = Pivots.inside(i, _r2.findings, _r2Links(), _r2PivotCtx());
+  // Counted, not read: what the hosts of its pages show, and what came that month.
+  const seen = new Set(list.map(g => g.query.map(q => q.join()).join()));
+  const more = (kind, key, query, fits) => {
+    if (seen.has(query.join())) return;
+    const n = _r2.findings.reduce((k, g) => k + (g !== f && fits(g) ? 1 : 0), 0);
+    if (n) list.push({ kind, key, idx: { length: n }, wide: true, query: [query] });
+  };
+  for (const h of [...new Set(_r2Read.pages(f).map(u => u.split('/')[0]))].slice(0, 3)) more('host', h, ['host', h, true], g => _r2Read.pages(g).some(u => u.split('/')[0] === h));
+  const m = String(f.first_seen || '').slice(0, 7);
+  if (/^\d{4}-\d{2}$/.test(m)) more('month', m, ['new', m, false], g => String(g.first_seen || '').slice(0, 7) === m);
+  return list;
+}
+function _fdGroupName(g) {
+  if (g.kind === 'id') return t('pv.k.' + g.sort);
+  if (g.kind === 'field') { const n = _noteName(g.name); return t('pv.g.field').replace('{n}', () => n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)); }
+  return t('pv.g.' + g.kind);
+}
+// A page of the site by its path; any other by its whole address.
+function _fdKey(g) {
+  const own = String((_r2.job && _r2.job.domain) || '').toLowerCase();
+  return g.kind === 'page' && g.key.startsWith(own + '/') ? g.key.slice(own.length) : g.key;
+}
+const _fdQuery = (g) => g.query.map(([field, v, whole]) => Query.term(field, v, whole)).join(' ');
+function _fdGroupsHTML(list, from, open) {
+  return `<ul class="fd-gs">` + list.map((g, k) => {
+    const id = from + k, piece = _fdQuery(g), name = esc(_fdGroupName(g)), key = _fdKey(g), on = open && g.idx.length <= 6 && k < 6;
+    const cells = `<span class="fd-gl">${name}</span><code class="fd-gk" title="${escAttr(_r2Short(g.key, 300))}">${esc(_r2Short(key, 120))}</code><span class="fd-gn">${nfmt(g.idx.length)}</span>`;
+    return `<li>${g.wide ? `<span class="fd-gt">${icon('chevron-right', 'ic-sm')}${cells}</span>`
+      : `<button type="button" class="fd-gt" aria-expanded="${on}" aria-controls="fd-g${id}" onclick="report2Group(this, ${Number(id)})">${icon('chevron-right', 'ic-sm')}${cells}</button>`}`
+      + `<button type="button" class="btn-link fd-gf" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => _r2Short(piece, 200)))}" aria-label="${escAttr(t('pv.filter.t').replace('{q}', () => _r2Short(piece, 200)))}">${esc(t('pv.filter'))}</button>`
+      + (g.wide ? '' : `<table class="fd-near" id="fd-g${id}"${on ? '' : ' hidden'}><tbody>${on ? _fdGroupRows(g) : ''}</tbody></table>`) + `</li>`;
+  }).join('') + `</ul>`;
+}
+// The others of a group, the most serious first, then the oldest.
+function _fdGroupRows(g) {
+  return g.idx.map(i => _r2.findings[i]).sort((a, b) => _r2Rank(a) - _r2Rank(b) || String(a.first_seen || '').localeCompare(String(b.first_seen || ''))).map(x => _fdRow(x)).join('');
+}
+function _fdRow(x, last) {
+  return `<tr><td><button type="button" class="fd-cooccur-item" onclick="report2Follow(${Number(x.id)})">${esc(_r2Short(x.value, 140))}</button></td><td>${esc(catLabel(x.category))}</td>${last || ''}</tr>`;
+}
+function report2Group(btn, id) {
+  const g = (_r2.fdGroups || [])[id], box = document.getElementById('fd-g' + id);
+  if (!g || !box) return;
+  const on = box.hidden;
+  if (on && !box.dataset.drawn) { box.innerHTML = `<tbody>${_fdGroupRows(g)}</tbody>`; box.dataset.drawn = '1'; }
+  box.hidden = !on;
+  btn.setAttribute('aria-expanded', String(on));
+}
+// From value to value inside the detail, and back.
+let _fdTrail = [];
+function report2Follow(id) {
+  const at = _r2.findings[_r2.openIdx], trail = at ? _fdTrail.concat(at.id).slice(-50) : [];
+  openFindingDrawer(id);
+  _fdTrail = trail;
+  _fdBackShown();
+}
+function report2Back() {
+  const trail = _fdTrail.slice(0, -1), id = _fdTrail[_fdTrail.length - 1];
+  if (id == null) return;
+  openFindingDrawer(id);
+  _fdTrail = trail;
+  _fdBackShown();
+}
+function _fdBackShown() {
+  const b = document.getElementById('fd-back');
+  if (!b) return;
+  const f = _fdTrail.length ? (allFindings || []).find(x => x.id === _fdTrail[_fdTrail.length - 1]) : null;
+  b.hidden = !f;
+  b.textContent = f ? t('pv.back').replace('{v}', () => _r2Short(f.value, 40)) : '';
+}
+
+/* ---- Where to look a value up ----
+   Links a click opens, each beside what the service learns by it. Nothing is
+   offered for a secret, and an address of the target is copied. */
+function _fdOutside(f) {
+  if (!_r2.secrets) _r2.secrets = Pivots.secretsOf(_r2.findings);
+  const own = _r2PivotCtx().domain, org = (_r2.byCat.get('organizations') || [])[0], at = (_r2Read.pages(f)[0] || '').split('/')[0];
+  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets });
+  const none = t('pv.none.' + (Pivots.why(f.category) || 'local'));
+  const links = list.filter(l => l.nature !== 'target'), mine = list.filter(l => l.nature === 'target');
+  const row = (l) => { const name = l.name && l.service !== 'entra' ? l.name : t('pv.s.' + l.service);
+    return `<tr><td><a href="${_safeHref(l.url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a></td><td>${esc(t('pv.l.' + l.learns))}</td></tr>`; };
+  const copy = (l) => `<tr><td><button type="button" class="btn-link" data-copy="${escAttr(l.url)}" onclick="report2CopyThis(this)" title="${escAttr(l.url)}">${esc(t('pv.copy'))}</button></td><td>${esc(t('pv.l.target'))}</td></tr>`;
+  return `<section><h3>${esc(t('pv.out'))}</h3>`
+    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}</p>` : `<p class="fd-say">${esc(none)}</p>`)
+    + (list.length ? `<table class="fd-out"><thead><tr><th scope="col">${esc(t('pv.out.service'))}</th><th scope="col">${esc(t('pv.out.learns'))}</th></tr></thead><tbody>${links.map(row).join('')}${mine.map(copy).join('')}</tbody></table>` : '')
+    + `</section>`;
+}
+
+/* What the extractor noted, by the name it gave it. A value is a filter on
+   itself, a list has a line for each of its values. */
+function _fdNotes(f, line) {
+  const own = String(f.value);
+  // Not what the value already says: a comment is noted whole beside itself.
+  return _r2Notes(f).filter(([k, v]) => v !== own && !(v.length > 12 && own.includes(v)) && !['md5', 'sha256', 'shodan', 'image'].includes(k)).map(([k, , parts]) => {
+    const some = _fdAll ? parts : parts.slice(0, 12);
+    return line(_noteName(k), some.map(v => _fdNote(k, v)).join('')
+      + (some.length < parts.length ? `<button type="button" class="btn-link" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(parts.length)))}</button>` : ''));
+  }).join('');
+}
+function _fdNote(k, v) {
+  if (v === 'true') return esc(t('note.yes'));
+  const s = String(v), flat = s.length <= 200 && !/[\r\n]/.test(s), when = /\.(exp|iat|nbf|auth_time)$/.test(k) && /^\d{9,10}$/.test(s) ? new Date(Number(s) * 1000).toISOString().slice(0, 10) : '';
+  const copy = `<button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`;
+  // An address is most often the target's own, its site or its console at a
+  // provider: opening it writes the reader's visit in its logs.
+  const piece = Query.term('m.' + k, s, true);
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+    + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
+}
+
 function renderFindingDrawer(finding) {
   const body = document.getElementById('fd-body');
   const f = finding, m = f.metadata || {};
@@ -10698,8 +10957,6 @@ function renderFindingDrawer(finding) {
   const line = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : '';
   const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
-  const addrs = [...new Set(_r2Read.pages(f))];
-  const hosts = [...new Set(addrs.map(u => u.split('/')[0]))];
 
   let out = `<div class="fd-val"><code class="fd-hero-value">${esc(String(f.value || ''))}</code>`
     + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button></div>`
@@ -10709,8 +10966,7 @@ function renderFindingDrawer(finding) {
     + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(t(state.tip))}</span>`)
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
-    // Whatever the extractor noted beside the value, by the name it gave it.
-    + _r2Notes(f).filter(([k, v]) => String(v) !== String(f.value) && !['md5', 'sha256', 'shodan', 'image'].includes(k)).map(([k, v]) => line(_noteName(k), _r2NoteHTML(v))).join('')
+    + _fdNotes(f, line)
     + `</dl>` + (_r2SrcDetail(f) || '');
 
   if (f.category === 'favicons') out += `<section>${h('fd.fav')}<div class="fd-fav">${_r2FavTile(f)}<p class="fd-note">${esc(t(_r2FavSrc(f) ? 'fd.fav.kept' : 'fav.notkept_nolink'))}</p></div></section>`;
@@ -10722,18 +10978,18 @@ function renderFindingDrawer(finding) {
       + line('Shodan', shodan !== null ? `<code class="fd-hash-v">${esc(String(shodan))}</code>` : '') + `</dl></section>`;
   }
 
-  // Filters one click away: everything on its page, on its host, seen with it.
-  const only = (field, value, label) => `<li><button type="button" class="fd-go" onclick="report2AddTerm(${jsArg(field)}, ${jsArg(value)}, true)"><span>${esc(t(label))}</span><code>${esc(value)}</code></button></li>`;
-  const piv = [];
-  if (pages.length > 1) piv.push(only('with', String(f.value).slice(0, 120), 'fd.p.with'));
-  addrs.slice(0, 3).forEach(u => piv.push(only('page', u, 'fd.p.page')));
-  hosts.slice(0, 3).forEach(u => piv.push(only('host', u, 'fd.p.host')));
-  if (f.first_seen) piv.push(only('new', f.first_seen, 'fd.p.new'));
-  if (piv.length) out += `<section>${h('fd.pivot')}<ul class="fd-gos">${piv.join('')}</ul></section>`;
+  // What links it to others, then where to look it up, then what stood beside it.
+  const groups = _fdGroups(f), ids = groups.filter(g => g.kind === 'id'), rest = groups.filter(g => g.kind !== 'id');
+  _r2.fdGroups = ids.concat(rest);
+  if (ids.length) out += `<section>${h('pv.id')}${_fdGroupsHTML(ids, 0, true)}</section>`;
+  if (rest.length) out += `<section>${h('pv.other')}${_fdGroupsHTML(rest, ids.length, false)}</section>`;
+  out += _fdOutside(f);
 
   const near = _r2Near(f), shown = _fdAll ? near : near.slice(0, R2_NEAR);
-  out += `<section>${h('fd.near', near.length)}`
-    + (near.length ? `<table class="fd-near"><tbody>` + shown.map(x => `<tr><td><button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(x.f.id)})">${esc(_r2Short(x.f.value, 140))}</button></td><td>${esc(catLabel(x.f.category))}</td><td class="t-num" title="${escAttr(t('fd.near.t').replace('{k}', nfmt(x.k)).replace('{n}', nfmt(pages.length)))}">${nfmt(x.k)}/${nfmt(pages.length)}</td></tr>`).join('') + `</tbody></table>`
+  const all = Query.term('with', String(f.value).split(/[\r\n]/)[0].slice(0, 120));
+  out += `<section><div class="fd-h">${h('fd.near', near.length)}${near.length ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(all)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => all))}">${esc(t('pv.filter'))}</button>` : ''}</div>`
+    + (near.length ? `<p class="fd-note">${esc(t('pv.near.note'))}</p>`
+        + `<table class="fd-near is-near"><tbody>` + shown.map(x => _fdRow(x.f, `<td class="t-num" title="${escAttr(t('fd.near.t').replace('{k}', nfmt(x.k)).replace('{n}', nfmt(pages.length)))}">${nfmt(x.k)}/${nfmt(pages.length)}</td>`)).join('') + `</tbody></table>`
         + (shown.length < near.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(near.length)))}</button>` : '')
       : `<p class="fd-note">${esc(t(pages.length ? 'No other findings share this source page.' : 'No source page recorded for this finding (mined from the archive index, or an older scan).'))}</p>`) + `</section>`;
 
@@ -10754,13 +11010,6 @@ function _noteName(k) {
   if (cut > 0) return `${k.slice(cut + 1)} (${_noteName(k.slice(0, cut)).toLowerCase()})`;
   const n = 'note.' + k, w = t(n);
   return w !== n ? w : k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
-}
-/* What the extractor noted is text, an address included: most of those are the
-   target's own (its site, its console at a provider), and opening one writes
-   the reader's visit in its logs. It is offered to copy. */
-function _r2NoteHTML(v) {
-  const s = String(v);
-  return `<code>${esc(_r2Short(s, 400))}</code>` + (/^https?:\/\//i.test(s) ? ` <button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>` : '');
 }
 // A value written on the button that copies it.
 function report2CopyThis(btn) {
