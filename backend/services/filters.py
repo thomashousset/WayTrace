@@ -92,21 +92,6 @@ def _apply_date_filter(snapshots: list[dict], config: ScanConfig | None) -> list
     return filtered
 
 
-def _apply_depth_to_cap(cap: int, config: ScanConfig | None) -> int:
-    """Apply depth preset multiplier to cap."""
-    if config is None:
-        return cap
-    preset = DEPTH_PRESETS.get(config.depth, DEPTH_PRESETS["standard"])
-    # User-tunable quantity lever (self-host config panel); preset clamps win.
-    user_mult = max(0.0, float(settings.snapshot_cap_multiplier))
-    adjusted = int(cap * preset["cap_mult"] * user_mult)
-    if "min_cap" in preset:
-        adjusted = max(adjusted, preset["min_cap"])
-    if "max_cap" in preset:
-        adjusted = min(adjusted, preset["max_cap"])
-    return adjusted
-
-
 def _evenly_spaced(items: list[dict], n: int) -> list[dict]:
     """Return *n* items spaced evenly across the original list order.
 

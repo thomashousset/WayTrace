@@ -111,10 +111,6 @@ class Settings(BaseSettings):
     # (year-proportional). Set to 0 to disable the ceiling entirely — that's the
     # mode for a self-hosted / local install, which can scan a domain in full.
     hosted_snapshot_ceiling: int = 3000
-    # Scales the adaptive snapshot cap (services/filters.py) before the depth
-    # preset clamps apply. 1.0 = tuned defaults; raising it fetches more
-    # snapshots per scan (longer scans, preset max caps still win).
-    snapshot_cap_multiplier: float = 1.0
     # Scans are kept (and thus reused by the already-scanned guardrail) for this
     # long. 14 days = a domain isn't re-scanned within two weeks.
     scan_retention_days: int = 14

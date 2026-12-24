@@ -202,10 +202,6 @@ TUNABLES: dict[str, Tunable] = {
     "hosted_snapshot_ceiling": Tunable(
         "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
         recommended=3000, min=0, max=100000, infinite_at=0),
-    "snapshot_cap_multiplier": Tunable(
-        "selection", "float", "Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.",
-        recommended=1.0, min=0.1, max=50.0, step=0.1,
-        risk={"direction": "above", "orange": 3, "red": 10}),
     # --- scans & queue -----------------------------------------------------
     "max_active_total": Tunable(
         "queue", "int", "Scans running at the same time; the rest wait in queue.",
@@ -393,6 +389,12 @@ async def load_overrides() -> None:
     valid: dict[str, object] = {}
     changed = False
     for key, value in stored.items():
+        if key not in TUNABLES:
+            # A setting of another version: forgotten, not complained about at
+            # every start.
+            logger.info("cfg_overrides: {} is no longer a setting, forgotten", key)
+            changed = True
+            continue
         try:
             valid[key] = coerce(key, value)
         except ValueError as exc:
