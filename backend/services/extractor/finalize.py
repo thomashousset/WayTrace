@@ -18,7 +18,7 @@ from .jwt_extract import extract_jwts
 from .kept import add_names, settle_kept
 from .not_the_page import not_the_page
 from .dirlist_extract import detect_directory_listing
-from .helpers import TOUCHED, ts_to_month, update_entity
+from .helpers import TOUCHED, ts_to_month, update_entity, writable
 from .patterns import SOCIAL_PATTERNS
 from .secret_values import sha8
 from .url_credentials_extract import mask_strings
@@ -183,8 +183,10 @@ def finalize_accum(accum: dict, categories: list[str] | None = None,
     # shows up (an outgoing link, a script URL, a comment, a hidden field),
     # as url_credentials and connection_strings show it themselves.
     for name, items in result.items():
-        if name not in _MASK_THEIR_OWN:
-            for item in items:
+        for item in items:
+            for field, value in item.items():
+                item[field] = writable(value)
+            if name not in _MASK_THEIR_OWN:
                 mask_strings(item)
 
     return result

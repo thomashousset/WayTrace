@@ -1,6 +1,7 @@
 """Shared helper functions for the extractor."""
 from __future__ import annotations
 
+import math
 import re
 from contextvars import ContextVar
 from functools import lru_cache
@@ -49,6 +50,28 @@ def update_entity(
         # merge): its dates no longer come from pages alone, so no removal is
         # claimed for it.
         entry["_untracked"] = True
+
+
+def writable(value, depth: int = 0):
+    """``value`` as JSON and UTF-8 can write it. What a page gives as JSON can
+    hold what neither can: 1e999 and NaN (None here), half of a surrogate pair
+    (U+FFFD), a list nested past any use (None)."""
+    if isinstance(value, str):
+        if not value.isascii():
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError:
+                return value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (dict, list, tuple)):
+        if depth >= 20:
+            return None
+        if isinstance(value, dict):
+            return {writable(k): writable(v, depth + 1) for k, v in value.items()}
+        return [writable(v, depth + 1) for v in value]
+    return value
 
 
 def jsonld_text(value, _depth: int = 0) -> str:
