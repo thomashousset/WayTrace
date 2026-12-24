@@ -271,6 +271,17 @@ def test_a_repeated_capture_of_the_address_with_a_slash_is_a_page_still_there(sc
     assert _said(jane) == ("unread", "2014-06-01") and jane["unread"] == 1
 
 
+def test_a_captcha_known_by_its_script_alone_is_seen_each_time(scan):
+    """It was written down once a scan: on the next capture of its page it was
+    "removed", its script still there."""
+    script = "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js'></script>"
+    key = "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js'></script><div data-sitekey='0x4AAAAAAADnPIDROrmt1Wwj'></div>"
+    caps = [cap("20190101", W + "/contact", script), cap("20210101", W + "/devis", key),
+            cap("20220101", W + "/contact", script + "x"), cap("20240601", W + "/contact", script + "y"), OTHER]
+    found = {c["sitekey"]: c for c in scan(caps)[0]["captcha_providers"] if c["provider"] == "turnstile"}
+    assert _said(found[""]) == ("present", "2024-06-01") and found[""]["pages"] == "1-4"
+
+
 def test_an_error_that_may_pass_proves_nothing(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20200101", W + "/contact", status="503"), OTHER]
     assert "presence" not in _jane(scan(caps)[0])
