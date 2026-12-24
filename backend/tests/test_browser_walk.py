@@ -9,6 +9,7 @@ from tests.node_page import FRONTEND, needs_node, page
 
 APP = (FRONTEND / "app.js").read_text(encoding="utf-8")
 INDEX = (FRONTEND / "index.html").read_text(encoding="utf-8")
+CSS = (FRONTEND / "styles.css").read_text(encoding="utf-8")
 
 
 def _fn(name: str) -> str:
@@ -126,3 +127,15 @@ out.away = go('#/history', true); out.other = go('#/s/another', true);
 out.beside = go('#/s/r?cat=emails', true); out.over = go('#/s/r?cat=emails', false);
 """, {"url_id": "r", "domain": "a.example", "status": "completed", "meta": {}, "results": {"emails": [{"value": "a@a.example", "first_seen": "2012-01", "last_seen": "2013-01"}]}})
     assert out == {"away": [False, False], "other": [False, False], "beside": [True, False], "over": [False, False]}
+
+
+def test_the_sheet_of_the_categories_is_as_tall_as_the_window():
+    # report-filters, on a phone: the column of the rail is "align-self: start",
+    # which a fixed box follows too. The sheet took the height of its list,
+    # nothing in it scrolled, and the categories past the first screen could
+    # not be reached.
+    assert "align-self: start" in CSS[CSS.index("\n    .r2-rail {"):][:300]
+    sheets = re.findall(r"\.r2-rail(?:\.is-open)? \{([^}]*position: fixed[^}]*)\}", CSS)
+    assert len(sheets) == 2
+    for rule in sheets:
+        assert "align-self: stretch" in rule and "max-height: none" in rule
