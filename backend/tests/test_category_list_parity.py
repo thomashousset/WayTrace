@@ -103,10 +103,9 @@ def test_report_reads_every_category_value_the_server_reads():
 # ---------------------------------------------------------------------------
 
 # Filled outside CATEGORY_EXTRACTORS: by the JSON-LD pass (organizations,
-# addresses), by process_page (jwt_tokens, directory_listings) and by the
-# meta extractor (html_titles, next to meta_info). The registry says so
-# (``filled_by``); these five are the ones it has always been.
-_WRITTEN_ELSEWHERE = {"organizations", "addresses", "jwt_tokens", "directory_listings", "html_titles"}
+# addresses) and by process_page (jwt_tokens, directory_listings). The
+# registry says so (``filled_by``).
+_WRITTEN_ELSEWHERE = {"organizations", "addresses", "jwt_tokens", "directory_listings"}
 
 
 def test_the_categories_filled_elsewhere_are_those_the_registry_names():

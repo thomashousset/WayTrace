@@ -67,7 +67,7 @@ from .internal_ips_extract import extract_internal_ips
 from .js_urls_extract import extract_js_urls
 from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
-from .meta_info_extract import extract_meta_info
+from .meta_info_extract import extract_meta_info, extract_title
 from .outgoing_links_extract import extract_outgoing_links
 from .persons_extract import extract_persons
 from .secret_values import sha8
@@ -1656,6 +1656,10 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
     extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx), secrets=ctx.cache.get("secrets", ()))
+
+
+def _cat_html_titles(ctx: ExtractionContext) -> None:
+    extract_title(ctx.tree, ctx.month, ctx.accum, secrets=ctx.cache.get("secrets", ()))
 
 
 def _cat_hidden_fields(ctx: ExtractionContext) -> None:

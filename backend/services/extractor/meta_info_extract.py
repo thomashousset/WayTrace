@@ -22,6 +22,19 @@ def _address_key(base_url: str, href: str) -> str:
     return link_key(resolve(base_url, href) or href).lower()
 
 
+def extract_title(tree: HTMLParser, month: str, accum: dict, secrets=()) -> None:
+    """The <title>, a category of its own: the history of the titles reads
+    without the viewport, robots and og lines of meta_info, and a scan of the
+    titles alone finds them."""
+    title_node = tree.css_first("head > title")
+    if title_node is None:
+        return
+    title_text = without((title_node.text() or "").strip(), secrets)
+    if len(title_text) >= 3:
+        update_entity(accum["html_titles"], f"title:{title_text[:120].lower()}", month,
+                      {"property": "title", **cut("content", title_text, 300)})
+
+
 def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "", secrets=()) -> None:
     """Extract site-level meta info and HTML head content.
 
@@ -108,16 +121,6 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
         elif prop_lower == "robots":
             update_entity(accum["meta_info"], f"robots:{content[:80].lower()}", month,
                           {"property": prop, **cut("content", content, 200)})
-
-    # The HTML <title> goes into its own bucket so investigators can read the
-    # page-title history without the viewport/robots/og noise that clutters
-    # meta_info (titles deserve a dedicated tab).
-    title_node = tree.css_first("head > title")
-    if title_node is not None:
-        title_text = without((title_node.text() or "").strip(), secrets)
-        if title_text and len(title_text) >= 3:
-            update_entity(accum["html_titles"], f"title:{title_text[:120].lower()}", month,
-                          {"property": "title", **cut("content", title_text, 300)})
 
     for node in tree.css("link[rel]"):
         rel = (node.attributes.get("rel") or "").strip().lower()

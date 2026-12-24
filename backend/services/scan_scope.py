@@ -22,7 +22,6 @@ from services.extractor import registry
 FILLED_WITH = {
     "analytics_trackers": ("analytics_ids",),
     "assets": ("endpoints",),
-    "html_titles": ("meta_info",),
     "outgoing_links": ("social_profiles",),
     "social_profiles": ("outgoing_links",),
 }

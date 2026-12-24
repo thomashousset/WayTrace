@@ -77,6 +77,11 @@ values in full or values alone, the columns, the size of the text, the place of
 the detail. The default theme is a new one, neutral, whose colours go to the
 years; the amber one stays as Ambre, with Cyanotype and Microfilm beside it.
 
+**Two scans compared without invention.** A category one of the two did not
+search is named as such, no longer counted as gone: each scan records the
+categories it searched. Against a scan made with 3.0, the new way of working out
+dates and counts is not reported as a change of the site.
+
 **Fewer requests to archive.org.** A scan launched from the interface asked for
 every capture chosen, copies included. It now asks for one of each content and
 counts the others as read, at their date; the page says both numbers. A dropped
@@ -108,6 +113,9 @@ makes 71. The files with a sensitive name that the archive holds and no page
 links to are listed, at no extra request; a file a page names and nobody ever
 served is a name to check, no longer a leak. ADO.NET and ODBC connection strings
 are read, and the secret key of a Supabase project is told from the public one.
+Passwords given without quotes are found too: what print_r and var_dump print,
+configuration files, "Password: ..." in the text of a page. What only may be one
+is masked where a page is quoted, not reported.
 Brochures, backup guides, the connection strings of a documentation and the
 default address of a router are no longer leaks.
 
