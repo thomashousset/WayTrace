@@ -109,17 +109,21 @@ SCREENS = (
 
     # -- a scan that is not finished ----------------------------------------
     Screen("20-scan-queued", "/s/{queued}", state="live", sizes=EVERY, expect=".pub-state-num"),
-    Screen("21-scan-running", "/s/{running}", state="live", sizes=EVERY, expect=".pub-run-live .pub-live-chip",
+    Screen("27-scan-starting", "/s/{starting}", state="starting", expect=".pub-run-live .run-fig.is-bare",
+           note="The pages are chosen and none has been read: the ground the site will be drawn on."),
+    Screen("21-scan-running", "/s/{running}", state="live", sizes=EVERY, expect=".pub-run-live .live-t .live-row",
            note="Download phase, 132 of 400 pages, with the findings extracted so far."),
     Screen("22-scan-running-stop-asked", "/s/{running}", state="live",
            do=("click:.pub-stop-btn",), expect=".pub-stop-yes",
            note="The stop button once pressed: the confirmation asked in place."),
-    Screen("23-scan-failed", "/s/{failed}", sizes=EVERY, expect=".pub-error",
+    Screen("28-scan-running-values", "/s/{running}", state="live", scroll=".pub-live@72", expect=".pub-live .live-row",
+           note="Further down the same page: what has been found so far, a line per category."),
+    Screen("23-scan-failed", "/s/{failed}", sizes=EVERY, expect=".pub-end",
            note="A scan whose index request timed out."),
-    Screen("24-scan-failed-refused", "/s/{refused}", expect=".pub-error",
+    Screen("24-scan-failed-refused", "/s/{refused}", expect=".pub-end",
            note="A scan the archive refused: no retry offered."),
-    Screen("25-scan-expired", "/s/{expired}", expect=".pub-error"),
-    Screen("26-scan-not-found", "/s/{missing}", expect=".pub-error"),
+    Screen("25-scan-expired", "/s/{expired}", expect=".pub-end"),
+    Screen("26-scan-not-found", "/s/{missing}", expect=".pub-end"),
 
     # -- the report ---------------------------------------------------------
     Screen("30-report", "/s/{report}", sizes=EVERY, full=True, expect="#view-results.active #r2-main .r2-catblock",
@@ -215,7 +219,7 @@ SCREENS = (
            note="The legal page says what Common Crawl reading means, only when it is on."),
 
     # -- the other pages ----------------------------------------------------
-    Screen("50-history", "/history", state="live", sizes=EVERY, full=True, expect="#my-scans .myscans-row",
+    Screen("50-history", "/history", state="live", sizes=EVERY, full=True, expect="#my-scans .hist-row",
            note="My scans: finished, failed, running and queued."),
     Screen("51-settings", "/config", sizes=EVERY, full=True, expect="#config-groups input"),
     Screen("56-history-delete-asked", "/history", state="live", do=("click:#my-scans .myscans-del",),

@@ -3,8 +3,11 @@
 The interface, served by the FastAPI backend at `/`. No framework, no build
 step, no third-party host.
 
-- `index.html`, `app.js` and `styles.css`: the whole application. English and
+- `index.html`, `app.js` and `styles.css`: the application. English and
   French texts are in `app.js`.
+- `strata.js`, the drawing of a site's history, one layer per year;
+  `scenes.js`, where it appears outside a report (home, a scan under way, the
+  list of scans); `query.js`, the reading of a report.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 
@@ -22,7 +25,7 @@ What it does:
   CSV or Markdown built in the browser from the findings already in the page.
 
 To work on it, run the backend (see the root [README](../README.md)) and open
-<http://localhost:8000>. The three files are read again when they change, so a
+<http://localhost:8000>. These files are read again when they change, so a
 browser reload is enough. One exception: with an instance name or a default
 theme set, `index.html` is read once, when the server starts.
 

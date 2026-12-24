@@ -167,6 +167,10 @@ it ran on Common Crawl alone.
 `GET /api/s/{url_id}` is the one to poll: it answers while the scan is queued
 or running (`status`, `progress` 0-100, `step`, `position`, `eta_seconds`,
 `total_in_queue`, `live_counts`, the findings counted so far per category,
+`live_history`, the captures the index listed (`null` for a scan handed its
+captures), the pages chosen and, in the
+form of [`meta.strata`](SCHEMA.md#meta), how many of the values read so far
+were seen from one month to another, over the whole period to read,
 `timings`, the seconds of each step already over, `archive_pause`, the pause
 that holds every request now (`seconds` left, `by`: `rate` for a refusal or a
 `Retry-After`, `breaker` for the circuit breaker) or `null`, and `source`, the
@@ -239,9 +243,12 @@ empty (the inventory answers `available: false`).
 
 `GET /api/local-scans` takes `limit` (50 by default, 100 at most), `before`
 and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
-`created_at`, `completed_at`, `findings`, the number of findings, and
-`pages`, the pages read, both `null` while a scan has not finished; newest
-first) and `next_before`: pass it as
+`created_at`, `completed_at`, `findings`, the number of findings, `pages`,
+the pages read, `first` and `last`, the months of the earliest and latest
+page selected, and `strata`, the outline of the site
+([`meta.strata`](SCHEMA.md#meta)), all `null` while a scan has not finished
+and `strata` for the scans made before 3.1; newest first) and `next_before`:
+pass it as
 `before` to get the following page; it is `null` on the last one (a page
 shorter than `limit`). `q` keeps the scans whose domain contains that text,
 taken literally (`%` and `_` are not wildcards). It lists every scan of the
