@@ -17,6 +17,20 @@ from __future__ import annotations
 from .registry import REGISTRY
 
 
+# The categories whose value is the beginning of a longer text.
+_BEGINNINGS = {"html_comments": ("comment", 200), "meta_info": ("content", 200), "html_titles": ("content", 200),
+               "hidden_fields": ("value", 40)}
+
+
+def written_value(category: str, item: dict) -> str | None:
+    """The value as an export writes it: "…" ends one that is cut."""
+    value = item_value(category, item)
+    field, length = _BEGINNINGS.get(category, (None, 0))
+    if field and len(str(item.get(field) or "")) > length and not str(value).endswith("…"):
+        return f"{value}…"
+    return value
+
+
 def item_value(category: str, item: dict) -> str | None:
     """Extract the canonical string value for an item."""
     spec = REGISTRY.get(category)

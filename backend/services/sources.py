@@ -157,6 +157,7 @@ def merge_accums(wb: dict, cc: dict) -> dict:
     and leave them alone afterwards."""
     from services.extractor.captures import ON, log_of, merge_marks
     from services.extractor.finalize import ALL_CATEGORIES
+    from services.extractor.kept import merge_kept
     log, theirs = log_of(wb), log_of(cc)
     log.belongs_to(WAYBACK)
     theirs.belongs_to(COMMONCRAWL)
@@ -173,6 +174,7 @@ def merge_accums(wb: dict, cc: dict) -> dict:
                 mine[key] = entry
                 continue
             merge_marks(base, entry)
+            merge_kept(cat, base, entry)
     return wb
 
 

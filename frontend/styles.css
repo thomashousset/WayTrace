@@ -1210,6 +1210,7 @@
     .scope-output.is-fallback { position: static; margin: var(--sp-5) 0 0; padding-inline: 0; border-top: 0; }
     .sum-line { font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--text); }
     .sum-warn { font-size: 15px; color: var(--text); }
+    .sum-same { font-size: var(--fs-base); color: var(--text-dim); }
     .scope-cap-note { font-size: 15px; line-height: 1.5; }
     .scope-cap-note a { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .scope-cap-note a:hover { text-decoration-color: var(--accent); }

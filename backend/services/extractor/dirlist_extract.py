@@ -38,8 +38,9 @@ _IIS_PARENT_RE = re.compile(r"<a\s[^<>]{0,300}>\s*\[To Parent Directory\]\s*</a>
 _LIGHTTPD_RE = re.compile(r"<table\s[^<>]{0,200}summary=\"Directory Listing\"", re.IGNORECASE)
 _HREF_RE = re.compile(r"<a\s[^<>]{0,500}?href\s*=\s*[\"']([^\"'<>]{1,500})[\"']", re.IGNORECASE)
 
-# Entries kept per listing: the file names are the finding (db.sql.gz).
-MAX_ENTRIES = 200
+# Entries read per listing: the file names are the finding (db.sql.gz). How
+# many a report keeps, and the count of the others, is in kept.py.
+MAX_ENTRIES = 5_000
 _SENSITIVE_ENTRY_RE = re.compile(
     r"\.(?:sql|bak|dump|old|orig|swp|env|ini|conf|cfg|ya?ml|log|zip|tar|tgz|gz|7z|rar"
     r"|kdbx|pfx|p12|pem|key|ppk|jks|htpasswd|mdb|accdb|sqlite3?|db|csv|xlsx?)$"
@@ -104,5 +105,5 @@ def detect_directory_listing(html: str, page_url: str, timestamp: str) -> dict |
               "entries": entries}
     sensitive = [e for e in entries if _SENSITIVE_ENTRY_RE.search(unquote(e).rstrip("/"))]
     if sensitive:
-        result["sensitive_entries"] = sensitive[:20]
+        result["sensitive_entries"] = sensitive
     return result

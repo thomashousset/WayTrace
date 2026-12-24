@@ -68,6 +68,10 @@ class Known:
         self.captures = captures
         self.answers = {e[COL["key"]]: e for e in inventory["entries"]} if inventory else {}
         self.counts = counts or (lambda row: True)
+        # What the index says of the addresses the pages name, and the files
+        # it lists (index_files.IndexFiles), for the domain of that name.
+        self.files = None
+        self.domain = (inventory or {}).get("domain", "")
         # An index of one capture per address cannot say what came after it.
         sampling = (inventory or {}).get("summary", {}).get("sampling")
         self.dated = sampling != "one_per_address"

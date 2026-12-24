@@ -1136,6 +1136,8 @@ const I18N_EN = {
   'scope.now': "It starts right away.",
   'scope.busy': "It starts when the running scan ends.",
   'scope.paused': "It starts when archive.org's pause ends.",
+  'scope.same': "{n} more captures are identical to one of these: not downloaded again, counted at their date.",
+  'scope.same1': "One more capture is identical to one of these: not downloaded again, counted at its date.",
   'scope.h.page1': "archived page",
   'scope.h.pages': "archived pages",
   'scope.h.sub1': "subdomain",
@@ -2415,6 +2417,8 @@ const I18N = {
     'scope.now': "Il démarre tout de suite.",
     'scope.busy': "Il démarre à la fin du scan en cours.",
     'scope.paused': "Il démarre à la fin de la pause demandée par archive.org.",
+    'scope.same': "{n} autres captures sont identiques à l'une d'elles : non retéléchargées, comptées à leur date.",
+    'scope.same1': "Une autre capture est identique à l'une d'elles : non retéléchargée, comptée à sa date.",
     'scope.h.page1': "page archivée",
     'scope.h.pages': "pages archivées",
     'scope.h.sub1': "sous-domaine",
@@ -6291,7 +6295,7 @@ function _scopeSnaps() {
       try { host = new URL(s.url).hostname; } catch (_) { host = ''; }
       const year = parseInt((s.timestamp || '').slice(0, 4), 10);
       const month = (s.timestamp || '').slice(0, 4) + '-' + (s.timestamp || '').slice(4, 6);
-      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path });
+      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path, content: s.content });
     }
   }
   return out;
@@ -6424,9 +6428,24 @@ function _applyBestDensity() {
   updateScopeEstimate();
 }
 
-function _scopeAssembleSelected() {
-  const inScope = _scopeInScope();
-  const dens = SCOPE_DENSITY[scopeDensityIdx];
+/* How many pages of a selection archive.org is asked for. The server reads
+   the captures of one page that are identical once, and counts the others at
+   their date (services/same_content.py); `content` is the number the preflight
+   gives each content, none when it cannot tell. */
+function _scopeAsked(picked) {
+  const seen = new Set();
+  let n = 0;
+  for (const s of picked) {
+    if (s.content != null) { if (seen.has(s.content)) continue; seen.add(s.content); }
+    n++;
+  }
+  return n;
+}
+
+/* The captures the scan is handed, with `asked`: how many of them it will
+   ask archive.org for. */
+function _scopeAssembleSelected(idx = scopeDensityIdx, inScope = _scopeInScope()) {
+  const dens = SCOPE_DENSITY[idx];
   let picked;
   if (!isFinite(dens.perYear)) {
     // Max: fill the cap proportionally to each year's volume, with a floor,
@@ -6446,7 +6465,9 @@ function _scopeAssembleSelected() {
     }
   }
   picked.sort((a, b) => a.ts.localeCompare(b.ts));
-  return picked.map(s => ({ timestamp: s.ts, url: s.url }));
+  const out = picked.map(s => ({ timestamp: s.ts, url: s.url }));
+  out.asked = _scopeAsked(picked);
+  return out;
 }
 
 /* The archive, a bar a year: what it holds of the parts kept, and in the
@@ -6669,7 +6690,8 @@ function scopePickDepth(idx) {
 
 /* One pass over the selection for what the page measures at once: the count
    each step of the ladder asks for (what _scopeRawCount gives, one step at a
-   time) and the years the selection spans. */
+   time), the pages each depth has archive.org send, and the years the
+   selection spans. */
 function _scopeStats() {
   const inScope = _scopeInScope();
   const byYear = {};
@@ -6677,16 +6699,20 @@ function _scopeStats() {
   const counts = Object.values(byYear);
   const raw = SCOPE_DENSITY.map(d => isFinite(d.perYear)
     ? counts.reduce((a, c) => a + Math.min(c, d.perYear), 0) : inScope.length);
+  const asked = {};
+  for (const d of SCOPE_DEPTHS) asked[d.idx] = _scopeAssembleSelected(d.idx, inScope).asked;
   const years = Object.keys(byYear).map(Number);
-  return { raw, y0: years.length ? Math.min(...years) : null, y1: years.length ? Math.max(...years) : null };
+  return { raw, asked, y0: years.length ? Math.min(...years) : null, y1: years.length ? Math.max(...years) : null };
 }
 
 /* A duration as a range, not a figure: archive.org's speed swings through the
    day, and a "~2 min" that turned into twenty was a promise broken in the
-   first scan. About 0.36 s a page at 10-way concurrency, plus the fixed cost
+   first scan. One request a page, at the rate this instance keeps to at the
+   moment (75 a minute unless archive.org slowed it down), plus the fixed cost
    of the index and the extraction. */
 function _scopeEta(n) {
-  const secs = Math.round(n * 0.36 + 15);
+  const rate = Number((_lastArc || {}).rate_per_minute) || 75;
+  const secs = Math.round(n * 60 / rate + 15);
   const lo = Math.max(1, Math.round(secs / 60)), hi = Math.max(lo + 2, Math.round(secs * 2.5 / 60));
   if (hi < 60) return t('est.range').replace('{a}', lo).replace('{b}', hi);
   const hm = (m) => m < 60 ? t('rp.ago.min').replace('{n}', m)
@@ -6715,8 +6741,9 @@ function _renderScopeDepths(st) {
   }
   SCOPE_DEPTHS.forEach((d, i) => {
     const row = host.children[i];
-    const n = st.raw[d.idx];
+    let n = st.raw[d.idx];
     const over = n > _scopeCap;
+    if (!over) n = st.asked[d.idx];
     const inp = row.querySelector('input');
     inp.checked = scopeDensityIdx === d.idx;
     inp.disabled = over && !inp.checked;
@@ -6804,7 +6831,7 @@ function updateScopeEstimate() {
   }
   const st = _scopeStats();
   _renderScopeDepths(st);
-  const picked = _scopeAssembleSelected(), n = picked.length;
+  const picked = _scopeAssembleSelected(), n = picked.asked, same = picked.length - n;
   _scopeDrawYears(picked);
   const nothing = _scopeNothingTicked();
   if (nothing) {
@@ -6833,6 +6860,7 @@ function updateScopeEstimate() {
     ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
     : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
       + (queueTxt ? ` <span class="sum-queue">${esc(queueTxt)}</span>` : '') + `</p>`
+      + (same ? `<p class="sum-same">${esc(t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)))}</p>` : '')
       // One line under the count, only when there is something to say (UX-28).
       + (n < 25 ? `<p class="sum-warn">${esc(t('scope.thin'))}</p>` : '');
   // The launch button is the honest place to refuse: greyed out, with the two

@@ -102,6 +102,12 @@ def _name_at(text: str, start: int, end: int) -> tuple[str, int, int] | None:
     return text[lo:hi].strip("-"), lo, hi
 
 
+def secret_in(name: str, value: str) -> bool:
+    """Whether a field of that name, holding that value, holds a secret."""
+    return any(_name_at(name, *m.span()) is not None for pattern in _ANCHOR_RES for m in pattern.finditer(name)) \
+        and _plausible(name, value, True)
+
+
 # A capital or a digit next to a character no identifier holds.
 _TYPED_RE = re.compile(r"[A-Z0-9][!@#$%^&*+=?~€£§]|[!@#$%^&*+=?~€£§][A-Z0-9]")
 
@@ -140,9 +146,10 @@ _ASSIGNED_RE = re.compile(
 # NAME=value, in an .env file or a command.
 _ENV_LINE_RE = re.compile(r"(?:=|:\s)([^\s\"'<>&;,`\\]{4,400})(?![^\s\"'<>;,`&])")
 _ENV_NAME_RE = re.compile(r"[A-Z][A-Z0-9]{0,30}(?:_[A-Z0-9]{1,30}){0,8}")
-# <add key="NAME" value="value"/>, in a configuration file.
+# <add key="NAME" value="value"/>, in a configuration file, and the field of a
+# form sent filled in.
 _XML_VALUE_RE = re.compile(r"[\"']\s{1,8}value\s{0,3}=\s{0,3}([\"'])([^\"'\s<>]{4,400})\1", re.IGNORECASE)
-_XML_NAME_RE = re.compile(r"<(?:add|param|property|setting|entry|env)\s[^<>]{0,120}[\"']$", re.IGNORECASE)
+_XML_NAME_RE = re.compile(r"<(?:add|param|property|setting|entry|env|input)\s[^<>]{0,120}[\"']$", re.IGNORECASE)
 # <td>NAME</td><td>"value"</td>: the end of the cell that holds the name...
 _CELL_END_RE = re.compile(r"(?:[\"'\]]|&quot;|&#0?39;){0,3}\s{0,20}(?=</(?:td|th|dt|span|b|strong|pre|code)>)", re.IGNORECASE)
 # ... then tags, spaces and an opening quote, up to the text of the next one.

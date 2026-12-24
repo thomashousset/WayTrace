@@ -108,7 +108,11 @@ three:
 A capture is there when its page was downloaded and read, even in part, or
 when the index gives it the content of one that was (same path, same digest):
 the scan does not download the same page twice, and the value was there at
-that date too (`meta.pages_same_content` counts them). One the archive did not
+that date too (`meta.pages_same_content` counts them). Not for what its HTTP
+headers said, which are not in the digest: a value read in the headers
+(`http_headers`, and what `hosting`, `subdomains`, `csp_sources`,
+`related_domains` and `darknet_addresses` take from them) has the captures
+downloaded only. One the archive did not
 give is not.
 
 ### meta
@@ -119,7 +123,7 @@ timings are measurements, not promises.
 | Field | Type | Meaning |
 |---|---|---|
 | `domain` | string | As in the report. |
-| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (advanced mode, or `--include-subdomain`), the number of captures handed to the scan. |
+| `total_snapshots_found` | integer | Rows of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; without one, the number of captures handed to the scan. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
@@ -128,7 +132,7 @@ timings are measurements, not promises.
 | `pages_abandoned` | integer | Pages not asked for because archive.org cut the connection on nearly every request. |
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
-| `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. |
+| `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. With selected captures: those not asked for because another one, at the same URL, has the same digest; `snapshots_analyzed` plus this is the number handed to the scan. |
 | `pages_same_content` | integer | Captures not downloaded because the index gives them the content of one that was read: they count as read, at their date ([the captures read](#the-captures-read)). |
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
@@ -207,9 +211,14 @@ Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
 | `pages_partial` | integer | Pages on which categories were skipped when the page ran out of time. |
 | `pages_capped` | integer | Pages that held more new values for a category than one page may add. |
 | `skipped_categories` | object | Category name to the number of pages it was skipped on. |
-| `dropped_values` | object | Category name to the number of values dropped by that ceiling. |
+| `dropped_values` | object | Category name to the number of values dropped by that ceiling and, for `sensitive_paths`, of files of the index past [the thousand listed](#what-the-index-answers). |
+| `shortened` | object | Category name to the number of findings whose text is cut: it ends with `…`, and the finding has its `full_length`. |
+| `variants_left_out` | object | Category name to the number of contexts, forms, file names or dated copies its findings were met with and do not list. Each finding has its own `variants_left_out`. |
+| `favicons_not_hashed` | integer | Icons without `md5`, `sha256` and `shodan`: archive.org is asked for the 16 newest only, and does not have them all. |
 
-A value last seen on such a page is not proof that it was removed.
+A value last seen on a page that was truncated, partial or capped is not proof
+that it was removed. The last three are about what a finding shows: nothing
+found is missing from the report for them.
 
 ### meta.timings
 
@@ -250,6 +259,31 @@ count what the others sent meanwhile.
 The exception behind the code is kept in the database (`error_detail`) and
 never exported. A failed scan has `results: null`.
 
+### What the index answers
+
+A page can name a file the site never served, and the archive can hold a copy
+of one no page read links to. Where the capture index the scan read lists the
+address, the finding says so. Nothing is asked of the archive for it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `index_answer` | string | `copy`: at least one capture of that address was answered `200`. `never_ok`: none was, in the part of the index the scan read. Absent when the index does not list the address, gives no status for one of its captures, or holds one capture per address only. |
+| `copy_at` | string | With `copy`: the day of the last capture answered `200`, `YYYY-MM-DD`. |
+| `copy_url` | string | With `copy`: its address in the archive. |
+| `copy_kind` | string | With `copy`: what it was served as, a kind of the [URL inventory](API.md). A dump or a key served as a `page` is most often the error page of the site. |
+| `index_codes` | list of integers | With `never_ok`: the statuses the address was answered. |
+
+`sensitive_paths` and `linked_documents` have either; `endpoints` and `assets`,
+known by their path, only `never_ok`, when no host of the domain served it.
+
+`sensitive_paths` also lists the files with a sensitive name (the `sensitive`
+of the URL inventory) that the index has a copy of and no page read names:
+their `source` is `index`, their dates and count are those of their own
+captures answered `200`, their `presence` is judged on their own address, and
+they have no `pages`. 1,000 at most, the leaks first; the others are counted in
+`meta.extraction.dropped_values`. A file never answered `200`, or served as a
+page, is not given the level of a leak.
+
 ### Fields of every finding
 
 Each list in `results` holds objects. These fields can appear on a finding of
@@ -266,7 +300,7 @@ any category; the category adds its own ([Categories](#categories)).
 | `proof` | integer or string | That capture: its number when the scan read it ([the captures read](#the-captures-read)), else its address. |
 | `unread` | integer | More recent captures of its pages that exist and say nothing, when there are any (`unread`, and `page_gone` between the last reading and the end of the page). |
 | `appeared` | string | Only ever `"proved"`, and absent otherwise: the page that first showed the value had been read before without it. Absent, `first_seen` may only be the first reading of that page. |
-| `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
+| `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a subdomain seen in the URL of a capture only. Of a file known from the index (`source: "index"` in `sensitive_paths`), its last copy, which nobody read. When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that capture: the first one in `pages`. Two findings with the same number come from the same capture. In scans saved before `pages` was kept, the captures were numbered in the order they were read. |
 | `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
@@ -473,13 +507,13 @@ highlighted), as `python -m waytrace categories` lists them.
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
-| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8` | LEAK |
+| `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates) | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
-| `jwt_tokens` | `token` | `token`, `claims`, `sensitive_claims`, `source` | `alg` | LEAK |
-| `directory_listings` | `path` | `path`, `server_type`, `url` | | LEAK |
-| `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | | PIVOT |
-| `internal_ips` | `ip` | `ip`, `context` | `example` (the page only explains with it) | LEAK |
+| `jwt_tokens` | `token` (its first 50 characters, then its fingerprint) | `token`, `claims`, `sensitive_claims`, `source` | `alg`, `secret_sha8` | LEAK |
+| `directory_listings` | `path` | `path`, `server_type`, `url` | `entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out` | LEAK |
+| `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | `form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), `full_length`, `variants_left_out` | PIVOT |
+| `internal_ips` | `ip` | `ip`, `context` | `contexts` (every context it was read in, when several, 10 at most), `variants_left_out`, `example` (the page only explains with it) | LEAK |
 | `adsense_ids` | `id` | `type`, `id` | | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
@@ -512,7 +546,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `assigned_secrets` | `value` | `value`, `kind`, `name`, `user`, `secret_sha8` | | LEAK |
 | `error_messages` | `value` | `value`, `kind`, `message`, `rendering`, `leak` | `file`, `line`, `db_user`, `db_host`, `product_version` | LEAK |
 | `server_paths` | `value` | `value`, `os`, `panel` | `os_user` | LEAK |
-| `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | | LEAK |
+| `sensitive_paths` | `value` | `value`, `kind`, `tier`, `source`, `host` | `index_answer` (`copy` or `never_ok`), `copy_at`, `copy_url`, `copy_kind`, `index_codes` ([what the index answers](#what-the-index-answers)) | LEAK |
 | `cms_components` | `value` | `value`, `cms`, `kind`, `slug`, `version` | | PIVOT |
 | `js_libraries` | `value` | `value`, `library`, `version`, `source`, `host` | | CONTEXT |
 | `external_resources` | `value` | `value`, `kind`, `host`, `sample_url` | `sri`, `insecure`, `known_cdn` | PIVOT |
@@ -739,7 +773,8 @@ the report itself.
 12. **Four values are shortened** (`html_comments`, `meta_info`,
     `html_titles` at 200 characters, the value of `hidden_fields` at 40), so
     two findings can share a `value` in the CSV and in JSON Lines. The full
-    text stays in the finding (`comment`, `content`), and in `attrs`.
+    text stays in the finding (`comment`, `content`), and in `attrs`. The CSV
+    and JSON Lines end such a value with `…`.
 13. **The categories a scan was asked for are not recorded**: a category
     that was not extracted and one that found nothing are both `[]`.
 14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and

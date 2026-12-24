@@ -17,7 +17,10 @@ The index lists captures nobody downloaded whose content is that of one that
 was read: same path, same digest. A scan leaves them out of its selection for
 that reason, and used to forget them: a page unchanged from 2012 to 2024 was
 last seen in 2012. They count as read, at their date
-(``CaptureLog.count_identical``).
+(``CaptureLog.count_identical``). Not for what a page's HTTP headers said: a
+digest is that of the body, and the server that sent the same page in 2012 and
+in 2024 may have changed in between. For those values such a capture is one
+nobody read.
 
 Once every page is in, ``settle`` numbers the captures read by date, 1 being
 the oldest, and writes on each value what follows from its captures: ``pages``
@@ -34,7 +37,7 @@ from __future__ import annotations
 import gzip
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from operator import itemgetter
 
 from .helpers import ts_to_month
@@ -114,24 +117,29 @@ class CaptureLog:
         read, at the same path (the rule filters.filter_snapshots leaves them
         out of a selection by). Returns how many."""
         from services.filters import _normalize_path
+        from services.same_content import page_of
         digests = {(r.get("archive", "wayback"), r["timestamp"], r["url"]): r["digest"]
                    for r in known.captures if r.get("digest")}
+        # By address first, by path if need be: when two hosts served the same
+        # page and both were read, each speaks for its own captures.
         content: dict[tuple, int] = {}
         read: dict[tuple, int] = {}
         for n, row in enumerate(self.rows):
             place = (row.archive, row.timestamp, row.url)
             read[place] = n
             if row.read and place in digests:
-                key = (row.archive, _normalize_path(row.url), digests[place])
-                held = content.get(key)
-                if held is None or (row.whole and not self.rows[held].whole):
-                    content[key] = n
+                for where in (page_of(row.url), _normalize_path(row.url)):
+                    key = (row.archive, where, digests[place])
+                    held = content.get(key)
+                    if held is None or (row.whole and not self.rows[held].whole):
+                        content[key] = n
         added = 0
         for r in known.captures:
             archive = r.get("archive", "wayback")
             same = content.get((archive, _normalize_path(r["url"]), r.get("digest"))) if content else None
             if same is None or not known.counts(r):
                 continue
+            same = content.get((archive, page_of(r["url"]), r["digest"]), same)
             n = read.get((archive, r["timestamp"], r["url"]))
             if n is None:
                 read[(archive, r["timestamp"], r["url"])] = len(self.rows)
@@ -212,6 +220,19 @@ def runs(seen: str) -> str:
                     for m in _RUN_RE.finditer(seen))
 
 
+# Where each category says that a value comes from the HTTP headers.
+_HEADER_RELATIONS = frozenset({"cors_origin", "csp_frame_ancestors", "csp_form_action", "cookie_domain", "declared"})
+
+
+def _from_headers(category: str, entry: dict) -> bool:
+    if category == "http_headers":
+        return True
+    said = {"hosting": "signal", "subdomains": "source", "csp_sources": "origin"}.get(category)
+    if said is not None:
+        return str(entry.get(said) or "").startswith("header")
+    return category in ("related_domains", "darknet_addresses") and entry.get("relation") in _HEADER_RELATIONS
+
+
 def _sorted_rows(log: CaptureLog, read: bool) -> list[int]:
     rows = log.rows
     return sorted((i for i, row in enumerate(rows) if row.read is read),
@@ -230,6 +251,9 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
     shown = _Picker([i if rows[i].same_as is None else rows[i].same_as for i in read], len(rows))
     only_named = _Picker(named, len(rows))
     judge = Judge([rows[i] for i in read], known)
+    # The same two for a value of the headers, which a capture does not share
+    # with the one whose content it has. Made if there is one.
+    header_shown = header_judge = None
     # Values that were always seen together hold the same integer: computed
     # once, which is most of a template's links.
     said: dict[tuple, dict] = {}
@@ -240,13 +264,18 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
             on, untracked = entry.pop(ON, None), entry.pop(UNTRACKED, False)
             if not on:
                 continue
-            facts = said.get((on, untracked))
+            headers = _from_headers(category, entry)
+            if headers and header_shown is None:
+                header_shown = _Picker(read, len(rows))
+                header_judge = Judge([rows[i] if rows[i].same_as is None else replace(rows[i], whole=False)
+                                      for i in read], known)
+            facts = said.get((on, untracked, headers))
             if facts is None:
-                seen = shown(on)
+                seen = (header_shown if headers else shown)(on)
                 facts = _facts(log, read, seen, named, only_named(on))
                 if "1" in seen and not untracked:
-                    facts.update(judge(seen))
-                said[on, untracked] = facts
+                    facts.update((header_judge if headers else judge)(seen))
+                said[on, untracked, headers] = facts
             entry.update(facts)
     accum[TABLE] = [[rows[i].timestamp, mask_url_passwords(rows[i].url),
                      mask_url_passwords(rows[i].address) if rows[i].address else None] for i in read]
