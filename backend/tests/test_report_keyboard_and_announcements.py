@@ -108,6 +108,10 @@ def test_the_controls_drawn_inside_the_panels_carry_a_key():
     ("urlsMore", "#u-list > tr.u-row"),
     ("report2DropToken", "'#r2-filter'"),
     ("report2FilterWiden", "'#r2-filter'"),
+    ("report2AddQuery", "'#r2-main .r2-name'"),
+    ("report2Follow", "'#fd-body .fd-hero-value'"),
+    ("report2Back", "'#fd-body .fd-hero-value'"),
+    ("closeFindingDrawer", "'#r2-main .r2-name'"),
     ("cmpExpand", "shown[0]"),
     ("compareAll", "querySelector('summary')"),
 ])
