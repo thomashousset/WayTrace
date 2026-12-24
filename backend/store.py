@@ -16,6 +16,7 @@ import json
 import uuid
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
 from loguru import logger
 
@@ -265,8 +266,9 @@ class JobStore:
         uid = job.get("user_id")
         return ("u", uid) if uid is not None else ("ip", job.get("client_ip"))
 
-    async def take_next(self) -> str | None:
-        """Promote one waiting job to active if a slot is free.
+    async def take_next(self, ready: Callable[[dict], bool] | None = None) -> str | None:
+        """Promote one waiting job to active if a slot is free. With `ready`,
+        only a job it accepts; the others keep their place.
 
         Fair scheduling: among waiting jobs, pick the one whose owner currently
         has the fewest active scans (tie broken by queue arrival order). This
@@ -285,11 +287,15 @@ class JobStore:
             best_jid = None
             best_load = None
             for jid in self.waiting:  # deque preserves arrival order
+                if ready is not None and not ready(self._jobs.get(jid) or {}):
+                    continue
                 load = active_by_owner.get(self._owner_key(self._jobs.get(jid)), 0)
                 if best_load is None or load < best_load:
                     best_jid, best_load = jid, load
                     if load == 0:
                         break  # cannot do better than an idle owner
+            if best_jid is None:
+                return None
             self.waiting.remove(best_jid)
             self.active.append(best_jid)
             return best_jid
