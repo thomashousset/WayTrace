@@ -416,6 +416,46 @@ async def test_both_archives_ask_archive_org_what_a_wayback_scan_asks(base, pipe
 
 
 @pytest.mark.asyncio
+async def test_the_files_of_the_site_cost_neither_archive_one_request_more(base, pipeline, monkeypatch, tmp_path):
+    """The pages that leave for a script are not looked for in Common Crawl
+    instead: the captures it is asked for are chosen beside the ones of an
+    ordinary scan."""
+    monkeypatch.setattr(settings, "commoncrawl_enabled", True)
+    scan_module, fresh, state = pipeline
+    script = (f"https://www.{DOMAIN}/js/app.js", "20190901000000")
+    for i in range(16):
+        # Months and pages Common Crawl has too, among them.
+        monkeypatch.setitem(WB, (("/jobs", "/about", "/team", "/")[i % 4], f"20{10 + i // 2}{'07' if i % 2 else '10'}20000000"), _html(f"p{i}@acme.example"))
+    html = list(WB)
+    monkeypatch.setitem(WB, ("/js/app.js", script[1]), 'fetch("https://api-int.acme.example/v2")')
+
+    async def _index(domain, **kw):
+        state["index_calls"] += 1
+        return {"snapshots": [_wb_page(p, ts, "") for (p, ts) in html], "total_found": len(html), "files": [
+            {"timestamp": script[1], "url": script[0], "digest": "J", "mimetype": "application/javascript"}]}
+    monkeypatch.setattr(scan_module, "fetch_cdx_snapshots", _index)
+    asked = {}
+    for files in (False, True):
+        state.update({"index_calls": 0, "wb_downloads": [], "favicons": []})
+        # Neither index is in the cache of the first of the two.
+        monkeypatch.setattr(cdx, "_CACHE_DIR", tmp_path / f"cache-{files}")
+        commoncrawl.reset_state_for_tests()
+        crawls, warcs, info = _cc_archive()
+        async with LocalCommonCrawl(crawls, warcs, info=info) as server:
+            _point_at(monkeypatch, server)
+            config = ScanConfig(source="both", site_files=files)
+            res = await fresh.create_job(DOMAIN, "9.9.9.9", config=config)
+            await scan_module.run_scan(res["job_id"], config)
+            job = await db.get_job_by_url_id(res["url_id"])
+            assert files or script not in state["wb_downloads"]
+            asked[files] = state["index_calls"], len(state["wb_downloads"]), sorted(server.requests)
+        assert job["status"] == "completed"
+    assert asked[True] == asked[False] and asked[False][2]
+    assert script in state["wb_downloads"] and job["meta"]["site_files"]["read"] == {"script": 1}
+    assert any(i["value"] == "api-int.acme.example" and i["read_in"] == ["script"] for i in job["results"]["subdomains"])
+
+
+@pytest.mark.asyncio
 async def test_a_wayback_index_failure_leaves_a_common_crawl_report(base, pipeline, monkeypatch):
     monkeypatch.setattr(settings, "commoncrawl_enabled", True)
     scan_module, fresh, state = pipeline
