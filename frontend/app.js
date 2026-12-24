@@ -898,7 +898,7 @@ const I18N_EN = {
   'rp.partial.h': "Partial scan: {a} of the {b} chosen pages read.",
   'rp.partial.slow': "archive.org slowed down ({p} min of pauses out of {m}), and a scan stops after {m} min.",
   'rp.partial.time': "A scan stops after {m} min.",
-  'rp.partial.more': "\"Scan more\" reads the {c} left.",
+  'rp.partial.more': "The other {c} were not read. \"Scan more\" starts a new scan: a shorter period gives it fewer pages to read.",
   'rp.cov.aria': "Values on record per year:",
   'rp.cov.caption': "values on record per year",
   'rp.cov.undated': "No value of this scan carries a date.",
@@ -1368,9 +1368,9 @@ const I18N_EN = {
   'scope.depth.quick': "Quick",
   'scope.depth.standard': "Standard",
   'scope.depth.full': "Full",
-  'scope.depth.quick_d': "About one page a month across the archive. Enough to see the shape of the site.",
-  'scope.depth.standard_d': "About four pages a month. Most findings of a mid-size site show up at this depth.",
-  'scope.depth.full_d': "Every archived page in scope. The only depth that can prove a removal on rarely archived pages.",
+  'scope.depth.quick_d': "At most 12 captures a year, evenly spread. Enough to see the shape of the site.",
+  'scope.depth.standard_d': "At most 50 captures a year, evenly spread. A value can still come and go between two of them.",
+  'scope.depth.full_d': "Every capture the index lists, one per page and per month. The only depth that leaves none unread.",
   'scope.depth.reco': "recommended",
   'scope.depth.over': "Above the ceiling of {cap} pages",
   'scope.set.left': "Pages left out",
@@ -1449,15 +1449,15 @@ const I18N_EN = {
   'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
   // Short lines while archive.org answers (patienceStart): what is going on
   // and why it takes time. Facts only, nothing to act on.
-  'wait.list': "archive.org is listing every capture of this domain.",
+  'wait.list': "archive.org is listing the captures of this domain.",
   'wait.long': "A large domain can take a minute or two to list.",
-  'wait.only': "Only archive.org is asked: the domain itself never sees a request.",
+  'wait.only': "Only web archives are asked: the domain itself never sees a request.",
   'wait.slow': "WayTrace asks slowly on purpose, so that archive.org keeps answering.",
   'wait.next': "Next, you choose the periods and the parts of the site to read.",
   'wait.1996': "The Wayback Machine has been archiving the web since 1996.",
   'wait.removed': "The pages a site later removed are often the most telling.",
-  'wait.pace': "Pages are read one after another, at the pace archive.org allows.",
-  'wait.dates': "Each finding keeps its dates: when it appeared, when it went away.",
+  'wait.pace': "Pages are read a few at a time, at the pace archive.org allows.",
+  'wait.dates': "Each finding keeps its dates: the first and the last time it was seen.",
   'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
   'run.q.pos': "Position in the queue",
@@ -1691,7 +1691,7 @@ const I18N_EN = {
   'cc.stopped.cc_budget': "request budget of the scan",
   'cc.stopped.commoncrawl_paused': "Common Crawl asked for a pause",
   'cc.stopped.blocked': "Common Crawl refused this server",
-  'cc.mode.p': "With another archive than the Wayback Machine, no list of captures is sent: the scan picks those of each archive at the standard depth. Words left out and categories still apply.",
+  'cc.mode.p': "With another archive than the Wayback Machine, the server picks the captures itself: every distinct one up to the ceiling of this instance for the Wayback Machine, and up to a lower number of its own for Common Crawl. The depths do not apply; words left out and categories still do.",
   'cc.sum.p': "Up to {n} archived pages to choose from; the server picks them.",
   'cc.by_archive': "Seen by each archive",
   'cc.record': "Common Crawl record",
@@ -1718,7 +1718,7 @@ const I18N_EN = {
   'err.commoncrawl_blocked': "Common Crawl refused this server's connections.",
   'err.commoncrawl_unreachable': "Common Crawl's index answered with an error, or not in time.",
   'err.commoncrawl_disabled': "This scan asked for Common Crawl, which was switched off on this instance before it ran.",
-  'legal.p7cc': "When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">Common Crawl's terms of use</a>.",
+  'legal.p7cc': "When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. Common Crawl then sees the domain and the address of this server. That data is subject to <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">Common Crawl's terms of use</a>.",
   // Words of highlight titles written from their params.
   'hl.ch.appeared': "appeared",
   'hl.ch.removed': "removed",
@@ -1878,7 +1878,7 @@ const I18N = {
     'themes.accent2': 'Accent',
     'themes.reset': 'Revenir au thème par défaut',
     'config.title': 'Réglages',
-    'config.sub': "Tout ce qui règle cette installation. Un changement s'enregistre ligne par ligne et s'applique aux scans suivants. Au-delà des valeurs conseillées, archive.org peut bloquer votre adresse IP : la ligne le dit.",
+    'config.sub': "Ce qui se change pendant que le serveur tourne ; le reste se règle dans .env. Un changement s'enregistre ligne par ligne et s'applique aux scans suivants. Au-delà des valeurs conseillées, archive.org peut bloquer votre adresse IP : la ligne le dit.",
     'config.disabled': "Le panneau de réglages est désactivé sur cette instance.",
     'config.safe': 'Revenir aux valeurs sûres',
     'config.runsetup': 'Relancer la configuration',
@@ -1899,7 +1899,7 @@ const I18N = {
     'setup.identity.id': 'ID d\'instance',
     'setup.identity.contact': 'Contact de l\'opérateur (facultatif)',
     'setup.identity.contact.ph': 'vous@example.com',
-    'setup.identity.contact.hint': "Fortement recommandé. Sans contact, la seule chose qu'archive.org puisse faire de votre trafic est le bloquer ; avec, ils peuvent d'abord vous demander de ralentir. Laissez vide pour utiliser l'URL du projet.",
+    'setup.identity.contact.hint': "Fortement recommandé. Sans contact, la seule chose qu'archive.org puisse faire de votre trafic est le bloquer ; avec, ils peuvent d'abord vous demander de ralentir. Cette instance le publie aussi, dans /.well-known/security.txt. Laissez vide pour utiliser l'URL du projet.",
     'setup.identity.ua': 'User-Agent',
     'setup.cats.title': 'Catégories par défaut',
     'setup.cats.desc': "Les catégories que WayTrace extrait par défaut. Toutes sont activées au départ ; vous pouvez aussi les restreindre pour un scan précis.",
@@ -2061,7 +2061,7 @@ const I18N = {
     // Legal page
     'scope.terms': "En lan\u00e7ant un scan, vous acceptez les <a href=\"#/legal\">conditions d'utilisation</a>, y compris ce qui est conserv\u00e9 au sujet du scan.",
     'legal.title': "Mentions légales et conditions d'utilisation",
-    'legal.updated': 'Mise à jour : novembre 2026',
+    'legal.updated': "Mise à jour : décembre 2026",
     'legal.note': "WayTrace est un outil de recherche en sources ouvertes (OSINT). Il lit uniquement des pages déjà archivées publiquement par l'<a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Internet Archive</a> et n'envoie aucune requête au site analysé. En utilisant WayTrace, vous acceptez les présentes conditions ainsi que les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Cette page ne constitue pas un conseil juridique.",
     'legal.h1': '1. Le service',
     'legal.p1': "WayTrace reconstitue l'historique public d'un domaine à partir des captures conservées par archive.org et en extrait des informations (technologies, adresses, liens, identifiants) avec leurs dates d'apparition. WayTrace est un projet indépendant, sans lien avec l'Internet Archive.",
@@ -2082,10 +2082,14 @@ const I18N = {
     'legal.h4': "4. Responsabilité de l'utilisateur",
     'legal.p4': "Vous choisissez les domaines analysés et l'usage que vous faites des résultats, sous votre seule responsabilité. Vous devez respecter le droit applicable, y compris celui du pays concerné par vos recherches. Si les résultats contiennent des données personnelles, vous êtes responsable de leur traitement ultérieur.",
     'legal.h5': '5. Données personnelles (RGPD)',
-    'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que des données déjà archivées publiquement, sans les enrichir, et ne conserve les scans que pour une durée limitée. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan (voir Contact).",
-    'legal.h6': '6. Données conservées',
-    'legal.p6': 'Selon les cas, les données sont conservées sur ce serveur ou uniquement dans votre navigateur :',
-    'legal.p6b': 'Résultats des scans : supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
+    'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que ce qui était déjà archivé publiquement et n'interroge aucune autre source à ce sujet, mais il réunit, avec leurs dates, des valeurs dispersées sur de nombreuses pages. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan à la personne qui exploite cette instance.",
+    'legal.h6': "6. Ce qui est envoyé, ce qui est conservé",
+    'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
+    'legal.p6b': "Avec chaque scan, sur ce serveur : le domaine, la date, les choix faits, l'adresse IP d'où il a été demandé, les trouvailles, les adresses du site, le texte des pages lues (600 au plus) et leurs icônes. Supprimés à la date indiquée sur le rapport, ou tout de suite si vous supprimez le scan. Le lien du rapport cesse alors de fonctionner.",
+    'legal.p6k': "Ce qui est conservé, et où :",
+    'legal.p6index': "Pour chaque domaine consulté, même sans scan, sur ce serveur : la liste de ses captures, 14 jours au plus, pour ne pas interroger deux fois l'Internet Archive. Supprimer le dernier scan d'un domaine la supprime aussi.",
+    'legal.p6log': "Le journal de ce serveur, qui nomme les domaines consultés : aussi longtemps que les scans. Supprimer un scan n'en retire pas les lignes. Les refus et les erreurs de l'Internet Archive sont gardés 90 jours, sans le domaine une fois les scans de cette période supprimés.",
+    'legal.p6keep': "La personne qui exploite cette instance décide de la durée de conservation des scans : 14 jours, sauf changement. Ils peuvent être gardés sans limite, et le journal l'est alors aussi.",
     // Ces libelles servent aussi a la version auto-hebergee: ils doivent rester
     // hors des blocs serveur, sinon build_public.py les emporte et l interface
     // locale repasse en anglais.
@@ -2148,7 +2152,7 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "Dans votre navigateur : le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage et votre dossier (les statuts et les notes que vous donnez aux trouvailles, rangés sous le nom du domaine). Rien de tout cela n'est envoyé au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
@@ -2239,9 +2243,9 @@ const I18N = {
     'Link copied': 'Lien copi\u00e9',
     'legal.contents': 'Sommaire',
     'legal.h7': '7. Données sources',
-    'legal.p7': "Toutes les captures proviennent de l'Internet Archive. WayTrace ne les héberge pas et ne garantit ni leur disponibilité, ni leur exactitude, ni leur exhaustivité : les résultats peuvent être incomplets. L'utilisation de ces données est également soumise aux <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Pour faire retirer une page de l'archive, contactez directement l'Internet Archive.",
+    'legal.p7': "Les captures proviennent de l'Internet Archive. WayTrace ne les héberge pas, n'en garde que ce que liste la section 6, et ne garantit ni leur disponibilité, ni leur exactitude, ni leur exhaustivité : les résultats peuvent être incomplets. L'utilisation de ces données est également soumise aux <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Pour faire retirer une page de l'archive, contactez directement l'Internet Archive.",
     'legal.h8': '8. Licence',
-    'legal.p8': "WayTrace est un logiciel libre sous licence MIT. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
+    'legal.p8': "WayTrace est un logiciel libre sous licence MIT. Il peut être installé sur votre propre serveur, où vous réglez le nombre de pages qu'un scan peut lire. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
     'legal.h9': '9. Limitation de responsabilité',
     'legal.p9': "WayTrace est fourni comme outil d'aide à la recherche, « en l'état » et sans garantie. Dans les limites permises par la loi, l'auteur et l'exploitant déclinent toute responsabilité pour les dommages liés à l'utilisation de l'outil ou de ses résultats, ainsi que pour le contenu des pages archivées.",
     // --- Scope / scan journey (static labels) ---
@@ -2310,6 +2314,7 @@ const I18N = {
     'WayTrace is a victim of its own success right now. New scans are queued and start as soon as a slot frees up.': "WayTrace est victime de son succès en ce moment. Les nouveaux scans sont mis en file et démarrent dès qu'une place se libère.",
     'This domain is being scanned right now. Attaching you to the live scan.': 'Ce domaine est déjà en cours de scan. Vous rejoignez le scan en direct.',
     'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan more for a fresh scan.': "Déjà scanné récemment. Les scans sont conservés {n} jours, les résultats s'ouvrent donc instantanément. Utilisez « Scanner plus » pour un scan frais.",
+    'Already scanned: this is the report kept. Use Scan more for a fresh scan.': "Déjà scanné : voici le rapport conservé. Utilisez « Scanner plus » pour un nouveau scan.",
     'You already have a scan in flight. Find it in My scans.': 'Vous avez déjà un scan en cours. Retrouvez-le dans Mes scans.',
     'Running': 'En cours',
 
@@ -2332,7 +2337,7 @@ const I18N = {
     'All & searched': 'Tout et recherché',
     'categories searched, nothing found (greyed above)': 'catégories recherchées, sans résultat (grisées ci-dessus)',
     'Loading…': 'Chargement…',
-    'Run a denser scan of this domain, reusing what was already found': 'Relancer un scan plus dense de ce domaine, en réutilisant ce qui a déjà été trouvé',
+    'Scan this domain again, with other choices': "Scanner de nouveau ce domaine, avec d'autres choix",
     'Something went wrong. Please try again.': 'Une erreur est survenue. Réessayez.',
     'Filter the table to': 'Filtrer la table sur',
     'expires': 'expire',
@@ -2449,7 +2454,7 @@ const I18N = {
     'rp.partial.h': "Scan partiel : {a} pages lues sur les {b} choisies.",
     'rp.partial.slow': "archive.org a ralenti ({p} min de pause sur {m}), et un scan s'arrête au bout de {m} min.",
     'rp.partial.time': "Un scan s'arrête au bout de {m} min.",
-    'rp.partial.more': "« Scanner plus » lit les {c} restantes.",
+    'rp.partial.more': "Les {c} autres n'ont pas été lues. « Scanner plus » lance un nouveau scan : une période plus courte lui donne moins de pages à lire.",
     'rp.cov.aria': "Valeurs relevées par année :",
     'rp.cov.caption': "valeurs relevées par année",
     'rp.cov.undated': "Aucune valeur de ce scan n'est datée.",
@@ -2920,9 +2925,9 @@ const I18N = {
     'scope.depth.quick': "Rapide",
     'scope.depth.standard': "Standard",
     'scope.depth.full': "Complet",
-    'scope.depth.quick_d': "Environ une page par mois sur toute l'archive. Assez pour voir la forme du site.",
-    'scope.depth.standard_d': "Environ quatre pages par mois. La plupart des trouvailles d'un site moyen apparaissent à cette profondeur.",
-    'scope.depth.full_d': "Toutes les pages archivées retenues. La seule profondeur qui peut prouver un retrait sur des pages rarement archivées.",
+    'scope.depth.quick_d': "Au plus 12 captures par an, réparties régulièrement. Assez pour voir la forme du site.",
+    'scope.depth.standard_d': "Au plus 50 captures par an, réparties régulièrement. Une valeur peut encore passer entre deux d'entre elles.",
+    'scope.depth.full_d': "Toutes les captures de l'index, une par page et par mois. La seule profondeur qui n'en laisse aucune de côté.",
     'scope.depth.reco': "conseillée",
     'scope.depth.over': "Au-delà du plafond de {cap} pages",
     'scope.set.left': "Pages écartées",
@@ -2999,15 +3004,15 @@ const I18N = {
     'run.arc.h': "archive.org a demandé une pause",
     'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
-    'wait.list': "archive.org dresse la liste de toutes les captures de ce domaine.",
+    'wait.list': "archive.org dresse la liste des captures de ce domaine.",
     'wait.long': "Un grand domaine peut demander une minute ou deux.",
-    'wait.only': "Seul archive.org est interrogé : le domaine lui-même ne reçoit aucune requête.",
+    'wait.only': "Seules des archives du Web sont interrogées : le domaine lui-même ne reçoit aucune requête.",
     'wait.slow': "WayTrace interroge lentement, exprès, pour qu'archive.org continue de répondre.",
     'wait.next': "Ensuite, vous choisissez les périodes et les parties du site à lire.",
     'wait.1996': "La Wayback Machine archive le Web depuis 1996.",
     'wait.removed': "Les pages qu'un site a retirées sont souvent les plus parlantes.",
-    'wait.pace': "Les pages sont lues l'une après l'autre, au rythme qu'accepte archive.org.",
-    'wait.dates': "Chaque trouvaille garde ses dates : quand elle est apparue, quand elle a disparu.",
+    'wait.pace': "Les pages sont lues quelques-unes à la fois, au rythme qu'accepte archive.org.",
+    'wait.dates': "Chaque trouvaille garde ses dates : la première et la dernière fois qu'elle a été vue.",
     'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
     'run.q.pos': "Position dans la file",
@@ -3239,7 +3244,7 @@ const I18N = {
     'cc.stopped.cc_budget': "budget de requêtes du scan",
     'cc.stopped.commoncrawl_paused': "Common Crawl a demandé une pause",
     'cc.stopped.blocked': "Common Crawl a refusé ce serveur",
-    'cc.mode.p': "Avec une autre archive que la Wayback Machine, aucune liste de captures n'est envoyée : le scan choisit celles de chaque archive à la profondeur standard. Les mots écartés et les catégories s'appliquent toujours.",
+    'cc.mode.p': "Avec une autre archive que la Wayback Machine, le serveur choisit lui-même les captures : toutes celles qui diffèrent, jusqu'au plafond de cette instance, pour la Wayback Machine, et un nombre plus bas pour Common Crawl. Les profondeurs ne s'appliquent pas ; les mots écartés et les catégories comptent toujours.",
     'cc.sum.p': "Jusqu'à {n} pages archivées parmi lesquelles choisir ; le serveur les sélectionne.",
     'cc.by_archive': "Vu par chaque archive",
     'cc.record': "enregistrement Common Crawl",
@@ -3266,7 +3271,7 @@ const I18N = {
     'err.commoncrawl_blocked': "Common Crawl a refusé les connexions de ce serveur.",
     'err.commoncrawl_unreachable': "L'index de Common Crawl a répondu par une erreur, ou trop tard.",
     'err.commoncrawl_disabled': "Ce scan demandait Common Crawl, désactivé sur cette instance avant son lancement.",
-    'legal.p7cc': "Quand cette instance propose Common Crawl, un scan peut aussi lire les pages que ses collectes publiques ont conservées : WayTrace lit l'index de Common Crawl et les enregistrements conservés, et n'envoie toujours aucune requête au site analysé. Ces données relèvent des <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de Common Crawl</a>.",
+    'legal.p7cc': "Quand cette instance propose Common Crawl, un scan peut aussi lire les pages que ses collectes publiques ont conservées : WayTrace lit l'index de Common Crawl et les enregistrements conservés, et n'envoie toujours aucune requête au site analysé. Common Crawl voit alors le domaine et l'adresse de ce serveur. Ces données relèvent des <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de Common Crawl</a>.",
     "Common Crawl: starting request rate towards its index server.": "Common Crawl : débit de départ vers son serveur d'index.",
     "Common Crawl: ceiling of the index request rate.": "Common Crawl : plafond du débit vers l'index.",
     "Common Crawl: starting rate of record downloads.": "Common Crawl : débit de départ des téléchargements d'enregistrements.",
@@ -7432,13 +7437,13 @@ function updateScopeEstimate() {
       : (near ? esc(t('cap.self_near').replace('{cap}', nfmt(_scopeCap))) + ownTail : '');
   } else if (over) {
     said = (LANG === 'fr'
-      ? `Cette sélection demande ${nfmt(raw)} pages, au-dessus des ${nfmt(_scopeCap)} qu'un scan hébergé traite. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. ${esc(best)} passe. Pour analyser le domaine entier sans limite, lancez WayTrace en local : ${repo}.`
-      : `This selection asks for ${nfmt(raw)} pages, above the ${nfmt(_scopeCap)} a hosted scan handles. Pick a lighter depth, narrow the period, or untick subdomains. ${esc(best)} fits. To scan the whole domain with no ceiling, run WayTrace locally: ${repo}.`)
+      ? `Cette sélection demande ${nfmt(raw)} pages, au-dessus des ${nfmt(_scopeCap)} qu'un scan peut lire ici. Choisissez une profondeur plus légère, resserrez la période ou décochez des sous-domaines. ${esc(best)} passe. Pour lire davantage, lancez WayTrace sur votre machine, où vous réglez ce plafond : ${repo}.`
+      : `This selection asks for ${nfmt(raw)} pages, above the ${nfmt(_scopeCap)} a scan may read here. Pick a lighter depth, narrow the period, or untick subdomains. ${esc(best)} fits. To read more, run WayTrace on your own machine, where you set that ceiling: ${repo}.`)
       + fitBtn;
   } else if (near) {
     said = LANG === 'fr'
-      ? `Un scan hébergé traite jusqu'à ${nfmt(_scopeCap)} pages. Pour de plus gros travaux, lancez WayTrace en local : ${repo}.`
-      : `A hosted scan handles up to ${nfmt(_scopeCap)} pages. For bigger jobs you can run WayTrace locally: ${repo}.`;
+      ? `Un scan lit ici jusqu'à ${nfmt(_scopeCap)} pages. Pour lire davantage, lancez WayTrace sur votre machine, où vous réglez ce plafond : ${repo}.`
+      : `A scan reads up to ${nfmt(_scopeCap)} pages here. To read more, run WayTrace on your own machine, where you set that ceiling: ${repo}.`;
   }
   note.innerHTML = said;
   note.hidden = !said;
@@ -7523,8 +7528,8 @@ async function launchScopedScan() {
     if (data.reused && data.live) {
       showToast(t('This domain is being scanned right now. Attaching you to the live scan.'));
     } else if (data.reused) {
-      showToast(t('Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan more for a fresh scan.')
-        .replace('{n}', data.retention_days || 14));
+      showToast(t(data.retention_days > 0 ? 'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan more for a fresh scan.'
+        : 'Already scanned: this is the report kept. Use Scan more for a fresh scan.').replace('{n}', data.retention_days));
     }
     location.hash = '#/s/' + encodeURIComponent(data.url_id);
   } catch (e) {
@@ -11101,7 +11106,7 @@ function renderV2InLegacyView(job) {
         <div class="wt-menu-pop" id="v2-compare-pop"></div>
       </details>
       ${job.can_publish === false ? '' :
-        `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Run a denser scan of this domain, reusing what was already found'))}">${icon('plus')} ${t('Scan more')}</button>`}
+        `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Scan this domain again, with other choices'))}">${icon('plus')} ${t('Scan more')}</button>`}
       ${shareBtn}
       ${expires}
     `;
