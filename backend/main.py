@@ -740,6 +740,18 @@ async def serve_app_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
 
 
+# The drawing of the strata and the reading of a report ("read first", eras):
+# loaded before app.js, revalidated and compressed like it.
+@app.get("/strata.js", include_in_schema=False)
+async def serve_strata_js(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "strata.js"), "text/javascript")
+
+
+@app.get("/story.js", include_in_schema=False)
+async def serve_story_js(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "story.js"), "text/javascript")
+
+
 # index.html is read once at import; each request re-injects the instance
 # defaults so the boot script can apply the default theme/name BEFORE paint
 # (no FOUC). Kept as raw text so the injection is a single cheap str.replace.

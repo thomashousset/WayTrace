@@ -648,8 +648,11 @@
         <button class="btn" onclick="openExportDrawer()" data-i18n="Export">Export</button>
       </div>
     </div>
-    <!-- Coverage, highlights and presence: the thirty-second reading. -->
-    <section class="r2-ov" id="r2-overview" aria-labelledby="r2-ov-title" hidden></section>
+    <!-- The section of the site, edge to edge: what it published each year,
+         and what was left of it later (strata.js). -->
+    <section class="rp-strata" id="r2-strata" aria-label="The site, year by year" data-i18n-aria="st.title" hidden></section>
+    <!-- What to read first, what is left, the eras: the thirty-second reading. -->
+    <section class="r2-ov" id="r2-overview" hidden></section>
     <div id="report2">
       <!-- One query bar, sticky: the view, the filter, the period, the page
            text search; the presence tabs; the filters in force as tokens. -->
@@ -779,6 +782,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
+<script src="/strata.js"></script>
+<script src="/story.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

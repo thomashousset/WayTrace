@@ -1327,13 +1327,16 @@
     }
 
     /* ===== RESULTS ===== */
-    .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); margin-bottom: var(--sp-5); }
+    .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4) var(--sp-8); }
     .results-domain-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
-    .results-domain { display: flex; align-items: center; gap: var(--sp-3); }
+    .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: clamp(1.75rem, 1.1rem + 2.2vw, 2.875rem); font-weight: 620; letter-spacing: -.035em; line-height: 1.05; }
+    .rp-lead { max-width: 62ch; margin-top: var(--sp-3); font-size: 1.0625rem; line-height: var(--lh-body); color: var(--text-dim); text-wrap: pretty; }
+    .rp-lead b { font-weight: var(--fw-semibold); color: var(--text); }
+    .rp-lead + .rm-line { margin-top: var(--sp-2); }
     .rp-id { min-width: 0; }
     .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
-    .res-fav { width: 24px; height: 24px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
+    .res-fav { width: 32px; height: 32px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
     .results-meta { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-faint); }
     .rm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); }
     .rm-line b { font-weight: var(--fw-medium); color: var(--text); font-variant-numeric: tabular-nums; }
@@ -1743,18 +1746,75 @@
        =================================================================== */
     #report2 { margin-top: var(--sp-5); }
 
-    /* The summary band: coverage, highlights, presence. Folded on request,
-       and the choice is kept. */
-    .r2-ov { margin-top: var(--sp-5); }
-    .r2-ov-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: var(--h-sm); }
-    .r2-ov-toggle .ic { transition: transform var(--dur-2) var(--ease-out); }
-    .r2-ov:not(.is-open) .r2-ov-toggle .ic { transform: rotate(-90deg); }
-    .r2-ov-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-3); margin-top: var(--sp-1-5); }
-    .r2-card { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-    .r2-card > h3 { font-size: var(--fs-sm); line-height: var(--lh-snug); }
-    .r2-card > h3 small { margin-left: var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
-    .r2-cov-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-cov-line b { font-weight: var(--fw-medium); color: var(--text); }
+    /* The strata: the site as a section through the ground, edge to edge
+       under its name. One hue, the accent mixed into the ground of the page:
+       the older the layer, the closer to the ground. The drawing is an SVG
+       stretched to its box, the words around it are HTML and are not. */
+    .rp-strata { margin: 0 calc(50% - 50vw); }
+    .strata { position: relative; --st-h: 250px; padding-top: 84px; container: strata / inline-size; }
+    .st-plot { position: relative; height: var(--st-h); cursor: crosshair; touch-action: pan-y; }
+    .st-fig { display: block; width: 100%; height: 100%; }
+    .st-l {
+      fill: var(--accent-fill); fill: color-mix(in oklab, var(--bg), var(--accent-fill) var(--p));
+      stroke: var(--bg); stroke-width: 1px; vector-effect: non-scaling-stroke;
+      transition: fill var(--dur-2);
+    }
+    .strata.is-lit .st-l { fill: color-mix(in oklab, var(--bg), var(--accent-fill) calc(var(--p) * .55)); }
+    .strata.is-lit .st-l.on { fill: var(--accent-fill); }
+    .st-tail, .st-veil { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+    .st-tail { right: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
+    .st-veil { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+    .st-cur { position: absolute; top: -8px; bottom: 0; width: 1px; min-width: 1px; background: color-mix(in srgb, var(--text) 40%, transparent); pointer-events: none; }
+    /* A pin: a line from the ground to its label. The label is the button. */
+    .st-pin {
+      position: absolute; left: var(--x); bottom: calc(24px + var(--sp-2)); width: 1px; padding: 0; border: 0; pointer-events: none;
+      height: calc(var(--st-h) * 1); height: calc(var(--s) / 100% * var(--st-h) + var(--o));
+      background: color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); text-align: left;
+    }
+    .st-pin.is-leak { background: var(--tier-leak); }
+    .st-pin::before { content: ''; position: absolute; top: -3px; left: -3px; width: 7px; height: 7px; background: var(--text); }
+    .st-pin.is-leak::before { background: var(--tier-leak); }
+    .st-pin-l {
+      position: absolute; top: -10px; left: 6px; padding: 2px var(--sp-1); border-radius: var(--radius-sm); display: grid; white-space: nowrap; pointer-events: auto;
+      font: var(--fw-medium) var(--fs-xs)/1.35 var(--font); transition: background-color var(--dur-1);
+    }
+    .st-pin.is-end .st-pin-l { left: auto; right: 6px; text-align: right; }
+    .st-pin-l b { font-weight: var(--fw-medium); }
+    .st-pin-l small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-faint); }
+    .st-pin:hover .st-pin-l { background: var(--surface2); }
+    .st-pin:focus-visible { outline: none; }
+    .st-pin:focus-visible .st-pin-l { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .st-axis { position: relative; height: 24px; margin-top: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    .st-axis span { position: absolute; left: var(--x); transform: translateX(-50%); }
+    .st-axis .is-l { left: var(--gutter); transform: none; }
+    .st-axis .is-r { left: auto; right: var(--gutter); transform: none; }
+    .st-tip {
+      position: absolute; top: 0; z-index: var(--z-sticky); display: grid; gap: 1px; margin-left: 14px; padding: var(--sp-2) var(--sp-3);
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop);
+      font-size: var(--fs-xs); white-space: nowrap; color: var(--text-dim); pointer-events: none;
+    }
+    .st-tip.is-left { transform: translateX(calc(-100% - 28px)); }
+    .st-tip > b { font-size: var(--fs-sm); color: var(--text); }
+    .st-tip-l { margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--border-subtle); }
+    .st-note { max-width: 96ch; margin-top: var(--sp-2); padding-inline: var(--gutter); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-faint); }
+    /* Laid down once, from the first year to the last, then the pins. */
+    .strata.is-new .st-fig { animation: st-lay 1100ms var(--ease-in-out) both; }
+    .strata.is-new .st-pin { animation: st-pin var(--dur-3) 950ms var(--ease-out) both; transform-origin: bottom; }
+    @keyframes st-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    @keyframes st-pin { from { opacity: 0; transform: scaleY(.6); } to { opacity: 1; transform: none; } }
+    @container strata (max-width: 1040px) { .st-pin.is-extra .st-pin-l { display: none; } }
+    @container strata (max-width: 760px) {
+      .st-plot { --st-h: 170px; }
+      .st-pin-l { display: none; }
+      .st-axis .is-minor { display: none; }
+    }
+    .strata-mini { padding: 0; }
+    .strata-mini .st-fig { height: 100%; }
+    @media (max-width: 760px) { .strata { --st-h: 170px; padding-top: 34px; } }
+
+    /* The reading of the report: what to look at first, and beside it what is
+       left and the eras. No cards: the lines are enough to hold it. */
+    .r2-ov { margin-top: var(--sp-12); }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* Bars per year. A year at zero is hatched: the dashed pattern is kept
        for the one empty area of a chart. */
