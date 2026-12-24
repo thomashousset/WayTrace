@@ -631,7 +631,9 @@
     .empty h3, .empty-title, .feed-empty-title, .pub-error h2, .ms-empty b, .r2-noresults-title {
       font: var(--fw-semibold) var(--fs-md)/var(--lh-snug) var(--font); color: var(--text);
     }
-    .empty p, .feed-empty-sub, .pub-error p, .ms-empty p, .r2-noresults-sub { max-width: 46ch; }
+    .empty p, .feed-empty-sub, .pub-error p, .ms-empty p { max-width: 46ch; }
+    .r2-noresults-sub, .scope-empty p { max-width: 75ch; font-size: 15px; line-height: 1.5; color: var(--text); }
+    .r2-noresults-title, .scope-empty h2 { font-size: 17px; }
     .pub-error { padding: var(--sp-3) 0; }
 
     /* Drawer: a panel from the right edge, square corners, a 48px header with
@@ -1920,8 +1922,7 @@
     .r2-anim > .r2-catblock, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
     @keyframes r2-fadein { from { opacity: 0; } }
     /* Whole-scan empty state */
-    .r2-noresults { justify-items: center; text-align: center; padding: var(--sp-12) var(--sp-4); }
-    .r2-noresults > .ic { color: var(--text-faint); }
+    .r2-noresults { padding: var(--sp-4) 0; }
     .r2-outmode { margin: var(--sp-2) 0 var(--sp-1); }
     .r2-ddesc { margin-bottom: var(--sp-3); max-width: 75ch; font-size: var(--fs-base); color: var(--text-dim); }
     /* A list with nothing in it: one faint line, no dashed frame. */
@@ -2217,6 +2218,8 @@
       .tl-dt .r2-density, .tl-bars { margin-bottom: var(--sp-1); }
       .tl-bars { height: 32px; }
       .tl-axis .is-minor { display: none; }
+      .tl-axis i:first-child { left: 0 !important; transform: none; }
+      .tl-axis i:last-child { left: auto !important; right: 0; transform: none; }
       .tl-dt .r2-grow > th { flex: 1; height: auto; border: 0; }
       .tl-log, .tl-log tbody { display: block; }
       .tl-log thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
