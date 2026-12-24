@@ -10673,7 +10673,7 @@ function _r2Cut(v, n, cls) {
 const R2_PAGE = 200;     // rows of a list before "show more"
 const R2_LANES = 24;     // category lanes of the timeline before "show more"
 const R2_CHUNK = 400;    // rows added per frame
-const R2_REDRAW = 1000;  // rows drawn at once: more, and the page freezes until they are laid out
+const R2_REDRAW = 600;   // rows drawn at once: more, and the page freezes until they are laid out
 const R2_NEAR = 12;      // values seen with one, in its detail, before "show all"
 const R2_LOG = 60;       // events of the timeline's log before "show all"
 let _r2MoreJob = 0;      // bumped by every rebuild of the main panel

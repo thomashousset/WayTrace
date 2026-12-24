@@ -84,7 +84,7 @@ def test_a_long_list_shown_whole_is_not_drawn_again_in_one_go():
     many = {**JOB, "results": {"emails": [_i(f"u{i}@a.example", "1", "2010-01", "2010-01") for i in range(1500)], "highlights": []}}
     out = page("""page.run('report2State.rows.__list__ = 1500; report2RenderMain()'); const html = page.el('r2-main').innerHTML;
       out = { rows: html.split('class="r2-row').length - 1, more: />([\\d,]+ of [\\d,]+ displayed)</.exec(html)[1] };""", many)
-    assert out == {"rows": 1000, "more": "1,000 of 1,500 displayed"}
+    assert out == {"rows": 600, "more": "600 of 1,500 displayed"}
 
 
 @needs_node
