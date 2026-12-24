@@ -422,7 +422,7 @@ it, from the record of the pages each scan read:
 | `absence` | Meaning |
 |---|---|
 | `newer_than_scan` | Only in `appeared`: first seen after the latest capture the earlier scan could see. It could not have found it. |
-| `not_reread` | The other scan did not read the page the value was first found on (`source_url`). The absence says nothing. |
+| `not_reread` | The other scan did not read the page the value was last seen on (the one it was first found on, `source_url`, for a scan that kept no list of its captures). The absence says nothing. |
 | `reread_before` | It read that page, at older captures only. |
 | `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
 | `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
@@ -445,7 +445,8 @@ it, from the record of the pages each scan read:
       "emails": {
         "totals": { "...": "as above, for this category" },
         "appeared": [ { "value": "new@example.com", "first_seen": "2025-03", "last_seen": "2025-03",
-                        "occurrences": 1, "presence": null, "source_url": "...",
+                        "occurrences": 1, "presence": "present", "presence_at": "2025-03-14",
+                        "source_url": "...",
                         "absence": "newer_than_scan" } ],
         "disappeared": [ "..." ],
         "changed": [ { "value": "b@example.com", "source_url": "...",
@@ -476,7 +477,10 @@ it, from the record of the pages each scan read:
 `captures`, `last_ok` for an address), as `[before, after]`. An address one
 index lists and the other does not (`not_listed`) was most often outside the
 other index's window or past its `URL_INVENTORY_MAX` cut: the archive seldom
-deletes captures. `urls.available` is `false`, with `missing` (`before`,
+deletes captures. When only one of the two scans was made since each finding
+is judged on the index (`meta.last_read` tells), their `occurrences` are not
+compared, the older one having counted a value several times a page, and
+`presence` is compared as removed or not. `urls.available` is `false`, with `missing` (`before`,
 `after` or `both`), when a scan has no inventory.
 
 Refused: the same scan twice (`422`, `error: "same_scan"`), two domains
