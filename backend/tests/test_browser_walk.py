@@ -195,3 +195,19 @@ page.run("_scopePrev = { url_id: 'x', completed_at: '2026-01-01T00:00:00Z' }; _s
     assert out["before"].startswith("Vous avez analysé ce domaine")
     report = _fn("relocalizeActiveView")
     assert report.index("renderReport2(") < report.index("openFindingDrawer(_r2.findings[detail].id)")
+
+
+@needs_node
+def test_another_list_is_read_from_its_first_line():
+    # report-long-lists: from the end of a long category, the next one opened
+    # on its own end.
+    out = page("""
+const at = (id, top, bottom) => { page.el(id).getBoundingClientRect = () => ({ top, bottom }); };
+const went = []; page.win.scrollTo = (o) => went.push(o.top); page.win.scrollY = 5000;
+page.win.getComputedStyle = () => ({ position: 'sticky' });
+at('r2-query', 48, 130);
+at('r2-main', -900, 700); page.run('_r2SyncUrl(true)'); out.below = went.splice(0);
+at('r2-main', -900, 700); page.run('_r2SyncUrl(false)'); out.same = went.splice(0);
+at('r2-main', 480, 2000); page.run('_r2SyncUrl(true)'); out.above = went.splice(0);
+""")
+    assert out == {"below": [3970], "same": [], "above": []}
