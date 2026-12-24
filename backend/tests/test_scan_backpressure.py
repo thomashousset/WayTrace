@@ -48,7 +48,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
     monkeypatch.setattr(
         scan_module, "finalize_accum",
-        lambda accum, categories=None: {"emails": [{"value": v} for v in accum["emails"]]})
+        lambda accum, categories=None, known=None: {"emails": [{"value": v} for v in accum["emails"]]})
 
     async def _no_favicons(*a, **k):
         return 0

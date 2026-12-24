@@ -13,10 +13,16 @@ costs one bit per capture, 625 bytes at most for 5 000 captures whether it was
 seen twice or everywhere, and the values met on one page only share that
 page's integer.
 
+The index lists captures nobody downloaded whose content is that of one that
+was read: same path, same digest. A scan leaves them out of its selection for
+that reason, and used to forget them: a page unchanged from 2012 to 2024 was
+last seen in 2012. They count as read, at their date
+(``CaptureLog.count_identical``).
+
 Once every page is in, ``settle`` numbers the captures read by date, 1 being
 the oldest, and writes on each value what follows from its captures: ``pages``
-(the runs of their numbers, "1-4,9,12-15"), its first capture, its dates and
-its count. ``capture_table`` is what the numbers point into: one
+(the runs of their numbers, "1-4,9,12-15"), its first capture, its dates, its
+count, and whether it is still there (presence.py). ``capture_table`` is what the numbers point into: one
 ``[timestamp, url, address]`` per capture, the address being None when it is
 ``https://web.archive.org/web/{timestamp}/{url}``.
 
@@ -28,19 +34,35 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from dataclasses import dataclass
 from operator import itemgetter
 
 from .helpers import ts_to_month
+from .presence import Judge, Known
 from .url_credentials_extract import mask_url_passwords
 
 LOG = "_log"
 ON = "_on"
-TABLE = "_table"
+# Set by helpers.update_entity on what a page did not show: a subdomain known
+# from an address. Its presence is not judged.
+UNTRACKED = "_untracked"
+TABLE, IDENTICAL, READINGS = "_table", "_identical", "_readings"
 _RUN_RE = re.compile("1+")
 
 
 def wayback_link(timestamp: str, url: str) -> str:
     return f"https://web.archive.org/web/{timestamp}/{url}"
+
+
+@dataclass(slots=True)
+class Capture:
+    timestamp: str
+    url: str
+    address: str | None = None      # only Common Crawl's captures have one of their own
+    read: bool = True               # False: only its address is known
+    archive: str = "wayback"
+    whole: bool = False             # read to its end, and the page itself: it proves what it lacks
+    same_as: int | None = None      # number of the capture read whose content it has
 
 
 class CaptureLog:
@@ -49,15 +71,14 @@ class CaptureLog:
     __slots__ = ("rows", "_numbers", "by_archive")
 
     def __init__(self) -> None:
-        # [timestamp, url, address or None, read, archive]. Only Common
-        # Crawl's captures have an address of their own.
-        self.rows: list[list] = []
+        self.rows: list[Capture] = []
         self._numbers: dict[tuple, int] = {}
         # Say on each value what each archive saw of it: only for a scan that
         # read Common Crawl (services/sources.py).
         self.by_archive = False
 
-    def add(self, timestamp: str, url: str, address: str | None = None, *, read: bool = True) -> int:
+    def add(self, timestamp: str, url: str, address: str | None = None, *, read: bool = True,
+            whole: bool = False) -> int:
         """The bit that stands for this capture in ``entry["_on"]``. The same
         capture gives the same bit; it counts as read once it was, whatever
         named it before."""
@@ -67,32 +88,70 @@ class CaptureLog:
         n = self._numbers.get(key)
         if n is None:
             n = self._numbers[key] = len(self.rows)
-            self.rows.append([timestamp, url, address, read, "wayback"])
-        elif read:
-            self.rows[n][3] = True
+            self.rows.append(Capture(timestamp, url, address, read, whole=whole))
+        else:
+            self.rows[n].read |= read
+            self.rows[n].whole |= whole
         return 1 << n
 
     def belongs_to(self, archive: str) -> None:
         """Every capture of this log comes from that archive."""
         self.by_archive = True
         for row in self.rows:
-            row[4] = archive
+            row.archive = archive
 
     def absorb(self, other: "CaptureLog") -> int:
         """Take the captures of another log in; its numbers go up by the
         returned offset."""
         offset = len(self.rows)
         for i, row in enumerate(other.rows):
-            self._numbers.setdefault((row[0], row[1], row[2]), offset + i)
+            self._numbers.setdefault((row.timestamp, row.url, row.address), offset + i)
             self.rows.append(row)
         return offset
+
+    def count_identical(self, known: Known) -> int:
+        """Add the captures of the index that have the content of one that was
+        read, at the same path (the rule filters.filter_snapshots leaves them
+        out of a selection by). Returns how many."""
+        from services.filters import _normalize_path
+        digests = {(r.get("archive", "wayback"), r["timestamp"], r["url"]): r["digest"]
+                   for r in known.captures if r.get("digest")}
+        content: dict[tuple, int] = {}
+        read: dict[tuple, int] = {}
+        for n, row in enumerate(self.rows):
+            place = (row.archive, row.timestamp, row.url)
+            read[place] = n
+            if row.read and place in digests:
+                key = (row.archive, _normalize_path(row.url), digests[place])
+                held = content.get(key)
+                if held is None or (row.whole and not self.rows[held].whole):
+                    content[key] = n
+        added = 0
+        for r in known.captures:
+            archive = r.get("archive", "wayback")
+            same = content.get((archive, _normalize_path(r["url"]), r.get("digest"))) if content else None
+            if same is None or not known.counts(r):
+                continue
+            n = read.get((archive, r["timestamp"], r["url"]))
+            if n is None:
+                read[(archive, r["timestamp"], r["url"])] = len(self.rows)
+                self.rows.append(Capture(r["timestamp"], r["url"], r.get("address"), True, archive,
+                                         self.rows[same].whole, same))
+            elif not self.rows[n].read:
+                # Asked for and not given by the archive.
+                row = self.rows[n]
+                row.read, row.whole, row.same_as = True, self.rows[same].whole, same
+            else:
+                continue
+            added += 1
+        return added
 
     def __repr__(self) -> str:
         return f"CaptureLog({self.rows!r})"
 
     def __deepcopy__(self, memo) -> "CaptureLog":
-        # The preview of a running scan finalizes a copy of the accumulator,
-        # and finalizing only reads the log.
+        # The preview of a running scan works on a copy of the accumulator and
+        # has no use for the captures (forget_captures).
         return self
 
 
@@ -115,6 +174,19 @@ def merge_marks(into: dict, entry: dict) -> None:
     on = entry.get(ON)
     if on:
         mark(into, on)
+    if entry.get(UNTRACKED):
+        into[UNTRACKED] = True
+
+
+def forget_captures(accum: dict) -> None:
+    """Drop what is known of the captures: the values keep the dates and the
+    count they gathered so far. For the preview of a running scan, made every
+    few seconds, which shows neither a link nor a page."""
+    accum.pop(LOG, None)
+    for entries in accum.values():
+        for entry in entries.values() if isinstance(entries, dict) else ():
+            if isinstance(entry, dict):
+                entry.pop(ON, None)
 
 
 # ---------------------------------------------------------------------------
@@ -142,31 +214,44 @@ def runs(seen: str) -> str:
 
 def _sorted_rows(log: CaptureLog, read: bool) -> list[int]:
     rows = log.rows
-    return sorted((i for i, row in enumerate(rows) if row[3] is read),
-                  key=lambda i: (rows[i][0], rows[i][1], rows[i][2] or ""))
+    return sorted((i for i, row in enumerate(rows) if row.read is read),
+                  key=lambda i: (rows[i].timestamp, rows[i].url, rows[i].address or ""))
 
 
-def settle(accum: dict, categories: list[str]) -> None:
+def settle(accum: dict, categories: list[str], known: Known | None = None) -> None:
     """Number the captures read and write on every value what its captures
     say of it. Leaves the table of the captures in ``accum``."""
     log = accum.pop(LOG, None) or CaptureLog()
+    if known is not None:
+        accum[IDENTICAL] = log.count_identical(known)
     rows = log.rows
     read, named = _sorted_rows(log, True), _sorted_rows(log, False)
-    shown, only_named = _Picker(read, len(rows)), _Picker(named, len(rows))
+    # A capture that has the content of another shows what the other shows.
+    shown = _Picker([i if rows[i].same_as is None else rows[i].same_as for i in read], len(rows))
+    only_named = _Picker(named, len(rows))
+    judge = Judge([rows[i] for i in read], known)
     # Values that were always seen together hold the same integer: computed
     # once, which is most of a template's links.
-    said: dict[int, dict] = {}
+    said: dict[tuple, dict] = {}
     for category in categories:
         for entry in (accum.get(category) or {}).values():
-            on = entry.pop(ON, None) if isinstance(entry, dict) else None
+            if not isinstance(entry, dict):
+                continue
+            on, untracked = entry.pop(ON, None), entry.pop(UNTRACKED, False)
             if not on:
                 continue
-            facts = said.get(on)
+            facts = said.get((on, untracked))
             if facts is None:
-                facts = said[on] = _facts(log, read, shown(on), named, only_named(on))
+                seen = shown(on)
+                facts = _facts(log, read, seen, named, only_named(on))
+                if "1" in seen and not untracked:
+                    facts.update(judge(seen))
+                said[on, untracked] = facts
             entry.update(facts)
-    accum[TABLE] = [[rows[i][0], mask_url_passwords(rows[i][1]),
-                     mask_url_passwords(rows[i][2]) if rows[i][2] else None] for i in read]
+    accum[TABLE] = [[rows[i].timestamp, mask_url_passwords(rows[i].url),
+                     mask_url_passwords(rows[i].address) if rows[i].address else None] for i in read]
+    accum[READINGS] = [(rows[i].url, rows[i].timestamp) for i in read
+                       if rows[i].same_as is not None and rows[i].whole and rows[i].archive == "wayback"]
 
 
 def _sightings(first: str, last: str, count: int) -> dict:
@@ -180,12 +265,12 @@ def _facts(log: CaptureLog, read: list[int], seen: str, named: list[int], also: 
     each of thousands of values would be the longest part of the end of a
     scan."""
     rows = log.rows
-    ends = [rows[order[i]][0] for order, bits in ((read, seen), (named, also)) if "1" in bits
+    ends = [rows[order[i]].timestamp for order, bits in ((read, seen), (named, also)) if "1" in bits
             for i in (bits.index("1"), bits.rindex("1"))]
     facts = _sightings(min(ends), max(ends), seen.count("1") + also.count("1"))
     if "1" in seen:
         first = seen.index("1")
-        facts["source_url"] = _address(rows[read[first]])
+        facts["source_url"] = _address_of(rows[read[first]])
         facts["source_page_id"] = first + 1
         facts["pages"] = runs(seen)
     if log.by_archive:
@@ -194,26 +279,39 @@ def _facts(log: CaptureLog, read: list[int], seen: str, named: list[int], also: 
     return facts
 
 
-def _by_archive(pages: list[list], others: list[list]) -> dict:
+def _by_archive(pages: list[Capture], others: list[Capture]) -> dict:
     stamps: dict[str, list[str]] = {"wayback": [], "commoncrawl": []}
     for row in pages + others:
-        stamps[row[4]].append(row[0])
+        stamps[row.archive].append(row.timestamp)
     facts = {"sources": {name: _sightings(min(of), max(of), len(of)) for name, of in stamps.items() if of}}
     # The link a scan of the Wayback Machine alone would have given: the
     # favicon hashing asks archive.org for the icon at that date.
-    ours = next((row for row in pages if row[4] == "wayback"), None)
+    ours = next((row for row in pages if row.archive == "wayback"), None)
     if ours is not None and ours is not pages[0]:
-        facts["_wb_source_url"] = _address(ours)
+        facts["_wb_source_url"] = _address_of(ours)
     return facts
 
 
-def _address(row) -> str:
-    return row[2] or wayback_link(row[0], row[1])
+def _address_of(capture: Capture) -> str:
+    return capture.address or wayback_link(capture.timestamp, capture.url)
 
 
 def capture_table(accum: dict) -> list[list]:
     """The captures the ``pages`` of a finalized accumulator number."""
     return accum.get(TABLE) or []
+
+
+def identical_captures(accum: dict) -> tuple[int, list[tuple[str, str]]]:
+    """Of a finalized accumulator: how many captures count as read for having
+    the content of one that was, and the (url, timestamp) of those that prove
+    what they lack."""
+    return accum.get(IDENTICAL) or 0, accum.get(READINGS) or []
+
+
+def last_read(table: list) -> str | None:
+    """The day of the last capture read, YYYY-MM-DD."""
+    stamp = table[-1][0] if table else ""
+    return f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}" if stamp else None
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +354,9 @@ def capture_address(table, number) -> str | None:
         return None
     row = table[number - 1]
     # A table can come from a file handed to the command line.
-    return _address(row) if isinstance(row, (list, tuple)) and len(row) == 3 else None
+    if not isinstance(row, (list, tuple)) or len(row) != 3:
+        return None
+    return row[2] or wayback_link(row[0], row[1])
 
 
 # ---------------------------------------------------------------------------

@@ -18,12 +18,14 @@ with it, which is the point.
 """
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from services import export_formats as ef
 from services.extractor.captures import capture_address, count_pages, last_page, spans_of
+from services.extractor.presence import STATES
 from services.extractor.finalize import ALL_CATEGORIES, finalize_accum, new_accum
 from services.extractor.item_values import item_value
 from tests.cli_harness import install, run
@@ -72,6 +74,8 @@ META = {
     "pages_truncated": F(INT),
     "pages_unextracted": F(INT),
     "pages_deduped": F(INT),
+    "pages_same_content": F(INT),
+    "last_read": F((STR, NULL)),
     "pages_indexed": F((INT, NULL)),
     "search_partial": F(BOOL),
     "requests_sent": F((INT, NULL)),
@@ -165,7 +169,11 @@ FINDING = {
     "first_seen": F(STR),
     "last_seen": F(STR),
     "occurrences": F(INT),
-    "presence": F(STR, required=False, enum={"removed"}),
+    "presence": F(STR, required=False, enum=set(STATES)),
+    "presence_at": F(STR, required=False),
+    "proof": F((INT, STR), required=False),
+    "unread": F(INT, required=False),
+    "appeared": F(STR, required=False, enum={"proved"}),
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
     "pages": F(STR, required=False),
@@ -197,6 +205,7 @@ JSONL_SCAN = {
     "completed_at": F((STR, NULL)),
     "period_first": F((STR, NULL)),
     "period_last": F((STR, NULL)),
+    "last_read": F((STR, NULL)),
     "snapshots_found": F((INT, NULL)),
     "snapshots_selected": F((INT, NULL)),
     "pages_attempted": F((INT, NULL)),
@@ -221,6 +230,10 @@ JSONL_FINDING = {
     "last_seen": F((STR, NULL)),
     "occurrences": F(INT),
     "presence": F(STR, enum=set(ef.PRESENCE_STATES)),
+    "presence_at": F((STR, NULL)),
+    "proof_url": F((STR, NULL)),
+    "unread": F((INT, NULL)),
+    "appeared": F((STR, NULL), enum={"proved", None}),
     "source_url": F((STR, NULL)),
     "source_captured_at": F((STR, NULL)),
     "source_page_id": F((INT, NULL)),
@@ -298,6 +311,24 @@ def _agrees_with_its_pages(category: str, item: dict, table: list) -> None:
     assert (item["source_page_id"], item["source_url"]) == (first, capture_address(table, first)), item
 
 
+def _says_when_and_why(item: dict, table: list, states: Counter) -> None:
+    """A state comes with its day and its proof, and they fit together."""
+    state = item.get("presence")
+    if state is None:
+        assert not {"presence_at", "proof", "unread"} & set(item), item
+        return
+    states[state] += 1
+    day, proof = item["presence_at"], item["proof"]
+    address = proof if isinstance(proof, str) else capture_address(table, proof)
+    assert re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", day) and f"/web/{day.replace('-', '')}" in address, item
+    shown = isinstance(proof, int) and any(a <= proof <= b for a, b in spans_of(item["pages"]))
+    assert shown if state == "present" else (state == "unread" or not shown), item
+    assert (item.get("unread", 0) > 0) if state == "unread" else (state == "page_gone" or "unread" not in item), item
+    assert isinstance(proof, str) == (state == "page_gone"), item
+    if state == "removed":
+        assert day[:7] >= item["last_seen"], item
+
+
 def test_a_full_report_matches_the_schema(reports):
     report = reports["full"]
     check(report, REPORT, "report")
@@ -310,6 +341,7 @@ def test_a_full_report_matches_the_schema(reports):
     results = report["results"]
     assert set(results) == set(ALL_CATEGORIES) | {"highlights"}
     found = 0
+    states: Counter = Counter()
     for category in ALL_CATEGORIES:
         always = _always_present()[category]
         for item in results[category]:
@@ -322,8 +354,12 @@ def test_a_full_report_matches_the_schema(reports):
             if "source_url" in item:
                 assert item["source_url"].startswith("https://web.archive.org/web/"), item["source_url"]
             _agrees_with_its_pages(category, item, report["pages"])
+            _says_when_and_why(item, report["pages"], states)
     assert found == meta["total_findings"] > 500
-    assert len(report["pages"]) == meta["pages_scraped"] > 100
+    assert set(states) == set(STATES) and states["present"] > 50 < states["removed"]
+    assert len(report["pages"]) == meta["pages_scraped"] + meta["pages_same_content"] > meta["pages_scraped"] > 100
+    last = report["pages"][-1][0]
+    assert meta["last_read"] == f"{last[:4]}-{last[4:6]}-{last[6:8]}"
     assert report["pages"] == sorted(report["pages"], key=lambda p: p[:2])
     assert results["highlights"]
     for h in results["highlights"]:
@@ -360,7 +396,8 @@ def test_the_json_lines_match_the_schema(reports):
             assert record[key] is None or MONTH.match(record[key])
         assert record["source_captured_at"] is None or INSTANT.match(record["source_captured_at"])
         seen.add(record["presence"])
-    assert {"in_last_capture", "removed", "not_seen_again"} <= seen
+        assert (record["proof_url"] or "").startswith("https://") == (record["presence_at"] is not None)
+    assert {"present", "removed", "page_gone", "unread", "not_seen_again"} <= seen
 
 
 # --- the document ----------------------------------------------------------------

@@ -35,7 +35,7 @@ from db import (
     list_recent_scans,
 )
 from services import scan_compare, url_inventory
-from services.export_formats import iter_jsonl, make_report
+from services.export_formats import iter_jsonl, make_report, proof_url
 from services.favicon_hash import IMAGE_TYPES, image_type
 from services.extractor.captures import capture_address, count_pages, last_page, table_json
 from services.extractor.finalize import ALL_CATEGORIES
@@ -587,7 +587,8 @@ _CSV_ROWS_PER_PIECE = 2000
 @router.get("/s/{url_id}/export.csv")
 async def export_scan_csv(url_id: str):
     """Flat CSV of every finding: category, value, dates, occurrences, source,
-    then the last capture that shows it and how many do.
+    then the last capture that shows it, how many do, and whether it is still
+    there, since when, on what proof.
 
     Provenance-first (matches the neutral report): each row carries the archived
     source page rather than a severity verdict."""
@@ -605,7 +606,7 @@ async def export_scan_csv(url_id: str):
 
 def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
     """`pages_raw` is the table of the captures, as JSON text: without it, on
-    an old scan, the last two columns are empty."""
+    an old scan, `last_source` and `captures` are empty."""
     # Imported here to avoid a circular import at module load.
     from services.extractor.item_values import item_value as _item_value
     results = (json.loads(results_raw) if results_raw else None) or {}
@@ -613,7 +614,7 @@ def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source",
-                     "last_source", "captures"])
+                     "last_source", "captures", "presence", "presence_at", "proof"])
     written = 0
     for cat in sorted(results):
         items = results[cat]
@@ -632,6 +633,7 @@ def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
                 item.get("source_url", ""),
                 capture_address(table, last_page(item.get("pages"))),
                 None if table is None else count_pages(item.get("pages")),
+                item.get("presence"), item.get("presence_at"), proof_url(item, table),
             )])
             written += 1
             if written % _CSV_ROWS_PER_PIECE == 0:
@@ -863,7 +865,8 @@ async def _compared_side(head: dict) -> dict:
                 inventory = None
         return {"url_id": head["url_id"], "created_at": head.get("created_at"),
                 "completed_at": head.get("completed_at"), "meta": head.get("meta") or {},
-                "results": _parsed(raw or {}) or {}, "inventory": inventory}
+                "results": _parsed(raw or {}) or {}, "pages": _capture_table(raw or {}),
+                "inventory": inventory}
     return await asyncio.to_thread(_read)
 
 
