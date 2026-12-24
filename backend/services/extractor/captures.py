@@ -409,7 +409,7 @@ def capture_address(table, number) -> str | None:
 # ---------------------------------------------------------------------------
 
 def pack_table(table: list) -> bytes:
-    return gzip.compress(json.dumps(table, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6, mtime=0)
+    return gzip.compress(json.dumps(table, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace"), 6, mtime=0)
 
 
 def table_json(packed: bytes | None) -> bytes | None:
