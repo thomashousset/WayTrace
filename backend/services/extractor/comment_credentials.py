@@ -49,6 +49,23 @@ _NOT_A_VALUE = frozenset("""
 """.split())
 
 
+def iter_comments(raw: str):
+    """Where it starts and the text of each ``<!-- ... -->``, as
+    ``<!--(.*?)-->`` found them.
+
+    Two ``str.find`` instead of the regex: on a page that opens comments and
+    never closes them, the regex read to the end of the page from each "<!--"
+    (4.5 s for 64 KB). Without a "-->" left, no later comment can close either.
+    """
+    start = raw.find("<!--")
+    while start != -1:
+        end = raw.find("-->", start + 4)
+        if end == -1:
+            return
+        yield start, raw[start + 4:end]
+        start = raw.find("<!--", end + 3)
+
+
 def _word_or_code(value: str) -> bool:
     if value.isdigit():
         return 4 <= len(value) <= 12
@@ -72,9 +89,8 @@ def _password_at(comment: str, m: re.Match, sure_word: bool) -> tuple[int, int] 
     return None
 
 
-def read_comment(comment: str) -> tuple[str, str]:
-    """``(comment, fingerprint)``: the comment with its credentials masked,
-    and the fingerprint of the first one ("" when it holds none)."""
+def _spans(comment: str) -> list[tuple[int, int]]:
+    """Where the credentials of the comment are."""
     login = _LOGIN_RE.search(comment) is not None
     spans: list[tuple[int, int]] = []
     for pattern, sure_word in ((_LABELLED_RE, login), (_UNSIGNED_RE, False), (_PAIR_RE, False)):
@@ -88,9 +104,19 @@ def read_comment(comment: str) -> tuple[str, str]:
             continue
         if plausible_token(value, 12) or (len(value) >= 8 and plausible_password(value) and not value.islower()):
             spans.append((m.start(2), m.start(2) + len(value)))
+    return sorted(spans)
+
+
+def credentials_of(comment: str) -> list[str]:
+    return [comment[start:end] for start, end in _spans(comment)]
+
+
+def read_comment(comment: str) -> tuple[str, str]:
+    """``(comment, fingerprint)``: the comment with its credentials masked,
+    and the fingerprint of the first one ("" when it holds none)."""
+    spans = _spans(comment)
     if not spans:
         return comment, ""
-    spans.sort()
     out, last = [], 0
     for start, end in spans:
         if start >= last:

@@ -25,7 +25,7 @@ from config import APP_VERSION
 from services.extractor.captures import capture_address, last_page
 from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.presence import FIELDS as PRESENCE_FIELDS, STATES
-from services.extractor.item_values import item_value
+from services.extractor.item_values import item_value, written_value
 from services.extractor.registry import catalog
 
 # Version of the documented layout: the JSONL records, and the fields of the
@@ -292,7 +292,7 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 "domain": domain,
                 "category": cat,
                 "level": level(cat, value),
-                "value": value,
+                "value": str(written_value(cat, item)),
                 "first_seen": _month(item.get("first_seen")),
                 "last_seen": _month(item.get("last_seen")),
                 "occurrences": occurrences if isinstance(occurrences, int) else 1,

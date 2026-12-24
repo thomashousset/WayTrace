@@ -74,6 +74,11 @@ def _classify_link_rel(rel: str) -> str:
     return "favicon"
 
 
+def is_image(favicon: dict) -> bool:
+    """A web app manifest and a tile configuration name icons; they are not."""
+    return favicon.get("type") not in ("manifest", "ms-tile-config")
+
+
 def extract_favicons(
     html: str,
     tree: HTMLParser | None = None,
