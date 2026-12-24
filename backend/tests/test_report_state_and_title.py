@@ -72,7 +72,8 @@ def test_what_is_read_from_the_address_is_checked():
     assert "['live', 'gone', 'removed'].includes(" in read
     # A view and a grouping are taken from the list of those that exist.
     assert "R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats'" in read
-    assert "R2_GROUPS.includes(p.get('g')) ? p.get('g') : ''" in read
+    assert "_r2GroupOk(p.get('g')) ? p.get('g') : ''" in read
+    assert "R2_GROUPS.includes(v) || /^f:[\\w.-]{1,60}$/.test(v || '')" in _fn("_r2GroupOk")
     assert ".slice(0, 500)" in read
 
 

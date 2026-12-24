@@ -1977,7 +1977,7 @@
     .r2-dhead .r2-name { font-size: 1.0625rem; font-weight: var(--fw-medium); line-height: var(--lh-snug); color: var(--text); }
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
-    .r2-groupby select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
     .r2-dhead .lvl .shape { width: 10px; height: 10px; }
     .r2-dtools { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
@@ -2020,6 +2020,7 @@
     /* The heading of a group of rows. */
     .r2-grow > th { height: 38px; padding: var(--sp-3) var(--sp-2) var(--sp-1); text-align: left; vertical-align: bottom; background: var(--bg); border-bottom: 1px solid var(--border); font: var(--fw-medium) var(--fs-base)/1.5 var(--font); color: var(--text); }
     .r2-gl { overflow-wrap: anywhere; }
+    .r2-gl code { font-size: .84375rem; }
     .r2-gn { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-grow .btn-link { margin-left: var(--sp-3); font-weight: var(--fw-regular); font-size: var(--fs-sm); }
     a.btn-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
@@ -2040,6 +2041,11 @@
     .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
     .dt thead .c-sel { padding-top: 0; }
     .dt .c-cat { width: 184px; }
+    .dt .c-note { width: 190px; }
+    .dt tbody .c-note { overflow-wrap: anywhere; }
+    .dt .c-note code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-sm); }
+    .dt .c-page { width: 200px; }
+    .dt tbody .c-page { overflow-wrap: anywhere; }
     .dt .c-state { width: 106px; white-space: nowrap; }
     .dt .c-trace { width: 112px; }
     .dt tbody .c-trace { padding-top: 9px; }
@@ -2211,6 +2217,7 @@
       .findings .c-val { order: 1; flex: 1 1 calc(100% - 72px); }
       .findings .c-copy { order: 2; margin: -4px -4px 0 auto; align-self: flex-start; }
       .findings .c-cat { order: 3; }
+      .findings .c-note, .findings .c-page { order: 3; flex: 1 1 100%; font-size: var(--fs-sm); color: var(--text-dim); }
       .findings .c-state { order: 4; }
       .findings .c-trace { order: 5; flex: 1 1 56px; }
       .findings .c-first { order: 6; }
@@ -2275,7 +2282,7 @@
          both dates in 320px. */
       .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
       .findings .trace { min-width: 36px; }
-      .r2-dtools { margin-left: 0; }
+      .r2-dtools { flex-wrap: wrap; margin-left: 0; }
       .r2-tlrow, .r2-lane { grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-2); }
       .r2-lane.r2-lane-cmp { grid-template-columns: 18px calc(96px - 18px - var(--sp-2)) minmax(0, 1fr); }
       .r2-tlrow-h small { display: none; }

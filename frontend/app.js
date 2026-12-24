@@ -1144,6 +1144,19 @@ const I18N_EN = {
   'rp.hl.values': "Values",
   'rp.hl.next': "Next check",
   'rp.src.last': "Open the last capture that shows it",
+  'rp.g.id': "shared identifier",
+  'rp.g.id_d': "Identifiers that findings of different kinds carry. A value stands under each of its own.",
+  'rp.g.noid': "No identifier shared with another kind of finding",
+  'rp.g.gone': "year last seen",
+  'rp.g.shape': "form of the value",
+  'rp.g.ext': "file extension",
+  'rp.g.noext': "No extension",
+  'rp.g.site': "site named in the value",
+  'rp.g.nosite': "No site named",
+  'rp.g.fields': "Noted field",
+  'rp.g.nofield': "Without this field",
+  'rp.col.page': "Page",
+  'rp.g.n_of': "{n} of its {m} values",
   'rp.g.only': "only these",
   'rp.g.n1': "1 value",
   'rp.g.n': "{n} values",
@@ -2511,6 +2524,19 @@ const I18N = {
     'rp.hl.values': "Valeurs",
     'rp.hl.next': "Vérification suivante",
     'rp.src.last': "Ouvrir la dernière capture qui la montre",
+    'rp.g.id': "identifiant partagé",
+    'rp.g.id_d': "Les identifiants que portent des trouvailles de natures différentes. Une valeur paraît sous chacun des siens.",
+    'rp.g.noid': "Aucun identifiant partagé avec une autre sorte de trouvaille",
+    'rp.g.gone': "année de dernière vue",
+    'rp.g.shape': "forme de la valeur",
+    'rp.g.ext': "extension de fichier",
+    'rp.g.noext': "Sans extension",
+    'rp.g.site': "site cité dans la valeur",
+    'rp.g.nosite': "Aucun site cité",
+    'rp.g.fields': "Champ noté",
+    'rp.g.nofield': "Sans ce champ",
+    'rp.col.page': "Page",
+    'rp.g.n_of': "{n} de ses {m} valeurs",
     'rp.g.only': "seulement celles-ci",
     'rp.g.n1': "1 valeur",
     'rp.g.n': "{n} valeurs",
@@ -7748,7 +7774,7 @@ let report2State = {
 let _r2 = { findings: [], info: null, byCat: new Map(), found: [], empty: [], job: null, lo: 0, hi: 0 };
 
 function _r2Chip(f) {
-  const m = f.metadata;
+  const m = f.metadata, col = _r2.noteCol;
   if (!m || typeof m !== 'object') return '';
   // Nature, never verdict: "secret key" is what the extractor determined and
   // anyone can check it against the prefix. "Leak" would be an inference about
@@ -7756,12 +7782,12 @@ function _r2Chip(f) {
   // Said when it is public or a test one; a secret key already sits among the
   // leaks, and its detail names it.
   if (m.tier === 'secret' || m.tier === 'public' || m.tier === 'test') {
-    return (m.type ? `<span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
+    return (m.type && col !== 'type' ? `<span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
       + (m.tier === 'secret' ? '' : `<span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
   }
   const c = m.version || m.type || m.platform || m.provider || m.service || m.kind
     || (f.category === 'subdomains' && /(^|\.)(dev|staging|test|preprod|uat|api|admin|internal)\b/.test(f.value) ? f.value.split('.')[0] : '');
-  if (!c) return '';
+  if (!c || (col && String(c) === _r2NoteText(f, col))) return '';
   // A word of the extractor's own vocabulary is translated; a vendor name is not.
   const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : String(c);
   return `<span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
@@ -7903,6 +7929,8 @@ function renderReport2(info, findings, job) {
   _r2Bounds();
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
+  // A field named in the address that nothing in this report has.
+  if (report2State.group.startsWith('f:') && !_r2Known().noted.includes(report2State.group.slice(2))) report2State.group = '';
   if (!report2State.selected) report2State.selected = new Set();
   _r2SetHeaderFavicon(info && info.name);
   report2Render();
@@ -8133,8 +8161,8 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'page', 'host', 'new', 'state'];
-const R2_SORTS = ['occ', 'value', 'cat', 'state', 'first', 'last', 'src'];
+const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext'];
+const R2_SORTS = ['occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
 function _r2ReadUrlState(query) {
@@ -8142,7 +8170,7 @@ function _r2ReadUrlState(query) {
   const name = (v) => (/^[a-z0-9_]{1,40}$/.test(v || '') ? v : null);
   const s = report2State;
   s.view = R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats';
-  s.group = R2_GROUPS.includes(p.get('g')) ? p.get('g') : '';
+  s.group = _r2GroupOk(p.get('g')) ? p.get('g') : '';
   s.urls = _urlsReadParams(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
@@ -8383,6 +8411,8 @@ function _r2SortKey(f, col) {
     case 'first': return f.first_seen || '';
     case 'last': return f.last_seen || '';
     case 'src': return _r2SrcDate(f) || '';
+    case 'note': { const k = _r2NoteCol(f.category); return k ? _r2NoteText(f, k).toLowerCase() : ''; }
+    case 'page': return _r2Read.pages(f)[0] || '';
     default: return f.occurrences || 1;
   }
 }
@@ -9565,7 +9595,33 @@ function _r2Fade(main) {
    A real <table>: a reader of a screen reader hears a column header with each
    cell, and every column a reader would sort by sorts. One line per value,
    with the trace of when it was seen on the axis of the whole scan. */
-function _r2Cols(multi) { return multi ? 9 : 8; }
+/* The columns that qualify a value, in order; the box, the value and its
+   buttons are always there. Several categories in one table take the category;
+   one alone takes the field that tells its rows apart (Pivots.COLUMN): the
+   form a hidden field was sent to, the property of a meta tag. */
+const R2_COLS = ['cat', 'note', 'page', 'first', 'last', 'trace', 'state', 'occ'];
+const _R2_NOTE_CODE = new Set(['form_action', 'context', 'sample_url', 'entries', 'file', 'claims', 'raw', 'signal']);
+// The field of the column of a category, when a finding of it has it.
+function _r2NoteCol(cat) {
+  if (!_r2.noteCols) _r2.noteCols = new Map();
+  if (!_r2.noteCols.has(cat)) {
+    const k = Pivots.COLUMN[cat];
+    _r2.noteCols.set(cat, k && (_r2.byCat.get(cat) || []).some(f => _r2NoteText(f, k)) ? k : '');
+  }
+  return _r2.noteCols.get(cat);
+}
+// A noted field as one text; the parts of an object with their names.
+function _r2NoteText(f, name) {
+  const own = _r2Notes(f).find(n => n[0] === name);
+  if (own) return own[1];
+  return _r2Notes(f).filter(n => n[0].startsWith(name + '.')).map(n => `${n[0].slice(name.length + 1)} ${n[1]}`).join(', ');
+}
+function _r2ColsShown(multi) {
+  // Not what the headings of the groups already say.
+  const by = report2State.group, said = by === 'f:' + _r2.noteCol ? 'note' : by;
+  return R2_COLS.filter(c => c !== said && (c === 'cat' ? multi : c === 'note' ? !multi && !!_r2.noteCol : c !== 'page'));
+}
+function _r2Cols() { return 3 + (_r2.cols || R2_COLS).length; }
 function _r2Pct(mi) {                        // month index -> 0..100 across the scan
   const span = Math.max(1, _r2.globalHi - _r2.globalLo);
   return Math.max(0, Math.min(100, ((mi - _r2.globalLo) / span) * 100));
@@ -9617,43 +9673,53 @@ function _r2Th(col, label, cls, full) {
   const sort = on ? (s.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   return `<th scope="col" class="${cls || ''}" data-col="${col}" aria-sort="${sort}"><button type="button" class="th-sort"${full ? ` title="${escAttr(full)}" aria-label="${escAttr(full)}"` : ''} onclick="report2Sort(${jsArg(col)})">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
 }
-function _r2Head(multi) {
+function _r2Head() {
+  const TH = {
+    cat: () => _r2Th('cat', t('rp.col.cat'), 'c-cat'),
+    note: () => _r2Th('note', _noteName(_r2.noteCol), 'c-note'),
+    page: () => _r2Th('page', t('rp.col.page'), 'c-page'),
+    first: () => _r2Th('first', t('rp.col.first_s'), 'c-first', t('rp.col.first')),
+    last: () => _r2Th('last', t('rp.col.last_s'), 'c-last', t('rp.col.last')),
+    trace: () => `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`,
+    state: () => _r2Th('state', t('rp.col.state'), 'c-state'),
+    occ: () => _r2Th('occ', t('rp.col.occ'), 'c-occ t-right'),
+  };
   return `<thead><tr>`
     + `<th scope="col" class="c-sel"><input type="checkbox" class="r2-selall" aria-label="${escAttr(t('rp.sel.all'))}" onclick="report2SelectAll(event)"></th>`
     + _r2Th('value', t('rp.col.value'), 'c-val')
-    + (multi ? _r2Th('cat', t('rp.col.cat'), 'c-cat') : '')
-    + _r2Th('first', t('rp.col.first_s'), 'c-first', t('rp.col.first'))
-    + _r2Th('last', t('rp.col.last_s'), 'c-last', t('rp.col.last'))
-    + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
-    + _r2Th('state', t('rp.col.state'), 'c-state')
-    + _r2Th('occ', t('rp.col.occ'), 'c-occ t-right')
+    + _r2.cols.map(c => TH[c]()).join('')
     + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th>`
     + `</tr></thead>`;
+}
+const _R2_TD = {
+  cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
+  note: (f) => { const v = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), w = _r2Short(v, 160);
+    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(w)}</td>`; },
+  page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
+  first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
+  last: (f) => `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`,
+  trace: (f) => `<td class="c-trace">${_r2Trace(f)}</td>`,
+  state: (f) => `<td class="c-state">${_r2StateTag(f)}</td>`,
+  occ: (f) => `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`,
+};
+// A page of the site by its path; any other by its whole address.
+function _r2OwnPath(u) {
+  const own = String((_r2.job && _r2.job.domain) || '').toLowerCase();
+  return own && u.startsWith(own + '/') ? u.slice(own.length) : u;
 }
 /* The rows, and the heading of each group when the table is grouped. "from"
    is where the list starts in the whole of it, so that rows added later do
    not repeat the heading they follow. */
 function _r2Rows(list, from) {
-  const multi = !!_r2.multi, by = report2State.group;
-  let prev = null;
-  if (by && from) { const all = _r2.shownList || []; prev = all[from - 1] ? _r2GroupOf(all[from - 1], by).key : null; }
-  return list.map(f => {
-    let head = '';
-    if (by) {
-      const g = _r2GroupOf(f, by);
-      if (g.key !== prev) { prev = g.key; head = _r2GroupRow(g, multi); }
-    }
+  const at = _r2.groupAt, start = from || 0, cells = _r2.cols.map(c => _R2_TD[c]);
+  return list.map((f, k) => {
+    const g = at && at[start + k], head = g && g !== at[start + k - 1] ? _r2GroupRow(g) : '';
     const i = _r2.idx.get(f), sel = report2State.selected.has(i);
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
       + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}</td>`
-      + (multi ? `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(_tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>` : '')
-      + `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`
-      + `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`
-      + `<td class="c-trace">${_r2Trace(f)}</td>`
-      + `<td class="c-state">${_r2StateTag(f)}</td>`
-      + `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`
+      + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
       + `<button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}" title="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td>`
@@ -9689,39 +9755,81 @@ function _r2MarkIn(value, words) {
   return out + esc(v.slice(at));
 }
 /* ---- Groups ----
-   The same rows, gathered by what they share: a category, the page that
-   first showed them, a host, the year they appeared, a state. */
-function _r2GroupOf(f, by) {
-  if (by === 'cat') return { key: f.category, label: catLabel(f.category), term: ['cat', f.category] };
-  if (by === 'state') return { key: _r2State(f), label: t(R2_STATE[_r2State(f)].label) };
-  if (by === 'new') { const y = String(f.first_seen || '').slice(0, 4); return { key: y || '~', label: y || t('rp.g.undated'), term: y ? ['new', y] : null }; }
+   The same rows, gathered by what they share: a category, an identifier, the
+   page that first showed them, a host, a year, a state, the form of the value,
+   or any field the extractor noted ("f:form_action"). A value that has several
+   (the files of a listed folder) stands under each. Every heading can become
+   the filter of its rows. */
+function _r2GroupsOf(f, by) {
+  const none = (label) => [{ key: '~', label: t(label), last: true }];
+  const facet = (name, label) => { const l = Pivots.facet(f, name); return l.length ? [{ key: l[0], label: l[0], query: [name, l[0], true] }] : none(label); };
+  if (by === 'cat') return [{ key: f.category, label: catLabel(f.category), query: ['cat', f.category] }];
+  if (by === 'state') { const k = _r2State(f); return [{ key: k, label: t(R2_STATE[k].label), query: ['state', k] }]; }
+  if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
+  if (by === 'shape') return facet('shape', 'rp.g.nofield');
+  if (by === 'ext') return facet('ext', 'rp.g.noext');
+  if (by === 'site') return facet('site', 'rp.g.nosite');
+  if (by.startsWith('f:')) {
+    const name = by.slice(2), own = _r2Notes(f).find(n => n[0] === name);
+    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short(v.replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
+  }
   const p = _r2PagesOf(f)[0], addr = _r2Read.pages(f)[0];
-  if (!p || !addr) return { key: '~', label: t('rp.g.nopage') };
-  if (by === 'host') { const h = addr.split('/')[0]; return { key: h, label: h, term: ['host', h] }; }
+  if (!p || !addr) return none('rp.g.nopage');
+  if (by === 'host') { const h = addr.split('/')[0]; return [{ key: h, label: h, query: ['host', h, true] }]; }
   // An address, whatever the capture: the dates are on the rows.
-  return { key: addr, label: addr, href: p.href, term: ['page', addr] };
+  return [{ key: addr, label: addr, href: p.href, query: ['page', addr, true] }];
 }
+// The identifiers seen in unrelated categories, worked out once.
+function _r2Crossings() { return _r2.crossings || (_r2.crossings = Pivots.crossings(_r2Links())); }
+/* The rows in the order of their groups; _r2.groupAt says which group each
+   one stands in. */
 function _r2Grouped(rows) {
   const by = report2State.group;
-  _r2.groups = null;
+  _r2.groupAt = null;
   if (!by) return rows;
-  const at = new Map();
-  for (const f of rows) { const g = _r2GroupOf(f, by); if (!at.has(g.key)) at.set(g.key, { g, list: [] }); at.get(g.key).list.push(f); }
-  const order = [...at.values()];
-  // Years run forward; everything else starts with the group that holds most.
-  if (by === 'new') order.sort((a, b) => a.g.key < b.g.key ? -1 : 1); else order.sort((a, b) => b.list.length - a.list.length);
-  _r2.groups = new Map(order.map(o => [o.g.key, o.list.length]));
+  let order = [];
+  if (by === 'id') {
+    const here = new Set(rows), under = new Set(), rank = new Map(rows.map((f, k) => [f, k]));
+    for (const c of _r2Crossings()) {
+      const list = c.idx.map(i => _r2.findings[i]).filter(f => here.has(f)).sort((a, b) => rank.get(a) - rank.get(b));
+      if (!list.length) continue;
+      list.forEach(f => under.add(f));
+      order.push({ g: { key: c.key, label: [c.say, ...c.also].slice(0, 3).join(', '), code: true, note: t('pv.k.' + c.kind), of: c.idx.length, query: ['id', Pivots.named(c.key), true] }, list });
+    }
+    const rest = rows.filter(f => !under.has(f));
+    if (rest.length) order.push({ g: { key: '~', label: t('rp.g.noid') }, list: rest });
+  } else {
+    const at = new Map();
+    for (const f of rows) for (const g of _r2GroupsOf(f, by)) { if (!at.has(g.key)) at.set(g.key, { g, list: [] }); at.get(g.key).list.push(f); }
+    // Years run forward; everything else starts with the group that holds
+    // most. What has nothing to be gathered by comes last.
+    order = [...at.values()].sort((a, b) => (a.g.last ? 1 : 0) - (b.g.last ? 1 : 0)
+      || (by === 'new' || by === 'gone' ? (a.g.key < b.g.key ? -1 : 1) : b.list.length - a.list.length));
+  }
+  _r2.groupAt = order.flatMap(o => { o.g.n = o.list.length; return o.list.map(() => o.g); });
   return order.flatMap(o => o.list);
 }
-function _r2GroupRow(g, multi) {
-  const n = (_r2.groups && _r2.groups.get(g.key)) || 0;
-  return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols(multi)}"><span class="r2-gl">${esc(g.label)}</span>`
-    + `<span class="r2-gn">${esc(t(n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(n)))}</span>`
-    + (g.term ? `<button type="button" class="btn-link" onclick="report2AddTerm(${jsArg(g.term[0])}, ${jsArg(g.term[1])})">${esc(t('rp.g.only'))}</button>` : '')
+function _r2GroupRow(g) {
+  const n = g.of && g.of !== g.n ? t('rp.g.n_of').replace('{n}', nfmt(g.n)).replace('{m}', nfmt(g.of)) : t(g.n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(g.n));
+  return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols()}"><span class="r2-gl">${g.code ? `<code>${esc(g.label)}</code>` : esc(g.label)}</span>`
+    + (g.note ? `<span class="r2-gn">${esc(g.note)}</span>` : '') + `<span class="r2-gn">${esc(n)}</span>`
+    + (g.query ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(Query.term(g.query[0], g.query[1], g.query[2]))})">${esc(t('rp.g.only'))}</button>` : '')
     + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener noreferrer">${esc(t('rp.fd.open'))}</a>` : '')
     + `</th></tr>`;
 }
-function report2SetGroup(v) { report2State.group = R2_GROUPS.includes(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+function _r2GroupOk(v) { return R2_GROUPS.includes(v) || /^f:[\w.-]{1,60}$/.test(v || ''); }
+function report2SetGroup(v) { report2State.group = _r2GroupOk(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+// What a list can be gathered by: the same for every list, then the fields
+// that at least two of its rows have.
+function _r2GroupOptions(kind) {
+  const now = report2State.group, opt = (v, label) => `<option value="${escAttr(v)}"${now === v ? ' selected' : ''}>${esc(label)}</option>`;
+  const rows = kind === '__list__' ? _r2List().rows : _r2CatRows(kind), has = new Map();
+  for (const f of rows) for (const [k] of _r2Notes(f)) has.set(k, (has.get(k) || 0) + 1);
+  const fields = [...has].filter(([k, n]) => n > 1 && _r2GroupOk('f:' + k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  if (now.startsWith('f:') && !fields.includes(now.slice(2))) fields.unshift(now.slice(2));
+  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__')).map(g => opt(g, t('rp.g.' + g))).join('')
+    + (fields.length ? `<optgroup label="${escAttr(t('rp.g.fields'))}">${fields.map(k => opt('f:' + k, _noteName(k))).join('')}</optgroup>` : '');
+}
 // A term added to the search from anywhere in the report, or taken out when
 // it is already in it.
 function report2AddTerm(field, value, only) { report2AddQuery(Query.term(field, value), only); }
@@ -9737,15 +9845,17 @@ function report2AddQuery(piece, only) {
 // A table with its head, its first rows, and the bar to the following ones.
 function _r2Table(list, kind, shown, multi) {
   _r2.multi = !!multi;
+  _r2.noteCol = multi ? '' : _r2NoteCol(kind);
+  _r2.cols = _r2ColsShown(!!multi);
   list = _r2.shownList = _r2Grouped(list);
-  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}">${_r2Head(multi)}<tbody>`
+  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}">${_r2Head()}<tbody>`
     + _r2Rows(list.slice(0, shown))
     + _r2MoreRow(kind, shown, list.length, multi)
     + `</tbody></table></div>`;
 }
 function _r2MoreRow(kind, shown, total, multi) {
   const bar = _r2MoreHTML('rows', kind, shown, total);
-  return bar ? `<tr class="r2-more-row"><td colspan="${_r2Cols(multi)}">${bar}</td></tr>` : '';
+  return bar ? `<tr class="r2-more-row"><td colspan="${_r2Cols()}">${bar}</td></tr>` : '';
 }
 
 // A value shortened for a name or a label, its cut marked.
@@ -9860,15 +9970,15 @@ function _r2EmptyRow() {
 
 // The line over a list: what it is, how many, and what can be done with it.
 function _r2ListHead(title, n, note, kind) {
-  const opt = (v, k) => `<option value="${v}"${report2State.group === v ? ' selected' : ''}>${esc(t(k))}</option>`;
   const words = _r2Query() && _r2Q.words.length && !IS_EXPORT ? _r2Q.words.join(' ') : '';
   return `<div class="r2-dhead"><h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(n)}</span>${note || ''}`
     + (words ? `<button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(words)})">${esc(t('filter.pages'))}</button>` : '')
     + `<span class="r2-dtools"><label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
-    + opt('', 'rp.g.none') + (kind === '__list__' ? opt('cat', 'rp.g.cat') : '') + opt('page', 'rp.g.page') + opt('host', 'rp.g.host') + opt('new', 'rp.g.new') + opt('state', 'rp.g.state')
+    + _r2GroupOptions(kind)
     + `</select></label>`
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span>`
-    + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`;
+    + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
+    + (report2State.group === 'id' ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
 function report2CatBlock(cat, isEmpty) {
   const total = _r2.byCat.get(cat) || [];
@@ -9920,7 +10030,10 @@ function report2Select(ev) {
   if (!row) return;
   const i = parseInt(row.dataset.i, 10), sel = report2State.selected;
   ev.target.checked ? sel.add(i) : sel.delete(i);
-  row.classList.toggle('is-selected', ev.target.checked);
+  document.querySelectorAll(`#r2-main .r2-row[data-i="${i}"]`).forEach(r => {
+    r.classList.toggle('is-selected', ev.target.checked);
+    const box = r.querySelector('.r2-sel'); if (box) box.checked = ev.target.checked;
+  });
   _r2AfterRows(document.getElementById('r2-main'));
   report2RenderSelbar();
 }
@@ -9997,7 +10110,7 @@ function report2OpenRow(row) {
   const i = parseInt(row.dataset.i, 10);
   const f = _r2.findings[i];
   if (!f) return;
-  openFindingDrawer(f.id);
+  openFindingDrawer(f.id, row);
 }
 // A click on the free space of a row opens its detail. Not a click on one of
 // its controls, and not the end of a drag that selected part of a value.
@@ -10756,7 +10869,7 @@ function _releaseFocusTrap(drawerEl) {
 // From this width the detail is a column beside the table: the page under it
 // stays usable, so nothing is trapped and the list keeps the keyboard.
 const _fdDocked = () => window.matchMedia('(min-width: 1180px)').matches;
-function openFindingDrawer(findingId) {
+function openFindingDrawer(findingId, line) {
   const finding = (allFindings || []).find(f => f.id === findingId);
   if (!finding) return;
   const drawer = document.getElementById('finding-drawer');
@@ -10767,7 +10880,7 @@ function openFindingDrawer(findingId) {
   _r2.openIdx = _r2.idx ? _r2.idx.get(finding) : null;
   _fdTrail = [];
   document.querySelectorAll('#r2-main .r2-row.is-open').forEach(r => r.classList.remove('is-open'));
-  const row = document.querySelector(`#r2-main .r2-row[data-i="${Number(_r2.openIdx)}"]`);
+  const row = line || document.querySelector(`#r2-main .r2-row[data-i="${Number(_r2.openIdx)}"]`);
   if (row) row.classList.add('is-open');
   renderFindingDrawer(finding);
   _fdBackShown();
@@ -10799,11 +10912,11 @@ function closeFindingDrawer() {
 function report2Step(by) {
   const rows = [...document.querySelectorAll('#r2-main .r2-row[data-i]')];
   if (!rows.length) return;
-  const at = rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
+  const at = rows.findIndex(r => r.classList.contains('is-open'));
   const row = rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + by))];
   const f = _r2.findings[Number(row.dataset.i)];
   if (!f) return;
-  openFindingDrawer(f.id);
+  openFindingDrawer(f.id, row);
   row.scrollIntoView({ block: 'nearest' });
 }
 
@@ -10854,11 +10967,7 @@ function _fdGroupName(g) {
   if (g.kind === 'field') { const n = _noteName(g.name); return t('pv.g.field').replace('{n}', () => n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)); }
   return t('pv.g.' + g.kind);
 }
-// A page of the site by its path; any other by its whole address.
-function _fdKey(g) {
-  const own = String((_r2.job && _r2.job.domain) || '').toLowerCase();
-  return g.kind === 'page' && g.key.startsWith(own + '/') ? g.key.slice(own.length) : g.key;
-}
+const _fdKey = (g) => (g.kind === 'page' ? _r2OwnPath(g.key) : g.key);
 const _fdQuery = (g) => g.query.map(([field, v, whole]) => Query.term(field, v, whole)).join(' ');
 function _fdGroupsHTML(list, from, open) {
   return `<ul class="fd-gs">` + list.map((g, k) => {
