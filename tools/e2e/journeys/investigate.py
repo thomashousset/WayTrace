@@ -70,7 +70,7 @@ async def exports_of_an_investigation(p):
     await p.click("#fd-case [data-fk='case:kept']")
     await p.click("#finding-drawer .tl-close-btn")
     await p.click("#v2-download-btn")
-    await p.click("#v2-export-menu .wt-menu-b", nth=0)
+    await p.click("#v2-export-menu .wt-menu-b[onclick*='openExportDrawer']", nth=0)
     await p.see("#export-drawer.open")
     await p.shot("drawer")
     for value, holds in (("report", b"acme-industries.example"), ("stix", b'"type":"bundle"'), ("misp", b'"Event"')):
