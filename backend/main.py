@@ -726,27 +726,20 @@ async def serve_app_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
 
 
-# The drawing of the strata, the bars per year and the language of the search
-# field, loaded before app.js, revalidated and compressed like it.
-@app.get("/strata.js", include_in_schema=False)
-async def serve_strata_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "strata.js"), "text/javascript")
+# What app.js is built on, loaded before it, revalidated and compressed like it:
+# the reader's display (first, so that a report is drawn with it),
+# the drawing of the strata, the bars per year, the language of the search
+# field, the drawings outside a report, the pivots, the case file the reader
+# keeps in the browser, the eras of a site.
+def _serve_module(name: str):
+    async def serve(request: Request):
+        return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
+    return serve
 
 
-@app.get("/years.js", include_in_schema=False)
-async def serve_years_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "years.js"), "text/javascript")
-
-
-@app.get("/query.js", include_in_schema=False)
-async def serve_query_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "query.js"), "text/javascript")
-
-
-# The strata outside a report: home, a scan under way, the history.
-@app.get("/scenes.js", include_in_schema=False)
-async def serve_scenes_js(request: Request):
-    return _entry_response(request, *_entry_file(FRONTEND_DIR / "scenes.js"), "text/javascript")
+for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
+              "pivots.js", "casefile.js", "eras.js"):
+    app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
 # index.html is read once at import; each request re-injects the instance

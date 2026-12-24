@@ -319,7 +319,8 @@ asks clients to keep.
 
 ## Frontend
 
-A single-page vanilla JS app (`frontend/index.html`, `app.js`, `strata.js`, `query.js`, `scenes.js`, `styles.css`)
+A single-page vanilla JS app (`frontend/index.html`, `app.js`, `styles.css`, and the modules `app.js` is
+built on, listed in `frontend/README.md`)
 served by the backend itself, with its fonts: no build step, no framework, no
 third-party host. Progress is polled from `/api/s/{url_id}`, every second
 while a scan runs and every two seconds while it waits; the report offers

@@ -301,6 +301,7 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 "presence_at": item.get("presence_at"),
                 "proof_url": proof_url(item, table),
                 "unread": item.get("unread"),
+                "quiet_pages": item.get("quiet_pages"),
                 "appeared": item.get("appeared"),
                 "source_url": source_url,
                 "source_captured_at": capture_time(source_url),

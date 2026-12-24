@@ -8,7 +8,10 @@ step, no third-party host.
 - `strata.js`, the drawing of a site's history, one layer per year;
   `scenes.js`, where it appears outside a report (home, a scan under way, the
   list of scans); `years.js`, the bars per year and the choice of a period;
-  `query.js`, the language of the search field. Loaded before `app.js`.
+  `query.js`, the language of the search field; `pivots.js`, what links two
+  findings and where to look one up; `casefile.js`, what the reader decided of
+  each finding, kept in the browser; `eras.js`, the periods of a site;
+  `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 

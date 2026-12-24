@@ -639,6 +639,8 @@ function renderThemesPage() {
       <span class="theme-card-name">${p.name}</span>
     </button>`;
   }).join('');
+  const layout = $('themes-display');
+  if (layout) { layout.innerHTML = Display.form(t); Display.bind(layout); }
   _initCustomEditor();
   _markActiveThemeCard();
 }
@@ -794,7 +796,7 @@ const I18N_EN = {
   'out.domain_col': 'Domain',
   'out.n_link': '1 link',
   'out.n_links': '{n} links',
-  'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Star it on GitHub</a>',
+  'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener noreferrer">★ Star it on GitHub</a>',
   'home.hint_touch': 'Tap <b>Scan</b> to choose subdomains, dates and density before launching.',
   'ver.current': "installed",
   'ver.all': 'Full changelog',
@@ -848,6 +850,7 @@ const I18N_EN = {
   'urls.exp.offline_none': 'The list of addresses is not in this offline copy. The whole inventory, with its filters, is on the instance that ran the scan.',
   'fd.fav.kept': 'The copy this scan downloaded to hash the icon, shown from this instance.',
   'filter.in': '{n} results for “{q}” in {c}',
+  'filter.only': 'In {c} only.',
   'filter.widen': 'Search every category',
   'filter.clear': 'Clear the filter',
   'cfg.saved': 'Saved.',
@@ -973,6 +976,27 @@ const I18N_EN = {
   'rp.tl.log': "Log",
   'rp.scanned': "Scanned {d}",
   'rp.cats_of': "{c} of {t} categories",
+  'note.armor': "Block",
+  'note.sample': "Sample",
+  'note.logo': "Logo",
+  'note.token': "Token",
+  'note.variants_left_out': "Not listed",
+  'note.full_length': "Full length",
+  'note.index_codes': "Answers",
+  'note.copy_kind': "Served as",
+  'note.copy_url': "Archived copy",
+  'note.copy_at': "Last copy",
+  'note.index.never': "never answered 200",
+  'note.index.copy': "the archive holds a copy",
+  'note.index_answer': "In the index",
+  'note.ip': "Address",
+  'note.address': "Full address",
+  'note.comment': "Comment",
+  'note.form_actions': "Form destinations",
+  'note.contexts': "Contexts",
+  'rp.cut.icons': "{n} icon(s) without a hash: only the 16 newest are asked for",
+  'rp.cut.variants': "{n} further context(s) not listed",
+  'rp.cut.shortened': "{n} long text(s) cut",
   'fd.proof': "See the capture that shows it",
   'pres.say.gone': "Not in the latest captures, with no proof of removal.",
   'pres.say.unread_missing': "Last seen in {l}, missing on {d}, when its page was last read. {n} later capture(s) not read.",
@@ -984,6 +1008,154 @@ const I18N_EN = {
   'pres.page_gone_t': "Its page has answered 404 or a redirection since.",
   'rp.st.unread': "Not read again",
   'rp.st.page_gone': "Page gone",
+  'rp.st.quiet': "Not captured since",
+  'themes.reports': "How a report is laid out",
+  'pres.quiet_t': "In the last known capture of its page, which nobody captured for long.",
+  'pres.say.quiet': "There on {d}, the last known capture of its page. Not captured since.",
+  'pres.say.quiet_pages': "{q} older page(s) still showed it when last captured.",
+  'note.form_action': "Form destination",
+  'note.property': "Property",
+  'note.name': "Name",
+  'note.entries': "Files listed",
+  'note.sensitive_entries': "Sensitive files",
+  'note.sample_url': "Full address",
+  'note.raw_url': "Address as written",
+  'note.owner': "Owner",
+  'note.repo': "Repository",
+  'note.os_user': "System account",
+  'note.library': "Library",
+  'note.category': "Category",
+  'note.domain': "Domain",
+  'note.host': "Host",
+  'note.cdn_host': "CDN host",
+  'note.header': "Header",
+  'note.extension': "Extension",
+  'note.language': "Language",
+  'note.file': "File",
+  'note.line': "Line",
+  'note.message': "Message",
+  'note.snippet': "Excerpt",
+  'note.included_files': "Files included",
+  'note.db_host': "Database host",
+  'note.db_user': "Database account",
+  'note.user': "Account",
+  'note.handle': "Account",
+  'note.account_id': "Account number",
+  'note.tenant': "Tenant",
+  'note.tenant_id': "Tenant number",
+  'note.merchant_id': "Merchant number",
+  'note.app_id': "App identifier",
+  'note.doc_id': "Document identifier",
+  'note.doc_type': "Document type",
+  'note.key_id': "Key number",
+  'note.identifier': "Identifier",
+  'note.id': "Identifier",
+  'note.verification_id': "Identifier",
+  'note.sitekey': "Site key",
+  'note.raw': "As written",
+  'note.normalized': "Digits",
+  'note.validated': "Checksum valid",
+  'note.bucket': "Bucket",
+  'note.has_credentials': "Holds a password",
+  'note.insecure': "Loaded without TLS",
+  'note.postal_code': "Postal code",
+  'note.city': "City",
+  'note.street': "Street",
+  'note.country': "Country",
+  'note.siren': "SIREN",
+  'note.os': "System",
+  'note.panel': "Control panel",
+  'note.cms': "CMS",
+  'note.vendor': "Vendor",
+  'note.label': "Displayed name",
+  'note.title': "Title",
+  'note.alg': "Algorithm",
+  'note.sensitive_claims': "Personal claims",
+  'note.claims': "Claims",
+  'note.technology': "Technology",
+  'note.processor': "Processor",
+  'note.store': "Store",
+  'note.workspace': "Workspace",
+  'note.code': "Code",
+  'note.param': "Parameter",
+  'note.scheme': "Scheme",
+  'note.secret_sha8': "SHA-256 of the password, start",
+  'note.server_type': "Server",
+  'note.feed_type': "Feed type",
+  'note.hreflang': "Language of the page",
+  'note.directive': "Directive",
+  'note.relation': "Relation",
+  'note.network': "Network",
+  'note.validation_method': "Checked by",
+  'note.rendering': "Rendering",
+  'note.sri': "Integrity checked",
+  'note.known_cdn': "Known CDN",
+  'note.content': "Content",
+  'note.path': "Path",
+  'note.value': "Value",
+  'note.provider_id': "Provider number",
+  'note.sizes': "Sizes",
+  'note.yes': "yes",
+  'cf.title': "Case file",
+  'cf.check': "To check",
+  'cf.kept': "Kept",
+  'cf.aside': "Set aside",
+  'cf.none': "Not sorted",
+  'cf.noted': "With a note",
+  'cf.but_aside': "All but those set aside",
+  'cf.note': "Note",
+  'cf.note_l': "Note on this finding",
+  'cf.where': "Kept in this browser only, for this domain. Nothing is sent, and a shared link does not carry it.",
+  'cf.given': "Written in this file when it was exported.",
+  'cf.refused': "This browser refused to keep it: private window, or no room left.",
+  'cf.sel': "Mark as",
+  'cf.sel_none': "not sorted",
+  'cf.said': "{v}: {s}",
+  'cf.export': "Add my case file ({n})",
+  'cf.export_d': "The state and the note of each finding, added in this browser.",
+  'cf.export_err': "The export could not be downloaded.",
+  'rp.g.review': "case file",
+  'qe.review': "to check, kept, set aside, none or note is expected",
+  'kb.review': "To check, keep, set aside: the open finding or the selection",
+  'kb.c': "Write a note on the open finding",
+  'note.note': "My note",
+  'dsp.title': "Display",
+  'dsp.view': "Kind of list",
+  'dsp.view.table': "Table",
+  'dsp.view.table_d': "aligned columns, to compare",
+  'dsp.view.compact': "Compact",
+  'dsp.view.compact_d': "one line per value, cut when it is long",
+  'dsp.view.list': "List",
+  'dsp.view.list_d': "the whole value across, the rest under it",
+  'dsp.view.values': "Values only",
+  'dsp.view.values_d': "one per line, to select and copy",
+  'dsp.cols': "Columns",
+  'dsp.col.cat': "Category",
+  'dsp.col.note': "Field of the category",
+  'dsp.col.page': "Page",
+  'dsp.col.first': "First seen",
+  'dsp.col.last': "Last seen",
+  'dsp.col.trace': "Presence",
+  'dsp.col.state': "State",
+  'dsp.col.occ': "Captures",
+  'dsp.text': "Text size",
+  'dsp.text.normal': "Normal",
+  'dsp.text.large': "Large",
+  'dsp.strata': "Strata",
+  'dsp.strata.full': "Shown",
+  'dsp.strata.small': "Reduced",
+  'dsp.strata.off': "Hidden",
+  'dsp.rail': "Filters",
+  'dsp.rail.on': "In a column",
+  'dsp.rail.off': "Behind a button",
+  'dsp.detail': "Detail",
+  'dsp.detail.right': "On the right",
+  'dsp.detail.bottom': "At the bottom",
+  'dsp.detail.over': "Over the page",
+  'dsp.reset': "Back to the defaults",
+  'rp.sort': "Sort by",
+  'rp.sort.asc': "Ascending",
+  'rp.sort.desc': "Descending",
   'note.slug': "Identifier",
   'note.url': "Address",
   'note.pivot_url': "Pivot",
@@ -1000,28 +1172,129 @@ const I18N_EN = {
   'rp.col.last_s': "Last",
   'rp.col.first_s': "First",
   'kb.j': "Next or previous finding",
-  'fd.p.new': "Everything first seen then",
-  'fd.p.host': "Everything on this host",
-  'fd.p.page': "Everything on this page",
-  'fd.p.with': "Everything on the same captures",
   'fd.caps.one': "This scan only kept the first one.",
   'fd.caps': "Captures that show it",
   'fd.all': "Show all {n}",
   'fd.near.t': "on {k} of the {n} captures of this value",
   'fd.near': "Seen with it",
-  'fd.pivot': "Pivot",
+  'pv.id': "Same identifier",
+  'pv.other': "Also in common",
+  'pv.out': "Look elsewhere",
+  'pv.out.note': "Opened by a click only. Each service also sees your IP address.",
+  'pv.out.service': "Service",
+  'pv.out.learns': "What it learns",
+  'pv.filter': "filter",
+  'pv.filter.t': "List them in the table: {q}",
+  'pv.back': "Back to {v}",
+  'pv.copy': "Copy the address",
+  'pv.near.note': "On the same captures: neighbours, not proof of a link.",
+  'pv.near.on': "Captures",
+  'pv.k.ip': "IP address",
+  'pv.k.email': "E-mail",
+  'pv.k.host': "Host",
+  'pv.k.ident': "Identifier",
+  'pv.k.account': "Account",
+  'pv.k.number': "Number",
+  'pv.k.file': "File",
+  'pv.k.person': "Person",
+  'pv.k.siren': "SIREN",
+  'pv.g.page': "Same page",
+  'pv.g.pages': "On its pages",
+  'pv.g.host': "Seen on this host",
+  'pv.g.month': "First seen then",
+  'pv.g.field': "Same {n}",
+  'pv.g.shape': "Same but the numbers",
+  'pv.g.folder': "Same folder",
+  'pv.g.site': "Same site",
+  'pv.g.net': "Same /24 network",
+  'pv.g.range': "Same number range",
+  'pv.g.mail': "Same mail domain",
+  'pv.g.arrived': "Set up the same month",
+  'pv.g.left': "Last seen the same month",
+  'pv.l.address': "the address looked up",
+  'pv.l.domain': "the domain looked up",
+  'pv.l.domain_account': "the domain looked up, and your account",
+  'pv.l.search_noscan': "the search; no scan is started",
+  'pv.l.search_account': "the search, and your account",
+  'pv.l.string': "the text searched",
+  'pv.l.string_account': "the text searched, and your account",
+  'pv.l.email_account': "the e-mail address, and your account",
+  'pv.l.ident': "the identifier searched",
+  'pv.l.repo': "the repository opened; its owner sees totals only",
+  'pv.l.pgp': "the address or key searched",
+  'pv.l.company': "the company looked up",
+  'pv.l.company_state': "the company looked up; a service of the French State",
+  'pv.l.name': "the name searched",
+  'pv.l.name_account': "the name searched, and who you are",
+  'pv.l.place': "the place searched",
+  'pv.l.profile': "your visit, and your account if you are signed in",
+  'pv.l.handle': "the account name searched",
+  'pv.l.wallet': "the wallet looked up",
+  'pv.l.bucket': "the bucket searched",
+  'pv.l.package': "the package looked up",
+  'pv.l.product': "the product searched",
+  'pv.l.visit': "your visit",
+  'pv.l.tenant': "the tenant looked up; the organisation sees nothing",
+  'pv.l.target': "at the target: opening it writes your visit in its logs",
+  'pv.s.profile': "Public profile",
+  'pv.s.store': "App store",
+  'pv.s.entra': "Microsoft, public settings",
+  'pv.none.secret': "Nothing is offered: looking up a secret would hand it over.",
+  'pv.none.token': "Nothing is offered: an online decoder would keep the token. Its claims are read above.",
+  'pv.none.internal': "Nothing is offered: it names an account and a server of the target.",
+  'pv.none.code': "Nothing is offered: code often quotes a secret.",
+  'pv.none.local': "Nothing is offered: it means something in this report only.",
+  'pv.none.private': "Nothing is offered: a private address does not exist outside.",
+  'pv.none.comment': "Nothing is offered: this comment may hold an identifier.",
+  'pv.none.bank': "Nothing is offered: nothing justifies giving a bank account to anyone.",
+  'pv.none.console': "Its console belongs to the target: opening it would be a visit.",
+  'pv.none.invite': "Opening the invitation is knocking at the door.",
+  'pv.none.document': "Nothing is offered: the owner of an open document sees its readers.",
+  'pv.none.ordinary': "Nothing is offered: too common to say anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
   'st.peak': "{n} in {m}",
+  'st.era': "{n}: from {a} to {b}",
+  'st.era_f': "Show only what was on record then",
   'st.how': "One layer per year of appearance. Click a year, or drag over several, to filter.",
-  'filter.bad': "Not understood, and left out of the search: {q}",
+  'filter.bad': "Left out of the search:",
+  'qe.date': "a date is expected, such as 2012, 2012-09 or 2010..2014",
+  'qe.month': "a year or a month is expected, such as 2012 or 2012-09",
+  'qe.number': "a number is expected, such as 1, >10 or 2..5",
+  'qe.field': "no finding of this report has a field of that name",
+  'qe.field_near': "no finding of this report has a field of that name; there is {n}",
+  'qe.cat': "no category has that name",
+  'qe.state': "no state has that name",
+  'qe.level': "no level has that name",
+  'qe.bad': "the expression is not complete",
+  'qe.long': "the expression is too long (120 characters at most)",
+  'qe.big': "the expression repeats too much",
+  'qe.back': "an expression cannot refer back to a group (\\1)",
+  'qe.look': "an expression cannot look around, as (?!…) does; use a minus before another term",
+  'filter.why': "found in {k}:",
+  'rp.q.fields': "Fields noted in this report",
+  'rp.q.hint': "Words and fields. The Syntax button lists them.",
+  'filter.late': "This search takes too long: it stopped after {n} of the {m} findings. Make it more precise.",
   'filter.pages': "Search the text of the pages",
   'rp.hl.others': "and {n} more",
   'rp.hl.values': "Values",
   'rp.hl.next': "Next check",
   'rp.src.last': "Open the last capture that shows it",
+  'rp.g.id': "shared identifier",
+  'rp.g.id_d': "Identifiers that findings of different kinds carry. A value stands under each of its own.",
+  'rp.g.noid': "No identifier shared with another kind of finding",
+  'rp.g.gone': "year last seen",
+  'rp.g.shape': "form of the value",
+  'rp.g.ext': "file extension",
+  'rp.g.noext': "No extension",
+  'rp.g.site': "site named in the value",
+  'rp.g.nosite': "No site named",
+  'rp.g.fields': "Noted field",
+  'rp.g.nofield': "Without this field",
+  'rp.col.page': "Page",
+  'rp.g.n_of': "{n} of its {m} values",
   'rp.g.only': "only these",
   'rp.g.n1': "1 value",
   'rp.g.n': "{n} values",
@@ -1037,7 +1310,7 @@ const I18N_EN = {
   'rp.rail.of': "of",
   'rp.filters': "Filters",
   'rp.text.label': "Any word of the archived pages, extracted or not",
-  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code></td><td>the exact phrase</td></tr><tr><td><code>-gmail</code></td><td>leaves out; also before a field, as in <code>-cat:assets</code></td></tr><tr><td><code>/adm(in|inistration)/</code></td><td>regular expression</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code></td><td>on record that year, first seen that year</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>captures:&gt;10</code> <code>has:version</code></td><td>number of captures, field noted</td></tr></tbody></table>",
+  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
@@ -1479,7 +1752,7 @@ const I18N = {
     'out.domain_col': 'Domaine',
     'out.n_link': '1 lien',
     'out.n_links': '{n} liens',
-    'star.ask': 'Vous aimez WayTrace ? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Mettez une étoile sur GitHub</a>',
+    'star.ask': 'Vous aimez WayTrace ? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener noreferrer">★ Mettez une étoile sur GitHub</a>',
     'home.hint_touch': 'Touchez <b>Analyser</b> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'home.foot.changelog': 'Nouveautés',
     'ver.page_sub': "Les changements de chaque version, de la plus récente à la plus ancienne.",
@@ -2127,6 +2400,7 @@ const I18N = {
     'urls.exp.offline_none': "La liste des adresses n'est pas dans cette copie hors ligne. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'fd.fav.kept': "La copie que ce scan a téléchargée pour hacher l'icône, affichée depuis cette instance.",
     'filter.in': '{n} trouvailles pour « {q} » dans {c}',
+    'filter.only': 'Dans {c} seulement.',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
     'cfg.saved': 'Enregistré.',
@@ -2256,6 +2530,27 @@ const I18N = {
     'rp.tl.log': "Journal",
     'rp.scanned': "Scanné le {d}",
     'rp.cats_of': "{c} catégories sur {t}",
+    'note.armor': "Bloc",
+    'note.sample': "Échantillon",
+    'note.logo': "Logo",
+    'note.token': "Jeton",
+    'note.variants_left_out': "Non listés",
+    'note.full_length': "Longueur entière",
+    'note.index_codes': "Réponses",
+    'note.copy_kind': "Servie comme",
+    'note.copy_url': "Copie archivée",
+    'note.copy_at': "Dernière copie",
+    'note.index.never': "jamais servie en 200",
+    'note.index.copy': "l'archive en garde une copie",
+    'note.index_answer': "Dans l'index",
+    'note.ip': "Adresse",
+    'note.address': "Adresse complète",
+    'note.comment': "Commentaire",
+    'note.form_actions': "Destinations du formulaire",
+    'note.contexts': "Contextes",
+    'rp.cut.icons': "{n} icône(s) sans empreinte : seules les 16 plus récentes sont demandées",
+    'rp.cut.variants': "{n} autre(s) contexte(s) non listé(s)",
+    'rp.cut.shortened': "{n} long(s) texte(s) coupé(s)",
     'fd.proof': "Voir la capture qui le montre",
     'pres.say.gone': "Absente des dernières captures, sans preuve de retrait.",
     'pres.say.unread_missing': "Vue pour la dernière fois en {l}, absente le {d}, à la dernière lecture de sa page. {n} capture(s) plus récente(s) non lue(s).",
@@ -2267,6 +2562,154 @@ const I18N = {
     'pres.page_gone_t': "Sa page répond depuis par une erreur 404 ou une redirection.",
     'rp.st.unread': "Non relue",
     'rp.st.page_gone': "Page disparue",
+    'rp.st.quiet': "Pas recapturée",
+    'themes.reports': "Affichage des rapports",
+    'pres.quiet_t': "Dans la dernière capture connue de sa page, qui n'a pas été recapturée depuis longtemps.",
+    'pres.say.quiet': "Là le {d}, dernière capture connue de sa page, qui n'a pas été recapturée depuis.",
+    'pres.say.quiet_pages': "Encore visible sur {q} page(s) plus ancienne(s), jamais recapturée(s) depuis.",
+    'note.form_action': "Destination du formulaire",
+    'note.property': "Propriété",
+    'note.name': "Nom",
+    'note.entries': "Fichiers listés",
+    'note.sensitive_entries': "Fichiers sensibles",
+    'note.sample_url': "Adresse complète",
+    'note.raw_url': "Adresse telle qu'écrite",
+    'note.owner': "Propriétaire",
+    'note.repo': "Dépôt",
+    'note.os_user': "Compte système",
+    'note.library': "Bibliothèque",
+    'note.category': "Catégorie",
+    'note.domain': "Domaine",
+    'note.host': "Hôte",
+    'note.cdn_host': "Hôte du CDN",
+    'note.header': "En-tête",
+    'note.extension': "Extension",
+    'note.language': "Langage",
+    'note.file': "Fichier",
+    'note.line': "Ligne",
+    'note.message': "Message",
+    'note.snippet': "Extrait",
+    'note.included_files': "Fichiers inclus",
+    'note.db_host': "Hôte de la base",
+    'note.db_user': "Compte de la base",
+    'note.user': "Compte",
+    'note.handle': "Compte",
+    'note.account_id': "Numéro de compte",
+    'note.tenant': "Locataire",
+    'note.tenant_id': "Numéro de locataire",
+    'note.merchant_id': "Numéro de marchand",
+    'note.app_id': "Identifiant de l'application",
+    'note.doc_id': "Identifiant du document",
+    'note.doc_type': "Type de document",
+    'note.key_id': "Numéro de la clé",
+    'note.identifier': "Identifiant",
+    'note.id': "Identifiant",
+    'note.verification_id': "Identifiant",
+    'note.sitekey': "Clé du site",
+    'note.raw': "Tel qu'écrit",
+    'note.normalized': "Chiffres",
+    'note.validated': "Clé de contrôle juste",
+    'note.bucket': "Seau",
+    'note.has_credentials': "Contient un mot de passe",
+    'note.insecure': "Chargée sans TLS",
+    'note.postal_code': "Code postal",
+    'note.city': "Ville",
+    'note.street': "Rue",
+    'note.country': "Pays",
+    'note.siren': "SIREN",
+    'note.os': "Système",
+    'note.panel': "Panneau d'hébergement",
+    'note.cms': "CMS",
+    'note.vendor': "Éditeur",
+    'note.label': "Nom affiché",
+    'note.title': "Titre",
+    'note.alg': "Algorithme",
+    'note.sensitive_claims': "Revendications personnelles",
+    'note.claims': "Revendications",
+    'note.technology': "Technologie",
+    'note.processor': "Prestataire",
+    'note.store': "Magasin",
+    'note.workspace': "Espace",
+    'note.code': "Code",
+    'note.param': "Paramètre",
+    'note.scheme': "Schéma",
+    'note.secret_sha8': "SHA-256 du mot de passe, début",
+    'note.server_type': "Serveur",
+    'note.feed_type': "Type de flux",
+    'note.hreflang': "Langue de la page",
+    'note.directive': "Directive",
+    'note.relation': "Relation",
+    'note.network': "Réseau",
+    'note.validation_method': "Vérifiée par",
+    'note.rendering': "Affichage",
+    'note.sri': "Intégrité vérifiée",
+    'note.known_cdn': "CDN connu",
+    'note.content': "Contenu",
+    'note.path': "Chemin",
+    'note.value': "Valeur",
+    'note.provider_id': "Numéro du fournisseur",
+    'note.sizes': "Tailles",
+    'note.yes': "oui",
+    'cf.title': "Dossier",
+    'cf.check': "À vérifier",
+    'cf.kept': "Retenue",
+    'cf.aside': "Écartée",
+    'cf.none': "Non triée",
+    'cf.noted': "Avec une note",
+    'cf.but_aside': "Toutes sauf les écartées",
+    'cf.note': "Note",
+    'cf.note_l': "Note sur cette trouvaille",
+    'cf.where': "Gardé dans ce navigateur seulement, pour ce domaine. Rien n'est envoyé, et un lien partagé ne l'emporte pas.",
+    'cf.given': "Inscrit dans ce fichier au moment de l'export.",
+    'cf.refused': "Ce navigateur a refusé de le garder : fenêtre privée, ou plus de place.",
+    'cf.sel': "Classer",
+    'cf.sel_none': "non triée",
+    'cf.said': "{v} : {s}",
+    'cf.export': "Y joindre mon dossier ({n})",
+    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur.",
+    'cf.export_err': "L'export n'a pas pu être téléchargé.",
+    'rp.g.review': "dossier",
+    'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
+    'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
+    'kb.c': "Écrire une note sur la trouvaille ouverte",
+    'note.note': "Ma note",
+    'dsp.title': "Affichage",
+    'dsp.view': "Type d'affichage",
+    'dsp.view.table': "Tableau",
+    'dsp.view.table_d': "des colonnes alignées, pour comparer",
+    'dsp.view.compact': "Compact",
+    'dsp.view.compact_d': "une ligne par valeur, coupée si elle est longue",
+    'dsp.view.list': "Liste",
+    'dsp.view.list_d': "la valeur entière sur la largeur, le reste dessous",
+    'dsp.view.values': "Valeurs seules",
+    'dsp.view.values_d': "une par ligne, à sélectionner et copier",
+    'dsp.cols': "Colonnes",
+    'dsp.col.cat': "Catégorie",
+    'dsp.col.note': "Champ de la catégorie",
+    'dsp.col.page': "Page",
+    'dsp.col.first': "Première vue",
+    'dsp.col.last': "Dernière vue",
+    'dsp.col.trace': "Présence",
+    'dsp.col.state': "État",
+    'dsp.col.occ': "Captures",
+    'dsp.text': "Taille du texte",
+    'dsp.text.normal': "Normale",
+    'dsp.text.large': "Grande",
+    'dsp.strata': "Coupe",
+    'dsp.strata.full': "Affichée",
+    'dsp.strata.small': "Réduite",
+    'dsp.strata.off': "Masquée",
+    'dsp.rail': "Filtres",
+    'dsp.rail.on': "En colonne",
+    'dsp.rail.off': "Derrière un bouton",
+    'dsp.detail': "Détail",
+    'dsp.detail.right': "À droite",
+    'dsp.detail.bottom': "En bas",
+    'dsp.detail.over': "Par-dessus",
+    'dsp.reset': "Remettre par défaut",
+    'rp.sort': "Trier par",
+    'rp.sort.asc': "Croissant",
+    'rp.sort.desc': "Décroissant",
     'note.slug': "Identifiant",
     'note.url': "Adresse",
     'note.pivot_url': "Pivot",
@@ -2283,28 +2726,129 @@ const I18N = {
     'rp.col.last_s': "Dernière",
     'rp.col.first_s': "Première",
     'kb.j': "Trouvaille suivante ou précédente",
-    'fd.p.new': "Tout ce qui est apparu alors",
-    'fd.p.host': "Tout ce qui est sur cet hôte",
-    'fd.p.page': "Tout ce qui est sur cette page",
-    'fd.p.with': "Tout ce qui est sur les mêmes captures",
     'fd.caps.one': "Ce scan n'a gardé que la première.",
     'fd.caps': "Captures qui la montrent",
     'fd.all': "Tout afficher ({n})",
     'fd.near.t': "sur {k} des {n} captures de cette valeur",
     'fd.near': "Vues avec elle",
-    'fd.pivot': "Pivoter",
+    'pv.id': "Même identifiant",
+    'pv.other': "Autres points communs",
+    'pv.out': "Chercher ailleurs",
+    'pv.out.note': "Rien ne s'ouvre sans un clic. Chaque service voit aussi votre adresse IP.",
+    'pv.out.service': "Service",
+    'pv.out.learns': "Ce qu'il apprend",
+    'pv.filter': "filtrer",
+    'pv.filter.t': "Les lister dans le tableau : {q}",
+    'pv.back': "Retour à {v}",
+    'pv.copy': "Copier l'adresse",
+    'pv.near.note': "Sur les mêmes captures : un voisinage, pas la preuve d'un lien.",
+    'pv.near.on': "Captures",
+    'pv.k.ip': "Adresse IP",
+    'pv.k.email': "E-mail",
+    'pv.k.host': "Hôte",
+    'pv.k.ident': "Identifiant",
+    'pv.k.account': "Compte",
+    'pv.k.number': "Numéro",
+    'pv.k.file': "Fichier",
+    'pv.k.person': "Personne",
+    'pv.k.siren': "SIREN",
+    'pv.g.page': "Même page",
+    'pv.g.pages': "Sur ses pages",
+    'pv.g.host': "Vues sur cet hôte",
+    'pv.g.month': "Apparues ce mois-là",
+    'pv.g.field': "Même {n}",
+    'pv.g.shape': "Mêmes, aux chiffres près",
+    'pv.g.folder': "Même dossier",
+    'pv.g.site': "Même site",
+    'pv.g.net': "Même réseau /24",
+    'pv.g.range': "Même tranche de numéros",
+    'pv.g.mail': "Même domaine d'e-mail",
+    'pv.g.arrived': "Installées le même mois",
+    'pv.g.left': "Parties le même mois",
+    'pv.l.address': "l'adresse consultée",
+    'pv.l.domain': "le domaine cherché",
+    'pv.l.domain_account': "le domaine cherché et votre compte",
+    'pv.l.search_noscan': "la recherche ; aucun scan n'est lancé",
+    'pv.l.search_account': "la recherche et votre compte",
+    'pv.l.string': "le texte cherché",
+    'pv.l.string_account': "le texte cherché et votre compte",
+    'pv.l.email_account': "l'adresse e-mail et votre compte",
+    'pv.l.ident': "l'identifiant cherché",
+    'pv.l.repo': "le dépôt consulté ; son propriétaire ne voit que des totaux",
+    'pv.l.pgp': "l'adresse ou la clé cherchée",
+    'pv.l.company': "l'entreprise consultée",
+    'pv.l.company_state': "l'entreprise consultée ; un service de l'État",
+    'pv.l.name': "le nom cherché",
+    'pv.l.name_account': "le nom cherché et votre identité",
+    'pv.l.place': "le lieu cherché",
+    'pv.l.profile': "votre visite, et votre compte si vous êtes connecté",
+    'pv.l.handle': "le nom de compte cherché",
+    'pv.l.wallet': "le portefeuille consulté",
+    'pv.l.bucket': "le seau cherché",
+    'pv.l.package': "le paquet consulté",
+    'pv.l.product': "le produit cherché",
+    'pv.l.visit': "votre visite",
+    'pv.l.tenant': "le locataire consulté ; l'organisation n'en voit rien",
+    'pv.l.target': "chez la cible : l'ouvrir inscrirait votre visite dans ses journaux",
+    'pv.s.profile': "Profil public",
+    'pv.s.store': "Magasin d'applications",
+    'pv.s.entra': "Microsoft, configuration publique",
+    'pv.none.secret': "Rien n'est proposé : chercher un secret ailleurs, c'est le donner.",
+    'pv.none.token': "Rien n'est proposé : un décodeur en ligne garderait le jeton. Ses revendications sont lues plus haut.",
+    'pv.none.internal': "Rien n'est proposé : elle nomme un compte et un serveur de la cible.",
+    'pv.none.code': "Rien n'est proposé : du code cite souvent un secret.",
+    'pv.none.local': "Rien n'est proposé : cela n'a de sens que dans ce rapport.",
+    'pv.none.private': "Rien n'est proposé : une adresse privée n'existe pas à l'extérieur.",
+    'pv.none.comment': "Rien n'est proposé : ce commentaire contient peut-être un identifiant.",
+    'pv.none.bank': "Rien n'est proposé : rien ne justifie de confier un compte bancaire à quelqu'un.",
+    'pv.none.console': "Sa console appartient à la cible : l'ouvrir serait une visite.",
+    'pv.none.invite': "Ouvrir l'invitation, c'est se présenter à la porte.",
+    'pv.none.document': "Rien n'est proposé : le propriétaire d'un document ouvert voit ses lecteurs.",
+    'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
     'st.leak1': "1 fuite vue pour la première fois en {m}",
     'st.peak': "{n} en {m}",
+    'st.era': "{n} : de {a} à {b}",
+    'st.era_f': "N'afficher que ce qui était relevé alors",
     'st.how': "Une couche par année d'apparition. Cliquez une année, ou glissez sur plusieurs, pour filtrer.",
-    'filter.bad': "Pas compris, et laissé hors de la recherche : {q}",
+    'filter.bad': "Laissé hors de la recherche :",
+    'qe.date': "une date est attendue, comme 2012, 2012-09 ou 2010..2014",
+    'qe.month': "une année ou un mois est attendu, comme 2012 ou 2012-09",
+    'qe.number': "un nombre est attendu, comme 1, >10 ou 2..5",
+    'qe.field': "aucune trouvaille de ce rapport n'a de champ de ce nom",
+    'qe.field_near': "aucune trouvaille de ce rapport n'a de champ de ce nom ; il y a {n}",
+    'qe.cat': "aucune catégorie de ce nom",
+    'qe.state': "aucun état de ce nom",
+    'qe.level': "aucun niveau de ce nom",
+    'qe.bad': "l'expression est incomplète",
+    'qe.long': "l'expression est trop longue (120 caractères au plus)",
+    'qe.big': "l'expression répète trop de choses",
+    'qe.back': "une expression ne peut pas renvoyer à un groupe (\\1)",
+    'qe.look': "une expression ne peut pas regarder autour, comme (?!…) ; mettez un moins devant un autre terme",
+    'filter.why': "trouvé dans {k} :",
+    'rp.q.fields': "Champs notés dans ce rapport",
+    'rp.q.hint': "Des mots et des champs. Le bouton Syntaxe les liste.",
+    'filter.late': "Cette recherche est trop longue : elle s'est arrêtée après {n} trouvailles sur {m}. Précisez-la.",
     'filter.pages': "Chercher dans le texte des pages",
     'rp.hl.others': "et {n} autres",
     'rp.hl.values': "Valeurs",
     'rp.hl.next': "Vérification suivante",
     'rp.src.last': "Ouvrir la dernière capture qui la montre",
+    'rp.g.id': "identifiant partagé",
+    'rp.g.id_d': "Les identifiants que portent des trouvailles de natures différentes. Une valeur paraît sous chacun des siens.",
+    'rp.g.noid': "Aucun identifiant partagé avec une autre sorte de trouvaille",
+    'rp.g.gone': "année de dernière vue",
+    'rp.g.shape': "forme de la valeur",
+    'rp.g.ext': "extension de fichier",
+    'rp.g.noext': "Sans extension",
+    'rp.g.site': "site cité dans la valeur",
+    'rp.g.nosite': "Aucun site cité",
+    'rp.g.fields': "Champ noté",
+    'rp.g.nofield': "Sans ce champ",
+    'rp.col.page': "Page",
+    'rp.g.n_of': "{n} de ses {m} valeurs",
     'rp.g.only': "seulement celles-ci",
     'rp.g.n1': "1 valeur",
     'rp.g.n': "{n} valeurs",
@@ -2320,7 +2864,7 @@ const I18N = {
     'rp.rail.of': "sur",
     'rp.filters': "Filtres",
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
-    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code></td><td>l'expression exacte</td></tr><tr><td><code>-gmail</code></td><td>exclut ; aussi devant un champ, comme <code>-cat:assets</code></td></tr><tr><td><code>/adm(in|inistration)/</code></td><td>expression régulière</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code></td><td>relevée cette année-là, apparue cette année-là</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>captures:&gt;10</code> <code>champ:version</code></td><td>nombre de captures, champ noté</td></tr></tbody></table>",
+    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
     'rp.v.text': "Texte des pages",
@@ -6870,7 +7414,7 @@ function updateScopeEstimate() {
   // even the lightest is over, the way out is in the settings: open them.
   if (over && st.raw[SCOPE_DEPTHS[0].idx] > _scopeCap && !_scopeCustomOpen()) setScopeCustom(true, false);
   if (!note) return;
-  const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">github.com/thomashousset/WayTrace</a>';
+  const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener noreferrer">github.com/thomashousset/WayTrace</a>';
   const best = _scopeDepthName(_scopeFitIdx(st.raw));
   const fitBtn = ` <button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">${esc(t('Fit it for me'))}</button>`;
   // Somebody running their own instance was told to "run WayTrace locally".
@@ -7084,9 +7628,15 @@ function _r2CutNote(m) {
   add(m.pages_truncated, 'rp.cut.download');
   add(x.pages_truncated, 'rp.cut.truncated');
   add(x.pages_partial, 'rp.cut.partial');
-  add(Object.values(x.dropped_values || {}).reduce((a, b) => a + (Number(b) || 0), 0), 'rp.cut.dropped');
-  if (!parts.length) return '';
-  return `<div class="rm-explain rm-cut">${esc(t('rp.cut.lead'))} ${esc(parts.join(', '))}. ${esc(t('rp.cut.note'))}</div>`;
+  const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  add(sum(x.dropped_values), 'rp.cut.dropped');
+  const cut = parts.length ? `<div class="rm-explain rm-cut">${esc(t('rp.cut.lead'))} ${esc(parts.join(', '))}. ${esc(t('rp.cut.note'))}</div>` : '';
+  // What a finding shows less of than there was: nothing found is missing.
+  parts.length = 0;
+  add(sum(x.shortened), 'rp.cut.shortened');
+  add(sum(x.variants_left_out), 'rp.cut.variants');
+  add(x.favicons_not_hashed, 'rp.cut.icons');
+  return cut + (parts.length ? `<div class="rm-explain rm-cut">${esc(_plural(parts.join(', ')))}.</div>` : '');
 }
 // The capture index came from the cache because archive.org did not answer
 // (meta.index_stale): the report then lacks what was archived since.
@@ -7630,7 +8180,7 @@ let report2State = {
 let _r2 = { findings: [], info: null, byCat: new Map(), found: [], empty: [], job: null, lo: 0, hi: 0 };
 
 function _r2Chip(f) {
-  const m = f.metadata;
+  const m = f.metadata, col = _r2.noteCol;
   if (!m || typeof m !== 'object') return '';
   // Nature, never verdict: "secret key" is what the extractor determined and
   // anyone can check it against the prefix. "Leak" would be an inference about
@@ -7638,15 +8188,15 @@ function _r2Chip(f) {
   // Said when it is public or a test one; a secret key already sits among the
   // leaks, and its detail names it.
   if (m.tier === 'secret' || m.tier === 'public' || m.tier === 'test') {
-    return (m.type ? `<span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
-      + (m.tier === 'secret' ? '' : `<span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
+    return (m.type && col !== 'type' ? ` <span class="r2-chip">${esc(String(m.type).replace(/_/g, ' ').slice(0, 22))}</span>` : '')
+      + (m.tier === 'secret' ? '' : ` <span class="r2-chip">${esc(t(m.tier === 'test' ? 'rp.chip.test' : 'public key'))}</span>`);
   }
   const c = m.version || m.type || m.platform || m.provider || m.service || m.kind
     || (f.category === 'subdomains' && /(^|\.)(dev|staging|test|preprod|uat|api|admin|internal)\b/.test(f.value) ? f.value.split('.')[0] : '');
-  if (!c) return '';
+  if (!c || (col && String(c) === _r2NoteText(f, col))) return '';
   // A word of the extractor's own vocabulary is translated; a vendor name is not.
   const word = (c === m.kind && c === 'developer') ? t('rp.chip.developer') : String(c);
-  return `<span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
+  return ` <span class="r2-chip">${esc(word.slice(0, 22))}</span>`;
 }
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
@@ -7784,10 +8334,13 @@ function renderReport2(info, findings, job) {
   // Whether this report dates its states: without it they are told by date.
   _r2.dated = findings.some(f => f.metadata && f.metadata.presence_at);
   _r2.cc = _r2CcScan(info && info.scanMeta);
+  _r2.case = _caseOpen(job && job.domain);
   _r2Bounds();
   _r2.states = new Set(findings.map(_r2State));
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
+  // A field named in the address that nothing in this report has.
+  if (report2State.group.startsWith('f:') && !_r2Known().noted.includes(report2State.group.slice(2))) report2State.group = '';
   if (!report2State.selected) report2State.selected = new Set();
   _r2SetHeaderFavicon(info && info.name);
   report2Render();
@@ -7939,11 +8492,38 @@ function report2ToggleEmpty() { report2State.showEmpty = !report2State.showEmpty
 function report2Filter(v) {
   report2State.filter = v || '';
   if (!_r2Query()) report2State.filterCat = null;
+  _r2FilterClearShown();
   report2State.rows = {};
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
   report2RenderSummary(); report2RenderMain(); report2RenderRail();
+  _r2StrataSoon();
   _r2SyncUrlSoon();
+}
+// The strata follow the search too, once the typing pauses.
+const _r2StrataSoon = _debounce(() => report2RenderStrata(), 200);
+// The fields noted in this report, under the syntax: a click starts one.
+function report2QueryFields() {
+  const box = document.getElementById('r2-qfields');
+  if (!box) return;
+  const list = [..._r2Known().counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  box.innerHTML = list.length ? `<h3>${esc(t('rp.q.fields'))}</h3><div class="r2-qfs">`
+    + list.map(([k, n]) => `<button type="button" onclick="report2StartField(${jsArg(k)})"><code>${esc(k)}</code> ${nfmt(n)}</button>`).join('') + `</div>` : '';
+}
+function report2StartField(name) {
+  const d = document.getElementById('r2-qmenu'), fi = document.getElementById('r2-filter');
+  if (d) d.open = false;
+  // A field the language has under the same name: the noted one is meant.
+  const own = Object.values(Query.FIELDS).some(l => l.includes(Query.fold(name)));
+  const text = ((report2State.filter || '').trim() + ' ' + (own ? 'm.' : '') + name + ':').trim();
+  if (!fi) return;
+  fi.value = text; report2State.filter = text;
+  fi.focus();
+}
+// The cross of the field, where the "/" was, once there is something to clear.
+function _r2FilterClearShown() {
+  const b = document.getElementById('r2-filterx');
+  if (b) b.hidden = !_r2Query();
 }
 function report2FilterClear() { report2Filter(''); document.getElementById('r2-filter')?.focus(); }
 
@@ -7991,8 +8571,8 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'page', 'host', 'new', 'state'];
-const R2_SORTS = ['occ', 'value', 'cat', 'state', 'first', 'last', 'src'];
+const R2_GROUPS = ['', 'cat', 'id', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
+const R2_SORTS = ['occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
 function _r2ReadUrlState(query) {
@@ -8000,13 +8580,13 @@ function _r2ReadUrlState(query) {
   const name = (v) => (/^[a-z0-9_]{1,40}$/.test(v || '') ? v : null);
   const s = report2State;
   s.view = R2_VIEWS.some(v => v[1] === p.get('view')) ? p.get('view') : 'cats';
-  s.group = R2_GROUPS.includes(p.get('g')) ? p.get('g') : '';
+  s.group = _r2GroupOk(p.get('g')) ? p.get('g') : '';
   s.urls = _urlsReadParams(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
   s.tlCmp = (p.get('cmp') || '').split(',').map(name).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).slice(0, R2_CMP_MAX);
   s.tier = TIERS.includes(p.get('tier')) ? p.get('tier') : null;
-  s.filter = (p.get('q') || '').slice(0, 200);
+  s.filter = (p.get('q') || '').slice(0, 500);
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
   // "gone" is the undetermined state: not seen at the last capture, and no
   // proof of removal either.
@@ -8032,29 +8612,38 @@ function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
    its category by key and by both names, to its state and level by the words
    of both languages, and to a plain word by its value and by whatever the
    extractor noted beside it: a role, a version, the context of a name. */
-const _QUIET_FIELDS = new Set(['first_seen', 'last_seen', 'occurrences', 'source_url', 'source_page_id', 'pages', 'proof', 'presence', 'presence_at', 'unread', 'appeared', 'sources']);
-const R2_STATE_WORDS = { removed: ['removed', 'retiree', 'retire'], live: ['present', 'live', 'there', 'la', 'presente', 'encore-la'], page_gone: ['page_gone', 'page-gone', 'page-disparue', 'disparue'],
+const _QUIET_FIELDS = new Set(['quiet_pages', 'first_seen', 'last_seen', 'occurrences', 'source_url', 'source_page_id', 'pages', 'proof', 'presence', 'presence_at', 'unread', 'appeared', 'sources']);
+const R2_STATE_WORDS = { removed: ['removed', 'retiree', 'retire'], quiet: ['quiet', 'not-captured-since', 'pas-recapturee', 'ancienne'],
+  live: ['present', 'live', 'there', 'la', 'presente', 'encore-la'], page_gone: ['page_gone', 'page-gone', 'page-disparue', 'disparue'],
   unread: ['unread', 'not-read-again', 'non-relue'], gone: ['gone', 'undetermined', 'unknown', 'indetermine', 'sans-preuve', 'no-proof'] };
 const R2_LEVEL_WORDS = { LEAK: ['leak', 'leaks', 'fuite', 'fuites'], PIVOT: ['pivot', 'lead', 'leads', 'piste', 'pistes'], CONTEXT: ['context', 'contexte'], BACKGROUND: ['background', 'decor'] };
-function _r2Notes(f) {
-  const m = f.metadata, out = [];
-  if (m && typeof m === 'object') for (const [k, v] of Object.entries(m)) {
-    if (_QUIET_FIELDS.has(k) || v == null || v === '' || v === false) continue;
-    if (Array.isArray(v) ? v.length : typeof v !== 'object') out.push([k, Array.isArray(v) ? v.filter(x => typeof x !== 'object').join(', ') : String(v)]);
-  }
-  return out;
+// What the extractor noted beside a value: [name, text, [parts]], the fields
+// of an object included ("claims.role").
+function _r2Notes(f) { return f._nt || (f._nt = Pivots.notes(f.metadata, _QUIET_FIELDS)); }
+// The words a category answers to: its key, its names in both languages, and
+// "bricks" for what the site was built with.
+function _r2CatNames(c) {
+  return _r2CatWords[c] || (_r2CatWords[c] = [c, c.replace(/_/g, '-'), ...[CAT_LABELS[c], I18N.fr[CAT_LABELS[c]]].map(n => Query.fold(n).replace(/\s+/g, '-')),
+    ...(Pivots.BRICKS.includes(c) ? ['bricks', 'briques'] : [])].filter(Boolean));
 }
 const _r2Read = {
-  raw: (f) => String(f.value || ''),
-  text: (f) => f._txt != null ? f._txt : (f._txt = Query.fold(f.value + '\n' + _r2Notes(f).map(x => x[1]).join('\n'))),
-  fields: (f) => _r2Notes(f).map(x => x[0]),
-  cat: (f) => { const c = f.category; return _r2CatWords[c] || (_r2CatWords[c] = [c, c.replace(/_/g, '-'), Query.fold(CAT_LABELS[c]).replace(/\s+/g, '-'), Query.fold(I18N.fr[CAT_LABELS[c]]).replace(/\s+/g, '-')].filter(Boolean)); },
+  value: (f) => String(f.value || ''),
+  text: (f) => f._txt != null ? f._txt : (f._txt = Query.fold(f.value + '\n' + _r2Read.notes(f).map(x => x[1]).join('\n'))),
+  // The reader's own note is searched like the rest.
+  notes: (f) => { const x = _caseOf(f); return x && x.n ? _r2Notes(f).concat([['note', x.n, [x.n]]]) : _r2Notes(f); },
+  review: (f) => _caseWords(f),
+  cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
-  pages: (f) => f._addr || (f._addr = _r2PagesOf(f).map(p => Query.fold(String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1')))),
+  pages: (f) => f._addr || (f._addr = [...new Set(_r2PagesOf(f).map(p => p.addr || (p.addr = Query.fold(String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1')))))]),
+  hosts: (f) => f._hosts || (f._hosts = [...new Set(_r2Read.pages(f).map(u => u.split('/')[0]))]),
   first: (f) => _r2Month(f.first_seen), last: (f) => _r2Month(f.last_seen),
   captures: (f) => _r2Captures(f),
   numbers: (f) => _r2PagesOf(f).map(p => p.n),
+  // The identifiers it shares, the one its category notes; else what its value says.
+  facet: (f, name) => (name === 'id'
+    ? _r2Links().of[_r2.idx.get(f)].map(g => Pivots.named(g.key)).concat(f.metadata && f.metadata.id ? [String(f.metadata.id)] : [])
+    : Pivots.facet(f, name)),
   sharing: (words) => {
     const on = new Set();
     for (const f of _r2.findings) if (words.some(w => Query.fold(f.value).includes(w))) for (const p of _r2PagesOf(f)) on.add(p.n);
@@ -8062,14 +8651,41 @@ const _r2Read = {
   },
 };
 let _r2CatWords = {};
-let _r2Q = { text: null, fn: null, errors: [], words: [] };
+// What links the findings to one another, worked out once, when first asked for.
+function _r2Links() { return _r2.links || (_r2.links = Pivots.index(_r2.findings, _r2PivotCtx())); }
+function _r2PivotCtx() { return { notes: _r2Notes, pages: _r2Read.pages, hosts: _r2Read.hosts, domain: String((_r2.job && _r2.job.domain) || '').toLowerCase() }; }
+// What this report knows, for the search field to say what it does not.
+function _r2Known() {
+  if (_r2.known) return _r2.known;
+  const noted = new Map();
+  for (const f of _r2.findings) for (const [k] of _r2Read.notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
+  const cats = {};
+  for (const c of new Set([...REPORT2_SCOPE, ..._r2.byCat.keys()])) cats[c] = _r2CatNames(c);
+  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(),
+    holds: (text) => _r2.findings.some(f => _r2Read.text(f).includes(text)) });
+}
+/* What the search keeps, worked out once per query and read by every count,
+   list and group: a render asks for it a dozen times. A search that takes
+   too long stops there and says how far it went. */
+const R2_SEARCH_MS = 250;
+let _r2Q = { text: null, of: null, hits: new Map(), errors: [], words: [], read: 0 };
 function _r2Matcher() {
   const text = (report2State.filter || '').trim();
-  if (_r2Q.text !== text) {
-    const q = Query.parse(text);
-    _r2Q = { text, errors: q.errors, words: q.terms.filter(k => k.kind === 'word' && !k.neg).map(k => k.value), fn: Query.matcher(q, _r2Read) };
+  if (_r2Q.text !== text || _r2Q.of !== _r2.findings) {
+    const q = Query.parse(text, _r2Known()), fits = Query.matcher(q, _r2Read), hits = new Map();
+    // What is worked out once for a report is not counted against the search.
+    _r2.findings.forEach((f, i) => { _r2Read.text(f); if (!i) fits(f); });
+    const t0 = performance.now();
+    let read = 0;
+    for (const f of _r2.findings) {
+      if (performance.now() - t0 > R2_SEARCH_MS) break;
+      const why = fits(f);
+      if (why) hits.set(f, why);
+      read += 1;
+    }
+    _r2Q = { text, of: _r2.findings, hits, errors: q.errors, words: q.terms.filter(k => k.kind === 'word' && !k.neg).flatMap(k => k.said), read };
   }
-  return _r2Q.fn;
+  return (f) => _r2Q.hits.has(f);
 }
 /* The captures a value was seen on. job.pages is the table of the captures
    read, oldest first, and a finding's "pages" the runs of its numbers in it
@@ -8090,23 +8706,27 @@ function _r2PagesOf(f) {
   }
   return (f._pg = out);
 }
+// One object per capture, whatever the number of values it shows.
 function _r2PageAt(n) {
+  const all = _r2.captures || (_r2.captures = []);
+  if (all[n]) return all[n];
   const r = _r2.job.pages[n - 1];
-  return { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
+  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
 }
 function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).length : (f.occurrences || 1); }
 
 /* ---- What became of a value ----
    The server's word (metadata.presence), each with its date and the capture
    that shows it (presence_at, proof):
-     live       seen in the last known capture of one of its pages
+     live       seen in the last known capture of one of its pages, a recent one
+     quiet      the same, but nobody captured that page for long
      removed    its pages were read again later without it
      page_gone  its pages have answered 404 or a redirection since
      unread     later captures of its pages exist, this scan did not read them
      gone       nothing can be said
    A report from before these answers only said "removed"; the rest is then
    told by date, as it was: live when it reaches the last month of the scan. */
-const R2_PRESENCE = { present: 'live', removed: 'removed', page_gone: 'page_gone', unread: 'unread' };
+const R2_PRESENCE = { present: 'live', quiet: 'quiet', removed: 'removed', page_gone: 'page_gone', unread: 'unread' };
 function _r2IsRemoved(f) { return !!(f.metadata && f.metadata.presence === 'removed'); }
 function _r2State(f) {
   const said = f.metadata && f.metadata.presence;
@@ -8134,7 +8754,8 @@ function _r2StateSay(f) {
   // holds: missing then, and nothing is proved of since.
   const seen = _r2PagesOf(f).reduce((k, p) => (p.ts > k ? p.ts : k), '');
   const key = st === 'unread' && seen && at.replace(/-/g, '') > seen.slice(0, 8) ? 'unread_missing' : st;
-  return _plural(t('pres.say.' + key).replace('{l}', f.last_seen || '').replace('{d}', at).replace('{n}', nfmt(m.unread || 0)));
+  const say = t('pres.say.' + key) + (m.quiet_pages ? ' ' + t('pres.say.quiet_pages').replace('{q}', nfmt(m.quiet_pages)) : '');
+  return _plural(say.replace('{l}', f.last_seen || '').replace('{d}', at).replace('{n}', nfmt(m.unread || 0)));
 }
 function _r2ApplyPresence(list) {
   const p = report2State.presence;
@@ -8142,12 +8763,16 @@ function _r2ApplyPresence(list) {
 }
 // A level by its word in the reader's language; the key stays LEAK, PIVOT...
 function _tierName(tier) { return t('lvl.' + String(tier).toLowerCase()); }
+// Every state a value can be in, in the order of the rail: its shape, its word,
+// what it means, its rank in a sort. R2_STATE_WORDS holds the words the search
+// takes for each; _r2State() decides which one a value is in.
 const R2_STATE = {
-  live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t' },
-  removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t' },
-  page_gone: { cls: 'pagegone', label: 'rp.st.page_gone', tip: 'pres.page_gone_t' },
-  unread: { cls: 'unread', label: 'rp.st.unread', tip: 'pres.unread_t' },
-  gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t' },
+  live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t', rank: 4 },
+  quiet: { cls: 'quiet', label: 'rp.st.quiet', tip: 'pres.quiet_t', rank: 2 },
+  removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t', rank: 0 },
+  page_gone: { cls: 'pagegone', label: 'rp.st.page_gone', tip: 'pres.page_gone_t', rank: 1 },
+  unread: { cls: 'unread', label: 'rp.st.unread', tip: 'pres.unread_t', rank: 3 },
+  gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t', rank: 5 },
 };
 function _r2StateTag(f) {
   const s = R2_STATE[_r2State(f)];
@@ -8204,13 +8829,14 @@ function report2Pick(i) {
 
 // The one list every count, copy, export and table reads: presence, then
 // period, then a highlight's values, then the text filter, sorted.
-function _r2CatList(cat) {
+function _r2CatList(cat) { return _r2Sort(_r2CatRows(cat)); }
+function _r2CatRows(cat) {
   const all = _r2ApplyPresence(_r2.byCat.get(cat) || []);
   const ok = _r2Query() ? _r2Matcher() : null;
   const pick = report2State.pick && report2State.pick.cat === cat ? report2State.pick.values : null;
-  return _r2Sort(all.filter(f => _r2InPeriod(f)
+  return all.filter(f => _r2InPeriod(f)
     && (!pick || pick.has(f.value))
-    && (!ok || ok(f))));
+    && (!ok || ok(f)));
 }
 // The categories the current view lists, and their rows in order.
 function _r2List() {
@@ -8220,7 +8846,7 @@ function _r2List() {
   else if (s.openCat && s.openCat !== '__all__') cats = [s.openCat];
   else cats = s.tier ? _r2.found.filter(c => _r2Tier(c) === s.tier) : _r2.found;
   let rows = [];
-  for (const c of cats) rows = rows.concat(_r2CatList(c));
+  for (const c of cats) rows = rows.concat(cats.length > 1 && !(s.sort.col === 'occ' && s.sort.dir === 'desc') ? _r2CatRows(c) : _r2CatList(c));
   // A group opened lists the rows at its level: what the LEAK heading counts.
   if (s.tier && !_r2Query() && (!s.openCat || s.openCat === '__all__')) rows = rows.filter(_r2RowAtGroup);
   // Several categories: sorted as one list when a column is chosen. Otherwise
@@ -8240,10 +8866,12 @@ function _r2SortKey(f, col) {
   switch (col) {
     case 'value': return f.value.toLowerCase();
     case 'cat': return _r2TierRank(f.category) * 100 + _r2.found.indexOf(f.category);
-    case 'state': return Object.keys(R2_STATE).indexOf(_r2State(f));
+    case 'state': return R2_STATE[_r2State(f)].rank;
     case 'first': return f.first_seen || '';
     case 'last': return f.last_seen || '';
     case 'src': return _r2SrcDate(f) || '';
+    case 'note': { const k = _r2NoteCol(f.category); return k ? _r2NoteText(f, k).toLowerCase() : ''; }
+    case 'page': return _r2Read.pages(f)[0] || '';
     default: return f.occurrences || 1;
   }
 }
@@ -8275,7 +8903,8 @@ function report2Sort(col) {
   report2State.rows = {};
   report2RenderMain();
   _r2SyncUrl(true);
-  document.querySelector(`#r2-main th[data-col="${col}"] .th-sort`)?.focus();
+  const th = document.querySelector(`#r2-main th[data-col="${col}"] .th-sort`);
+  if (_r2FocusLost()) (th && th.offsetParent && getComputedStyle(th.closest('thead')).position !== 'absolute' ? th : document.getElementById('r2-sort'))?.focus();
 }
 
 // The archive date of the capture a value was read on, "YYYY-MM-DD".
@@ -8395,7 +9024,6 @@ function report2RenderTokens() {
   if (s.openCat && s.openCat !== '__all__') tok(t('rp.tok.cat'), catLabel(s.openCat), 'cat');
   if (s.tier && s.openCat === '__all__') tok(t('rp.tok.tier'), _tierName(s.tier), 'tier');
   if (s.pick) tok(t('rp.tok.pick'), _r2HlText(s.pick, 'title').slice(0, 48), 'pick');
-  if (_r2Query()) tok(t('rp.tok.text'), '"' + s.filter.trim() + '"', 'text');
   if (s.presence !== 'all') tok(t('rp.tok.state'), t(R2_STATE[s.presence].label), 'state');
   if (s.period) tok(t('rp.tok.period'), s.period.from === s.period.to ? String(s.period.from) : s.period.from + '–' + s.period.to, 'period');
   box.hidden = !out.length;
@@ -8411,7 +9039,6 @@ function report2DropToken(kind) {
   if (kind === 'cat') report2OpenCat('__all__');
   else if (kind === 'tier') report2OpenTier(s.tier);
   else if (kind === 'pick') report2ClearPick();
-  else if (kind === 'text') report2Filter('');
   else if (kind === 'state') report2SetPresence('all');
   else if (kind === 'period') report2SetPeriod();
   else if (kind === 'all') report2ClearAll();
@@ -8457,6 +9084,24 @@ function report2PeriodReset() {
   _r2Refocus(null, '#r2-period-from');
 }
 
+/* ---- The reader's display (display.js) ----
+   The stylesheet reads the choices on <html>; only the rows are drawn again,
+   for their columns. The menu stays open: one tries, looks, tries again. */
+function report2DisplayForm() {
+  const box = document.getElementById('r2-dsp');
+  if (!box) return;
+  box.innerHTML = Display.form(t);
+  Display.bind(box);
+}
+Display.onChange(() => {
+  if (!_r2.job || !document.getElementById('view-results')?.classList.contains('active')) return;
+  if (report2State.view === 'cats') report2RenderMain();
+  // An open detail that no longer covers the page lets go of the keyboard.
+  const drawer = document.getElementById('finding-drawer');
+  if (drawer && drawer.classList.contains('open')) { _releaseFocusTrap(drawer); document.getElementById('fd-backdrop')?.classList.remove('open'); }
+  _r2MeasureQuery();
+});
+
 const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-marks', 'marks']];
 function report2Render() {
   const fk = _r2FocusKey();
@@ -8482,6 +9127,7 @@ function report2Render() {
   if (nMarks) nMarks.textContent = (_r2.highlights || []).filter(h => h && h.title).length || '';
   const fi = document.getElementById('r2-filter');
   if (fi && fi.value !== report2State.filter) fi.value = report2State.filter;
+  _r2FilterClearShown();
   report2RenderStrata();
   report2RenderSummary();
   report2RenderTokens();
@@ -8601,16 +9247,28 @@ function report2RenderStrata() {
   for (const f of rows) if (_r2RowTier(f) === 'LEAK') { const a = _r2Month(f.first_seen); if (a != null) by.set(a, (by.get(a) || 0) + 1); }
   const lane = [...by].sort((x, y) => x[0] - y[0]).map(([mi, n]) => ({ m: mi, n,
     title: t(n === 1 ? 'st.leak1' : 'st.leaks').replace('{n}', nfmt(n)).replace('{m}', _monthName(firstMonthStr(mi))) }));
+  // What the site ran on, when it changed: named under the drawing, each name
+  // a filter on its years. A history without a cut says nothing.
+  const eras = _r2Eras().map(e => {
+    const y0 = Math.floor(e.from / 12), y1 = Math.floor(e.to / 12);
+    return { ...e, y0, y1, on: !!p && p.from === y0 && p.to === y1,
+      title: t('st.era').replace('{n}', () => e.name).replace('{a}', _monthName(firstMonthStr(e.from))).replace('{b}', _monthName(firstMonthStr(e.to))) + '. ' + t('st.era_f') };
+  });
   box.innerHTML = `<div class="st-head"><h2>${esc(t('st.title'))}</h2><p>${esc(t('st.how'))}</p></div>`
     + Strata.html(m, {
-      lane, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
+      lane, eras, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
       aria: t('st.aria').replace('{a}', _monthName(firstMonthStr(m.lo))).replace('{b}', _monthName(firstMonthStr(m.hi))).replace('{n}', nfmt(m.count)),
     })
     + (m.peak.n ? `<span class="st-peak">${esc(t('st.peak').replace('{n}', nfmt(m.peak.n)).replace('{m}', _monthName(firstMonthStr(m.peak.month))))}</span>` : '');
+  const pick = (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); };
   Strata.bind(box, m, { tip: _strataTip,
     onMark: (mi) => { const s = report2State; s.tier = 'LEAK'; s.openCat = '__all__'; s.view = 'cats'; report2SetPeriod(Math.floor(mi / 12), Math.floor(mi / 12)); },
     // The same years again lift the choice.
-    onPick: (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); } });
+    onEra: (k) => { const e = eras[k]; if (e) pick(e.y0, e.y1); }, onPick: pick });
+}
+// The parts of the history of the site (eras.js), worked out once.
+function _r2Eras() {
+  return _r2.eras || (_r2.eras = Eras.of(_r2.findings, { domain: _r2PivotCtx().domain, meta: _r2.info && _r2.info.scanMeta, page: (f) => _r2Read.pages(f)[0] || '' }).filter(e => e.names.length));
 }
 // Values on record per year: how many of the report's values were seen at
 // some point of each year. The archive's own captures per year are not in a
@@ -8723,10 +9381,11 @@ function report2RenderRail() {
   const s = report2State;
   if (s.view === 'urls') { _urlsRail(rail); _r2Refocus(fk); return; }
   const filtering = !!(_r2Query() || s.presence !== 'all' || s.period || s.pick);
-  const count = (c) => filtering ? _r2CatList(c).length : _r2.byCat.get(c).length;
+  const kept = new Map(_r2.found.map(c => [c, filtering ? _r2CatRows(c) : _r2.byCat.get(c)]));
+  const count = (c) => kept.get(c).length;
   // The rows of a category at its group's level, beside its total when only
   // part of them reach it ("3 / 471").
-  const atLevel = (c) => (filtering ? _r2CatList(c) : (_r2.byCat.get(c) || [])).filter(_r2RowAtGroup).length;
+  const atLevel = (c) => kept.get(c).filter(_r2RowAtGroup).length;
   const link = (c) => {
     const n = count(c);
     const k = atLevel(c);
@@ -8743,15 +9402,14 @@ function report2RenderRail() {
   // Outgoing links grouped by site, named in the rail under its category: a
   // toggle inside the category was not found by the people who asked for it.
   const outDomainsLink = (c, on) => {
-    const d = _r2OutDomains(filtering ? _r2CatList(c) : (_r2.byCat.get(c) || [])).length;
+    const d = _r2OutDomains(kept.get(c)).length;
     return `<div class="r2-rlink r2-rsub${on ? ' on' : ''}${filtering && !d ? ' scrub-empty' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}:domains"${on ? ' aria-current="true"' : ''} onclick="report2OpenCat(${jsArg(c)}, true, true)" onkeydown="report2KeyActivate(event)">`
       + `<span class="r2-rname">${esc(t('out.domains'))}</span><span class="r2-c">${nfmt(d)}</span></div>`;
   };
   const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
   // The states, with what each would show given the other filters.
-  const by = {};
-  for (const k of Object.keys(R2_STATE)) by[k] = 0;
+  const by = Object.fromEntries(Object.keys(R2_STATE).map(k => [k, 0]));
   { const p = s.presence; s.presence = 'all';
     try { for (const f of _r2List().rows) by[_r2State(f)] += 1; } finally { s.presence = p; } }
   const state = (key) => `<button type="button" class="r2-rlink${s.presence === key ? ' on' : ''}${by[key] ? '' : ' scrub-empty'}" data-fk="pres:${key}" aria-pressed="${s.presence === key}" title="${escAttr(t(R2_STATE[key].tip))}" onclick="report2SetPresence(${jsArg(key)})">`
@@ -8773,6 +9431,7 @@ function report2RenderRail() {
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>`
+    + _caseRail(kept)
     + groups
     + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
@@ -8783,6 +9442,20 @@ function report2RenderRail() {
     btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(where)}</span><span class="r2-c">${nfmt(_r2List().rows.length)}</span>${icon('chevron-down', 'ic-sm')}`;
   }
   _r2Refocus(fk);
+}
+// The case file in the rail, once there is one: each line is a term of the
+// search, added or taken back.
+function _caseRail(kept) {
+  if (!_caseUsed()) return '';
+  const n = { check: 0, kept: 0, aside: 0, note: 0, all: 0 };
+  for (const rows of kept.values()) for (const f of rows) { const x = _caseOf(f); n.all += 1; if (x && x.s) n[x.s] += 1; if (x && x.n) n.note += 1; }
+  const has = (report2State.filter || '').trim().split(/\s+/);
+  const line = (piece, label, k) => { const on = has.includes(piece);
+    return `<button type="button" class="r2-rlink${on ? ' on' : ''}${k ? '' : ' scrub-empty'}" data-fk="case-r:${piece.replace(/[^a-z]/g, '-')}" aria-pressed="${on}" onclick="report2AddQuery(${jsArg(piece)})"><span class="r2-rname">${esc(t(label))}</span><span class="r2-c">${nfmt(k)}</span></button>`; };
+  const w = LANG === 'fr' ? { f: 'dossier:', check: 'verifier', kept: 'retenue', aside: 'ecartee' } : { f: 'review:', check: 'check', kept: 'kept', aside: 'aside' };
+  return `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('cf.title'))}"><div class="r2-rgt" title="${escAttr(t('cf.where'))}">${esc(t('cf.title'))}</div>`
+    + CaseFile.STATES.map(s => line(w.f + w[s], 'cf.' + s, n[s])).join('') + (n.note ? line(w.f + 'note', 'cf.noted', n.note) : '')
+    + (n.aside ? line('-' + w.f + w.aside, 'cf.but_aside', n.all - n.aside) : '') + `</div>`;
 }
 /* On a phone the rail is a sheet over the page, opened from the query bar.
    A dialog while it is open: Escape closes it, Tab stays inside it (the page
@@ -9437,11 +10110,11 @@ function report2RenderMain() {
     const n = _r2List().rows.length;
     const said = (only ? t('filter.in').replace('{c}', catLabel(only)) : t('filter.all'))
       .replace('{n}', n).replace('{q}', () => report2State.filter.trim());
-    const line = `<p class="r2-filterall"><span>${esc(said)}</span>`
-      + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterWiden()">${esc(t('filter.widen'))}</button>` : '')
-      + (_r2Q.words.length && !IS_EXPORT ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(_r2Q.words.join(' '))})">${esc(t('filter.pages'))}</button>` : '')
-      + ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`
-      + (_r2Q.errors.length ? `<p class="r2-qerr" role="alert">${esc(t('filter.bad').replace('{q}', () => _r2Q.errors.join(' ')))}</p>` : '');
+    // The query is in its field and the count beside the name of the list:
+    // here, only where else to look.
+    const line = (only ? `<p class="r2-filterall"><span>${esc(t('filter.only').replace('{c}', () => catLabel(only)))}</span> <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterWiden()">${esc(t('filter.widen'))}</button></p>` : '')
+      + (_r2Q.errors.length ? `<div class="r2-qerr" role="alert"><p>${esc(t('filter.bad'))}</p><ul>${_r2Q.errors.map(e => `<li><code>${esc(e.raw)}</code> ${esc(_r2QueryError(e))}</li>`).join('')}</ul></div>` : '')
+      + (_r2Q.read < _r2.findings.length ? `<p class="r2-qerr" role="alert">${esc(t('filter.late').replace('{n}', nfmt(_r2Q.read)).replace('{m}', nfmt(_r2.findings.length)))}</p>` : '');
     main.innerHTML = line + (only ? report2CatBlock(only) : report2ListBlock());
     _r2AfterRows(main);
     _r2Announce(said);
@@ -9455,6 +10128,16 @@ function report2RenderMain() {
   _r2AfterRows(main);
   _r2Fade(main);
   _r2Refocus(fk);
+}
+// Why a term of the search was left out, with the names close to one that no
+// field has.
+function _r2QueryError(e) {
+  if (e.why === 'date' && /^-?(before|after|avant|apr[eè]s):/i.test(e.raw)) return t('qe.month');
+  if (e.why === 'field') {
+    const near = _r2Known().noted.filter(n => n.split('.').some(p => p.slice(0, 3) === Query.fold(e.name).slice(0, 3))).slice(0, 4);
+    if (near.length) return t('qe.field_near').replace('{n}', () => near.map(n => n + ':').join(', '));
+  }
+  return t('qe.' + e.why);
 }
 // "Search every category": the button goes with the restriction it lifts;
 // the filter field keeps the search going.
@@ -9491,7 +10174,34 @@ function _r2Fade(main) {
    A real <table>: a reader of a screen reader hears a column header with each
    cell, and every column a reader would sort by sorts. One line per value,
    with the trace of when it was seen on the axis of the whole scan. */
-function _r2Cols(multi) { return multi ? 9 : 8; }
+/* The columns that qualify a value, in order; the box, the value and its
+   buttons are always there. Several categories in one table take the category;
+   one alone takes the field that tells its rows apart (Pivots.COLUMN): the
+   form a hidden field was sent to, the property of a meta tag. */
+const R2_COLS = ['cat', 'note', 'page', 'first', 'last', 'trace', 'state', 'occ'];
+const _R2_NOTE_CODE = new Set(['form_action', 'context', 'sample_url', 'entries', 'file', 'claims', 'raw', 'signal']);
+// The field of the column of a category, when a finding of it has it.
+function _r2NoteCol(cat) {
+  if (!_r2.noteCols) _r2.noteCols = new Map();
+  if (!_r2.noteCols.has(cat)) {
+    const k = Pivots.COLUMN[cat];
+    _r2.noteCols.set(cat, k && (_r2.byCat.get(cat) || []).some(f => _r2NoteText(f, k)) ? k : '');
+  }
+  return _r2.noteCols.get(cat);
+}
+// A noted field as one text; the parts of an object with their names.
+function _r2NoteText(f, name) {
+  const own = _r2Notes(f).find(n => n[0] === name);
+  if (own) return own[1];
+  return _r2Notes(f).filter(n => n[0].startsWith(name + '.')).map(n => `${n[0].slice(name.length + 1)} ${n[1]}`).join(', ');
+}
+function _r2ColsShown(multi) {
+  // The reader's own (display.js), less what the headings of the groups say.
+  const by = report2State.group, said = by === 'f:' + _r2.noteCol ? 'note' : by, own = Display.get();
+  if (own.view === 'values') return [];
+  return R2_COLS.filter(c => own.cols.includes(c) && c !== said && (c === 'cat' ? multi : c === 'note' ? !multi && !!_r2.noteCol : true));
+}
+function _r2Cols() { return 3 + (_r2.cols || R2_COLS).length; }
 function _r2Pct(mi) {                        // month index -> 0..100 across the scan
   const span = Math.max(1, _r2.globalHi - _r2.globalLo);
   return Math.max(0, Math.min(100, ((mi - _r2.globalLo) / span) * 100));
@@ -9534,7 +10244,8 @@ function _r2Axis() {
   const mid = Math.round((y0 + y1) / 2);
   const at = (y) => _r2Pct(y * 12).toFixed(1) + '%';
   return `<span class="axis"><span class="axis-in"><i class="ax-l" style="--x:0%">${y0}</i>`
-    + (mid > y0 && mid < y1 ? `<i style="--x:${at(mid)}">${mid}</i>` : '')
+    // Not when a short history puts it against one of the two others.
+    + (mid > y0 && mid < y1 && Math.abs(_r2Pct(mid * 12) - 50) <= 6 ? `<i style="--x:${at(mid)}">${mid}</i>` : '')
     + `<i class="ax-r" style="--x:100%">${y1}</i></span></span>`;
 }
 function _r2Th(col, label, cls, full) {
@@ -9543,56 +10254,81 @@ function _r2Th(col, label, cls, full) {
   const sort = on ? (s.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   return `<th scope="col" class="${cls || ''}" data-col="${col}" aria-sort="${sort}"><button type="button" class="th-sort"${full ? ` title="${escAttr(full)}" aria-label="${escAttr(full)}"` : ''} onclick="report2Sort(${jsArg(col)})">${esc(label)}${icon('arrow-up', 'ic-sm')}</button></th>`;
 }
-function _r2Head(multi) {
+function _r2Head() {
+  const TH = {
+    cat: () => _r2Th('cat', t('rp.col.cat'), 'c-cat'),
+    note: () => _r2Th('note', _noteName(_r2.noteCol), 'c-note'),
+    page: () => _r2Th('page', t('rp.col.page'), 'c-page'),
+    first: () => _r2Th('first', t('rp.col.first_s'), 'c-first', t('rp.col.first')),
+    last: () => _r2Th('last', t('rp.col.last_s'), 'c-last', t('rp.col.last')),
+    trace: () => `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`,
+    state: () => _r2Th('state', t('rp.col.state'), 'c-state'),
+    occ: () => _r2Th('occ', t('rp.col.occ'), 'c-occ t-right'),
+  };
   return `<thead><tr>`
     + `<th scope="col" class="c-sel"><input type="checkbox" class="r2-selall" aria-label="${escAttr(t('rp.sel.all'))}" onclick="report2SelectAll(event)"></th>`
     + _r2Th('value', t('rp.col.value'), 'c-val')
-    + (multi ? _r2Th('cat', t('rp.col.cat'), 'c-cat') : '')
-    + _r2Th('first', t('rp.col.first_s'), 'c-first', t('rp.col.first'))
-    + _r2Th('last', t('rp.col.last_s'), 'c-last', t('rp.col.last'))
-    + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
-    + _r2Th('state', t('rp.col.state'), 'c-state')
-    + _r2Th('occ', t('rp.col.occ'), 'c-occ t-right')
+    + _r2.cols.map(c => TH[c]()).join('')
     + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th>`
     + `</tr></thead>`;
+}
+const _R2_TD = {
+  cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
+  note: (f) => { const v = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), w = _r2Short(v, 160);
+    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
+  page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
+  first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
+  last: (f) => `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`,
+  trace: (f) => `<td class="c-trace">${_r2Trace(f)}</td>`,
+  state: (f) => `<td class="c-state">${_r2StateTag(f)}</td>`,
+  occ: (f) => `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`,
+};
+// A page of the site by its path; any other by its whole address.
+function _r2OwnPath(u) {
+  const own = String((_r2.job && _r2.job.domain) || '').toLowerCase();
+  return own && u.startsWith(own + '/') ? u.slice(own.length) : u;
 }
 /* The rows, and the heading of each group when the table is grouped. "from"
    is where the list starts in the whole of it, so that rows added later do
    not repeat the heading they follow. */
 function _r2Rows(list, from) {
-  const multi = !!_r2.multi, by = report2State.group;
-  let prev = null;
-  if (by && from) { const all = _r2.shownList || []; prev = all[from - 1] ? _r2GroupOf(all[from - 1], by).key : null; }
-  return list.map(f => {
-    let head = '';
-    if (by) {
-      const g = _r2GroupOf(f, by);
-      if (g.key !== prev) { prev = g.key; head = _r2GroupRow(g, multi); }
-    }
+  const at = _r2.groupAt, start = from || 0, cells = _r2.cols.map(c => _R2_TD[c]), cut = Display.get().view === 'compact';
+  return list.map((f, k) => {
+    const g = at && at[start + k], head = g && g !== at[start + k - 1] ? _r2GroupRow(g) : '';
     const i = _r2.idx.get(f), sel = report2State.selected.has(i);
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
-    return head + `<tr class="r2-row${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
+    return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}</td>`
-      + (multi ? `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(_tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>` : '')
-      + `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`
-      + `<td class="c-last t-date">${esc(f.last_seen || '·')}</td>`
-      + `<td class="c-trace">${_r2Trace(f)}</td>`
-      + `<td class="c-state">${_r2StateTag(f)}</td>`
-      + `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(f.value, 1000))}"` : ''}>${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
+      + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
-      + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
+      + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
       + `<button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}" title="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td>`
       + `</tr>`;
   }).join('');
 }
 // The value, with the words of the search marked in it.
 function _r2Mark(value) {
-  const v = String(value == null ? '' : value);
-  if (!_r2Query()) return esc(v);
+  if (!_r2Query()) return esc(String(value == null ? '' : value));
   _r2Matcher();
-  const low = v.toLowerCase(), hits = [];
-  for (const w of _r2Q.words) { const k = low.indexOf(w.toLowerCase()); if (k >= 0) hits.push([k, k + w.length]); }
+  return _r2MarkIn(value, _r2Q.words);
+}
+/* A row whose value does not say why it is there: the field that brought it,
+   and its text around the word found. */
+function _r2WhyHTML(f) {
+  const why = _r2Query() ? _r2Q.hits.get(f) : null;
+  if (!why || !why.length) return '';
+  return why.slice(0, 3).map(w => `<span class="r2-why">${t('filter.why').replace('{k}', () => `<code>${esc(w.name)}</code>`)} <code>${_r2MarkIn(_r2Around(w.text, w.word, 120), [w.word])}</code></span>`).join('');
+}
+// n characters of a text around a word of it, the cuts marked.
+function _r2Around(text, word, n) {
+  const s = String(text).replace(/\s+/g, ' '), k = Math.max(0, Query.fold(s).indexOf(word));
+  const from = s.length <= n ? 0 : Math.max(0, Math.min(k - Math.floor(n / 3), s.length - n));
+  return (from ? '…' : '') + s.slice(from, from + n) + (from + n < s.length ? '…' : '');
+}
+function _r2MarkIn(value, words) {
+  const v = String(value == null ? '' : value), low = Query.fold(v), hits = [];
+  for (const w of words) { const n = Query.fold(w), k = n ? low.indexOf(n) : -1; if (k >= 0) hits.push([k, k + n.length]); }
   if (!hits.length || low.length !== v.length) return esc(v);
   hits.sort((a, b) => a[0] - b[0]);
   let out = '', at = 0;
@@ -9600,62 +10336,119 @@ function _r2Mark(value) {
   return out + esc(v.slice(at));
 }
 /* ---- Groups ----
-   The same rows, gathered by what they share: a category, the page that
-   first showed them, a host, the year they appeared, a state. */
-function _r2GroupOf(f, by) {
-  if (by === 'cat') return { key: f.category, label: catLabel(f.category), term: ['cat', f.category] };
-  if (by === 'state') return { key: _r2State(f), label: t(R2_STATE[_r2State(f)].label) };
-  if (by === 'new') { const y = String(f.first_seen || '').slice(0, 4); return { key: y || '~', label: y || t('rp.g.undated'), term: y ? ['new', y] : null }; }
+   The same rows, gathered by what they share: a category, an identifier, the
+   page that first showed them, a host, a year, a state, the form of the value,
+   or any field the extractor noted ("f:form_action"). A value that has several
+   (the files of a listed folder) stands under each. Every heading can become
+   the filter of its rows. */
+function _r2GroupsOf(f, by) {
+  const none = (label) => [{ key: '~', label: t(label), last: true }];
+  const facet = (name, label) => { const l = Pivots.facet(f, name); return l.length ? [{ key: l[0], label: l[0], query: [name, l[0], true] }] : none(label); };
+  if (by === 'cat') return [{ key: f.category, label: catLabel(f.category), query: ['cat', f.category] }];
+  if (by === 'state') { const k = _r2State(f); return [{ key: k, label: t(R2_STATE[k].label), query: ['state', k] }]; }
+  if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
+  if (by === 'review') { const s = (_caseOf(f) || {}).s; return s ? [{ key: s, label: t('cf.' + s), query: ['review', s] }] : [{ key: '~', label: t('cf.none'), last: true, query: ['review', 'none'] }]; }
+  if (by === 'shape') return facet('shape', 'rp.g.nofield');
+  if (by === 'ext') return facet('ext', 'rp.g.noext');
+  if (by === 'site') return facet('site', 'rp.g.nosite');
+  if (by.startsWith('f:')) {
+    const name = by.slice(2), own = _r2Notes(f).find(n => n[0] === name);
+    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short(v.replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
+  }
   const p = _r2PagesOf(f)[0], addr = _r2Read.pages(f)[0];
-  if (!p || !addr) return { key: '~', label: t('rp.g.nopage') };
-  if (by === 'host') { const h = addr.split('/')[0]; return { key: h, label: h, term: ['host', h] }; }
+  if (!p || !addr) return none('rp.g.nopage');
+  if (by === 'host') { const h = addr.split('/')[0]; return [{ key: h, label: h, query: ['host', h, true] }]; }
   // An address, whatever the capture: the dates are on the rows.
-  return { key: addr, label: addr, href: p.href, term: ['page', addr] };
+  return [{ key: addr, label: addr, href: p.href, query: ['page', addr, true] }];
 }
+// The identifiers seen in unrelated categories, worked out once.
+function _r2Crossings() { return _r2.crossings || (_r2.crossings = Pivots.crossings(_r2Links())); }
+/* The rows in the order of their groups; _r2.groupAt says which group each
+   one stands in. */
 function _r2Grouped(rows) {
   const by = report2State.group;
-  _r2.groups = null;
+  _r2.groupAt = null;
   if (!by) return rows;
-  const at = new Map();
-  for (const f of rows) { const g = _r2GroupOf(f, by); if (!at.has(g.key)) at.set(g.key, { g, list: [] }); at.get(g.key).list.push(f); }
-  const order = [...at.values()];
-  // Years run forward; everything else starts with the group that holds most.
-  if (by === 'new') order.sort((a, b) => a.g.key < b.g.key ? -1 : 1); else order.sort((a, b) => b.list.length - a.list.length);
-  _r2.groups = new Map(order.map(o => [o.g.key, o.list.length]));
+  let order = [];
+  if (by === 'id') {
+    const here = new Set(rows), under = new Set(), rank = new Map(rows.map((f, k) => [f, k]));
+    for (const c of _r2Crossings()) {
+      const list = c.idx.map(i => _r2.findings[i]).filter(f => here.has(f)).sort((a, b) => rank.get(a) - rank.get(b));
+      if (!list.length) continue;
+      list.forEach(f => under.add(f));
+      order.push({ g: { key: c.key, label: [c.say, ...c.also].slice(0, 3).join(', '), code: true, note: t('pv.k.' + c.kind), of: c.idx.length, query: ['id', Pivots.named(c.key), true] }, list });
+    }
+    const rest = rows.filter(f => !under.has(f));
+    if (rest.length) order.push({ g: { key: '~', label: t('rp.g.noid') }, list: rest });
+  } else {
+    const at = new Map();
+    for (const f of rows) for (const g of _r2GroupsOf(f, by)) { if (!at.has(g.key)) at.set(g.key, { g, list: [] }); at.get(g.key).list.push(f); }
+    // Years run forward; everything else starts with the group that holds
+    // most. What has nothing to be gathered by comes last.
+    order = [...at.values()].sort((a, b) => (a.g.last ? 1 : 0) - (b.g.last ? 1 : 0)
+      || (by === 'new' || by === 'gone' ? (a.g.key < b.g.key ? -1 : 1) : b.list.length - a.list.length));
+  }
+  _r2.groupAt = order.flatMap(o => { o.g.n = o.list.length; return o.list.map(() => o.g); });
   return order.flatMap(o => o.list);
 }
-function _r2GroupRow(g, multi) {
-  const n = (_r2.groups && _r2.groups.get(g.key)) || 0;
-  return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols(multi)}"><span class="r2-gl">${esc(g.label)}</span>`
-    + `<span class="r2-gn">${esc(t(n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(n)))}</span>`
-    + (g.term ? `<button type="button" class="btn-link" onclick="report2AddTerm(${jsArg(g.term[0])}, ${jsArg(g.term[1])})">${esc(t('rp.g.only'))}</button>` : '')
-    + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener">${esc(t('rp.fd.open'))}</a>` : '')
+function _r2GroupRow(g) {
+  const n = g.of && g.of !== g.n ? t('rp.g.n_of').replace('{n}', nfmt(g.n)).replace('{m}', nfmt(g.of)) : t(g.n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(g.n));
+  return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols()}"><span class="r2-gl">${g.code ? `<code>${esc(g.label)}</code>` : esc(g.label)}</span>`
+    + (g.note ? `<span class="r2-gn">${esc(g.note)}</span>` : '') + `<span class="r2-gn">${esc(n)}</span>`
+    + (g.query ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(Query.term(g.query[0], g.query[1], g.query[2]))})">${esc(t('rp.g.only'))}</button>` : '')
+    + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener noreferrer">${esc(t('rp.fd.open'))}</a>` : '')
     + `</th></tr>`;
 }
-function report2SetGroup(v) { report2State.group = R2_GROUPS.includes(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+/* The sort as a choice, shown where the head of the table is not: the list,
+   the values alone, a narrow window. */
+function _r2SortBy(kind) {
+  const s = report2State.sort, note = kind !== '__list__' && _r2NoteCol(kind);
+  const names = [['occ', t('rp.col.occ')], ['value', t('rp.col.value')], ...(kind === '__list__' ? [['cat', t('rp.col.cat')]] : []), ...(note ? [['note', _noteName(note)]] : []),
+    ['first', t('rp.col.first')], ['last', t('rp.col.last')], ['state', t('rp.col.state')], ['page', t('rp.col.page')]];
+  const way = t(s.dir === 'asc' ? 'rp.sort.asc' : 'rp.sort.desc');
+  return `<span class="r2-sortby"><label>${esc(t('rp.sort'))} <select class="input input-sm" id="r2-sort" data-fk="sortby" onchange="report2Sort(this.value)">${names.map(([k, w]) => `<option value="${k}"${s.col === k ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`
+    + `<button type="button" class="btn btn-ghost btn-icon btn-sm${s.dir === 'desc' ? ' is-desc' : ''}" data-fk="sortway" onclick="report2Sort(${jsArg(s.col)})" title="${escAttr(way)}" aria-label="${escAttr(way)}">${icon('arrow-up', 'ic-sm')}</button></span>`;
+}
+function _r2GroupOk(v) { return R2_GROUPS.includes(v) || /^f:[\w.-]{1,60}$/.test(v || ''); }
+function report2SetGroup(v) { report2State.group = _r2GroupOk(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
+// What a list can be gathered by: the same for every list, then the fields
+// that at least two of its rows have.
+function _r2GroupOptions(kind) {
+  const now = report2State.group, opt = (v, label) => `<option value="${escAttr(v)}"${now === v ? ' selected' : ''}>${esc(label)}</option>`;
+  const rows = kind === '__list__' ? _r2List().rows : _r2CatRows(kind), has = new Map();
+  for (const f of rows) for (const [k] of _r2Notes(f)) has.set(k, (has.get(k) || 0) + 1);
+  const fields = [...has].filter(([k, n]) => n > 1 && _r2GroupOk('f:' + k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  if (now.startsWith('f:') && !fields.includes(now.slice(2))) fields.unshift(now.slice(2));
+  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__')).map(g => opt(g, t('rp.g.' + g))).join('')
+    + (fields.length ? `<optgroup label="${escAttr(t('rp.g.fields'))}">${fields.map(k => opt('f:' + k, _noteName(k))).join('')}</optgroup>` : '');
+}
 // A term added to the search from anywhere in the report, or taken out when
 // it is already in it.
-function report2AddTerm(field, value, only) {
-  const piece = Query.term(field, value);
+function report2AddTerm(field, value, only) { report2AddQuery(Query.term(field, value), only); }
+// only: alone on the whole report, instead of on top of the filters in force.
+function report2AddQuery(piece, only) {
   const s = report2State;
   if (only) { s.openCat = '__all__'; s.tier = null; s.pick = null; s.presence = 'all'; s.period = null; }
   if (s.view !== 'activity') s.view = 'cats';
-  s.group = s.group === field || (s.group === 'new' && field === 'new') ? '' : s.group;
+  if (document.body.classList.contains('fd-open') && !_fdDocked()) closeFindingDrawer();
+  if (s.group && piece.startsWith(s.group + ':')) s.group = '';
   report2Filter(only ? piece : Query.toggle(s.filter, piece));
   _r2SyncUrl(true);
 }
 // A table with its head, its first rows, and the bar to the following ones.
 function _r2Table(list, kind, shown, multi) {
   _r2.multi = !!multi;
+  _r2.noteCol = multi ? '' : _r2NoteCol(kind);
+  _r2.cols = _r2ColsShown(!!multi);
   list = _r2.shownList = _r2Grouped(list);
-  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}">${_r2Head(multi)}<tbody>`
+  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}${_r2.cols.includes('note') ? ' has-note' : ''}">${_r2Head()}<tbody>`
     + _r2Rows(list.slice(0, shown))
     + _r2MoreRow(kind, shown, list.length, multi)
     + `</tbody></table></div>`;
 }
 function _r2MoreRow(kind, shown, total, multi) {
   const bar = _r2MoreHTML('rows', kind, shown, total);
-  return bar ? `<tr class="r2-more-row"><td colspan="${_r2Cols(multi)}">${bar}</td></tr>` : '';
+  return bar ? `<tr class="r2-more-row"><td colspan="${_r2Cols()}">${bar}</td></tr>` : '';
 }
 
 // A value shortened for a name or a label, its cut marked.
@@ -9770,13 +10563,15 @@ function _r2EmptyRow() {
 
 // The line over a list: what it is, how many, and what can be done with it.
 function _r2ListHead(title, n, note, kind) {
-  const opt = (v, k) => `<option value="${v}"${report2State.group === v ? ' selected' : ''}>${esc(t(k))}</option>`;
+  const words = _r2Query() && _r2Q.words.length && !IS_EXPORT ? _r2Q.words.join(' ') : '';
   return `<div class="r2-dhead"><h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(n)}</span>${note || ''}`
-    + `<span class="r2-dtools"><label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
-    + opt('', 'rp.g.none') + (kind === '__list__' ? opt('cat', 'rp.g.cat') : '') + opt('page', 'rp.g.page') + opt('host', 'rp.g.host') + opt('new', 'rp.g.new') + opt('state', 'rp.g.state')
+    + (words ? `<button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(words)})">${esc(t('filter.pages'))}</button>` : '')
+    + `<span class="r2-dtools">${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
+    + _r2GroupOptions(kind)
     + `</select></label>`
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span>`
-    + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`;
+    + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
+    + (report2State.group === 'id' ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
 function report2CatBlock(cat, isEmpty) {
   const total = _r2.byCat.get(cat) || [];
@@ -9828,7 +10623,10 @@ function report2Select(ev) {
   if (!row) return;
   const i = parseInt(row.dataset.i, 10), sel = report2State.selected;
   ev.target.checked ? sel.add(i) : sel.delete(i);
-  row.classList.toggle('is-selected', ev.target.checked);
+  document.querySelectorAll(`#r2-main .r2-row[data-i="${i}"]`).forEach(r => {
+    r.classList.toggle('is-selected', ev.target.checked);
+    const box = r.querySelector('.r2-sel'); if (box) box.checked = ev.target.checked;
+  });
   _r2AfterRows(document.getElementById('r2-main'));
   report2RenderSelbar();
 }
@@ -9870,6 +10668,7 @@ function report2RenderSelbar() {
     + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('csv')">${icon('download', 'ic-sm')} CSV</button>`
     + `<button type="button" class="btn btn-sm" onclick="report2ExportSelection('json')">${icon('download', 'ic-sm')} JSON</button>`
     + (report2State.view === 'activity' ? '' : `<button type="button" class="btn btn-sm" onclick="report2SetView('activity')">${icon('gantt', 'ic-sm')} ${esc(t('rp.sel.follow'))}</button>`)
+    + (_r2.case && !_r2.case.readOnly ? `<label class="selbar-case">${esc(t('cf.sel'))} <select class="input input-sm" data-fk="sel-case" onchange="report2CaseSel(this.value)"><option value="">…</option>${CaseFile.STATES.map(s => `<option value="${s}">${esc(t('cf.' + s).toLowerCase())}</option>`).join('')}<option value="none">${esc(t('cf.sel_none'))}</option></select></label>` : '')
     + `<button type="button" class="btn btn-ghost btn-sm" onclick="report2SelectNone()">${esc(t('rp.sel.clear'))}</button>`;
 }
 function report2CopySelection(ev) {
@@ -9905,8 +10704,7 @@ function report2OpenRow(row) {
   const i = parseInt(row.dataset.i, 10);
   const f = _r2.findings[i];
   if (!f) return;
-  _r2.openRow = row;
-  openFindingDrawer(f.id);
+  openFindingDrawer(f.id, row);
 }
 // A click on the free space of a row opens its detail. Not a click on one of
 // its controls, and not the end of a drag that selected part of a value.
@@ -10072,7 +10870,7 @@ function _r2TlLog(dated, yc) {
       + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
       + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span></td>`
       + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
-      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
+      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(up ? 'rp.tl.first_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
       + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
   };
   const opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
@@ -10280,10 +11078,11 @@ function renderV2InLegacyView(job) {
       <details class="wt-menu" id="v2-export-menu">
         <summary class="btn" id="v2-download-btn">${icon('download')} ${t('Export')} ${icon('chevron-down', 'ic-sm wt-menu-caret')}</summary>
         <div class="wt-menu-pop">
-          <a href="/api/s/${uid}/export.html" download><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
-          <a href="/api/s/${uid}/export.json" download><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
-          <a href="/api/s/${uid}/export.csv" download><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
-          <a href="/api/s/${uid}/export.jsonl" download><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
+          <label class="wt-menu-tick" id="v2-exp-case" title="${escAttr(t('cf.export_d'))}" hidden><input type="checkbox" id="v2-exp-case-on" checked> <span id="v2-exp-case-l"></span></label>
+          <a href="/api/s/${uid}/export.html" download onclick="report2CaseExport(event, 'html')"><b>HTML</b><span>${esc(t('export.html_d'))}</span></a>
+          <a href="/api/s/${uid}/export.json" download onclick="report2CaseExport(event, 'json')"><b>JSON</b><span>${esc(t('export.json_d'))}</span></a>
+          <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
+          <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
           <a id="v2-exp-urlstxt" href="/api/s/${uid}/urls.txt" download hidden><b>${esc(t('urls.exp.txt'))}</b><span>${esc(t('urls.exp.txt_d'))}</span></a>
         </div>
@@ -10335,6 +11134,7 @@ function renderV2InLegacyView(job) {
   _r2Quiet = true;
   try { renderReport2(info, findings, job); } finally { _r2Quiet = false; }
   _urlsExportLinks();
+  _caseExportLine();
   if (!IS_EXPORT) _r2LoadComparable(job);
 
   // Switch active view
@@ -10360,7 +11160,7 @@ function makeSourceLink(f) {
     const isArchive = url.includes('web.archive.org');
     const label = isArchive ? 'archive' : 'view';
     const cls = isArchive ? 'src-link' : 'src-link cc';
-    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
+    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener noreferrer" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
   }
   return '';
 }
@@ -10506,8 +11306,12 @@ function _mdText(value) {
 }
 
 function formatExport(findings, format) {
+  // The case file goes with the findings, once there is one.
+  const review = (f) => { const x = _caseUsed() ? _caseOf(f) : null; return { review: (x && x.s) || '', review_note: (x && x.n) || '' }; };
   if (format === 'json') {
-    return JSON.stringify(findings, null, 2);
+    // The fields of a finding, not what the page worked out beside them.
+    return JSON.stringify(findings.map(f => ({ id: f.id, category: f.category, value: f.value, first_seen: f.first_seen, last_seen: f.last_seen,
+      occurrences: f.occurrences, severity: f.severity, ...(_caseUsed() ? review(f) : {}), metadata: f.metadata })), null, 2);
   }
   if (format === 'csv') {
     // Columns ordered for jq / awk pipelines: identity first, then timing,
@@ -10520,6 +11324,7 @@ function formatExport(findings, format) {
       'type', 'provider', 'service', 'domain',
       'source_url', 'source_page_id', 'md5', 'sha256', 'shodan',
     ];
+    if (_caseUsed()) cols.push('review', 'review_note');
     const flatten = (f) => {
       const m = f.metadata || {};
       return {
@@ -10540,6 +11345,7 @@ function formatExport(findings, format) {
         md5: m.md5 || '',
         sha256: m.sha256 || '',
         shodan: (m.shodan === undefined || m.shodan === null) ? '' : m.shodan,
+        ...review(f),
       };
     };
     const header = cols.join(',');
@@ -10582,7 +11388,9 @@ function formatExport(findings, format) {
         const sevKey = osintValue(f);
         const sev = sevKey ? ` ${_mdCode(sevKey)}` : '';
         const range = f.first_seen ? ` _(${_mdText(f.first_seen)}→${_mdText(f.last_seen)})_` : '';
-        lines.push(`- ${_mdCode(f.value)}${sev}${range}`);
+        const x = review(f);
+        const said = (x.review ? ', ' + _mdText(t('cf.' + x.review).toLowerCase()) : '') + (x.review_note ? '. ' + _mdText(x.review_note) : '');
+        lines.push(`- ${_mdCode(f.value)}${sev}${range}${said}`);
       }
       lines.push('');
     }
@@ -10722,8 +11530,8 @@ function _releaseFocusTrap(drawerEl) {
 
 // From this width the detail is a column beside the table: the page under it
 // stays usable, so nothing is trapped and the list keeps the keyboard.
-const _fdDocked = () => window.matchMedia('(min-width: 1180px)').matches;
-function openFindingDrawer(findingId) {
+const _fdDocked = () => { const d = Display.get().detail; return d !== 'over' && window.matchMedia(d === 'bottom' ? '(min-width: 640px)' : '(min-width: 1180px)').matches; };
+function openFindingDrawer(findingId, line) {
   const finding = (allFindings || []).find(f => f.id === findingId);
   if (!finding) return;
   const drawer = document.getElementById('finding-drawer');
@@ -10732,10 +11540,12 @@ function openFindingDrawer(findingId) {
   // value inside the detail keeps the same way back.
   if (!was) _lastFocusBeforeDrawer = document.activeElement;
   _r2.openIdx = _r2.idx ? _r2.idx.get(finding) : null;
+  _fdTrail = [];
   document.querySelectorAll('#r2-main .r2-row.is-open').forEach(r => r.classList.remove('is-open'));
-  const row = document.querySelector(`#r2-main .r2-row[data-i="${Number(_r2.openIdx)}"]`);
+  const row = line || document.querySelector(`#r2-main .r2-row[data-i="${Number(_r2.openIdx)}"]`);
   if (row) row.classList.add('is-open');
   renderFindingDrawer(finding);
+  _fdBackShown();
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
   drawer.inert = false;
@@ -10764,16 +11574,155 @@ function closeFindingDrawer() {
 function report2Step(by) {
   const rows = [...document.querySelectorAll('#r2-main .r2-row[data-i]')];
   if (!rows.length) return;
-  // The log names a value twice, when it came and when it went: the line
-  // last stepped on or clicked counts, not the first that holds it.
-  const here = rows.indexOf(_r2.openRow);
-  const at = here >= 0 && Number(_r2.openRow.dataset.i) === _r2.openIdx ? here : rows.findIndex(r => Number(r.dataset.i) === _r2.openIdx);
+  const at = rows.findIndex(r => r.classList.contains('is-open'));
   const row = rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + by))];
   const f = _r2.findings[Number(row.dataset.i)];
   if (!f) return;
-  _r2.openRow = row;
-  openFindingDrawer(f.id);
+  openFindingDrawer(f.id, row);
   row.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---- The case file ----
+   A state and a note per finding (casefile.js), kept in this browser for the
+   domain. Out of sight until used: the words on a row, the group of the rail,
+   the fields review: and note: come with the first decision. */
+const CASE_WORDS = { check: ['check', 'to-check', 'verifier', 'a-verifier'], kept: ['kept', 'keep', 'retenue', 'retenir'], aside: ['aside', 'set-aside', 'ecartee', 'ecarter'], none: ['none', 'sans', 'non-triee'], note: ['note', 'noted'] };
+function _caseOpen(domain) {
+  let store = null;
+  try { store = window.localStorage; } catch (_) {}
+  const given = IS_EXPORT ? (window.__WAYTRACE_CASE__ || { v: 1, e: {} }) : null;
+  return CaseFile.open(domain, store || { getItem: () => null, setItem: () => { throw new Error('no storage'); }, removeItem: () => {} }, given);
+}
+const _caseOf = (f) => (_r2.case ? _r2.case.get(f.category, f.value) : null);
+const _caseUsed = () => !!(_r2.case && _r2.case.size());
+function _caseWords(f) { const x = _caseOf(f); return CASE_WORDS[(x && x.s) || 'none'].concat(x && x.n ? CASE_WORDS.note : []); }
+// Beside the value: what was decided of it, and that a note says more.
+function _caseMark(f) {
+  const x = _caseUsed() ? _caseOf(f) : null;
+  if (!x) return '';
+  // A space before: the line breaks there, not inside the value.
+  return ` <span class="r2-rev"${x.n ? ` title="${escAttr(_r2Short(x.n, 300))}"` : ''}>${esc([x.s ? t('cf.' + x.s) : '', x.n ? t('cf.note') : ''].filter(Boolean).join(', ').toLowerCase())}</span>`;
+}
+function _caseHTML(f) {
+  const c = _r2.case, x = _caseOf(f);
+  if (!c || (c.readOnly && !x)) return '';
+  if (c.readOnly) return `<p class="fd-say">${esc([x.s ? t('cf.' + x.s) : '', x.n || ''].filter(Boolean).join('. '))}</p><p class="fd-note">${esc(t('cf.given'))}</p>`;
+  const i = _r2.idx.get(f), open = _r2.noteOpen === i || !!(x && x.n);
+  const b = (s) => `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:${s}" aria-pressed="${!!(x && x.s === s)}" onclick="report2Case(${jsArg(s)})">${esc(t('cf.' + s))}</button>`;
+  return `<div class="fd-case-b" role="group" aria-label="${escAttr(t('cf.title'))}">${CaseFile.STATES.map(b).join('')}`
+    + `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:note" aria-expanded="${open}" onclick="report2CaseNoteOpen()">${esc(t('cf.note'))}</button></div>`
+    + (open ? `<textarea class="input fd-case-n" id="fd-case-n" data-i="${Number(i)}" rows="3" maxlength="${CaseFile.NOTE_MAX}" aria-label="${escAttr(t('cf.note_l'))}" oninput="report2CaseNoteSoon(this)" onblur="report2CaseNote(this)" onkeydown="report2CaseNoteKey(event)">${esc((x && x.n) || '')}</textarea>` : '')
+    + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(t('cf.refused'))}</p>` : '')
+    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>` : '');
+}
+function _caseDraw() {
+  const f = _r2.findings[_r2.openIdx], box = document.getElementById('fd-case');
+  if (!f || !box) return;
+  const fk = _r2FocusKey();
+  box.innerHTML = _caseHTML(f);
+  _r2Refocus(fk);
+}
+/* After a decision: the detail, the lines of these findings and the rail. The
+   table is drawn again only when it is filtered or gathered by the case file. */
+function _caseChanged(list, writing) {
+  _r2.known = null; _r2Q.text = null;
+  for (const f of list || _r2.findings) f._txt = null;
+  if (!writing) _caseDraw();
+  _caseExportLine();
+  if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
+  for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
+    r.querySelector('.r2-rev')?.remove();
+    r.querySelector('.c-val')?.insertAdjacentHTML('beforeend', _caseMark(f));
+    r.classList.toggle('is-aside', (_caseOf(f) || {}).s === 'aside');
+  });
+  if (!list) report2RenderMain();
+  report2RenderRail();
+}
+function _caseSet(list, change) {
+  const c = _r2.case;
+  if (!c || c.readOnly || !list.length) return false;
+  _r2.caseRefused = !c.setAll(list, change);
+  _caseChanged(list);
+  return !_r2.caseRefused;
+}
+// The same state again takes it back.
+function report2Case(state) {
+  const list = _caseTarget();
+  if (!list.length) return;
+  const same = list.every(f => (_caseOf(f) || {}).s === state);
+  if (_caseSet(list, { state: same ? null : state })) _r2Announce(t('cf.said').replace('{v}', () => list.length === 1 ? _r2Short(list[0].value, 60) : nfmt(list.length)).replace('{s}', t(same ? 'cf.none' : 'cf.' + state)));
+}
+// What a key or a button is about: the open finding, else the ticked ones,
+// else the line the keyboard is on.
+function _caseTarget() {
+  const open = _r2.openIdx != null ? _r2.findings[_r2.openIdx] : null;
+  if (open) return [open];
+  const ticked = _r2Selected();
+  if (ticked.length) return ticked;
+  const row = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#r2-main .r2-row[data-i]') : null;
+  return row ? [_r2.findings[Number(row.dataset.i)]].filter(Boolean) : [];
+}
+function report2CaseSel(v) {
+  const list = _r2Selected();
+  if (v && list.length) _caseSet(list, { state: v === 'none' ? null : v });
+  report2RenderSelbar();
+  if (_r2.caseRefused) showToast(t('cf.refused'));
+}
+function report2CaseNoteOpen() {
+  if (_r2.openIdx == null) { const f = _caseTarget()[0]; if (!f) return; openFindingDrawer(f.id); }
+  _r2.noteOpen = _r2.noteOpen === _r2.openIdx ? null : _r2.openIdx;
+  _caseDraw();
+  document.getElementById('fd-case-n')?.focus();
+}
+function report2CaseNote(el) {
+  const f = _r2.findings[Number(el.dataset.i)];
+  if (!f || ((_caseOf(f) || {}).n || '') === el.value.trim()) return;
+  _r2.caseRefused = !_r2.case.setAll([f], { note: el.value });
+  if (_r2.caseRefused) { _caseDraw(); return; }
+  // The field stays as it is while it is written in: only the lines follow.
+  _r2.noteOpen = _r2.idx.get(f);
+  _caseChanged([f], true);
+}
+const report2CaseNoteSoon = _debounce((el) => report2CaseNote(el), 500);
+function report2CaseNoteKey(ev) {
+  if (ev.key !== 'Escape') return;
+  ev.stopPropagation();
+  document.querySelector('[data-fk="case:note"]')?.focus();
+}
+window.addEventListener('storage', (ev) => {
+  if (!_r2.case || ev.key !== _r2.case.key) return;
+  _r2.case.reload();
+  if (document.activeElement && document.activeElement.id === 'fd-case-n') return;
+  _caseChanged(null);
+});
+/* The exports of the menu come from the server, which knows nothing of the
+   case file: with the box ticked, the page downloads the file and writes the
+   states and the notes in it before saving it. */
+function _caseExportLine() {
+  const box = document.getElementById('v2-exp-case');
+  if (!box) return;
+  const n = _caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0;
+  box.hidden = !n;
+  const label = document.getElementById('v2-exp-case-l');
+  if (label) label.textContent = t('cf.export').replace('{n}', nfmt(n));
+}
+async function report2CaseExport(ev, format) {
+  const box = document.getElementById('v2-exp-case'), tick = document.getElementById('v2-exp-case-on');
+  if (!box || box.hidden || !tick || !tick.checked) return;
+  ev.preventDefault();
+  const href = ev.currentTarget.getAttribute('href');
+  try {
+    const r = await fetch(href);
+    if (!r.ok) throw new Error(String(r.status));
+    const name = /filename="([\w.-]+)"/.exec(r.headers.get('Content-Disposition') || '');
+    const text = CaseFile.annotate(await r.text(), format, _r2.case, _r2.findings);
+    const url = URL.createObjectURL(new Blob([text], { type: format === 'html' ? 'text/html' : format === 'csv' ? 'text/csv' : 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name ? name[1] : `waytrace.${format}`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (_) { showToast(t('cf.export_err')); }
 }
 
 /* ---- What was seen with a value ----
@@ -10800,27 +11749,143 @@ function _r2Near(f) {
 let _fdAll = false;
 function report2NearAll() { _fdAll = true; const f = _r2.findings[_r2.openIdx]; if (f) { renderFindingDrawer(f); _fdAll = false; } }
 
+/* ---- What a finding shares ----
+   Groups of findings, one line each: what is in common, its value, how many
+   others have it, and a filter that lists them in the table. A group small
+   enough to be read opens in place; the identifiers open by themselves. */
+function _fdGroups(f) {
+  const i = _r2.idx.get(f), list = Pivots.inside(i, _r2.findings, _r2Links(), _r2PivotCtx());
+  // Counted, not read: what the hosts of its pages show, and what came that month.
+  const seen = new Set(list.map(g => g.query.map(q => q.join()).join()));
+  const more = (kind, key, query, fits) => {
+    if (seen.has(query.join())) return;
+    const n = _r2.findings.reduce((k, g) => k + (g !== f && fits(g) ? 1 : 0), 0);
+    if (n) list.push({ kind, key, idx: { length: n }, wide: true, query: [query] });
+  };
+  for (const h of _r2Read.hosts(f).slice(0, 3)) more('host', h, ['host', h, true], g => _r2Read.hosts(g).includes(h));
+  const m = String(f.first_seen || '').slice(0, 7);
+  if (/^\d{4}-\d{2}$/.test(m)) more('month', m, ['new', m, false], g => String(g.first_seen || '').slice(0, 7) === m);
+  return list;
+}
+function _fdGroupName(g) {
+  if (g.kind === 'id') return t('pv.k.' + g.sort);
+  if (g.kind === 'field') { const n = _noteName(g.name); return t('pv.g.field').replace('{n}', () => n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)); }
+  return t('pv.g.' + g.kind);
+}
+const _fdKey = (g) => (g.kind === 'page' ? _r2OwnPath(g.key) : g.key);
+const _fdQuery = (g) => g.query.map(([field, v, whole]) => Query.term(field, v, whole)).join(' ');
+function _fdGroupsHTML(list, from, open) {
+  return `<ul class="fd-gs">` + list.map((g, k) => {
+    const id = from + k, piece = _fdQuery(g), name = esc(_fdGroupName(g)), key = _fdKey(g), on = open && g.idx.length <= 6 && k < 6;
+    const cells = `<span class="fd-gl">${name}</span><code class="fd-gk" title="${escAttr(_r2Short(g.key, 300))}">${esc(_r2Short(key, 120))}</code><span class="fd-gn">${nfmt(g.idx.length)}</span>`;
+    return `<li>${g.wide ? `<span class="fd-gt">${icon('chevron-right', 'ic-sm')}${cells}</span>`
+      : `<button type="button" class="fd-gt" aria-expanded="${on}" aria-controls="fd-g${id}" onclick="report2Group(this, ${Number(id)})">${icon('chevron-right', 'ic-sm')}${cells}</button>`}`
+      + `<button type="button" class="btn-link fd-gf" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => _r2Short(piece, 200)))}" aria-label="${escAttr(t('pv.filter.t').replace('{q}', () => _r2Short(piece, 200)))}">${esc(t('pv.filter'))}</button>`
+      + (g.wide ? '' : `<table class="fd-near" id="fd-g${id}"${on ? '' : ' hidden'}><tbody>${on ? _fdGroupRows(g) : ''}</tbody></table>`) + `</li>`;
+  }).join('') + `</ul>`;
+}
+// The others of a group, the most serious first, then the oldest.
+function _fdGroupRows(g) {
+  return g.idx.map(i => _r2.findings[i]).sort((a, b) => _r2Rank(a) - _r2Rank(b) || String(a.first_seen || '').localeCompare(String(b.first_seen || ''))).map(x => _fdRow(x)).join('');
+}
+function _fdRow(x, last) {
+  return `<tr><td><button type="button" class="fd-cooccur-item" onclick="report2Follow(${Number(x.id)})">${esc(_r2Short(x.value, 140))}</button></td><td>${esc(catLabel(x.category))}</td>${last || ''}</tr>`;
+}
+function report2Group(btn, id) {
+  const g = (_r2.fdGroups || [])[id], box = document.getElementById('fd-g' + id);
+  if (!g || !box) return;
+  const on = box.hidden;
+  if (on && !box.dataset.drawn) { box.innerHTML = `<tbody>${_fdGroupRows(g)}</tbody>`; box.dataset.drawn = '1'; }
+  box.hidden = !on;
+  btn.setAttribute('aria-expanded', String(on));
+}
+// From value to value inside the detail, and back.
+let _fdTrail = [];
+function report2Follow(id) {
+  const at = _r2.findings[_r2.openIdx], trail = at ? _fdTrail.concat(at.id).slice(-50) : [];
+  openFindingDrawer(id);
+  _fdTrail = trail;
+  _fdBackShown();
+}
+function report2Back() {
+  const trail = _fdTrail.slice(0, -1), id = _fdTrail[_fdTrail.length - 1];
+  if (id == null) return;
+  openFindingDrawer(id);
+  _fdTrail = trail;
+  _fdBackShown();
+}
+function _fdBackShown() {
+  const b = document.getElementById('fd-back');
+  if (!b) return;
+  const f = _fdTrail.length ? (allFindings || []).find(x => x.id === _fdTrail[_fdTrail.length - 1]) : null;
+  b.hidden = !f;
+  b.textContent = f ? t('pv.back').replace('{v}', () => _r2Short(f.value, 40)) : '';
+}
+
+/* ---- Where to look a value up ----
+   Links a click opens, each beside what the service learns by it. Nothing is
+   offered for a secret, and an address of the target is copied. */
+function _fdOutside(f) {
+  if (!_r2.secrets) _r2.secrets = Pivots.secretsOf(_r2.findings);
+  const own = _r2PivotCtx().domain, org = (_r2.byCat.get('organizations') || [])[0], at = (_r2Read.pages(f)[0] || '').split('/')[0];
+  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets });
+  const none = t('pv.none.' + (Pivots.why(f.category) || 'local'));
+  const links = list.filter(l => l.nature !== 'target'), mine = list.filter(l => l.nature === 'target');
+  const row = (l) => { const name = l.name && l.service !== 'entra' ? l.name : t('pv.s.' + l.service);
+    return `<tr><td><a href="${_safeHref(l.url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a></td><td>${esc(t('pv.l.' + l.learns))}</td></tr>`; };
+  const copy = (l) => `<tr><td><button type="button" class="btn-link" data-copy="${escAttr(l.url)}" onclick="report2CopyThis(this)" title="${escAttr(l.url)}">${esc(t('pv.copy'))}</button></td><td>${esc(t('pv.l.target'))}</td></tr>`;
+  return `<section><h3>${esc(t('pv.out'))}</h3>`
+    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}</p>` : `<p class="fd-say">${esc(none)}</p>`)
+    + (list.length ? `<table class="fd-out"><thead><tr><th scope="col">${esc(t('pv.out.service'))}</th><th scope="col">${esc(t('pv.out.learns'))}</th></tr></thead><tbody>${links.map(row).join('')}${mine.map(copy).join('')}</tbody></table>` : '')
+    + `</section>`;
+}
+
+/* What the extractor noted, by the name it gave it. A value is a filter on
+   itself, a list has a line for each of its values. */
+const _r2IsArchive = (u) => /^https:\/\/web\.archive\.org\/web\/\d/.test(String(u || ''));
+function _fdNotes(f, line) {
+  const own = String(f.value);
+  // A list of several stands for the first of them, kept beside it.
+  const has = new Set(_r2Notes(f).map(n => n[0]));
+  const skip = (k) => k === 'leak' || k === 'copy_url' || (k === 'context' && has.has('contexts')) || (k === 'form_action' && has.has('form_actions'));
+  // Not what the value already says: a comment is noted whole beside itself.
+  return _r2Notes(f).filter(([k, v]) => !skip(k) && v !== own && !(v.length > 12 && own.includes(v)) && !['md5', 'sha256', 'shodan', 'image'].includes(k)).map(([k, , parts]) => {
+    const some = _fdAll ? parts : parts.slice(0, 12);
+    return line(_noteName(k), some.map(v => _fdNote(k, v)).join('')
+      + (some.length < parts.length ? `<button type="button" class="btn-link" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(parts.length)))}</button>` : ''));
+  }).join('');
+}
+function _fdNote(k, v) {
+  if (v === 'true') return esc(t('note.yes'));
+  if (k === 'index_answer') return esc(t(v === 'copy' ? 'note.index.copy' : 'note.index.never'));
+  const s = String(v), flat = s.length <= 200 && !/[\r\n]/.test(s), when = /\.(exp|iat|nbf|auth_time)$/.test(k) && /^\d{9,10}$/.test(s) ? new Date(Number(s) * 1000).toISOString().slice(0, 10) : '';
+  const copy = `<button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`;
+  // An address is most often the target's own, its site or its console at a
+  // provider: opening it writes the reader's visit in its logs.
+  const piece = Query.term('m.' + k, s, true);
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+    + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
+}
+
 function renderFindingDrawer(finding) {
   const body = document.getElementById('fd-body');
   const f = finding, m = f.metadata || {};
   const pages = _r2PagesOf(f);
   const day = (ts) => /^\d{8}/.test(ts) ? `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}` : String(ts || '');
   const line = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : '';
-  const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener">${esc(label)}</a>` : esc(label);
+  const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
-  const addrs = [...new Set(_r2Read.pages(f))];
-  const hosts = [...new Set(addrs.map(u => u.split('/')[0]))];
 
   let out = `<div class="fd-val"><code class="fd-hero-value">${esc(String(f.value || ''))}</code>`
-    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button></div>`
+    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button><div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
-    + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(_r2StateSay(f))}${_safeHref(_r2Proof(f)) ? ` <a href="${_safeHref(_r2Proof(f))}" target="_blank" rel="noopener">${esc(t('fd.proof'))}</a>` : ''}</span>`)
+    + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(_r2StateSay(f))}${_safeHref(_r2Proof(f)) ? ` <a href="${_safeHref(_r2Proof(f))}" target="_blank" rel="noopener noreferrer">${esc(t('fd.proof'))}</a>` : ''}</span>`)
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
-    // Whatever the extractor noted beside the value, by the name it gave it.
-    + _r2Notes(f).filter(([k, v]) => String(v) !== String(f.value) && !['md5', 'sha256', 'shodan', 'image'].includes(k)).map(([k, v]) => line(_noteName(k), _r2NoteHTML(v))).join('')
+    + _fdNotes(f, line)
+    + line(t('note.copy_url'), _safeHref(m.copy_url) && _r2IsArchive(m.copy_url) ? `<a href="${_safeHref(m.copy_url)}" target="_blank" rel="noopener noreferrer">${esc(m.copy_at || t('rp.src.page'))}</a>` : '')
     + `</dl>` + (_r2SrcDetail(f) || '');
 
   if (f.category === 'favicons') out += `<section>${h('fd.fav')}<div class="fd-fav">${_r2FavTile(f)}<p class="fd-note">${esc(t(_r2FavSrc(f) ? 'fd.fav.kept' : 'fav.notkept_nolink'))}</p></div></section>`;
@@ -10832,18 +11897,18 @@ function renderFindingDrawer(finding) {
       + line('Shodan', shodan !== null ? `<code class="fd-hash-v">${esc(String(shodan))}</code>` : '') + `</dl></section>`;
   }
 
-  // Filters one click away: everything on its page, on its host, seen with it.
-  const only = (field, value, label) => `<li><button type="button" class="fd-go" onclick="report2AddTerm(${jsArg(field)}, ${jsArg(value)}, true)"><span>${esc(t(label))}</span><code>${esc(value)}</code></button></li>`;
-  const piv = [];
-  if (pages.length > 1) piv.push(only('with', String(f.value).slice(0, 120), 'fd.p.with'));
-  addrs.slice(0, 3).forEach(u => piv.push(only('page', u, 'fd.p.page')));
-  hosts.slice(0, 3).forEach(u => piv.push(only('host', u, 'fd.p.host')));
-  if (f.first_seen) piv.push(only('new', f.first_seen, 'fd.p.new'));
-  if (piv.length) out += `<section>${h('fd.pivot')}<ul class="fd-gos">${piv.join('')}</ul></section>`;
+  // What links it to others, then where to look it up, then what stood beside it.
+  const groups = _fdGroups(f), ids = groups.filter(g => g.kind === 'id'), rest = groups.filter(g => g.kind !== 'id');
+  _r2.fdGroups = ids.concat(rest);
+  if (ids.length) out += `<section>${h('pv.id')}${_fdGroupsHTML(ids, 0, true)}</section>`;
+  if (rest.length) out += `<section>${h('pv.other')}${_fdGroupsHTML(rest, ids.length, false)}</section>`;
+  out += _fdOutside(f);
 
   const near = _r2Near(f), shown = _fdAll ? near : near.slice(0, R2_NEAR);
-  out += `<section>${h('fd.near', near.length)}`
-    + (near.length ? `<table class="fd-near"><tbody>` + shown.map(x => `<tr><td><button type="button" class="fd-cooccur-item" onclick="openFindingDrawer(${Number(x.f.id)})">${esc(_r2Short(x.f.value, 140))}</button></td><td>${esc(catLabel(x.f.category))}</td><td class="t-num" title="${escAttr(t('fd.near.t').replace('{k}', nfmt(x.k)).replace('{n}', nfmt(pages.length)))}">${nfmt(x.k)}/${nfmt(pages.length)}</td></tr>`).join('') + `</tbody></table>`
+  const all = Query.term('with', String(f.value).split(/[\r\n]/)[0].slice(0, 120));
+  out += `<section><div class="fd-h">${h('fd.near', near.length)}${near.length ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(all)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => all))}">${esc(t('pv.filter'))}</button>` : ''}</div>`
+    + (near.length ? `<p class="fd-note">${esc(t('pv.near.note'))}</p>`
+        + `<table class="fd-near is-near"><tbody>` + shown.map(x => _fdRow(x.f, `<td class="t-num" title="${escAttr(t('fd.near.t').replace('{k}', nfmt(x.k)).replace('{n}', nfmt(pages.length)))}">${nfmt(x.k)}/${nfmt(pages.length)}</td>`)).join('') + `</tbody></table>`
         + (shown.length < near.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(near.length)))}</button>` : '')
       : `<p class="fd-note">${esc(t(pages.length ? 'No other findings share this source page.' : 'No source page recorded for this finding (mined from the archive index, or an older scan).'))}</p>`) + `</section>`;
 
@@ -10860,12 +11925,14 @@ function renderFindingDrawer(finding) {
 }
 // "sensitive_claims" -> "Sensitive claims", or its name in the reader's language.
 function _noteName(k) {
+  const cut = k.indexOf('.');
+  if (cut > 0) return `${k.slice(cut + 1)} (${_noteName(k.slice(0, cut)).toLowerCase()})`;
   const n = 'note.' + k, w = t(n);
   return w !== n ? w : k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 }
-function _r2NoteHTML(v) {
-  const s = String(v);
-  return /^https:\/\/[^\s]+$/.test(s) && _safeHref(s) ? `<a href="${_safeHref(s)}" target="_blank" rel="noopener">${esc(_r2Short(s, 90))}</a>` : `<code>${esc(_r2Short(s, 400))}</code>`;
+// A value written on the button that copies it.
+function report2CopyThis(btn) {
+  copyText(btn.dataset.copy || '', null).then(ok => showToast(ok ? t('Copied') + ' ✓' : t('Copy failed'))).catch(() => {});
 }
 
 // The value of the open detail, to the clipboard.
@@ -11254,7 +12321,7 @@ async function runPageSearch() {
       const ts = String(res.timestamp || '');
       const wb = 'https://web.archive.org/web/' + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
       const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
-      return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener">`
+      return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener noreferrer">`
         + `<div class="ps-hit-head"><span class="ps-hit-url">${esc(res.url || '')}</span><span class="ps-hit-date">${esc(date)}</span></div>`
         + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
     }).join('');
@@ -11330,6 +12397,20 @@ document.addEventListener('keydown', (e) => {
       && report2State.view === 'cats' && !(document.activeElement && document.activeElement.closest('#finding-drawer, [role="tablist"], .wt-menu, .r2-rail'))) {
     e.preventDefault();
     report2Step(key === 'j' || key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
+
+  if ((key === 'v' || key === 'r' || key === 'x') && onResults && report2State.view === 'cats') {
+    if (!_caseTarget().length) return;
+    e.preventDefault();
+    report2Case(key === 'v' ? 'check' : key === 'r' ? 'kept' : 'aside');
+    return;
+  }
+
+  if (key === 'c' && onResults && report2State.view === 'cats') {
+    if (!_caseTarget().length || !_r2.case || _r2.case.readOnly) return;
+    e.preventDefault();
+    if (document.getElementById('fd-case-n')) document.getElementById('fd-case-n').focus(); else report2CaseNoteOpen();
     return;
   }
 

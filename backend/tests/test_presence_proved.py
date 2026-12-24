@@ -143,7 +143,7 @@ def test_a_capture_the_index_only_calls_a_repetition_counts_by_its_digest(scan):
     first = cap("20180601", W + "/contact", JANE)
     again = cap("20230601", W + "/contact", status="-", mime="warc/revisit", digest=first["digest"])
     results, _, sent = scan([first, again, OTHER])
-    assert _said(_jane(results)) == ("present", "2023-06-01") and len(sent) == 2
+    assert _said(_jane(results)) == ("quiet", "2023-06-01") and len(sent) == 2
     # Of a content nobody read, it is one more unread capture.
     unknown = cap("20230601", W + "/contact", status="-", mime="warc/revisit", digest="Z" * 32)
     jane = _jane(scan([first, unknown, OTHER])[0])
@@ -220,7 +220,7 @@ def test_a_page_that_answers_otherwise_since_is_gone(scan, status):
 def test_a_page_moved_to_the_same_address_with_a_slash_is_not_gone(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", status="301"),
             cap("20190101", W + "/contact/", JANE + " toujours"), OTHER]
-    assert _said(_jane(scan(caps)[0])) == ("present", "2019-01-01")
+    assert _said(_jane(scan(caps)[0])) == ("quiet", "2019-01-01")
 
 
 def test_an_error_that_may_pass_proves_nothing(scan):
@@ -249,7 +249,7 @@ THERE = [cap("20160101", W + "/", JANE)]
     (REMOVED, "removed", "2019-01-01", None),
     (REMOVED + GONE, "page_gone", "2017-01-01", None),
     (REMOVED + GONE + UNREAD, "unread", "2013-01-01", 1),
-    (REMOVED + GONE + UNREAD + THERE, "present", "2016-01-01", None),
+    (REMOVED + GONE + UNREAD + THERE, "quiet", "2016-01-01", None),
 ])
 def test_the_page_that_keeps_the_question_open_decides(scan, caps, presence, at, unread):
     jane = _jane(scan([*caps, OTHER])[0])
@@ -282,7 +282,7 @@ def test_a_site_that_moved_from_one_to_the_other_is_followed(scan):
 def test_a_value_seen_later_on_the_other_form_is_not_removed(scan):
     same = [cap("20120101", W + "/a", "une page"), cap("20120201", f"https://{D}/a", "une page")]
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", f"https://{D}/contact", JANE + " bis"), *same, OTHER]
-    assert _said(_jane(scan(caps)[0])) == ("present", "2018-01-01")
+    assert _said(_jane(scan(caps)[0])) == ("quiet", "2018-01-01")
 
 
 # --- where it appeared -------------------------------------------------------------------

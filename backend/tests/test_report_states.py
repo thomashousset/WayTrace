@@ -14,9 +14,11 @@ DATED = {**copy.deepcopy(JOB), "pages": PAGES, "results": {"emails": [
     _i("later@a.example", "2006-01", "2006-01", pages="2", presence="unread", presence_at="2006-01-01", proof=2, unread=1),
     _i("maybe@a.example", "2004-03", "2004-03", pages="1", presence="unread", presence_at="2015-01-01", proof=4, unread=3),
     _i("silent@a.example", "2004-03", "2025-06"),
+    _i("old@a.example", "2004-03", "2004-03", pages="1", presence="quiet", presence_at="2004-03-07", proof=1),
+    _i("footer@a.example", "2004-03", "2006-01", pages="1-2", presence="removed", presence_at="2015-01-01", proof=4, quiet_pages=2),
 ]}}
 SAY = """const at = (v) => `_r2.findings.find(f => f.value === '${v}@a.example')`;
-for (const v of ['here', 'out', 'lost', 'later', 'maybe', 'silent'])
+for (const v of ['here', 'out', 'lost', 'later', 'maybe', 'silent', 'old', 'footer'])
   out[v] = [page.run(`_r2State(${at(v)})`), page.run(`_r2StateSay(${at(v)})`), page.run(`_r2Proof(${at(v)})`)];"""
 
 
@@ -33,6 +35,13 @@ def test_each_state_says_its_dates_and_leads_to_its_proof():
 
 
 @needs_node
+def test_a_page_nobody_captured_since_is_not_still_there():
+    out = page(SAY, DATED)
+    assert out["old"][:2] == ["quiet", "There on 2004-03-07, the last known capture of its page. Not captured since."]
+    assert out["footer"][1] == "Last seen in 2006-01, missing on 2015-01-01. 2 older pages still showed it when last captured."
+
+
+@needs_node
 def test_a_dated_report_never_guesses_from_the_last_month():
     # Seen in the last month of the scan, and the server says nothing of it.
     assert page(SAY, DATED)["silent"][0] == "gone"
@@ -41,7 +50,7 @@ def test_a_dated_report_never_guesses_from_the_last_month():
 @needs_node
 def test_a_removal_is_placed_at_its_proof_not_at_the_last_sight():
     out = page("out = page.run('(() => { const y = _r2YearCounts(_r2.findings); return y.down.map((n, i) => [y.lo + i, n]).filter(x => x[1]); })()');", DATED)
-    assert out == [[2015, 1]]
+    assert out == [[2015, 2]]
 
 
 @needs_node

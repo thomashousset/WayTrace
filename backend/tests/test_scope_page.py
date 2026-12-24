@@ -119,7 +119,7 @@ page.done({
     # The empty year keeps its place: a hole in an archive is a fact.
     assert out["years"] == ["2015", "2016", "2017", "2018", "2019"] and out["gap"]
     assert out["said"] and out["stops"] == 1
-    assert out["line"] == "200 pages to read, 1 to 4 min. It starts right away."
+    assert out["line"] == "200 pages to read, 3 to 7 min. It starts right away."
 
 
 @needs_node

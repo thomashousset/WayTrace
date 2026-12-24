@@ -51,7 +51,7 @@ def test_a_file_the_index_has_a_copy_of_is_a_finding_and_costs_no_request(scan):
     assert (dump["index_answer"], dump["copy_at"], dump["copy_url"]) == ("copy", "2011-03-12", copy)
     assert dump["source_url"] == copy and dump["copy_kind"] == "archive" and "pages" not in dump
     assert (dump["first_seen"], dump["last_seen"], dump["occurrences"]) == ("2011-03", "2011-03", 1)
-    assert (dump["presence"], dump["presence_at"], dump["proof"]) == ("present", "2011-03-12", copy)
+    assert (dump["presence"], dump["presence_at"], dump["proof"]) == ("quiet", "2011-03-12", copy)
     assert (conf["presence"], conf["presence_at"]) == ("page_gone", "2013-01-01")
     assert conf["proof"].startswith("https://web.archive.org/web/20130101")
     assert _levels(results)["/backup/site-2011.sql.gz"] == "LEAK"
