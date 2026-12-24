@@ -93,6 +93,9 @@ SCREENS = (
     Screen("08-home-whats-new", "/", do=("click:.home-ver-btn",), expect="#home-ver.open #home-ver-pop li",
            note="The version badge opened: what is new in this release."),
 
+    Screen("09-bar-search", "/changelog", sizes=("mobile",), do=("click:#nav-find",), expect=".navbar.is-finding .nav-input",
+           note="On a phone, the domain field put over the bar by its button."),
+
     # -- scope (preflight) --------------------------------------------------
     Screen("10-scope-default", "/scope/" + _ACME, sizes=EVERY, full=True,
            expect='#scope-adv #scope-custom-toggle[aria-expanded="false"]',

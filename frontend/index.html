@@ -141,22 +141,27 @@
 
 <!-- Navbar -->
 <nav class="navbar">
-  <a class="nav-brand" onclick="location.hash='#/'">Way<span>Trace</span></a>
+  <a class="nav-brand" href="#/">Way<span>Trace</span></a>
   <div class="nav-search">
     <div class="field">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="input nav-input" id="domain-input" type="text"
-             placeholder="domain.com" spellcheck="false"
+             placeholder="Scan a domain" data-i18n-ph="nav.ph" aria-label="Scan a domain" data-i18n-aria="nav.ph" spellcheck="false"
              autocomplete="off" autocapitalize="off">
     </div>
     <button class="btn nav-scan-btn" id="scan-btn" onclick="startScan()" data-i18n="nav.scan">Scan</button>
+    <button class="nav-icon nav-sm" type="button" onclick="navFind(false)" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="nav-actions">
+    <!-- A phone: the field above, put over the bar. -->
+    <button class="nav-icon nav-sm" id="nav-find" type="button" onclick="navFind(true)" aria-expanded="false" aria-label="Scan a domain" title="Scan a domain" data-i18n-aria="nav.find" data-i18n-title="nav.find">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+    </button>
     <!-- The bar in the build with no accounts has no account menu to hold the
          pages, so History stays here for that one case. renderAccountControl
          hides it the moment an account control exists, which is the only build
          where the menu does. -->
-    <button class="nav-btn" id="history-btn" onclick="location.hash='#/history'" data-i18n="nav.history">History</button>
+    <button class="nav-btn" id="history-btn" type="button" onclick="location.hash='#/history'" aria-label="History" data-i18n-aria="nav.history"><span class="nav-lbl" data-i18n="nav.history">History</span><svg class="ic nav-sm" aria-hidden="true"><use href="#i-history"/></svg></button>
     <!-- Settings, only where the instance exposes its configuration panel.
          Ships hidden; renderHomeStatus shows it once /api/service-status says
          the panel is on. Without it the page could only be reached by typing
@@ -470,11 +475,10 @@
 
 <div id="view-notfound" class="view">
   <div class="notfound-page">
-    <div class="notfound-code">404</div>
     <h1 class="notfound-title" data-i18n="notfound.title">Page not found</h1>
     <p class="notfound-sub" data-i18n="notfound.sub">This page does not exist or has moved.</p>
     <div class="notfound-acts">
-      <a href="#/" class="btn btn-primary" data-i18n="legal.back">Back to WayTrace</a>
+      <a href="#/" class="btn btn-primary" data-i18n="legal.back">Back to the home page</a>
       <a href="#/history" class="btn" data-i18n="menu.myscans">My scans</a>
     </div>
     <!-- By far the most common way anyone reaches this page is an old report
@@ -488,18 +492,18 @@
 <div id="view-themes" class="view">
   <div class="themes-page">
     <h1 data-i18n="themes.title">Appearance</h1>
-    <p class="themes-sub" data-i18n="themes.sub">Pick a theme, or build your own. Each theme carries a dark and a light face; the Light/Dark button in the navbar switches between them. Your choice is saved in this browser.</p>
+    <p class="themes-sub" data-i18n="themes.sub">Each theme has a dark and a light version; the sun or moon button of the bar goes from one to the other. Your choice stays in this browser.</p>
     <div class="themes-grid" id="themes-grid"></div>
     <h2 class="themes-custom-title" data-i18n="themes.custom">Custom palette</h2>
-    <p class="themes-sub" data-i18n="themes.customsub">Choose a background and an accent for each mode; surfaces, borders and highlights are derived automatically so the result always stays coherent.</p>
+    <p class="themes-sub" data-i18n="themes.customsub">A background and an accent for each version; surfaces, borders and highlights are drawn from them.</p>
     <div class="themes-custom" id="theme-custom-card">
       <div class="themes-custom-col">
-        <div class="themes-custom-head" data-i18n="themes.darkface">Dark face</div>
+        <div class="themes-custom-head" data-i18n="themes.darkface">Dark version</div>
         <label class="themes-pick"><input type="color" id="cust-dark-bg"><span data-i18n="themes.bg">Background</span></label>
         <label class="themes-pick"><input type="color" id="cust-dark-ac"><span data-i18n="themes.accent">Accent</span></label>
       </div>
       <div class="themes-custom-col">
-        <div class="themes-custom-head" data-i18n="themes.lightface">Light face</div>
+        <div class="themes-custom-head" data-i18n="themes.lightface">Light version</div>
         <label class="themes-pick"><input type="color" id="cust-light-bg"><span data-i18n="themes.bg2">Background</span></label>
         <label class="themes-pick"><input type="color" id="cust-light-ac"><span data-i18n="themes.accent2">Accent</span></label>
       </div>
@@ -513,10 +517,12 @@
 <div id="view-config" class="view">
   <div class="themes-page">
     <h1 data-i18n="config.title">Settings</h1>
-    <p class="themes-sub" data-i18n="config.sub">These defaults come from a lot of testing, but the whole point is that you can tune everything: every scan and archive.org setting of this install, saved locally and applied when you click Save. Values in the orange zone are aggressive; the red zone carries a real risk that archive.org blocks your IP. Your machine, your rules. If you find a better balance, share your experience.</p>
+    <p class="themes-sub" data-i18n="config.sub">Everything this install can be tuned by. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
     <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
+    <label class="config-find"><span class="sr-only" data-i18n="cfg.find">find a setting…</span><span class="field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="config-find" type="search" autocomplete="off" spellcheck="false" placeholder="find a setting…" data-i18n-ph="cfg.find" oninput="configFind(this.value)"></span></label>
+    <p class="config-none" id="config-none" role="status" data-i18n="cfg.none" hidden>No setting matches these words.</p>
     <div id="config-groups"></div>
     <div class="themes-actions">
       <button class="btn" type="button" onclick="location.hash='#/setup'" data-i18n="config.runsetup">Run setup again</button>
@@ -530,8 +536,8 @@
     <div class="setup-card">
       <div class="setup-head">
         <h1 class="setup-title" data-i18n="setup.title">Set up your WayTrace instance</h1>
-        <p class="setup-lead" data-i18n="setup.lead">A few optional choices to make this instance yours. You can change all of it later in Settings.</p>
-        <button type="button" class="btn btn-ghost btn-sm setup-skip" onclick="setupSkip()" data-i18n="setup.skip">Skip for now</button>
+        <p class="setup-lead" data-i18n="setup.lead">A few optional choices. All of it can be changed later in Settings.</p>
+        <button type="button" class="btn setup-skip" onclick="setupSkip()" data-i18n="setup.skip">Skip for now</button>
       </div>
 
       <section class="setup-section">
@@ -546,7 +552,7 @@
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.theme.title">Appearance</h2>
-        <p class="setup-desc" data-i18n="setup.theme.desc">Pick the default theme new visitors see. Each theme has a light and a dark face.</p>
+        <p class="setup-desc" data-i18n="setup.theme.desc">The theme new visitors see. Each has a light and a dark version.</p>
         <div class="seg setup-mode" role="group" aria-label="Light or dark">
           <button type="button" class="seg-opt setup-mode-btn" data-mode="dark" onclick="setupSetMode('dark')" data-i18n="setup.theme.dark">Dark</button>
           <button type="button" class="seg-opt setup-mode-btn" data-mode="light" onclick="setupSetMode('light')" data-i18n="setup.theme.light">Light</button>
@@ -556,7 +562,7 @@
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.identity.title">Archive.org identity</h2>
-        <p class="setup-desc" data-i18n="setup.identity.desc">Every request WayTrace sends to archive.org carries a stable identifier for this instance, so your traffic is never confused with another installation's. This is honest attribution, not a disguise, and it never changes.</p>
+        <p class="setup-desc" data-i18n="setup.identity.desc">Every request WayTrace sends to archive.org carries an identifier of this instance, so your traffic is not confused with another installation's. It never changes.</p>
         <div class="setup-id-row">
           <span class="setup-id-label" data-i18n="setup.identity.id">Instance ID</span>
           <code class="setup-id-val" id="setup-instance-id">…</code>
@@ -572,7 +578,7 @@
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.cats.title">Default categories</h2>
-        <p class="setup-desc" data-i18n="setup.cats.desc">The intelligence categories WayTrace extracts by default. All are on to start; you can also narrow them for a single scan.</p>
+        <p class="setup-desc" data-i18n="setup.cats.desc">The categories WayTrace extracts by default. All are on to start; you can also narrow them for a single scan.</p>
         <div class="catpick" id="setup-cats"></div>
       </section>
 
@@ -586,7 +592,7 @@
 
 <div id="view-changelog" class="view">
   <div class="cl-page">
-    <h1 class="cl-h" data-i18n="ver.page_h">What changed</h1>
+    <h1 class="cl-h" data-i18n="ver.page_h">What is new</h1>
     <p class="cl-sub" data-i18n="ver.page_sub">What changed in each version, newest first.</p>
     <div id="changelog-list"></div>
   </div>
@@ -631,8 +637,8 @@
       <h2 data-i18n="legal.h6">6. Data kept</h2>
       <p data-i18n-html="legal.p6">Depending on the case, data is kept on this server or only in your browser:</p>
       <ul>
-        <li data-i18n-html="legal.p6b"><strong>Scan results:</strong> deleted at the end of the retention period shown on the report, together with the archived page content. The report link then stops working.</li>
-        <li data-i18n-html="legal.p6browser"><strong>In your browser:</strong> your theme, your language and, while a scan is being prepared, the domain you typed. This data is never sent to the server.</li>
+        <li data-i18n-html="legal.p6b">Scan results: deleted at the end of the retention period shown on the report, together with the archived page content. The report link then stops working.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: your theme, your language and, while a scan is being prepared, the domain you typed. This data is never sent to the server.</li>
       </ul>
 
       <h2 data-i18n="legal.h7">7. Source data</h2>
@@ -640,7 +646,7 @@
       <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
 
       <h2 data-i18n="legal.h8">8. Licence</h2>
-      <p data-i18n-html="legal.p8">WayTrace is free software under the <strong>MIT licence</strong>. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>
+      <p data-i18n-html="legal.p8">WayTrace is free software under the MIT licence. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>
 
       <h2 data-i18n="legal.h9">9. Limitation of liability</h2>
       <p data-i18n-html="legal.p9">WayTrace is provided as a research aid, "as is" and without warranty. To the extent permitted by law, the author and the operator accept no liability for damage arising from the use of the tool or its results, or for the content of archived pages.</p>

@@ -698,6 +698,19 @@ const I18N_EN = {
   'adm.load_failed': "Could not load.",
   'adm.confirm_delete_feature': "Delete this suggestion?",
   'cfg.default': '(default)',
+  'cfg.warn': "Aggressive for archive.org.",
+  'cfg.nolimit': "No limit",
+  'cfg.cats': "Choose the categories",
+  'cfg.col.name': "Setting",
+  'cfg.col.value': "Value",
+  'cfg.col.rec': "Recommended",
+  'cfg.find': "find a setting…",
+  'cfg.none': "No setting matches these words.",
+  'ver.v': "Version",
+  'legal.back': "Back to the home page",
+  'nav.ph': "Scan a domain",
+  'nav.find': "Scan a domain",
+  'nav.close': "Close",
   // Auth sentences that carry a number, rebuilt from a key.
   // Refusals the API returns, keyed by its machine code.
     'api.per_user_limit':
@@ -762,11 +775,9 @@ const I18N_EN = {
   'out.n_links': '{n} links',
   'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener">★ Star it on GitHub</a>',
   'home.hint_touch': 'Tap <b>Scan</b> to choose subdomains, dates and density before launching.',
-  'ver.current': 'current',
+  'ver.current': "installed",
   'ver.all': 'Full changelog',
   'ver.more_n': '{n} more changes',
-  'ver.see_more': 'Show {n} more',
-  'ver.see_less': 'See less',
   'ver.new_in': 'New in v{v}',
   'wait.p': 'Your scan will start by itself when the countdown ends, with every choice on this page. Keep this tab open.',
   'wait.full_h': 'Every scan slot is taken right now.',
@@ -1378,7 +1389,7 @@ const I18N = {
     'Show fewer events': 'Afficher moins d\'événements',
     'pres.live_t': 'Présent dans la dernière capture.',
     'pres.gone_t': 'Absent des dernières captures, sans preuve de retrait.',
-    'pres.removed_t': 'Absent de sa page lors d’une capture ultérieure.',
+    'pres.removed_t': 'Absent de sa page lors d\'une capture ultérieure.',
     'feed.more': 'Afficher les {n} événements plus anciens',
     'cut.t': 'Valeur complète : {v}',
     'scope.customise': 'Tout déplier',
@@ -1386,8 +1397,8 @@ const I18N = {
     'est.range': '{a} à {b} min',
     'est.queue': '{n} scans en attente avant le vôtre.',
     'est.queue1': '1 scan en attente avant le vôtre.',
-    'filter.all': '{n} résultats pour « {q} »',
-    'fd.title': 'Résultat',
+    'filter.all': '{n} trouvailles pour « {q} »',
+    'fd.title': 'Trouvaille',
     'out.mode': 'Afficher les liens sortants',
     'out.links': 'Liens',
     'out.domains': 'Domaines uniques',
@@ -1398,13 +1409,11 @@ const I18N = {
     'home.hint_touch': 'Touchez <b>Analyser</b> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'home.foot.changelog': 'Nouveautés',
     'ver.page_sub': "Les changements de chaque version, de la plus récente à la plus ancienne.",
-    'ver.page_h': 'Ce qui a changé',
+    'ver.page_h': "Nouveautés",
     'ver.pop': 'Nouveautés',
     'ver.more_n': '{n} autres nouveautés',
-    'ver.see_more': 'Voir les {n} autres',
-    'ver.see_less': 'Voir moins',
     'ver.badge': 'Nouveautés',
-    'ver.current': 'actuelle',
+    'ver.current': "installée",
     'ver.all': 'Toutes les nouveautés',
     'ver.new_in': 'Nouveautés de la v{v}',
     'wait.p': 'Votre scan démarrera tout seul à la fin du compte à rebours, avec tous les choix de cette page. Gardez cet onglet ouvert.',
@@ -1439,9 +1448,9 @@ const I18N = {
     'guide.email': 'WayTrace analyse un site, pas une boîte mail.',
     'guide.email_h': "C'est une adresse e-mail.",
     'same page': 'même page',
-    'export.csv_d': 'Une ligne par résultat, pour un tableur',
-    'export.json_d': 'Tous les résultats, pour vos outils',
-    'export.jsonl_d': 'Une ligne par résultat, avec son niveau, pour une chaîne de traitement',
+    'export.csv_d': 'Une ligne par trouvaille, pour un tableur',
+    'export.json_d': 'Toutes les trouvailles, pour vos outils',
+    'export.jsonl_d': 'Une ligne par trouvaille, avec son niveau, pour une chaîne de traitement',
     'export.html_d': "Rapport lisible, s'ouvre hors ligne",
     'kept until {d}': "conservé jusqu'au {d}",
     'adm.tab.features': "Idées",
@@ -1511,42 +1520,42 @@ const I18N = {
     'Cancel this scan?': 'Annuler ce scan ?',
     'Delete this scan permanently?': 'Supprimer définitivement ce scan ?',
     'themes.title': 'Apparence',
-    'themes.sub': "Choisissez un thème, ou composez le vôtre. Chaque thème a un visage sombre et un visage clair; le bouton Light/Dark de la barre de navigation bascule entre les deux. Votre choix est enregistré dans ce navigateur.",
+    'themes.sub': "Chaque thème a une version sombre et une version claire ; le bouton soleil ou lune de la barre passe de l'une à l'autre. Votre choix reste dans ce navigateur.",
     'themes.custom': 'Palette personnalisée',
-    'themes.customsub': "Choisissez un fond et un accent pour chaque mode; surfaces, bordures et surlignages sont dérivés automatiquement pour que le résultat reste cohérent.",
-    'themes.darkface': 'Visage sombre',
-    'themes.lightface': 'Visage clair',
+    'themes.customsub': "Un fond et un accent pour chaque version ; les surfaces, les bordures et les surlignages en sont tirés.",
+    'themes.darkface': "Version sombre",
+    'themes.lightface': "Version claire",
     'themes.bg': 'Fond',
     'themes.bg2': 'Fond',
     'themes.accent': 'Accent',
     'themes.accent2': 'Accent',
     'themes.reset': 'Revenir au thème par défaut',
     'config.title': 'Réglages',
-    'config.sub': "Ces valeurs par défaut viennent de nombreux tests, mais tout l'intérêt est que vous pouvez tout régler : chaque paramètre de scan et d'archive.org de cette installation, enregistré localement et appliqué quand vous cliquez sur Enregistrer. La zone orange est agressive; la zone rouge comporte un risque réel qu'archive.org bloque votre IP. Votre machine, vos règles. Si vous trouvez un meilleur équilibre, partagez votre expérience.",
+    'config.sub': "Tout ce qui règle cette installation. Un changement s'enregistre ligne par ligne et s'applique aux scans suivants. Au-delà des valeurs conseillées, archive.org peut bloquer votre adresse IP : la ligne le dit.",
     'config.disabled': "Le panneau de réglages est désactivé sur cette instance.",
     'config.safe': 'Revenir aux valeurs sûres',
     'config.runsetup': 'Relancer la configuration',
     // First-run setup wizard
     'setup.title': 'Configurez votre instance WayTrace',
-    'setup.lead': "Quelques choix facultatifs pour faire de cette instance la vôtre. Vous pourrez tout modifier plus tard dans les Réglages.",
-    'setup.skip': 'Passer pour l’instant',
-    'setup.name.title': 'Nom de l’instance',
-    'setup.name.desc': "Affiché dans la barre de navigation et l’onglet du navigateur. Laissez vide pour garder WayTrace tel quel.",
+    'setup.lead': "Quelques choix facultatifs. Tout se modifie plus tard dans les Réglages.",
+    'setup.skip': 'Passer pour l\'instant',
+    'setup.name.title': 'Nom de l\'instance',
+    'setup.name.desc': "Affiché dans la barre de navigation et l'onglet du navigateur. Laissez vide pour garder WayTrace tel quel.",
     'setup.name.ph': 'WayTrace',
     'setup.name.preview': 'Aperçu',
     'setup.theme.title': 'Apparence',
-    'setup.theme.desc': "Choisissez le thème par défaut que verront les nouveaux visiteurs. Chaque thème a une face claire et une face sombre.",
+    'setup.theme.desc': "Le thème que verront les nouveaux visiteurs. Chacun a une version claire et une version sombre.",
     'setup.theme.dark': 'Sombre',
     'setup.theme.light': 'Clair',
     'setup.identity.title': 'Identité archive.org',
-    'setup.identity.desc': "Chaque requête envoyée à archive.org porte un identifiant stable propre à cette instance, pour que votre trafic ne soit jamais confondu avec celui d'une autre installation. C’est une attribution honnête, pas un déguisement, et il ne change jamais.",
-    'setup.identity.id': 'ID d’instance',
-    'setup.identity.contact': 'Contact de l’opérateur (facultatif)',
+    'setup.identity.desc': "Chaque requête envoyée à archive.org porte un identifiant propre à cette instance, pour que votre trafic ne soit pas confondu avec celui d'une autre installation. Il ne change jamais.",
+    'setup.identity.id': 'ID d\'instance',
+    'setup.identity.contact': 'Contact de l\'opérateur (facultatif)',
     'setup.identity.contact.ph': 'vous@example.com',
     'setup.identity.contact.hint': "Fortement recommandé. Sans contact, la seule chose qu'archive.org puisse faire de votre trafic est le bloquer ; avec, ils peuvent d'abord vous demander de ralentir. Laissez vide pour utiliser l'URL du projet.",
     'setup.identity.ua': 'User-Agent',
     'setup.cats.title': 'Catégories par défaut',
-    'setup.cats.desc': "Les catégories de renseignement que WayTrace extrait par défaut. Toutes sont activées au départ ; vous pouvez aussi les restreindre pour un scan précis.",
+    'setup.cats.desc': "Les catégories que WayTrace extrait par défaut. Toutes sont activées au départ ; vous pouvez aussi les restreindre pour un scan précis.",
     'setup.back': 'Retour',
     'setup.save': 'Enregistrer et démarrer',
     // Category picker (shared)
@@ -1560,30 +1569,28 @@ const I18N = {
     'setup.grp.other': 'Autres',
     '{n} of {m}': '{n} sur {m}',
     'generated on first scan': 'généré au premier scan',
-    'Could not save your settings.': "Impossible d’enregistrer vos réglages.",
+    'Could not save your settings.': "Impossible d'enregistrer vos réglages.",
     // Per-scan category control (advanced scan step)
     'scope.cats.title': 'Catégories',
     'all {m} categories': 'les {m} catégories',
     '{n} of {m} categories': '{n} catégories sur {m}',
     // Config panel: instance group title + tunable descriptions
     'Instance & identity': 'Instance et identité',
-    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l’en-tête et le titre de la page. Vide = WayTrace simple.",
-    'Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu’ils puissent vous joindre. Vide = URL du projet.",
-    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n’a pas de choix enregistré. Vide = thème sombre par défaut.",
-    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d’extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
+    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l'en-tête et le titre de la page. Vide = WayTrace simple.",
+    'Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre. Vide = URL du projet.",
+    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n'a pas de choix enregistré. Vide = thème sombre par défaut.",
+    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d'extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
     'Save': 'Enregistrer',
-    'Set to unlimited': 'Définir sur illimité',
     'Some changed settings need a restart to take effect.': 'Certains réglages modifiés nécessitent un redémarrage pour prendre effet.',
     'Restart now': 'Redémarrer maintenant',
     'Restarting…': 'Redémarrage…',
     'Restart is taking longer than expected. Reload the page manually.': 'Le redémarrage prend plus de temps que prévu. Rechargez la page manuellement.',
-    'Archive.org politeness': 'Politesse archive.org',
-    'Snapshot selection': 'Sélection des snapshots',
+    'Archive.org politeness': "Rythme demandé à archive.org",
+    'Snapshot selection': "Pages par scan",
     'Scans & queue': "Scans et file d'attente",
     'Advanced': 'Avancé',
-    'recommended': 'recommandé',
-    'reset': 'réinitialiser',
-    'restart required': 'redémarrage requis',
+    'reset': "Réinitialiser",
+    'restart required': "Demande un redémarrage",
     'days': 'jours',
     'bytes': 'octets',
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
@@ -1604,9 +1611,9 @@ const I18N = {
     'First pause after archive.org refuses connections.': 'Première pause quand archive.org refuse les connexions.',
     'Ceiling of the escalating refusal pause.': "Plafond de la pause qui s'allonge à chaque refus.",
     'Quiet gap that resets the refusal escalation.': "Accalmie qui remet l'escalade des refus à zéro.",
-    'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Plafond dur de snapshots par scan. 0 retire le plafond et scanne le domaine en entier.',
-    'Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.': 'Multiplie le plafond adaptatif de snapshots avant les préréglages de profondeur. Au-delà de 1.0, les scans récupèrent plus de pages et durent plus longtemps.',
-    'Scans running at the same time; the rest wait in queue.': 'Scans exécutés en même temps; les autres patientent en file.',
+    'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Nombre maximal de pages par scan. 0 retire le plafond et scanne le domaine en entier.',
+    'Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.': 'Multiplie le nombre maximal de pages avant les préréglages de profondeur. Au-delà de 1.0, les scans récupèrent plus de pages et durent plus longtemps.',
+    'Scans running at the same time; the rest wait in queue.': "Scans exécutés en même temps ; les autres patientent en file.",
     'Hard cap on running plus waiting scans.': 'Plafond dur des scans en cours et en attente.',
     'Hard wall-clock limit of a single scan.': "Durée maximale d'un scan.",
     'Download-phase budget; past it the scan analyzes what it already has. 0 disables the budget.': "Budget de la phase de téléchargement; au-delà, le scan analyse ce qu'il a déjà. 0 désactive le budget.",
@@ -1640,15 +1647,15 @@ const I18N = {
     'home.adv.summary': 'Pré-filtres (optionnel)',
     'home.adv.exclude': 'Exclure les URL contenant',
     'home.adv.daterange': 'Plage de dates',
-    'home.adv.hint': "Les sous-domaines et la densité des snapshots se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
+    'home.adv.hint': "Les sous-domaines et la profondeur se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
     'home.hint': 'Appuyez sur <kbd>Entrée</kbd> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'Pages analysed from': 'Pages analysées depuis',
     'Querying archive.org': 'Interrogation archive.org',
-    'Selecting snapshots': 'Sélection des snapshots',
+    'Selecting snapshots': 'Sélection des captures',
     'Fetching pages': 'Récupération des pages',
     'Extracting & cross-referencing': 'Extraction & recoupement',
     'Extracting & cross-referencing…': 'Extraction & recoupement…',
-    'findings so far': 'résultats trouvés',
+    'findings so far': 'trouvailles jusqu\'ici',
     // Report 2.0
     'Categories': 'Catégories',
     'Activity': 'Activité',
@@ -1665,12 +1672,12 @@ const I18N = {
     'any word in the archived HTML…': "n'importe quel mot du HTML archivé…",
     'Loading your scans…': 'Chargement de vos scans…',
     'public': 'public',
-    'No findings': 'Aucun résultat',
+    'No findings': 'Aucune trouvaille',
     'Filter by presence': 'Filtrer par présence',
     'All': 'Tout',
     'none still present': 'rien n\'est encore présent',
     'nothing matches the filter': 'rien ne correspond au filtre',
-    'Other findings on the same archived page': 'Autres résultats sur la même page archivée',
+    'Other findings on the same archived page': 'Autres trouvailles sur la même page archivée',
     'Seen together on the same archived page': 'Vus ensemble sur la même page archivée',
     'view page': 'voir la page',
     'WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.': 'WayTrace a cherché dans les {c} catégories sur {n} pages archivées et n\'a rien trouvé à extraire.',
@@ -1681,7 +1688,7 @@ const I18N = {
     'shown': 'affichés',
     'copy column': 'copier la colonne',
     'values': 'valeurs',
-    'Searched across every snapshot, found nothing in this category.': 'Cherché sur tous les snapshots, rien trouvé dans cette catégorie.',
+    'Searched across every snapshot, found nothing in this category.': 'Cherché sur toutes les captures, rien trouvé dans cette catégorie.',
     'Showing first': 'Affiche les',
     'of': 'sur',
     'Activity of': 'Activité de',
@@ -1700,7 +1707,7 @@ const I18N = {
     'Copy': 'Copier',
     'Retry': 'Réessayer',
     'Scan complete': 'Scan terminé',
-    'Filter extracted results': 'Filtrer les résultats extraits',
+    'Filter extracted results': 'Filtrer les trouvailles',
     'Search the archived pages': 'Chercher dans les pages archivées',
     'Copied': 'Copié',
     'home.ethic': "Conçu pour les chercheurs en sécurité, les équipes, les journalistes et les professionnels curieux. Utilisez ce que vous trouvez de façon responsable : signalez les risques aux personnes qui possèdent les données, jamais contre elles.",
@@ -1732,7 +1739,7 @@ const I18N = {
     'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que des données déjà archivées publiquement, sans les enrichir, et ne conserve les scans que pour une durée limitée. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan (voir Contact).",
     'legal.h6': '6. Données conservées',
     'legal.p6': 'Selon les cas, les données sont conservées sur ce serveur ou uniquement dans votre navigateur :',
-    'legal.p6b': '<strong>Résultats des scans :</strong> supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
+    'legal.p6b': 'Résultats des scans : supprimés à la fin de la durée de conservation indiquée sur le rapport, avec le contenu des pages archivées. Le lien du rapport cesse alors de fonctionner.',
     // Ces libelles servent aussi a la version auto-hebergee: ils doivent rester
     // hors des blocs serveur, sinon build_public.py les emporte et l interface
     // locale repasse en anglais.
@@ -1744,11 +1751,11 @@ const I18N = {
     'err.archive_paused':
       "Les scans sont en pause pour que ce serveur ne se fasse pas bloquer par archive.org. Réessayez dans quelques minutes.",
     'err.cdx_malformed':
-      "Archive.org a renvoyé pour ce domaine un index de snapshots que nous n'avons pas su lire.",
+      "Archive.org a renvoyé pour ce domaine un index de captures que nous n'avons pas su lire.",
     'err.cdx_timeout':
-      "L'index des snapshots d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
+      "L'index des captures d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
     'err.cdx_error':
-      "Archive.org a refusé la requête vers l'index des snapshots. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+      "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté, réessayez dans quelques minutes.",
     'err.cdx_refused':
       "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':
@@ -1776,7 +1783,7 @@ const I18N = {
     'mode.light': 'Clair',
     'Language': 'Langue',
     'All palettes': 'Toutes les palettes',
-    'snapshot': 'snapshot',
+    'snapshot': 'capture',
     'selected': 's\u00e9lectionn\u00e9s',
     'No filters active (will export all selected categories)':
       "Aucun filtre actif (toutes les cat\u00e9gories coch\u00e9es seront export\u00e9es)",
@@ -1795,9 +1802,22 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "<strong>Dans votre navigateur :</strong> le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue et, pendant la préparation d'un scan, le domaine saisi. Ces données ne sont jamais envoyées au serveur.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
+    'cfg.warn': "Agressif pour archive.org.",
+    'cfg.nolimit': "Sans limite",
+    'cfg.cats': "Choisir les catégories",
+    'cfg.col.name': "Réglage",
+    'cfg.col.value': "Valeur",
+    'cfg.col.rec': "Conseillé",
+    'cfg.find': "chercher un réglage…",
+    'cfg.none': "Aucun réglage ne correspond à ces mots.",
+    'ver.v': "Version",
+    'legal.back': "Retour à l'accueil",
+    'nav.ph': "Analyser un domaine",
+    'nav.find': "Analyser un domaine",
+    'nav.close': "Fermer",
     'Offline copy.': 'Copie hors ligne.',
     // Sign-in and account errors: the auth router answers with a sentence,
     // not a code, so these are keyed by the sentence itself.
@@ -1820,10 +1840,10 @@ const I18N = {
       "Les scans sont en pause un moment pour ne pas surcharger archive.org. Réessayez dans un instant.",
     'api.unexpected':
       "La requête n'a pas abouti. Réessayez dans un instant.",
-    'finding': 'résultat',
+    'finding': 'trouvaille',
     'category': 'catégorie',
     'scan of': 'scan du',
-    'Downloaded {n} findings': '{n} résultats téléchargés',
+    'Downloaded {n} findings': '{n} trouvailles téléchargées',
     'This scan was taken on {d} and nothing in this file updates.':
       'Ce scan date du {d}, rien dans ce fichier ne se met à jour.',
     'Nothing in this file updates.': 'Rien dans ce fichier ne se met à jour.',
@@ -1873,7 +1893,7 @@ const I18N = {
     'legal.h7': '7. Données sources',
     'legal.p7': "Toutes les captures proviennent de l'Internet Archive. WayTrace ne les héberge pas et ne garantit ni leur disponibilité, ni leur exactitude, ni leur exhaustivité : les résultats peuvent être incomplets. L'utilisation de ces données est également soumise aux <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Pour faire retirer une page de l'archive, contactez directement l'Internet Archive.",
     'legal.h8': '8. Licence',
-    'legal.p8': "WayTrace est un logiciel libre sous <strong>licence MIT</strong>. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
+    'legal.p8': "WayTrace est un logiciel libre sous licence MIT. Il peut être installé sur votre propre serveur, sans la limite de pages du service en ligne. Il est fourni « en l'état », sans garantie (voir le fichier LICENSE).",
     'legal.h9': '9. Limitation de responsabilité',
     'legal.p9': "WayTrace est fourni comme outil d'aide à la recherche, « en l'état » et sans garantie. Dans les limites permises par la loi, l'auteur et l'exploitant déclinent toute responsabilité pour les dommages liés à l'utilisation de l'outil ou de ses résultats, ainsi que pour le contenu des pages archivées.",
     // --- Scope / scan journey (static labels) ---
@@ -1893,18 +1913,18 @@ const I18N = {
     'January': 'Janvier', 'February': 'Février', 'March': 'Mars', 'April': 'Avril',
     'May': 'Mai', 'June': 'Juin', 'July': 'Juillet', 'August': 'Août',
     'September': 'Septembre', 'October': 'Octobre', 'November': 'Novembre', 'December': 'Décembre',
-    'all dates': 'toutes les dates', 'snapshots': 'snapshots', 'est.': 'est.', 'density': 'densité',
+    'all dates': 'toutes les dates', 'snapshots': 'captures', 'est.': 'est.', 'density': 'densité',
     'good coverage': 'bonne couverture',
     'thin coverage, raise density or range': 'couverture faible, augmentez la densité ou la plage',
     'sampled to fit the cap': 'échantillonné pour tenir dans le plafond',
-    'More density = more snapshots = longer scan.': 'Plus de densité = plus de snapshots = scan plus long.',
+    'More density = more snapshots = longer scan.': 'Plus de densité = plus de captures = scan plus long.',
     // --- History rows + results meta ---
     'No scans yet.': 'Aucun scan pour le moment.',
     'Run a scan': 'Lancer un scan',
     'Public': 'Public', 'Private': 'Privé',
     'completed': 'terminé', 'running': 'en cours', 'failed': 'échec',
     'cancelled': 'annulé', 'pending': 'en attente',
-    'findings': 'résultats', 'snapshots analysed': 'snapshots analysés', 'pages scraped': 'pages récupérées',
+    'findings': 'trouvailles', 'snapshots analysed': 'captures analysées', 'pages scraped': 'pages récupérées',
     'distinct': 'distincts', 'archived': 'archivés', 'of': 'sur',
     'Download HTML': 'Télécharger HTML', 'Copy link': 'Copier le lien',
     'Scan more': 'Scanner plus',
@@ -1918,11 +1938,11 @@ const I18N = {
     // Progress steps, written by the backend and shown verbatim on the one
     // screen people sit and watch.
     'Starting scan...': 'Démarrage du scan…',
-    'Fetching snapshots from CDX API...': 'Interrogation de l’index des snapshots d’archive.org…',
-    'Selecting diverse snapshots...': 'Sélection de snapshots variés…',
-    'Using selected snapshots...': 'Utilisation des snapshots choisis…',
+    'Fetching snapshots from CDX API...': 'Interrogation de l\'index des captures d\'archive.org…',
+    'Selecting diverse snapshots...': 'Sélection de captures variées…',
+    'Using selected snapshots...': 'Utilisation des captures choisies…',
     'Scraping {n} archived pages…': 'Récupération de {n} pages archivées…',
-    'No HTML snapshots found': 'Aucun snapshot HTML trouvé',
+    'No HTML snapshots found': 'Aucune capture HTML trouvée',
     'estimating…': 'estimation…',
     'Scraped {done} / {total} archived pages': '{done} / {total} pages archivées récupérées',
     '~{s}s left': '~{s}s restantes',
@@ -1935,8 +1955,8 @@ const I18N = {
     'more': 'de plus',
     'of': 'sur',
     'pages scraped': 'pages récupérées',
-    'snapshots analysed': 'snapshots analysés',
-    'snapshot analysed': 'snapshot analysé',
+    'snapshots analysed': 'captures analysées',
+    'snapshot analysed': 'capture analysée',
     'That address rejected our previous emails, so we cannot send a sign-in link to it. Write to us and we will sort it out.':
       "Cette adresse a rejeté nos messages précédents, nous ne pouvons plus lui envoyer de lien de connexion. Écrivez nous et on règle ça.",
     'Maintenance in progress. Scanning may be unavailable for a short while.': 'Maintenance en cours. Le scan peut être indisponible quelques instants.',
@@ -1977,7 +1997,7 @@ const I18N = {
     'type a word, press Enter, e.g. blog': 'tapez un mot, Entrée, ex. blog',
     'Add': 'Ajouter',
     'Launch scan': 'Lancer le scan',
-    'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu’il a gardé de ce domaine…',
+    'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu\'il a gardé de ce domaine…',
     'Delete scan': 'Supprimer le scan',
     'Delete this scan permanently? This cannot be undone.': 'Supprimer définitivement ce scan ? Cette action est irréversible.',
     'Delete?': 'Supprimer ?', 'Delete': 'Supprimer', 'Keep': 'Conserver', 'took': 'a pris',
@@ -2003,21 +2023,21 @@ const I18N = {
     'Failed': 'Échec',
     // --- Empty-state banner + fallback (dynamic) ---
     'No Wayback Machine data for this domain.': "Aucune donnée Wayback Machine pour ce domaine.",
-    'No findings extracted.': 'Aucun résultat extrait.',
-    'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucun snapshot HTML archivé pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
+    'No findings extracted.': 'Aucune trouvaille.',
+    'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucune page HTML archivée pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
     'Archived pages were analysed but no signals matched any category. Try a wider date range or a denser snapshot selection.': "Des pages archivées ont été analysées mais aucun signal ne correspond à une catégorie. Essayez une plage de dates plus large ou une sélection plus dense.",
     'Could not enumerate subdomains': "Impossible d'énumérer les sous-domaines",
     'No archived pages for this domain': "Aucune page archivée pour ce domaine",
     // --- Category labels (English value used as key) ---
     // --- Findings count + generic description ---
-    'finding': 'résultat', 'findings': 'résultats',
+    'finding': 'trouvaille', 'findings': 'trouvailles',
     'Every signal extracted across the archived history. Pick a category above to see what each pivot is and focus the table.': "Tous les signaux extraits de l'historique archivé. Choisissez une catégorie ci-dessus pour voir ce qu'est chaque pivot et filtrer la table.",
     // --- Category descriptions ---
     // --- Finding drawer + tab empty states ---
     'Source page': 'Page source',
     'Co-occurring on same page': 'Co-occurrence sur la même page',
-    'No other findings share this source page.': "Aucun autre résultat ne partage cette page source.",
-    'No source page recorded for this finding (mined from the archive index, or an older scan).': "Aucune page source enregistrée pour ce résultat (extrait de l'index d'archive, ou ancien scan).",
+    'No other findings share this source page.': "Aucune autre trouvaille ne partage cette page source.",
+    'No source page recorded for this finding (mined from the archive index, or an older scan).': "Aucune page source enregistrée pour cette trouvaille (tirée de l'index d'archive, ou ancien scan).",
     'Hashes': 'Empreintes',
     'No subdomains found in the archive.': "Aucun sous-domaine trouvé dans l'archive.",
     'No pivots to graph yet': 'Aucun pivot à représenter pour le moment',
@@ -2033,7 +2053,7 @@ const I18N = {
     'urls.exp.offline': "Cette copie hors ligne contient {n} des {m} adresses : celles que l'archive montre retirées, les plus récentes d'abord, puis celles dont le nom est sensible. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'urls.exp.offline_none': "La liste des adresses n'est pas dans cette copie hors ligne. L'inventaire complet, avec ses filtres, est sur l'instance qui a fait le scan.",
     'fd.fav.kept': "La copie que ce scan a téléchargée pour hacher l'icône, affichée depuis cette instance.",
-    'filter.in': '{n} résultats pour « {q} » dans {c}',
+    'filter.in': '{n} trouvailles pour « {q} » dans {c}',
     'filter.widen': 'Chercher dans toutes les catégories',
     'filter.clear': 'Effacer le filtre',
     'cfg.saved': 'Enregistré.',
@@ -2941,7 +2961,11 @@ function _cfgRiskLevel(spec, val) {
 // Human, translated rendering of a value (∞ for the infinite sentinel).
 function _cfgFmtValue(spec, val) {
   if (spec.infinite_at != null && val === spec.infinite_at) return '∞';
-  return String(val);
+  return typeof val === 'number' ? nfmt(val) : String(val);
+}
+// What a value does to archive.org, in words: nothing while it is at ease.
+function _cfgRiskText(level) {
+  return level === 'down' ? t('Real risk that archive.org blocks your IP.') : level === 'warn' ? t('cfg.warn') : '';
 }
 
 function _cfgInput(s) {
@@ -2973,34 +2997,30 @@ function _cfgInput(s) {
 }
 
 function _cfgRow(s) {
-  const risk = _cfgRiskLevel(s, s.value);
+  const risk = _cfgRiskText(_cfgRiskLevel(s, s.value)), wide = s.type === 'multichoice';
   const infBtn = (s.infinite_at != null)
-    ? `<button class="btn btn-sm config-inf" type="button" data-key="${s.key}" title="${escAttr(t('Set to unlimited'))}">∞</button>` : '';
-  const recVal = s.recommended != null ? _cfgFmtValue(s, s.recommended) : '';
-  const rec = recVal && s.type !== 'bool'
-    ? `<small class="config-rec">${esc(t('recommended'))} ${esc(recVal)}${s.unit ? ' ' + esc(t(s.unit)) : ''}</small>` : '';
-  const warn = `<small class="config-warn" ${risk === 'down' ? '' : 'hidden'}>${esc(t('Real risk that archive.org blocks your IP.'))}</small>`
+    ? `<button class="btn config-inf" type="button" data-key="${s.key}">${esc(t('cfg.nolimit'))}</button>` : '';
+  const rec = s.recommended != null && s.type !== 'bool' && !wide
+    ? _cfgFmtValue(s, s.recommended) + (s.unit && s.recommended !== s.infinite_at ? ' ' + t(s.unit) : '') : '';
+  const said = `<small class="config-warn"${risk ? '' : ' hidden'}>${esc(risk)}</small>`
     + `<small class="config-err" role="alert" hidden></small>`;
-  const restartBadge = s.restart ? `<span class="badge config-badge">${esc(t('restart required'))}</span>` : '';
-  const resetBtn = `<button class="btn btn-sm config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
-  const saveBtn = `<button class="btn btn-sm btn-primary config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`;
-  return `
-    <div class="config-row${s.type === 'multichoice' ? ' config-row-block' : ''}" data-key="${s.key}">
-      <div class="config-info">
-        <span class="config-key">${esc(s.key.toUpperCase())}</span>
-        <small class="config-desc">${esc(t(s.desc))}</small>
-        ${warn}
-      </div>
-      <div class="config-ctl">
-        <span class="config-ctl-line">
-          ${s.risk ? `<span class="hs-dot ${risk}"></span>`
-                   : `<span class="hs-dot hs-dot-none"></span>`}
-          ${_cfgInput(s)}
-          <span class="config-unit">${s.unit ? esc(t(s.unit)) : ''}</span>
-        </span>
-        ${rec}${restartBadge}${infBtn}${saveBtn}${resetBtn}
-      </div>
-    </div>`;
+  const acts = `<button class="btn btn-primary config-save" type="button" data-key="${s.key}" hidden>${esc(t('Save'))}</button>`
+    + infBtn + `<button class="btn btn-ghost config-reset" type="button" data-key="${s.key}" ${s.overridden ? '' : 'hidden'}>${esc(t('reset'))}</button>`;
+  const id = 'cfg-' + s.key;
+  const info = `<label class="config-desc"${wide ? '' : ` for="${id}"`}>${esc(t(s.desc))}</label><code class="config-key">${esc(s.key.toUpperCase())}</code>`
+    + (s.restart ? `<small class="config-restart">${esc(t('restart required'))}</small>` : '');
+  // The categories: a line that says how many are on, the list folded under it.
+  if (wide) {
+    return `<tr class="config-row config-row-block" data-key="${s.key}"><td colspan="4"><div class="config-info">${info}</div>
+        <details class="config-fold"><summary><span class="btn-link">${esc(t('cfg.cats'))}</span></summary>${_cfgInput(s)}</details>
+        ${said}<div class="config-acts">${acts}</div></td></tr>`;
+  }
+  return `<tr class="config-row" data-key="${s.key}">
+      <td class="config-info"><div class="config-id">${info}</div>${said}</td>
+      <td class="config-ctl"><span class="config-ctl-line">${_cfgInput(s)}<span class="config-unit">${s.unit ? esc(t(s.unit)) : ''}</span></span></td>
+      <td class="config-rec" data-l="${escAttr(t('cfg.col.rec'))}">${esc(rec)}</td>
+      <td class="config-acts">${acts}</td>
+    </tr>`;
 }
 
 function _cfgReadInput(spec, el) {
@@ -3015,17 +3035,14 @@ function _cfgReadInput(spec, el) {
 // == all == canonical [] so the saved value keeps "all, future-proof" meaning.
 function _cfgReadMulti(spec, container) {
   const sel = (container && container._catSelected) || new Set();
-  const choices = (container && container._catChoices) || spec.choices || [];
-  const list = choices.filter(c => sel.has(c));
-  return list.length === choices.length ? [] : list;
+  return _catsToSend(sel, (container && container._catChoices) || spec.choices || [], spec.choices || []);
 }
 
-// Normalise a stored multichoice value to compare against a live read: an empty
-// list and a full list are both "all". Returns choices-ordered array.
-function _normCats(v, choices) {
+// The stored value, read as the boxes would give it back: a list that covers
+// every box is "all", whatever it leaves out that no box shows.
+function _normCats(v, shown, all) {
   const arr = Array.isArray(v) ? v : [];
-  if (!arr.length || arr.length === choices.length) return [];
-  return choices.filter(c => arr.includes(c));
+  return arr.length ? _catsToSend(new Set(arr), shown, all) : [];
 }
 
 // The row's editable control, by type (multichoice uses a container, not <input>).
@@ -3049,7 +3066,7 @@ function _cfgRefreshRow(row) {
   // under the field instead, and the value stays as typed.
   let problem = '';
   if (spec.type === 'multichoice') {
-    dirty = JSON.stringify(val) !== JSON.stringify(_normCats(spec.value, spec.choices || []));
+    dirty = JSON.stringify(val) !== JSON.stringify(_normCats(spec.value, el._catChoices || spec.choices || [], spec.choices || []));
   } else {
     const isNum = spec.type === 'int' || spec.type === 'float';
     const numBad = isNum && (!isFinite(val)
@@ -3062,10 +3079,8 @@ function _cfgRefreshRow(row) {
   _cfgRowError(row, problem);
   if (save) save.hidden = !dirty;
   row.classList.toggle('dirty', dirty);
-  const dot = row.querySelector('.hs-dot');
-  if (dot) dot.className = 'hs-dot ' + _cfgRiskLevel(spec, val);
-  const warn = row.querySelector('.config-warn');
-  if (warn) warn.hidden = _cfgRiskLevel(spec, val) !== 'down';
+  const warn = row.querySelector('.config-warn'), risk = _cfgRiskText(_cfgRiskLevel(spec, val));
+  if (warn) { warn.hidden = !risk; warn.textContent = risk; }
 }
 
 async function renderConfigPage() {
@@ -3089,11 +3104,14 @@ async function renderConfigPage() {
   if (exposedEl) exposedEl.hidden = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   _cfgFlat = {};
   _cfgData.groups.forEach(g => g.settings.forEach(s => { _cfgFlat[s.key] = s; }));
-  groupsEl.innerHTML = _cfgData.groups.map(g => `
-    <section class="scope-card config-group">
-      <div class="scope-card-title">${esc(t(g.title))}</div>
-      <div class="config-rows">${g.settings.map(_cfgRow).join('')}</div>
+  const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
+  groupsEl.innerHTML = _cfgOrder(_cfgData.groups).map(g => `
+    <section class="config-group">
+      <h2>${esc(t(g.title))}</h2>
+      <table class="dt config-dt"><thead><tr>${th('config-info', 'cfg.col.name')}${th('config-ctl', 'cfg.col.value')}${th('config-rec', 'cfg.col.rec')}<th scope="col" class="config-acts"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead>
+      <tbody>${g.settings.map(_cfgRow).join('')}</tbody></table>
     </section>`).join('');
+  configFind($('config-find')?.value || '');
   groupsEl.querySelectorAll('.config-row').forEach(row => {
     const spec = _cfgFlat[row.dataset.key];
     if (spec && spec.type === 'multichoice') {
@@ -3135,6 +3153,30 @@ async function renderConfigPage() {
     await _cfgSyncRows([key], { [key]: _cfgFlat[key].default });
   }));
   _cfgRenderRestartBar();
+}
+
+// The pace asked of archive.org and the limits of a scan first: what most
+// people come to change. The identity of the instance follows.
+const CFG_FIRST = ['Archive.org politeness', 'Snapshot selection', 'Scans & queue'];
+function _cfgOrder(groups) {
+  const at = (g) => { const k = CFG_FIRST.indexOf(g.title); return k < 0 ? CFG_FIRST.length : k; };
+  return groups.map((g, i) => [g, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]);
+}
+// Narrows the page to the settings whose text or key holds the words typed.
+// A setting changed and not saved stays in view, whatever is typed.
+function configFind(text) {
+  const q = Query.fold(text).trim();
+  document.querySelectorAll('#config-groups .config-group').forEach(g => {
+    let n = 0;
+    g.querySelectorAll('.config-row').forEach(r => {
+      const on = !q || r.classList.contains('dirty') || Query.fold(r.querySelector('.config-info').textContent).includes(q);
+      r.hidden = !on;
+      if (on) n += 1;
+    });
+    g.hidden = !n;
+  });
+  const none = $('config-none');
+  if (none) none.hidden = !q || !!document.querySelector('#config-groups .config-group:not([hidden])');
 }
 
 // The message under a field: a refusal by the server, or the bounds of a
@@ -3284,11 +3326,13 @@ async function renderSetupWizard() {
   const flat = {};
   if (cfg && cfg.groups) cfg.groups.forEach(g => g.settings.forEach(s => { flat[s.key] = s; }));
 
-  const choices = _catChoicesShown((flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice(),
+  const all = (flat.default_categories && flat.default_categories.choices) || REPORT2_SCOPE.slice();
+  const choices = _catChoicesShown(all,
     !!(flat.personal_data_categories && flat.personal_data_categories.value === true));
   const curCats = ((flat.default_categories && flat.default_categories.value) || []).filter(c => choices.includes(c));
   const selected = new Set(curCats.length ? curCats : choices); // all on by default
   _setupState.choices = choices;
+  _setupState.all = all;
   _setupState.catsSet = selected;
   _setupState.instanceId = (cfg && cfg.instance_id) || '';
 
@@ -3390,9 +3434,7 @@ async function setupSave() {
   const contact = ($('setup-contact') && $('setup-contact').value || '').trim();
   const choices = _setupState.choices || [];
   const selected = _setupState.catsSet || new Set();
-  const cats = choices.filter(c => selected.has(c));
-  // All selected = canonical empty ("all categories", future-proof).
-  const catsPayload = (cats.length === choices.length) ? [] : cats;
+  const catsPayload = _catsToSend(selected, choices, _setupState.all || choices);
   const payload = {
     instance_name: name,
     operator_contact: contact,
@@ -3465,6 +3507,18 @@ function _legalTocSpy(heads) {
 // The field a domain is typed in. On the home page that is the one in the
 // middle of the page: the bar's own is hidden there, and focus used to go to
 // it all the same, so the first letters typed appeared nowhere.
+/* On a phone the domain field does not fit beside the controls: a button puts
+   it over the bar, Escape, its cross or the launch takes it away. */
+function navFind(open) {
+  const bar = document.querySelector('.navbar'), btn = $('nav-find');
+  if (!bar || !btn) return;
+  const was = bar.classList.contains('is-finding');
+  bar.classList.toggle('is-finding', !!open);
+  btn.setAttribute('aria-expanded', String(!!open));
+  if (open) $('domain-input')?.focus();
+  else if (was && document.activeElement && bar.contains(document.activeElement)) btn.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.navbar.is-finding')) navFind(false); });
 function focusDomainField() {
   // No focus by script on a touch screen: it raises the keyboard over a page
   // the visitor has not asked to type in yet.
@@ -3512,8 +3566,13 @@ function navigate(hash) {
     if (el) el.classList.toggle('active', v === view);
   });
 
-  $('history-btn')?.classList.toggle('active', view === 'history');
-  $('settings-btn')?.classList.toggle('active', view === 'config');
+  [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
+    const b = $(id);
+    if (!b) return;
+    b.classList.toggle('active', view === v);
+    if (view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  navFind(false);
   stopPublicScanPolling();
   // Clear v2 public mode when navigating away from /s/{url_id}.
   if (view !== 'scan-public') v2PublicMode = false;
@@ -3962,9 +4021,9 @@ function showVersionMark(version) {
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
   { v: '3.0', date: '2026-12', fr: [
-      "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des résultats groupés par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
+      "Nouvelle interface : un rapport qui s'ouvre sur une synthèse, des trouvailles groupées par niveau, un tableau triable et une chronologie, en français jusque dans les faits saillants.",
       "Choisir un scan : trois profondeurs exprimées en pages et en minutes, Standard par défaut.",
-      "22 nouveaux types de résultats, 70 en tout : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
+      "22 nouveaux types de trouvailles : code serveur publié, identifiants dans les URL, pages d'erreur, liens vers des fichiers secrets, versions des extensions et des bibliothèques…",
       "Inventaire daté de chaque adresse archivée, avec la preuve de ce qui a été supprimé, et comparaison de deux scans d'un même domaine.",
       "Liens sortants : les domaines uniques ont leur ligne dans la liste des catégories, et « copier la colonne » copie les domaines.",
       "Les pages archivées sont lues en entier et dans leur encodage, et une pause demandée par archive.org arrête toutes les requêtes, même après un redémarrage.",
@@ -3975,7 +4034,7 @@ const CHANGELOG_NOTES = [
     ], en: [
       "A new interface: a report that opens on a summary, findings grouped by level, a sortable table and a timeline, in French down to the highlights.",
       "Choosing a scan: three depths in pages and minutes, Standard by default.",
-      "22 new kinds of findings, 70 in all: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
+      "22 new kinds of findings: server code served as text, logins in URLs, error pages, links to secret files, plugin and library versions…",
       "A dated inventory of every archived address, with the proof of what was removed, and two scans of a domain compared.",
       "Outgoing links: unique domains have their own line in the list of categories, and \u201ccopy column\u201d copies the domains.",
       "Archived pages are read in full and in their own encoding, and a pause asked by archive.org stops every request, even after a restart.",
@@ -4075,25 +4134,13 @@ document.addEventListener('click', (e) => {
 function renderChangelogPage() {
   const host = document.getElementById('changelog-list');
   if (!host) return;
-  host.innerHTML = CHANGELOG_NOTES.map((n, i) => {
-    const notes = _verNotes(n), more = notes.length - CL_SHOWN;
-    const li = (x, k) => `<li${k >= CL_SHOWN ? ' class="cl-extra"' : ''}>${esc(x)}</li>`;
-    return `
-    <section class="cl-ver${i === 0 ? ' cl-cur' : ''}">
-      <div class="cl-side"><h2>v${esc(n.v)}</h2><span class="cl-date">${esc(n.date)}</span>
-        ${i === 0 ? `<span class="cl-now">${esc(t('ver.current'))}</span>` : ''}</div>
-      <div><ul class="cl-notes" id="cl-notes-${i}">${notes.map(li).join('')}</ul>
-        ${more > 0 ? `<button type="button" class="btn btn-ghost btn-sm cl-more" aria-expanded="false" aria-controls="cl-notes-${i}" data-n="${more}" onclick="clToggle(this)">${esc(t('ver.see_more').replace('{n}', more))}</button>` : ''}</div>
-    </section>`;
-  }).join('');
+  host.innerHTML = CHANGELOG_NOTES.map((n, i) => `
+    <section class="cl-ver">
+      <h2>${esc(`${t('ver.v')} ${n.v}, ${_monthName(n.date)}`)}${i === 0 ? ` (${esc(t('ver.current'))})` : ''}</h2>
+      <ul class="cl-notes">${_verNotes(n).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    </section>`).join('');
 }
 
-function clToggle(btn) {
-  const open = btn.getAttribute('aria-expanded') !== 'true';
-  btn.setAttribute('aria-expanded', String(open));
-  document.getElementById(btn.getAttribute('aria-controls'))?.classList.toggle('open', open);
-  btn.textContent = open ? t('ver.see_less') : t('ver.see_more').replace('{n}', btn.dataset.n);
-}
 
 // A line that changes every few seconds while archive.org answers, so a wait
 // of a minute or two does not look like a frozen page. Decorative: the
@@ -4684,7 +4731,7 @@ const CAT_I18N_FR = {
   'Organizations declared in JSON-LD / structured data.': 'Organisations déclarées en JSON-LD / données structurées.',
   'Postal addresses': 'Adresses postales',
   'Postal addresses declared in JSON-LD / structured data.': 'Adresses postales déclarées en JSON-LD / données structurées.',
-  'Linked documents (PDF, etc.)': 'Documents liés (PDF, etc.)',
+  'Linked documents (PDF, etc.)': 'Documents liés',
   'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.': 'Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.',
   'HTML comments': 'Commentaires HTML',
   'HTML comments in source. Often leak tooling, TODOs and internal notes.': 'Commentaires HTML dans le source. Révèlent souvent l\'outillage, des TODO et des notes internes.',
@@ -4745,53 +4792,53 @@ const CAT_I18N_FR = {
   'Auth providers': 'Fournisseurs d\'authentification',
   'Identity providers (Auth0, Okta, Cognito, Keycloak...) and their tenant slugs.': 'Fournisseurs d\'identité (Auth0, Okta, Cognito, Keycloak...) et leurs slugs de tenant.',
   'Chat & support widgets': 'Chat et support',
-  'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.': 'Widgets de chat et d’assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L’identifiant regroupe les sites d’un même exploitant.',
+  'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.': 'Widgets de chat et d\'assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L\'identifiant regroupe les sites d\'un même exploitant.',
   'Marketing & CRM': 'Marketing et CRM',
   'Marketing-automation / CRM embeds and their account id (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot on the shared account.': 'Intégrations de marketing automatisé et de CRM et leur identifiant de compte (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot sur le compte partagé.',
   'Payment & commerce': 'Paiement et commerce',
   'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.': 'Solutions de paiement et identifiants marchands (boutique Shopify, bouton PayPal, vendeur Paddle, Gumroad, Snipcart...). Le même identifiant ailleurs désigne le même vendeur.',
   'Mobile apps': 'Applications mobiles',
-  'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).',
+  'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d\'application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l\'application (éditeur, avis, versions).',
   'Media & content CDNs': 'Hébergement de médias',
-  'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.',
+  'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l\'exploitant.',
   'Unprocessed server code': 'Code serveur non exécuté',
-  'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
-  'Credentials in URLs': 'Identifiants dans les adresses web',
+  'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l\'exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d\'inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
+  'Credentials in URLs': 'Identifiants dans une URL',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
-  'Error messages': 'Messages d’erreur',
-  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
+  'Error messages': 'Messages d\'erreur',
+  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d\'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
-  'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d’hébergement, la pile, souvent un nom de compte.',
+  'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d\'hébergement, la pile, souvent un nom de compte.',
   'Sensitive files': 'Fichiers sensibles',
-  'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d’environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d’information, outils d’administration.',
+  'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d\'environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d\'information, outils d\'administration.',
   'CMS components': 'Composants de CMS',
   'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
   'JavaScript libraries': 'Bibliothèques JavaScript',
   'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.': 'Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : chaque montée de version avec sa date.',
   'Third-party resources': 'Ressources tierces',
-  'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.': 'Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne d’approvisionnement du site au fil du temps, avec ou sans empreinte d’intégrité, en http simple ou non.',
+  'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.': 'Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne d\'approvisionnement du site au fil du temps, avec ou sans empreinte d\'intégrité, en http simple ou non.',
   'Content security policy': 'Politique de sécurité du contenu',
-  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l’exploitant faisait confiance, datés.',
+  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l\'exploitant faisait confiance, datés.',
   'Related domains': 'Domaines liés',
   'Other domains the site states are its own, with the kind of statement: canonical, hreflang, meta refresh and redirects, frames, JSON-LD organisations, allowed origins, cookie domains.': 'Autres domaines que le site déclare comme siens, avec la nature de la déclaration : canonical, hreflang, meta refresh et redirections, cadres, organisations JSON-LD, origines autorisées, domaines des cookies.',
   'Microsoft 365 tenants': 'Comptes Microsoft 365',
-  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l’identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
+  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l\'identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
   'Backend-as-a-service projects': 'Projets Firebase, Supabase et équivalents',
   'The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is the same owner.': 'Le projet que nomme une configuration de backend en service (projet, application et expéditeur Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même projet ailleurs désigne le même exploitant.',
   'Cloud resources': 'Ressources cloud',
   'Identifiers of cloud resources (API Gateway, CloudFront, AWS account numbers, Azure apps, GCP projects, Heroku apps, Cloudflare workers) and developers\' tunnels (ngrok, localtunnel) left in pages.': 'Identifiants de ressources cloud (API Gateway, CloudFront, numéros de compte AWS, applications Azure, projets GCP, applications Heroku, workers Cloudflare) et tunnels de développeurs (ngrok, localtunnel) laissés dans les pages.',
-  'Affiliate ids': 'Identifiants d’affiliation',
-  'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d’affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
+  'Affiliate ids': 'Identifiants d\'affiliation',
+  'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d\'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
   'Gravatar hashes': 'Avatars Gravatar',
-  'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d’avatars (Gravatar, Libravatar) et, quand l’une est l’empreinte d’une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
+  'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d\'avatars (Gravatar, Libravatar) et, quand l\'une est l\'empreinte d\'une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
   'Account names': 'Identifiants de comptes',
-  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d’auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l’instance active les données personnelles.',
+  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l\'instance active les données personnelles.',
   'Bank details': 'Coordonnées bancaires',
-  'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l’instance active les données personnelles.',
-  'Invitation links': 'Liens d’invitation',
+  'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l\'instance active les données personnelles.',
+  'Invitation links': 'Liens d\'invitation',
   'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.': 'Invitations à un espace de travail, un groupe ou une réunion : Slack, groupes Telegram et WhatsApp privés, Zoom (et si son mot de passe était dans le lien), Teams (avec son locataire), Meet, Webex, Signal, Matrix, groupes Facebook, serveurs Discord.',
   'Messaging handles': 'Identifiants de messagerie',
-  'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l’instance active les données personnelles.',
+  'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l\'instance active les données personnelles.',
   'Shared documents': 'Documents partagés',
   'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.': 'Documents et espaces partagés par lien : Google Docs, Sheets et Drive, SharePoint et OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, rapports Power BI publics.',
   'Pastes and file drops': 'Partage de texte et de fichiers',
@@ -4850,8 +4897,8 @@ function renderCatPicker(container, selected, choices, onChange) {
   const head = `<div class="catpick-bar">
       <span class="catpick-count" data-catcount></span>
       <span class="catpick-tools">
-        <button type="button" class="scope-mini-btn" data-catall data-i18n="setup.cat.all">Select all</button>
-        <button type="button" class="scope-mini-btn" data-catnone data-i18n="setup.cat.none">Select none</button>
+        <button type="button" class="btn" data-catall data-i18n="setup.cat.all">Select all</button>
+        <button type="button" class="btn" data-catnone data-i18n="setup.cat.none">Select none</button>
       </span>
     </div>`;
   const body = groups.map(g => {
@@ -4904,7 +4951,7 @@ function _catPickerRefresh(container) {
   _catGroupsFor(choices).forEach(g => {
     const on = g.cats.filter(c => selected.has(c)).length;
     const gc = container.querySelector('[data-groupcount="' + g.key + '"]');
-    if (gc) gc.textContent = on + '/' + g.cats.length;
+    if (gc) gc.textContent = t('scope.n_of_m').replace('{n}', nfmt(on)).replace('{m}', nfmt(g.cats.length));
     const gt = container.querySelector('input[data-catgroup="' + g.key + '"]');
     if (gt) { gt.checked = on === g.cats.length; gt.indeterminate = on > 0 && on < g.cats.length; }
   });
@@ -5572,9 +5619,10 @@ function _scopeSelectedCategories() {
   const {choices, set, seedSet} = _scopeCatState;
   const sel = choices.filter(c => set.has(c));
   if (!sel.length) return null;   // guard: empty selection => use default, not "extract nothing"
+  const merged = Object.keys(MERGED_INTO).filter(c => sel.includes(MERGED_INTO[c]));
   const seed = choices.filter(c => seedSet.has(c));
   const unchanged = sel.length === seed.length && sel.every((c, i) => c === seed[i]);
-  return unchanged ? null : sel;
+  return unchanged ? null : sel.concat(merged);
 }
 
 /* ---- Common Crawl, a second archive, off unless the instance turns it on ----
@@ -7391,7 +7439,15 @@ function _r2ScopeCats(byCat) {
 // The categories that collect personal data stay out of every picker while
 // the instance does not run them.
 function _catChoicesShown(choices, personalOn) {
-  return personalOn ? choices : choices.filter(c => !(CAT_META[c] && CAT_META[c].personal));
+  return choices.filter(c => !MERGED_AWAY_CATS.has(c) && (personalOn || !(CAT_META[c] && CAT_META[c].personal)));
+}
+// The list to send for the boxes ticked among those shown: none for all of
+// them (the instance then runs what a later version adds too). A category
+// merged into another at display goes with the one it is shown in.
+const MERGED_INTO = { analytics_ids: 'analytics_trackers' };
+function _catsToSend(selected, shown, all) {
+  if (shown.every(c => selected.has(c))) return [];
+  return all.filter(c => (shown.includes(c) && selected.has(c)) || (MERGED_INTO[c] && selected.has(MERGED_INTO[c])));
 }
 let _r2RawHighlights = [];   // kept so the rail can order by consequence
 
