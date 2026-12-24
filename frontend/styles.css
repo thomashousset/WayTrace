@@ -1751,6 +1751,7 @@
       .fd-gt, .fd-gf { min-height: 44px; padding-block: 11px; }
       .fd-gt > .ic { margin-top: 5px; }
       .fd-cooccur-item, .fd-out a, .fd-out .btn-link { display: inline-block; padding-block: 7px; }
+      .fd-near td:nth-child(n+2) { padding-top: calc(var(--sp-1-5) + 7px); }
       .fd-nv .r2-copy { width: 36px; height: 36px; margin-block: -6px; }
     }
     .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
