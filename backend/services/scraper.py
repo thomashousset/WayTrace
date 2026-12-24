@@ -13,7 +13,7 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate
+from services import archive_events, archive_health, archive_rate, refusals
 from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get
 from store import job_ref, store
 
@@ -39,6 +39,9 @@ _READ_CHUNK_BYTES = 64 * 1024
 # A body this small is read and dropped on a 404, so the connection goes back
 # to the pool instead of being closed with the answer half sent.
 _DRAIN_MAX_BYTES = 64 * 1024
+# The text of an error is waited for this long at most: it only helps to tell
+# a refusal from an exclusion, and the refusal must be acted on at once.
+_ERROR_BODY_SECONDS = 5.0
 
 # archive.org throttles aggressive clients by dropping the TCP connection or
 # stalling, NOT only via HTTP 429. These connection-level failures are the real
@@ -70,6 +73,9 @@ _THROTTLE_ERRORS = (
 # would only fire at the very end. The ratio keeps a healthy scan going: its
 # cuts come at the end, on the retries of a few failing pages, or mid-scan
 # against hundreds of pages already downloaded.
+# The same rule ends a scan whose pages archive.org says it does not serve
+# (services/refusals.py): nothing is wrong with this server, but the pages left
+# would get the same answer.
 _CUTS_TO_GIVE_UP = 10
 _CUTS_PER_PAGE_TO_GIVE_UP = 10
 
@@ -101,6 +107,16 @@ async def read_body(content, cap: int) -> tuple[bytearray, bool, BaseException |
                 return body, True, None
     except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
         return body, False, exc
+
+
+async def error_body(content) -> bytes:
+    """The text of an error answer, as much of it as came in a few seconds."""
+    try:
+        body, _, _ = await asyncio.wait_for(
+            read_body(content, _DRAIN_MAX_BYTES), _ERROR_BODY_SECONDS)
+    except asyncio.TimeoutError:
+        return b""
+    return bytes(body)
 
 
 async def drain_body(content, cap: int = _DRAIN_MAX_BYTES) -> None:
@@ -534,22 +550,36 @@ async def scrape_snapshots(
     # Requests whose connection archive.org cut, pages downloaded, and whether
     # the scan stopped asking (see _CUTS_TO_GIVE_UP). Per scan: another scan
     # running at the same time keeps its own count.
-    _cuts = {"cut": 0, "ok": 0, "given_up": False}
+    # "why" is the error of the pages it did not ask for.
+    _cuts = {"cut": 0, "excluded": 0, "ok": 0, "given_up": False, "why": "abandoned"}
 
     def _abandoned(snap: dict) -> dict:
         return {"timestamp": snap["timestamp"], "url": snap["url"],
-                "html": None, "error": "abandoned"}
+                "html": None, "error": _cuts["why"]}
 
-    def _count_cut() -> None:
-        _cuts["cut"] += 1
-        if (not _cuts["given_up"] and _cuts["cut"] >= _CUTS_TO_GIVE_UP
-                and _cuts["cut"] >= _CUTS_PER_PAGE_TO_GIVE_UP * _cuts["ok"]):
+    def _count_cut(kind: str = "cut") -> None:
+        _cuts[kind] += 1
+        if (not _cuts["given_up"] and _cuts[kind] >= _CUTS_TO_GIVE_UP
+                and _cuts[kind] >= _CUTS_PER_PAGE_TO_GIVE_UP * _cuts["ok"]):
             _cuts["given_up"] = True
+            _cuts["why"] = "excluded" if kind == "excluded" else "abandoned"
             logger.warning(
-                "archive.org cut the connection on {} requests of job {} for {} pages "
+                "archive.org {} {} requests of job {} for {} pages "
                 "downloaded: not asking for the pages left",
-                _cuts["cut"], job_ref(job_id), _cuts["ok"],
+                "does not serve the pages of" if kind == "excluded" else "cut or refused",
+                _cuts[kind], job_ref(job_id), _cuts["ok"],
             )
+
+    async def _refused(snap: dict, resp, started: float) -> dict:
+        """An answer that refuses this server, whatever its status."""
+        asked = _parse_retry_after(resp.headers.get("Retry-After"))
+        await refusals.met(
+            snap["url"], endpoint="replay", status=resp.status, headers=resp.headers,
+            asked=None if asked is None else min(asked, _RETRY_AFTER_CAP_SECONDS),
+            elapsed_ms=int((time.monotonic() - started) * 1000))
+        _rate_limit_hits["count"] += 1
+        return {"timestamp": snap["timestamp"], "url": snap["url"],
+                "html": None, "error": "blocked"}
 
     async def _respect_global_pause() -> None:
         remaining = archive_rate.hold_remaining()
@@ -758,9 +788,22 @@ async def scrape_snapshots(
                                 break
                             wait = 3 * (attempt + 1)
                         elif status >= 400:
-                            archive_health.record_response()
-                            await drain_body(resp.content)
+                            verdict = refusals.read_error(
+                                status, resp.headers, await error_body(resp.content))
+                            if verdict == refusals.REFUSED:
+                                result = await _refused(snap, resp, _attempt_start)
+                                break
                             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "http_4xx"}
+                            if verdict == refusals.OTHER:
+                                # Not the answer of a page, and not a known
+                                # one: a failure, until pages come through.
+                                archive_health.record_failure()
+                                _count_cut()
+                            else:
+                                archive_health.record_response()
+                                if verdict == refusals.EXCLUDED:
+                                    result["error"] = "excluded"
+                                    _count_cut("excluded")
                             break
                         else:
                             # Read with a cap so a pathological multi-MB page
@@ -770,6 +813,9 @@ async def scrape_snapshots(
                             if cut is not None and not raw:
                                 # Nothing came: a failed request like another.
                                 raise cut
+                            if refusals.is_wall(snap["url"], resp.headers, raw):
+                                result = await _refused(snap, resp, _attempt_start)
+                                break
                             if capped:
                                 logger.warning(
                                     "Page {} exceeded {} bytes cap. truncating",

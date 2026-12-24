@@ -192,7 +192,11 @@ def test_a_partial_scan_is_written_and_exits_3(archive, monkeypatch):
     assert "Partial report" in err
 
 
-def test_a_refusal_the_server_met_recently_holds_the_command_back(archive):
+@pytest.mark.parametrize("kind,said", [
+    ("conn_refused", "refused a connection from this machine"),
+    ("http_block", "refused several pages in a row to this machine"),
+])
+def test_a_refusal_the_server_met_recently_holds_the_command_back(archive, kind, said):
     _, calls, tmp = archive
     import db
 
@@ -200,13 +204,13 @@ def test_a_refusal_the_server_met_recently_holds_the_command_back(archive):
         await db.init_db(str(tmp / "waytrace.db"))
         conn = await db.get_db()
         at = (datetime.now(timezone.utc) - timedelta(minutes=3)).strftime("%Y-%m-%dT%H:%M:%S")
-        await conn.execute("INSERT INTO archive_events (occurred_at, endpoint, kind) VALUES (?, 'replay', 'conn_refused')", (at,))
+        await conn.execute("INSERT INTO archive_events (occurred_at, endpoint, kind) VALUES (?, 'replay', ?)", (at, kind))
         await conn.commit()
         await conn.close()
     asyncio.run(seed())
     code, out, err = run("scan", ACME, "--cap", "10")
     assert code == 5 and out == b""
-    assert "refused a connection from this machine" in err and "Try again after" in err
+    assert said in err and "Try again after" in err
     assert calls["index"] == 0
     code, _, err = run("preflight", ACME)
     assert code == 5 and calls["index"] == 0

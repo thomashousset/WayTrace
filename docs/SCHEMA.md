@@ -98,7 +98,7 @@ timings are measurements, not promises.
 | `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
 | `pages_failed` | integer | `pages_attempted` minus `pages_scraped`: no capture behind the address, errors, and the pages counted below as blocked or abandoned. |
-| `pages_blocked` | integer | Pages not asked for because archive.org was refusing this machine's connections. |
+| `pages_blocked` | integer | Pages archive.org refused to this machine (a `403`, a block page), or not asked for because it was refusing its requests or connections. |
 | `pages_abandoned` | integer | Pages not asked for because archive.org cut the connection on nearly every request. |
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
@@ -197,7 +197,7 @@ A value last seen on such a page is not proof that it was removed.
 | Field | Type | Meaning |
 |---|---|---|
 | `requests` | object | Requests sent to archive.org by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`, `probe`. |
-| `incidents` | object | Abnormal answers by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`. |
+| `incidents` | object | Abnormal answers by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`, `http_refused` (a `403`, a block page) and `http_block` (the one of them that stopped the scan). |
 | `refusals` | integer | Times the rate governor was cut by a refusal. |
 | `pauses` | integer | Pauses every request was held for (a 429 or a 503 with Retry-After, a cut connection). |
 | `paused_seconds` | number | Their total length. |
@@ -552,7 +552,7 @@ scan is deleted.
 | Value | Meaning |
 |---|---|
 | `scrape_budget`, `incomplete`, `extract_budget` | The truncation reason, when there is one. |
-| `pages_blocked` | archive.org refused this machine's connections for some pages. |
+| `pages_blocked` | archive.org refused this machine's requests or connections for some pages. |
 | `pages_abandoned` | archive.org cut the connection on nearly every request; the scan stopped asking. |
 | `pages_truncated` | Some pages were downloaded without their end. |
 | `extraction_truncated` | Some pages were read up to the size limit only. |

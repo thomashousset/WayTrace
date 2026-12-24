@@ -13,7 +13,7 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate, identity, url_inventory
+from services import archive_events, archive_health, archive_rate, identity, refusals, url_inventory
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
 # Retry-After is read and bounded here exactly as it is for a page.
@@ -44,6 +44,7 @@ class CdxBlocked(RuntimeError):
 
 
 _BLOCKED_REASON = "archive.org refused the connection: this server's address looks blocked"
+_WALL_REASON = "archive.org refused the connection to its index: a web page came back instead"
 
 
 def _asked_pause(headers) -> float | None:
@@ -455,7 +456,8 @@ async def _record_index_failure(
     rejected".
     """
     if isinstance(exc, aiohttp.ClientResponseError):
-        kind = archive_events.classify_status(exc.status) or "http_5xx"
+        kind = archive_events.classify_status(exc.status) or (
+            "http_refused" if exc.status in refusals.REFUSAL_STATUSES else "http_5xx")
         status = exc.status
     else:
         kind = archive_events.classify_exception(exc)
@@ -466,6 +468,19 @@ async def _record_index_failure(
         rate_at_event=archive_rate.current_rate_per_minute(),
         domain=domain,
     )
+
+
+async def _met_a_wall(raw: bytes, resp, domain: str, endpoint: str, started: float) -> bool:
+    """True when a web page came back in place of the index: a block page
+    answered with a 200, or an error. Reported as a refusal
+    (services/refusals.py): it used to reach no breaker, and the fallback
+    query left at once."""
+    if raw.lstrip()[:1] != b"<":
+        return False
+    await refusals.met(
+        domain, endpoint=endpoint, status=resp.status, headers=resp.headers,
+        elapsed_ms=int((time.monotonic() - started) * 1000))
+    return True
 
 
 def build_cdx_params(
@@ -1053,6 +1068,9 @@ async def _fetch_cdx_live(
                         "CDX returned malformed JSON for {} at char {} and could not be salvaged",
                         domain, exc.pos,
                     )
+                    if await _met_a_wall(raw, resp, domain, "cdx", _attempt_start):
+                        _remember_unanswered(domain, collapse, "blocked", _WALL_REASON)
+                        raise CdxBlocked(_WALL_REASON) from exc
                     raise RuntimeError(
                         f"CDX returned malformed JSON at position {exc.pos}"
                     ) from exc
@@ -1285,6 +1303,7 @@ async def _fetch_cdx_resume(
         except json.JSONDecodeError as exc:
             data = _salvage_partial_cdx_json(raw, exc, domain)
             if data is None:
+                await _met_a_wall(raw, resp, domain, "cdx_resume", _attempt_start)
                 logger.warning(
                     "CDX resume page {} returned malformed JSON; stopping pagination", page + 1,
                 )

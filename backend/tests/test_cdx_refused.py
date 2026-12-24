@@ -151,7 +151,7 @@ async def test_a_refused_domain_is_not_asked_again(monkeypatch, events):
             await cdx.fetch_cdx_snapshots("x.com", use_cache=False, retries=2)
         assert "403" in str(exc.value)
     assert session.get.call_count == 1
-    assert events == ["http_5xx"]
+    assert events == ["http_refused"]
 
 
 @pytest.mark.asyncio
