@@ -170,6 +170,20 @@ def test_what_an_address_says_is_not_said_by_a_copy_of_the_page_elsewhere(scan):
     assert _jane(results)["pages"] == "1,4,6"
 
 
+def test_two_captures_without_a_digest_are_not_the_same_page(scan):
+    """"-" is how the index says that it has none: two of them were taken for
+    one content, and an address seen in 2012 was "still there" in 2023, on
+    the word of a capture nobody read and that no longer shows it."""
+    caps = [cap("20120601", W + "/contact", JANE, digest="-"), cap("20230601", W + "/contact", "nouvelle page", digest="-"),
+            cap("20230601", f"https://{D}/contact", "parking", digest="-"), OTHER]
+    results, job, _ = scan(caps)
+    jane = _jane(results)
+    assert job["meta"]["pages_same_content"] == 0
+    assert (jane["last_seen"], jane["pages"]) == ("2012-06", "1") and _said(jane) == ("unread", "2012-06-01")
+    # One capture nobody read, not two: nothing says the bare domain is the same site.
+    assert jane["unread"] == 1
+
+
 def test_what_was_not_asked_for_does_not_count_as_read(scan):
     results, job, _ = scan([*YEARS, OTHER], date_to="2015-12")
     jane = _jane(results)
