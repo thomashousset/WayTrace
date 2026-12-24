@@ -969,6 +969,7 @@ const I18N_EN = {
   'st.peak': "{n} in {m}",
   'st.how': "One layer per year of appearance. Click a year, or drag over several, to filter.",
   'filter.bad': "Not understood, and left out of the search: {q}",
+  'filter.late': "This search takes too long: it stopped after {n} of the {m} findings. Make it more precise.",
   'filter.pages': "Search the text of the pages",
   'rp.hl.others': "and {n} more",
   'rp.hl.values': "Values",
@@ -2166,6 +2167,7 @@ const I18N = {
     'st.peak': "{n} en {m}",
     'st.how': "Une couche par année d'apparition. Cliquez une année, ou glissez sur plusieurs, pour filtrer.",
     'filter.bad': "Pas compris, et laissé hors de la recherche : {q}",
+    'filter.late': "Cette recherche est trop longue : elle s'est arrêtée après {n} trouvailles sur {m}. Précisez-la.",
     'filter.pages': "Chercher dans le texte des pages",
     'rp.hl.others': "et {n} autres",
     'rp.hl.values': "Valeurs",
@@ -7836,14 +7838,24 @@ const _r2Read = {
   },
 };
 let _r2CatWords = {};
-let _r2Q = { text: null, fn: null, errors: [], words: [] };
+/* What the search keeps, worked out once per query and read by every count,
+   list and group: a render asks for it a dozen times. A search that takes
+   too long stops there and says how far it went. */
+const R2_SEARCH_MS = 250;
+let _r2Q = { text: null, of: null, hits: new Set(), errors: [], words: [], read: 0 };
 function _r2Matcher() {
   const text = (report2State.filter || '').trim();
-  if (_r2Q.text !== text) {
-    const q = Query.parse(text);
-    _r2Q = { text, errors: q.errors, words: q.terms.filter(k => k.kind === 'word' && !k.neg).map(k => k.value), fn: Query.matcher(q, _r2Read) };
+  if (_r2Q.text !== text || _r2Q.of !== _r2.findings) {
+    const q = Query.parse(text), fits = Query.matcher(q, _r2Read), hits = new Set(), t0 = performance.now();
+    let read = 0;
+    for (const f of _r2.findings) {
+      if (performance.now() - t0 > R2_SEARCH_MS) break;
+      if (fits(f)) hits.add(f);
+      read += 1;
+    }
+    _r2Q = { text, of: _r2.findings, hits, errors: q.errors, words: q.terms.filter(k => k.kind === 'word' && !k.neg).map(k => k.value), read };
   }
-  return _r2Q.fn;
+  return (f) => _r2Q.hits.has(f);
 }
 /* The captures a value was seen on. job.pages is the table of the captures
    read, oldest first, and a finding's "pages" the runs of its numbers in it
@@ -9108,7 +9120,8 @@ function report2RenderMain() {
       + (only ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterWiden()">${esc(t('filter.widen'))}</button>` : '')
       + (_r2Q.words.length && !IS_EXPORT ? ` <button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(_r2Q.words.join(' '))})">${esc(t('filter.pages'))}</button>` : '')
       + ` <button type="button" class="btn-link r2-filterbtn" onclick="report2FilterClear()">${esc(t('filter.clear'))}</button></p>`
-      + (_r2Q.errors.length ? `<p class="r2-qerr" role="alert">${esc(t('filter.bad').replace('{q}', () => _r2Q.errors.join(' ')))}</p>` : '');
+      + (_r2Q.errors.length ? `<p class="r2-qerr" role="alert">${esc(t('filter.bad').replace('{q}', () => _r2Q.errors.join(' ')))}</p>` : '')
+      + (_r2Q.read < _r2.findings.length ? `<p class="r2-qerr" role="alert">${esc(t('filter.late').replace('{n}', nfmt(_r2Q.read)).replace('{m}', nfmt(_r2.findings.length)))}</p>` : '');
     main.innerHTML = line + (only ? report2CatBlock(only) : report2ListBlock());
     _r2AfterRows(main);
     _r2Announce(said);
@@ -9248,7 +9261,7 @@ function _r2Rows(list, from) {
       + `<td class="c-state">${_r2StateTag(f)}</td>`
       + `<td class="c-occ t-num">${nfmt(_r2Captures(f))}</td>`
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
-      + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
+      + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
       + `<button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}" title="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td>`
       + `</tr>`;
   }).join('');
@@ -9296,7 +9309,7 @@ function _r2GroupRow(g, multi) {
   return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols(multi)}"><span class="r2-gl">${esc(g.label)}</span>`
     + `<span class="r2-gn">${esc(t(n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(n)))}</span>`
     + (g.term ? `<button type="button" class="btn-link" onclick="report2AddTerm(${jsArg(g.term[0])}, ${jsArg(g.term[1])})">${esc(t('rp.g.only'))}</button>` : '')
-    + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener">${esc(t('rp.fd.open'))}</a>` : '')
+    + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener noreferrer">${esc(t('rp.fd.open'))}</a>` : '')
     + `</th></tr>`;
 }
 function report2SetGroup(v) { report2State.group = R2_GROUPS.includes(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
@@ -9968,7 +9981,7 @@ function makeSourceLink(f) {
     const isArchive = url.includes('web.archive.org');
     const label = isArchive ? 'archive' : 'view';
     const cls = isArchive ? 'src-link' : 'src-link cc';
-    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
+    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener noreferrer" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
   }
   return '';
 }
@@ -10411,7 +10424,7 @@ function renderFindingDrawer(finding) {
   const pages = _r2PagesOf(f);
   const day = (ts) => /^\d{8}/.test(ts) ? `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}` : String(ts || '');
   const line = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : '';
-  const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener">${esc(label)}</a>` : esc(label);
+  const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
   const addrs = [...new Set(_r2Read.pages(f))];
   const hosts = [...new Set(addrs.map(u => u.split('/')[0]))];
@@ -10468,9 +10481,16 @@ function _noteName(k) {
   const n = 'note.' + k, w = t(n);
   return w !== n ? w : k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 }
+/* What the extractor noted is text, an address included: most of those are the
+   target's own (its site, its console at a provider), and opening one writes
+   the reader's visit in its logs. It is offered to copy. */
 function _r2NoteHTML(v) {
   const s = String(v);
-  return /^https:\/\/[^\s]+$/.test(s) && _safeHref(s) ? `<a href="${_safeHref(s)}" target="_blank" rel="noopener">${esc(_r2Short(s, 90))}</a>` : `<code>${esc(_r2Short(s, 400))}</code>`;
+  return `<code>${esc(_r2Short(s, 400))}</code>` + (/^https?:\/\//i.test(s) ? ` <button type="button" class="r2-copy" data-copy="${escAttr(s)}" onclick="report2CopyThis(this)" title="${escAttr(t('Copy'))}" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>` : '');
+}
+// A value written on the button that copies it.
+function report2CopyThis(btn) {
+  copyText(btn.dataset.copy || '', null).then(ok => showToast(ok ? t('Copied') + ' ✓' : t('Copy failed'))).catch(() => {});
 }
 
 // The value of the open detail, to the clipboard.

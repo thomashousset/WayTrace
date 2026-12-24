@@ -83,15 +83,45 @@ def test_both_languages_work_in_either_interface():
 def test_a_regular_expression_and_the_ones_refused():
     out = module("query.js", r"""
       const p = (q) => { const r = M.parse(q); return [r.terms.length, r.errors.length]; };
-      out = { ok: p('/adm(in|inistration)$/'), path: M.parse('/wp-admin/x').terms[0].kind, dir: M.parse('/wp-admin/').terms[0].kind,
-              nested: p('/^(a+)+$/'), alternation: p('/(a|aa)+$/'), backref: p('/(a)\\1/'), broken: p('/(unclosed/'), long: p('/' + 'a?'.repeat(150) + '/') };""")
-    assert out["ok"] == [1, 0]
+      out = { ok: p('/adm(in|inistration)$/'), ip: p('/(\\d{1,3}\\.){3}\\d+/'), path: M.parse('/wp-admin/x').terms[0].kind, dir: M.parse('/wp-admin/').terms[0].kind,
+              why: ['(a)\\1', '(?=a)b', '(unclosed', 'a**', 'a?'.repeat(150), '(a{99}){99}'].map(s => M.expression(s).why) };""")
+    assert out["ok"] == out["ip"] == [1, 0]
     # A path is a word, not an expression.
     assert out["path"] == out["dir"] == "word"
-    # A query also arrives by address: what could freeze the reader's tab is
-    # refused and named, never run.
-    for name in ("nested", "alternation", "backref", "broken", "long"):
-        assert out[name] == [0, 1], name
+    # What the engine does not know is refused and named.
+    assert out["why"] == ["back", "look", "bad", "bad", "long", "big"]
+
+
+@needs_node
+def test_an_expression_matches_what_the_browser_would():
+    out = module("query.js", r"""
+      const patterns = ['(\\d{1,3}\\.){3}\\d+', '^/docs/.*-\\d{4}\\.xlsx?$', '\\.(xlsx?|csv|sql|zip|bak)(\\.gz)?$', '[a-z]+(-[a-z]+)+', '\\bacme\\b',
+        '[^a-z]{2,3}', 'a{0,2}b', '^$', '[\\w.-]+@[\\w-]+\\.[a-z]{2,}', '(?:ab){2}|x+?y', '\\W\\D', '[A-C-]', 'É', '(a*)*b', '.\\s.'];
+      const texts = ['', '10.12.4.17', '/docs/audit-interne-2013.xlsx', '/backup/clients_2010.sql.gz', 'acme-industries', 'the ACME site', 'acmesque', 'x y\\nz',
+        'jane@a.example', 'ABAB', 'xxy', 'aab', '--', 'été', '{a}', '12-34', 'b'];
+      out = [];
+      for (const s of patterns) { const mine = M.expression(s), theirs = new RegExp(s, 'i'); for (const x of texts) if (mine.test(x) !== theirs.test(x)) out.push([s, x]); }""")
+    assert out == []
+
+
+@needs_node
+def test_no_expression_can_hold_the_tab():
+    """A query arrives by address. Each of these holds the engine of the
+    browser for seconds to centuries on one value of five hundred letters."""
+    out = module("query.js", r"""
+      const texts = ['a'.repeat(5000), 'a1.-'.repeat(1250), '-a'.repeat(2500) + '!'];
+      out = ['(a+)+$', '((a+)b?)+$', '.*.*.*.*!', '(a|aa)+$', '\\w+a\\w+a\\w+a\\w+!', 'a?'.repeat(58) + '!', '(a|a)'.repeat(23) + '!', '((a?){5}){5}!', '(a*)*b', 'a{0,99}a{0,99}!']
+        .map(s => { const re = M.expression(s); let worst = 0; for (const x of texts) { const t = performance.now(); re.test(x); worst = Math.max(worst, performance.now() - t); } return [s, worst]; });""")
+    assert all(ms < 250 for _, ms in out), out
+
+
+@needs_node
+def test_a_search_that_takes_too_long_stops_and_says_so():
+    out = page("""page.run("_r2Read.text = (f) => { const t = Date.now(); while (Date.now() - t < 100); return ''; }");
+      page.run("report2State.filter = 'jane'"); page.run('report2Render()');
+      out.read = page.run('_r2Q.read'); out.html = page.el('r2-main').innerHTML;""", JOB)
+    assert 0 < out["read"] < 6
+    assert f"it stopped after {out['read']} of the 6 findings" in out["html"]
 
 
 @needs_node
