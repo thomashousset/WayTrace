@@ -252,8 +252,10 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
 | `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
 | `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
+| `GET /api/s/{url_id}/elsewhere` | The findings of this scan that the scans of other domains have too. See [Across scans](#across-scans). |
 | `GET /api/s/{url_id}/favicons/{n}` | A favicon the scan downloaded to hash it, kept so the report shows it from this instance rather than from web.archive.org. `n` is the finding's `image` (see [SCHEMA.md](SCHEMA.md)). The body is the icon as archived, sent as `image/png`, `image/gif`, `image/jpeg`, `image/webp` or `image/x-icon`, the type told by its first bytes, with `X-Content-Type-Options: nosniff`. `404` for a number the scan did not keep. |
-| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons and list of captures included. |
+| `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons, list of captures and index of values included. |
+| `POST /api/search` | The scans that have a value. See [Across scans](#across-scans). |
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
 | `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
 
@@ -554,6 +556,85 @@ default, 50 at most), the other completed, unexpired scans of the domain:
 scans the "already scanned" guardrail would hand the asker and no more: on
 this build, which has no accounts, the scans of the instance; for a scan
 owned by an account, nothing to anyone else.
+
+## Across scans
+
+At the end of a scan, the values that name somebody or something are written in
+an index: e-mails, phone numbers, people, companies, accounts, identifiers,
+fingerprints. [SCHEMA.md](SCHEMA.md#values-compared-between-scans) lists the
+categories, those left out and why, and when two values are the same one. Both
+routes read that index and send nothing anywhere. It holds 5000 values a scan
+at most, and goes with the scan.
+
+A scan saved before 3.1 is indexed by the hourly housekeeping, which also runs
+when the server starts, after it has started answering.
+
+### GET /api/s/{url_id}/elsewhere
+
+The findings of a scan that the scans of other domains have too. Two scans of
+one domain do not count, nor do a domain and its own subdomain.
+
+```json
+{
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "domain": "acme-industries.example",
+  "available": true,
+  "values": [
+    {
+      "category": "emails", "at": 32, "domains": 1,
+      "scans": [
+        {
+          "url_id": "x0Jm4fJq1cVbYt7uQeWnR2sK", "domain": "meridian-outillage.example",
+          "completed_at": "2026-12-20T06:02:44Z", "category": "emails", "at": 1,
+          "first_seen": "2009-03", "last_seen": "2016-02",
+          "presence": "present", "presence_at": "2016-02-12"
+        }
+      ]
+    }
+  ],
+  "domains": [{ "domain": "meridian-outillage.example", "values": 15 }]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `available` | `false` while the scan is not indexed: it has just ended, it was saved by an earlier version and waits its turn, or it is not one of the asker's. `values` and `domains` are then empty. |
+| `values[].category`, `values[].at` | The finding, by its category and its place in `results[category]`, from 0. A value is not repeated here: two findings may be written the same, and a secret is not written at all. |
+| `values[].domains` | How many other domains have it. `scans` lists 50 of them at most, the earliest seen first. |
+| `values[].scans[]` | One entry per other domain, its latest scan that has the value: the finding there (`category`, `at`), over which period and in what state. `presence` has the values of the [JSON Lines field](SCHEMA.md#a-finding-line) of that name. |
+| `domains` | Every other domain, with how many findings it shares, the most first. |
+
+`/s/{url_id}?at={category}.{at}`, after the `#`, opens a report on that finding.
+
+### POST /api/search
+
+The scans that have a value, or a value that holds a text.
+
+```bash
+curl -s localhost:8000/api/search -H 'Content-Type: application/json' \
+  -d '{"q": "p.lefebvre@acme-industries.example"}'
+```
+
+| Field of the request | Meaning |
+|---|---|
+| `q` | What to look for, 3 characters at least (`422` with `error: "too_short"` otherwise), 500 at most. Several words must all be in the value. A phone number is found however it is written, a company by its SIREN, SIRET or VAT number, a profile by its address. A secret is found by its fingerprint, computed here from the whole of it: a part finds nothing. |
+| `limit` | Lines at most, a line being a value in a scan: 200 by default, 1000 at most. |
+
+It is a `POST`, though it changes nothing, so that what is looked for does not
+end up in the address, hence in the log of a proxy.
+
+| Field of the answer | Meaning |
+|---|---|
+| `query` | `q`, as it was sent. |
+| `values[]` | One entry per value: `value` as a report writes it (a secret by its name and its fingerprint), `category`, `kind`, the kind it is compared as, and `scans`, the newest first, each with the fields of `values[].scans[]` above and its own `value`. A value found whole comes first, then those that the most domains have. |
+| `count`, `truncated` | Lines in the answer, and whether there were more. |
+| `searched` | Scans searched. |
+| `waiting` | Scans that are not indexed yet, and were not searched. |
+| `cut` | Scans that had more than 5000 values: some of theirs may be missing. |
+
+Both show the scans of whoever asks and no others: on this build, which has no
+accounts, those of the instance. For a scan owned by an account, `elsewhere`
+answers anybody else as if the scan were not indexed.
 
 ## Status
 
