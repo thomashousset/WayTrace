@@ -6,6 +6,7 @@ import json
 from contextlib import asynccontextmanager
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -1334,6 +1335,11 @@ async def _scan_pipeline(
             # by the per-page ceiling. All zero and empty on an ordinary scan.
             # A value last seen on such a page is not proof that it was removed.
             "extraction": summarize_extraction_limits(pages),
+            # Captures read that are not the page of the site (an anti-robot
+            # screen, an outage, an empty application shell), by kind: they
+            # prove nothing about the values they lack.
+            "pages_inconclusive": dict(Counter(
+                p["not_the_page"] for p in pages if p.get("not_the_page"))),
             # What the download cost archive.org: requests sent, redirect
             # hops and retries included, and connections opened.
             "requests_sent": scrape_stats.get("requests"),
