@@ -1227,7 +1227,7 @@
        not ask for a decision, so it must not compete with the button. */
     .scope-terms { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
     .scope-terms a { color: var(--text-dim); }
-    .scope-terms.is-narrow { display: none; }
+    .scope-terms.is-narrow, .sc-note.is-narrow { display: none; }
 
     @media (max-width: 1023px) {
       .sc-depths .d-name { width: auto; }
@@ -1243,7 +1243,11 @@
       .sc-depths .depth-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--sp-3); padding: var(--sp-2) var(--gutter); margin-inline: calc(var(--gutter) * -1); background: var(--row-bg); border-bottom: 1px solid var(--border-subtle); }
       .sc-depths .depth-row:first-child { border-top: 1px solid var(--border); }
       .sc-depths .depth-row > td { display: block; width: auto; height: auto; padding: 2px 0; border: 0; background: none; }
-      .sc-depths .depth-row > .d-name { white-space: normal; }
+      /* "Recommended" under the name when it does not fit beside it, not under the box. */
+      .sc-depths .depth-row > .d-name { padding-left: 28px; text-indent: -28px; white-space: normal; }
+      .sc-depths .d-name > * { text-indent: 0; }
+      .sc-depths .d-name label { margin-right: var(--sp-2); }
+      .sc-depths .d-reco { display: inline-block; margin-left: 0; }
       .sc-depths .d-pages::after { content: " " attr(data-u); }
       .sc-depths .d-desc, .sc-depths .is-over .d-time { grid-column: 1 / -1; }
       .set-sum { grid-template-columns: 16px auto minmax(0, 1fr); min-height: 48px; padding-inline: 0; }
@@ -1273,8 +1277,9 @@
       .scope-output .scope-cap-note[hidden] ~ .scope-say, .scope-output .scope-cap-note[hidden] ~ .scope-launch { grid-row: 1; }
       /* The bar keeps to one line: the terms are read right above it. */
       .scope-output .scope-terms { display: none; }
-      .scope-terms.is-narrow { display: block; margin-bottom: var(--sp-4); }
-      .scope-output .sum-queue { display: none; }
+      .scope-terms.is-narrow, .sc-note.is-narrow { display: block; }
+      .scope-terms.is-narrow { margin-bottom: var(--sp-4); }
+      .scope-output :is(.sum-queue, .sum-same) { display: none; }
     }
 
     /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH =====
@@ -1499,6 +1504,7 @@
     .history-title { font-weight: var(--fw-medium); letter-spacing: normal; }
     .hist-bar { margin-bottom: var(--sp-3); }
     .hist-bar .ms-filter { width: min(100%, 320px); height: var(--h-md); }
+    @media (max-width: 639px) { .hist-bar .ms-filter { width: 100%; } }
     /* The page already says where to start: not twice. */
     .history-page:has(.hist-empty .btn-primary) .history-header .btn { display: none; }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
@@ -1771,6 +1777,8 @@
       .dt.cmp-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; }
       .cmp-dt .cmp-c-v, .cmp-dt .cmp-c-a { flex: 1 1 100%; }
       .cmp-dt td:empty { display: none; }
+      /* What changed follows the word that says it did. */
+      .cmp-dt .cmp-c-d:empty + .cmp-c-a { flex: 1 1 0; min-width: 0; }
     }
 
     /* ===== COMMON CRAWL (only when the instance offers it) ===== */
@@ -2481,8 +2489,11 @@
     .r2-dsp { width: min(480px, calc(100vw - 2 * var(--gutter))); max-height: calc(100vh - 120px); overflow-y: auto; padding: var(--sp-2) var(--sp-4) var(--sp-3); }
     .dsp { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
     .dsp-f { min-width: 0; padding: var(--sp-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); }
+    /* Floated, a legend stands inside the padding of its block; as the
+       browser draws it, it sits on the line above. */
     .dsp-f legend { float: left; width: 104px; padding: 3px 0; color: var(--text-dim); }
-    .dsp-f.is-list legend, .dsp-f.is-cols legend { float: none; width: auto; padding: 0; }
+    .dsp-f:is(.is-list, .is-cols) legend { grid-column: 1 / -1; width: auto; }
+    .dsp-f.is-list { display: grid; }
     .dsp-f:not(.is-list):not(.is-cols) { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
     .dsp-f.is-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-3); }
     .dsp-f.is-cols:disabled { opacity: .55; }
