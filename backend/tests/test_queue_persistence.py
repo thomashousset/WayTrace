@@ -73,6 +73,22 @@ async def test_running_job_restored_as_queued(tmp_db):
 
 
 @pytest.mark.asyncio
+async def test_a_restored_job_holds_everything_a_new_one_does(tmp_db):
+    """update_job only writes the keys a job already has. A restored job had
+    no "pages": a scan run after a restart was saved without the captures its
+    findings number, and every proof of its report led nowhere."""
+    s1 = JobStore()
+    first = await s1.create_job("mid.com", "1.1.1.1")
+    s2 = JobStore()
+    assert await s2.restore_pending_jobs() == 1
+    restored = await s2.get_job(first["job_id"])
+    assert set(await s1.get_job(first["job_id"])) <= set(restored)
+    table = [["20120101000000", "http://mid.com/", None]]
+    await s2.update_job(first["job_id"], pages=table)
+    assert (await s2.get_job(first["job_id"]))["pages"] == table
+
+
+@pytest.mark.asyncio
 async def test_migration_v7_idempotent_after_partial_apply(tmp_path):
     """A crash between v7's ALTERs and the version bump must not crash-loop:
     re-running init_db on a DB already carrying the new columns is a no-op."""

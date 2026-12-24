@@ -249,6 +249,7 @@ class JobStore:
                 "updated_at": datetime.now(timezone.utc),
                 "meta": None,
                 "results": None,
+                "pages": None,
                 "live_counts": None,
                 "live_preview": None,
                 "live_history": None,
