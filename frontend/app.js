@@ -12021,7 +12021,18 @@ function _r2Near(f) {
   return (f._near = out);
 }
 let _fdAll = false;
-function report2NearAll() { _fdAll = true; const f = _r2.findings[_r2.openIdx]; if (f) { renderFindingDrawer(f); _fdAll = false; } }
+function report2NearAll() {
+  const f = _r2.findings[_r2.openIdx], body = document.getElementById('fd-body');
+  if (!f || !body) return;
+  // The button is gone with the detail it stood in: the first of the lines it
+  // brings takes the focus, in the list it was under.
+  const at = document.activeElement?.closest('#fd-body .fd-dl > div'), lines = () => [...body.querySelectorAll('.fd-dl > div')];
+  const list = () => (at ? lines()[k]?.querySelectorAll('.fd-nv button') : body.querySelectorAll('.is-near .fd-cooccur-item')) || [];
+  const k = at ? lines().indexOf(at) : -1, had = list().length;
+  _fdAll = true;
+  try { renderFindingDrawer(f); } finally { _fdAll = false; }
+  _r2Refocus(null, list()[had] || '#fd-body .fd-hero-value');
+}
 
 /* ---- What a finding shares ----
    Groups of findings, one line each: what is in common, its value, how many

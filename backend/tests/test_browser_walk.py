@@ -104,3 +104,10 @@ out.nothing = page.run('_isTyping(null)');
 """)
     assert [k for k, typing in out.items() if typing] == ["INPUT text", "INPUT search", "TEXTAREA ", "SELECT "]
     assert "const isTyping = _isTyping(document.activeElement);" in APP
+
+
+def test_the_rest_of_a_list_takes_the_keyboard_with_it():
+    # detail-follow-and-back: "Show all" draws the whole detail again, itself
+    # included, and the focus fell on nothing.
+    body = _fn("report2NearAll")
+    assert body.index("renderFindingDrawer(f)") < body.index("_r2Refocus(null, list()[had]")
