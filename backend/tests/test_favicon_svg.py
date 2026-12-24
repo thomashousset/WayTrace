@@ -1,19 +1,13 @@
 """The SVG favicon carries no background, so it has to carry its own contrast.
 
-The mark is two strokes: one in the accent orange, one in the near-white the
-interface uses for bright text. Behind the opaque rounded square that used to
-sit under it, both read. Without the square, on a browser tab in light mode,
-the near-white stroke lands on near-white and half the mark disappears: what
-is left is an orange tick, which is not the logo.
+The mark is four layers of ground (tools/brand/icons.py). It lies on whatever
+colour the browser gives its tabs, and an SVG may carry a style sheet whose
+prefers-color-scheme is evaluated by the browser that paints the tab: a light
+tab gets the colours of the light face, deeper than those of the dark one.
 
-A PNG cannot do anything about that. An SVG can, because it may carry a style
-sheet, and prefers-color-scheme is evaluated by the browser that paints the
-tab. So the background goes, the mark grows into the margin the square used
-to occupy, and the light stroke flips dark when the tab is light.
-
-The PNG and .ico variants deliberately keep their square: apple-touch-icon
-and the maskable icons are required by their platforms to be opaque, and the
-small PNGs are the fallback for browsers that do not paint SVG favicons.
+The PNG and .ico variants are the fallback for browsers that do not paint SVG
+favicons. apple-touch-icon and the maskable icons keep an opaque ground, which
+their platforms require.
 """
 import re
 from pathlib import Path
@@ -40,17 +34,15 @@ def test_the_mark_uses_the_space_the_square_left() -> None:
     )
 
 
-def test_the_light_stroke_flips_dark_on_a_light_tab() -> None:
-    assert "prefers-color-scheme: light" in _SVG, (
-        "without this the near-white stroke vanishes on a light browser tab"
-    )
-    # The rule has to drive the stroke that would otherwise disappear, and the
-    # accent one must be left alone: it reads on both.
+def _fills(block: str) -> dict[str, str]:
+    return dict(re.findall(r"\.(l\d)\{fill:(#[0-9A-Fa-f]{6})\}", block))
+
+
+def test_every_layer_has_a_colour_for_a_light_tab() -> None:
     style = _SVG[_SVG.index("<style"):_SVG.index("</style>")]
-    assert "#E87A48" not in style, "the accent stroke needs no adaptation"
-    assert re.search(r"prefers-color-scheme:\s*light[^}]*\{[^}]*stroke:", style), (
-        "the light-scheme rule must set a stroke"
-    )
+    dark, light = style.split("@media (prefers-color-scheme: light)")
+    assert len(_fills(dark)) == 4 and set(_fills(dark)) == set(_fills(light))
+    assert all(_fills(dark)[k] != _fills(light)[k] for k in _fills(dark))
 
 
 def test_the_platform_icons_keep_their_background() -> None:
