@@ -47,7 +47,7 @@ from services.extractor import guards
 from services.extractor.favicon_extract import is_image
 from services.extractor.kept import left_out
 from services.extractor.assigned_secrets_extract import mask_secrets
-from services.extractor.page_secrets import secrets_of, without
+from services.extractor.page_secrets import hide_secrets, without
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.captures import (
     capture_table, forget_captures, identical_captures, last_read, pack_table,
@@ -93,10 +93,14 @@ def _searchable_text(html: str | None) -> str:
     back in the results of a search. The secrets are looked for in the page
     itself, where their name and their value still have their tags between
     them ("DB_PASSWORD" in one cell, its value in the next), then in the text."""
-    text = _visible_text(html)
+    if not html:
+        return ""
+    page = guards.regex_text(html)
+    masked, secrets = hide_secrets(page)
+    text = _visible_text(masked + html[len(page):])
     if not text:
         return ""
-    text = without(text, secrets_of(guards.regex_text(html)))
+    text = without(text, secrets)
     return mask_secrets(mask_url_passwords(text))[:FTS_MAX_CHARS_PER_PAGE]
 
 
