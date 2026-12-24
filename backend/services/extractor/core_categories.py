@@ -302,6 +302,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("comment", "")[:200],
         extract="extract:_cat_html_comments",
         rules=LEGACY, value_doc="`comment`, first 200 characters",
+        other_fields="`has_credentials`, `secret_sha8`",
     ),
     CategorySpec(
         name="meta_info", level="BACKGROUND", group="content",

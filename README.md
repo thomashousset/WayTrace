@@ -3,7 +3,7 @@
 **English** · [Français](README.fr.md)
 
 Reconstruct what a domain published, and then deleted, from the pages the
-Wayback Machine kept. 70 categories of findings, each dated with the month it
+Wayback Machine kept. 71 categories of findings, each dated with the month it
 first appeared and the month it was last seen.
 
 **No API key. No traffic to the target.** Every byte comes from archive.org.
@@ -174,13 +174,13 @@ has the rest.
 
 ## What it extracts
 
-70 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
+71 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
 
 | | |
 |---|---|
 | **Identity** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Leaks** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
+| **Leaks** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Stack and SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Tracking** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
@@ -220,7 +220,7 @@ read without it. A value that was simply not seen again carries no such claim.
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     70 category modules, regex plus selectolax DOM parsing
+4. extractor/     71 category modules, regex plus selectolax DOM parsing
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. No JavaScript framework and no build

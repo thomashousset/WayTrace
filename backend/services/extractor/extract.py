@@ -53,11 +53,8 @@ from .patterns import (
     TRACKER_PATTERNS,
 )
 from .adsense_extract import extract_adsense_ids
-from .connstring_extract import (
-    _split_userinfo,
-    extract_connection_strings,
-    mask_connection_strings,
-)
+from .comment_credentials import read_comment
+from .connstring_extract import _split_userinfo, extract_connection_strings
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
 from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
@@ -1582,12 +1579,13 @@ def _iter_html_comments(raw: str):
 
 
 def _cat_html_comments(ctx: ExtractionContext) -> None:
+    from .assigned_secrets_extract import mask_secrets
     for body in _iter_html_comments(ctx.raw_text):
         comment = body.strip()
         if len(comment) < 10 or len(comment) > 500:
             continue
-        if "://" in comment:
-            comment = mask_connection_strings(comment)
+        comment, credential = read_comment(comment)
+        comment = mask_secrets(comment)
         lower = comment.lower()
         if any(lower.startswith(exc) for exc in _COMMENT_EXCLUDE):
             continue
@@ -1598,7 +1596,8 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
         key = comment[:80].lower()
         update_entity(
             ctx.accum["html_comments"], key, ctx.month,
-            {"comment": comment[:300]},
+            {"comment": comment[:300], "has_credentials": True, "secret_sha8": credential} if credential
+            else {"comment": comment[:300]},
         )
 
 
