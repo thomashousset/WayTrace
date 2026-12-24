@@ -534,6 +534,17 @@ _MAX_PENDING_HTML_CHARS = 8_000_000
 _BATCH_MAX_HTML_CHARS = 2_000_000
 # Extraction pace assumed until one has been measured, on the slow side.
 _ASSUMED_SECONDS_PER_CHAR = 20e-6
+# A page still being extracted after this long is left behind: its budget is 15
+# seconds at most (services/extractor/guards.py), so what holds it is something
+# that budget cannot interrupt. The thread cannot be stopped either, and goes
+# on beside the scan: past _MAX_PAGES_LEFT_BEHIND the scan extracts no more.
+_PAGE_STALL_SECONDS = 120.0
+_MAX_PAGES_LEFT_BEHIND = 3
+# How often a page being extracted is looked at.
+_STALL_POLL_SECONDS = 1.0
+# What a scan stopped at its time limit during the extraction has to finalize
+# and save what it extracted, on top of that limit.
+_OVERTIME_SECONDS = 120.0
 # Favicon hashing is best effort: at most this long, and never into the last
 # seconds of the scan, which the highlights, the page index and the save need.
 _FAVICON_MAX_SECONDS = 120.0
@@ -890,6 +901,18 @@ def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict |
     return scan_sources.merge_accums(accum, cc_accum)
 
 
+def _copy_findings(*parts):
+    """A copy of what is being accumulated, taken while a thread left behind
+    on a page may still be writing to it."""
+    for tries_left in range(20, 0, -1):
+        try:
+            return copy.deepcopy(parts)
+        except RuntimeError:       # "dictionary changed size during iteration"
+            if tries_left == 1:
+                raise
+            time.sleep(0.05)
+
+
 async def _scan_pipeline(
     job_id: str, domain: str, start: float,
     config: ScanConfig | None = None,
@@ -908,6 +931,8 @@ async def _scan_pipeline(
     cc_selected: list[dict] = []
     cc_overlap = 0
     cc_stats: dict = {}
+    begun = time.monotonic()
+    overtime = None      # the timer of _OVERTIME_SECONDS, once it runs
 
     try:
         pages_deduped = 0
@@ -1082,6 +1107,11 @@ async def _scan_pipeline(
         _stop = threading.Event()
         # Pace of the extraction so far, to tell whether a page still fits.
         _pace = {"chars": 0, "seconds": 0.0}
+        # What the extraction thread is on: its number, the page of its batch
+        # and since when. A thread left behind on a page keeps its number, so
+        # it finds out that it is no longer the current one, and stops.
+        _work = {"thread": 0, "page": -1, "since": 0.0, "left_behind": 0}
+        received: list[dict] = []      # every page the download handed over
 
         def _fits(html: str) -> bool:
             """Whether this page can be extracted before the deadline, going
@@ -1091,8 +1121,10 @@ async def _scan_pipeline(
             per_char = (_pace["seconds"] / _pace["chars"]) if _pace["chars"] else _ASSUMED_SECONDS_PER_CHAR
             return time.monotonic() + len(html) * per_char <= extract_deadline
 
-        def _process_batch(batch):
-            for p in batch:
+        def _process_batch(batch, number):
+            for i, p in enumerate(batch):
+                if _work["thread"] != number:
+                    return
                 if _stop.is_set() or not _fits(p["html"]):
                     # Downloaded, not extracted: counted in the report.
                     p["unextracted"] = True
@@ -1100,6 +1132,8 @@ async def _scan_pipeline(
                     continue
                 _t0 = time.monotonic()
                 _chars = len(p["html"])
+                _html = p["html"]
+                _work.update(page=i, since=_t0)
                 process_page(p, domain,
                              cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
                              else accum, cat_set, page_seq)
@@ -1111,10 +1145,54 @@ async def _scan_pipeline(
                 # every finding (finalize_accum): kept in the page index, it
                 # came back in the search results. Masked before the cut, so
                 # that a URL cut in two is not left half recognised.
-                p["text"] = mask_url_passwords(_visible_text(p["html"]))[:FTS_MAX_CHARS_PER_PAGE]
+                _text = mask_url_passwords(_visible_text(_html))[:FTS_MAX_CHARS_PER_PAGE]
+                if _work["thread"] != number:
+                    return
+                p["text"] = _text
                 p["html"] = ""
                 _pace["chars"] += _chars
                 _pace["seconds"] += time.monotonic() - _t0
+
+        def _stalled() -> bool:
+            now = time.monotonic()
+            late = min(_FINALIZE_RESERVE_SECONDS, settings.scan_timeout_seconds * 0.05) / 4
+            return now - _work["since"] > _PAGE_STALL_SECONDS or now > extract_deadline + late
+
+        async def _go_on_without_the_thread() -> None:
+            """The extraction thread does not come back: from here on the scan
+            works on a copy of what it has accumulated."""
+            nonlocal accum, cc_accum, page_seq
+            _work["thread"] += 1
+            accum, cc_accum, page_seq = await asyncio.to_thread(
+                _copy_findings, accum, cc_accum, page_seq)
+
+        async def _extract(chunk: list) -> None:
+            """_process_batch on a worker thread, without waiting for ever on
+            a page it does not come back from. That page is counted as not
+            read; the next ones are read by another thread. One page used to
+            hold the whole scan until its time limit, and lose it."""
+            while chunk:
+                _work.update(page=-1, since=time.monotonic())
+                work = asyncio.ensure_future(
+                    asyncio.to_thread(_process_batch, chunk, _work["thread"]))
+                work.add_done_callback(lambda w: w.cancelled() or w.exception())
+                while True:
+                    await asyncio.wait({work}, timeout=_STALL_POLL_SECONDS)
+                    if work.done():
+                        work.result()
+                        return
+                    if _stalled():
+                        break
+                at = max(0, _work["page"])
+                _work["left_behind"] += 1
+                await _go_on_without_the_thread()
+                chunk[at].update(unextracted=True, html="")
+                logger.warning(
+                    "Job {}: page {} left behind after {:.0f}s of extraction",
+                    job_ref(job_id), chunk[at].get("url"), time.monotonic() - _work["since"])
+                if _work["left_behind"] >= _MAX_PAGES_LEFT_BEHIND:
+                    _stop.set()      # the pages left are marked, not read
+                chunk = chunk[at + 1:]
 
         batch: list = []
         batch_chars = 0
@@ -1128,7 +1206,7 @@ async def _scan_pipeline(
             chunk, batch[:] = batch[:], []
             chunk_chars, batch_chars = batch_chars, 0
             try:
-                await asyncio.to_thread(_process_batch, chunk)
+                await _extract(chunk)
             finally:
                 # Extracted or not, these pages no longer hold their HTML.
                 _pending["chars"] -= chunk_chars
@@ -1164,12 +1242,30 @@ async def _scan_pipeline(
                 if item is _DONE:
                     probe.phase("download_seconds", time.monotonic() - _download_started)
                     break
+                received.append(item)
                 if item.get("html") is not None:
                     batch.append(item)
                     batch_chars += len(item["html"])
                 if len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS:
                     await _flush()
             await _flush()  # tail
+        except asyncio.CancelledError:
+            _stop.set()
+            live = await store.get_job(job_id)
+            if (time.monotonic() - begun < settings.scan_timeout_seconds - 0.5
+                    or not live or live.get("status") == "cancelled"):
+                raise
+            # The time limit of the scan, met during the extraction. Every
+            # deadline above ends it sooner, unless something held the whole
+            # process past them (one call that keeps the interpreter lock).
+            # The scan used to be saved as failed with nothing: it is
+            # finished instead, with what was extracted.
+            task = asyncio.current_task()
+            task.uncancel()
+            overtime = asyncio.get_running_loop().call_later(_OVERTIME_SECONDS, task.cancel)
+            logger.warning("Job {} reached its time limit during the extraction: saving what it has",
+                           job_ref(job_id))
+            await _go_on_without_the_thread()
         except BaseException:
             _stop.set()
             raise
@@ -1181,7 +1277,16 @@ async def _scan_pipeline(
                 except (asyncio.CancelledError, Exception):
                     pass
 
-        pages = scrape_task.result()   # full list (incl. failed pages) for meta/FTS
+        if overtime is None:
+            pages = scrape_task.result()   # full list (incl. failed pages) for meta/FTS
+        else:
+            while not _q.empty():
+                if (item := _q.get_nowait()) is not _DONE:
+                    received.append(item)
+            pages = sorted(received, key=lambda p: p.get("timestamp") or "")
+            for p in pages:
+                if p.get("html"):
+                    p.update(unextracted=True, html="")
         # Time spent reading pages, in the extraction thread: it overlaps the
         # download, so the two do not add up to the scan's duration.
         probe.phase("extraction_seconds", _pace["seconds"])
@@ -1401,6 +1506,9 @@ async def _scan_pipeline(
     except Exception as exc:
         logger.error("Scan pipeline error for job {}: {}", job_ref(job_id), exc)
         raise
+    finally:
+        if overtime is not None:
+            overtime.cancel()
 
 
 # ---------------------------------------------------------------------------
