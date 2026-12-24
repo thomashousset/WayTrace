@@ -46,7 +46,23 @@ def test_home_draws_them_on_arrival():
 
 
 def test_a_scan_row_is_a_link():
-    assert '<a class="home-scan" href="#/s/${encodeURIComponent(s.url_id)}">' in _fn("_homeScanRow")
+    # Its domain, stretched over the line by .row-link::after.
+    assert '<a class="row-link" href="#/s/${encodeURIComponent(s.url_id)}"' in _fn("_homeScanRow")
+
+
+def test_the_example_is_said_to_be_one():
+    home = _home()
+    assert re.search(r'data-i18n="home.ex.h">Example: a site that does not exist<', home)
+    # The words come before the drawing, and the drawing is made by the page.
+    assert home.index('id="home-ex-h"') < home.index('id="home-strata"')
+    assert "Scenes.home($('home-strata'))" in _fn("renderHomeExtras")
+
+
+def test_the_findings_are_a_table_with_named_columns():
+    head = _home()[_home().index('home-sample"'):]
+    head = head[:head.index("</thead>")]
+    assert re.findall(r'<th [^>]*data-i18n="([a-z.]+)"', head) == [
+        "tb.cat", "tb.value", "tb.first", "tb.last", "tb.state"]
 
 
 def test_every_new_label_exists_in_both_languages():
@@ -55,5 +71,8 @@ def test_every_new_label_exists_in_both_languages():
     fr = APP[APP.index("const I18N = {"):]
     fr = fr[:fr.index("\n};")]
     for key in ("home.promise", "home.sub2",
-                "home.sample.h", "home.sample.open", "home.scans.h", "home.ago"):
+                "home.sample.h", "home.sample.open", "home.scans.h", "home.ago", "home.field",
+                "home.ex.h", "home.ex.p", "home.ex.aria", "home.ex.redesign", "home.ex.leak", "home.ex.gone",
+                "home.st.live", "home.st.removed", "tier1.LEAK", "tier1.PIVOT", "tier1.CONTEXT", "tier1.BACKGROUND",
+                "tb.cat", "tb.value", "tb.first", "tb.last", "tb.state", "tb.domain", "tb.values", "tb.status", "tb.date"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key

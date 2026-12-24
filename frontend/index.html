@@ -188,8 +188,9 @@
      navigation, and reachable by keyboard through the skip link above. -->
 <main id="wt-main" tabindex="-1">
 <div id="view-home" class="view">
-  <div class="home-hero">
+  <div class="home-page">
     <div class="home-top">
+      <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
       <!-- The version: hover or tap opens what is new in it. -->
       <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
         <button type="button" class="home-ver-btn" onclick="toggleVerPop(event)" aria-expanded="false" aria-controls="home-ver-pop">
@@ -198,40 +199,67 @@
         <div class="home-ver-pop" id="home-ver-pop" role="region" aria-label="What's new" data-i18n-aria="ver.pop"></div>
       </div>
     </div>
-    <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
-    <p class="home-sub" data-i18n-html="home.sub2">Passive recon on what the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain: the emails, accounts, subdomains, keys and internal addresses it exposed, each dated. No request ever reaches the domain.</p>
+    <p class="home-sub" data-i18n-html="home.sub2">WayTrace reads the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.</p>
     <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
-             aria-describedby="home-guide" oninput="homeGuideClear()">
+             aria-label="Domain to scan" data-i18n-aria="home.field" aria-describedby="home-guide" oninput="homeGuideClear()">
       <button class="btn btn-primary btn-lg home-search-btn" type="submit" data-i18n="home.scan">Scan</button>
     </form>
     <!-- Written by homeGuide when the input is not a website: an email address,
          a username, or a platform shared by millions. Stays empty otherwise. -->
     <p class="home-guide" id="home-guide" role="status" aria-live="polite" hidden></p>
 
-    <!-- What a report looks like, with the report's own pieces, before anyone
-         runs anything (UX-08). The rows are an illustration; the link opens
-         the real sample report when the instance keeps one. -->
-    <section class="home-sec home-sample" aria-labelledby="home-sample-h">
-      <div class="home-sec-h">
-        <h2 class="ov" id="home-sample-h" data-i18n="home.sample.h">What a report looks like</h2>
-        <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+    <!-- What WayTrace shows, drawn from a site that does not exist and said to
+         be so (Scenes.home). -->
+    <section class="home-ex" aria-labelledby="home-ex-h">
+      <div class="home-ex-say">
+        <h2 class="sec-h" id="home-ex-h" data-i18n="home.ex.h">Example: a site that does not exist</h2>
+        <p data-i18n="home.ex.p">One layer per year: what the site published that year, and how much of it was left afterwards.</p>
       </div>
-      <div class="card home-sample-rows" id="home-sample-rows"></div>
+      <div id="home-strata"></div>
     </section>
 
-    <!-- The scans of this instance, running ones included, to go back to one
-         (UX-72). Self-hosted only: the hosted build refuses the route. -->
-    <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
-      <div class="home-sec-h">
-        <h2 class="ov" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
-        <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
-      </div>
-      <div class="card home-scan-list" id="home-scan-list"></div>
-    </section>
+    <div class="home-tables">
+      <!-- What a scan brings back, with the columns of a report. The rows are
+           an illustration; the link opens the real sample report when the
+           instance keeps one. -->
+      <section class="home-sec home-sample" aria-labelledby="home-sample-h">
+        <div class="home-sec-h">
+          <h2 class="sec-h" id="home-sample-h" data-i18n="home.sample.h">Examples of findings</h2>
+          <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span></a>
+        </div>
+        <table class="tbl" role="table" aria-labelledby="home-sample-h">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col" class="c-cat" data-i18n="tb.cat">Category</th>
+            <th role="columnheader" scope="col" class="c-val" data-i18n="tb.value">Value</th>
+            <th role="columnheader" scope="col" class="c-first" data-i18n="tb.first">First seen</th>
+            <th role="columnheader" scope="col" class="c-last" data-i18n="tb.last">Last seen</th>
+            <th role="columnheader" scope="col" class="c-state" data-i18n="tb.state">State</th>
+          </tr></thead>
+          <tbody role="rowgroup" id="home-sample-rows"></tbody>
+        </table>
+      </section>
+
+      <!-- The scans of this instance, running ones included, to go back to one
+           (UX-72). Self-hosted only: the hosted build refuses the route. -->
+      <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
+        <div class="home-sec-h">
+          <h2 class="sec-h" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
+          <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span></a>
+        </div>
+        <table class="tbl" role="table" aria-labelledby="home-scans-h">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col" class="c-dom" data-i18n="tb.domain">Domain</th>
+            <th role="columnheader" scope="col" class="c-num" data-i18n="tb.values">Values</th>
+            <th role="columnheader" scope="col" class="c-status" data-i18n="tb.status">Status</th>
+            <th role="columnheader" scope="col" class="c-when" data-i18n="tb.date">Scanned</th>
+          </tr></thead>
+          <tbody role="rowgroup" id="home-scan-list"></tbody>
+        </table>
+      </section>
+    </div>
   </div>
-
 
   <!-- One line where there used to be seven. The status box, the Wayback
        credit, the caption, the version line and two provenance sentences all

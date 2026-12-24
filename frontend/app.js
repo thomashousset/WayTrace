@@ -1071,8 +1071,40 @@ const I18N_EN = {
   'run.q.cancel': "Cancel this scan",
   // Home: the promise, what it does, the preview, the scans.
   'home.promise': "What a domain published, then removed.",
-  'home.sub2': "Passive recon on what the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> kept of a domain: the emails, accounts, subdomains, keys and internal addresses it exposed, each dated. No request ever reaches the domain.",
-  'home.sample.h': "What a report looks like",
+  'home.sub2': "WayTrace reads the pages the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.",
+  'home.field': "Domain to scan",
+  'home.sample.h': "Examples of findings",
+  'home.ex.h': "Example: a site that does not exist",
+  'home.ex.p': "One layer per year: what the site published that year, and how much of it was left afterwards.",
+  'home.ex.aria': "Example, a site that does not exist, from {a} to {b}. Two redesigns, in 2010 and 2017, each remove most of the older values and bring many new ones. An AWS key is published in 2015. An intranet is taken down in 2020.",
+  'home.ex.redesign': "Site redesign",
+  'home.ex.leak': "AWS key published",
+  'home.ex.gone': "Intranet taken down",
+  'home.st.live': "Still there",
+  'home.st.removed': "Removed",
+  // The level of one value, for a reader who does not see its shape.
+  'tier1.LEAK': "Leak",
+  'tier1.PIVOT': "Lead",
+  'tier1.CONTEXT': "Context",
+  'tier1.BACKGROUND': "Background",
+  // The columns of the tables of home, of a running scan and of My scans.
+  'tb.cat': "Category",
+  'tb.value': "Value",
+  'tb.first': "First seen",
+  'tb.last': "Last seen",
+  'tb.state': "State",
+  'tb.domain': "Domain",
+  'tb.outline': "By year",
+  'tb.period': "Period",
+  'tb.values': "Values",
+  'tb.pages': "Pages",
+  'tb.status': "Status",
+  'tb.date': "Scanned",
+  'tb.some': "First values",
+  'tb.acts': "Actions on the scan",
+  'tb.outline_a': "Values on record each year, {a} to {b}",
+  'tb.u_values': "values",
+  'tb.u_pages': "pages",
   'home.sample.open': "Open the sample report",
   'home.scans.h': "Your scans",
   'home.ago': "{a} ago",
@@ -2213,8 +2245,38 @@ const I18N = {
     'run.q.cancel': "Annuler ce scan",
     // Home: the promise, what it does, the preview, the scans.
     'home.promise': "Ce qu'un domaine a publié, puis retiré.",
-    'home.sub2': "De la reconnaissance passive sur ce que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a gardé d'un domaine : les e-mails, comptes, sous-domaines, clés et adresses internes qu'il a exposés, chacun daté. Aucune requête n'atteint le domaine.",
-    'home.sample.h': "À quoi ressemble un rapport",
+    'home.sub2': "WayTrace lit les pages que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a gardées d'un domaine et liste ce qu'elles exposaient : e-mails, comptes, sous-domaines, clés et adresses internes, avec leurs dates. Aucune requête n'atteint le domaine.",
+    'home.field': "Domaine à analyser",
+    'home.sample.h': "Exemples de trouvailles",
+    'home.ex.h': "Exemple : un site fictif",
+    'home.ex.p': "Une couche par année : ce que le site a publié cette année-là, et ce qu'il en restait ensuite.",
+    'home.ex.aria': "Exemple, un site fictif. Période : {a} à {b}. Deux refontes, en 2010 et en 2017, retirent chacune la plupart des anciennes valeurs et en apportent beaucoup de nouvelles. Une clé AWS est publiée en 2015. Un intranet est retiré en 2020.",
+    'home.ex.redesign': "Refonte du site",
+    'home.ex.leak': "Clé AWS publiée",
+    'home.ex.gone': "Intranet retiré",
+    'home.st.live': "Encore là",
+    'home.st.removed': "Retirée",
+    'tier1.LEAK': "Fuite",
+    'tier1.PIVOT': "Piste",
+    'tier1.CONTEXT': "Contexte",
+    'tier1.BACKGROUND': "Décor",
+    'tb.cat': "Catégorie",
+    'tb.value': "Valeur",
+    'tb.first': "Première vue",
+    'tb.last': "Dernière vue",
+    'tb.state': "État",
+    'tb.domain': "Domaine",
+    'tb.outline': "Par année",
+    'tb.period': "Période",
+    'tb.values': "Valeurs",
+    'tb.pages': "Pages",
+    'tb.status': "État",
+    'tb.date': "Scanné",
+    'tb.some': "Premières valeurs",
+    'tb.acts': "Actions sur le scan",
+    'tb.outline_a': "Valeurs relevées chaque année, de {a} à {b}",
+    'tb.u_values': "valeurs",
+    'tb.u_pages': "pages",
     'home.sample.open': "Ouvrir le rapport d'exemple",
     'home.scans.h': "Vos scans",
     'home.ago': "il y a {a}",
@@ -4892,12 +4954,12 @@ function lastScanAge(iso) {
   return t('{n}d ago').replace('{n}', Math.floor(diff / 86400));
 }
 
-/* ---- Home: a report preview and the scans to go back to ----
-   The preview is drawn with the report's own pieces (tier, value, trace,
-   state) from four illustrative rows, so it reads the same as what a scan
-   gives; the link beside it opens the instance's real sample report when
-   /api/example-scan names one. The scans come from /api/local-scans, which
-   the hosted build refuses: the block then stays hidden. */
+/* ---- Home: the example, findings, and the scans to go back to ----
+   The example site is drawn by Scenes.home. Under it, a table of
+   illustrative findings with the columns of a report; the link beside it
+   opens the instance's real sample report when /api/example-scan names one.
+   The scans come from /api/local-scans, which the hosted build refuses: the
+   block then stays hidden. */
 // What a scan brings back, drawn on the fly from templates: about two hundred
 // illustrative findings over fictional companies, so the preview can turn
 // for minutes without showing the same line twice. Reserved names only
@@ -4913,6 +4975,7 @@ function _homeRand(seed) {
 function _homePool(seed) {
   const r = _homeRand(seed);
   const pick = a => a[Math.floor(r() * a.length)];
+  const cap = w => w[0].toUpperCase() + w.slice(1);
   const hex = n => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(r() * 16)]).join('');
   const up = n => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(r() * 32)]).join('');
   const orgs = ['northwind', 'brightlake', 'veloria', 'kestrel-labs', 'orbitline', 'maplegrove', 'nordvik', 'heliopay',
@@ -4939,7 +5002,7 @@ function _homePool(seed) {
     sensitive_paths: () => pick(files),
     server_paths: () => pick(paths),
     emails: o => `${pick(first)}.${pick(last)}@${o}.example`,
-    persons: () => `${pick(first)[0].toUpperCase()}${pick(first).slice(1)} ${pick(last)[0].toUpperCase()}${pick(last).slice(1)}, ${pick(roles)}`,
+    persons: () => `${cap(pick(first))} ${cap(pick(last))}, ${pick(roles)}`,
     phones: () => phone(),
     subdomains: o => `${pick(subs)}.${o}.example`,
     social_profiles: o => pick([`x.com/${o.replace(/-/g, '_')}_it`, `linkedin.com/company/${o}`, `youtube.com/@${o}`]),
@@ -4977,22 +5040,21 @@ function _homeSample() {
   }
   return HOME_SAMPLE;
 }
-// The axis of the preview, and where a YYYY-MM falls on it, in percent.
-const HOME_AXIS = [2004, 2026];
-function _homeAxisPct(ym) {
-  const [y, m] = String(ym).split('-').map(Number);
-  const pct = ((y + ((m || 1) - 1) / 12) - HOME_AXIS[0]) / (HOME_AXIS[1] - HOME_AXIS[0]) * 100;
-  return Math.max(0, Math.min(100, Math.round(pct)));
+const HOME_STATE = { live: ['is-present', 'home.st.live'], removed: ['is-removed', 'home.st.removed'] };
+// A category with the shape of its level, whose name is there for whoever
+// does not see the shape.
+function _catShapeHTML(cat) {
+  const lvl = (CAT_META[cat] || {}).level || 'CONTEXT';
+  return `<span class="home-chip tier-${lvl.toLowerCase()}"><span class="shape" title="${escAttr(t('tier1.' + lvl))}"></span>`
+    + `<span class="sr-only">${esc(t('tier1.' + lvl))}, </span><span class="lvl-w">${esc(catLabel(cat))}</span></span>`;
 }
 function _homeRowHTML(r, i, fresh) {
-  const s = R2_STATE[r.st];
-  const tier = ((CAT_META[r.cat] || {}).level || 'CONTEXT').toLowerCase();
-  return `<div class="home-srow${fresh ? ' is-in' : ''}" data-i="${Number(i)}">`
-    + `<span class="home-chip tier-${tier}">${esc(catLabel(r.cat))}</span>`
-    + `<code class="home-sval">${esc(r.v)}</code>`
-    + `<span class="trace is-${s.cls}" style="--a:${_homeAxisPct(r.first)}%;--b:${_homeAxisPct(r.last)}%" aria-hidden="true"><span class="trace-in"><span class="trace-bar"></span><span class="trace-a"></span><span class="trace-b"></span><span class="trace-dot"></span></span></span>`
-    + `<span class="home-sdates">${r.first} → ${r.last}</span>`
-    + `<span class="tag tag-${s.cls}"><span class="glyph" aria-hidden="true"></span>${esc(t(s.label))}</span></div>`;
+  const st = HOME_STATE[r.st];
+  return `<tr role="row" class="home-srow${fresh ? ' is-in' : ''}" data-i="${Number(i)}">`
+    + `<td role="cell" class="c-cat">${_catShapeHTML(r.cat)}</td>`
+    + `<td role="cell" class="c-val"><code class="home-sval">${esc(r.v)}</code></td>`
+    + `<td role="cell" class="c-date c-first">${esc(r.first)}</td><td role="cell" class="c-date c-last">${esc(r.last)}</td>`
+    + `<td role="cell" class="c-state ${st[0]}"><span class="glyph" aria-hidden="true"></span>${esc(t(st[1]))}</td></tr>`;
 }
 function _homeSampleHTML() {
   return _homeSample().slice(0, HOME_SHOWN).map((r, i) => _homeRowHTML(r, i, false)).join('');
@@ -5032,16 +5094,20 @@ function _homeScanRow(s) {
   const at = s.completed_at || s.created_at || '';
   const when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z');
   const ago = (Date.now() - when.getTime()) / 1000;
-  const st = { running: ['st-running', 'Running'], queued: ['st-queued', 'In queue'], completed: ['st-completed', 'rp.complete'],
-    failed: ['st-failed', 'Failed'], cancelled: ['', 'Cancelled'] }[s.status] || ['', s.status || ''];
-  return `<a class="home-scan" href="#/s/${encodeURIComponent(s.url_id)}">`
-    + `<span class="home-scan-d mono">${esc(s.domain || '')}</span>`
-    + `<span class="home-scan-w">${isFinite(ago) && ago >= 0 ? esc(t('home.ago').replace('{a}', _r2Ago(ago))) : ''}</span>`
-    + `<span class="tag ${st[0]}">${st[0] ? '<span class="dot"></span>' : ''}${esc(t(st[1]))}</span>`
-    + icon('chevron-right', 'ic-sm home-scan-go') + `</a>`;
+  return `<tr role="row" class="home-scan">`
+    + `<td role="cell" class="c-dom"><a class="row-link" href="#/s/${encodeURIComponent(s.url_id)}" title="${escAttr(s.domain || '')}">${esc(s.domain || '')}</a></td>`
+    + `<td role="cell" class="c-num">${s.findings != null ? nfmt(s.findings) : ''}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-when">${isFinite(ago) && ago >= 0 ? esc(t('home.ago').replace('{a}', _r2Ago(ago))) : ''}</td></tr>`;
+}
+// The state of a scan in a table: a word. Only the one that is running moves.
+function _scanStatusHTML(status) {
+  const key = { running: 'Running', queued: 'In queue', completed: 'rp.complete', failed: 'Failed', cancelled: 'Cancelled' }[status];
+  return (status === 'running' ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(key ? t(key) : status || '');
 }
 let _homeExtrasAt = 0;
 async function renderHomeExtras() {
+  Scenes.home($('home-strata'));
   const rows = $('home-sample-rows');
   if (rows) { rows.innerHTML = _homeSampleHTML(); _homeRotateStart(); }
   // Once a minute at most: home is reached often, the answers change slowly.
