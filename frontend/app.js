@@ -929,6 +929,7 @@ const I18N_EN = {
   'rp.tier.pivot': "Leads to other entities: people, accounts, hosts, identifiers.",
   'rp.tier.context': "Background that helps understand the target.",
   'rp.tier.background': "Listed for completeness, never highlighted.",
+  'rp.empty.nopage': "This scan read no archived page, so there was nothing to search in.",
   'rp.empty.partial': "This scan stopped before it could read all its pages, so the report may be incomplete.",
   'rp.col.cat': "Category",
   'rp.col.state': "State",
@@ -2498,6 +2499,7 @@ const I18N = {
     'rp.tier.pivot': "Des pistes vers d'autres entités : personnes, comptes, hôtes, identifiants.",
     'rp.tier.context': "Du contexte pour comprendre la cible.",
     'rp.tier.background': "Listé pour être complet, jamais mis en avant.",
+    'rp.empty.nopage': "Ce scan n'a lu aucune page archivée : il n'y avait rien où chercher.",
     'rp.empty.partial': "Ce scan s'est arrêté avant d'avoir lu toutes ses pages : le rapport peut être incomplet.",
     'rp.col.cat': "Catégorie",
     'rp.col.state': "État",
@@ -7816,17 +7818,17 @@ function renderResultsHeader(info) {
       ? `Sur ${found ? `<b>${n(found)}</b> capture${found > 1 ? 's' : ''} archivée${found > 1 ? 's' : ''}` : 'les captures archivées'}, `
         + (scr == null ? 'les pages ont été récupérées et analysées'
                        : `<b>${n(scr)}</b> page${scr > 1 ? 's' : ''} ${scr > 1 ? 'ont' : 'a'} été récupérée${scr > 1 ? 's' : ''} et analysée${scr > 1 ? 's' : ''}`)
-        + (gaps ? `, <b>${n(gaps)}</b> n'étaient plus disponibles côté archive (lacunes d'archive)` : '')
-        + (dedup ? `, <b>${n(dedup)}</b> doublons ignorés` : '')
-        + (blocked ? `, <b>${n(blocked)}</b> pages non récupérées (archive.org limitait le débit)` : '')
+        + (gaps ? `, <b>${n(gaps)}</b> n'${gaps > 1 ? 'étaient plus disponibles' : 'était plus disponible'} côté archive (lacune${gaps > 1 ? 's' : ''} d'archive)` : '')
+        + (dedup ? `, <b>${n(dedup)}</b> doublon${dedup > 1 ? 's' : ''} ignoré${dedup > 1 ? 's' : ''}` : '')
+        + (blocked ? `, <b>${n(blocked)}</b> page${blocked > 1 ? 's' : ''} non récupérée${blocked > 1 ? 's' : ''} (archive.org limitait le débit)` : '')
         + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} abandonnée${abandoned > 1 ? 's' : ''} (archive.org coupait la connexion)` : '')
         + `${range ? `, couvrant ${esc(range)}` : ''}.`
       : `Of ${found ? `<b>${n(found)}</b> archived snapshot${found > 1 ? 's' : ''}` : 'the archived snapshots'}, `
         + (scr == null ? 'the pages were retrieved and analysed'
                        : `<b>${n(scr)}</b> page${scr > 1 ? 's' : ''} ${scr > 1 ? 'were' : 'was'} retrieved and analysed`)
-        + (gaps ? `, <b>${n(gaps)}</b> were no longer available from the archive (archive gaps)` : '')
-        + (dedup ? `, <b>${n(dedup)}</b> duplicates skipped` : '')
-        + (blocked ? `, <b>${n(blocked)}</b> pages archive.org rate-limited this run` : '')
+        + (gaps ? `, <b>${n(gaps)}</b> ${gaps > 1 ? 'were' : 'was'} no longer available from the archive (archive gap${gaps > 1 ? 's' : ''})` : '')
+        + (dedup ? `, <b>${n(dedup)}</b> duplicate${dedup > 1 ? 's' : ''} skipped` : '')
+        + (blocked ? `, <b>${n(blocked)}</b> page${blocked > 1 ? 's' : ''} archive.org rate-limited this run` : '')
         + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} skipped (archive.org kept dropping the connection)` : '')
         + `${range ? `, spanning ${esc(range)}` : ''}.`;
     /* Coverage. "snapshots analysed" was the SELECTED count, so a run that hit
@@ -9597,10 +9599,10 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
-    + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>`
+    + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>` : '')
     + _caseRail(kept)
     + groups
-    + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
+    + (_r2.empty.length && !_r2NothingRead() ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
   // The button that opens the rail as a sheet on a phone names where one is.
   const btn = document.getElementById('r2-catbtn');
@@ -10256,13 +10258,14 @@ function report2RenderMain() {
   // (with the scope that was searched) rather than showing a blank panel.
   if (!_r2.found.length) {
     const m = (_r2.info && _r2.info.scanMeta) || {};
-    const ana = m.snapshots_analyzed || m.pages_scraped || 0;
+    // The pages read, not those chosen: a scan that got none searched nothing.
+    const read = m.pages_scraped != null ? m.pages_scraped : m.snapshots_analyzed || 0;
     const partial = !!(m.truncated || m.pages_unextracted);
     main.innerHTML =
       `<div class="r2-noresults">
         ${icon('search', 'ic-lg')}
         <div class="r2-noresults-title">${t('No findings')}</div>
-        <div class="r2-noresults-sub">${esc(t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', () => nfmt(_r2ScopeCats().length)).replace('{n}', () => nfmt(Number(ana) || 0)))}</div>
+        <div class="r2-noresults-sub">${esc(_r2NothingRead() ? t('rp.empty.nopage') : t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', () => nfmt(_r2ScopeCats().length)).replace('{n}', () => nfmt(Number(read) || 0)))}</div>
         ${partial ? `<div class="r2-noresults-sub">${esc(t('rp.empty.partial'))}</div>` : ''}
       </div>`;
     _r2Fade(main);
@@ -10299,6 +10302,8 @@ function report2RenderMain() {
   _r2Refocus(fk);
 }
 // Why a term of the search was left out, with the names close to one that no
+// A scan that read no page at all: nothing was searched in it.
+function _r2NothingRead() { return !_r2.findings.length && ((_r2.info && _r2.info.scanMeta) || {}).pages_scraped === 0; }
 // field has.
 function _r2QueryError(e) {
   if (e.why === 'date' && /^-?(before|after|avant|apr[eè]s):/i.test(e.raw)) return t('qe.month');
