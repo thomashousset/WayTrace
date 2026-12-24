@@ -691,7 +691,7 @@ def test_a_stop_keeps_what_was_downloaded(archive, monkeypatch):
     monkeypatch.setattr(settings, "scrape_delay_min", 0.0)
     monkeypatch.setattr(settings, "scrape_delay_max", 0.0)
 
-    async def no_wait():
+    async def no_wait(max_wait=None):
         return None
     monkeypatch.setattr(archive_rate, "acquire", no_wait)
     plan = synthetic_plan(synthetic)

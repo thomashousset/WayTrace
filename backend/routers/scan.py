@@ -540,6 +540,11 @@ _FAVICON_MAX_SECONDS = 120.0
 _AFTER_FAVICONS_RESERVE_SECONDS = 30.0
 
 
+# A pause archive.org asked for that a scan sits through before it reads the
+# index. While a longer one runs, a new scan is refused and the queue waits.
+_SCAN_WAITS_OUT_SECONDS = 120.0
+
+
 def _scrape_deadline(start: float) -> float:
     """time.monotonic() instant at which the download must stop so the scan
     ends inside scan_timeout_seconds with what it fetched. Without it a scan
@@ -940,6 +945,11 @@ async def _scan_pipeline(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
             _index_started = time.monotonic()
+            held = archive_rate.hold_remaining()
+            if use_wb and 0 < held <= _SCAN_WAITS_OUT_SECONDS:
+                # A short pause: the scan waits, where the scope page would
+                # be told to come back.
+                await asyncio.sleep(held)
             if use_cc:
                 cdx_result, cc = await _scan_indexes(job_id, domain, config, use_wb)
             else:
@@ -1564,6 +1574,17 @@ async def _preflight_index(domain: str) -> dict:
         return held
 
 
+def _paused_detail(message: str) -> dict:
+    """The body of a 503 while archive.org is left alone, and for how long:
+    the breaker's pause, the index's own, or the one a Retry-After asked for."""
+    if archive_health.is_open():
+        message = archive_health.status()["message"]
+    return {"error": "archive_paused", "message": message,
+            "retry_after": max(archive_health.seconds_remaining(),
+                               archive_health.index_seconds_remaining(),
+                               int(archive_rate.hold_remaining()))}
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
 async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
@@ -1597,14 +1618,7 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
         code, message = classify_failure(exc)
         if code == "archive_paused":
             # Nothing was sent. Same answer as before for a paused archive.
-            paused = archive_health.is_open()
-            raise HTTPException(
-                status_code=503,
-                detail={"error": "archive_paused",
-                        "message": archive_health.status()["message"] if paused else message,
-                        "retry_after": archive_health.seconds_remaining() if paused
-                        else archive_health.index_seconds_remaining()},
-            )
+            raise HTTPException(status_code=503, detail=_paused_detail(message))
         raise HTTPException(status_code=502, detail={"error": code, "message": message})
 
     # How old the list is, for a page that wants to say so: 0 when it was
@@ -1699,12 +1713,7 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
             except RuntimeError as exc:
                 code, message = classify_failure(exc)
                 if code == "archive_paused":
-                    paused = archive_health.is_open()
-                    raise HTTPException(status_code=503, detail={
-                        "error": "archive_paused",
-                        "message": archive_health.status()["message"] if paused else message,
-                        "retry_after": archive_health.seconds_remaining() if paused
-                        else archive_health.index_seconds_remaining()})
+                    raise HTTPException(status_code=503, detail=_paused_detail(message))
                 raise HTTPException(status_code=502, detail={"error": code, "message": message})
         await cc_task
     finally:
@@ -1819,12 +1828,10 @@ async def create_scan(body: JobCreate, request: Request):
     # request, so we never add load while it is rate-limiting us. A scan of
     # Common Crawl alone asks archive.org nothing and is not held by it; a
     # pause of Common Crawl's own is waited out by the scan.
-    if scan_sources.reads_wayback(source) and archive_health.is_open():
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "archive_paused", "message": archive_health.status()["message"],
-                    "retry_after": archive_health.seconds_remaining()},
-        )
+    if scan_sources.reads_wayback(source) and (
+            archive_health.is_open() or archive_rate.hold_remaining() > _SCAN_WAITS_OUT_SECONDS):
+        raise HTTPException(status_code=503, detail=_paused_detail(classify_failure(
+            RuntimeError("cooling down"))[1]))
     if body.config and body.config.categories is not None:
         invalid = [c for c in body.config.categories if c not in ALL_CATEGORIES]
         if invalid:

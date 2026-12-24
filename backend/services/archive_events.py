@@ -31,10 +31,12 @@ failed counter must cost a counter, never a scan.
 from __future__ import annotations
 
 import asyncio
+import math
 import sqlite3
 import time
 from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import aiohttp
@@ -170,22 +172,39 @@ def classify_exception(exc: BaseException) -> str:
     return "conn_reset"
 
 
+def retry_after_seconds(value: str | None) -> float | None:
+    """The wait a Retry-After value asks for from now, in seconds, or None
+    when there is none or it cannot be read.
+
+    Both forms of the header: a number of seconds, and a date. The date used
+    to be ignored, so a server asking to be left alone until the next morning
+    was asked again twice within the minute."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(text)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
 def parse_retry_after(value: str | None) -> int | None:
-    """Seconds from a Retry-After value, or None when it is absent OR in the
-    HTTP-date form we do not parse.
+    """The same, in whole seconds, as the table stores it.
 
     None is meaningful and is not zero: zero would read as "retry immediately",
     which is the opposite of what the header asks. The caller stores the raw
-    string alongside, so a date-form header shows up as "present but unparsed"
-    instead of silently counting as "they never send one".
+    string alongside, so a header that cannot be read shows up as "present but
+    unparsed" instead of silently counting as "they never send one".
     """
-    if value is None:
-        return None
-    try:
-        seconds = int(float(value.strip()))
-    except (AttributeError, TypeError, ValueError):
-        return None
-    return max(0, seconds)
+    seconds = retry_after_seconds(value)
+    return None if seconds is None else math.ceil(seconds)
 
 
 async def record(

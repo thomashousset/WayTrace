@@ -151,7 +151,7 @@ def test_without_retry_after_the_pause_is_the_index_s_own_back_off(monkeypatch):
     ("45", 45),                                   # longer than our back-off: honoured
     ("1", 30),                                    # shorter: our back-off stands
     ("0", 30),
-    ("Wed, 21 Oct 2026 07:28:00 GMT", 30),        # not a number of seconds: ignored
+    ("tomorrow", 30),                             # neither seconds nor a date: ignored
 ])
 def test_retry_after_on_the_index_is_bounded_and_never_shortens_the_wait(
         monkeypatch, retry_after, pause):
@@ -159,7 +159,7 @@ def test_retry_after_on_the_index_is_bounded_and_never_shortens_the_wait(
 
     async def body(loop):
         await cdx.fetch_cdx_snapshots(
-            "ex.com", use_cache=False, retries=1, deadline_seconds=3600)
+            "ex.com", use_cache=False, retries=1, deadline_seconds=7200)
 
     _run(monkeypatch, archive, body)
     decided = _answer(archive, 429)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import json
+import math
 import os
 import re
 import threading
@@ -50,8 +51,8 @@ _WALL_REASON = "archive.org refused the connection to its index: a web page came
 
 def _asked_pause(headers) -> float | None:
     """The pause a Retry-After header asks for, in seconds, within the bounds
-    the scraper keeps for a page. None when the header is absent or is not a
-    number of seconds."""
+    the scraper keeps for a page. None when the header is absent or cannot be
+    read."""
     retry_after = _parse_retry_after(headers.get("Retry-After"))
     if retry_after is None:
         return None
@@ -797,18 +798,9 @@ async def _fetch_cdx_live(
 
     # Circuit breaker: if archive.org is already in cooldown, fail fast instead
     # of adding load to a host that is struggling (protects the server IP).
-    if archive_health.is_open():
-        raise RuntimeError(
-            f"archive.org is rate-limiting us; cooling down for "
-            f"{archive_health.seconds_remaining()}s before more requests"
-        )
-    # The index alone is being left alone, after a run of requests it did not
-    # answer in time (archive_health.record_index_timeout).
-    if archive_health.index_is_open():
-        raise RuntimeError(
-            f"archive.org's capture index is not answering; cooling down for "
-            f"{archive_health.index_seconds_remaining()}s before asking it again"
-        )
+    paused = _index_paused_reason()
+    if paused:
+        raise RuntimeError(paused)
 
     # Same identity as the scraper (services/identity.py). archive.org's only
     # written requirement for automated access is a descriptive User-Agent
@@ -843,7 +835,12 @@ async def _fetch_cdx_live(
             # Filled in by the connection trace: did the request reach them.
             _reached = {"connected": None}
             try:
-                async with archive_rate.slot(_get_global_sem()):
+                async with archive_rate.slot(_get_global_sem(), max_wait=deadline - time.monotonic()):
+                    # The wait may have outlasted the start of a pause: this
+                    # request left during a hard block decided meanwhile.
+                    paused = _index_paused_reason()
+                    if paused:
+                        raise _Paused(paused)
                     # Recomputed here, not before the slot: waiting for a permit
                     # and a rate token spends the deadline too, and on a busy
                     # process that wait is the larger part.
@@ -903,6 +900,24 @@ async def _fetch_cdx_live(
                             raw = await resp.read()
                             _request_seconds = time.monotonic() - _request_start
 
+            except _Paused as exc:
+                # Nothing was sent, so nothing is remembered as unanswered.
+                raise RuntimeError(str(exc)) from None
+            except archive_rate.PausedTooLong as exc:
+                # A pause archive.org asked for ends after this call must
+                # answer. It used to be waited out all the same, one of the
+                # few permits held: a scope page announced at 90 s at most
+                # turned for ten minutes.
+                raise RuntimeError(
+                    f"archive.org asked for a pause; cooling down for {math.ceil(exc.seconds)}s "
+                    "before more requests") from None
+            except archive_rate.NoSlot:
+                if last_error is None:
+                    last_error = RuntimeError(
+                        f"deadline of {deadline_seconds}s reached before the "
+                        "request could be sent"
+                    )
+                break
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                 last_error = exc
                 if archive_events.classify_exception(exc) == "conn_refused":
@@ -1079,6 +1094,24 @@ def _index_paused() -> bool:
     return archive_health.is_open() or archive_health.index_is_open()
 
 
+class _Paused(Exception):
+    """A pause began while the request waited its turn."""
+
+
+def _index_paused_reason() -> str | None:
+    """Why no index request may leave, None when one may. The text is read by
+    routers.scan.classify_failure."""
+    if archive_health.is_open():
+        return (f"archive.org is rate-limiting us; cooling down for "
+                f"{archive_health.seconds_remaining()}s before more requests")
+    # The index alone is being left alone, after a run of requests it did not
+    # answer in time (archive_health.record_index_timeout).
+    if archive_health.index_is_open():
+        return (f"archive.org's capture index is not answering; cooling down for "
+                f"{archive_health.index_seconds_remaining()}s before asking it again")
+    return None
+
+
 async def _fetch_cdx_resume(
     session: aiohttp.ClientSession,
     domain: str,
@@ -1141,7 +1174,9 @@ async def _fetch_cdx_resume(
         _attempt_start = time.monotonic()
         _reached = {"connected": None}
         try:
-            async with archive_rate.slot(_get_global_sem()):
+            async with archive_rate.slot(
+                    _get_global_sem(),
+                    max_wait=None if deadline is None else deadline - time.monotonic()):
                 # Same clamp as the first page: a page started just under the
                 # deadline must not then run for a full request timeout on top.
                 kwargs = {}
@@ -1198,6 +1233,9 @@ async def _fetch_cdx_resume(
                         break
                     else:
                         raw = await resp.read()
+        except archive_rate.NoSlot as exc:
+            logger.warning("CDX resume stopped for {} after page {}: {}", domain, page, exc)
+            break
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
             # Fed to the breaker as on the first page: a refusal as a block
             # (CdxBlocked there), an expiry towards the index's own pause, any

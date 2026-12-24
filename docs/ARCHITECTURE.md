@@ -132,8 +132,10 @@ nothing: the rows are the ones the index request brings anyway.
 - **A pause is for everyone.** A `429`, or a `503` that carries
   `Retry-After`, on a page or on an index request, halves the rate and holds
   every request of the process, queued pages and other scans included, for
-  the time asked (kept between 2 seconds and 10 minutes), or for our own
-  back-off when none is given. The bucket comes out of a pause empty, so
+  the time asked, in seconds or as a date (kept between 2 seconds and an
+  hour), or for our own back-off when none is given. Nobody sits through a long
+  one: a scan whose deadline comes first ends with the pages it has, the rest
+  marked `blocked`, and the preview answers `503` at once. The bucket comes out of a pause empty, so
   requests resume one at a time. A connection cut or a timeout also holds
   every request, for a few seconds, and counts towards the circuit breaker.
   Changing a setting does not lift a pause in progress.
@@ -230,7 +232,7 @@ connection at a time from this process, all scans and previews together, at
 `CC_INDEX_RATE_PER_MINUTE` (20) up to `CC_INDEX_RATE_MAX` (30). Records go
 `CC_DATA_CONCURRENCY` (2) at a time at `CC_DATA_RATE_PER_MINUTE` (60) up to
 `CC_DATA_RATE_MAX` (120). A 503 ("SlowDown"), 429, 502 or 504 halves the rate
-of its host and pauses it, for `Retry-After` (at most ten minutes) or for ten
+of its host and pauses it, for `Retry-After` (at most an hour) or for ten
 seconds doubled at each retry. The breakers have archive.org's thresholds and
 their own state: a Common Crawl pause never holds an archive.org request, and
 an archive.org block never holds a Common Crawl one. Every scan has a budget,
