@@ -72,7 +72,7 @@ def _phone(text) -> str:
 
 def _handle(text) -> str:
     platform, _, handle = _fold(text).partition(":")
-    platform = {"x": "twitter", "twitter/x": "twitter"}.get(platform, platform)
+    platform = {"x": "twitter", "yahoo_im": "yahoo"}.get(platform, platform)
     return f"{platform}:{handle.strip('/@')}"
 
 
@@ -104,11 +104,11 @@ KINDS: dict[str, Kind] = {
     "messaging_handles": Kind("messaging_handles", lambda i: _handle(i["value"]), _handle),
     "usernames": Kind("usernames", lambda i: _fold(i["value"])),
     "french_business_ids": Kind("french_business_ids", _french_id),
-    "company_ids": Kind(None),
+    "company_ids": Kind("company_registrations", lambda i: _alnum(i["country"] + i["value"]), _alnum),
     "bank_details": Kind("bank_details", lambda i: _alnum(str(i["value"]).split(":")[-1]), _alnum),
     "subdomains": Kind("subdomains", lambda i: _fold(i["value"])),
     "internal_ips": Kind("internal_ips", lambda i: _fold(i["ip"])),
-    "internal_hosts": Kind(None),
+    "internal_hosts": Kind("internal_hosts", lambda i: _fold(i["value"])),
     "server_paths": Kind("server_paths", lambda i: _fold(i["value"])),
     "linked_documents": Kind("linked_documents", lambda i: _fold(i["url"]).split("?")[0].rsplit("/", 1)[-1]),
     "analytics_trackers": Kind("analytics_trackers", lambda i: _fold(i["id"])),

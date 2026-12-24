@@ -220,6 +220,7 @@ const Pivots = (() => {
     server_paths: { inside: ['page', 'os_user'], outside: [], none: 'local' },
     sensitive_paths: { inside: ['page', 'kind'], outside: [['wayback', WB('{url}')], ['target', '{url}']] },
     directory_listings: { inside: ['page'], outside: [['wayback', WB('{url}*')], ['target', '{url}']] },
+    internal_hosts: { inside: ['page', 'kind'], outside: [], none: 'internal' },
     internal_ips: { inside: ['net', 'page'], outside: [], none: 'private' },
     html_comments: { inside: ['page'], outside: [['ghcode', GH('{excerpt}'), 'harmless']], none: 'comment' },
     hidden_fields: { inside: ['form_action', 'page', 'name'], outside: [], none: 'local' },
@@ -234,6 +235,7 @@ const Pivots = (() => {
     organizations: { inside: ['page'], outside: [['entreprises', AE + 'rechercher?terme={v}'], ['opencorporates', 'https://opencorporates.com/companies?q={v}'],
       ['opensanctions', 'https://www.opensanctions.org/search/?q={v}']] },
     addresses: { inside: ['postal_code', 'page'], outside: [['osm', 'https://www.openstreetmap.org/search?query={v}'], ['entreprises', AE + 'rechercher?terme={street}&cp_dep={postal_code}']] },
+    company_registrations: { inside: ['page'], outside: [['opencorporates', 'https://opencorporates.com/companies?q={v}'], ['web', DDG('{v}')]] },
     french_business_ids: { inside: ['page'], outside: [['entreprises', AE + 'entreprise/{siren}'], ['inpi', 'https://data.inpi.fr/entreprises/{siren}'], ['publicwww', PW('{raw}')]] },
     social_profiles: { inside: ['page'], outside: [['profile', '{url}'], ['wayback', WB('{url}')], ['whatsmyname', 'https://whatsmyname.app/?q={handle}']] },
     messaging_handles: { inside: ['page'], outside: [['whatsmyname', 'https://whatsmyname.app/?q={handle}'], ['web', DDG('{handle}')]] },
@@ -306,7 +308,7 @@ const Pivots = (() => {
     linked_documents: 'extension', outgoing_links: 'category', social_profiles: 'platform', subdomains: 'source', directory_listings: 'entries', error_messages: 'file',
     sensitive_paths: 'kind', server_paths: 'os_user', jwt_tokens: 'claims', js_urls: 'context', sitemaps_and_robots: 'kind', html_titles: 'property', favicons: 'type',
     hosting: 'signal', github_repos: 'owner', support_chat: 'vendor', email_marketing: 'platform', cookie_consent: 'platform', related_domains: 'relation',
-    csp_sources: 'directive', mobile_apps: 'store', french_business_ids: 'type', phones: 'raw', verification_tags: 'service', pgp_keys: 'kind' };
+    csp_sources: 'directive', mobile_apps: 'store', french_business_ids: 'type', company_registrations: 'country', internal_hosts: 'kind', phones: 'raw', verification_tags: 'service', pgp_keys: 'kind' };
 
   /* What a finding shares with the others, group by group: first the
      identifiers it carries, then what TABLE says. A group is { kind: 'id' or
