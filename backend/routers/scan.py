@@ -33,6 +33,7 @@ from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_ind
 from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
 from services import sources as scan_sources
+from services import strata
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
@@ -532,6 +533,11 @@ _MAX_PENDING_HTML_CHARS = 8_000_000
 # no count published and no way to stop it. Must stay under the bound above,
 # or a full backlog could sit in a batch that never starts.
 _BATCH_MAX_HTML_CHARS = 2_000_000
+# Nor does a batch wait longer than this for its other pages, once one more
+# arrives: at 75 requests a minute, twenty-five pages are twenty seconds
+# during which the page of the scan has nothing new to show. The same pages
+# are read, in smaller batches; no request depends on it.
+_BATCH_MAX_WAIT_SECONDS = 5.0
 # Extraction pace assumed until one has been measured, on the slow side.
 _ASSUMED_SECONDS_PER_CHAR = 20e-6
 # Favicon hashing is best effort: at most this long, and never into the last
@@ -1017,10 +1023,21 @@ async def _scan_pipeline(
 
         # Phase 3: Scraping
         n_selected = len(selected) + len(cc_selected)
+        # The period the scan is about to read, before any page of it has been:
+        # the page draws its axis, then the layers as they come.
+        stamps = [s["timestamp"] for s in (*selected, *cc_selected)]
+        period = tuple(f"{ts[:4]}-{ts[4:6]}" for ts in (min(stamps), max(stamps))) if stamps else (None, None)
+        # Handed its captures, the scan has not read the index: no count of it.
+        history = {"captures": None if selected_snapshots else total_found, "pages": n_selected}
+
+        def _history(accum: dict, other: dict | None = None) -> dict:
+            return {**history, **(strata.live(accum, other, period) or {})}
+
         await store.update_job(
             job_id,
             step=f"Scraping {n_selected} archived pages...",
             progress=15,
+            live_history=_history({}),
         )
 
         # Phases 3+4 OVERLAP: extract pages AS they download instead of waiting for
@@ -1108,6 +1125,7 @@ async def _scan_pipeline(
 
         batch: list = []
         batch_chars = 0
+        batch_since = 0.0
         ex_seen = 0
         _preview_at = {"t": 0.0}
 
@@ -1130,8 +1148,15 @@ async def _scan_pipeline(
                 live_counts = {c: len(accum[c].keys() | cc_accum[c].keys())
                                for c in ALL_CATEGORIES if accum[c] or cc_accum[c]}
             # Don't fight the scraper's step/progress during the overlap; just
-            # stream the live counts so findings fill in as pages arrive.
-            await store.update_job(job_id, live_counts=live_counts)
+            # stream the live counts so findings fill in as pages arrive, and
+            # the drawing with them. That one is counted in a thread, like the
+            # pages: on a large scan it walks a few tens of thousands of values.
+            live = {"live_counts": live_counts}
+            try:
+                live["live_history"] = await asyncio.to_thread(_history, accum, cc_accum)
+            except Exception as exc:
+                # A courtesy, like the preview below: it never stops a scan.
+                logger.warning("Live history failed for job {}: {}", job_ref(job_id), exc)
             # The first values themselves, now and then. The accumulator is
             # only written by _process_batch, awaited just above, so the copy
             # sees a page fully extracted or not at all.
@@ -1139,11 +1164,12 @@ async def _scan_pipeline(
             if now - _preview_at["t"] >= _LIVE_PREVIEW_EVERY:
                 _preview_at["t"] = now
                 try:
-                    preview = await asyncio.to_thread(_live_preview, accum, categories)
-                    await store.update_job(job_id, live_preview=preview)
+                    live["live_preview"] = await asyncio.to_thread(_live_preview, accum, categories)
                 except Exception as exc:
                     # A preview is a courtesy: it never stops a scan.
                     logger.warning("Live preview failed for job {}: {}", job_ref(job_id), exc)
+            # Together, so the counts, the drawing and the values agree.
+            await store.update_job(job_id, **live)
 
         # The scrape runs as a separate task, so if the pipeline is cancelled
         # (scan timeout) or the consumer raises, we MUST cancel it too — otherwise
@@ -1155,9 +1181,12 @@ async def _scan_pipeline(
                     probe.phase("download_seconds", time.monotonic() - _download_started)
                     break
                 if item.get("html") is not None:
+                    if not batch:
+                        batch_since = time.monotonic()
                     batch.append(item)
                     batch_chars += len(item["html"])
-                if len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS:
+                if (len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS
+                        or (batch and time.monotonic() - batch_since >= _BATCH_MAX_WAIT_SECONDS)):
                     await _flush()
             await _flush()  # tail
         except BaseException:
@@ -1368,6 +1397,9 @@ async def _scan_pipeline(
                 len(v) for k, v in results.items()
                 if k in ALL_CATEGORIES and isinstance(v, list)
             ),
+            # The outline of the site, for the list of scans: how many values
+            # were seen from one year (or quarter) to another.
+            "strata": strata.stored(results),
             # Where the time went, in seconds per phase, and what the scan
             # cost archive.org: see _ScanProbe.
             "timings": probe.timings(),

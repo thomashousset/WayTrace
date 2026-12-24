@@ -155,6 +155,10 @@ def _live_to_payload(live: dict) -> dict:
         # The first values found, masked and filtered as the report will be
         # (scan._live_preview), so the page can show them before the end.
         "live_preview": live.get("live_preview"),
+        # What the index listed, the pages chosen, and how many values were
+        # seen from one month to another so far (services/strata.py): the page
+        # draws the site from it while its pages are being read.
+        "live_history": live.get("live_history"),
         # Seconds of each step already over, and the pause in progress.
         "timings": timings,
         "archive_pause": pause,
@@ -317,8 +321,8 @@ async def get_example_scan():
     return {"url_id": row["url_id"], "domain": row["domain"]}
 
 
-async def _scan_counts(url_ids: list[str]) -> dict[str, tuple[int | None, int | None]]:
-    """(total_findings, pages_scraped) of each scan, from its stored meta."""
+async def _scan_facts(url_ids: list[str]) -> dict[str, dict]:
+    """What a row of the listing says of each scan, from its stored meta."""
     if not url_ids:
         return {}
     conn = await get_db()
@@ -334,9 +338,19 @@ async def _scan_counts(url_ids: list[str]) -> dict[str, tuple[int | None, int | 
             meta = json.loads(row["meta"]) if row["meta"] else {}
         except ValueError:
             meta = {}
-        f, p = meta.get("total_findings"), meta.get("pages_scraped")
-        out[row["url_id"]] = (f if isinstance(f, int) else None, p if isinstance(p, int) else None)
+        def _of(key, kind):
+            value = meta.get(key)
+            return value if isinstance(value, kind) else None
+        out[row["url_id"]] = {
+            "findings": _of("total_findings", int), "pages": _of("pages_scraped", int),
+            "first": _of("date_first_seen", str), "last": _of("date_last_seen", str),
+            # Absent from the scans made before it was kept.
+            "strata": _of("strata", dict),
+        }
     return out
+
+
+_NO_FACTS = {"findings": None, "pages": None, "first": None, "last": None, "strata": None}
 
 
 @router.get("/local-scans")
@@ -353,11 +367,12 @@ async def local_scans(limit: int = 50, before: str | None = None, q: str | None 
     scans = await list_recent_scans(
         limit=limit, before=cursor_at or None, before_id=cursor_id or None,
         domain=(q or "").strip().lower() or None)
-    # What a row needs to be worth opening: how much was found and read. Read
-    # from each scan's meta in one query; a scan still running has none yet.
-    counts = await _scan_counts([s["url_id"] for s in scans])
+    # What a row needs to be worth opening: how much was found and read, over
+    # which period, and its outline. Read from each scan's meta in one query; a
+    # scan still running has none yet.
+    facts = await _scan_facts([s["url_id"] for s in scans])
     for s in scans:
-        s["findings"], s["pages"] = counts.get(s["url_id"], (None, None))
+        s.update(facts.get(s["url_id"], _NO_FACTS))
     more = len(scans) == limit
     return {"scans": scans,
             "next_before": f"{scans[-1]['created_at']},{scans[-1]['url_id']}" if more else None}

@@ -752,6 +752,12 @@ async def serve_query_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "query.js"), "text/javascript")
 
 
+# The strata outside a report: home, a scan under way, the history.
+@app.get("/scenes.js", include_in_schema=False)
+async def serve_scenes_js(request: Request):
+    return _entry_response(request, *_entry_file(FRONTEND_DIR / "scenes.js"), "text/javascript")
+
+
 # index.html is read once at import; each request re-injects the instance
 # defaults so the boot script can apply the default theme/name BEFORE paint
 # (no FOUC). Kept as raw text so the injection is a single cheap str.replace.
