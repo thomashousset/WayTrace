@@ -74,6 +74,22 @@ def _normalize_domain(v: str) -> str:
     return v
 
 
+def snapshot_url_problem(url: str) -> str | None:
+    """Why a scan request would refuse `url` as a snapshot, or None.
+
+    The scraper embeds this URL into a Wayback fetch; requiring a plain
+    http(s) scheme blocks the obvious SSRF-adjacent attempts (javascript:,
+    data:, file:, ftp: that the user could try). The preflight drops the
+    captures this refuses, so the scope picker never offers one: a single
+    archived URL of 2049 characters used to make the whole scan fail.
+    """
+    if not WAYBACK_URL_RE.fullmatch(url):
+        return "url must be a plain http(s) URL"
+    if _has_dot_dot_segment(url):
+        return "url must not contain a '..' path segment"
+    return None
+
+
 class SnapshotRef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -90,13 +106,9 @@ class SnapshotRef(BaseModel):
     @field_validator("url")
     @classmethod
     def _url_format(cls, v: str) -> str:
-        # The scraper embeds this URL into a Wayback fetch; requiring a
-        # plain http(s) scheme blocks the obvious SSRF-adjacent attempts
-        # (javascript:, data:, file:, ftp: that the user could try).
-        if not WAYBACK_URL_RE.fullmatch(v):
-            raise ValueError("url must be a plain http(s) URL")
-        if _has_dot_dot_segment(v):
-            raise ValueError("url must not contain a '..' path segment")
+        problem = snapshot_url_problem(v)
+        if problem:
+            raise ValueError(problem)
         return v
 
 

@@ -71,7 +71,7 @@ def extract_microsoft365_tenants(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="microsoft365_tenants", level="PIVOT", group="identity",
-    label={"en": "Microsoft 365 tenants", "fr": "Locataires Microsoft 365"},
+    label={"en": "Microsoft 365 tenants", "fr": "Comptes Microsoft 365"},
     description={
         "en": "Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams "
               "invitations, public Power BI reports), SharePoint, B2C and Bookings names.",

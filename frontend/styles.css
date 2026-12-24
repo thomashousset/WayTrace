@@ -579,6 +579,21 @@
       border: 1px solid var(--border-hover); border-radius: var(--radius-lg);
       background: var(--surface2); box-shadow: var(--shadow-pop);
     }
+    /* They open from where they hang: a short fade and a slight scale, as
+       platform menus do. @starting-style animates the change from hidden. */
+    .menu, .wt-menu-pop, .nav-drop, .mrp-pop {
+      transform-origin: top right;
+      transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), display 140ms allow-discrete, overlay 140ms allow-discrete;
+    }
+    .menu[hidden], .wt-menu-pop[hidden], .nav-drop[hidden], .mrp-pop[hidden] { opacity: 0; transform: scale(.97) translateY(-4px); }
+    @starting-style {
+      .menu:not([hidden]), .wt-menu-pop:not([hidden]), .nav-drop:not([hidden]), .mrp-pop:not([hidden]) { opacity: 0; transform: scale(.97) translateY(-4px); }
+    }
+    .home-ver-pop { transform: translateY(-4px); transition: opacity var(--dur-2), visibility var(--dur-2), transform var(--dur-2) var(--ease-out); }
+    .home-ver.open .home-ver-pop { transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .menu, .wt-menu-pop, .nav-drop, .mrp-pop, .home-ver-pop { transition: none; transform: none; }
+    }
     .menu-item, .wt-menu-pop a, .nav-drop-item {
       display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--h-md); padding: var(--sp-1-5) var(--sp-2);
       border: 0; border-radius: var(--radius); background: none; color: var(--text);
@@ -789,7 +804,7 @@
       flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3);
       width: min(100% - 2 * var(--gutter), var(--w-form)); margin: 0 auto;
       /* Held in the upper third rather than on the midline. */
-      padding: clamp(var(--sp-8), 16vh, 180px) 0 var(--sp-8);
+      padding: clamp(var(--sp-6), 9vh, 112px) 0 var(--sp-6);
     }
     .home-title { font-size: var(--fs-2xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: var(--ls-tight); color: var(--text); text-wrap: balance; }
 
@@ -826,13 +841,16 @@
       display: flex; align-items: center; gap: var(--sp-2);
       width: 100%; height: 48px; margin-top: var(--sp-4); padding: 0 var(--sp-1) 0 14px;
       background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-      transition: border-color var(--dur-1);
+      transition: border-color var(--dur-1), box-shadow var(--dur-2);
     }
-    .home-search > .ic { color: var(--text-faint); }
+    .home-search > .ic { color: var(--text-faint); transition: color var(--dur-1); }
     .home-search:hover { border-color: var(--text-faint); }
     /* The pill is the field: it draws the ring, and the input inside it
        draws none. */
-    .home-search:focus-within { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
+    /* Focused: the border takes the accent and a soft ring of it spreads
+       around, one line only (no outline drawn outside the border). */
+    .home-search:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 22%, transparent); }
+    .home-search:focus-within > .ic { color: var(--text-dim); }
     .home-search-input:focus-visible { outline: none; }
     .home-search-input {
       flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none;
@@ -854,13 +872,32 @@
     .home-sec-link { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
     .home-sec-link:hover { color: var(--text); }
     .home-sample-rows { padding: var(--sp-1) var(--sp-4); }
-    .home-srow { display: grid; grid-template-columns: 88px minmax(0, 1fr) 120px 136px 112px; align-items: center; gap: var(--sp-3); min-height: 40px; font-size: var(--fs-sm); }
+    .home-srow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 112px 128px 100px; align-items: center; gap: var(--sp-3); min-height: 44px; font-size: var(--fs-sm); }
     .home-srow + .home-srow { border-top: 1px solid var(--border-subtle); }
-    .home-shead { min-height: 32px; font-size: var(--fs-xs); color: var(--text-faint); }
-    .home-saxis { display: flex; justify-content: space-between; font: var(--fw-regular) var(--fs-2xs)/1 var(--font); font-variant-numeric: tabular-nums; }
-    .home-saxis i { font-style: normal; }
+    /* The preview's lines take turns (_homeRotate): one fades out, the next
+       slides in and draws its trace from the first sighting to the last. */
+    .home-srow[data-i] { transition: opacity .3s ease, transform .3s ease; }
+    .home-srow.is-out { opacity: 0; transform: translateX(-6px); }
+    .home-srow.is-in { animation: home-row-in .45s ease-out both; }
+    .home-srow.is-in .trace-bar { transform-origin: left center; animation: home-trace-draw .7s .15s ease-out both; }
+    .home-srow.is-in .trace-b { animation: home-row-in .3s .7s ease-out both; }
+    .home-sample-rows .home-srow:not(.is-in) .trace-bar { transform-origin: left center; animation: home-trace-draw .9s ease-out both; }
+    @keyframes home-row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @keyframes home-trace-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .home-srow[data-i], .home-srow.is-in, .home-srow.is-in .trace-bar, .home-srow.is-in .trace-b,
+      .home-sample-rows .home-srow .trace-bar { transition: none; animation: none; }
+    }
     .home-sval { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
-    .home-sdates { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    /* The category, tinted by its tier: one chip says both. */
+    .home-chip { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 2px var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.5;
+      color: var(--tier-context); background: var(--tier-context-soft); }
+    .home-chip.tier-leak { color: var(--tier-leak); background: var(--tier-leak-soft); }
+    .home-chip.tier-pivot { color: var(--tier-pivot); background: var(--tier-pivot-soft); }
+    .home-chip.tier-background { color: var(--tier-background); background: var(--tier-background-soft); }
+    .home-top { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+    .home-sdates { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
     .home-srow > .tag { justify-self: start; }
     .home-scan-list { overflow: hidden; }
     .home-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 16px; align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-4); color: var(--text); transition: background-color var(--dur-1); }
@@ -870,13 +907,11 @@
     .home-scan-w { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
     .home-scan-go { color: var(--text-faint); }
     @media (max-width: 639px) {
-      .home-srow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tier val" "trace dates"; gap: var(--sp-1-5) var(--sp-2); padding: 10px 0; }
-      .home-srow > .tag-tier { grid-area: tier; }
+      .home-srow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "chip dates" "val val"; gap: var(--sp-1) var(--sp-2); padding: 10px 0; }
+      .home-chip { grid-area: chip; }
       .home-sval { grid-area: val; }
-      .home-srow > .trace { grid-area: trace; }
       .home-sdates { grid-area: dates; justify-self: end; }
-      .home-srow > .tag:not(.tag-tier), .home-shead { display: none; }
-      .home-shead + .home-srow { border-top: 0; }
+      .home-srow > .trace, .home-srow > .tag { display: none; }
       .home-scan { grid-template-columns: minmax(0, 1fr) auto 16px; }
       .home-scan-w { grid-column: 1; grid-row: 2; }
     }
@@ -942,6 +977,31 @@
     /* The ring gives motion while the preflight runs: text alone reads as
        "the page is frozen". */
     .scope-loading { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-6) 0; font-size: var(--fs-sm); color: var(--text-dim); }
+    /* The wait on the capture index: a moving bar and the seconds so far,
+       then the depth cards and lines of the page to come as placeholders. */
+    .scope-skel { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-5); }
+    .scope-skel[hidden] { display: none; }
+    .skel-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+    .skel-track { position: relative; flex: 1; height: 2px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface3); }
+    .skel-track i { position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: inherit; background: var(--accent); animation: skel-slide 1.6s var(--ease-out) infinite; }
+    @keyframes skel-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+    .scope-elapsed { min-width: 3ch; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-faint); text-align: right; }
+    .skel-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+    .skel-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+    .skel { display: block; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface2) 45%, var(--surface) 90%); background-size: 220% 100%; animation: skel-shine 1.5s ease-in-out infinite; }
+    .skel-line { height: 10px; }
+    .skel-card { height: 148px; border-radius: var(--radius-lg); }
+    .skel-row { height: 44px; }
+    @keyframes skel-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+    @media (max-width: 900px) { .skel-cards { grid-template-columns: minmax(0, 1fr); } .skel-card { height: 72px; } }
+    @media (prefers-reduced-motion: reduce) { .skel, .skel-track i { animation: none; } .skel-track i { width: 100%; opacity: .4; } }
+    /* The changing line under a wait (patienceStart). */
+    .patience { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); min-height: 1.5em; }
+    .patience.is-in { animation: patience-in .45s ease-out; }
+    .scope-patience { margin-top: calc(-1 * var(--sp-5)); }
+    .pub-patience { margin-top: var(--sp-2); }
+    @keyframes patience-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .patience.is-in { animation: none; } }
     .scope-empty-btn { margin-top: var(--sp-3); }
 
     /* The settings of a scan, beside its summary and its button. The summary
@@ -1235,6 +1295,14 @@
     .live-row + .live-row { border-top: 1px solid var(--border-subtle); }
     .live-row b { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
     .live-row.is-new, .live-row.is-new b { color: var(--text); }
+    /* The first values of a running scan (_livePreviewHTML), above the counts. */
+    .live-pv { display: flex; flex-direction: column; margin: 0 0 var(--sp-4); }
+    .live-pv-h { padding: var(--sp-1) 0; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-faint); }
+    .live-pv-row { display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: 34px; }
+    .live-pv-row + .live-pv-row { border-top: 1px solid var(--border-subtle); }
+    .live-pv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
+    .live-pv-row.is-in { animation: home-row-in .45s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { .live-pv-row.is-in { animation: none; } }
     .pub-live-empty { padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-faint); }
     .pub-run-wb { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
     @media (max-width: 1023px) {

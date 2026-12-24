@@ -70,7 +70,7 @@ def extract_darknet_addresses(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="darknet_addresses", level="PIVOT", group="content",
-    label={"en": "Darknet addresses", "fr": "Adresses darknet"},
+    label={"en": "Darknet addresses", "fr": "Adresses .onion"},
     description={
         "en": "Onion services (v3 addresses checked), I2P sites, IPFS content ids and magnet links; an Onion-Location "
               "header or meta tag is the site's own statement of its hidden service.",

@@ -44,7 +44,7 @@ def extract_paste_and_file_hosting(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="paste_and_file_hosting", level="PIVOT", group="content",
-    label={"en": "Pastes and file drops", "fr": "Collages et dépôts de fichiers"},
+    label={"en": "Pastes and file drops", "fr": "Partage de texte et de fichiers"},
     description={
         "en": "Pastes and file drops linked from pages: Pastebin, Gist, JSFiddle, CodePen, Mega (whether its key was "
               "in the link, never the key), WeTransfer, MediaFire, dl.free.fr, Nextcloud and ownCloud shares.",

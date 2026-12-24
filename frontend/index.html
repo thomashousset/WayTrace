@@ -189,12 +189,8 @@
 <main id="wt-main" tabindex="-1">
 <div id="view-home" class="view">
   <div class="home-hero">
-    <div class="home-title-wrap">
-      <!-- The promise in one sentence (UX audit 02, priority 9). The name is
-           in the bar above; the version stays one click from what is new. -->
-      <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
-      <!-- The version, tilted like a title-screen splash. Hover or tap opens
-           what is new in it; the changelog page holds the rest. -->
+    <div class="home-top">
+      <!-- The version: hover or tap opens what is new in it. -->
       <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
         <button type="button" class="home-ver-btn" onclick="toggleVerPop(event)" aria-expanded="false" aria-controls="home-ver-pop">
           <span class="home-ver-n"></span><span class="home-ver-new" data-i18n="ver.badge">What's new</span>
@@ -202,7 +198,8 @@
         <div class="home-ver-pop" id="home-ver-pop" role="region" aria-label="What's new" data-i18n-aria="ver.pop"></div>
       </div>
     </div>
-    <p class="home-sub" data-i18n-html="home.sub2">Rebuilt from the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> has already archived.</p>
+    <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
+    <p class="home-sub" data-i18n-html="home.sub2">Passive recon on what the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain: the emails, accounts, subdomains, keys and internal addresses it exposed, each dated. No request ever reaches the domain.</p>
     <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
@@ -212,14 +209,6 @@
     <!-- Written by homeGuide when the input is not a website: an email address,
          a username, or a platform shared by millions. Stays empty otherwise. -->
     <p class="home-guide" id="home-guide" role="status" aria-live="polite" hidden></p>
-    <!-- What WayTrace does and does not do, said once under the field. The old
-         hint announced a difference between Enter and the button that no
-         longer exists (UX-07). -->
-    <ul class="home-facts">
-      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="home.f.archive">Reads archive.org only</span></li>
-      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="home.f.target">No request reaches the domain itself</span></li>
-      <li><svg class="ic ic-sm" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="home.f.scope">You choose what to read before anything starts</span></li>
-    </ul>
 
     <!-- What a report looks like, with the report's own pieces, before anyone
          runs anything (UX-08). The rows are an illustration; the link opens
@@ -297,7 +286,19 @@
          before the launch, since a scan started now repeats the same failed
          request. Populated by showFallbackScopeUI. -->
     <div class="scope-fallback-actions" id="scope-fallback-actions" hidden></div>
-    <div class="scope-loading" id="scope-loading" data-i18n="Querying archive.org for subdomains...">Querying archive.org for subdomains...</div>
+    <div class="scope-loading" id="scope-loading" data-i18n="Asking archive.org what it kept of this domain…">Asking archive.org what it kept of this domain…</div>
+    <p class="patience scope-patience" id="scope-patience" aria-hidden="true" hidden></p>
+    <!-- The shape of the page to come while archive.org lists the captures
+         (_scopeWaitStart): a moving bar with the seconds so far, then the
+         depth cards and the lines as placeholders. -->
+    <div class="scope-skel" id="scope-skel" aria-hidden="true" hidden>
+      <div class="skel-head"><div class="skel-track"><i></i></div><span class="scope-elapsed" id="scope-elapsed"></span></div>
+      <span class="skel skel-line" style="width: 18%"></span>
+      <div class="skel-cards"><span class="skel skel-card"></span><span class="skel skel-card"></span><span class="skel skel-card"></span></div>
+      <span class="skel skel-line" style="width: 26%"></span>
+      <div class="skel-rows"><span class="skel skel-row"></span><span class="skel skel-row"></span><span class="skel skel-row"></span><span class="skel skel-row"></span></div>
+    </div>
+    </div>
 
     <div class="scope-empty" id="scope-empty" hidden>
       <svg class="ic ic-lg feed-empty-icon" aria-hidden="true"><use href="#i-search"/></svg>
@@ -309,7 +310,7 @@
         <div class="feed-empty-title" data-i18n="Archive.org refuses access to this domain">Archive.org refuses access to this domain</div>
         <div class="feed-empty-sub" data-i18n="Its archives cannot be read, so there is nothing to scan. Trying again will not change that.">Its archives cannot be read, so there is nothing to scan. Trying again will not change that.</div>
       </div>
-      <button class="btn btn-primary scope-empty-btn" type="button" onclick="location.hash='#/'" data-i18n="New Scan">New Scan</button>
+      <button class="btn btn-primary scope-empty-btn" type="button" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
     </div>
 
     <div class="scope-adv" id="scope-adv" style="display:none">
@@ -714,7 +715,7 @@
   <div class="history-page">
     <div class="history-header">
       <h1 class="history-title" data-i18n="My scans">My scans</h1>
-      <button class="btn btn-primary" onclick="location.hash='#/'" data-i18n="New Scan">New Scan</button>
+      <button class="btn" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
     </div>
     <div id="my-scans"></div>
   </div>

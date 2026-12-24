@@ -156,7 +156,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="cloud_buckets", level="LEAK", group="sensitive",
-        label={"en": "Cloud buckets", "fr": "Buckets cloud"},
+        label={"en": "Cloud buckets", "fr": "Stockage cloud"},
         description={
             "en": "Cloud storage buckets (S3, GCS, Azure, DO Spaces). May expose files and reveal infra ownership.",
             "fr": "Buckets de stockage cloud (S3, GCS, Azure, DO Spaces). Peuvent exposer des fichiers et révéler le propriétaire de l'infra.",
@@ -169,7 +169,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="analytics_trackers", level="PIVOT", group="analytics",
-        label={"en": "Analytics & trackers", "fr": "Analytics & traqueurs"},
+        label={"en": "Analytics & trackers", "fr": "Mesure d'audience et traceurs"},
         description={
             "en": "Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). The same ID across sites means the same operator.",
             "fr": "ID analytics, pub et mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) et pixels publicitaires (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). Un même ID sur plusieurs sites = même opérateur.",
@@ -182,7 +182,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="endpoints", level="LEAK", group="identity",
-        label={"en": "Endpoints", "fr": "Endpoints"},
+        label={"en": "Endpoints", "fr": "Routes et API"},
         description={
             "en": "URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes.",
             "fr": "Chemins et endpoints (/api, /admin, /login...). Cartographie la surface de l'app et les routes sensibles.",
@@ -194,7 +194,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="assets", level="LEAK", group="tech",
-        label={"en": "Asset files", "fr": "Fichiers assets"},
+        label={"en": "Asset files", "fr": "Fichiers du site"},
         description={
             "en": "Static asset files (JS, CSS, images) referenced by the site.",
             "fr": "Fichiers assets statiques (JS, CSS, images) référencés par le site.",
@@ -218,7 +218,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="technologies", level="PIVOT", group="tech",
-        label={"en": "Tech stack", "fr": "Stack technique"},
+        label={"en": "Tech stack", "fr": "Technologies"},
         description={
             "en": "Detected CMS, frameworks and libraries, and how the stack changed over time.",
             "fr": "CMS, frameworks et bibliothèques détectés, et l'évolution de la stack dans le temps.",
@@ -304,7 +304,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="meta_info", level="BACKGROUND", group="content",
-        label={"en": "Meta tags", "fr": "Méta-tags"},
+        label={"en": "Meta tags", "fr": "Balises meta"},
         description={
             "en": "Meta tags: description, author, generator, robots and Open Graph.",
             "fr": "Méta-tags : description, auteur, generator, robots et Open Graph.",
@@ -342,7 +342,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="directory_listings", level="LEAK", group="sensitive",
-        label={"en": "Directory listings", "fr": "Listings de répertoires"},
+        label={"en": "Directory listings", "fr": "Dossiers listés"},
         description={
             "en": "Open directory listings (auto-index pages) that enumerate files served on the host.",
             "fr": "Listings de répertoires ouverts (pages d'auto-index) qui énumèrent les fichiers servis par l'hôte.",
@@ -402,7 +402,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="iframe_sources", level="CONTEXT", group="tech",
-        label={"en": "Iframe sources", "fr": "Sources iframe"},
+        label={"en": "Iframe sources", "fr": "Contenus intégrés (iframe)"},
         description={
             "en": "Embedded iframe sources: third-party widgets and embedded apps.",
             "fr": "Sources d'iframe intégrées : widgets tiers et applications embarquées.",
@@ -450,7 +450,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="favicons", level="PIVOT", group="tech",
-        label={"en": "Favicons", "fr": "Favicons"},
+        label={"en": "Favicons", "fr": "Icônes du site"},
         description={
             "en": "Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys.",
             "fr": "URL et hash de favicons. Pivotez sur des favicons identiques entre hôtes via Shodan/Censys.",
@@ -499,7 +499,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="french_business_ids", level="PIVOT", group="identity",
-        label={"en": "French business IDs", "fr": "Identifiants entreprise FR"},
+        label={"en": "French business IDs", "fr": "Identifiants d'entreprise (FR)"},
         description={
             "en": "French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity.",
             "fr": "Identifiants d'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Relient le site à une entité légale.",
@@ -512,7 +512,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="analytics_ids", level="BACKGROUND", group="analytics",
-        label={"en": "Analytics IDs", "fr": "ID analytics"},
+        label={"en": "Analytics IDs", "fr": "Identifiants d'audience"},
         description={
             "en": "Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation.",
             "fr": "ID de mesure (GA4, UA, Hotjar, Matomo, Segment...) pour corréler les opérateurs entre sites.",
@@ -524,7 +524,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="cookie_consent", level="CONTEXT", group="analytics",
-        label={"en": "Cookie consent", "fr": "Consentement cookies"},
+        label={"en": "Cookie consent", "fr": "Bandeau cookies"},
         description={
             "en": "Consent platform (Cookiebot, OneTrust...) account IDs that cluster sites run by one operator.",
             "fr": "ID de compte des plateformes de consentement (Cookiebot, OneTrust...) qui regroupent les sites d'un même opérateur.",
@@ -560,7 +560,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="sitemaps_and_robots", level="PIVOT", group="content",
-        label={"en": "Sitemaps & robots", "fr": "Sitemaps & robots"},
+        label={"en": "Sitemaps & robots", "fr": "Sitemap et robots.txt"},
         description={
             "en": "sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths.",
             "fr": "Fichiers sitemap.xml, robots.txt et .well-known. Structure du site et chemins autrement cachés.",
@@ -585,7 +585,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="bug_bounty_programs", level="PIVOT", group="content",
-        label={"en": "Bug bounty programs", "fr": "Programmes bug bounty"},
+        label={"en": "Bug bounty programs", "fr": "Signalement de failles"},
         description={
             "en": "Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts.",
             "fr": "Références bug-bounty et divulgation (HackerOne, Bugcrowd, security.txt). Contacts sécurité.",
@@ -696,7 +696,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="cdn_accounts", level="PIVOT", group="tech",
-        label={"en": "Media & content CDNs", "fr": "CDN de médias et contenus"},
+        label={"en": "Media & content CDNs", "fr": "Hébergement de médias"},
         description={
             "en": "Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.",
             "fr": "Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.",
