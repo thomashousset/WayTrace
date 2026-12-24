@@ -1254,12 +1254,14 @@ const I18N_EN = {
   'pv.none.ordinary': "Nothing is offered: too common to say anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
+  'st.lane': "Leaks, by the month they first appear",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
   'st.peak': "{n} in {m}",
   'st.era': "{n}: from {a} to {b}",
   'st.era_f': "Show only what was on record then",
   'st.how': "One layer per year of appearance. Click a year, or drag over several, to filter.",
+  'st.tap': "One layer per year of appearance. Tap a year to filter.",
   'filter.bad': "Left out of the search:",
   'qe.date': "a date is expected, such as 2012, 2012-09 or 2010..2014",
   'qe.month': "a year or a month is expected, such as 2012 or 2012-09",
@@ -2823,12 +2825,14 @@ const I18N = {
     'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
+    'st.lane': "Fuites, au mois où elles apparaissent",
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
     'st.leak1': "1 fuite vue pour la première fois en {m}",
     'st.peak': "{n} en {m}",
     'st.era': "{n} : de {a} à {b}",
     'st.era_f': "N'afficher que ce qui était relevé alors",
     'st.how': "Une couche par année d'apparition. Cliquez une année, ou glissez sur plusieurs, pour filtrer.",
+    'st.tap': "Une couche par année d'apparition. Touchez une année pour filtrer.",
     'filter.bad': "Laissé hors de la recherche :",
     'qe.date': "une date est attendue, comme 2012, 2012-09 ou 2010..2014",
     'qe.month': "une année ou un mois est attendu, comme 2012 ou 2012-09",
@@ -9403,12 +9407,13 @@ function report2RenderStrata() {
     return { ...e, y0, y1, on: !!p && p.from === y0 && p.to === y1,
       title: t('st.era').replace('{n}', () => e.name).replace('{a}', _monthName(firstMonthStr(e.from))).replace('{b}', _monthName(firstMonthStr(e.to))) + '. ' + t('st.era_f') };
   });
-  box.innerHTML = `<div class="st-head"><h2>${esc(t('st.title'))}</h2><p>${esc(t('st.how'))}</p></div>`
+  // The highest month, said once: the scale of the drawing.
+  const peak = m.peak.n ? `<span class="st-peak">${esc(t('st.peak').replace('{n}', nfmt(m.peak.n)).replace('{m}', _monthName(firstMonthStr(m.peak.month))))}</span>` : '';
+  box.innerHTML = `<div class="st-head"><h2>${esc(t('st.title'))}</h2>${peak}<p><span class="if-mouse">${esc(t('st.how'))}</span><span class="if-touch">${esc(t('st.tap'))}</span></p></div>`
     + Strata.html(m, {
-      lane, eras, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
+      lane, laneTitle: t('st.lane'), eras, tail: _strataTail(m), period: p, enter: fresh && _motionOk(),
       aria: t('st.aria').replace('{a}', _monthName(firstMonthStr(m.lo))).replace('{b}', _monthName(firstMonthStr(m.hi))).replace('{n}', nfmt(m.count)),
-    })
-    + (m.peak.n ? `<span class="st-peak">${esc(t('st.peak').replace('{n}', nfmt(m.peak.n)).replace('{m}', _monthName(firstMonthStr(m.peak.month))))}</span>` : '');
+    });
   const pick = (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); };
   Strata.bind(box, m, { tip: _strataTip,
     onMark: (mi) => { const s = report2State;

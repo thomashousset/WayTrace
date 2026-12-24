@@ -1985,9 +1985,9 @@
         The drawing is an SVG stretched to its box, the words
        around it are HTML and are not. */
     .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; }
-    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-6); padding-inline: var(--gutter); }
+    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding-inline: var(--gutter); }
     .st-head h2 { font-size: var(--fs-base); font-weight: var(--fw-medium); }
-    .st-head p { font-size: var(--fs-sm); color: var(--text-dim); }
+    .st-head p { margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
     .strata { position: relative; --st-h: 100px; --st-foot: 18px; padding-top: var(--sp-2); container: strata / inline-size; }
     /* What stands under the ground: the axis, and the lane of marks if any. */
     .strata:has(> .st-lane) { --st-foot: 33px; }
@@ -2004,8 +2004,9 @@
     .st-tail { right: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
     .st-veil { background: color-mix(in srgb, var(--bg) 82%, transparent); }
     .st-cur { position: absolute; top: 0; bottom: 0; width: 1px; min-width: 1px; background: color-mix(in srgb, var(--text) 45%, transparent); pointer-events: none; }
-    /* The highest month, said once: the scale of the drawing. */
-    .st-peak { position: absolute; top: 24px; right: var(--gutter); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); pointer-events: none; }
+    /* The highest month, beside the name of the drawing: over it, the words
+       fell on the layers of a history that stays full. */
+    .st-peak { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* Where leaks first appear, one mark a month. */
     .st-lane { position: relative; height: 12px; margin-top: 3px; }
     .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
@@ -2643,7 +2644,7 @@
       .r2-qhelp td + td { padding-top: 0; border-top: 0; }
       .r2-qfs button { min-height: 44px; align-items: center; }
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
-      .st-peak { top: 2px; }
+      .st-peak { margin-left: auto; }
       /* More views than the screen is wide: they run to its edge, and fade
          out on the side that holds more. */
       .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
