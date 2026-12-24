@@ -5,7 +5,7 @@ What is kept here is the part that can be checked without a browser, so that
 the suite says no before the walk has to."""
 import re
 
-from tests.node_page import FRONTEND
+from tests.node_page import FRONTEND, needs_node, page
 
 APP = (FRONTEND / "app.js").read_text(encoding="utf-8")
 INDEX = (FRONTEND / "index.html").read_text(encoding="utf-8")
@@ -23,3 +23,22 @@ def test_scan_pressed_on_an_empty_field_is_answered():
     assert form.rstrip().endswith("startAdvancedScan();")
     assert "if (" not in form
     assert "Type a domain first." in _fn("startAdvancedScan")
+
+
+@needs_node
+def test_what_is_new_opens_on_the_first_press():
+    # home-version: a finger sends "over" then "press", and the two undid each
+    # other; the mouse, already over the badge, closed the notes by pressing it.
+    out = page("""
+page.run("showVersionMark('3.1.0')");
+const open = () => page.el('home-ver').classList.contains('open');
+const over = (pointerType) => page.run(`verPopHover({ pointerType: '${pointerType}' }, true)`);
+over('touch'); page.run('toggleVerPop()'); out.finger = open();
+page.run('toggleVerPop()'); out.again = open();
+over('mouse'); out.mouse = open();
+page.run('toggleVerPop()'); out.pressed = open();
+page.run("verPopHover({ pointerType: 'mouse' }, false)"); out.left = open();
+page.run('toggleVerPop()'); out.keyboard = open();
+""")
+    assert out == {"finger": True, "again": False, "mouse": True, "pressed": True, "left": False, "keyboard": True}
+    assert "onmouseenter" not in re.search(r'<div class="home-ver"[^>]*>', INDEX).group(0)

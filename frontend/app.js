@@ -4902,16 +4902,37 @@ function _renderVerPop(short) {
     + `<a class="hv-all" href="#/changelog">${esc(more > 0 ? t('ver.more_n').replace('{n}', more) : t('ver.all'))} <span aria-hidden="true">→</span></a>`;
 }
 
+// A mouse over the badge opens it. A finger is not one: its press comes with a
+// "mouse over" of its own, which opened the notes just before the press closed
+// them. For the same reason a press never closes what the mouse has opened.
+let _verHover = false;
+function _verPopShow(on) {
+  const el = document.getElementById('home-ver');
+  if (!el) return;
+  el.classList.toggle('open', on);
+  el.querySelector('.home-ver-btn').setAttribute('aria-expanded', String(on));
+}
+function verPopHover(ev, on) {
+  if (ev.pointerType !== 'mouse') return;
+  _verHover = on;
+  _verPopShow(on);
+}
 function toggleVerPop(ev) {
   const el = document.getElementById('home-ver');
   if (!el) return;
   ev && ev.stopPropagation();
-  el.classList.toggle('open');
-  el.querySelector('.home-ver-btn').setAttribute('aria-expanded', el.classList.contains('open'));
+  _verPopShow(_verHover || !el.classList.contains('open'));
 }
 document.addEventListener('click', (e) => {
   const el = document.getElementById('home-ver');
-  if (el && el.classList.contains('open') && !el.contains(e.target)) toggleVerPop();
+  if (el && el.classList.contains('open') && !el.contains(e.target)) _verPopShow(false);
+});
+document.addEventListener('keydown', (e) => {
+  const el = document.getElementById('home-ver');
+  if (e.key !== 'Escape' || !el || !el.classList.contains('open')) return;
+  const inside = el.contains(document.activeElement);
+  _verPopShow(false);
+  if (inside) el.querySelector('.home-ver-btn').focus();
 });
 
 function renderChangelogPage() {
