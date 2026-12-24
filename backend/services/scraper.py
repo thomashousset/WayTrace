@@ -299,12 +299,30 @@ class PacedRedirects:
     def __init__(self, session):
         self._session = session
         self._hops = 0
+        self.url = ""       # the last address asked for: the one that answered
 
     def get(self, url, **kwargs):
         self._hops += 1
+        self.url = url
         if self._hops == 1:
             return self._session.get(url, **kwargs)
         return _PacedHop(self._session, url, kwargs)
+
+
+_REPLAY_RE = re.compile(r"/web/([0-9]{14})[a-z_]*/(https?://.+)\Z", re.I | re.S)
+
+
+def _capture_served(snap: dict, address: str) -> tuple[str, str]:
+    """(timestamp, url) of the capture behind the address that answered.
+
+    Asked for a capture it cannot give, archive.org redirects to the nearest
+    one it can, which may be ten years away. The page then kept the date it
+    was asked at, and a value that only exists in 2022 was first seen in 2012.
+    Unchanged when nothing redirected, or when the address cannot be read."""
+    served = _REPLAY_RE.search(address or "")
+    if served is None or served.group(1).startswith(snap["timestamp"]):
+        return snap["timestamp"], snap["url"]
+    return served.group(1), served.group(2)
 
 
 def _is_connection_refused(exc: BaseException) -> bool:
@@ -493,7 +511,9 @@ async def scrape_snapshots(
 
     `stats`, if given, is filled in with how the scrape ENDED: whether the
     wall-clock budget cut it short and how many pages were dropped, and with
-    what it sent: requests (redirect hops included) and connections opened. The caller
+    what it sent: requests (redirect hops included) and connections opened, and
+    how many pages archive.org answered with another capture than the one asked
+    for (redated: each is dated by the capture received). The caller
     needs this to tell the user that a report covers part of the selection,
     which it cannot infer reliably from the counts alone.
 
@@ -503,7 +523,7 @@ async def scrape_snapshots(
     that timeout with nothing saved. The earlier of the two wins."""
     if stats is not None:
         stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots),
-                      "requests": 0, "connections": 0})
+                      "requests": 0, "connections": 0, "redated": 0})
     semaphore = asyncio.Semaphore(settings.max_concurrent_scrapes)
     timeout = aiohttp.ClientTimeout(total=settings.archive_request_timeout)
     connector = aiohttp.TCPConnector(
@@ -692,7 +712,8 @@ async def scrape_snapshots(
                         break
                     if archive_health.is_open():
                         continue
-                    async with guarded_wayback_get(PacedRedirects(session), url) as resp:
+                    hops = PacedRedirects(session)
+                    async with guarded_wayback_get(hops, url) as resp:
                         status = resp.status
                         retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
                         _incident = archive_events.classify_status(status)
@@ -778,13 +799,16 @@ async def scrape_snapshots(
                             orig_headers = _orig_response_headers(resp.headers)
                             html, encoding = decode_html(
                                 raw, orig_headers.get("content-type") or resp.headers.get("Content-Type"))
+                            served_at, served_url = _capture_served(snap, hops.url)
                             result = {
-                                "timestamp": snap["timestamp"],
-                                "url": snap["url"],
+                                "timestamp": served_at,
+                                "url": served_url,
                                 "html": html,
                                 "response_headers": orig_headers,
                                 "encoding": encoding,
                             }
+                            if served_at != snap["timestamp"] and stats is not None:
+                                stats["redated"] += 1
                             if capped or cut is not None:
                                 # The page is kept, and marked: its end is missing.
                                 result["truncated"] = "size" if capped else "transfer"

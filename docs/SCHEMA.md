@@ -128,6 +128,7 @@ timings are measurements, not promises.
 | `search_partial` | boolean | True when the full-text search covers part of the pages read (600 at most). |
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
 | `connections_opened` | integer or null | Connections the download opened. |
+| `pages_redated` | integer | Pages archive.org answered with another capture than the one asked for (the nearest it could give). Each is dated by the capture received, not by the one asked for. |
 | `extraction` | object | What the extraction cut on pages too large or too slow: below. |
 | `truncated` | boolean | True when the report covers part of the selection. |
 | `truncation_reason` | string or null | Why: `scrape_budget`, `incomplete` or `extract_budget` ([enumerations](#enumerations)). |
