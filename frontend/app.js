@@ -262,10 +262,10 @@ const THEME_DEFAULT = {
   name: 'Échelle',
   dark: {'--bg': '#101113', '--surface2': '#202225', '--accent-fill': '#ECEDEF',
          '--text': '#ECEDEF', '--text-dim': '#B9BDC2', '--text-faint': '#969BA1',
-         '--st-0': '#4B3B78', '--st-1': '#3A5C95', '--st-2': '#2C868B', '--st-3': '#6BAA68', '--st-4': '#E6CF5A'},
+         '--st-0': '#4B3B78', '--st-1': '#3A5C95', '--st-2': '#2C868B', '--st-3': '#6BAA68', '--st-4': '#FFA95C'},
   light: {'--bg': '#FBFBFA', '--surface2': '#F1F2F2', '--accent-fill': '#16191C',
          '--text': '#16191C', '--text-dim': '#454B50', '--text-faint': '#5E6469',
-         '--st-0': '#57467F', '--st-1': '#3F699F', '--st-2': '#33898C', '--st-3': '#6BA65C', '--st-4': '#D8B531'},
+         '--st-0': '#57467F', '--st-1': '#3F699F', '--st-2': '#2F868A', '--st-3': '#62A05B', '--st-4': '#F59A42'},
 };
 
 // Seeds: d/l = dark/light, bg = [h,s,l], ac = accent hex, x = extra overrides.
@@ -621,6 +621,11 @@ function _markActiveThemeCard() {
   if (cc) cc.classList.toggle('active', active === 'custom');
 }
 
+// A theme on its card: its button, and the scale of its strata.
+function _themeScale(v) {
+  return `<span class="theme-prev-dot" style="background:${v['--accent-fill']}"></span>`
+    + `<span class="theme-prev-st">${[0, 1, 2, 3, 4].map(i => `<i style="background:${v['--st-' + i]}"></i>`).join('')}</span>`;
+}
 function renderThemesPage() {
   const grid = $('themes-grid');
   if (!grid) return;
@@ -628,14 +633,8 @@ function renderThemesPage() {
     const d = p.v.dark, l = p.v.light;
     return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="pickThemePreset(${jsArg(p.id)})">
       <span class="theme-prev">
-        <span class="theme-prev-half" style="background:${d['--bg']}">
-          <span class="theme-prev-bar" style="background:${d['--surface2']}"></span>
-          <span class="theme-prev-dot" style="background:${d['--accent-fill']}"></span>
-        </span>
-        <span class="theme-prev-half" style="background:${l['--bg']}">
-          <span class="theme-prev-bar" style="background:${l['--surface2']}"></span>
-          <span class="theme-prev-dot" style="background:${l['--accent-fill']}"></span>
-        </span>
+        <span class="theme-prev-half" style="background:${d['--bg']}">${_themeScale(d)}</span>
+        <span class="theme-prev-half" style="background:${l['--bg']}">${_themeScale(l)}</span>
       </span>
       <span class="theme-card-name">${p.name}</span>
     </button>`;
@@ -3502,8 +3501,8 @@ function _setupRenderThemes() {
     const d = p.v.dark, l = p.v.light;
     return `<button type="button" class="theme-card" data-theme="${p.id}" onclick="setupPickTheme(${jsArg(p.id)})">
       <span class="theme-prev">
-        <span class="theme-prev-half" style="background:${d['--bg']}"><span class="theme-prev-bar" style="background:${d['--surface2']}"></span><span class="theme-prev-dot" style="background:${d['--accent-fill']}"></span></span>
-        <span class="theme-prev-half" style="background:${l['--bg']}"><span class="theme-prev-bar" style="background:${l['--surface2']}"></span><span class="theme-prev-dot" style="background:${l['--accent-fill']}"></span></span>
+        <span class="theme-prev-half" style="background:${d['--bg']}">${_themeScale(d)}</span>
+        <span class="theme-prev-half" style="background:${l['--bg']}">${_themeScale(l)}</span>
       </span>
       <span class="theme-card-name">${p.name}</span>
     </button>`;

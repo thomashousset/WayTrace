@@ -34,12 +34,14 @@
       --accent-line: #50545A;
       --focus: #8FC7E8;
 
-      /* The scale of time, oldest to latest, as a geological map colours its
-         ages: violet, blue, teal, green, yellow, each lighter than the last,
-         so the order also reads without the hues. The strata, the traces and
-         the mark take it; the interface around them has no hue of its own.
-         --trace is the scale said in one colour, --mark what a search found. */
-      --st-0: #4B3B78; --st-1: #3A5C95; --st-2: #2C868B; --st-3: #6BAA68; --st-4: #E6CF5A;
+      /* The scale of time, oldest to latest, in the manner of a geological
+         map: violet, blue, teal and green from the depths up, and orange for
+         the crest, what is nearest to today. Each step is lighter than the
+         last, so the order also reads without the hues. The strata, the
+         years, the traces and the mark take it; the interface around them has
+         no hue of its own. --trace is the scale said in one colour, --mark
+         what a search found. */
+      --st-0: #4B3B78; --st-1: #3A5C95; --st-2: #2C868B; --st-3: #6BAA68; --st-4: #FFA95C;
       --trace: #5BA3A8;  --mark: #5A4C16;
 
       /* The four tiers of a finding and the three states of its presence.
@@ -92,8 +94,8 @@
       --accent-line: #A9AEB2;
       --focus: #1C6FA3;
 
-      --st-0: #57467F; --st-1: #3F699F; --st-2: #33898C; --st-3: #6BA65C; --st-4: #D8B531;
-      --trace: #33898C;  --mark: #FBE79A;
+      --st-0: #57467F; --st-1: #3F699F; --st-2: #2F868A; --st-3: #62A05B; --st-4: #F59A42;
+      --trace: #2F868A;  --mark: #FBE79A;
 
       --tier-leak: #BB061E;        --tier-leak-soft: #FFE7E5;
       --tier-pivot: #6E34B3;       --tier-pivot-soft: #F1EAFF;
@@ -2383,8 +2385,9 @@
     /* Both versions of a theme: its ground, a line of surface, its button. */
     .theme-prev { display: flex; height: 48px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
     .theme-prev-half { position: relative; flex: 1; }
-    .theme-prev-bar { position: absolute; left: 7px; right: 7px; top: 9px; height: 8px; border-radius: 2px; }
-    .theme-prev-dot { position: absolute; left: 7px; bottom: 8px; width: 22px; height: 10px; border-radius: 3px; }
+    .theme-prev-st { position: absolute; left: 0; right: 0; bottom: 0; display: flex; height: 20px; }
+    .theme-prev-st i { flex: 1; }
+    .theme-prev-dot { position: absolute; left: 7px; top: 8px; width: 22px; height: 10px; border-radius: 3px; }
     .theme-card-name { font-size: var(--fs-base); color: var(--text); }
     .themes-custom-title { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
     .themes-custom-title + .themes-sub { margin: var(--sp-0-5) 0 var(--sp-3); }
@@ -2491,8 +2494,8 @@
     .setup-themes { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-2); margin-bottom: 0; }
     .setup-themes .theme-card { flex-direction: row; align-items: center; gap: var(--sp-3); padding: var(--sp-1-5); }
     .setup-themes .theme-prev { flex: none; width: 60px; height: 30px; }
-    .setup-themes .theme-prev-bar { left: 4px; right: 4px; top: 5px; height: 5px; }
-    .setup-themes .theme-prev-dot { left: 4px; bottom: 5px; width: 12px; height: 7px; }
+    .setup-themes .theme-prev-st { height: 12px; }
+    .setup-themes .theme-prev-dot { left: 4px; top: 5px; width: 12px; height: 7px; }
     .setup-id-val, .setup-ua-val { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
     .setup-hint { display: block; margin-top: var(--sp-1-5); max-width: 75ch; font-size: var(--fs-base); line-height: 1.5; color: var(--text-dim); }
     .setup-footer { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-5); border-top: 1px solid var(--border-subtle); }
