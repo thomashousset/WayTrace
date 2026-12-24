@@ -55,7 +55,7 @@ def test_every_finding_line_has_the_same_keys():
     assert len(keys) == 1
     assert next(iter(keys)) == ("record", "domain", "category", "level", "value", "first_seen", "last_seen",
                                 "occurrences", "presence", "source_url", "source_captured_at",
-                                "source_page_id", "sources", "attrs")
+                                "source_page_id", "pages", "last_source_url", "sources", "attrs")
     email, endpoint, phone = findings
     assert email["source_captured_at"] == "2010-01-05T12:00:00Z" and email["attrs"] == {}
     assert endpoint["value"] == "/admin" and endpoint["source_url"] is None

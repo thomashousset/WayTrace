@@ -111,6 +111,8 @@ class JobStore:
                 "updated_at": now,
                 "meta": None,
                 "results": None,
+                # The captures the findings' "pages" number, with the results.
+                "pages": None,
                 # Findings counted so far, per category, while the scan runs.
                 # Declared here because update_job only writes the keys a job
                 # already has: undeclared, every count the pipeline published

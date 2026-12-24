@@ -447,12 +447,13 @@ def _emitter(on_event):
 
 
 def _report_from_row(row: dict, url_id: str | None) -> dict:
-    from routers.public import _public_meta
+    from routers.public import _capture_table, _public_meta
     from services.export_formats import make_report
     raw = row.get("results")
     report = make_report(
         domain=row.get("domain"), url_id=url_id, completed_at=row.get("completed_at"),
         meta=_public_meta(row.get("meta")), results=json.loads(raw) if raw else None,
+        pages=_capture_table(row),
     )
     return report
 
@@ -921,7 +922,9 @@ def render(report: dict, fmt: str) -> Iterator[bytes]:
     elif fmt == "csv":
         # The API's own CSV, formula guard included (routers/public.py).
         from routers.public import _csv_export
-        pieces = _csv_export(json.dumps(report.get("results") or {}).encode("utf-8"))
+        pages = report.get("pages")
+        pieces = _csv_export(json.dumps(report.get("results") or {}).encode("utf-8"),
+                             json.dumps(pages).encode("utf-8") if pages is not None else None)
     elif fmt == "html":
         from routers.public import _public_view
         from services.html_export import build_standalone_html
@@ -930,7 +933,10 @@ def render(report: dict, fmt: str) -> Iterator[bytes]:
                "status": report.get("status") or ("failed" if meta.get("error") else "completed"),
                "completed_at": report.get("completed_at"), "meta": meta,
                "results": report.get("results")}
-        pieces = iter([build_standalone_html(_public_view(job))])
+        view = _public_view(job)
+        if report.get("pages") is not None:
+            view["pages"] = report["pages"]
+        pieces = iter([build_standalone_html(view)])
     else:
         raise InvalidInput(f"unknown format {fmt!r}")
     for piece in pieces:

@@ -37,6 +37,7 @@ from db import (
 from services import scan_compare, url_inventory
 from services.export_formats import iter_jsonl, make_report
 from services.favicon_hash import IMAGE_TYPES, image_type
+from services.extractor.captures import capture_address, count_pages, last_page, table_json
 from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
@@ -131,6 +132,9 @@ def _live_progress(live: dict) -> tuple[dict, dict | None]:
 def _live_to_payload(live: dict) -> dict:
     """Serialize an in-memory live job to the same shape as a persisted one."""
     timings, pause = _live_progress(live) if live.get("status") == "running" else ({}, None)
+    # A scan that has just ended has its captures with its results, as the
+    # saved one will; before that there is nothing to number.
+    pages = {"pages": live["pages"]} if live.get("pages") is not None else {}
     return {
         "url_id": live["url_id"],
         "domain": live["domain"],
@@ -146,6 +150,7 @@ def _live_to_payload(live: dict) -> dict:
         "publish_on_complete": bool(live.get("publish_on_complete")),
         "meta": _public_meta(live.get("meta")),
         "results": live.get("results"),
+        **pages,
         "position": store.get_position(live["id"]),
         "eta_seconds": store.get_eta_seconds(live["id"]),
         "total_in_queue": len(store.waiting),
@@ -208,12 +213,16 @@ def _stored_scan_body(job: dict, extra: dict, use_gzip: bool) -> tuple[bytes, bo
 
     Same fields in the same order as _public_view followed by `extra`, with
     `job["results"]` (the stored JSON text, see db.get_job_raw) placed in it
-    untouched. Runs in a thread."""
+    untouched, and after it `pages`, the captures its findings number, when
+    the scan has them. Runs in a thread."""
     head = {k: job.get(k) for k in _PUBLIC_FIELDS if k != "results" and k in job}
     head["meta"] = _public_meta(head.get("meta"))
     opening = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     closing = json.dumps(extra, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     parts = [opening[:-1], b',"results":', job.get("results") or b"null"]
+    pages = table_json(job.get("captures"))
+    if pages is not None:
+        parts += [b',"pages":', pages]
     parts.append(b"," + closing[1:] if extra else b"}")
     body = b"".join(parts)
     if use_gzip and len(body) >= _GZIP_MIN_BYTES:
@@ -381,6 +390,9 @@ async def export_scan_html(url_id: str):
         # The export is a file people hand over, so it gets the same view as
         # the share link and not the whole row.
         view = _public_view({**persisted, "results": _parsed(persisted)})
+        pages = _capture_table(persisted)
+        if pages is not None:
+            view["pages"] = pages
         if urls is not None:
             view["urls_excerpt"] = urls
         return build_standalone_html(view, favicons=icons)
@@ -481,6 +493,13 @@ def _parsed(raw_job: dict):
     return json.loads(raw_job["results"]) if raw_job.get("results") else None
 
 
+def _capture_table(raw_job: dict) -> list | None:
+    """The captures the findings of a scan read with db.get_job_raw number,
+    or None on a scan saved before they were kept."""
+    text = table_json(raw_job.get("captures"))
+    return json.loads(text) if text is not None else None
+
+
 def _export_name(persisted: dict, ext: str) -> str:
     safe = "".join(c if c.isalnum() or c in "-_." else "_"
                    for c in (persisted.get("domain") or "scan"))
@@ -509,7 +528,7 @@ async def export_scan_json(url_id: str):
     # built in one piece on the event loop: 77 ms for a 6 MB report, 251 ms
     # for 18 MB, and several copies of it in memory.
     return StreamingResponse(
-        _json_export(head, persisted.get("results")),
+        _json_export(head, persisted.get("results"), persisted.get("captures")),
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "json")}"'},
     )
@@ -529,7 +548,7 @@ async def export_scan_jsonl(url_id: str):
         report = make_report(domain=persisted.get("domain"), url_id=url_id,
                              completed_at=persisted.get("completed_at"),
                              meta=_public_meta(persisted.get("meta")),
-                             results=_parsed(persisted))
+                             results=_parsed(persisted), pages=_capture_table(persisted))
         yield from iter_jsonl(report)
     return StreamingResponse(
         _lines(),
@@ -538,10 +557,14 @@ async def export_scan_jsonl(url_id: str):
     )
 
 
-def _json_export(head: dict, results_raw: bytes | None):
+def _json_export(head: dict, results_raw: bytes | None, captures: bytes | None = None):
     """The JSON export, piece by piece: exactly the text
     json.dumps({**head, "results": results}, ensure_ascii=False, indent=2)
-    gives, without ever holding all of it."""
+    gives, without ever holding all of it. `captures`, the packed table of
+    the captures read, adds "pages" before the results."""
+    pages = table_json(captures)
+    if pages is not None:
+        head = {**head, "pages": json.loads(pages)}
     results = (json.loads(results_raw) if results_raw else None) or {}
     opening = json.dumps(head, ensure_ascii=False, indent=2)
     yield opening[:-2] + ',\n  "results": '
@@ -563,7 +586,8 @@ _CSV_ROWS_PER_PIECE = 2000
 
 @router.get("/s/{url_id}/export.csv")
 async def export_scan_csv(url_id: str):
-    """Flat CSV of every finding: category, value, dates, occurrences, source.
+    """Flat CSV of every finding: category, value, dates, occurrences, source,
+    then the last capture that shows it and how many do.
 
     Provenance-first (matches the neutral report): each row carries the archived
     source page rather than a severity verdict."""
@@ -574,18 +598,22 @@ async def export_scan_csv(url_id: str):
         raise HTTPException(status_code=410, detail="Scan expired")
     # Streamed from a thread, like the JSON export.
     return StreamingResponse(
-        _csv_export(persisted.get("results")), media_type="text/csv; charset=utf-8",
+        _csv_export(persisted.get("results"), table_json(persisted.get("captures"))), media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "csv")}"'},
     )
 
 
-def _csv_export(results_raw: bytes | None):
+def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
+    """`pages_raw` is the table of the captures, as JSON text: without it, on
+    an old scan, the last two columns are empty."""
     # Imported here to avoid a circular import at module load.
     from services.extractor.item_values import item_value as _item_value
     results = (json.loads(results_raw) if results_raw else None) or {}
+    table = json.loads(pages_raw) if pages_raw else None
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source"])
+    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source",
+                     "last_source", "captures"])
     written = 0
     for cat in sorted(results):
         items = results[cat]
@@ -602,6 +630,8 @@ def _csv_export(results_raw: bytes | None):
                 item.get("first_seen", ""), item.get("last_seen", ""),
                 item.get("occurrences", 1),
                 item.get("source_url", ""),
+                capture_address(table, last_page(item.get("pages"))),
+                None if table is None else count_pages(item.get("pages")),
             )])
             written += 1
             if written % _CSV_ROWS_PER_PIECE == 0:
