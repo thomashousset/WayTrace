@@ -87,6 +87,15 @@ from the detail, from the keyboard or for a whole selection. It stays in your
 browser, per domain, is found again in the next scan of the site, and can go
 with the exports.
 
+**The findings leave with their proof.** From the ones you kept, ticked or
+filtered, the page writes a report in Markdown: what the scan read and did not,
+each finding with its dates to the second, its captures and your note, and the
+limits of the method. It can be printed, with the address of each capture. The
+same choice goes out as a STIX 2.1 bundle or a MISP event, with the TLP marking
+you pick; no value is called an indicator for having been on an archived page.
+All three are built in the browser, notes included, and work from a report saved
+as an HTML file, which now has an Export button.
+
 **The reader chooses the layout.** A Display menu: table, compact list, long
 values in full or values alone, the columns, the size of the text, the place of
 the detail. The default theme is a new one, neutral, whose colours go to the

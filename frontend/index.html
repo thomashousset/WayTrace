@@ -802,26 +802,53 @@
     <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <div class="exp-body">
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="exp.format">Format</div>
-      <div class="seg exp-format-group" id="exp-format-group">
-        <button class="seg-opt exp-format-opt active" data-format="json" onclick="selectExportFormat('json')">JSON</button>
-        <button class="seg-opt exp-format-opt" data-format="csv" onclick="selectExportFormat('csv')">CSV</button>
-        <button class="seg-opt exp-format-opt" data-format="markdown" onclick="selectExportFormat('markdown')" data-i18n="Markdown">Markdown</button>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="exp.format">Format</legend>
+      <div class="exp-opts" id="exp-format-group">
+        <label class="exp-opt"><input type="radio" name="exp-format" value="report" checked onchange="selectExportFormat(this.value)">
+          <span><span data-i18n="exp.fmt.report">Report</span><small data-i18n="exp.fmt.report_d">Markdown: each finding with its dates, its captures and your note</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="stix" onchange="selectExportFormat(this.value)">
+          <span>STIX 2.1<small data-i18n="exp.fmt.stix_d">JSON bundle for a threat intelligence platform</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="misp" onchange="selectExportFormat(this.value)">
+          <span>MISP<small data-i18n="exp.fmt.misp_d">JSON event to import, nothing flagged for detection</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="csv" onchange="selectExportFormat(this.value)">
+          <span>CSV<small data-i18n="export.csv_d">One row per finding, for a spreadsheet</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="json" onchange="selectExportFormat(this.value)">
+          <span>JSON<small data-i18n="export.json_d">Every finding, for your own tools</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="markdown" onchange="selectExportFormat(this.value)">
+          <span><span data-i18n="exp.fmt.markdown">Markdown list</span><small data-i18n="exp.fmt.markdown_d">One line per finding, to paste</small></span></label>
       </div>
-    </div>
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="Categories">Categories</div>
+      <p class="exp-say" id="exp-say" hidden></p>
+    </fieldset>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="exp.what">Findings</legend>
+      <div class="exp-opts" id="exp-picks"></div>
+    </fieldset>
+    <fieldset class="exp-section" id="exp-opts" hidden>
+      <legend class="exp-section-label" data-i18n="exp.opts">What is written with them</legend>
+      <label class="exp-field"><span data-i18n="exp.tlp">Marking</span>
+        <select class="input" id="exp-tlp" onchange="exportTlp = this.value">
+          <option value="" data-i18n="exp.tlp.none">None</option>
+          <option value="clear">TLP:CLEAR</option>
+          <option value="green">TLP:GREEN</option>
+          <option value="amber">TLP:AMBER</option>
+          <option value="amber+strict">TLP:AMBER+STRICT</option>
+          <option value="red">TLP:RED</option>
+        </select></label>
+      <label class="exp-field" id="exp-org-row"><span data-i18n="exp.org">Your organisation</span>
+        <input class="input" id="exp-org" type="text" maxlength="120" autocomplete="off" placeholder="Not given" data-i18n-ph="exp.org_p" oninput="exportOrg = this.value"></label>
+      <label class="exp-opt" id="exp-notes-row"><input type="checkbox" id="exp-notes" checked> <span id="exp-notes-l"></span></label>
+      <label class="exp-opt" id="exp-aside-row"><input type="checkbox" id="exp-aside" checked onchange="renderExportOptions(); renderExportCategories()"> <span id="exp-aside-l"></span></label>
+    </fieldset>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="Categories">Categories</legend>
       <div class="exp-cat-list" id="exp-cat-list"></div>
-    </div>
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="exp.filters">Current filters</div>
-      <div class="exp-filters-hint" id="exp-filters-hint" data-i18n="exp.nofilters">No filters active</div>
-    </div>
+    </fieldset>
   </div>
   <div class="exp-footer">
-    <button class="btn" onclick="copyExport()" data-i18n="Copy">Copy</button>
-    <button class="btn btn-primary" onclick="downloadExport()" data-i18n="Download">Download</button>
+    <button class="btn" onclick="copyExport(event)" data-i18n="Copy">Copy</button>
+    <button class="btn" id="exp-print" onclick="printExport(event)" data-i18n="exp.print">Print</button>
+    <button class="btn btn-primary" onclick="downloadExport(event)" data-i18n="Download">Download</button>
   </div>
 </aside>
 
@@ -858,6 +885,8 @@
   </div>
 </div>
 
+<!-- The report as a sheet of paper, for the time it prints (printExport). -->
+<div id="print-sheet"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/display.js"></script>
@@ -869,6 +898,7 @@
 <script src="/casefile.js"></script>
 <script src="/eras.js"></script>
 <script src="/crossscan.js"></script>
+<script src="/caseexport.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

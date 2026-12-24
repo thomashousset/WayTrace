@@ -11,6 +11,10 @@ and from the command line (`python -m waytrace scan`, `python -m waytrace export
 | `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
+The page makes three other files from the findings one chooses: a report in
+Markdown, a STIX 2.1 bundle, a MISP event
+([what the browser exports](#what-the-browser-exports)).
+
 This document describes `json` and `jsonl`, field by field. Every field
 listed here is checked against the code by `backend/tests/test_schema.py`,
 which runs a scan of a synthetic archive and fails when a field appears,
@@ -769,6 +773,73 @@ scan is deleted.
 | `commoncrawl_unreachable` | A scan of Common Crawl alone: its index answered with an error, or not in time. |
 | `commoncrawl_disabled` | A scan that asked for Common Crawl on an instance where it was switched off before the scan ran. |
 | `unexpected` | Anything else. |
+
+## What the browser exports
+
+The report page makes three more files, from the findings the reader chooses
+(those kept in the case file, those ticked, those the report lists, or all): a
+report in Markdown, a STIX 2.1 bundle and a MISP event. They are built in the
+browser (`frontend/caseexport.js`) because they carry the reader's notes, which
+never go to the server; the page saved as one HTML file makes them too. The API
+and the command line do not: a value nobody looked at has no place on a sharing
+platform, and JSON Lines is the format for a pipeline. Their language is that of
+the page.
+
+What they share: the dates are those of the first and of the last capture that
+show the value, to the second. When a report only knows the month (a scan from
+before captures were listed, a value known from the index), they say the month
+and claim no date. A password the scan masked stays masked, and is never written
+as an address. Where a value is one of these things, it is written as such:
+
+| What it is | Categories | STIX 2.1 | MISP |
+|---|---|---|---|
+| An email address | `emails` | `email-addr` | `email` |
+| A host | `subdomains`, `external_resources`, `csp_sources`, `cloud_buckets` (when the bucket is in the host), `darknet_addresses` (onion, I2P) | `domain-name` | `hostname` |
+| Another domain of the site | `related_domains` | `domain-name` | `domain` |
+| An address | `outgoing_links`, `linked_documents`, `iframe_sources`, `js_urls`, `rss_feeds`, `sitemaps_and_robots`, `github_repos`, `social_profiles`, `favicons`, `csp_sources` (report endpoint), `sensitive_paths` (when the index gives its address) | `url` | `url` |
+| An IP address | `internal_ips` | `ipv4-addr`, `ipv6-addr` | `ip-dst` |
+| A piece of software | `technologies`, `js_libraries`, `cms_components` | `software` | `text` |
+| An account | `social_profiles`, `messaging_handles` | `user-account` | `twitter-id`, `jabber-id`, else `text` |
+| The icon itself | `favicons` (when its hashes are known) | `file` | `sha256` |
+| What only MISP has a type for | `phones`, `persons`, `crypto_addresses`, `bank_details` | none | `phone-number`, `full-name`, `btc`, `xmr`, `dash`, `iban`, `bic` |
+
+Every other value, and one that is not in the shape its kind demands, is text: a
+STIX `note` on the scanned domain, a MISP `text` attribute. A path without its
+host is not an address, the login of an account of the site is not one that can
+be matched elsewhere, and an address WayTrace builds to look a value up was not
+read on the page.
+
+**STIX 2.1.** Each value is an observable inside an `observed-data` whose
+`first_observed`, `last_observed` and `number_observed` are the first capture,
+the last and their number; `external_references` holds the captures to open, and
+`labels` the category and the state (`waytrace:emails`, `waytrace:removed`). A
+`note` carries what the reader wrote, a `grouping` what the scan read and did
+not, an `identity` the organisation given, if any. There is one `relationship`,
+`related-to`, for the domains the pages state are the site's own. There is no
+`indicator`: that a value was on an archived page is no sign of compromise.
+Observables have the UUIDv5 the standard computes from their value; every other
+object has a UUIDv5 of its whole content in a namespace of WayTrace, so the same
+choice exported twice gives the same objects, and a changed note is another
+note, not a new version of the first. A state given without a note stays in the
+page. The TLP markings are the four of the standard, where `CLEAR` is
+still called `WHITE`; `AMBER+STRICT` is the object of the TLP 2.0 extension
+published by OASIS.
+
+**MISP.** One event in the core format, not published, limited to the
+organisation that imports it (`distribution` 0), with an undefined threat level.
+One attribute per value, `to_ids` false on all of them, `first_seen` and
+`last_seen` when they are known, the state, the captures and the note in the
+comment, the TLP as a tag. A value given by two findings is one attribute, for
+MISP takes it once. MISP has no type for an IP address without a direction, nor
+a category for a bank account that is not `Financial fraud`: read `ip-dst` and
+that category as the names of the format, not as a judgement. The addresses of
+private networks have `disable_correlation`, or they would link every event.
+
+Both files are checked against the rules of the two standards as
+`backend/tests/exchange_formats.py` writes them down. For 3.1.0 the examples were
+also read by `stix2`, its validator and PyMISP, which accept them and make the
+same identifiers. Not by a platform: what OpenCTI or an instance of MISP adds to
+the standard is not known from here.
 
 ## Exit status of the command line
 

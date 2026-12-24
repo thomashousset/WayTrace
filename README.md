@@ -121,7 +121,10 @@ curl localhost:8000/api/s/<url_id>
 
 Reports export as JSON, JSON Lines, CSV, or a single HTML file that opens
 offline with no server under it; the addresses of the site export as CSV or
-text. Full endpoint reference: [docs/API.md](docs/API.md).
+text. The page also makes a report of the findings you kept, with their dates,
+their captures and your notes (Markdown, or on paper), and the same as a STIX
+2.1 bundle or a MISP event; these are built in your browser. Full endpoint
+reference: [docs/API.md](docs/API.md).
 
 ## Command line
 

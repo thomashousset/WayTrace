@@ -400,7 +400,7 @@ served by the backend itself, with its fonts: no build step, no framework, no
 third-party host. Progress is polled from `/api/s/{url_id}`, every second
 while a scan runs and every two seconds while it waits; the report offers
 filtering, full-text search and JSON, JSON Lines, CSV and standalone HTML
-exports. The UI
+exports, and builds the report, STIX and MISP files in the browser. The UI
 is bilingual (English / French) and themeable.
 
 ## Key Design Decisions
