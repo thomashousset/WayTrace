@@ -140,6 +140,7 @@ timings are measurements, not promises.
 | `requests_sent` | integer or null | Requests the download sent, redirect hops and retries included. |
 | `connections_opened` | integer or null | Connections the download opened. |
 | `pages_redated` | integer | Pages archive.org answered with another capture than the one asked for (the nearest it could give). Each is dated by the capture received, not by the one asked for. |
+| `pages_from_cache` | integer | Only on an instance that keeps pages on disk (`PAGE_CACHE_ENABLED`): of `pages_scraped`, those an earlier scan had left there, for which nothing was asked of archive.org. |
 | `extraction` | object | What the extraction cut on pages too large or too slow: below. |
 | `pages_inconclusive` | object | Captures read that show something else than the page, by kind: `challenge` (an anti-robot screen), `outage` (the site was down that day, or under maintenance), `shell` (a JavaScript application with none of its text). What they hold is extracted; what they lack proves nothing. |
 | `truncated` | boolean | True when the report covers part of the selection. |
