@@ -3988,6 +3988,10 @@ async function _cfgSyncRows(keys, sent) {
     _cfgRefreshRow(row);
     const reset = row.querySelector('.config-reset');
     if (reset) reset.hidden = !spec.overridden;
+    // The button pressed is gone once it has done its work: the keyboard goes
+    // to the setting it was about.
+    const at = document.activeElement;
+    if (at && at.hidden && row.contains(at)) (spec.type === 'multichoice' ? row.querySelector('summary') : _cfgControlEl(row, spec))?.focus();
   });
 }
 

@@ -3,13 +3,20 @@
 The walk itself is the proof, and each test names the journey that makes it.
 What is kept here is the part that can be checked without a browser, so that
 the suite says no before the walk has to."""
+import json
 import re
 
-from tests.node_page import FRONTEND, needs_node, page
+from tests.node_page import FRONTEND, PAGE, needs_node, page, run_node
 
 APP = (FRONTEND / "app.js").read_text(encoding="utf-8")
 INDEX = (FRONTEND / "index.html").read_text(encoding="utf-8")
 CSS = (FRONTEND / "styles.css").read_text(encoding="utf-8")
+
+
+def _later(body: str):
+    """page(), for a body that waits: what follows it is in an async function."""
+    return run_node(f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / 'app.js'))}, {{}});\n"
+                    f"(async () => {{ const out = {{}};\n{body}\npage.done(out); }})();")
 
 
 def _fn(name: str) -> str:
@@ -139,3 +146,18 @@ def test_the_sheet_of_the_categories_is_as_tall_as_the_window():
     assert len(sheets) == 2
     for rule in sheets:
         assert "align-self: stretch" in rule and "max-height: none" in rule
+
+
+@needs_node
+def test_a_setting_saved_or_reset_keeps_the_keyboard():
+    # settings: "Save" and "reset" hide themselves once done, with the focus.
+    out = _later("""
+const row = page.el('row'), field = page.el('field'), reset = page.el('reset');
+row.querySelector = (css) => (css === '.config-reset' ? reset : css === 'input, select' ? field : page.el('other'));
+row.contains = (e) => e === reset; row.dataset = { key: 'k' };
+page.win.document.querySelector = () => row; page.win.document.activeElement = reset;
+field.focus = () => { out.on = 'field'; };
+page.run("_cfgFlat = { k: { key: 'k', type: 'int', value: 5, default: 5, min: 0, max: 9, overridden: false } }");
+await page.run("_cfgSyncRows(['k'], { k: 5 })"); out.hidden = reset.hidden;
+""")
+    assert out == {"on": "field", "hidden": True}
