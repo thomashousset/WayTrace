@@ -163,7 +163,9 @@ _XML_NAME_RE = re.compile(r"<(?:add|param|property|setting|entry|env|input)\s[^<
 _CELL_END_RE = re.compile(r"(?:[\"'\]]|&quot;|&#0?39;){0,3}\s{0,20}(?=</(?:td|th|dt|span|b|strong|pre|code)>)", re.IGNORECASE)
 # ... then tags, spaces and an opening quote, up to the text of the next one.
 _CELL_SKIP_RE = re.compile(r"\s{1,60}|<(/?)([a-z][a-z0-9]{0,15})[^<>]{0,300}>|&quot;|&#0?39;|\"|'", re.IGNORECASE)
-_CELL_VALUE_RE = re.compile(r"((?:&(?!quot;|#0?39;|nbsp;)|[^<>\"'\s&]){4,400})\s{0,20}(?=<|\"|'|&quot;|&#0?39;)")
+# Possessive: nothing the value can hold is what must follow it, so giving
+# characters back never finds more, and cost 8 ms on 500 "&" in a row.
+_CELL_VALUE_RE = re.compile(r"((?:&(?!quot;|#0?39;|nbsp;)|[^<>\"'\s&]){4,400}+)\s{0,20}(?=<|\"|'|&quot;|&#0?39;)")
 _CELLS = frozenset(("td", "th", "dd", "tr"))
 _MAX_CELL_STEPS = 24
 

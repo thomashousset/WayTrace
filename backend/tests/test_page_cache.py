@@ -69,7 +69,7 @@ async def base(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     for name, value in (("scrape_delay_min", 0.0), ("scrape_delay_max", 0.0), ("scrape_max_retries", 0),
                         ("archive_rate_burst", 50), ("page_cache_enabled", True),
-                        ("page_cache_max_mb", 500), ("scan_retention_days", 14)):
+                        ("page_cache_max_mb", 500), ("scan_retention_days", 14), ("config_panel_enabled", True)):
         monkeypatch.setattr(settings, name, value)
     archive_rate.reset()
     monkeypatch.setattr(identity, "_instance_id", "abc123")
@@ -879,7 +879,7 @@ def test_the_command_line_says_it_and_asks_for_nothing_twice(monkeypatch, tmp_pa
     synthetic, calls = install(monkeypatch, tmp_path)
     monkeypatch.setattr(scan_module, "scrape_snapshots", calls["real_scrape"])
     for name, value in (("scrape_delay_min", 0.0), ("scrape_delay_max", 0.0), ("archive_rate_burst", 50),
-                        ("page_cache_enabled", True)):
+                        ("page_cache_enabled", True), ("config_panel_enabled", True)):
         monkeypatch.setattr(settings, name, value)
     archive_rate.reset()
     pages = synthetic_plan(synthetic)
