@@ -993,10 +993,13 @@ async def _scan_pipeline(
             await store.update_job(
                 job_id, step="Selecting diverse snapshots...", progress=10
             )
-            filtered = filter_snapshots(cdx_result["snapshots"], config)
+            # Off the event loop: on a large index the selection takes half a
+            # second, during which the server answered nobody.
+            filtered = await asyncio.to_thread(filter_snapshots, cdx_result["snapshots"], config)
             cc_filtered = None
             if cc is not None:
-                cc_filtered, cc_selected, cc_overlap = _cc_selection(cc, config, filtered["selected"])
+                cc_filtered, cc_selected, cc_overlap = await asyncio.to_thread(
+                    _cc_selection, cc, config, filtered["selected"])
 
             if not filtered["selected"] and not cc_selected:
                 await store.update_job(
