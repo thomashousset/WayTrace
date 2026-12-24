@@ -1616,12 +1616,6 @@
       .cmp-n .cmp-n-l { position: static; width: auto; height: auto; clip-path: none; }
       .cmp-n.is-zero { display: none; }
       .cmp-cat .cmp-in { padding-left: 0; }
-      .cmp-scans, .cmp-scans tbody { display: block; }
-      .cmp-scans thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      .cmp-scans tr { display: grid; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
-      .cmp-scans tbody tr > * { display: flex; justify-content: space-between; height: auto !important; padding: 1px 0 !important; border: 0 !important; }
-      .cmp-scans tbody th { font-weight: var(--fw-medium) !important; }
-      .cmp-scans td::before { content: attr(data-l); color: var(--text-dim); }
       .cmp-dt, .cmp-dt tbody { display: block; }
       .cmp-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .cmp-dt tbody tr { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
@@ -1636,6 +1630,17 @@
     .src-dt td, .dt.src-dt .t-num, .dt.src-dt .t-date { color: var(--text); }
     .dt.src-dt thead th { position: static; }
     .src-crawls { margin-top: var(--sp-2); }
+    /* A table of a few lines, on a phone: a block a line, each cell after
+       the name of its column. */
+    @media (max-width: 639px) {
+      .dt-stack, .dt-stack tbody { display: block; }
+      .dt-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .dt-stack tr { display: grid; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+      .dt-stack tbody tr > * { display: flex; justify-content: space-between; height: auto !important; padding: 1px 0 !important; border: 0 !important; }
+      .dt-stack tbody th { font-weight: var(--fw-medium) !important; }
+      .dt-stack td::before { content: attr(data-l); color: var(--text-dim); }
+      .dt-stack td:empty { display: none !important; }
+    }
     .src-crawls > summary { cursor: pointer; font-size: var(--fs-base); color: var(--text); }
     .src-crawls .dt { margin-top: var(--sp-2); }
     /* W or CC beside a value: which archive saw it. Neutral, small, the full
@@ -2394,7 +2399,8 @@
     /* A finger: what is pressed in a line is as tall as the line. */
     @media (pointer: coarse) {
       .sc-dt label, .tl-go { min-height: 44px; }
-      .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .src-crawls > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .src-crawls > summary { padding-block: 11px; }
       .scope-chip { height: 36px; }
       .scope-chip button { padding: var(--sp-2); }
     }
