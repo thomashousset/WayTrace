@@ -152,6 +152,9 @@ def _live_to_payload(live: dict) -> dict:
         # Live per-category counts pushed during the extraction phase so findings
         # appear on the loading page as they're extracted (no refresh).
         "live_counts": live.get("live_counts"),
+        # The first values found, masked and filtered as the report will be
+        # (scan._live_preview), so the page can show them before the end.
+        "live_preview": live.get("live_preview"),
         # Seconds of each step already over, and the pause in progress.
         "timings": timings,
         "archive_pause": pause,

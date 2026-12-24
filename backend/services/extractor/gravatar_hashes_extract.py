@@ -52,7 +52,7 @@ def match_emails(accum: dict) -> None:
 
 CATEGORY = CategorySpec(
     name="gravatar_hashes", level="PIVOT", group="identity",
-    label={"en": "Gravatar hashes", "fr": "Empreintes Gravatar"},
+    label={"en": "Gravatar hashes", "fr": "Avatars Gravatar"},
     description={
         "en": "Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, "
               "that address: an exact match computed offline, never a guess.",

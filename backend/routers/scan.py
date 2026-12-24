@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from contextlib import asynccontextmanager
 import threading
@@ -26,6 +27,7 @@ from models import (
     ScanCreateResponse,
     SnapshotDetail,
     SubdomainGroup,
+    snapshot_url_problem,
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
@@ -1107,6 +1109,7 @@ async def _scan_pipeline(
         batch: list = []
         batch_chars = 0
         ex_seen = 0
+        _preview_at = {"t": 0.0}
 
         async def _flush():
             nonlocal ex_seen, batch_chars
@@ -1129,6 +1132,18 @@ async def _scan_pipeline(
             # Don't fight the scraper's step/progress during the overlap; just
             # stream the live counts so findings fill in as pages arrive.
             await store.update_job(job_id, live_counts=live_counts)
+            # The first values themselves, now and then. The accumulator is
+            # only written by _process_batch, awaited just above, so the copy
+            # sees a page fully extracted or not at all.
+            now = time.monotonic()
+            if now - _preview_at["t"] >= _LIVE_PREVIEW_EVERY:
+                _preview_at["t"] = now
+                try:
+                    preview = await asyncio.to_thread(_live_preview, accum, categories)
+                    await store.update_job(job_id, live_preview=preview)
+                except Exception as exc:
+                    # A preview is a courtesy: it never stops a scan.
+                    logger.warning("Live preview failed for job {}: {}", job_ref(job_id), exc)
 
         # The scrape runs as a separate task, so if the pipeline is cancelled
         # (scan timeout) or the consumer raises, we MUST cancel it too — otherwise
@@ -1382,12 +1397,50 @@ async def _scan_pipeline(
 # Preflight
 # ---------------------------------------------------------------------------
 
+# The first values of a running scan, for its page (live_preview). Computed
+# on a copy of the accumulator by the same finalize_accum as the report, so
+# they are masked and filtered as the report will be: a URL password masked,
+# personal categories left out unless the scan asked for them. At most once
+# every _LIVE_PREVIEW_EVERY seconds: the copy and the finalisation cost a
+# little CPU on a large scan.
+_LIVE_PREVIEW_EVERY = 15.0
+_LIVE_PREVIEW_PER_CAT = 3
+_LIVE_PREVIEW_MAX_CHARS = 300
+
+
+def _live_preview(accum: dict, categories: list[str] | None) -> dict:
+    """{category: {"n": count, "top": [item, ...]}} of the findings so far.
+
+    The accumulator is copied first: finalize_accum works in place, and the
+    scan goes on adding to it. Each item keeps its plain fields only, strings
+    cut at _LIVE_PREVIEW_MAX_CHARS: the page needs a value to show, not the
+    sources and contexts the report carries."""
+    results = finalize_accum(copy.deepcopy(accum), categories)
+    merge_analytics_ids(results)
+    out: dict = {}
+    for cat, items in results.items():
+        if not items:
+            continue
+        top = []
+        for item in items[:_LIVE_PREVIEW_PER_CAT]:
+            top.append({k: (v[:_LIVE_PREVIEW_MAX_CHARS] if isinstance(v, str) else v)
+                        for k, v in item.items()
+                        if v is None or isinstance(v, (str, int, float, bool))})
+        out[cat] = {"n": len(items), "top": top}
+    return out
+
+
 def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse:
     """Group CDX snapshots into the preflight payload. Pure CPU (no I/O), run via
     asyncio.to_thread so it never blocks the event loop."""
     from urllib.parse import urlparse as _urlparse
 
-    html_snaps = [s for s in snapshots if s.get("mimetype") == "text/html"]
+    # Only what a scan request accepts back (models.SnapshotRef): a capture the
+    # picker offers but the scan refuses failed the whole scan, not that page.
+    html_snaps = [
+        s for s in snapshots
+        if s.get("mimetype") == "text/html" and snapshot_url_problem(s["url"]) is None
+    ]
     html_snaps.sort(key=lambda s: s["timestamp"])
 
     unique_paths: set[str] = set()

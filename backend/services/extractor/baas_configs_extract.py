@@ -60,7 +60,7 @@ def extract_baas_configs(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="baas_configs", level="PIVOT", group="tech",
-    label={"en": "Backend-as-a-service projects", "fr": "Projets de backend en service"},
+    label={"en": "Backend-as-a-service projects", "fr": "Projets Firebase, Supabase et équivalents"},
     description={
         "en": "The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase "
               "reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is "

@@ -107,18 +107,32 @@ def is_hard_block() -> bool:
 
 
 def record_failure() -> None:
-    """Log a soft failure (timeout / 429 / 5xx). Trips after _FAIL_THRESHOLD."""
+    """Log a soft failure (timeout / 429 / 5xx). Trips after _FAIL_THRESHOLD.
+
+    A trip also halves the request rate, once. The breaker alone paused for
+    three minutes and then went back at the same rate into the same answers:
+    a scan of gov.ly on 2026-12-22 met 86 answers 503 without Retry-After,
+    tripped again and again, spent 1315 of its 1500 seconds paused, and its
+    rate never moved from 80 a minute. Coming back at half the rate is both
+    gentler on archive.org and faster for the scan."""
     global _open_until
     now = time.time()
+    tripped = False
     with _lock:
         _fails[:] = [t for t in _fails if t > now - _FAIL_WINDOW]
         _fails.append(now)
         _note_outcome(now, True)
         recent_fails = sum(1 for _t, failed in _recent if failed)
         if len(_fails) >= _FAIL_THRESHOLD or recent_fails >= _RECENT_FAIL_THRESHOLD:
+            tripped = now >= _open_until
             _open_until = now + _COOLDOWN
             _fails.clear()
             _recent.clear()
+    if tripped:
+        # Imported here: archive_rate is the governor, this module the
+        # breaker, and neither needs the other at import time.
+        from services import archive_rate
+        archive_rate.report_refusal()
 
 
 def record_index_timeout() -> None:

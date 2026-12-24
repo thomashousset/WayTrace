@@ -860,11 +860,16 @@ const I18N_EN = {
   'rp.summary.show': "Show the summary",
   'rp.coverage': "Coverage",
   'rp.pages_read': "{a} of {b} archived pages read",
+  'rp.pages_read_sel': "{a} of {b} chosen pages read",
+  'rp.partial.h': "Partial scan: {a} of the {b} chosen pages read.",
+  'rp.partial.slow': "archive.org slowed down ({p} min of pauses out of {m}), and a scan stops after {m} min.",
+  'rp.partial.time': "A scan stops after {m} min.",
+  'rp.partial.more': "\"Scan more\" reads the {c} left.",
   'rp.cov.aria': "Values on record per year:",
   'rp.cov.caption': "values on record per year",
   'rp.cov.undated': "No value of this scan carries a date.",
+  'rp.cov.one_year': "Every value of this scan was seen in {y}.",
   'rp.highlights': "Highlights",
-  'rp.highlights.sub': "leaks first",
   'rp.highlights.none': "Nothing in this scan matched a highlight rule.",
   'rp.hl.tip': "To go further:",
   'rp.hl.show': "Show these values in {c}",
@@ -885,7 +890,6 @@ const I18N_EN = {
   'rp.rail.cat1': "{c} category",
   'rp.rail.cats': "{c} categories",
   'rp.all': "All findings",
-  'rp.all.desc': "Every extracted value: those the highlights point at first, then the most frequent.",
   'rp.matches': "Matches",
   'rp.tier.leak': "What the owner did not mean to publish: keys, credentials, internal addresses.",
   'rp.tier.pivot': "Leads to other entities: people, accounts, hosts, identifiers.",
@@ -1030,16 +1034,26 @@ const I18N_EN = {
   'run.live.h': "findings so far, in {c} categories",
   'run.live.h1': "findings so far, in one category",
   'run.live.empty': "Findings appear here as the pages are read.",
+  'run.pv.h': "First values",
   'run.arc.h': "archive.org asked for a pause",
   'run.arc.p': "The scan waits about {d}, then goes on by itself. Nothing read so far is lost.",
   'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
+  // Short lines while archive.org answers (patienceStart): what is going on
+  // and why it takes time. Facts only, nothing to act on.
+  'wait.list': "archive.org is listing every capture of this domain.",
+  'wait.long': "A large domain can take a minute or two to list.",
+  'wait.only': "Only archive.org is asked: the domain itself never sees a request.",
+  'wait.slow': "WayTrace asks slowly on purpose, so that archive.org keeps answering.",
+  'wait.next': "Next, you choose the periods and the parts of the site to read.",
+  'wait.1996': "The Wayback Machine has been archiving the web since 1996.",
+  'wait.removed': "The pages a site later removed are often the most telling.",
+  'wait.pace': "Pages are read one after another, at the pace archive.org allows.",
+  'wait.dates': "Each finding keeps its dates: when it appeared, when it went away.",
+  'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
   // Home: the promise, what it does, the preview, the scans.
   'home.promise': "What a domain published, then removed.",
-  'home.sub2': "Rebuilt from the pages the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> has already archived.",
-  'home.f.archive': "Reads archive.org only",
-  'home.f.target': "No request reaches the domain itself",
-  'home.f.scope': "You choose what to read before anything starts",
+  'home.sub2': "Passive recon on what the <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> kept of a domain: the emails, accounts, subdomains, keys and internal addresses it exposed, each dated. No request ever reaches the domain.",
   'home.sample.h': "What a report looks like",
   'home.sample.open': "Open the sample report",
   'home.scans.h': "Your scans",
@@ -1531,7 +1545,7 @@ const I18N = {
     'home.adv.daterange': 'Plage de dates',
     'home.adv.hint': "Les sous-domaines et la densité des snapshots se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
     'home.hint': 'Appuyez sur <kbd>Entrée</kbd> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
-    'Pages read from': 'Pages lues depuis',
+    'Pages analysed from': 'Pages analysées depuis',
     'Querying archive.org': 'Interrogation archive.org',
     'Selecting snapshots': 'Sélection des snapshots',
     'Fetching pages': 'Récupération des pages',
@@ -1867,7 +1881,7 @@ const I18N = {
     'type a word, press Enter, e.g. blog': 'tapez un mot, Entrée, ex. blog',
     'Add': 'Ajouter',
     'Launch scan': 'Lancer le scan',
-    'Querying archive.org for subdomains...': 'Interrogation d’archive.org pour les sous-domaines...',
+    'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu’il a gardé de ce domaine…',
     'Delete scan': 'Supprimer le scan',
     'Delete this scan permanently? This cannot be undone.': 'Supprimer définitivement ce scan ? Cette action est irréversible.',
     'Delete?': 'Supprimer ?', 'Delete': 'Supprimer', 'Keep': 'Conserver', 'took': 'a pris',
@@ -1887,7 +1901,7 @@ const I18N = {
     'Pivots': 'Pivots',
     'Leak': 'Fuite', 'Context': 'Contexte', 'Background': 'Arrière-plan',
     'My scans': 'Mes scans',
-    'New Scan': 'Nouveau scan',
+    'New scan': 'Nouveau scan',
     'Analyzed': 'Analysé',
     'Collecting': 'En cours',
     'Failed': 'Échec',
@@ -1970,11 +1984,16 @@ const I18N = {
     'rp.summary.show': "Afficher la synthèse",
     'rp.coverage': "Couverture",
     'rp.pages_read': "{a} pages lues sur {b} archivées",
+    'rp.pages_read_sel': "{a} pages lues sur {b} choisies",
+    'rp.partial.h': "Scan partiel : {a} pages lues sur les {b} choisies.",
+    'rp.partial.slow': "archive.org a ralenti ({p} min de pause sur {m}), et un scan s'arrête au bout de {m} min.",
+    'rp.partial.time': "Un scan s'arrête au bout de {m} min.",
+    'rp.partial.more': "« Scanner plus » lit les {c} restantes.",
     'rp.cov.aria': "Valeurs relevées par année :",
     'rp.cov.caption': "valeurs relevées par année",
     'rp.cov.undated': "Aucune valeur de ce scan n'est datée.",
+    'rp.cov.one_year': "Toutes les valeurs de ce scan ont été vues en {y}.",
     'rp.highlights': "Faits saillants",
-    'rp.highlights.sub': "les fuites d'abord",
     'rp.highlights.none': "Rien dans ce scan ne correspond à une règle de fait saillant.",
     'rp.hl.tip': "Pour aller plus loin :",
     'rp.hl.show': "Afficher ces valeurs dans {c}",
@@ -1995,7 +2014,6 @@ const I18N = {
     'rp.rail.cat1': "{c} catégorie",
     'rp.rail.cats': "{c} catégories",
     'rp.all': "Toutes les trouvailles",
-    'rp.all.desc': "Toutes les valeurs extraites : celles que désignent les faits saillants d'abord, puis les plus fréquentes.",
     'rp.matches': "Correspondances",
     'rp.tier.leak': "Ce que le propriétaire n'a pas voulu publier : clés, identifiants, adresses internes.",
     'rp.tier.pivot': "Des pistes vers d'autres entités : personnes, comptes, hôtes, identifiants.",
@@ -2142,16 +2160,24 @@ const I18N = {
     'run.live.h': "trouvailles jusqu'ici, dans {c} catégories",
     'run.live.h1': "trouvailles jusqu'ici, dans une catégorie",
     'run.live.empty': "Les trouvailles s'affichent ici à mesure que les pages sont lues.",
+    'run.pv.h': "Premières valeurs",
     'run.arc.h': "archive.org a demandé une pause",
     'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
+    'wait.list': "archive.org dresse la liste de toutes les captures de ce domaine.",
+    'wait.long': "Un grand domaine peut demander une minute ou deux.",
+    'wait.only': "Seul archive.org est interrogé : le domaine lui-même ne reçoit aucune requête.",
+    'wait.slow': "WayTrace interroge lentement, exprès, pour qu'archive.org continue de répondre.",
+    'wait.next': "Ensuite, vous choisissez les périodes et les parties du site à lire.",
+    'wait.1996': "La Wayback Machine archive le Web depuis 1996.",
+    'wait.removed': "Les pages qu'un site a retirées sont souvent les plus parlantes.",
+    'wait.pace': "Les pages sont lues l'une après l'autre, au rythme qu'accepte archive.org.",
+    'wait.dates': "Chaque trouvaille garde ses dates : quand elle est apparue, quand elle a disparu.",
+    'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
     // Home: the promise, what it does, the preview, the scans.
     'home.promise': "Ce qu'un domaine a publié, puis retiré.",
-    'home.sub2': "Reconstitué à partir des pages que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a déjà archivées.",
-    'home.f.archive': "Ne lit qu'archive.org",
-    'home.f.target': "Aucune requête n'atteint le domaine lui-même",
-    'home.f.scope': "Vous choisissez quoi lire avant tout lancement",
+    'home.sub2': "De la reconnaissance passive sur ce que la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a> a gardé d'un domaine : les e-mails, comptes, sous-domaines, clés et adresses internes qu'il a exposés, chacun daté. Aucune requête n'atteint le domaine.",
     'home.sample.h': "À quoi ressemble un rapport",
     'home.sample.open': "Ouvrir le rapport d'exemple",
     'home.scans.h': "Vos scans",
@@ -2375,187 +2401,187 @@ const I18N = {
     // Highlights, by the key of their rule: title templates and tips.
     'hl.ch.appeared': "apparu",
     'hl.ch.removed': "retiré",
-    'hl.leak.api_keys.secret': "{count} clé(s) d'API secrète(s) exposée(s) ({types})",
+    'hl.leak.api_keys.secret': "{count} clé(s) d'API secrète(s) ({types})",
     'hl.leak.api_keys.secret.tip': "Vérifiez si la clé est encore active ; changez-la si elle est à vous",
-    'hl.pivot.api_keys.public': "{count} clé(s) d'API publique(s) par conception ({types})",
+    'hl.pivot.api_keys.public': "{count} clé(s) d'API publique(s) ({types})",
     'hl.pivot.api_keys.public.tip': "Les identifiants de SDK frontend et de clients OAuth regroupent les sites d'un même compte",
-    'hl.pivot.api_keys.test': "{count} clé(s) secrète(s) en mode test ({types})",
+    'hl.pivot.api_keys.test': "{count} clé(s) d'API de test ({types})",
     'hl.pivot.api_keys.test.tip': "Une clé de test ne lit que les données de test du compte ; le compte auquel elle appartient est la piste",
-    'hl.leak.cloud_buckets.sensitive': "{count} objet(s) de stockage cloud sensible(s) ou URL signée(s)",
+    'hl.leak.cloud_buckets.sensitive': "{count} fichier(s) cloud sensible(s) ou lien(s) signé(s)",
     'hl.leak.cloud_buckets.sensitive.tip': "Vérifiez si l'objet est encore servi ; une URL signée donne accès jusqu'à son expiration",
-    'hl.pivot.cloud_buckets.referenced': "{count} bucket(s) cloud référencé(s)",
+    'hl.pivot.cloud_buckets.referenced': "{count} espace(s) de stockage cloud",
     'hl.pivot.cloud_buckets.referenced.tip': "Vérifiez les droits du bucket (aws s3 ls, gsutil ls)",
-    'hl.leak.connection_strings.credentials': "{count} chaîne(s) de connexion avec identifiants ({types})",
+    'hl.leak.connection_strings.credentials': "{count} chaîne(s) de connexion avec mot de passe ({types})",
     'hl.leak.connection_strings.credentials.tip': "Les identifiants étaient dans le HTML archivé : considérez-les compromis, changez-les",
-    'hl.leak.directory_listings': "{count} listing(s) de répertoire exposé(s) dans l'archive",
+    'hl.leak.directory_listings': "{count} dossier(s) dont le contenu était listé",
     'hl.leak.directory_listings.tip': "Vérifiez si les fichiers listés sont encore accessibles",
-    'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT avec des revendications sensibles",
+    'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT contenant des données sensibles",
     'hl.leak.jwt_tokens.sensitive_claims.tip': "Décodez les revendications ; si l'algorithme « none » ou le passage RS256→HS256 est accepté, testez des signatures forgées",
-    'hl.leak.internal_ips': "{count} adresse(s) IP interne(s) divulguée(s)",
+    'hl.leak.internal_ips': "{count} adresse(s) IP interne(s)",
     'hl.leak.internal_ips.tip': "169.254.169.254 = indice de SSRF vers l'IMDS d'AWS ; les IP RFC1918 dessinent le réseau interne",
-    'hl.pivot.subdomains': "{count} sous-domaine(s) découvert(s)",
+    'hl.pivot.subdomains': "{count} sous-domaine(s)",
     'hl.pivot.subdomains.tip': "Pivotez via crt.sh, Shodan, force brute DNS. Ce qu'archive.org liste n'est pas la surface actuelle",
-    'hl.pivot.emails.named': "{count} boîte(s) nominative(s) @{domain}",
+    'hl.pivot.emails.named': "{count} adresse(s) nominative(s) @{domain}",
     'hl.pivot.emails.named.tip': "Recoupez avec HIBP, LinkedIn, les commits GitHub. Le schéma de nommage du personnel permet de deviner les collègues",
-    'hl.pivot.emails.personal': "{count} boîte(s) personnelle(s) (webmail grand public)",
+    'hl.pivot.emails.personal': "{count} adresse(s) e-mail personnelle(s)",
     'hl.pivot.emails.personal.tip': "Une adresse personnelle publiée par le site : souvent celle de son auteur ou de son propriétaire",
-    'hl.leak.endpoints.sensitive_paths': "{count} chemin(s) de fichier sensible(s) archivé(s)",
+    'hl.leak.endpoints.sensitive_paths': "{count} fichier(s) sensible(s) archivé(s)",
     'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
-    'hl.leak.assets.sensitive_paths': "{count} chemin(s) de fichier sensible(s) archivé(s)",
+    'hl.leak.assets.sensitive_paths': "{count} fichier(s) sensible(s) archivé(s)",
     'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si chacun est encore servi, et ce que contient la copie archivée",
-    'hl.pivot.endpoints.routes': "{count} route(s) d'admin, d'API ou d'authentification archivée(s)",
+    'hl.pivot.endpoints.routes': "{count} page(s) d'administration, d'API ou de connexion",
     'hl.pivot.endpoints.routes.tip': "Testez chaque chemin en ligne : d'anciens chemins de préproduction survivent souvent aux déploiements",
-    'hl.pivot.analytics_trackers': "{count} identifiant(s) de suivi d'audience ({types})",
+    'hl.pivot.analytics_trackers': "{count} identifiant(s) de mesure d'audience ({types})",
     'hl.pivot.analytics_trackers.tip': "Même identifiant sur plusieurs domaines ⇒ même opérateur. PublicWWW ou BuiltWith pour pivoter",
     'hl.pivot.persons': "{count} personne(s) nommée(s)",
     'hl.pivot.persons.tip': "À passer dans LinkedIn ou Intelligence X ; confirmez le rôle avec les captures",
-    'hl.pivot.technologies.changes': "{count} changement(s) de technologie au fil du temps ({changes})",
+    'hl.pivot.technologies.changes': "{count} changement(s) de technologie ({changes})",
     'hl.pivot.technologies.changes.tip': "Trouvez la fenêtre de migration ; cherchez les CVE de l'ancienne version encore en ligne ailleurs",
-    'hl.pivot.jwt_tokens': "{count} jeton(s) JWT trouvé(s) (algorithmes vus : {algs})",
+    'hl.pivot.jwt_tokens': "{count} jeton(s) JWT ({algs})",
     'hl.pivot.jwt_tokens.tip': "Décodez les revendications pour des indices d'utilisateur ou de rôle ; archive.org garde souvent des jetons de débogage",
-    'hl.pivot.favicons.changes': "{count} changement(s) de favicon détecté(s)",
+    'hl.pivot.favicons.changes': "{count} changement(s) d'icône du site",
     'hl.pivot.favicons.changes.tip': "Hachez le favicon avec mmh3 → Shodan http.favicon.hash: et Censys services.http.response.favicons.hash",
     'hl.pivot.crypto_addresses': "{count} adresse(s) de cryptomonnaie ({types})",
     'hl.pivot.crypto_addresses.tip': "Suivez-la dans un explorateur de blockchain ; même adresse sur plusieurs domaines ⇒ même opérateur",
-    'hl.pivot.verification_tags': "{count} balise(s) de vérification de domaine ({services})",
+    'hl.pivot.verification_tags': "{count} code(s) de vérification de domaine ({services})",
     'hl.pivot.verification_tags.tip': "Certains services (google-site-verification) remontent au compte du déclarant",
-    'hl.pivot.adsense_ids.publishers': "{count} identifiant(s) d'éditeur AdSense",
+    'hl.pivot.adsense_ids.publishers': "{count} identifiant(s) AdSense",
     'hl.pivot.adsense_ids.publishers.tip': "Les identifiants pub regroupent les sites d'un même opérateur (spyonweb, publicwww)",
-    'hl.pivot.hidden_fields': "{count} champ(s) de formulaire caché(s)",
+    'hl.pivot.hidden_fields': "{count} champ(s) caché(s) de formulaire",
     'hl.pivot.hidden_fields.tip': "Cherchez les jetons CSRF, les états de workflow, les identifiants internes",
-    'hl.pivot.js_urls.routes': "{count} URL(s) sensible(s) dans le JavaScript",
+    'hl.pivot.js_urls.routes': "{count} adresse(s) sensible(s) dans le JavaScript",
     'hl.pivot.js_urls.routes.tip': "archive.org garde des bundles non minifiés : cherchez-y des routes et la forme de l'API",
-    'hl.pivot.github_repos': "{count} dépôt(s) GitHub référencé(s)",
+    'hl.pivot.github_repos': "{count} dépôt(s) GitHub",
     'hl.pivot.github_repos.tip': "Parcourez les commits et les contributeurs. Même propriétaire sur plusieurs domaines ⇒ même opérateur",
-    'hl.leak.pgp_keys.private': "{count} bloc(s) de clé privée PGP publié(s)",
+    'hl.leak.pgp_keys.private': "{count} clé(s) PGP privée(s) publiée(s)",
     'hl.leak.pgp_keys.private.tip': "La clé doit être considérée compromise : révoquez-la. Les messages et fichiers chiffrés pour elle peuvent être lus",
-    'hl.pivot.pgp_keys': "{count} référence(s) à du matériel PGP ({kinds})",
+    'hl.pivot.pgp_keys': "{count} clé(s) PGP ({kinds})",
     'hl.pivot.pgp_keys.tip': "Cherchez l'empreinte sur keys.openpgp.org ou keybase pour la relier à des identités",
-    'hl.pivot.support_chat': "{count} identifiant(s) de widget de chat ou de support",
+    'hl.pivot.support_chat': "{count} identifiant(s) de chat ou de support",
     'hl.pivot.support_chat.tip': "Même app_id Intercom, id Crisp ou sous-domaine Zendesk sur plusieurs sites ⇒ même opérateur",
-    'hl.pivot.email_marketing': "{count} identifiant(s) de compte marketing",
+    'hl.pivot.email_marketing': "{count} identifiant(s) d'outil d'e-mailing",
     'hl.pivot.email_marketing.tip': "Un portail HubSpot, une audience Mailchimp, un munchkin Marketo regroupent les sites d'un même compte",
-    'hl.pivot.payment_processors': "{count} identifiant(s) marchand(s)",
+    'hl.pivot.payment_processors': "{count} identifiant(s) de compte de paiement",
     'hl.pivot.payment_processors.tip': "Un numéro de boutique Shopify, un bouton PayPal, un vendeur Paddle réutilisés ailleurs ⇒ même vendeur",
-    'hl.pivot.cdn_accounts': "{count} identifiant(s) de compte SaaS de média ou de contenu",
+    'hl.pivot.cdn_accounts': "{count} compte(s) d'hébergement de médias",
     'hl.pivot.cdn_accounts.tip': "Un cloud Cloudinary, un espace Contentful, une app Algolia sont propres à un compte ⇒ même opérateur",
-    'hl.pivot.mobile_apps': "{count} application(s) mobile(s) liée(s)",
+    'hl.pivot.mobile_apps': "{count} application(s) mobile(s)",
     'hl.pivot.mobile_apps.tip': "La fiche App Store ou Play donne l'éditeur, les avis et l'historique des versions",
-    'hl.pivot.sitemaps_and_robots.disclosures': "{count} fichier(s) de divulgation ({kinds})",
+    'hl.pivot.sitemaps_and_robots.disclosures': "{count} fichier(s) de contact pour la sécurité ({kinds})",
     'hl.pivot.sitemaps_and_robots.disclosures.tip': "À lire directement : security.txt → contact des chercheurs ; ads.txt → pistes des régies",
     'hl.pivot.phones': "{count} numéro(s) de téléphone",
     'hl.pivot.phones.tip': "Cherchez le numéro en annuaire inversé ; le même numéro sur deux sites les relie à un même propriétaire",
-    'hl.pivot.french_business_ids': "{count} identifiant(s) d'entreprise validé(s) (SIREN, SIRET, TVA, RCS)",
+    'hl.pivot.french_business_ids': "{count} identifiant(s) d'entreprise (SIREN, SIRET, TVA, RCS)",
     'hl.pivot.french_business_ids.tip': "Cherchez l'entreprise dans le registre national (annuaire-entreprises.data.gouv.fr) : dirigeants, adresse, historique",
-    'hl.pivot.organizations': "{count} organisation(s) déclarée(s) dans les données structurées",
+    'hl.pivot.organizations': "{count} organisation(s) déclarée(s)",
     'hl.pivot.organizations.tip': "Ce que le site déclare lui-même de qui l'exploite et d'où",
-    'hl.pivot.addresses': "{count} adresse(s) postale(s) déclarée(s) dans les données structurées",
+    'hl.pivot.addresses': "{count} adresse(s) postale(s)",
     'hl.pivot.addresses.tip': "Ce que le site déclare lui-même de qui l'exploite et d'où",
-    'hl.pivot.auth_providers': "{count} locataire(s) de fournisseur d'identité",
+    'hl.pivot.auth_providers': "{count} compte(s) chez un fournisseur d'identité",
     'hl.pivot.auth_providers.tip': "Le locataire nomme la plateforme d'identité de l'organisation ; sa page de connexion est une piste",
-    'hl.pivot.job_boards': "{count} compte(s) de site d'emploi",
+    'hl.pivot.job_boards': "{count} compte(s) sur un site d'emploi",
     'hl.pivot.job_boards.tip': "Les offres nomment des équipes, des outils et parfois des personnes",
-    'hl.pivot.bug_bounty_programs': "{count} programme(s) de bug bounty ou de divulgation",
+    'hl.pivot.bug_bounty_programs': "{count} programme(s) de signalement de failles",
     'hl.pivot.bug_bounty_programs.tip': "Le périmètre du programme liste les actifs que le propriétaire revendique",
-    'hl.pivot.captcha_providers.sitekeys': "{count} clé(s) de site de captcha",
+    'hl.pivot.captcha_providers.sitekeys': "{count} clé(s) de captcha",
     'hl.pivot.captcha_providers.sitekeys.tip': "Une clé de site est propre à un compte : la même clé sur un autre site, le même propriétaire",
     'hl.pivot.social_profiles': "{count} profil(s) social(aux)",
     'hl.pivot.social_profiles.tip': "Les comptes que le site présente comme les siens ; leur historique et leurs abonnés sont des pistes",
-    'hl.leak.html_comments.credentials': "{count} commentaire(s) HTML contenant un identifiant",
+    'hl.leak.html_comments.credentials': "{count} commentaire(s) HTML avec des identifiants de connexion",
     'hl.leak.html_comments.credentials.tip': "Laissé dans le source de la page : considérez l'identifiant vu, vérifiez s'il fonctionne encore",
-    'hl.pivot.html_comments.notes': "{count} commentaire(s) de développeur (TODO, débogage, chemins, requêtes)",
+    'hl.pivot.html_comments.notes': "{count} commentaire(s) laissé(s) par les développeurs",
     'hl.pivot.html_comments.notes.tip': "Les notes de développeur nomment des environnements, des chemins et des comptes que la page ne montre pas",
-    'hl.leak.linked_documents.sensitive': "{count} document(s) sensible(s) lié(s)",
+    'hl.leak.linked_documents.sensitive': "{count} document(s) sensible(s)",
     'hl.leak.linked_documents.sensitive.tip': "Exports, sauvegardes et fichiers internes : vérifiez la copie archivée et s'ils sont encore servis",
-    'hl.context.emails.generic': "{count} boîte(s) générique(s) @{domain}",
+    'hl.context.emails.generic': "{count} adresse(s) générique(s) @{domain}",
     'hl.context.emails.generic.tip': "Des boîtes fonctionnelles : les services que le site expose",
-    'hl.context.linked_documents': "{count} document(s) lié(s)",
+    'hl.context.linked_documents': "{count} document(s) en lien",
     'hl.context.linked_documents.tip': "Les métadonnées des documents (auteur, logiciel, dates) nomment souvent des personnes",
-    'hl.context.status_pages': "{count} page(s) de statut référencée(s)",
+    'hl.context.status_pages': "{count} page(s) de statut",
     'hl.context.status_pages.tip': "L'historique des incidents date les pannes et les migrations",
-    'hl.context.http_headers': "{count} valeur(s) d'en-tête de réponse archivée(s)",
+    'hl.context.http_headers': "{count} en-tête(s) HTTP",
     'hl.context.http_headers.tip': "Versions du serveur et du framework au moment de la capture",
-    'hl.context.iframe_sources': "{count} cadre(s) intégré(s)",
+    'hl.context.iframe_sources': "{count} contenu(s) intégré(s) (iframe)",
     'hl.context.iframe_sources.tip': "Les services intégrés dont le site dépendait",
     'hl.context.html_titles': "{count} titre(s) de page",
     'hl.context.html_titles.tip': "Les titres datent les changements de nom et de vocation du site",
-    'hl.context.internal_ips.loopback': "{count} adresse(s) de bouclage dans les pages",
+    'hl.context.internal_ips.loopback': "{count} adresse(s) locale(s) (127.0.0.1, localhost)",
     'hl.context.internal_ips.loopback.tip': "Le plus souvent un tutoriel ou une URL de développement restée dans la page ; le port et le chemin disent lequel",
-    'hl.context.hosting': "Signes d'hébergement : {providers}",
+    'hl.context.hosting': "Hébergement : {providers}",
     'hl.context.hosting.tip': "Identifie le fournisseur d'infrastructure ; oriente la suite",
-    'hl.context.cookie_consent': "Gestionnaire de consentement détecté : {platforms}",
+    'hl.context.cookie_consent': "Bandeau cookies : {platforms}",
     'hl.context.cookie_consent.tip': "L'identifiant de compte (quand il est présent) regroupe les sites d'un même opérateur",
-    'hl.context.rss_feeds': "{count} flux découvert(s)",
+    'hl.context.rss_feeds': "{count} flux RSS",
     'hl.context.rss_feeds.tip': "Les flux donnent le rythme de publication et les auteurs ; recoupez avec les personnes",
-    'hl.context.sitemaps_and_robots': "{count} fichier(s) sitemap, robots ou humans ({kinds})",
+    'hl.context.sitemaps_and_robots': "{count} fichier(s) sitemap, robots.txt ou humans.txt ({kinds})",
     'hl.context.sitemaps_and_robots.tip': "Les sitemaps énumèrent la structure du site ; humans.txt expose parfois l'équipe",
-    'hl.background.outreach': "Présence sur le web public : {profiles} profil(s) social(aux) + {links} lien(s) externe(s)",
+    'hl.background.outreach': "Sur le web : {profiles} profil(s) social(aux), {links} lien(s) externe(s)",
     'hl.background.outreach.tip': "Utile pour confirmer un profil et dater des contenus",
-    'hl.leak.source_code_leaks': "{count} bloc(s) de code serveur servi(s) sans être exécuté(s)",
+    'hl.leak.source_code_leaks': "{count} extrait(s) de code serveur visible(s)",
     'hl.leak.source_code_leaks.tip': "Le serveur a envoyé son code au lieu de l'exécuter : lisez la copie archivée pour les identifiants, chemins et sources de données, et vérifiez s'ils fonctionnent encore",
-    'hl.pivot.source_code_leaks.includes': "{count} inclusion(s) côté serveur non traitée(s)",
+    'hl.pivot.source_code_leaks.includes': "{count} inclusion(s) serveur non exécutée(s)",
     'hl.pivot.source_code_leaks.includes.tip': "Chacune nomme un fichier du serveur ; son chemin montre l'organisation du site",
-    'hl.leak.url_credentials': "{count} identifiant(s) écrit(s) dans des URL",
+    'hl.leak.url_credentials': "{count} identifiant(s) écrit(s) dans une adresse web",
     'hl.leak.url_credentials.tip': "Quiconque a lu la page pouvait se connecter : vérifiez si l'accès ouvre encore l'hôte, et changez-le",
-    'hl.leak.error_messages': "{count} message(s) d'erreur affiché(s) par les pages du site",
+    'hl.leak.error_messages': "{count} message(s) d'erreur affiché(s) par le site",
     'hl.leak.error_messages.tip': "Le message nomme des fichiers, des comptes et des versions du serveur à cette date : vérifiez lesquels sont encore utilisés",
     'hl.context.error_messages.quoted': "{count} message(s) d'erreur cité(s) dans une page",
     'hl.context.error_messages.quoted.tip': "Cité dans un article ou une documentation : il concerne le logiciel, pas forcément ce serveur",
-    'hl.leak.server_paths.accounts': "{count} chemin(s) serveur nommant un compte",
+    'hl.leak.server_paths.accounts': "{count} chemin(s) serveur avec un nom de compte",
     'hl.leak.server_paths.accounts.tip': "Le nom de compte d'un hébergement ou de la machine d'un développeur : cherchez-le avec le nom d'hôte, dans les fuites et l'historique de code",
     'hl.pivot.server_paths': "{count} chemin(s) serveur",
     'hl.pivot.server_paths.tip': "L'organisation du serveur : son panneau, sa racine web, l'emplacement de ses fichiers",
-    'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou de sauvegarde (dépôt, .env, dump, clé)",
+    'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou une sauvegarde",
     'hl.leak.sensitive_paths.tip': "Vérifiez si l'archive garde une copie du fichier lui-même, et s'il est encore servi",
-    'hl.pivot.sensitive_paths': "{count} lien(s) vers un journal, un reste ou une page d'admin",
+    'hl.pivot.sensitive_paths': "{count} lien(s) vers un journal, un fichier oublié ou une page d'administration",
     'hl.pivot.sensitive_paths.tip': "Journaux, restes d'éditeur, phpinfo et outils d'admin décrivent le serveur ; vérifiez lesquels répondent encore",
-    'hl.context.sensitive_paths': "{count} lien(s) vers un manifeste ou un fichier de version",
+    'hl.context.sensitive_paths': "{count} lien(s) vers un fichier de version",
     'hl.context.sensitive_paths.tip': "Les manifestes de dépendances et les changelogs donnent des versions ; datez-les avec les captures",
-    'hl.pivot.cms_components': "{count} composant(s) de CMS et version(s)",
+    'hl.pivot.cms_components': "{count} module(s) de CMS avec leur version",
     'hl.pivot.cms_components.tip': "Cherchez chaque version dans le changelog de l'éditeur et dans les avis de sécurité publiés : les dates disent combien de temps elle a été exposée",
-    'hl.context.js_libraries': "{count} version(s) de bibliothèque JavaScript",
+    'hl.context.js_libraries': "{count} bibliothèque(s) JavaScript avec leur version",
     'hl.context.js_libraries.tip': "Les dates de chaque version datent les refontes du site ; cherchez les anciennes dans les avis de sécurité publiés",
-    'hl.pivot.external_resources.scripts': "{count} hôte(s) tiers servant des scripts",
+    'hl.pivot.external_resources.scripts': "{count} site(s) tiers qui fournissent des scripts",
     'hl.pivot.external_resources.scripts.tip': "Un script s'exécute avec les droits de la page : vérifiez que chaque hôte appartient toujours au fournisseur (un domaine expiré peut être racheté), et quand chacun est arrivé et parti",
-    'hl.context.external_resources': "{count} hôte(s) tiers servant styles, images ou médias",
+    'hl.context.external_resources': "{count} site(s) tiers qui fournissent images, styles ou médias",
     'hl.context.external_resources.tip': "Les fournisseurs dont le site dépendait : polices, images, lecteurs",
-    'hl.pivot.csp_sources': "{count} hôte(s) ou point(s) de rapport autorisé(s) par la politique de sécurité",
+    'hl.pivot.csp_sources': "{count} site(s) autorisé(s) par la politique de sécurité (CSP)",
     'hl.pivot.csp_sources.tip': "La politique nomme des API, des sites intégrés, des fournisseurs de paiement et de connexion qu'aucune page ne montre ; un point de rapport nomme un compte",
-    'hl.context.csp_sources': "{count} mot(s)-clé(s) et schéma(s) de la politique de sécurité",
+    'hl.context.csp_sources': "{count} règle(s) générale(s) de la politique de sécurité (CSP)",
     'hl.context.csp_sources.tip': "« unsafe-inline » et les jokers disent à quel point la politique était stricte",
-    'hl.pivot.related_domains': "{count} autre(s) domaine(s) que le site déclare siens",
+    'hl.pivot.related_domains': "{count} autre(s) domaine(s) du même propriétaire",
     'hl.pivot.related_domains.tip': "Ses autres noms, ses sites par pays, la marque vers laquelle il a migré : analysez-les aussi",
-    'hl.context.related_domains.redirects': "{count} domaine(s) vers le(s)quel(s) un script redirigeait",
+    'hl.context.related_domains.redirects': "{count} domaine(s) de redirection",
     'hl.context.related_domains.redirects.tip': "Une redirection dans un script peut être conditionnelle (bouton de partage, campagne) : confirmez avec les captures",
-    'hl.pivot.microsoft365_tenants': "{count} identifiant(s) de locataire Microsoft 365",
+    'hl.pivot.microsoft365_tenants': "{count} compte(s) Microsoft 365",
     'hl.pivot.microsoft365_tenants.tip': "Le nom et l'id du locataire ouvrent le Microsoft 365 de l'organisation : domaine de connexion, SharePoint, Teams",
-    'hl.pivot.baas_configs': "{count} identifiant(s) de projet backend-as-a-service",
+    'hl.pivot.baas_configs': "{count} projet(s) Firebase, Supabase ou équivalent",
     'hl.pivot.baas_configs.tip': "Un audit autorisé vérifie les règles d'accès de la base et du stockage du projet ; le même id sur un autre site est le même propriétaire",
-    'hl.leak.cloud_resource_ids': "{count} numéro(s) de compte AWS ou tunnel(s) de développeur",
+    'hl.leak.cloud_resource_ids': "{count} numéro(s) de compte AWS ou tunnel(s) de développement",
     'hl.leak.cloud_resource_ids.tip': "Un numéro de compte délimite toutes les ressources AWS du propriétaire ; un tunnel pointait vers la machine d'un développeur",
     'hl.pivot.cloud_resource_ids': "{count} identifiant(s) de ressource cloud",
     'hl.pivot.cloud_resource_ids.tip': "La ressource exacte et sa région ; le même id sur un autre site est le même compte",
     'hl.pivot.affiliate_ids': "{count} identifiant(s) d'affiliation",
     'hl.pivot.affiliate_ids.tip': "Cherchez l'id sur d'autres sites (PublicWWW, archives) : les sites qui le partagent partagent un bénéficiaire",
-    'hl.pivot.gravatar_hashes.matched': "{count} avatar(s) d'une adresse trouvée par le scan",
+    'hl.pivot.gravatar_hashes.matched': "{count} avatar(s) lié(s) à une adresse du scan",
     'hl.pivot.gravatar_hashes.matched.tip': "L'avatar est celui de cette adresse : son profil Gravatar peut nommer la personne et ses autres sites",
-    'hl.context.gravatar_hashes': "{count} empreinte(s) d'avatar",
+    'hl.context.gravatar_hashes': "{count} avatar(s) Gravatar",
     'hl.context.gravatar_hashes.tip': "Opaque tant qu'aucune adresse trouvée ne donne cette empreinte",
-    'hl.pivot.usernames': "{count} nom(s) de compte du site",
+    'hl.pivot.usernames': "{count} nom(s) d'utilisateur",
     'hl.pivot.usernames.tip': "Un identifiant n'est pas un nom affiché : le même sur un autre site, dans une fuite ou dans un historique de commits les relie à une personne",
-    'hl.pivot.bank_details': "{count} numéro(s) de compte bancaire (IBAN, BIC)",
+    'hl.pivot.bank_details': "{count} coordonnée(s) bancaire(s) (IBAN, BIC)",
     'hl.pivot.bank_details.tip': "Le même compte ailleurs est le même bénéficiaire ; le code banque nomme la banque",
-    'hl.pivot.invite_links': "{count} lien(s) d'invitation vers un espace, un groupe ou une réunion",
+    'hl.pivot.invite_links': "{count} lien(s) d'invitation (groupe, espace, réunion)",
     'hl.pivot.invite_links.tip': "Une invitation permanente peut encore ouvrir l'espace : ses membres et son historique sont la piste (vérification autorisée seulement)",
     'hl.pivot.messaging_handles': "{count} compte(s) de messagerie",
     'hl.pivot.messaging_handles.tip': "Les anciens identifiants ressortent dans les fuites et les forums de l'époque ; un numéro est aussi un téléphone",
-    'hl.pivot.shared_documents': "{count} document(s) ou espace(s) partagé(s) par lien",
+    'hl.pivot.shared_documents': "{count} document(s) partagé(s) par lien",
     'hl.pivot.shared_documents.tip': "La page a disparu, le document souvent pas : vérifiez si le lien l'ouvre encore (vérification autorisée seulement)",
-    'hl.pivot.paste_and_file_hosting': "{count} paste(s) ou dépôt(s) de fichiers lié(s)",
+    'hl.pivot.paste_and_file_hosting': "{count} lien(s) vers un site de partage de texte ou de fichiers",
     'hl.pivot.paste_and_file_hosting.tip': "Ce qui n'est pas allé sur le site est allé là : l'archive peut garder le paste ou la page de dépôt",
-    'hl.pivot.darknet_addresses.declared': "{count} service(s) onion que le site déclare sien(s)",
+    'hl.pivot.darknet_addresses.declared': "{count} service(s) .onion du site",
     'hl.pivot.darknet_addresses.declared.tip': "Le site déclare ce service caché comme le sien : même opérateur, autre public",
-    'hl.pivot.darknet_addresses': "{count} adresse(s) darknet ou identifiant(s) de contenu lié(s)",
+    'hl.pivot.darknet_addresses': "{count} adresse(s) .onion ou identifiant(s) de contenu",
     'hl.pivot.darknet_addresses.tip': "Les liens onion et I2P, les ids IPFS et les empreintes magnet survivent à la page : cherchez-les",
   },
 };
@@ -3875,6 +3901,53 @@ function clToggle(btn) {
   btn.textContent = open ? t('ver.see_less') : t('ver.see_more').replace('{n}', btn.dataset.n);
 }
 
+// A line that changes every few seconds while archive.org answers, so a wait
+// of a minute or two does not look like a frozen page. Decorative: the
+// element is aria-hidden, the step itself is announced once. It stops on its
+// own once `whileFn` says the wait is over or the element left the page.
+const PATIENCE_LINES = {
+  scope: ['wait.long', 'wait.only', 'wait.slow', 'wait.next', 'wait.removed', 'wait.1996', 'wait.list'],
+  run: ['wait.pace', 'wait.dates', 'wait.live', 'wait.only', 'wait.slow', 'wait.removed'],
+};
+const PATIENCE_MS = 6000;
+const _patienceTimers = new WeakMap();
+function patienceStart(el, set, whileFn) {
+  if (!el) return;
+  patienceStop(el);
+  const keys = PATIENCE_LINES[set] || [];
+  if (!keys.length) return;
+  let i = 0;
+  const show = () => {
+    if (!el.isConnected || (whileFn && !whileFn())) { patienceStop(el); return; }
+    el.textContent = t(keys[i++ % keys.length]);
+    // Restart the fade-in on each new line.
+    el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
+  };
+  el.hidden = false;
+  show();
+  _patienceTimers.set(el, setInterval(show, PATIENCE_MS));
+}
+function patienceStop(el) {
+  if (!el) return;
+  clearInterval(_patienceTimers.get(el));
+  _patienceTimers.delete(el);
+  el.hidden = true;
+  el.textContent = '';
+}
+
+/* Whether the "archive.org asked for a pause" callout shows. A pause of a
+   few seconds is the ordinary pace of a scan: shown, the callout came and
+   went every two seconds. It now shows for a pause of ARC_SHOW_S or more,
+   and once shown stays until the pause has been over for ARC_TAIL_MS. */
+const ARC_SHOW_S = 15;
+const ARC_TAIL_MS = 4000;
+let _arcShown = false, _arcUntil = 0;
+function _arcBanner(anyPause, seconds, now = Date.now()) {
+  if (seconds >= ARC_SHOW_S) _arcShown = true;
+  if (_arcShown && anyPause) _arcUntil = now + ARC_TAIL_MS;
+  if (_arcShown && now >= _arcUntil) _arcShown = false;
+  return _arcShown;
+}
 function _scanPhaseIndex(step) {
   const s = (step || '').toLowerCase();
   if (s.includes('extract')) return 3;
@@ -3912,6 +3985,20 @@ function _updatePhases(root, idx, timings) {
   const body = cur.querySelector('.step-body'), mark = cur.querySelector('.step-mark');
   if (box && box.parentNode !== body) body.appendChild(box);
   if (ring && ring.parentNode !== mark) mark.appendChild(ring);
+  // Reading the index and choosing pages show no figures: say what happens.
+  let pt = root.querySelector('.pub-patience');
+  if (idx < 2) {
+    if (!pt) {
+      pt = document.createElement('p');
+      pt.className = 'patience pub-patience';
+      pt.setAttribute('aria-hidden', 'true');
+    }
+    if (pt.parentNode !== body) body.appendChild(pt);
+    if (!_patienceTimers.has(pt)) patienceStart(pt, 'run');
+  } else if (pt) {
+    patienceStop(pt);
+    pt.remove();
+  }
   // A screen reader hears the change of step, not every page (UX-46).
   const sr = root.querySelector('.pub-run-sr');
   if (sr && root.dataset.phase !== String(idx)) { root.dataset.phase = String(idx); sr.textContent = t(SCAN_PHASES[idx]); }
@@ -3922,7 +4009,7 @@ function _updatePhases(root, idx, timings) {
    are not guessed here. A count that grew since the last answer is
    brighter. Neutral "so far", not a verdict. */
 let _liveSeen = { id: null, counts: {} };
-function _liveFindingsHTML(counts, id) {
+function _liveFindingsHTML(counts, id, preview) {
   if (!counts || typeof counts !== 'object') return '';
   const entries = Object.entries(counts).filter(([, n]) => n > 0);
   if (!entries.length) return '';
@@ -3935,7 +4022,42 @@ function _liveFindingsHTML(counts, id) {
       + `<span>${esc(catLabel(c))}</span><b>${nfmt(n)}</b></div>`).join('');
   const nc = entries.length;
   return `<div class="pub-live-head"><b>${nfmt(total)}</b> <span>${esc(t(nc === 1 ? 'run.live.h1' : 'run.live.h').replace('{c}', nc))}</span></div>`
-    + groups;
+    + _livePreviewHTML(preview, id) + groups;
+}
+/* The first values found (job.live_preview), leaks first, a few per category,
+   LIVE_PV_ROWS at most. The server computes them as the report will: masked
+   and filtered. A value not shown at the previous poll slides in. The report
+   at the end sorts, dates and explains them all. */
+const LIVE_PV_ROWS = 8;
+const LIVE_TIER_ORDER = { LEAK: 0, PIVOT: 1, CONTEXT: 2, BACKGROUND: 3 };
+let _livePvSeen = { id: null, keys: new Set() };
+function _livePreviewHTML(pv, id) {
+  if (!pv || typeof pv !== 'object') return '';
+  const lvl = c => (CAT_META[c] || {}).level || 'CONTEXT';
+  const cats = Object.keys(pv).filter(c => pv[c] && Array.isArray(pv[c].top) && pv[c].top.length)
+    .sort((a, b) => (LIVE_TIER_ORDER[lvl(a)] ?? 9) - (LIVE_TIER_ORDER[lvl(b)] ?? 9) || (pv[b].n || 0) - (pv[a].n || 0));
+  const rows = [];
+  // One value of each category first, then a second, so no category takes
+  // every line.
+  for (let round = 0; round < 3 && rows.length < LIVE_PV_ROWS; round++) {
+    for (const c of cats) {
+      const it = pv[c].top[round];
+      if (!it || rows.length >= LIVE_PV_ROWS) continue;
+      const v = String(_v2ItemValue(c, it) || '').trim();
+      if (v) rows.push([c, v]);
+    }
+  }
+  if (!rows.length) return '';
+  if (_livePvSeen.id !== id) _livePvSeen = { id, keys: new Set() };
+  const seen = _livePvSeen.keys, first = !seen.size;
+  const html = rows.map(([c, v]) => {
+    const key = c + '\u0000' + v;
+    const fresh = !first && !seen.has(key);
+    seen.add(key);
+    return `<div class="live-pv-row${fresh ? ' is-in' : ''}"><span class="home-chip tier-${lvl(c).toLowerCase()}">${esc(catLabel(c))}</span>`
+      + `<code class="live-pv-val" title="${escAttr(v)}">${esc(v)}</code></div>`;
+  }).join('');
+  return `<div class="live-pv" aria-label="${escAttr(t('run.pv.h'))}"><div class="live-pv-h">${esc(t('run.pv.h'))}</div>${html}</div>`;
 }
 
 // The line under the domain of a running scan: when it was launched, for how
@@ -4056,7 +4178,7 @@ function renderPublicScan(job) {
     }
     // Findings stream in as pages download (extraction overlaps the scrape), so
     // show them from whenever the backend starts pushing live counts.
-    liveHTML = _liveFindingsHTML(job.live_counts, job.url_id);
+    liveHTML = _liveFindingsHTML(job.live_counts, job.url_id, job.live_preview);
     meta.innerHTML = _runMetaHTML(job);
     // Build the running scaffold ONCE, then patch only the dynamic text/width on
     // every poll. Rebuilding innerHTML each tick recreated the spinner node (its
@@ -4083,7 +4205,7 @@ function renderPublicScan(job) {
             </div>
             <div class="pub-run-stop">${_stopScanHTML(false)}</div>
             <p class="pub-run-note">${esc(t('run.close'))}</p>
-            <div class="pub-run-wb"><span>${esc(t('Pages read from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
+            <div class="pub-run-wb"><span>${esc(t('Pages analysed from'))}</span> <img class="wb-logo" src="/icons/wayback.svg" alt="Wayback Machine"></div>
           </section>
           <section class="card pub-run-card pub-live-card" aria-label="${escAttr(t('run.live.label'))}">
             <div class="pub-live"></div>
@@ -4120,10 +4242,11 @@ function renderPublicScan(job) {
     const arcEl = live.querySelector('.pub-arc');
     if (arcEl) {
       const ap = job.archive_pause && job.archive_pause.seconds > 0 ? job.archive_pause : null;
-      const paused = !!ap || !!(_lastArc && _lastArc.state === 'paused');
+      const svcLeft = _lastArc && _lastArc.state === 'paused' ? Math.max(0, parseInt(_lastArc.cooldown_remaining, 10) || 0) : 0;
+      const paused = _arcBanner(!!ap || !!(_lastArc && _lastArc.state === 'paused'), Math.max(ap ? ap.seconds : 0, svcLeft));
       arcEl.hidden = !paused;
       if (paused) {
-        const left = ap ? ap.seconds : Math.max(0, parseInt(_lastArc.cooldown_remaining, 10) || 0);
+        const left = ap ? ap.seconds : svcLeft;
         arcEl.innerHTML = icon('clock') + `<div class="callout-body"><span class="callout-title">${esc(t('run.arc.h'))}</span>`
           + esc(left ? t('run.arc.p').replace('{d}', _r2Dur(left)) : t('run.arc.p0')) + `</div>`;
       }
@@ -4347,17 +4470,17 @@ const CAT_I18N_FR = {
   'Subdomains seen in links, scripts and content. Expands attack surface and reveals internal/infra naming.': 'Sous-domaines vus dans les liens, scripts et contenus. Élargit la surface d\'attaque et révèle le nommage interne / infra.',
   'API keys': 'Clés API',
   'Exposed API keys and secret tokens (AWS, Stripe, Google, GitHub, Slack, OpenAI...). High-value leaks.': 'Clés API et jetons secrets exposés (AWS, Stripe, Google, GitHub, Slack, OpenAI...). Fuites à forte valeur.',
-  'Cloud buckets': 'Buckets cloud',
+  'Cloud buckets': 'Stockage cloud',
   'Cloud storage buckets (S3, GCS, Azure, DO Spaces). May expose files and reveal infra ownership.': 'Buckets de stockage cloud (S3, GCS, Azure, DO Spaces). Peuvent exposer des fichiers et révéler le propriétaire de l\'infra.',
-  'Analytics & trackers': 'Analytics & traqueurs',
+  'Analytics & trackers': 'Mesure d\'audience et traceurs',
   'Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). The same ID across sites means the same operator.': 'ID analytics, pub et mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) et pixels publicitaires (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). Un même ID sur plusieurs sites = même opérateur.',
-  'Endpoints': 'Endpoints',
+  'Endpoints': 'Routes et API',
   'URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes.': 'Chemins et endpoints (/api, /admin, /login...). Cartographie la surface de l\'app et les routes sensibles.',
-  'Asset files': 'Fichiers assets',
+  'Asset files': 'Fichiers du site',
   'Static asset files (JS, CSS, images) referenced by the site.': 'Fichiers assets statiques (JS, CSS, images) référencés par le site.',
   'Social profiles': 'Profils sociaux',
   'Linked social-media profiles.': 'Profils de réseaux sociaux liés.',
-  'Tech stack': 'Stack technique',
+  'Tech stack': 'Technologies',
   'Detected CMS, frameworks and libraries, and how the stack changed over time.': 'CMS, frameworks et bibliothèques détectés, et l\'évolution de la stack dans le temps.',
   'Named persons': 'Personnes nommées',
   'Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts.': 'Personnes nommées dans les signatures, méta et JSON-LD. Pivotez vers LinkedIn, les fuites et les organigrammes.',
@@ -4371,13 +4494,13 @@ const CAT_I18N_FR = {
   'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.': 'Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.',
   'HTML comments': 'Commentaires HTML',
   'HTML comments in source. Often leak tooling, TODOs and internal notes.': 'Commentaires HTML dans le source. Révèlent souvent l\'outillage, des TODO et des notes internes.',
-  'Meta tags': 'Méta-tags',
+  'Meta tags': 'Balises meta',
   'Meta tags: description, author, generator, robots and Open Graph.': 'Méta-tags : description, auteur, generator, robots et Open Graph.',
   'HTML titles': 'Titres HTML',
   'HTML <title> text over time: how the page title changed across snapshots (rebrands, owners, focus shifts).': 'Texte du <title> HTML dans le temps : évolution du titre de page entre snapshots (rebrandings, propriétaires, changements de cap).',
   'JWT tokens': 'Jetons JWT',
   'JSON Web Tokens in cookies, storage or markup. Decode for user, role and issuer hints.': 'Jetons JWT dans les cookies, le stockage ou le code. Décodez-les pour des indices sur l\'utilisateur, le rôle et l\'émetteur.',
-  'Directory listings': 'Listings de répertoires',
+  'Directory listings': 'Dossiers listés',
   'Open directory listings (auto-index pages) that enumerate files served on the host.': 'Listings de répertoires ouverts (pages d\'auto-index) qui énumèrent les fichiers servis par l\'hôte.',
   'Hidden form fields': 'Champs de formulaire cachés',
   'Hidden form inputs (CSRF tokens, workflow state, internal IDs) left in markup.': 'Champs de formulaire cachés (jetons CSRF, état de workflow, ID internes) laissés dans le code.',
@@ -4387,7 +4510,7 @@ const CAT_I18N_FR = {
   'AdSense publisher IDs. Cluster sites sharing one ad account (publicwww, spyonweb).': 'ID éditeur AdSense. Regroupez les sites partageant un même compte pub (publicwww, spyonweb).',
   'Verification tags': 'Balises de vérification',
   'Domain-verification tokens (Google, Microsoft, Facebook...). Tie the domain to registrant accounts.': 'Jetons de vérification de domaine (Google, Microsoft, Facebook...). Relient le domaine aux comptes du déclarant.',
-  'Iframe sources': 'Sources iframe',
+  'Iframe sources': 'Contenus intégrés (iframe)',
   'Embedded iframe sources: third-party widgets and embedded apps.': 'Sources d\'iframe intégrées : widgets tiers et applications embarquées.',
   'JavaScript URLs': 'URL JavaScript',
   'URLs referenced inside JavaScript (API bases, internal/staging/debug paths).': 'URL référencées dans le JavaScript (bases d\'API, chemins internes/staging/debug).',
@@ -4395,7 +4518,7 @@ const CAT_I18N_FR = {
   'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).': 'Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://...).',
   'Crypto wallets': 'Portefeuilles crypto',
   'Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators.': 'Adresses de portefeuilles crypto (BTC, ETH, XMR, LTC...). Traçables on-chain ; la réutilisation d\'adresse relie les opérateurs.',
-  'Favicons': 'Favicons',
+  'Favicons': 'Icônes du site',
   'Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys.': 'URL et hash de favicons. Pivotez sur des favicons identiques entre hôtes via Shodan/Censys.',
   'Outgoing links': 'Liens sortants',
   'External domains linked from the site. Useful for relationship mapping.': 'Domaines externes liés depuis le site. Utile pour cartographier les relations.',
@@ -4403,21 +4526,21 @@ const CAT_I18N_FR = {
   'Hosting, CDN and infra providers inferred from headers and assets.': 'Hébergeur, CDN et fournisseurs d\'infra déduits des en-têtes et des assets.',
   'HTTP headers': 'En-têtes HTTP',
   'Original HTTP response headers preserved by Wayback (Server, X-Powered-By, CSP, Set-Cookie names...).': 'En-têtes de réponse HTTP d\'origine conservés par Wayback (Server, X-Powered-By, CSP, noms Set-Cookie...).',
-  'French business IDs': 'Identifiants entreprise FR',
+  'French business IDs': 'Identifiants d\'entreprise (FR)',
   'French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity.': 'Identifiants d\'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Relient le site à une entité légale.',
-  'Analytics IDs': 'ID analytics',
+  'Analytics IDs': 'Identifiants d\'audience',
   'Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation.': 'ID de mesure (GA4, UA, Hotjar, Matomo, Segment...) pour corréler les opérateurs entre sites.',
-  'Cookie consent': 'Consentement cookies',
+  'Cookie consent': 'Bandeau cookies',
   'Consent platform (Cookiebot, OneTrust...) account IDs that cluster sites run by one operator.': 'ID de compte des plateformes de consentement (Cookiebot, OneTrust...) qui regroupent les sites d\'un même opérateur.',
   'RSS feeds': 'Flux RSS',
   'RSS/Atom feeds. Publication cadence and author cross-reference.': 'Flux RSS/Atom. Cadence de publication et recoupement d\'auteurs.',
   'GitHub repositories': 'Dépôts GitHub',
   'Referenced GitHub repos and users. Pivot to commits, contributors and the owning org.': 'Dépôts et utilisateurs GitHub référencés. Pivotez vers les commits, contributeurs et l\'organisation propriétaire.',
-  'Sitemaps & robots': 'Sitemaps & robots',
+  'Sitemaps & robots': 'Sitemap et robots.txt',
   'sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths.': 'Fichiers sitemap.xml, robots.txt et .well-known. Structure du site et chemins autrement cachés.',
   'PGP keys': 'Clés PGP',
   'PGP public keys, fingerprints, key IDs and keybase handles. Look them up on keyservers.': 'Clés publiques PGP, empreintes, key IDs et pseudos keybase. Recherchez-les sur les serveurs de clés.',
-  'Bug bounty programs': 'Programmes bug bounty',
+  'Bug bounty programs': 'Signalement de failles',
   'Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts.': 'Références bug-bounty et divulgation (HackerOne, Bugcrowd, security.txt). Contacts sécurité.',
   'Captcha providers': 'Fournisseurs de captcha',
   'CAPTCHA providers and site keys (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha).': 'Fournisseurs de CAPTCHA et clés de site (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha).',
@@ -4435,11 +4558,11 @@ const CAT_I18N_FR = {
   'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.': 'Solutions de paiement et identifiants marchands (boutique Shopify, bouton PayPal, vendeur Paddle, Gumroad, Snipcart...). Le même identifiant ailleurs désigne le même vendeur.',
   'Mobile apps': 'Applications mobiles',
   'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).',
-  'Media & content CDNs': 'CDN de médias et contenus',
+  'Media & content CDNs': 'Hébergement de médias',
   'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.',
   'Unprocessed server code': 'Code serveur non exécuté',
   'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l’exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d’inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
-  'Credentials in URLs': 'Identifiants dans des URL',
+  'Credentials in URLs': 'Identifiants dans les adresses web',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
   'Error messages': 'Messages d’erreur',
   'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d’erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
@@ -4457,15 +4580,15 @@ const CAT_I18N_FR = {
   'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l’exploitant faisait confiance, datés.',
   'Related domains': 'Domaines liés',
   'Other domains the site states are its own, with the kind of statement: canonical, hreflang, meta refresh and redirects, frames, JSON-LD organisations, allowed origins, cookie domains.': 'Autres domaines que le site déclare comme siens, avec la nature de la déclaration : canonical, hreflang, meta refresh et redirections, cadres, organisations JSON-LD, origines autorisées, domaines des cookies.',
-  'Microsoft 365 tenants': 'Locataires Microsoft 365',
+  'Microsoft 365 tenants': 'Comptes Microsoft 365',
   'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l’identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
-  'Backend-as-a-service projects': 'Projets de backend en service',
+  'Backend-as-a-service projects': 'Projets Firebase, Supabase et équivalents',
   'The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is the same owner.': 'Le projet que nomme une configuration de backend en service (projet, application et expéditeur Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même projet ailleurs désigne le même exploitant.',
   'Cloud resources': 'Ressources cloud',
   'Identifiers of cloud resources (API Gateway, CloudFront, AWS account numbers, Azure apps, GCP projects, Heroku apps, Cloudflare workers) and developers\' tunnels (ngrok, localtunnel) left in pages.': 'Identifiants de ressources cloud (API Gateway, CloudFront, numéros de compte AWS, applications Azure, projets GCP, applications Heroku, workers Cloudflare) et tunnels de développeurs (ngrok, localtunnel) laissés dans les pages.',
   'Affiliate ids': 'Identifiants d’affiliation',
   'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d’affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
-  'Gravatar hashes': 'Empreintes Gravatar',
+  'Gravatar hashes': 'Avatars Gravatar',
   'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d’avatars (Gravatar, Libravatar) et, quand l’une est l’empreinte d’une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
   'Account names': 'Identifiants de comptes',
   'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d’auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l’instance active les données personnelles.',
@@ -4477,9 +4600,9 @@ const CAT_I18N_FR = {
   'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l’instance active les données personnelles.',
   'Shared documents': 'Documents partagés',
   'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.': 'Documents et espaces partagés par lien : Google Docs, Sheets et Drive, SharePoint et OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, rapports Power BI publics.',
-  'Pastes and file drops': 'Collages et dépôts de fichiers',
+  'Pastes and file drops': 'Partage de texte et de fichiers',
   'Pastes and file drops linked from pages: Pastebin, Gist, JSFiddle, CodePen, Mega (whether its key was in the link, never the key), WeTransfer, MediaFire, dl.free.fr, Nextcloud and ownCloud shares.': 'Collages de texte et dépôts de fichiers liés depuis les pages : Pastebin, Gist, JSFiddle, CodePen, Mega (si sa clé était dans le lien, jamais la clé), WeTransfer, MediaFire, dl.free.fr, partages Nextcloud et ownCloud.',
-  'Darknet addresses': 'Adresses darknet',
+  'Darknet addresses': 'Adresses .onion',
   'Onion services (v3 addresses checked), I2P sites, IPFS content ids and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.': 'Services onion (adresses v3 vérifiées), sites I2P, identifiants de contenu IPFS et liens magnet ; un en-tête ou une balise Onion-Location est la déclaration, par le site, de son service caché.',
   'JSON-LD structured data': 'Données structurées JSON-LD',
   'Run the categories that collect personal data (local account names, messaging handles, bank details). Off by default: a scan then leaves them empty.': 'Exécuter les catégories qui collectent des données personnelles (identifiants de comptes locaux, identifiants de messagerie, coordonnées bancaires). Désactivé par défaut : un scan les laisse alors vides.',
@@ -4739,22 +4862,135 @@ function lastScanAge(iso) {
    gives; the link beside it opens the instance's real sample report when
    /api/example-scan names one. The scans come from /api/local-scans, which
    the hosted build refuses: the block then stays hidden. */
-const HOME_SAMPLE = [
-  { tier: 'LEAK', v: '10.12.0.4', a: 70, b: 81, first: '2019-03', last: '2021-08', st: 'removed' },
-  { tier: 'PIVOT', v: 'shop.acme-industries.example', a: 24, b: 100, first: '2009-05', last: '2025-11', st: 'live' },
-  { tier: 'PIVOT', v: 'vpn.acme-industries.example', a: 33, b: 57, first: '2011-04', last: '2016-09', st: 'gone' },
-  { tier: 'CONTEXT', v: 'Cloudflare', a: 13, b: 70, first: '2006-11', last: '2019-03', st: 'removed' },
-];
+// What a scan brings back, drawn on the fly from templates: about two hundred
+// illustrative findings over fictional companies, so the preview can turn
+// for minutes without showing the same line twice. Reserved names only
+// (.example), masked secrets, private addresses, phone numbers from the
+// ranges kept for fiction (FR 01 99 00, UK 020 7946 0, US 555-01).
+// HOME_SHOWN are on screen; one gives way every HOME_ROTATE_MS.
+const HOME_SHOWN = 5;
+const HOME_ROTATE_MS = 2600;
+function _homeRand(seed) {
+  let x = seed >>> 0 || 1;
+  return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 1e9) / 1e9; };
+}
+function _homePool(seed) {
+  const r = _homeRand(seed);
+  const pick = a => a[Math.floor(r() * a.length)];
+  const hex = n => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(r() * 16)]).join('');
+  const up = n => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(r() * 32)]).join('');
+  const orgs = ['northwind', 'brightlake', 'veloria', 'kestrel-labs', 'orbitline', 'maplegrove', 'nordvik', 'heliopay',
+    'quartzmed', 'lumentransit', 'cobaltbay', 'redfern', 'tidewater', 'ashgrove', 'solvane'];
+  const first = ['jane', 'marc', 'sofia', 'lucas', 'emma', 'noah', 'lea', 'hugo', 'nina', 'adam', 'chloe', 'omar', 'ines', 'theo', 'sara'];
+  const last = ['martin', 'durand', 'rossi', 'keller', 'silva', 'novak', 'dubois', 'moreau', 'lindqvist', 'okafor'];
+  const roles = ['Head of IT', 'DevOps lead', 'CTO', 'Security officer', 'HR manager', 'Sysadmin', 'Data protection officer', 'Network engineer'];
+  const subs = ['vpn', 'jira', 'git', 'staging', 'dev', 'intranet', 'backup', 'grafana', 'jenkins', 'admin', 'sso', 'crm', 'legacy', 'ftp', 'owa', 'citrix', 'mail', 'beta'];
+  const tech = ['WordPress 4.7.2', 'Drupal 7.54', 'Joomla 3.4.1', 'Apache 2.2.15', 'nginx 1.10.3', 'PHP 5.4.45', 'Magento 1.9.2', 'IIS 7.5', 'Tomcat 7.0.42', 'Confluence 5.8'];
+  const files = ['/backup/db-2018.sql.gz', '/.git/config', '/phpinfo.php', '/old/index.php.bak', '/.env', '/config.inc.php~', '/dump/users.csv', '/wp-config.php.old'];
+  const paths = ['/admin/login.php', '/api/v1/users', '/wp-admin/', '/intranet/', '/jenkins/login', '/api/internal/export', '/cgi-bin/status'];
+  const docs = ['annual-report-2016.pdf', 'org-chart.pdf', 'network-diagram.pdf', 'price-list-2019.xlsx', 'onboarding-guide.docx', 'tender-2017.pdf'];
+  const keys = () => pick([`AKIA••••••••${up(4)}`, `AIza••••••••${hex(4)}`, `sk_live_••••••${hex(4)}`, `ghp_••••••••${up(4)}`, `xoxb-••••-••••-${hex(4)}`]);
+  const ip = () => pick([`10.${Math.floor(r() * 40)}.${Math.floor(r() * 255)}.${1 + Math.floor(r() * 250)}`,
+    `192.168.${Math.floor(r() * 20)}.${1 + Math.floor(r() * 250)}`, `172.${16 + Math.floor(r() * 16)}.${Math.floor(r() * 255)}.${1 + Math.floor(r() * 250)}`]);
+  const phone = () => pick([`+33 1 99 00 ${String(10 + Math.floor(r() * 89))} ${String(10 + Math.floor(r() * 89))}`,
+    `+44 20 7946 0${String(100 + Math.floor(r() * 899))}`, `+1 555-01${String(10 + Math.floor(r() * 89))}`]);
+  const make = {
+    api_keys: () => keys(),
+    internal_ips: () => ip(),
+    jwt_tokens: () => `eyJhbGciOi…${hex(6)}`,
+    connection_strings: o => `mysql://app:••••@${ip()}/${o.replace(/-/g, '_')}`,
+    cloud_buckets: o => pick([`s3://${o}-backups`, `s3://${o}-exports`, `gs://${o}-media`]),
+    sensitive_paths: () => pick(files),
+    server_paths: () => pick(paths),
+    emails: o => `${pick(first)}.${pick(last)}@${o}.example`,
+    persons: () => `${pick(first)[0].toUpperCase()}${pick(first).slice(1)} ${pick(last)[0].toUpperCase()}${pick(last).slice(1)}, ${pick(roles)}`,
+    phones: () => phone(),
+    subdomains: o => `${pick(subs)}.${o}.example`,
+    social_profiles: o => pick([`x.com/${o.replace(/-/g, '_')}_it`, `linkedin.com/company/${o}`, `youtube.com/@${o}`]),
+    github_repos: o => `github.com/${o}-dev/${pick(['intranet', 'infra', 'deploy-scripts', 'website', 'mobile-app'])}`,
+    microsoft365_tenants: o => `${o.replace(/-/g, '')}.onmicrosoft.com`,
+    related_domains: o => `${o}-${pick(['shop', 'group', 'careers', 'support'])}.example`,
+    analytics_ids: () => pick([`UA-${10000000 + Math.floor(r() * 89999999)}-1`, `G-${up(10)}`, `GTM-${up(6)}`]),
+    technologies: () => pick(tech),
+    linked_documents: o => `${o}.example/docs/${pick(docs)}`,
+    html_comments: () => pick(['<!-- TODO remove test account -->', '<!-- old admin: /panel2 -->', '<!-- db host moved to 10.0.4.12 -->', '<!-- staging build -->']),
+  };
+  const cats = Object.keys(make).filter(c => CAT_META[c] && CAT_LABELS[c]);
+  const out = [];
+  for (let i = 0; i < 220; i++) {
+    const cat = cats[i % cats.length], o = pick(orgs);
+    const y = 2004 + Math.floor(r() * 20), m = 1 + Math.floor(r() * 12);
+    const span = 2 + Math.floor(r() * 90);
+    let ly = y + Math.floor((m - 1 + span) / 12), lm = ((m - 1 + span) % 12) + 1;
+    const live = ly >= 2025 || r() < 0.18;
+    if (live) { ly = 2025; lm = 11; }
+    const ym = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}`;
+    out.push({ cat, v: make[cat](o), first: ym(y, m), last: ym(ly, lm), st: live ? 'live' : 'removed' });
+  }
+  // Shuffled, so neighbours differ in kind.
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+let HOME_SAMPLE = null;
+function _homeSample() {
+  if (!HOME_SAMPLE) {
+    HOME_SAMPLE = _homePool(Date.now() % 100000 + 7);
+    // Open on a leak: the first line is the one that says what a scan is worth.
+    const k = HOME_SAMPLE.findIndex(x => (CAT_META[x.cat] || {}).level === 'LEAK');
+    if (k > 0) HOME_SAMPLE.unshift(HOME_SAMPLE.splice(k, 1)[0]);
+  }
+  return HOME_SAMPLE;
+}
+// The axis of the preview, and where a YYYY-MM falls on it, in percent.
+const HOME_AXIS = [2004, 2026];
+function _homeAxisPct(ym) {
+  const [y, m] = String(ym).split('-').map(Number);
+  const pct = ((y + ((m || 1) - 1) / 12) - HOME_AXIS[0]) / (HOME_AXIS[1] - HOME_AXIS[0]) * 100;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
+function _homeRowHTML(r, i, fresh) {
+  const s = R2_STATE[r.st];
+  const tier = ((CAT_META[r.cat] || {}).level || 'CONTEXT').toLowerCase();
+  return `<div class="home-srow${fresh ? ' is-in' : ''}" data-i="${Number(i)}">`
+    + `<span class="home-chip tier-${tier}">${esc(catLabel(r.cat))}</span>`
+    + `<code class="home-sval">${esc(r.v)}</code>`
+    + `<span class="trace is-${s.cls}" style="--a:${_homeAxisPct(r.first)}%;--b:${_homeAxisPct(r.last)}%" aria-hidden="true"><span class="trace-in"><span class="trace-bar"></span><span class="trace-a"></span><span class="trace-b"></span><span class="trace-dot"></span></span></span>`
+    + `<span class="home-sdates">${r.first} → ${r.last}</span>`
+    + `<span class="tag tag-${s.cls}"><span class="glyph" aria-hidden="true"></span>${esc(t(s.label))}</span></div>`;
+}
 function _homeSampleHTML() {
-  const head = `<div class="home-srow home-shead" aria-hidden="true"><span>${esc(t('rp.tok.tier'))}</span><span>${esc(t('rp.col.value'))}</span>`
-    + `<span class="home-saxis"><i>2004</i><i>2015</i><i>2025</i></span><span>${esc(t('rp.col.first'))} → ${esc(t('rp.col.last'))}</span><span>${esc(t('rp.col.state'))}</span></div>`;
-  return head + HOME_SAMPLE.map(r => {
-    const s = R2_STATE[r.st];
-    return `<div class="home-srow">${_r2TierTag(r.tier)}<code class="home-sval">${esc(r.v)}</code>`
-      + `<span class="trace is-${s.cls}" style="--a:${r.a}%;--b:${r.b}%" aria-hidden="true"><span class="trace-in"><span class="trace-bar"></span><span class="trace-a"></span><span class="trace-b"></span><span class="trace-dot"></span></span></span>`
-      + `<span class="home-sdates mono">${r.first} → ${r.last}</span>`
-      + `<span class="tag tag-${s.cls}"><span class="glyph" aria-hidden="true"></span>${esc(t(s.label))}</span></div>`;
-  }).join('');
+  return _homeSample().slice(0, HOME_SHOWN).map((r, i) => _homeRowHTML(r, i, false)).join('');
+}
+/* Every few seconds one line of the preview gives way to the next finding
+   of the pool, so the page shows far more of what a scan finds than five
+   lines can. Not under reduced motion, not in a hidden tab, not while the
+   pointer or the focus is on the preview, and only while home is shown. */
+let _homeRotateTimer = null, _homeNext = HOME_SHOWN, _homeLastSlot = -1;
+function _homeRotateStart() {
+  if (_homeRotateTimer || !_motionOk()) return;
+  _homeRotateTimer = setInterval(_homeRotate, HOME_ROTATE_MS);
+}
+function _homeRotate() {
+  const box = $('home-sample-rows');
+  const home = $('view-home');
+  if (!box || !home || !home.classList.contains('active')) { clearInterval(_homeRotateTimer); _homeRotateTimer = null; return; }
+  if (document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
+  const rows = [...box.querySelectorAll('.home-srow[data-i]')];
+  if (!rows.length) return;
+  const pool = _homeSample();
+  // Never the same slot twice in a row: the eye should see the list move.
+  let slot = Math.floor(Math.random() * rows.length);
+  if (slot === _homeLastSlot) slot = (slot + 1) % rows.length;
+  _homeLastSlot = slot;
+  const out = rows[slot];
+  const next = _homeNext % pool.length;
+  _homeNext += 1;
+  out.classList.add('is-out');
+  setTimeout(() => {
+    if (!out.isConnected) return;
+    out.insertAdjacentHTML('afterend', _homeRowHTML(pool[next], next, true));
+    out.remove();
+  }, 260);
 }
 function _homeScanRow(s) {
   const at = s.completed_at || s.created_at || '';
@@ -4771,7 +5007,7 @@ function _homeScanRow(s) {
 let _homeExtrasAt = 0;
 async function renderHomeExtras() {
   const rows = $('home-sample-rows');
-  if (rows) rows.innerHTML = _homeSampleHTML();
+  if (rows) { rows.innerHTML = _homeSampleHTML(); _homeRotateStart(); }
   // Once a minute at most: home is reached often, the answers change slowly.
   if (Date.now() - _homeExtrasAt < 60000) return;
   _homeExtrasAt = Date.now();
@@ -4911,7 +5147,9 @@ function _motionOk() {
 }
 
 function _go(hash) {
-  if (!document.startViewTransition) { navigate(hash); return; }
+  // A tab in the background has nothing to animate, and the browser skips
+  // the transition there by rejecting it: change the page without one.
+  if (!document.startViewTransition || document.hidden) { navigate(hash); return; }
   // Reduced motion keeps the cross-fade and drops the travel: fading is not
   // motion, and an abrupt swap is not an accommodation.
   document.documentElement.classList.toggle('vt-calm', !_motionOk());
@@ -4924,7 +5162,8 @@ function _go(hash) {
   // A second route before this one finished skips its animation, and the
   // browser rejects `ready` with an AbortError: the page still changed, so it
   // is not an error. Anything else still reaches the global handler.
-  vt.ready.catch(e => { if (e?.name !== 'AbortError') throw e; });
+  // A tab sent to the background meanwhile skips it too (InvalidStateError).
+  vt.ready.catch(e => { if (e?.name !== 'AbortError' && e?.name !== 'InvalidStateError') throw e; });
 }
 window.addEventListener('hashchange', () => {
   if (!_isRoute(location.hash)) return;
@@ -5243,6 +5482,29 @@ function _scopeOtherSummary(what) {
     + `<p class="sum-compact">${esc(t('cc.src.' + scopeSource))}</p>`;
 }
 
+/* While archive.org lists the captures: the shape of the page to come,
+   drawn as placeholders, a moving bar, and the seconds spent so far, so a
+   wait of a minute does not look like a frozen page. */
+let _scopeWaitTimer = null;
+function _scopeWaitStart(domain) {
+  const skel = $('scope-skel'), sec = $('scope-elapsed');
+  const t0 = Date.now();
+  if (skel) skel.hidden = false;
+  if (sec) sec.textContent = '';
+  clearInterval(_scopeWaitTimer);
+  _scopeWaitTimer = setInterval(() => {
+    if (scopeDomain !== domain || $('scope-loading').style.display === 'none') { _scopeLoadingOff(); return; }
+    const n = Math.round((Date.now() - t0) / 1000);
+    if (sec && n >= 3) sec.textContent = t('{n} s').replace('{n}', n);
+  }, 500);
+}
+function _scopeLoadingOff() {
+  $('scope-loading').style.display = 'none';
+  clearInterval(_scopeWaitTimer);
+  _scopeWaitTimer = null;
+  const skel = $('scope-skel'); if (skel) skel.hidden = true;
+  const sec = $('scope-elapsed'); if (sec) sec.textContent = '';
+}
 async function loadScope(domain) {
   // A deep link or a stored domain can carry a name the server refuses.
   domain = _scanHost(domain);
@@ -5279,7 +5541,10 @@ async function loadScope(domain) {
   { const n = $('scope-src-note'); if (n) n.hidden = true; }
   _scopeHeadArgs = null;
   $('scope-loading').style.display = '';
-  $('scope-loading').textContent = t('Querying archive.org for subdomains...');
+  $('scope-loading').textContent = t('Asking archive.org what it kept of this domain…');
+  patienceStart($('scope-patience'), 'scope',
+    () => scopeDomain === domain && $('scope-loading').style.display !== 'none');
+  _scopeWaitStart(domain);
   { const e = $('scope-empty'); if (e) e.hidden = true; }
   $('scope-adv').style.display = 'none';
   renderScopePresets();
@@ -5348,7 +5613,7 @@ async function loadScope(domain) {
     if (scopeDomain !== domain) return;
     setScopeCustom(_scopeCustomPref(), false);
     _scopeHead(data.html_snapshots, subs);
-    $('scope-loading').style.display = 'none';
+    _scopeLoadingOff();
     $('scope-adv').style.display = '';
 
     _applyScopePrefill();
@@ -5434,7 +5699,7 @@ function _applyScopePrefill() {
 // dead-ended with no way out. Kill the spinner, hide the tuner, and show a clear
 // empty state with a one-click way back to a new scan.
 function showScopeEmpty(refused) {
-  $('scope-loading').style.display = 'none';
+  _scopeLoadingOff();
   $('scope-adv').style.display = 'none';
   { const intro = document.querySelector('.scope-intro'); if (intro) intro.style.display = 'none'; }
   const sub = $('scope-sub'); if (sub) sub.textContent = '';
@@ -5466,7 +5731,7 @@ function showFallbackScopeUI(domain, detailMsg) {
   scopeSubdomains = [];
   _scopePathGroups = [];
   setScopeCustom(_scopeCustomPref(), false);
-  $('scope-loading').style.display = 'none';
+  _scopeLoadingOff();
   $('scope-adv').style.display = '';
   if ($('scope-card-subs')) $('scope-card-subs').style.display = 'none';
   if ($('scope-card-paths')) $('scope-card-paths').style.display = 'none';
@@ -6579,12 +6844,6 @@ function renderResultsHeader(info) {
        so the breadth sentence replaces it instead of sitting next to it. */
     const paths = (typeof m.unique_paths === 'number') ? m.unique_paths : null;
     const narrow = !!m.narrow_sample && paths !== null;
-    const partialFr = `Le budget de téléchargement a été atteint avant la fin de la sélection, `
-      + `<b>${n(attempted)}</b> des <b>${n(ana)}</b> captures retenues ont été traitées. `
-      + `Relancez avec « Scanner plus » pour poursuivre.`;
-    const partialEn = `The download budget ran out before the end of the selection, `
-      + `<b>${n(attempted)}</b> of the <b>${n(ana)}</b> selected captures were processed. `
-      + `Use "Scan more" to continue.`;
     let coverage = '';
     if (narrow) {
       coverage = (LANG === 'fr'
@@ -6594,15 +6853,9 @@ function renderResultsHeader(info) {
         : `This scan covers <b>${n(paths)}</b> distinct address${paths > 1 ? 'es' : ''}. `
           + `Archive.org's index for this domain is far wider than the window we could read of it, `
           + `so this report is a narrow sample and not a view of the domain.`)
-        + (partial ? ' ' + (LANG === 'fr' ? partialFr : partialEn) : '');
+        + (partial ? ' ' + _partialScanText(m) : '');
     } else if (partial) {
-      coverage = (LANG === 'fr'
-        ? `Couverture partielle : <b>${n(attempted)}</b> des <b>${n(ana)}</b> captures retenues ont été traitées (${pct} %), `
-          + `le budget de téléchargement a été atteint avant la fin de la sélection. `
-          + `Relancez avec « Scanner plus » pour poursuivre sur les captures restantes.`
-        : `Partial coverage: <b>${n(attempted)}</b> of the <b>${n(ana)}</b> selected captures were processed (${pct}%), `
-          + `the download budget ran out before the end of the selection. `
-          + `Use "Scan more" to continue on the remaining captures.`);
+      coverage = _partialScanText(m);
     }
     /* Pages that were downloaded and never analysed: the scan reached its time
        limit during the extraction and saved what it had instead of losing
@@ -6635,7 +6888,7 @@ function renderResultsHeader(info) {
     el.innerHTML =
       `<div class="meta-list rm-line">`
       + (day ? `<span>${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
-      + (scr != null ? `<span>${t('rp.pages_read').replace('{a}', `<b>${n(scr)}</b>`).replace('{b}', found ? n(found) : '?')}</span>` : '')
+      + (scr != null ? `<span>${(partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : t('rp.pages_read').replace('{b}', found ? n(found) : '?')).replace('{a}', `<b>${n(scr)}</b>`)}</span>` : '')
       + (paths !== null ? `<span><b>${n(paths)}</b> ${t(paths === 1 ? 'distinct address' : 'distinct addresses')}</span>` : '')
       + (range ? `<span class="rm-range">${esc(range)}</span>` : '')
       + `<span>${t('rp.found_in').replace('{n}', `<b>${n(fnd)}</b>`).replace('{c}', n(cats)).replace('{t}', n(scope.length))}</span>`
@@ -7635,7 +7888,9 @@ function report2RenderSummary() {
     + tab('live', t('rp.st.live'), by.live, t('pres.live_t'))
     + tab('gone', t('rp.st.gone'), by.gone, t('pres.gone_t'))
     + `</div>`
-    + `<span class="r2-sum-stats">${esc(said)}</span>`;
+    // Said only when a filter leaves some out: "1,739 of 1,739" repeated the
+    // count of the All tab beside it.
+    + (shown !== nf ? `<span class="r2-sum-stats">${esc(said)}</span>` : '');
   _r2Announce(said);
   _r2Refocus(fk);
 }
@@ -7896,21 +8151,43 @@ function _r2Bars(counts, cls, labels) {
       ? `<i style="--h:${Math.max(4, Math.round(c / max * 100))}%" title="${y0 + i}: ${c}"></i>`
       : `<i class="is-gap" title="${y0 + i}: 0"></i>`).join('') + `</div>`;
 }
+/* A scan cut short by its download time: how many of the chosen pages it
+   read, why it stopped, and what reads the rest, in plain words. The
+   selection is what the reader chose, not everything archived: "187 of 514
+   archived pages" read as if the archive held 514. The reason comes from
+   the scan's own record of archive.org (meta.archive.paused_seconds). */
+function _partialScanText(m) {
+  const ana = m.snapshots_analyzed || 0;
+  const read = (typeof m.pages_attempted === 'number') ? m.pages_attempted : (m.pages_scraped || 0);
+  if (!m.truncated || !ana || read >= ana || m.truncation_reason === 'extract_budget') return '';
+  const n = x => `<b>${esc(nfmt(x))}</b>`;
+  const budget = Math.round(((m.timings || {}).download_seconds || 0) / 60);
+  const paused = Math.round(((m.archive || {}).paused_seconds || 0) / 60);
+  const slowed = budget > 0 && paused >= Math.max(1, budget * 0.3);
+  const left = ana - read;
+  return t('rp.partial.h').replace('{a}', n(read)).replace('{b}', n(ana))
+    + ' ' + (slowed
+      ? t('rp.partial.slow').replace('{p}', esc(String(paused))).replace(/\{m\}/g, esc(String(budget)))
+      : (budget ? t('rp.partial.time').replace(/\{m\}/g, esc(String(budget))) : ''))
+    + ' ' + t('rp.partial.more').replace('{c}', n(left));
+}
 function _r2CoverageCard() {
   const m = (_r2.info && _r2.info.scanMeta) || {};
   const read = m.pages_scraped != null ? m.pages_scraped : (m.snapshots_analyzed || 0);
   const found = m.total_snapshots_found || 0;
+  // Cut short: the share of the pages chosen, not of the archive.
+  const cut = !!_partialScanText(m);
   const yc = _r2YearCounts(_r2.findings);
   const dated = _r2.findings.some(f => _r2Month(f.first_seen) != null);
   const pct = found ? Math.max(read ? 1 : 0, Math.round(read / found * 100)) : null;
   const titles = yc.alive.map((c, i) => `${yc.lo + i}: ${c}`).join(', ');
   return `<section class="card r2-card r2-cov"><h3>${esc(t('rp.coverage'))}</h3>`
-    + `<p class="r2-cov-line"><span>${esc(t('rp.pages_read').replace('{a}', nfmt(read)).replace('{b}', found ? nfmt(found) : '?'))}</span>`
+    + `<p class="r2-cov-line"><span>${esc(t(cut ? 'rp.pages_read_sel' : 'rp.pages_read').replace('{a}', nfmt(read)).replace('{b}', cut ? nfmt(m.snapshots_analyzed) : (found ? nfmt(found) : '?')))}</span>`
     + (pct != null ? `<span class="t-num">${pct}%</span>` : '') + `</p>`
     + (dated && yc.n > 1
       ? _r2Bars(yc.alive, 'r2-bars-cov', t('rp.cov.aria') + ' ' + titles)
         + `<div class="r2-bars-axis"><span>${yc.lo}</span><span>${esc(t('rp.cov.caption'))}</span><span>${yc.hi}</span></div>`
-      : `<p class="meta">${esc(t('rp.cov.undated'))}</p>`)
+      : `<p class="meta">${esc(dated ? t('rp.cov.one_year').replace('{y}', yc.lo) : t('rp.cov.undated'))}</p>`)
     + `</section>`;
 }
 const R2_HL = 5;          // highlights shown before "show the others"
@@ -7928,24 +8205,39 @@ function _r2HlFill(tpl, params) {
     const v = (params || {})[name];
     if (v == null) return m;
     if (typeof v === 'number') return nfmt(v);
-    if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object') ? _r2HlChange(x) : String(x)).join(', ');
+    if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object') ? _r2HlChange(x) : String(x).replace(/_/g, ' ')).join(', ');
     return String(v);
   });
 }
 function _r2HlText(h, part) {
   const english = part === 'tip' ? h.pivot_tip : h.title;
-  if (LANG === 'en' || !h.key) return english;
+  // "Slack_Webhook" in the server's list of types: a name, not an identifier.
+  if (LANG === 'en' || !h.key) return _plural((english || '').replace(/\b([A-Z][A-Za-z]+)_([A-Z][A-Za-z]+)\b/g, '$1 $2'));
   const k = 'hl.' + h.key + (part === 'tip' ? '.tip' : '');
   const tpl = t(k);
-  if (tpl === k) return english;
-  return part === 'tip' ? tpl : _r2HlFill(tpl, h.params);
+  if (tpl === k) return _plural(english);
+  return _plural(part === 'tip' ? tpl : _r2HlFill(tpl, h.params));
+}
+/* "5 secret API key(s) exposed", "1 clé(s) d'API secrète(s)": the titles
+   of the highlights wrote every plural both ways. Each word(s), word(es)
+   and social(aux) now agrees with the nearest number before it: singular
+   after 1 (or 0 in French), plural otherwise or when no number precedes. */
+function _plural(text) {
+  if (!text || typeof text !== 'string' || !/\((s|es|aux)\)/.test(text)) return text || '';
+  let n = null;
+  return text.replace(/(\d[\d,.\u00a0\u202f ]*\d|\d)|([\p{L}]+?)(al)?\((s|es|aux)\)/gu, (m, num, stem, al, suf) => {
+    if (num) { n = parseInt(num.replace(/[^\d]/g, ''), 10); return m; }
+    const one = n === 1 || (LANG === 'fr' && n === 0);
+    if (suf === 'aux') return stem + (one ? 'al' : 'aux');
+    return stem + (al || '') + (one ? '' : suf);
+  });
 }
 function _r2HighlightsCard() {
   const lv = (h) => TIERS.indexOf(_r2Level(h.severity) || 'BACKGROUND');
   const hs = (_r2.highlights || []).map((h, i) => ({ h, i }))
     .filter(x => x.h && x.h.title)
     .sort((a, b) => lv(a.h) - lv(b.h));
-  const head = `<h3>${esc(t('rp.highlights'))} <small>${esc(t('rp.highlights.sub'))}</small></h3>`;
+  const head = `<h3>${esc(t('rp.highlights'))}</h3>`;
   if (!hs.length) return `<section class="card r2-card r2-hl-card">${head}<p class="meta">${esc(t('rp.highlights.none'))}</p></section>`;
   const shown = report2State.hlAll ? hs : hs.slice(0, R2_HL);
   const item = ({ h, i }) => {
@@ -8952,7 +9244,7 @@ function report2ListBlock() {
   const shown = Math.min(rows.length, Math.max(R2_PAGE, s.rows.__list__ || 0));
   const note = _r2ShownNote(shown, rows.length, rows.length);
   const title = _r2Query() ? t('rp.matches') : (s.tier ? s.tier : t('rp.all'));
-  const desc = _r2Query() ? '' : t(s.tier ? 'rp.tier.' + s.tier.toLowerCase() : 'rp.all.desc');
+  const desc = _r2Query() || !s.tier ? '' : t('rp.tier.' + s.tier.toLowerCase());
   const head = `<div class="r2-dhead">${s.tier && !_r2Query() ? `<span class="lvl tier-${s.tier.toLowerCase()}"><span class="shape" aria-hidden="true"></span></span>` : ''}<h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(rows.length)}</span>${note ? `<span class="r2-filtered">${esc(note)}</span>` : ''}
     <span class="r2-dtools"><span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-sm r2-copycol" onclick="report2CopyCol('__list__', event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span></span></div>
     ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}`;
@@ -9351,7 +9643,9 @@ function renderV2InLegacyView(job) {
     // A date the reader can plan around ("kept until 21 Nov"), with the
     // countdown on hover. "expires in 3649d" asked them to do the sum.
     let expires = '';
-    if (job.expires_at) {
+    // A date years away (the demo report, kept for good) says nothing.
+    const _far = job.expires_at && (new Date(job.expires_at.endsWith('Z') ? job.expires_at : job.expires_at + 'Z') - Date.now()) > 5 * 365 * 86400000;
+    if (job.expires_at && !_far) {
       const d = new Date(job.expires_at.endsWith('Z') ? job.expires_at : job.expires_at + 'Z');
       const sameYear = d.getFullYear() === new Date().getFullYear();
       const day = d.toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB',

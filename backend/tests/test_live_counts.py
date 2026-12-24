@@ -96,6 +96,11 @@ async def test_a_running_scan_reports_its_partial_counts_through_the_api(fresh_a
             assert body["results"] is None
             assert body["live_counts"]["emails"] == 25
             assert all(isinstance(n, int) and n > 0 for n in body["live_counts"].values())
+            # And its first values, through the same answer (scan._live_preview).
+            preview = body["live_preview"]["emails"]
+            assert preview["n"] == 25
+            assert len(preview["top"]) == 3
+            assert all(it["value"].endswith("@live-counts.example.com") for it in preview["top"])
         finally:
             release.set()
         done = await _poll(client, url_id, lambda b: b["status"] in ("completed", "failed"))
@@ -111,6 +116,15 @@ async def test_update_job_keeps_the_live_counts():
     await fresh.update_job(res["job_id"], live_counts={"emails": 3})
     job = await fresh.get_job(res["job_id"])
     assert job["live_counts"] == {"emails": 3}
+
+
+@pytest.mark.asyncio
+async def test_update_job_keeps_the_live_preview():
+    fresh = JobStore()
+    res = await fresh.create_job("counts.example.com", "9.9.9.9")
+    await fresh.update_job(res["job_id"], live_preview={"emails": {"n": 1, "top": [{"value": "a@b.example"}]}})
+    job = await fresh.get_job(res["job_id"])
+    assert job["live_preview"]["emails"]["n"] == 1
 
 
 @pytest.mark.asyncio

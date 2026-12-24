@@ -70,5 +70,6 @@ def test_highlights_are_written_from_their_key():
     # The detail is a few values: shown in every language.
     assert "(h.detail ? " in card
     text = _fn("_r2HlText")
-    # An unknown key, or a scan from before keys, keeps the server's English.
-    assert "if (LANG === 'en' || !h.key) return english;" in text and "if (tpl === k) return english;" in text
+    # An unknown key, or a scan from before keys, keeps the server's English
+    # (its plurals made to agree, _plural).
+    assert "if (LANG === 'en' || !h.key) return _plural(" in text and "if (tpl === k) return _plural(english);" in text

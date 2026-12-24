@@ -54,6 +54,6 @@ def test_every_new_label_exists_in_both_languages():
     en = en[:en.index("\n};")]
     fr = APP[APP.index("const I18N = {"):]
     fr = fr[:fr.index("\n};")]
-    for key in ("home.promise", "home.sub2", "home.f.archive", "home.f.target", "home.f.scope",
+    for key in ("home.promise", "home.sub2",
                 "home.sample.h", "home.sample.open", "home.scans.h", "home.ago"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key
