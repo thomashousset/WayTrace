@@ -40,6 +40,7 @@ from services.extractor import (
 )
 from services.extractor.helpers import remove_nodes
 from services.extractor.url_credentials_extract import mask_url_passwords
+from services.extractor.captures import capture_table, pack_table
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
 from services.filters import (
@@ -472,6 +473,9 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
     # column as every scan before it did (NULL, read as "wayback").
     source = scan_sources.scan_source(live.get("config"))
     source_kw = {"source": source} if source != scan_sources.WAYBACK else {}
+    captures_kw = {}
+    if live.get("pages") is not None:
+        captures_kw["captures"] = await asyncio.to_thread(pack_table, live["pages"])
     for pause in _SAVE_RETRY_PAUSES:
         if pause:
             await asyncio.sleep(pause)
@@ -486,7 +490,7 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
                 status=live.get("status", "failed"),
                 meta=live.get("meta"),
                 results=live.get("results"),
-                **source_kw,
+                **source_kw, **captures_kw,
             )
             break
         except Exception:
@@ -1034,7 +1038,6 @@ async def _scan_pipeline(
         # Of a scan of both archives, Common Crawl's pages are extracted into
         # an accumulator of their own and merged at the end (_merge_sources).
         cc_accum = new_accum() if (cc is not None and use_wb) else None
-        page_seq: dict = {}
         _q: asyncio.Queue = asyncio.Queue()
         _DONE = object()
         # Back-pressure: HTML handed over and not yet extracted. Past the
@@ -1092,7 +1095,7 @@ async def _scan_pipeline(
                 _chars = len(p["html"])
                 process_page(p, domain,
                              cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
-                             else accum, cat_set, page_seq)
+                             else accum, cat_set)
                 # The raw page is not needed past this point: keep only the
                 # visible text the page index stores. The scraper's result
                 # list holds every page until the scan ends, so a 3000-page
@@ -1385,6 +1388,7 @@ async def _scan_pipeline(
             step="Scan complete",
             meta=meta,
             results=results,
+            pages=capture_table(accum),
         )
         logger.info("Scan completed for job {} in {}s", job_ref(job_id), duration)
 
@@ -1406,6 +1410,9 @@ async def _scan_pipeline(
 _LIVE_PREVIEW_EVERY = 15.0
 _LIVE_PREVIEW_PER_CAT = 3
 _LIVE_PREVIEW_MAX_CHARS = 300
+# Capture numbers change with every page that comes in, and the table they
+# point into is only known at the end.
+_NOT_IN_PREVIEW = frozenset({"pages", "source_page_id"})
 
 
 def _live_preview(accum: dict, categories: list[str] | None) -> dict:
@@ -1425,7 +1432,7 @@ def _live_preview(accum: dict, categories: list[str] | None) -> dict:
         for item in items[:_LIVE_PREVIEW_PER_CAT]:
             top.append({k: (v[:_LIVE_PREVIEW_MAX_CHARS] if isinstance(v, str) else v)
                         for k, v in item.items()
-                        if v is None or isinstance(v, (str, int, float, bool))})
+                        if k not in _NOT_IN_PREVIEW and (v is None or isinstance(v, (str, int, float, bool)))})
         out[cat] = {"n": len(items), "top": top}
     return out
 

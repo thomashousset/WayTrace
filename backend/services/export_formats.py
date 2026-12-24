@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from typing import Callable, Iterator
 
 from config import APP_VERSION
+from services.extractor.captures import capture_address, last_page
 from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.item_values import item_value
 from services.extractor.registry import catalog
@@ -51,7 +52,7 @@ LIMITS = (
 # Fields every finding of every category may carry, taken out of `attrs` and
 # put on the line itself.
 _ENVELOPE_FIELDS = ("first_seen", "last_seen", "occurrences", "presence",
-                    "source_url", "source_page_id", "sources")
+                    "source_url", "source_page_id", "pages", "sources")
 
 _CAPTURE_TS_RE = re.compile(r"/web/([0-9]{14})")
 # A Common Crawl capture is linked by the index lookup that returns it, its
@@ -80,10 +81,12 @@ def categories() -> list[dict]:
 
 def make_report(*, domain: str | None, url_id: str | None, completed_at: str | None,
                 meta: dict | None, results: dict | None,
-                exported_at: str | None = None) -> dict:
+                exported_at: str | None = None, pages: list | None = None) -> dict:
     """The JSON report, with the fields of GET /api/s/{url_id}/export.json in
     the same order. `meta` must already be the public one (routers.public.
-    _public_meta): the exception text of a failed scan is not part of it."""
+    _public_meta): the exception text of a failed scan is not part of it.
+    `pages` is the table of the captures the findings number; a report made
+    from a scan that kept none has no such field."""
     return {
         "tool": "WayTrace",
         "domain": domain,
@@ -91,6 +94,7 @@ def make_report(*, domain: str | None, url_id: str | None, completed_at: str | N
         "exported_at": exported_at or datetime.now(timezone.utc).isoformat(),
         "completed_at": completed_at,
         "meta": meta,
+        **({"pages": pages} if pages is not None else {}),
         "results": results,
     }
 
@@ -246,6 +250,7 @@ def iter_findings(report: dict) -> Iterator[dict]:
     domain = report.get("domain") or (report.get("meta") or {}).get("domain")
     level = finding_levels(results)
     last_month = latest_month(results)
+    table = report.get("pages")
     for cat, items in results.items():
         if cat == "highlights" or not isinstance(items, list):
             continue
@@ -275,6 +280,10 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 "source_url": source_url,
                 "source_captured_at": capture_time(source_url),
                 "source_page_id": item.get("source_page_id"),
+                # Every capture that shows the value, by number (the `pages`
+                # of the scan line), and the address of the last one.
+                "pages": item.get("pages") or None,
+                "last_source_url": capture_address(table, last_page(item.get("pages"))),
                 # What each archive saw of the value, on a scan that read
                 # Common Crawl too; null on a Wayback-only scan.
                 "sources": item.get("sources") if isinstance(item.get("sources"), dict) else None,
@@ -317,6 +326,8 @@ def scan_record(report: dict, findings: int) -> dict:
         "limits": _limits(meta),
         "duration_seconds": meta.get("scan_duration_seconds"),
         "findings": findings,
+        # Last, being long: the captures the `pages` of the findings number.
+        "pages": report.get("pages"),
     }
 
 

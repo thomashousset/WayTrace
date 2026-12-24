@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from services import export_formats as ef
+from services.extractor.captures import capture_address, count_pages, last_page, spans_of
 from services.extractor.finalize import ALL_CATEGORIES, finalize_accum, new_accum
 from services.extractor.item_values import item_value
 from tests.cli_harness import install, run
@@ -55,6 +56,7 @@ REPORT = {
     "exported_at": F(STR),
     "completed_at": F((STR, NULL)),
     "meta": F((OBJ, NULL)),
+    "pages": F(LIST, required=False),
     "results": F((OBJ, NULL)),
 }
 
@@ -164,6 +166,7 @@ FINDING = {
     "presence": F(STR, required=False, enum={"removed"}),
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
+    "pages": F(STR, required=False),
     # Only on a scan that read Common Crawl: what each archive saw.
     "sources": F(OBJ, required=False),
 }
@@ -203,6 +206,7 @@ JSONL_SCAN = {
     "limits": F(LIST),
     "duration_seconds": F((NUM, NULL)),
     "findings": F(INT),
+    "pages": F((LIST, NULL)),
 }
 
 JSONL_FINDING = {
@@ -218,6 +222,8 @@ JSONL_FINDING = {
     "source_url": F((STR, NULL)),
     "source_captured_at": F((STR, NULL)),
     "source_page_id": F((INT, NULL)),
+    "pages": F((STR, NULL)),
+    "last_source_url": F((STR, NULL)),
     "sources": F((OBJ, NULL)),
     "attrs": F(OBJ),
 }
@@ -272,6 +278,24 @@ def reports(tmp_path_factory):
     return out
 
 
+def _agrees_with_its_pages(category: str, item: dict, table: list) -> None:
+    """The dates, the count and the link of a finding are those of its
+    captures. A subdomain may also be known by the address of a capture that
+    was not read, which has no number: it can only add to them."""
+    if "pages" not in item:
+        assert category == "subdomains" and "source_url" not in item, (category, item)
+        return
+    first, last = spans_of(item["pages"])[0][0], last_page(item["pages"])
+    months = tuple(f"{table[n - 1][0][:4]}-{table[n - 1][0][4:6]}" for n in (first, last))
+    count = count_pages(item["pages"])
+    said = (item["first_seen"], item["last_seen"], item["occurrences"])
+    if category == "subdomains":
+        assert said[0] <= months[0] and said[1] >= months[1] and said[2] >= count, item
+    else:
+        assert said == (*months, count), (category, item)
+    assert (item["source_page_id"], item["source_url"]) == (first, capture_address(table, first)), item
+
+
 def test_a_full_report_matches_the_schema(reports):
     report = reports["full"]
     check(report, REPORT, "report")
@@ -295,7 +319,10 @@ def test_a_full_report_matches_the_schema(reports):
             assert MONTH.match(item["first_seen"]) and MONTH.match(item["last_seen"])
             if "source_url" in item:
                 assert item["source_url"].startswith("https://web.archive.org/web/"), item["source_url"]
+            _agrees_with_its_pages(category, item, report["pages"])
     assert found == meta["total_findings"] > 500
+    assert len(report["pages"]) == meta["pages_scraped"] > 100
+    assert report["pages"] == sorted(report["pages"], key=lambda p: p[:2])
     assert results["highlights"]
     for h in results["highlights"]:
         check(h, HIGHLIGHT, "highlight")

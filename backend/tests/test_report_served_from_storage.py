@@ -185,7 +185,9 @@ def _old_csv_export(results):
     from services.extractor.item_values import item_value
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source"])
+    # The last two columns came later; a scan saved before them leaves them empty.
+    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source",
+                     "last_source", "captures"])
     for cat in sorted(results):
         items = results[cat]
         if not isinstance(items, list):
@@ -198,7 +200,7 @@ def _old_csv_export(results):
                 continue
             writer.writerow([public._csv_safe(c) for c in (
                 cat, value, item.get("first_seen", ""), item.get("last_seen", ""),
-                item.get("occurrences", 1), item.get("source_url", ""))])
+                item.get("occurrences", 1), item.get("source_url", ""), "", "")])
     return output.getvalue()
 
 
@@ -220,7 +222,7 @@ async def test_the_exports_of_a_scan_without_results_are_empty_not_broken(client
     await _store("exp", results=None, status="failed")
     assert json.loads((await client.get("/api/s/exp/export.json")).text)["results"] == {}
     assert (await client.get("/api/s/exp/export.csv")).text.strip() == \
-        "category,value,first_seen,last_seen,occurrences,source"
+        "category,value,first_seen,last_seen,occurrences,source,last_source,captures"
     assert (await client.get("/api/s/exp/export.html")).status_code == 200
 
 

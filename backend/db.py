@@ -207,6 +207,18 @@ MIGRATIONS: list[tuple[int, str]] = [
             PRIMARY KEY (url_id, n)
         );
     """),
+    # The captures a scan read, in date order: what the "pages" of its
+    # findings number (services/extractor/captures.py). One row per scan, the
+    # list compressed in it, and not a column of jobs: the listings of scans
+    # read that table and have no use for it. Written in the same transaction
+    # as the results, deleted with the scan (delete_job) and swept with the
+    # expired ones (delete_expired_jobs). A scan saved before has no row.
+    (26, """
+        CREATE TABLE IF NOT EXISTS scan_captures (
+            url_id TEXT PRIMARY KEY,
+            data   BLOB NOT NULL
+        );
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -221,7 +233,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -443,9 +455,12 @@ async def save_job(
     completed_at: datetime | None = None,
     user_id: int | None = None,
     source: str | None = None,
+    captures: bytes | None = None,
 ) -> None:
     """Insert or update a job row, preserving is_published/published_at on update.
-    `source` is the archive the scan read (None keeps what the row holds)."""
+    `source` is the archive the scan read (None keeps what the row holds).
+    `captures` is the packed table the "pages" of the results number: saved
+    with them or not at all, since either means nothing without the other."""
     db = await get_db()
     try:
         await db.execute(
@@ -473,6 +488,9 @@ async def save_job(
                 user_id, source,
             ),
         )
+        if captures is not None:
+            await db.execute(
+                "INSERT OR REPLACE INTO scan_captures (url_id, data) VALUES (?, ?)", (url_id, captures))
         await db.commit()
     finally:
         await db.close()
@@ -660,7 +678,9 @@ async def get_job_head(url_id: str) -> dict | None:
 
 async def get_job_raw(url_id: str) -> dict | None:
     """A stored scan as get_job_head gives it, plus `results` as the JSON text
-    it is stored as, in bytes and not parsed (None when there is none).
+    it is stored as, in bytes and not parsed (None when there is none), and
+    `captures`, the packed table of the captures it read (captures.table_json
+    reads it; None on a scan saved before it was kept).
 
     For the callers that hand the results on as they are, or read them in a
     thread: parsing them here costs the event loop 25 ms for 6 MB, and
@@ -668,13 +688,16 @@ async def get_job_raw(url_id: str) -> dict | None:
     db = await get_db()
     try:
         cur = await db.execute(
-            f"SELECT {_HEAD_COLUMNS}, CAST(results AS BLOB) AS results FROM jobs WHERE url_id = ?",
+            f"SELECT {_HEAD_COLUMNS}, CAST(results AS BLOB) AS results,"
+            " (SELECT data FROM scan_captures c WHERE c.url_id = jobs.url_id) AS captures"
+            " FROM jobs WHERE url_id = ?",
             (url_id,))
         row = await cur.fetchone()
         if row is None:
             return None
         raw = _row_to_head(row)
         raw["results"] = bytes(row["results"]) if row["results"] is not None else None
+        raw["captures"] = bytes(row["captures"]) if row["captures"] is not None else None
         return raw
     finally:
         await db.close()
@@ -731,6 +754,7 @@ async def delete_job(url_id: str) -> bool:
         await _delete_scan_pages(db, url_id)
         await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
+        await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
         await db.commit()
         return cur.rowcount > 0
     finally:
@@ -1114,6 +1138,8 @@ async def delete_expired_jobs() -> int:
         await db.execute("DELETE FROM scan_urls WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         # And their favicons: url_id leads the primary key of both tables.
         await db.execute("DELETE FROM scan_favicons WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And the captures their findings number.
+        await db.execute("DELETE FROM scan_captures WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:

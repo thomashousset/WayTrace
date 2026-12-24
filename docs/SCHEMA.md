@@ -8,7 +8,7 @@ command line (`python -m waytrace scan`, `python -m waytrace export`):
 |---|---|---|
 | `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
 | `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. Written by the command line. | `jq`, `grep`, an import into another tool. |
-| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`. A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
+| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
 This document describes `json` and `jsonl`, field by field. Every field
@@ -51,6 +51,10 @@ values it does not know.
   "exported_at": "2026-12-20T05:18:29.823841+00:00",
   "completed_at": "2026-12-20T05:18:01Z",
   "meta": { "...": "..." },
+  "pages": [
+    ["20040307041509", "http://www.acme-industries.example/", null],
+    ["20040312184402", "http://www.acme-industries.example/contact.html", null]
+  ],
   "results": {
     "emails": [
       {
@@ -58,9 +62,10 @@ values it does not know.
         "first_seen": "2012-08",
         "last_seen": "2021-04",
         "occurrences": 14,
+        "presence": "removed",
         "source_url": "https://web.archive.org/web/20120823001148/http://www.acme-industries.example/team",
         "source_page_id": 113,
-        "presence": "removed"
+        "pages": "113,121,129-130,146,158,171,183,196,209,222,235,248,261"
       }
     ],
     "highlights": [ { "...": "..." } ]
@@ -78,12 +83,28 @@ values it does not know.
 | `exported_at` | string | When this document was written, ISO 8601 with microseconds and offset (`2026-12-20T05:18:29.823841+00:00`). |
 | `completed_at` | string or null | When the scan ended, `YYYY-MM-DDTHH:MM:SSZ` in UTC. |
 | `meta` | object or null | How the scan went: below. |
+| `pages` | list | The captures the scan read, the oldest first: what the numbers in the `pages` and `source_page_id` of the findings point into ([below](#the-captures-read)). Absent from a scan saved before it was kept, from one that found no page to read, and from a failed one. |
 | `results` | object or null | The findings: one key per category, each a list (empty when nothing was found or the category was not extracted), plus `highlights`. `null` for a failed scan. |
 
 The answer of `GET /api/s/{url_id}` holds the same `domain`, `url_id`,
-`completed_at`, `meta` and `results`, with `status`, `created_at`,
+`completed_at`, `meta`, `pages` and `results`, with `status`, `created_at`,
 `expires_at`, `is_published`, `published_at` around them, and `owned`,
 `can_publish`; `python -m waytrace export` reads either.
+
+### The captures read
+
+`pages[0]` is capture 1, `pages[1]` capture 2, and so on. Each is a list of
+three:
+
+1. the instant of the capture, 14 digits (`YYYYMMDDhhmmss`, UTC);
+2. the archived URL, its password masked if it holds one;
+3. `null` when the address of the capture is
+   `https://web.archive.org/web/{1}/{2}`, else that address: a Common Crawl
+   capture is linked by the index lookup that returns it (see `source_url`
+   [below](#fields-of-every-finding)).
+
+A capture is there when its page was downloaded and read, even in part. One
+the archive did not give is not.
 
 ### meta
 
@@ -229,12 +250,22 @@ any category; the category adds its own ([Categories](#categories)).
 | `first_seen` | string | Month of the earliest capture carrying the value, `YYYY-MM`. |
 | `last_seen` | string | Month of the latest capture carrying the value, `YYYY-MM`. |
 | `occurrences` | integer | Captures carrying the value (once per capture). |
+| `pages` | string | Every capture read that shows the value, by number ([the captures read](#the-captures-read)): runs in ascending order, `"1-4,9,12-15"`. Absent for a value known from the capture index only, and from scans saved before it was kept. |
 | `presence` | string | Only ever `"removed"`, and absent otherwise: every page that carried the value was archived again later and read without it. Absent means no claim, not "still there". Only the Wayback Machine's captures prove it: in a scan that read Common Crawl, a Common Crawl capture can keep a value from being called removed, never make it so. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a value taken from the capture index only (a subdomain seen in a URL). When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
-| `source_page_id` | integer | Number of that page within the scan: two findings with the same number come from the same capture. |
+| `source_page_id` | integer | Number of that capture: the first one in `pages`. Two findings with the same number come from the same capture. In scans saved before `pages` was kept, the captures were numbered in the order they were read. |
 | `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
 Findings are sorted by `occurrences`, most frequent first.
+
+`first_seen`, `last_seen`, `occurrences`, `source_url` and `source_page_id`
+all follow from `pages`: the month of its first and of its last capture, their
+number, and the first of them. One category can say more than its `pages`: a
+subdomain is also known by the address of a capture that could not be read,
+which dates and counts it and has no number. In the other direction, a page
+that held more new values of a category than one page may add
+(`meta.extraction.dropped_values`) is not in the `pages` of the values it did
+not get to keep, if another page brought them later.
 
 ### highlights
 
@@ -462,8 +493,8 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.0.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548}
-{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"attrs":{"type":"SendGrid","tier":"secret"}}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.0.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
 ```
 
 ### The scan line
@@ -493,6 +524,7 @@ ISO 8601.
 | `limits` | list of strings | Every limit the scan ran into ([enumerations](#enumerations)); empty for a scan that read its whole selection and all of every page. |
 | `duration_seconds` | number or null | `meta.scan_duration_seconds`. |
 | `findings` | integer | The number of finding lines that follow. |
+| `pages` | list or null | The captures the scan read, as in the JSON report ([the captures read](#the-captures-read)). On this line and not on lines of their own, so that every other line stays a finding. `null` when the report has none. |
 
 ### A finding line
 
@@ -509,7 +541,9 @@ ISO 8601.
 | `presence` | string | `in_last_capture`, `removed`, `not_seen_again` or `unknown` (below). |
 | `source_url` | string or null | The archived capture the value was first read on. |
 | `source_captured_at` | string or null | The instant of that capture, from its address (the timestamp of a Wayback address, the `from=` of a Common Crawl index lookup): the date to the second, where `first_seen` gives the month. |
-| `source_page_id` | integer or null | Number of that page within the scan. |
+| `source_page_id` | integer or null | Number of that capture, in the `pages` of the scan line. |
+| `pages` | string or null | Every capture that shows the value, by number: `"1-4,9"`. |
+| `last_source_url` | string or null | The last of those captures, as an address. |
 | `sources` | object or null | On a scan that read Common Crawl too, what each archive saw of the value: `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, as in the JSON report. Null on a scan of the Wayback Machine only. |
 | `attrs` | object | Every other field of the finding as stored, except a field whose content is exactly `value`. Its keys are those of the category table: `{"source": "html"}` for a subdomain, `{"type": "SendGrid", "tier": "secret"}` for a key. |
 
