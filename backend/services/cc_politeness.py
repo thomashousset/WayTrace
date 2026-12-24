@@ -48,6 +48,7 @@ import aiohttp
 
 from config import settings
 from services import archive_health as _ah
+from services.archive_events import retry_after_seconds
 from services.net_guard import BlockedAddressError, guarded_get, is_commoncrawl_url
 
 # Least back-off after a 503 or a 429 without Retry-After, doubled on each
@@ -55,7 +56,7 @@ from services.net_guard import BlockedAddressError, guarded_get, is_commoncrawl_
 # verified here).
 MIN_BACKOFF_SECONDS = 10.0
 # Longest Retry-After honoured, as for archive.org (scraper._RETRY_AFTER_CAP_SECONDS).
-RETRY_AFTER_CAP_SECONDS = 600.0
+RETRY_AFTER_CAP_SECONDS = 3600.0
 # An attempt is not sent with less time than this before its deadline.
 _MIN_ATTEMPT_SECONDS = 2.0
 # Statuses that mean "too much, slow down": the rate halves and the lane pauses.
@@ -441,16 +442,6 @@ class RequestBudget:
 # One polite request
 # ---------------------------------------------------------------------------
 
-def retry_after_seconds(value: str | None) -> float | None:
-    """Seconds from a Retry-After header (a number of seconds only)."""
-    if not value:
-        return None
-    try:
-        return max(0.0, float(value.strip()))
-    except (TypeError, ValueError):
-        return None
-
-
 def _is_refused(exc: BaseException) -> bool:
     err = getattr(exc, "os_error", None) or exc
     return isinstance(err, ConnectionRefusedError) or getattr(err, "errno", None) == 111
@@ -495,7 +486,7 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
     CcPaused, or wait it out when `wait_if_paused`, never past `deadline`),
     a slot of the lane's semaphore, a token of its governor, a request from
     the budget. A 503, 429, 502 or 504 halves the lane's rate and pauses it
-    for Retry-After (capped at ten minutes) or for the back-off, then retries;
+    for Retry-After (capped at an hour) or for the back-off, then retries;
     other 4xx are final (CcHttpError); a refused connection is a block
     (CcBlocked). `read` may raise CcError for an answer that is not usable,
     which is not retried; a transfer broken while reading is retried."""
@@ -524,7 +515,7 @@ async def request(session: aiohttp.ClientSession, lane: Lane, url: str, *,
             raise last or CcDeadline("deadline reached")
         wait = None
         async with lane.sem.get():
-            # A pause (a Retry-After of up to ten minutes, asked by an answer
+            # A pause (a Retry-After of up to an hour, asked by an answer
             # to another request) is waited out only as far as the deadline.
             if not await _token(lane, deadline):
                 raise last or CcDeadline("deadline reached while Common Crawl asked to wait")

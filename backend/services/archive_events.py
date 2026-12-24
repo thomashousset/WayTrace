@@ -16,6 +16,11 @@ data. Three causes, three opposite corrections:
                       requests gave a 200, an expiry and a 503. Nothing we tune
                       changes it. Correction: wait.
   * ``timeout``       we gave up waiting. Ours, not theirs.
+  * ``http_refused``  they answered, to refuse: a 403, or a page saying that
+                      access is blocked. One can be about the address asked
+                      for. Correction: slow down and watch.
+  * ``http_block``    the refusal that showed it is about this server, several
+                      in a row on different addresses. Correction: stop.
 
 Only abnormal responses are written. A row per request would bury the signal and
 grow the table for nothing; the success volume is already known elsewhere.
@@ -26,10 +31,12 @@ failed counter must cost a counter, never a scan.
 from __future__ import annotations
 
 import asyncio
+import math
 import sqlite3
 import time
 from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import aiohttp
@@ -44,10 +51,13 @@ KINDS = frozenset({
     "timeout",        # we stopped waiting
     "conn_refused",   # TCP connect rejected: IP reputation
     "conn_reset",     # connection dropped or stalled mid-flight
+    "http_refused",   # an answer that refuses: 401, 403, 451, a block page
+    "http_block",     # the refusal that opened the breaker (a run of them)
 })
 
 # Where the request went. Kept coarse on purpose: the useful split is index
-# versus content, not one label per call site.
+# versus content, not one label per call site. "probe" is a request no version
+# since 3.0 sends; older rows carry it.
 ENDPOINTS = frozenset({"cdx", "cdx_resume", "replay", "favicon", "probe"})
 
 
@@ -162,22 +172,39 @@ def classify_exception(exc: BaseException) -> str:
     return "conn_reset"
 
 
+def retry_after_seconds(value: str | None) -> float | None:
+    """The wait a Retry-After value asks for from now, in seconds, or None
+    when there is none or it cannot be read.
+
+    Both forms of the header: a number of seconds, and a date. The date used
+    to be ignored, so a server asking to be left alone until the next morning
+    was asked again twice within the minute."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(text)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
 def parse_retry_after(value: str | None) -> int | None:
-    """Seconds from a Retry-After value, or None when it is absent OR in the
-    HTTP-date form we do not parse.
+    """The same, in whole seconds, as the table stores it.
 
     None is meaningful and is not zero: zero would read as "retry immediately",
     which is the opposite of what the header asks. The caller stores the raw
-    string alongside, so a date-form header shows up as "present but unparsed"
-    instead of silently counting as "they never send one".
+    string alongside, so a header that cannot be read shows up as "present but
+    unparsed" instead of silently counting as "they never send one".
     """
-    if value is None:
-        return None
-    try:
-        seconds = int(float(value.strip()))
-    except (AttributeError, TypeError, ValueError):
-        return None
-    return max(0, seconds)
+    seconds = retry_after_seconds(value)
+    return None if seconds is None else math.ceil(seconds)
 
 
 async def record(
@@ -340,7 +367,7 @@ _RESUME_LOOKBACK_SECONDS = 6 * 3600
 _RESUME_MAX_ROWS = 5000
 # The incidents that slowed the process that met them down. A 503 without
 # Retry-After is their outage and changed nothing; a timeout is ours.
-_RESUMED_KINDS = ("conn_refused", "http_429", "http_503")
+_RESUMED_KINDS = ("conn_refused", "http_429", "http_503", "http_block")
 # A 429's pause is never shorter than this, as on the index (services/cdx.py).
 _MIN_429_PAUSE_SECONDS = 30.0
 
@@ -368,7 +395,7 @@ def read_recent(path: Path, seconds: float, now: datetime | None = None) -> list
     try:
         rows = con.execute(
             "SELECT occurred_at, kind, retry_after FROM archive_events"
-            " WHERE occurred_at >= ? AND kind IN (?, ?, ?)"
+            f" WHERE occurred_at >= ? AND kind IN ({', '.join('?' * len(_RESUMED_KINDS))})"
             " ORDER BY occurred_at DESC LIMIT ?",
             (since, *_RESUMED_KINDS, _RESUME_MAX_ROWS)).fetchall()
     except sqlite3.Error:
@@ -393,8 +420,9 @@ def implied_state(rows: list[tuple[float, str, int | None]], now: float) -> dict
     from services.scraper import _BACKOFF_MIN_SECONDS, _RETRY_AFTER_CAP_SECONDS
 
     refusals = [t for t, kind, _ in rows if kind == "conn_refused"]
+    blocks = [t for t, kind, _ in rows if kind == "http_block"]
     cuts = [t for t, kind, retry_after in rows
-            if kind in ("conn_refused", "http_429") or (kind == "http_503" and retry_after is not None)]
+            if kind in ("conn_refused", "http_429", "http_block") or (kind == "http_503" and retry_after is not None)]
     pause_until = 0.0
     for t, kind, retry_after in rows:
         asked = None
@@ -405,7 +433,7 @@ def implied_state(rows: list[tuple[float, str, int | None]], now: float) -> dict
         elif kind == "http_503" and asked is not None:
             pause_until = max(pause_until, t + asked)
     return {
-        "hard": archive_health.replay_refusals(refusals),
+        "hard": archive_health.replay_refusals(refusals, blocks),
         "rate_per_minute": archive_rate.rate_after(cuts, now),
         "pause_seconds": max(0.0, pause_until - now),
     }

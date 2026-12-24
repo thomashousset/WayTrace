@@ -238,8 +238,10 @@ def _peek(path: Path) -> dict:
     so a refusal the server met ten minutes ago still holds this command
     back. The windows are the server's own: a refused connection stays
     relevant until ARCHIVE_HARD_STREAK_RESET seconds have passed without
-    another, a 429 for ARCHIVE_HARD_COOLDOWN_BASE seconds."""
+    another, a run of refusing answers (http_block) for at least the pause it
+    opened, a 429 for ARCHIVE_HARD_COOLDOWN_BASE seconds."""
     from config import settings
+    from services.archive_health import _REFUSED_COOLDOWN
 
     out = {"trouble": None, "scans_in_flight": 0}
     if not path.is_file():
@@ -251,6 +253,7 @@ def _peek(path: Path) -> dict:
     now = datetime.now(timezone.utc)
     try:
         for kind, seconds in (("conn_refused", settings.archive_hard_streak_reset),
+                              ("http_block", max(_REFUSED_COOLDOWN, settings.archive_hard_streak_reset)),
                               ("http_429", settings.archive_hard_cooldown_base)):
             since = (now - timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S")
             row = con.execute("SELECT MAX(occurred_at) FROM archive_events WHERE kind = ? AND occurred_at >= ?",
@@ -278,6 +281,7 @@ def _check_machine(emit) -> None:
     trouble = seen["trouble"]
     if trouble:
         what = ("refused a connection from this machine" if trouble["kind"] == "conn_refused"
+                else "refused several pages in a row to this machine" if trouble["kind"] == "http_block"
                 else "asked this machine to slow down (HTTP 429)")
         raise ArchiveUnavailable(
             f"archive.org {what} at {trouble['at']:%H:%M} UTC (recorded in this instance's database). "
@@ -561,8 +565,10 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                       stop: asyncio.Event | None = None) -> dict:
     """Scan a domain and return its report (the export.json document).
 
-    depth: "quick", "standard" (the default), "full" or "max", as in the
-    interface. cap: most pages to download. date_from, date_to: "YYYY-MM".
+    depth: "quick" (500 pages at most), "standard" (the default) or "full"
+    (the same thing: every distinct capture, up to the instance ceiling),
+    "max" (identical captures too). The interface picks its pages itself, so
+    its depths read fewer. cap: most pages to download. date_from, date_to: "YYYY-MM".
     categories: names from ALL_CATEGORIES, all of them by default (or the
     instance default). exclude_keywords: drop capture URLs containing one of
     these. include_subdomains, exclude_subdomains: host names ("*.name" for
@@ -1200,7 +1206,9 @@ def _parser() -> argparse.ArgumentParser:
     selection = argparse.ArgumentParser(add_help=False)
     group = selection.add_argument_group("what to scan")
     group.add_argument("--depth", choices=("quick", "standard", "full", "max"),
-                       help="how many pages to read, as in the interface (default: standard)")
+                       help="how many pages to read. quick: 500 at most; standard (the default) and full: "
+                            "every distinct capture, up to HOSTED_SNAPSHOT_CEILING; max: identical captures too. "
+                            "The depths of the interface read fewer: use --cap for a size of your own")
     group.add_argument("--from", dest="date_from", metavar="YYYY-MM",
                        help="only captures from this month on")
     group.add_argument("--to", dest="date_to", metavar="YYYY-MM",

@@ -55,7 +55,7 @@ from config import settings
 from services import cc_politeness as polite
 from services import identity
 from services.filters import _evenly_spaced, is_usable_capture
-from services.net_guard import guarded_connector
+from services.net_guard import guarded_connector, no_silent_retry
 from services.scraper import read_body
 
 # The two origins. Requests are only ever built from these and from values
@@ -345,6 +345,7 @@ class _Crawl:
             self.pages = pages if isinstance(pages, dict) else {}
         self.error: str | None = None
         self.dirty = False
+        self._usable: tuple[int, list[dict]] = (-1, [])   # (pages counted, their rows)
 
     def plan(self) -> list[int]:
         if not self.pages_total:
@@ -376,12 +377,17 @@ class _Crawl:
 
     def usable(self) -> list[dict]:
         # Rows of a page read under other settings still count: a page of
-        # the index is a page, whichever plan asked for it.
+        # the index is a page, whichever plan asked for it. Kept until another
+        # page is read: asked for each crawl at each step, it was worked out
+        # again from every row, up to 0.1 s of the event loop each time.
+        if self._usable[0] == len(self.pages):
+            return self._usable[1]
         out = []
         for key in sorted(self.pages, key=lambda k: int(k) if k.isdigit() else 0):
             for row in self.pages[key].get("rows") or []:
                 if isinstance(row, dict) and is_cc_usable(row, self.domain):
                     out.append(row)
+        self._usable = (len(self.pages), out)
         return out
 
     def complete(self) -> bool:
@@ -424,8 +430,8 @@ def _trim(per_crawl: list[list[dict]], cap: int) -> list[dict]:
 
 def session(**kwargs) -> aiohttp.ClientSession:
     """A session for Common Crawl: the guarded resolver, few connections."""
-    return aiohttp.ClientSession(connector=guarded_connector(limit=8, limit_per_host=4,
-                                                             keepalive_timeout=30), **kwargs)
+    return no_silent_retry(aiohttp.ClientSession(
+        connector=guarded_connector(limit=8, limit_per_host=4, keepalive_timeout=30), **kwargs))
 
 
 async def read_index(
