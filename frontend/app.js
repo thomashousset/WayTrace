@@ -1043,6 +1043,43 @@ const I18N_EN = {
   'kb.review': "To check, keep, set aside: the open finding or the selection",
   'kb.c': "Write a note on the open finding",
   'note.note': "My note",
+  'dsp.title': "Display",
+  'dsp.view': "Kind of list",
+  'dsp.view.table': "Table",
+  'dsp.view.table_d': "aligned columns, to compare",
+  'dsp.view.compact': "Compact",
+  'dsp.view.compact_d': "one line per value, cut when it is long",
+  'dsp.view.list': "List",
+  'dsp.view.list_d': "the whole value across, the rest under it",
+  'dsp.view.values': "Values only",
+  'dsp.view.values_d': "one per line, to select and copy",
+  'dsp.cols': "Columns",
+  'dsp.col.cat': "Category",
+  'dsp.col.note': "Field of the category",
+  'dsp.col.page': "Page",
+  'dsp.col.first': "First seen",
+  'dsp.col.last': "Last seen",
+  'dsp.col.trace': "Presence",
+  'dsp.col.state': "State",
+  'dsp.col.occ': "Captures",
+  'dsp.text': "Text size",
+  'dsp.text.normal': "Normal",
+  'dsp.text.large': "Large",
+  'dsp.strata': "Strata",
+  'dsp.strata.full': "Shown",
+  'dsp.strata.small': "Reduced",
+  'dsp.strata.off': "Hidden",
+  'dsp.rail': "Filters",
+  'dsp.rail.on': "In a column",
+  'dsp.rail.off': "Behind a button",
+  'dsp.detail': "Detail",
+  'dsp.detail.right': "On the right",
+  'dsp.detail.bottom': "At the bottom",
+  'dsp.detail.over': "Over the page",
+  'dsp.reset': "Back to the defaults",
+  'rp.sort': "Sort by",
+  'rp.sort.asc': "Ascending",
+  'rp.sort.desc': "Descending",
   'note.slug': "Identifier",
   'note.url': "Address",
   'note.pivot_url': "Pivot",
@@ -2448,6 +2485,43 @@ const I18N = {
     'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
     'kb.c': "Écrire une note sur la trouvaille ouverte",
     'note.note': "Ma note",
+    'dsp.title': "Affichage",
+    'dsp.view': "Type d'affichage",
+    'dsp.view.table': "Tableau",
+    'dsp.view.table_d': "des colonnes alignées, pour comparer",
+    'dsp.view.compact': "Compact",
+    'dsp.view.compact_d': "une ligne par valeur, coupée si elle est longue",
+    'dsp.view.list': "Liste",
+    'dsp.view.list_d': "la valeur entière sur la largeur, le reste dessous",
+    'dsp.view.values': "Valeurs seules",
+    'dsp.view.values_d': "une par ligne, à sélectionner et copier",
+    'dsp.cols': "Colonnes",
+    'dsp.col.cat': "Catégorie",
+    'dsp.col.note': "Champ de la catégorie",
+    'dsp.col.page': "Page",
+    'dsp.col.first': "Première vue",
+    'dsp.col.last': "Dernière vue",
+    'dsp.col.trace': "Présence",
+    'dsp.col.state': "État",
+    'dsp.col.occ': "Captures",
+    'dsp.text': "Taille du texte",
+    'dsp.text.normal': "Normale",
+    'dsp.text.large': "Grande",
+    'dsp.strata': "Coupe",
+    'dsp.strata.full': "Affichée",
+    'dsp.strata.small': "Réduite",
+    'dsp.strata.off': "Masquée",
+    'dsp.rail': "Filtres",
+    'dsp.rail.on': "En colonne",
+    'dsp.rail.off': "Derrière un bouton",
+    'dsp.detail': "Détail",
+    'dsp.detail.right': "À droite",
+    'dsp.detail.bottom': "En bas",
+    'dsp.detail.over': "Par-dessus",
+    'dsp.reset': "Remettre par défaut",
+    'rp.sort': "Trier par",
+    'rp.sort.asc': "Croissant",
+    'rp.sort.desc': "Décroissant",
     'note.slug': "Identifiant",
     'note.url': "Adresse",
     'note.pivot_url': "Pivot",
@@ -8497,7 +8571,8 @@ function report2Sort(col) {
   report2State.rows = {};
   report2RenderMain();
   _r2SyncUrl(true);
-  document.querySelector(`#r2-main th[data-col="${col}"] .th-sort`)?.focus();
+  const th = document.querySelector(`#r2-main th[data-col="${col}"] .th-sort`);
+  if (_r2FocusLost()) (th && th.offsetParent && getComputedStyle(th.closest('thead')).position !== 'absolute' ? th : document.getElementById('r2-sort'))?.focus();
 }
 
 // The archive date of the capture a value was read on, "YYYY-MM-DD".
@@ -8676,6 +8751,24 @@ function report2PeriodReset() {
   report2SetPeriod();
   _r2Refocus(null, '#r2-period-from');
 }
+
+/* ---- The reader's display (display.js) ----
+   The stylesheet reads the choices on <html>; only the rows are drawn again,
+   for their columns. The menu stays open: one tries, looks, tries again. */
+function report2DisplayForm() {
+  const box = document.getElementById('r2-dsp');
+  if (!box) return;
+  box.innerHTML = Display.form(t);
+  Display.bind(box);
+}
+Display.onChange(() => {
+  if (!_r2.job || !document.getElementById('view-results')?.classList.contains('active')) return;
+  if (report2State.view === 'cats') report2RenderMain();
+  // An open detail that no longer covers the page lets go of the keyboard.
+  const drawer = document.getElementById('finding-drawer');
+  if (drawer && drawer.classList.contains('open')) { _releaseFocusTrap(drawer); document.getElementById('fd-backdrop')?.classList.remove('open'); }
+  _r2MeasureQuery();
+});
 
 const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-marks', 'marks']];
 function report2Render() {
@@ -9697,9 +9790,10 @@ function _r2NoteText(f, name) {
   return _r2Notes(f).filter(n => n[0].startsWith(name + '.')).map(n => `${n[0].slice(name.length + 1)} ${n[1]}`).join(', ');
 }
 function _r2ColsShown(multi) {
-  // Not what the headings of the groups already say.
-  const by = report2State.group, said = by === 'f:' + _r2.noteCol ? 'note' : by;
-  return R2_COLS.filter(c => c !== said && (c === 'cat' ? multi : c === 'note' ? !multi && !!_r2.noteCol : c !== 'page'));
+  // The reader's own (display.js), less what the headings of the groups say.
+  const by = report2State.group, said = by === 'f:' + _r2.noteCol ? 'note' : by, own = Display.get();
+  if (own.view === 'values') return [];
+  return R2_COLS.filter(c => own.cols.includes(c) && c !== said && (c === 'cat' ? multi : c === 'note' ? !multi && !!_r2.noteCol : true));
 }
 function _r2Cols() { return 3 + (_r2.cols || R2_COLS).length; }
 function _r2Pct(mi) {                        // month index -> 0..100 across the scan
@@ -9791,14 +9885,14 @@ function _r2OwnPath(u) {
    is where the list starts in the whole of it, so that rows added later do
    not repeat the heading they follow. */
 function _r2Rows(list, from) {
-  const at = _r2.groupAt, start = from || 0, cells = _r2.cols.map(c => _R2_TD[c]);
+  const at = _r2.groupAt, start = from || 0, cells = _r2.cols.map(c => _R2_TD[c]), cut = Display.get().view === 'compact';
   return list.map((f, k) => {
     const g = at && at[start + k], head = g && g !== at[start + k - 1] ? _r2GroupRow(g) : '';
     const i = _r2.idx.get(f), sel = report2State.selected.has(i);
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(f.value, 1000))}"` : ''}>${_r2Mark(f.value)}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -9898,6 +9992,16 @@ function _r2GroupRow(g) {
     + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener noreferrer">${esc(t('rp.fd.open'))}</a>` : '')
     + `</th></tr>`;
 }
+/* The sort as a choice, shown where the head of the table is not: the list,
+   the values alone, a narrow window. */
+function _r2SortBy(kind) {
+  const s = report2State.sort, note = kind !== '__list__' && _r2NoteCol(kind);
+  const names = [['occ', t('rp.col.occ')], ['value', t('rp.col.value')], ...(kind === '__list__' ? [['cat', t('rp.col.cat')]] : []), ...(note ? [['note', _noteName(note)]] : []),
+    ['first', t('rp.col.first')], ['last', t('rp.col.last')], ['state', t('rp.col.state')], ['page', t('rp.col.page')]];
+  const way = t(s.dir === 'asc' ? 'rp.sort.asc' : 'rp.sort.desc');
+  return `<span class="r2-sortby"><label>${esc(t('rp.sort'))} <select class="input input-sm" id="r2-sort" data-fk="sortby" onchange="report2Sort(this.value)">${names.map(([k, w]) => `<option value="${k}"${s.col === k ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`
+    + `<button type="button" class="btn btn-ghost btn-icon btn-sm${s.dir === 'desc' ? ' is-desc' : ''}" data-fk="sortway" onclick="report2Sort(${jsArg(s.col)})" title="${escAttr(way)}" aria-label="${escAttr(way)}">${icon('arrow-up', 'ic-sm')}</button></span>`;
+}
 function _r2GroupOk(v) { return R2_GROUPS.includes(v) || /^f:[\w.-]{1,60}$/.test(v || ''); }
 function report2SetGroup(v) { report2State.group = _r2GroupOk(v) ? v : ''; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
 // What a list can be gathered by: the same for every list, then the fields
@@ -9929,7 +10033,7 @@ function _r2Table(list, kind, shown, multi) {
   _r2.noteCol = multi ? '' : _r2NoteCol(kind);
   _r2.cols = _r2ColsShown(!!multi);
   list = _r2.shownList = _r2Grouped(list);
-  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}">${_r2Head()}<tbody>`
+  return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}${_r2.cols.includes('note') ? ' has-note' : ''}">${_r2Head()}<tbody>`
     + _r2Rows(list.slice(0, shown))
     + _r2MoreRow(kind, shown, list.length, multi)
     + `</tbody></table></div>`;
@@ -10054,7 +10158,7 @@ function _r2ListHead(title, n, note, kind) {
   const words = _r2Query() && _r2Q.words.length && !IS_EXPORT ? _r2Q.words.join(' ') : '';
   return `<div class="r2-dhead"><h2 class="r2-name">${esc(title)}</h2><span class="r2-cnt">${nfmt(n)}</span>${note || ''}`
     + (words ? `<button type="button" class="btn-link r2-filterbtn" onclick="report2SearchPages(${jsArg(words)})">${esc(t('filter.pages'))}</button>` : '')
-    + `<span class="r2-dtools"><label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
+    + `<span class="r2-dtools">${_r2SortBy(kind)}<label class="r2-groupby">${esc(t('rp.g'))}<select class="input input-sm" data-fk="group" onchange="report2SetGroup(this.value)">`
     + _r2GroupOptions(kind)
     + `</select></label>`
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('copy column')}</span>`
@@ -10960,7 +11064,7 @@ function _releaseFocusTrap(drawerEl) {
 
 // From this width the detail is a column beside the table: the page under it
 // stays usable, so nothing is trapped and the list keeps the keyboard.
-const _fdDocked = () => window.matchMedia('(min-width: 1180px)').matches;
+const _fdDocked = () => { const d = Display.get().detail; return d !== 'over' && window.matchMedia(d === 'bottom' ? '(min-width: 640px)' : '(min-width: 1180px)').matches; };
 function openFindingDrawer(findingId, line) {
   const finding = (allFindings || []).find(f => f.id === findingId);
   if (!finding) return;

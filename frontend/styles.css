@@ -112,7 +112,7 @@
       --mono: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
       --fs-2xs: .6875rem;  --fs-xs: .75rem;   --fs-sm: .8125rem;  --fs-base: .875rem;
       --fs-md: 1rem;       --fs-lg: 1.25rem;  --fs-xl: 1.75rem;   --fs-2xl: 2.25rem;
-      --fs-domain: 1.5rem;
+      --fs-domain: 1.5rem;  --fs-val: .84375rem;  --tk: 1;
       --fw-regular: 400;   --fw-medium: 500;  --fw-semibold: 600;
       --lh-tight: 1.2;     --lh-snug: 1.4;    --lh-body: 1.55;
       --ls-tight: -.015em; --ls-normal: 0;    --ls-caps: .06em;
@@ -150,6 +150,11 @@
     }
     @media (min-width: 640px)  { :root { --gutter: 24px; } }
     @media (min-width: 1440px) { :root { --gutter: 32px; } }
+    /* The reader's own size of text (display.js). */
+    :root[data-text="large"] {
+      --fs-2xs: .75rem; --fs-xs: .8125rem; --fs-sm: .9375rem; --fs-base: 1rem; --fs-md: 1.125rem; --fs-val: .96875rem;
+      --tk: 1.15; --w-rail: 268px; --w-detail: 500px;
+    }
     @media (pointer: coarse)   { :root { --h-sm: 36px; --h-md: 44px; --h-lg: 48px; } }
 
     /* ===== BASE ===== */
@@ -1334,7 +1339,7 @@
     .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: 1.75rem; font-weight: var(--fw-medium); letter-spacing: -.01em; line-height: var(--lh-tight); }
     .results-domain-tag:not(:empty) { font-size: var(--fs-base); color: var(--warn); }
     .rp-id { display: contents; }
-    .results-domain-row { flex: 1; min-width: 0; }
+    .results-domain-row { flex: 1 1 320px; min-width: min(100%, 240px); }
     .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
     .res-fav { width: 26px; height: 26px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
@@ -1741,6 +1746,13 @@
     .fd-caps span { overflow-wrap: anywhere; color: var(--text-dim); }
     .fd-more > summary { padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); cursor: pointer; }
     .fd-hash-v { overflow-wrap: anywhere; user-select: all; }
+    /* Under a finger, every line of the detail is one to press. */
+    @media (pointer: coarse) {
+      .fd-gt, .fd-gf { min-height: 44px; padding-block: 11px; }
+      .fd-gt > .ic { margin-top: 5px; }
+      .fd-cooccur-item, .fd-out a, .fd-out .btn-link { display: inline-block; padding-block: 7px; }
+      .fd-nv .r2-copy { width: 36px; height: 36px; margin-block: -6px; }
+    }
     .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
 
     /* A copy control outside the report rows (markup this file does not render). */
@@ -2070,27 +2082,30 @@
     .th-lbl { display: block; margin-bottom: var(--sp-0-5); }
     .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
     .dt thead .c-sel { padding-top: 0; }
-    .dt .c-cat { width: 184px; }
-    .dt .c-note { width: 190px; }
+    .dt .c-cat { width: calc(184px * var(--tk)); }
+    .dt .c-note { width: calc(190px * var(--tk)); }
     .dt tbody .c-note { overflow-wrap: anywhere; }
     .dt .c-note code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-sm); }
-    .dt .c-page { width: 200px; }
+    .dt .c-page { width: calc(200px * var(--tk)); }
     .dt tbody .c-page { overflow-wrap: anywhere; }
-    .dt .c-state { width: 106px; white-space: nowrap; }
-    .dt .c-trace { width: 112px; }
+    .dt .c-state { width: calc(106px * var(--tk)); white-space: nowrap; }
+    .dt .c-trace { width: 190px; }
     .dt tbody .c-trace { padding-top: 9px; }
-    .dt .c-first { width: 71px; }
-    .dt .c-last { width: 71px; }
-    .dt .c-occ { width: 76px; }
+    .dt .c-first { width: calc(71px * var(--tk)); }
+    .dt .c-last { width: calc(71px * var(--tk)); }
+    .dt .c-occ { width: calc(76px * var(--tk)); }
     .dt .c-src { width: 108px; }
     .dt .c-links { width: 96px; white-space: nowrap; }
     .dt .c-copy { width: 62px; padding-top: 3px; padding-left: 0; text-align: right; white-space: nowrap; }
-    @container dt (max-width: 1040px) { .dt.findings .c-trace, .dt.findings .c-first { display: none; } }
-    @container dt (max-width: 760px) { .dt.findings .c-state { display: none; } .dt .c-note, .dt .c-page { width: 140px; } }
+    /* Columns give way in a narrow list, unless the reader chose their own. */
+    @media (min-width: 1200px) {
+      @container dt (max-width: 1040px) { :where(:root[data-cols="default"]) .dt.findings .c-trace, :where(:root[data-cols="default"]) .dt.findings .c-first { display: none; } }
+      @container dt (max-width: 760px) { :where(:root[data-cols="default"]) .dt.findings .c-state { display: none; } .dt .c-note, .dt .c-page { width: 140px; } }
+    }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
        cut, selectable for copy-paste. What qualifies it follows as words. */
-    .r2-val-text { font: var(--fw-regular) .84375rem/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
+    .r2-val-text { font: var(--fw-regular) var(--fs-val)/1.6 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; }
     .r2-val-text mark, .c-val mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
     .c-val .r2-chip { margin-left: var(--sp-2); padding: 0; background: none; font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); color: var(--text-dim); }
     /* A state as a word, after its shape. */
@@ -2227,7 +2242,7 @@
        line. */
     @media (max-width: 1599px) {
       .dt .c-src { display: none; }
-      .dt .c-trace { width: 140px; }
+      .dt .c-trace { width: 132px; }
     }
     @media (max-width: 1199px) {
       .findings, .findings > tbody { display: block; }
@@ -2247,7 +2262,7 @@
       .findings .c-val { order: 1; flex: 1 1 calc(100% - 72px); }
       .findings .c-copy { order: 2; margin: -4px -4px 0 auto; align-self: flex-start; }
       .findings .c-cat { order: 3; }
-      .findings .c-note, .findings .c-page { order: 3; flex: 1 1 100%; font-size: var(--fs-sm); color: var(--text-dim); }
+      .findings .c-note, .findings .c-page { order: 3; max-width: 100%; font-size: var(--fs-sm); color: var(--text-dim); }
       .findings .c-state { order: 4; }
       .findings .c-trace { order: 5; flex: 1 1 56px; }
       .findings .c-first { order: 6; }
@@ -2262,11 +2277,131 @@
       .findings > tbody > tr.r2-more-row { display: block; }
       .findings > tbody > tr.r2-more-row > td { display: block; padding: 0 var(--sp-2) var(--sp-2); }
     }
+    /* ---- The reader's display (display.js, data-* on <html>) ----
+       The menu: one question a block, its answers as words. */
+    .r2-dsp { width: min(480px, calc(100vw - 2 * var(--gutter))); max-height: calc(100vh - 120px); overflow-y: auto; padding: var(--sp-2) var(--sp-4) var(--sp-3); }
+    .dsp { font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
+    .dsp-f { min-width: 0; padding: var(--sp-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); }
+    .dsp-f legend { float: left; width: 104px; padding: 3px 0; color: var(--text-dim); }
+    .dsp-f.is-list legend, .dsp-f.is-cols legend { float: none; width: auto; padding: 0; }
+    .dsp-f:not(.is-list):not(.is-cols) { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+    .dsp-f.is-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-3); }
+    .dsp-f.is-cols:disabled { opacity: .55; }
+    .dsp-o { display: flex; align-items: baseline; gap: var(--sp-2); padding: 3px 0; cursor: pointer; }
+    .dsp-o input { flex: none; align-self: flex-start; margin-top: 3px; accent-color: var(--accent-fill); }
+    .dsp-o small { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
+    .dsp-foot { padding-top: var(--sp-3); }
+
+    /* The sort as a choice, where the head of the table is not on screen. */
+    .r2-sortby { display: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
+    .r2-sortby label { display: inline-flex; align-items: center; gap: var(--sp-2); }
+    .r2-sortby select { width: auto; max-width: 180px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-sortby .is-desc .ic { transform: rotate(180deg); }
+    :root[data-view="list"] .r2-sortby, :root[data-view="values"] .r2-sortby { display: inline-flex; }
+    @media (max-width: 1199px) { .r2-sortby { display: inline-flex; } }
+
+    /* Compact: one line per value, whatever it holds. */
+    :root[data-view="compact"] .dt.findings tbody td { height: 26px; padding-top: 1px; padding-bottom: 1px; }
+    :root[data-view="compact"] .dt.findings tbody .c-sel { padding-top: 5px; }
+    :root[data-view="compact"] .dt.findings tbody .c-trace { padding-top: 5px; }
+    :root[data-view="compact"] .dt.findings tbody .c-copy { padding: 0 var(--sp-2) 0 0; }
+    :root[data-view="compact"] .findings .r2-copy { height: 24px; }
+    :root[data-view="compact"] .findings :is(.c-val, .c-note, .c-page) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .r2-val-text { white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .c-note code { display: inline; }
+    :root[data-view="compact"] .findings .r2-why { display: inline; margin-left: var(--sp-3); }
+    :root[data-view="compact"] .r2-grow > th { height: 32px; padding-top: var(--sp-2); }
+    @media (max-width: 1199px) {
+      :root[data-view="compact"] .findings > tbody > tr.r2-row { flex-wrap: nowrap; padding-block: 2px; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td:not(.c-val):not(.c-last):not(.c-copy):not(.c-sel) { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-val { flex: 1 1 0; }
+      :root[data-view="compact"] .findings .c-last::before { content: none; }
+      :root[data-view="compact"] .findings .c-last { order: 2; }
+      :root[data-view="compact"] .findings .c-copy { order: 3; margin: 0; align-self: center; }
+      :root[data-view="compact"] .findings .c-copy .src-link { display: none; }
+      :root[data-view="compact"] .findings > tbody > tr.r2-row > td.c-sel { top: 0; bottom: 0; display: flex; align-items: center; padding: 0; }
+    }
+
+    /* List: the whole value across, what qualifies it on a line under it. */
+    :root[data-view="list"] .findings, :root[data-view="list"] .findings > tbody,
+    :root[data-view="values"] .findings, :root[data-view="values"] .findings > tbody { display: block; }
+    :root[data-view="list"] .findings > thead, :root[data-view="values"] .findings > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row {
+      position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-5); padding: var(--sp-2) var(--sp-2) var(--sp-2) 36px;
+      background: var(--row-bg); border-bottom: 1px solid var(--border-subtle);
+    }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td { display: block; order: 2; flex: none; width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-dim); font-size: var(--fs-sm); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-sel { position: absolute; left: var(--sp-2); top: 12px; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-val { order: 0; flex: 1 1 calc(100% - 100px); color: var(--text); }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-copy { order: 1; margin: -3px -4px 0 auto; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td.c-trace { width: 130px; align-self: center; }
+    :root[data-view="list"] .findings > tbody > tr.r2-row > td:is(.c-note, .c-page) { max-width: 100%; }
+    :root[data-view="list"] .findings .r2-val-text { white-space: pre-wrap; }
+    :root[data-view="list"] .findings .lvl-w { max-width: none; }
+    :root[data-view="list"] .findings .c-last::before { content: "\2192\00a0"; color: var(--text-faint); }
+    :root[data-view="list"] .findings .c-first + .c-last { margin-left: calc(-1 * var(--sp-4)); }
+    :root[data-view="list"] .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
+    :root[data-view="list"] .r2-grow, :root[data-view="values"] .r2-grow, :root[data-view="list"] .r2-more-row, :root[data-view="values"] .r2-more-row,
+    :root[data-view="list"] .r2-more-row > td, :root[data-view="values"] .r2-more-row > td { display: block; }
+    :root[data-view="list"] .r2-grow > th, :root[data-view="values"] .r2-grow > th { display: block; height: auto; }
+
+    /* Values only: as they are, one per line. What is not the value is kept
+       out of a selection, so that dragging over them copies them and nothing
+       else. */
+    :root[data-view="values"] .findings > tbody > tr.r2-row { position: relative; display: block; padding: 1px var(--sp-2) 1px 36px; background: var(--row-bg); }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+    :root[data-view="values"] .findings .r2-val-text { white-space: pre-wrap; }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td:is(.c-sel, .c-copy) { position: absolute; top: 4px; user-select: none; }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td.c-sel { left: var(--sp-2); }
+    :root[data-view="values"] .findings > tbody > tr.r2-row > td.c-copy { right: var(--sp-2); }
+    :root[data-view="values"] .findings :is(.r2-copy, .r2-chip, .r2-why, .r2-rev, .src-b), :root[data-view="values"] .r2-grow > th .btn-link { display: none; }
+    :root[data-view="values"] .r2-grow { user-select: none; }
+
+    /* The strata: reduced to a thread, or not at all. */
+    :root[data-strata="off"] .rp-strata { display: none; }
+    :root[data-strata="small"] .rp-strata .strata { --st-h: 32px; }
+    :root[data-strata="small"] .rp-strata :is(.st-head, .st-lane, .st-eras, .st-peak) { display: none; }
+
+    /* The filters behind their button, on any width: the sheet of a phone,
+       as a panel from the left. */
+    @media (min-width: 640px) {
+      :root[data-rail="off"] .r2-body { grid-template-columns: minmax(0, 1fr); }
+      :root[data-rail="off"] .r2-main { padding-left: 0; }
+      :root[data-rail="off"] .rq-cat { display: inline-flex; align-items: center; }
+      :root[data-rail="off"] .r2-rail { display: none; }
+      :root[data-rail="off"] .r2-rail.is-open {
+        display: block; position: fixed; top: var(--h-nav); bottom: 0; left: 0; z-index: var(--z-drawer); width: min(320px, 100vw); max-height: none;
+        padding: 0 var(--sp-4) var(--sp-8); background: var(--bg); border-right: 1px solid var(--border); box-shadow: var(--shadow-modal);
+      }
+      :root[data-rail="off"] .r2-rail.is-open .r2-sheet-h {
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 48px;
+        margin-bottom: var(--sp-2); background: var(--bg); border-bottom: 1px solid var(--border);
+      }
+      :root[data-rail="off"] .r2-rail.is-open .r2-sheet-h h2 { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+
+      /* The detail at the bottom, in columns, for a list that keeps its width. */
+      :root[data-detail="bottom"] .fd-drawer { top: auto; left: 0; width: auto; height: min(46vh, 520px); border-left: 0; border-top: 1px solid var(--border); background: var(--bg); transform: translateY(100%); }
+      :root[data-detail="bottom"] .fd-drawer.open { transform: none; box-shadow: none; }
+      :root[data-detail="bottom"] body.fd-open #view-results { padding-bottom: min(46vh, 520px); }
+      :root[data-detail="bottom"] .fd-header { height: 40px; padding-left: var(--gutter); }
+      :root[data-detail="bottom"] .fd-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: start; gap: var(--sp-5) var(--sp-10); padding-inline: var(--gutter); }
+      :root[data-detail="bottom"] .fd-body > * { min-width: 0; margin-top: 0; }
+      :root[data-detail="bottom"] .fd-body > .fd-dl > div:first-child { border-top: 0; }
+    }
+    /* On a phone: no column of filters to hide, no side to put the detail on,
+       and the table is already a list. */
+    @media (max-width: 639px) {
+      .dsp-wide { display: none !important; }
+      .dsp-o { min-height: 44px; align-items: center; }
+      .dsp-o input { align-self: center; margin-top: 0; }
+    }
+
     /* From 1180px the detail of a finding is a column beside the table, not
        a drawer over it: the page leaves it the room and stays usable. */
     @media (min-width: 1180px) {
-      body.fd-open #report2 { padding-right: calc(var(--w-detail) - var(--gutter) + var(--sp-6)); }
-      .fd-drawer, .fd-drawer.open { top: var(--h-nav); width: var(--w-detail); box-shadow: none; background: var(--bg); }
+      :root[data-detail="right"] body.fd-open #view-results { padding-right: var(--w-detail); }
+      :root[data-detail="right"] body.fd-open .rp-strata { margin-inline: calc(-1 * var(--gutter)); }
+      :root[data-detail="right"] .fd-drawer { top: var(--h-nav); width: var(--w-detail); box-shadow: none; background: var(--bg); }
     }
 
     /* A phone: the query bar is not sticky (its rows would take the screen),
@@ -2282,7 +2417,7 @@
       }
       .rq-filter { flex: 1 1 100%; max-width: none; }
       .rq-find { flex: 1 1 100%; flex-wrap: wrap; }
-      .rq-find > .wt-menu { flex: 1 1 0; position: static; }
+      .rq-find > .wt-menu { flex: 1 1 auto; position: static; }
       .rq-find > .wt-menu > summary { width: 100%; justify-content: center; }
       .rp-query { position: relative; top: 0; }
       .rq-find > .wt-menu > .wt-menu-pop { left: 0; right: 0; top: auto; width: auto; min-width: 0; margin-top: var(--sp-1-5); }
@@ -2307,12 +2442,18 @@
       .r2-sheet-h h2 { font-size: var(--fs-md); }
       .r2-rlink, .r2-rall, .r2-rgh { min-height: 44px; font-size: var(--fs-base); }
       .r2-main { padding: var(--sp-4) 0; }
-      .findings > tbody > tr.r2-row > td.c-cat, .findings > tbody > tr.r2-row > td.c-occ { display: none; }
+      :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-cat, :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-occ { display: none; }
       /* Two lines, not three: the second holds the state, the trace and
          both dates in 320px. */
       .findings > tbody > tr.r2-row { column-gap: var(--sp-1-5); }
       .findings .trace { min-width: 36px; }
-      .r2-dtools { flex-wrap: wrap; margin-left: 0; }
+      :where(:root[data-cols="default"][data-view="table"]) .findings.has-note > tbody > tr.r2-row > td.c-trace { display: none; }
+      /* Sorting and gathering side by side, each name over its choice. */
+      .r2-dtools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); width: 100%; margin-left: 0; }
+      .r2-dtools label { display: grid; flex: 1; gap: 2px; }
+      .r2-dtools .r2-sortby { align-items: end; }
+      .r2-dtools select { width: 100% !important; max-width: none !important; }
+      .r2-dtools .r2-copycol { justify-self: start; padding-left: 0; }
       .r2-tlrow, .r2-lane { grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-2); }
       .r2-lane.r2-lane-cmp { grid-template-columns: 18px calc(96px - 18px - var(--sp-2)) minmax(0, 1fr); }
       .r2-tlrow-h small { display: none; }
