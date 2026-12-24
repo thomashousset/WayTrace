@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-from config import ARCHIVE_RATE_HARD_CAP, adjusted_settings, settings
+from config import ARCHIVE_RATE_HARD_CAP, PAGE_CACHE_MB_BOUNDS, adjusted_settings, settings
 
 _STATE_KEY = "cfg_overrides"
 
@@ -54,7 +54,7 @@ class Tunable:
     step: float | None = None
     unit: str | None = None         # s, req/min, days, bytes...
     restart: bool = False           # frozen at boot, needs a restart
-    hook: str | None = None         # rate_reset | sem_reset
+    hook: str | None = None         # rate_reset | sem_reset | ua_reset | page_cache
     risk: dict | None = None        # {"direction": "above"|"below", "orange": x, "red": y}
     choices: tuple = field(default_factory=tuple)
     infinite_at: object = None      # value that means "unlimited" (e.g. 0), shown as ∞
@@ -219,6 +219,12 @@ TUNABLES: dict[str, Tunable] = {
     "scan_retention_days": Tunable(
         "queue", "int", "How long finished scans are kept and reused. 0 keeps them forever.",
         recommended=14, min=0, max=3650, unit="days", infinite_at=0),
+    "page_cache_enabled": Tunable(
+        "queue", "bool", "Keep the pages read from archive.org on this server's disk, so that scanning a domain again does not ask for them twice. They can hold secrets and personal data: each one is deleted with the last scan that read it.",
+        recommended=False, hook="page_cache"),
+    "page_cache_max_mb": Tunable(
+        "queue", "int", "Most disk space the kept pages may take; past it the oldest are deleted.",
+        recommended=500, min=PAGE_CACHE_MB_BOUNDS[0], max=PAGE_CACHE_MB_BOUNDS[1], unit="MB", hook="page_cache"),
     "cleanup_interval_seconds": Tunable(
         "queue", "int", "Pause between expired-scan cleanup passes.",
         recommended=3600, min=60, max=86400, unit="s"),
@@ -331,6 +337,9 @@ def _run_hooks(hooks: set[str]) -> None:
     if "ua_reset" in hooks:
         from services import identity
         identity.reset_ua_cache()
+    if "page_cache" in hooks:
+        from services import page_cache
+        page_cache.setting_changed()
 
 
 def apply(values: dict[str, object]) -> list[str]:

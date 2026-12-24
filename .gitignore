@@ -49,6 +49,7 @@ docker-compose.override.yml
 backend/data/*
 !backend/data/extensions.txt
 cdx-cache/
+page-cache/
 logs/
 
 # Testing

@@ -14,6 +14,8 @@ backend/data/
 *.db-journal
 *.db-wal
 *.db-shm
+# Archived pages kept beside the database (services/page_cache.py)
+**/page-cache
 # The machine-wide archive.org turn (services/archive_lock.py)
 .waytrace-archive.lock
 
