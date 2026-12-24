@@ -156,6 +156,25 @@ def test_what_an_extractor_writes_an_archive_may_hold():
     assert len(seen) >= len(finalize.ALL_CATEGORIES) - 6
 
 
+def test_what_a_scan_says_of_itself_is_known_or_left_out_on_purpose():
+    """A field added to `meta` would be left out of every file without a word:
+    the count of what is left out is in the file, and nobody reads it."""
+    from tests.test_schema import META
+    assert set(META) - {"demo"} == set(schema._META) | (schema.DERIVED_META - {"error_detail"})
+    problems = []
+    kept = schema.clean_meta({"extractor": 2, "site_files": {
+        "files": 3, "by_kind": {"script": 2, "robots": 1}, "pages_left_out": 3, "candidates": 9, "left_out": {"library": 4},
+        "reason": None, "read": {"script": 2}}}, problems.append)
+    assert set(kept) == {"extractor", "site_files"} and problems == []
+    for wrong in ({"extractor": True}, {"extractor": "2"}, {"site_files": {"read": {"exe": 1}}}, {"site_files": {"reason": "<b>"}}, {"site_files": []}):
+        assert schema.clean_meta(wrong, problems.append) == {}
+    for item in ({"read_in": []}, {"read_in": ["page"]}, {"read_in": ["script", "script"]}, {"read_in": "script"}, {"named": "x"},
+                 {"named": [{"a": 1}]}):
+        assert set(schema.clean_finding("emails", {"value": "a@b.example", **item}, 1, problems.append)) == {"value"}
+    for said in ({"url": ["javascript:alert(1)"]}, {"email": "x"}, {"other": ["x"]}, {"email": []}, ["x"]):
+        assert set(schema.clean_finding("persons", {"name": "A B", "declared": said}, 1, problems.append)) == {"name"}
+
+
 def test_the_fields_the_registry_documents_are_known():
     from services.extractor import registry
     for name, spec in registry.REGISTRY.items():
@@ -189,7 +208,7 @@ def test_an_imported_scan_never_passes_for_one_made_here(base, monkeypatch):
             assert (await db.find_recent_scan_for_domain(domain, None))["url_id"] == url_id
             await c.delete(f"/api/s/{url_id}")
             assert await db.find_recent_scan_for_domain(domain, None) is None
-            assert (await c.get("/api/example-scan")).status_code == 404
+            assert (await c.get("/api/example-scan")).json()["url_id"] == "demo"
             assert await db.last_scan_created_at() is None
     asyncio.run(go())
 
