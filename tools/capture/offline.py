@@ -236,22 +236,30 @@ def _make_doubles(stall_at: int, before_the_first=lambda: False):
     """The three functions that stand in for archive.org. ``stall_at`` is the
     page the download of the running scan never gets past; while
     ``before_the_first()`` holds, it does not even get that first page."""
+    from config import settings
+    from services import cdx, favicon_hash, url_inventory
     from services.cdx import CdxRefused
-    from services import favicon_hash
+    from services.filters import is_usable_capture
     from services.scraper import _spread_order
     from store import store
 
     async def fetch_cdx_snapshots(domain: str, **_options) -> dict:
-        """The capture index, read from the synthetic archive. The two
-        failures carry the words the real ones do, so the application files
-        them under the same codes."""
+        """The capture index, read from the synthetic archive and answered as
+        services/cdx.py does: the pages answered 200, with the inventory of
+        every row, and a copy in the cache, where a scan launched from the
+        scope page looks for it. The two failures carry the words the real
+        ones do, so the application files them under the same codes."""
         try:
             rows = synthetic.index(domain)
         except synthetic.IndexRefused:
             raise CdxRefused(f"archive.org refuses the capture index for {domain} (HTTP 403)")
         except synthetic.IndexTimeout:
             raise RuntimeError("CDX API unreachable after 2 attempts: TimeoutError()")
-        return {"snapshots": rows, "total_found": len(rows)}
+        usable = [row for row in rows if is_usable_capture(row)]
+        answer = {"snapshots": usable, "total_found": len(usable),
+                  "urls_packed": url_inventory.build_packed(domain, rows, settings.url_inventory_max)}
+        cdx._save_cache_sync(domain, answer)
+        return answer
 
     async def scrape_snapshots(snapshots, job_id, on_page=None, stats=None, deadline=None):
         """The page download. Same contract as the real one: each page is
@@ -592,6 +600,7 @@ class CaptureServer:
         self._set(db, "_db_path", None)
 
         index, download, favicons = _make_doubles(self.stall_at, lambda: self.no_page_yet)
+        self._set(cdx, "_CACHE_DIR", self.scratch / "cdx-cache")
         self._set(cdx, "fetch_cdx_snapshots", index)
         self._set(scan, "fetch_cdx_snapshots", index)
         self._set(scraper, "scrape_snapshots", download)
