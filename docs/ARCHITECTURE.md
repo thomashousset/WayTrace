@@ -62,6 +62,13 @@ archive.org (CDX API + Wayback Machine)
    captures per year and hands them over (`selected_snapshots`). The index that
    page read, still in the cache, tells which are the same bytes at the same
    URL, and one of each is asked for (`services/same_content.py`).
+   With `config.site_files`, `services/site_files.py` then gives the place of
+   some of these pages, one in five at most, to scripts, `robots.txt` and
+   sitemaps. The index answer already lists them (it has no MIME filter), so
+   no request finds them, and each is asked for once: no retry, no redirect.
+   The scan sends no more requests than without it
+   (`tests/test_site_files.py` counts them). `extractor/file_reader.py` says
+   which categories are read in each kind of file.
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.

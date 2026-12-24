@@ -72,7 +72,7 @@ from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
 from .masked_emails import backwards, masked_emails, unescaped, unmasked
 from .meta_info_extract import extract_meta_info, extract_title
-from .page_text import page_text, quiet_tree
+from .page_text import PageText, page_text, quiet_tree
 from .outgoing_links_extract import extract_outgoing_links
 from .persons_extract import extract_persons
 from .postal_text import extract_postal_text
@@ -126,6 +126,8 @@ class ExtractionContext:
     # prefix has been stripped upstream). Lets subdomain mining on CSP /
     # CORS work even when http_headers hasn't been populated yet.
     response_headers: dict | None = None
+    # "script", "robots" or "sitemap" when it is not a page (file_reader.py).
+    file: str | None = None
     # What several categories read of the page, computed once by the first
     # that asks (helpers.page_links, prefilter.lowered): name -> value.
     cache: dict = field(default_factory=dict)
@@ -1018,7 +1020,7 @@ def _cat_subdomains(ctx: ExtractionContext) -> None:
             continue
         update_entity(
             ctx.accum["subdomains"], canonical, ctx.month,
-            {"value": canonical, "source": "html"},
+            {"value": canonical, "source": ctx.file or "html"},
         )
 
     # 2. DOM attribute hostnames. the cheapest, highest-signal source.
@@ -1882,6 +1884,7 @@ def _cat_cdn_accounts(ctx: ExtractionContext) -> None:
 # Last, once every function the registry names is defined: the registry
 # resolves "extract:_cat_..." against this module while it is being loaded.
 from . import registry as _registry  # noqa: E402
+from . import file_reader  # noqa: E402
 
 # category -> page extractor, in the order they run (registry.dispatch_order).
 CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = _registry.extractors()
@@ -1915,13 +1918,15 @@ def extract_page(
     html: str, page_url: str, timestamp: str, domain: str, accum: dict,
     categories: set[str] | None = None,
     response_headers: dict | None = None,
+    file: str | None = None,
 ) -> dict | None:
-    """Extract one page into ``accum``. Returns what the per-page limits cut
+    """Extract one page into ``accum``, or one file of the site when ``file``
+    says which kind (file_reader.py). Returns what the per-page limits cut
     (``guards.PageGuard.report``), None when they cut nothing."""
     with guards.page_guard(len(html)) as guard:
         _extract_page(
             html, page_url, timestamp, domain, accum, categories,
-            response_headers, guard,
+            response_headers, guard, file,
         )
         return guard.report()
 
@@ -1931,9 +1936,14 @@ def _extract_page(
     categories: set[str] | None,
     response_headers: dict | None,
     guard: guards.PageGuard,
+    file: str | None = None,
 ) -> None:
-    html = strip_wayback_artifacts(html)
-    tree = HTMLParser(limit_nesting(html))
+    if file is None:
+        html = strip_wayback_artifacts(html)
+        tree = HTMLParser(limit_nesting(html))
+    else:
+        # Not markup: nothing of it goes through the parser of the pages.
+        tree = HTMLParser("")
     # The DOM extractors read the whole tree; the regexes a bounded text.
     html = guards.regex_text(html)
     ctx = ExtractionContext(
@@ -1945,8 +1955,14 @@ def _extract_page(
         accum=accum,
         html=html,
         page_url=page_url,
-        response_headers=response_headers,
+        response_headers=response_headers if file is None else None,
+        file=file,
     )
+    if file is not None:
+        # Nor does it have a text a reader sees: what is written in words on a
+        # page (page_text.py) is not looked for in the code of a script.
+        ctx.cache.update(quiet_tree=tree, page_text=PageText())
+    readers = CATEGORY_EXTRACTORS if file is None else file_reader.readers(file, CATEGORY_EXTRACTORS)
 
     # Per-category isolation: one extractor's crash must not lose the page.
     # Without this, a NoneType in any single category lets extract_page_safe
@@ -1954,7 +1970,9 @@ def _extract_page(
     # subdomains... all wiped by one stray .strip() on None).
     off = _registry.switched_off()
     for cat in _RUN_ORDER:
-        fn = CATEGORY_EXTRACTORS[cat]
+        fn = readers.get(cat)
+        if fn is None:
+            continue
         if categories is not None and cat not in categories:
             continue
         # The personal-data categories, unless the instance turns them on.
@@ -1976,6 +1994,8 @@ def _extract_page(
                 cat, page_url, type(exc).__name__, exc,
             )
 
+    if file is not None:
+        return
     if categories is None or categories & _JSONLD_STRUCTURED_CATEGORIES:
         if guard.out_of_time():
             guard.skipped += [

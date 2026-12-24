@@ -28,6 +28,7 @@ from db import init_db
 from routers import changes, health, scan, watched
 from routers import public as public_router
 from routers import crossscan as crossscan_router
+from routers import site_files as site_files_router
 from services import log_files
 from services.background_tasks import queue_worker_loop, cleanup_loop
 from store import store
@@ -572,6 +573,7 @@ app.include_router(public_router.router)
 app.include_router(crossscan_router.router)
 app.include_router(changes.router)
 app.include_router(watched.router)
+app.include_router(site_files_router.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
@@ -745,7 +747,7 @@ def _serve_module(name: str):
 
 for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
               "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js",
-              "cards.js", "cardview.js", "terms.js", "watch.js"):
+              "cards.js", "cardview.js", "terms.js", "watch.js", "sitefiles.js"):
     app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 

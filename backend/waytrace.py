@@ -105,7 +105,7 @@ _PAGE_STEP_RE = re.compile(r"^Scraping page ([0-9]+)/([0-9]+)")
 
 def _scan_request(domain: str, *, depth=None, cap=None, date_from=None, date_to=None,
                   categories=None, exclude_keywords=None, include_subdomains=None,
-                  exclude_subdomains=None):
+                  exclude_subdomains=None, site_files=False):
     """(domain, ScanConfig or None, host filter or None), validated by the
     models the API validates its requests with. InvalidInput otherwise."""
     from pydantic import ValidationError
@@ -117,6 +117,7 @@ def _scan_request(domain: str, *, depth=None, cap=None, date_from=None, date_to=
         "depth": depth, "cap": cap, "date_from": date_from, "date_to": date_to,
         "categories": list(categories) if categories else None,
         "exclude_keywords": list(exclude_keywords) if exclude_keywords else None,
+        "site_files": True if site_files else None,
     }.items() if v is not None}
     if options.get("categories"):
         unknown = [c for c in options["categories"] if c not in ALL_CATEGORIES]
@@ -560,6 +561,7 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                       categories: list[str] | None = None, exclude_keywords: list[str] | None = None,
                       include_subdomains: list[str] | None = None,
                       exclude_subdomains: list[str] | None = None,
+                      site_files: bool = False,
                       force: bool = False, save: bool = True,
                       on_event: Callable[[dict], None] | None = None,
                       stop: asyncio.Event | None = None) -> dict:
@@ -574,6 +576,9 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
     these. include_subdomains, exclude_subdomains: host names ("*.name" for
     every host below name); with either, the pages are chosen from the
     capture index here, by the server's own selection, and handed to the scan.
+
+    site_files: read the scripts, robots.txt and sitemaps of the site too, in
+    place of as many pages: the number of requests does not change.
 
     force: scan again even though a recent scan of the domain is saved (by
     default that one is returned, as the server does). save: False writes
@@ -590,14 +595,14 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
     domain, config, hosts = _scan_request(
         domain, depth=depth, cap=cap, date_from=date_from, date_to=date_to, categories=categories,
         exclude_keywords=exclude_keywords, include_subdomains=include_subdomains,
-        exclude_subdomains=exclude_subdomains)
+        exclude_subdomains=exclude_subdomains, site_files=site_files)
     async with _one_at_a_time():
         async with _archive_turn(emit):
             async with _database(save):
                 await _apply_saved_settings()
                 _fresh_store_lock()
                 from routers.scan import _apply_hosted_ceiling
-                if save and not force and hosts is None:
+                if save and not force and hosts is None and not site_files:
                     reused = await _recent_scan(domain, _apply_hosted_ceiling(config, None)[0])
                     if reused is not None:
                         report, same = reused
@@ -736,6 +741,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                            exclude_keywords: list[str] | None = None,
                            include_subdomains: list[str] | None = None,
                            exclude_subdomains: list[str] | None = None,
+                           site_files: bool = False,
                            on_event: Callable[[dict], None] | None = None) -> dict:
     """What the archive holds for a domain, from its capture index only (the
     index the server's preflight reads, cached for six hours, so the scan that
@@ -750,7 +756,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
     domain, config, hosts = _scan_request(
         domain, depth=depth, cap=cap, date_from=date_from, date_to=date_to,
         exclude_keywords=exclude_keywords, include_subdomains=include_subdomains,
-        exclude_subdomains=exclude_subdomains)
+        exclude_subdomains=exclude_subdomains, site_files=site_files)
     async with _one_at_a_time():
         async with _archive_turn(emit):
             async with _database(True):
@@ -774,6 +780,13 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                 if ceiling and ceiling > 0:
                     pages = min(pages, ceiling)
                 trimmed = len(filter_snapshots(rows, config, apply_ceiling=False)["selected"]) > pages
+                files = None
+                if site_files:
+                    from services import site_files as of_the_site
+                    choice = await of_the_site.choose_for(chosen, index, bounded, handed=hosts is not None)
+                    files, chosen = choice.summary(), choice.pages
+                    # What is left of the captures counted above.
+                    pages -= len(choice.files)
                 age = _index_age(index)
                 return {
                     "domain": domain,
@@ -788,13 +801,16 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                     "scan": {
                         "options": config.model_dump(exclude_none=True) if config else {},
                         "pages": pages,
+                        # With site_files: how many files, in place of how
+                        # many pages, and what was set aside.
+                        **({"site_files": files} if files is not None else {}),
                         "snapshot_ceiling": ceiling,
                         "trimmed_by_ceiling": trimmed,
                         # Absent unless the page cache is on. The minutes below
                         # do not count on them.
                         **({"pages_in_cache": min(pages, await page_cache.held(chosen))}
                            if page_cache.enabled() else {}),
-                        **_estimate(pages),
+                        **_estimate(pages + (files["files"] if files else 0)),
                     },
                 }
 
@@ -1164,6 +1180,9 @@ class Progress:
         parts = [f"{meta.get('pages_scraped', 0)} pages read of {meta.get('snapshots_analyzed', 0)} selected",
                  f"{meta.get('total_findings', 0)} findings",
                  f"{requests} requests to archive.org"]
+        files = sum(((meta.get("site_files") or {}).get("read") or {}).values())
+        if files:
+            parts.insert(1, f"{files} of them scripts, robots.txt or sitemaps")
         if meta.get("pages_from_cache"):
             parts.append(f"{meta['pages_from_cache']} pages from this machine's disk")
         if archive.get("pauses"):
@@ -1287,6 +1306,9 @@ def _parser() -> argparse.ArgumentParser:
                        help="no capture of this host; '*.name' for every host below name (repeatable)")
     group.add_argument("--exclude-keyword", action="append", metavar="TEXT", dest="exclude_keywords",
                        help="skip capture URLs containing TEXT, e.g. blog (repeatable)")
+    group.add_argument("--site-files", action="store_true",
+                       help="also read the scripts, robots.txt and sitemaps of the site. They take the place of "
+                            "pages, one in five at most: no request is added")
 
     p = argparse.ArgumentParser(
         prog="python -m waytrace", description=_DESCRIPTION.format(count=count), epilog=_EPILOG,
@@ -1530,7 +1552,7 @@ async def _cmd_scan(args, out, progress: Progress) -> int:
             args.domain, depth=args.depth, cap=args.cap, date_from=args.date_from, date_to=args.date_to,
             categories=args.categories, exclude_keywords=args.exclude_keywords,
             include_subdomains=args.include_subdomains, exclude_subdomains=args.exclude_subdomains,
-            force=args.force, save=not args.no_save, on_event=on_event, stop=stop)
+            site_files=args.site_files, force=args.force, save=not args.no_save, on_event=on_event, stop=stop)
     except asyncio.CancelledError:
         progress.say("Cancelled: nothing was kept.", always=True)
         return interrupted()
@@ -1565,7 +1587,7 @@ async def _cmd_preflight(args, out, progress: Progress) -> int:
     found = await preflight_domain(
         args.domain, depth=args.depth, cap=args.cap, date_from=args.date_from, date_to=args.date_to,
         exclude_keywords=args.exclude_keywords, include_subdomains=args.include_subdomains,
-        exclude_subdomains=args.exclude_subdomains, on_event=progress)
+        exclude_subdomains=args.exclude_subdomains, site_files=args.site_files, on_event=progress)
     if args.format == "json":
         _emit_text(out, json.dumps(found, ensure_ascii=False, indent=2) + "\n")
         return EXIT_OK
@@ -1591,12 +1613,31 @@ async def _cmd_preflight(args, out, progress: Progress) -> int:
         lines.append(f"    ... and {len(found['subdomains']) - 20} more (--format json lists them all)")
     lines.append(f"  a scan would download {scan['pages']:,} pages"
                  + (f" (trimmed to the instance ceiling, {scan['snapshot_ceiling']:,})" if scan["trimmed_by_ceiling"] else ""))
+    if scan.get("site_files"):
+        lines.append(f"  files of the site      {_files_line(scan['site_files'])}")
     lines.append(f"  estimated duration     about {_minutes(scan['minutes_likely'])}, up to "
                  f"{_minutes(scan['minutes_at_most'])} if archive.org asks us to slow down"
                  + (f"; less, since {scan['pages_in_cache']:,} of these pages are on this machine's disk"
                     if scan.get("pages_in_cache") else ""))
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
+
+
+_NO_FILES = {
+    "none": "none: the index lists no script, robots.txt or sitemap of its own",
+    "few_pages": "none: under five pages, none gives its place",
+    "old_index": "not known: the index kept here was read before they were listed; it is read again after six hours",
+    "no_index": "not known: no index is kept here",
+}
+
+
+def _files_line(files: dict) -> str:
+    if not files["files"]:
+        return _NO_FILES.get(files["reason"], "none")
+    kinds = {"script": "scripts", "robots": "robots.txt", "sitemap": "sitemaps"}
+    return (f"{files['files']:,} in place of as many pages ("
+            + ", ".join(f"{kinds[k]} {n:,}" for k, n in files["by_kind"].items())
+            + f"), of {files['candidates']:,} worth reading")
 
 
 def _ago(seconds: int) -> str:
