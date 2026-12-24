@@ -40,11 +40,13 @@ _HARD_FAIL_THRESHOLD = 2  # this many refusals in the window = "we are blocked"
 
 # archive.org can also refuse in words: a 403, or a page saying that access is
 # blocked (services/refusals.py). One alone may be about the address asked
-# for; this many in a row, on different addresses, with no good answer in
-# between, is about this server. Somebody or something decided it, it is no
+# for; this many in a row on different addresses, with no good answer in
+# between, is about this server, and so are a few more on whatever addresses
+# (a site may have a single page, archived a hundred times). Somebody or something decided it, it is no
 # accident of the network, so the pause starts long and doubles up to
 # archive_hard_cooldown_max.
 _REFUSED_ANSWERS_THRESHOLD = 3
+_REFUSED_ANSWERS_ANY = 5         # in a row, the same address or not
 _REFUSED_ANSWERS_WINDOW = 3600   # seconds: older refusals no longer count
 _REFUSED_COOLDOWN = 900          # 15 min: first pause after such a run
 
@@ -208,16 +210,16 @@ def record_hard_block() -> None:
 
 def record_refused_answer(address: str) -> bool:
     """Log an answer that refuses this server (services/refusals.py): a 403, a
-    block page. Returns True when it is the one that shows a block, the
-    _REFUSED_ANSWERS_THRESHOLD-th in a row on different addresses: the breaker
-    is then open as for refused connections, and for longer. Before that it is
-    a failure like another."""
+    block page. Returns True when it is the one that shows a block: the
+    _REFUSED_ANSWERS_THRESHOLD-th in a row on different addresses, or the
+    _REFUSED_ANSWERS_ANY-th on any. The breaker is then open as for refused
+    connections, and for longer. Before that it is a failure like another."""
     now = time.time()
     with _lock:
-        _refused_answers[:] = [(t, a) for t, a in _refused_answers
-                               if t > now - _REFUSED_ANSWERS_WINDOW and a != address]
+        _refused_answers[:] = [r for r in _refused_answers if r[0] > now - _REFUSED_ANSWERS_WINDOW]
         _refused_answers.append((now, address))
-        blocked = len(_refused_answers) >= _REFUSED_ANSWERS_THRESHOLD
+        blocked = (len({a for _t, a in _refused_answers}) >= _REFUSED_ANSWERS_THRESHOLD
+                   or len(_refused_answers) >= _REFUSED_ANSWERS_ANY)
         if blocked:
             _trip_hard(now, refused=True)
     if not blocked:

@@ -192,8 +192,8 @@ While the breaker is open no new scan is accepted.
 
 archive.org can also refuse with an answer (`services/refusals.py`): a `401`,
 `403` or `451`, or a block page answered with a `200`. One holds every request
-back for fifteen seconds. Three in a row, on different addresses and with no
-good answer in between, are a block: the scan ends as on refused connections,
+back for fifteen seconds. Three in a row on different addresses, or five on
+any, with no good answer in between, are a block: the scan ends as on refused connections,
 and the pause starts at 15 minutes. Two answers with the same status are not
 refusals and stop nothing: a capture of a page that answered `403` itself, told
 by the headers archive.org puts on every page it replays, and an address
