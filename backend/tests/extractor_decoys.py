@@ -234,4 +234,8 @@ DECOYS: list[dict] = [
     {"html": "<!-- Début formulaire mot de passe oublié --><!-- champ password: masqué en CSS -->"
              "<!-- token : généré côté serveur, voir doc -->",
      "no_leak": ["html_comments"], "why": "comments that name a password and give none", "ref": "documentation examples"},
+    {"html": '<a href="/docs/plaquette-clients.pdf">p</a><a href="/docs/guide-mots-de-passe.pdf">g</a>'
+             '<a href="/tag/backup/">t</a><a href="/presse/kit-presse.zip">k</a>',
+     "no_leak": ["linked_documents", "endpoints", "assets", "sensitive_paths"],
+     "why": "a brochure, a guide, a label of the blog, a press kit", "ref": "file names"},
 ]

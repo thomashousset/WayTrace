@@ -20,6 +20,7 @@ from urllib.parse import unquote, urlparse
 
 from .helpers import is_on_domain, page_links, update_entity
 from .registry import KEY, CategorySpec, Rule
+from .sensitive_names import ARCHIVE_RE, archive_level
 
 # (kind, level, rule), first rule that matches wins. A rule ends where the
 # path does: at the end of the text, or before a space or a quote (a path read
@@ -71,6 +72,10 @@ def classify(path: str) -> tuple[str, str] | None:
         if literals and not any(literal in low for literal in literals):
             continue
         if rule.search(path):
+            # The rule only spots a word in the name of an archive: "bak" is
+            # also in bakery-menu.zip, and "www" in a theme to download.
+            if kind == "backup_archive" and ARCHIVE_RE.search(path) and archive_level(path) != "LEAK":
+                continue
             return kind, level
     return None
 

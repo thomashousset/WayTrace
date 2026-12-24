@@ -113,13 +113,30 @@ def test_an_admin_or_api_route_is_a_lead(path):
 @pytest.mark.parametrize("category,path", [
     ("endpoints", "/.env"), ("endpoints", "/.git/config"), ("endpoints", "/backup.sql"),
     ("endpoints", "/phpmyadmin/"), ("endpoints", "/server-status"), ("endpoints", "/config.php.bak"),
-    ("endpoints", "/wp-config.php"), ("endpoints", "/backup/"), ("endpoints", "/id_rsa"),
+    ("endpoints", "/wp-config.php"), ("endpoints", "/id_rsa"), ("endpoints", "/index.php.old"),
     ("endpoints", "/logs/error.log"), ("assets", "/backup/site.zip"), ("assets", "/dump.sql.gz"),
 ])
 def test_a_sensitive_file_path_is_a_leak(category, path):
     results = {category: [{"path": path, **_seen("2020-01", "2020-01")}]}
     levels = [(h["severity"], h["values"]) for h in _hl(results, category)]
     assert levels == [("LEAK", [path])]
+
+
+@pytest.mark.parametrize("path", ["/backup/", "/dump", "/sauvegarde/offres", "/archives/site.old"])
+def test_a_path_whose_name_only_suggests_is_a_lead(path):
+    results = {"endpoints": [{"path": path, **_seen("2020-01", "2020-01")}]}
+    [h] = _hl(results, "endpoints")
+    assert (h["severity"], h["key"], h["values"]) == ("PIVOT", "pivot.endpoints.telling_names", [path])
+
+
+@pytest.mark.parametrize("category,path", [
+    ("endpoints", "/tag/backup"), ("endpoints", "/category/sauvegarde"), ("endpoints", "/blog/tags/dump/"),
+    ("assets", "/downloads/app-2.4.1.zip"), ("assets", "/presse/kit-presse.zip"), ("assets", "/feed.gz"),
+    ("assets", "/wp-content/uploads/logo-hd.zip"), ("assets", "/themes/www-acme-theme.zip"),
+])
+def test_labels_press_material_and_downloads_are_nothing(category, path):
+    results = {category: [{"path": path, **_seen("2020-01", "2020-01")}]}
+    assert _hl(results, category) == []
 
 
 def test_a_leak_path_is_not_listed_twice():

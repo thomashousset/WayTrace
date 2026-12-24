@@ -273,9 +273,11 @@ interface writes the highlight in another language from its key and its
 | `pivot.subdomains` | PIVOT | {count} subdomain(s) discovered |
 | `pivot.emails.named` | PIVOT | {count} named mailbox(es) @{domain} |
 | `pivot.emails.personal` | PIVOT | {count} personal mailbox(es) (consumer webmail) |
-| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
-| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) archived |
-| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) archived |
+| `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
+| `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
+| `pivot.endpoints.telling_names` | PIVOT | {count} path(s) with a telling name, to check |
+| `pivot.assets.telling_names` | PIVOT | {count} archive(s) with a telling name, to check |
+| `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) linked |
 | `pivot.analytics_trackers` | PIVOT | {count} analytics tracker ID(s) ({types}) |
 | `pivot.persons` | PIVOT | {count} named person(s) |
 | `pivot.technologies.changes` | PIVOT | {count} technology change(s) over time ({changes}) |
@@ -307,6 +309,7 @@ interface writes the highlight in another language from its key and its
 | `leak.html_comments.credentials` | LEAK | {count} HTML comment(s) holding a credential |
 | `pivot.html_comments.notes` | PIVOT | {count} developer comment(s) (TODO, debug, paths, queries) |
 | `leak.linked_documents.sensitive` | LEAK | {count} sensitive document(s) linked |
+| `pivot.linked_documents.telling_names` | PIVOT | {count} document(s) with a telling name, to check |
 | `context.emails.generic` | CONTEXT | {count} generic mailbox(es) @{domain} |
 | `context.linked_documents` | CONTEXT | {count} document(s) linked |
 | `context.status_pages` | CONTEXT | {count} status page(s) referenced |
