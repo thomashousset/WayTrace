@@ -12854,10 +12854,12 @@ function renderV2InLegacyView(job) {
 // makes keystroke-by-keystroke search stop thrashing 5000-row filters.
 function _debounce(fn, ms = 150) {
   let t = null;
-  return (...args) => {
+  const later = (...args) => {
     if (t) clearTimeout(t);
     t = setTimeout(() => { t = null; fn.apply(null, args); }, ms);
   };
+  later.cancel = () => { clearTimeout(t); t = null; };
+  return later;
 }
 
 function makeSourceLink(f) {
@@ -14122,6 +14124,9 @@ function _pageSearchCoverage(d) {
 // made is dropped, or the pages of the first word stood under the second.
 let _pageSearchSeq = 0;
 async function runPageSearch() {
+  // Asked for now, by Enter: the one the typing had put off would draw the
+  // same list again, under the reader.
+  debouncedPageSearch.cancel();
   const box = document.getElementById('pagesearch-results');
   const q = (document.getElementById('pagesearch-input').value || '').trim();
   const seq = ++_pageSearchSeq, late = () => seq !== _pageSearchSeq;
