@@ -13,7 +13,7 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate, refusals
+from services import archive_events, archive_health, archive_rate, page_cache, refusals
 from services.net_guard import BlockedAddressError, GuardedResolver, guarded_wayback_get, no_silent_retry
 from store import job_ref, store
 
@@ -542,7 +542,9 @@ async def scrape_snapshots(
     how many pages archive.org answered with another capture than the one asked
     for (redated: each is dated by the capture received). The caller
     needs this to tell the user that a report covers part of the selection,
-    which it cannot infer reliably from the counts alone.
+    which it cannot infer reliably from the counts alone. With the page cache
+    on (services/page_cache.py), from_cache is how many pages came from this
+    server's disk, for which nothing was sent.
 
     `deadline`, if given, is a time.monotonic() instant past which the scrape
     stops the same way the budget does. The pipeline derives it from the scan
@@ -600,6 +602,23 @@ async def scrape_snapshots(
                 "answered 'excluded' to" if kind == "excluded" else "cut or refused",
                 _cuts[kind], job_ref(job_id), _cuts["ok"],
             )
+
+    # The pages an earlier scan left on disk, None unless the setting is on.
+    # Read one at a time, and only while the caller keeps up: they come faster
+    # than it can extract them. Nothing here is archive.org's: no slot, no
+    # token, no pause, and no say in _cuts or in the breaker.
+    kept = None
+    if page_cache.enabled():
+        kept = await page_cache.open_scan(await store.get_job(job_id), snapshots, decode_html)
+    _from_cache = {"n": 0}
+    _cache_turn = asyncio.Lock()
+    if kept is not None and stats is not None:
+        stats["from_cache"] = 0
+
+    async def _kept_page(snap: dict) -> dict | None:
+        async with _cache_turn:
+            await _handoff_idle.wait()
+            return await kept.page(snap)
 
     async def _refused(snap: dict, resp, started: float) -> dict:
         """An answer that refuses this server, whatever its status."""
@@ -698,6 +717,10 @@ async def scrape_snapshots(
             # Not a page of the scanned site: see escapes_archived_site.
             result = {"timestamp": snap["timestamp"], "url": snap["url"],
                       "html": None, "error": "bad_url"}
+        elif kept is not None:
+            result = await _kept_page(snap)
+        from_cache = kept is not None and result is not None and result["html"] is not None
+        received = None      # what page_cache keeps, of a page received whole
 
         # A while loop, not a for: a page held back before its request was
         # sent (the breaker opened while it waited for its slot) has not used
@@ -892,6 +915,8 @@ async def scrape_snapshots(
                             if capped or cut is not None:
                                 # The page is kept, and marked: its end is missing.
                                 result["truncated"] = "size" if capped else "transfer"
+                            elif kept is not None:
+                                received = (hops.url, status, resp.headers, orig_headers, raw)
                             _cuts["ok"] += 1
                             if cut is not None:
                                 # The transfer broke off with part of the body
@@ -1017,14 +1042,22 @@ async def scrape_snapshots(
         if result is None:
             result = {"timestamp": snap["timestamp"], "url": snap["url"], "html": None, "error": "exhausted"}
 
-        outcomes["ok" if result.get("html") is not None else result.get("error", "failed")] += 1
+        if received is not None:
+            await kept.keep(snap, *received)
+
+        outcomes["cached" if from_cache else "ok" if result.get("html") is not None
+                 else result.get("error", "failed")] += 1
 
         # Progress after the slot is free.
         completed += 1
+        _from_cache["n"] += from_cache
         if completed % update_every == 0 or completed == total:
             progress = 15 + int((completed / total) * 60)
+            # With the count, how much of it cost no request: the pace of the
+            # pages from disk says nothing of that of the pages still to ask for.
             await store.update_job(
-                job_id, progress=progress, step=f"Scraping page {completed}/{total}"
+                job_id, progress=progress, step=f"Scraping page {completed}/{total}",
+                **({} if kept is None else {"pages_from_cache": _from_cache["n"]}),
             )
 
         # Hand the finished page to the caller (overlapped extraction). Best-effort:
@@ -1041,6 +1074,8 @@ async def scrape_snapshots(
                 if not _handoffs["n"]:
                     _handoff_idle.set()
 
+        if from_cache and stats is not None:
+            stats["from_cache"] += 1
         return result
 
     headers = {"User-Agent": await identity.current_user_agent()}

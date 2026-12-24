@@ -9,7 +9,7 @@ stops when it is refused.
 
 **If you run your own instance, read this before updating.**
 
-- Nothing has to change in `.env`. Database migration 26 runs at start.
+- Nothing has to change in `.env`. Database migrations 26 and 27 run at start.
 - If you start uvicorn with a command of your own, add `--no-proxy-headers`:
   without it, uvicorn believes the `X-Forwarded-For` of a request that comes
   from the same machine even with `TRUST_PROXY_HEADERS=0`. The image, the
@@ -84,7 +84,11 @@ request was sent a second time behind WayTrace's back, by the HTTP library: no
 longer. The capture index has a pace of its own, two requests at a time and 15 a
 minute, and nothing the settings hold goes past 120 requests in any minute.
 
-<!-- 3.1.0: a sentence on the optional page cache (on disk, off by default) goes here. -->
+**Pages kept on disk, if you ask for it.** With `PAGE_CACHE_ENABLED=true`, or
+the setting of that name, the pages read from archive.org stay on this server's
+disk, and scanning a domain again does not ask for them twice. Off by default:
+they can hold secrets and personal data, and are not encrypted. They go with the
+last scan that read them, and never stay longer than the scans do.
 
 **A refusal is taken as one.** A `403`, or a page saying that access is blocked,
 counted as a good answer, and a scan went on asking for the rest. One now holds

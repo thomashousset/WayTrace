@@ -89,6 +89,12 @@ async def cleanup_loop() -> None:
             purged = await cdx.purge_cache()
             if purged["removed"]:
                 logger.info("Cleanup removed {} cached index files", purged["removed"])
+            # The archived pages kept on disk, when they are: those of the
+            # scans just deleted, and past their age or their size bound.
+            from services import page_cache
+            dropped = await page_cache.sweep()
+            if dropped:
+                logger.info("Cleanup removed {} kept pages", dropped)
             # The log names them too.
             from services import log_files
             await asyncio.to_thread(log_files.purge_sync)

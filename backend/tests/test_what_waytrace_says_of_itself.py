@@ -81,6 +81,13 @@ def test_the_legal_page_has_a_line_for_the_address_kept_with_a_scan():
     assert "the IP address it was asked from" in english and "l'adresse IP d'où il a été demandé" in french
 
 
+def test_the_legal_page_names_the_pages_kept_on_disk_and_that_it_is_a_choice():
+    assert DEFAULTS.page_cache_enabled is False
+    english, french = _both("legal.p6pages")
+    assert english.startswith("Only if whoever runs this instance has turned it on")
+    assert french.startswith("Seulement si la personne qui exploite cette instance l'a activé")
+
+
 def test_what_stays_in_the_browser_is_what_the_legal_page_lists():
     """A key added to the browser's storage has to be looked at here: is it one
     of the things legal.p6browser names?"""
@@ -125,7 +132,7 @@ def test_the_changelog_names_the_last_migration():
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     entry = text[text.index(f"## v{APP_VERSION}"):]
     entry = entry[:entry.index("\n## v", 5)]
-    named = re.findall(r"[Mm]igrations? \(?(?:\d+ to )?(\d+)", " ".join(entry.split()))
+    named = re.findall(r"[Mm]igrations? \(?(?:\d+ (?:to|and) )?(\d+)", " ".join(entry.split()))
     assert named and max(map(int, named)) == max(number for number, _ in db.MIGRATIONS)
 
 

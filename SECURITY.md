@@ -132,6 +132,14 @@ the link of a scan; uvicorn started by hand prints both on its terminal
 [README](README.md#what-is-sent-what-is-kept) lists everything that is sent and
 kept.
 
+With `PAGE_CACHE_ENABLED` set (it is off by default), the archived pages
+themselves stay in a `page-cache` folder beside the database, secrets and
+personal data included, in files only the account that runs WayTrace can read,
+not encrypted. Each goes with the last scan that read it, and
+`SCAN_RETENTION_DAYS` after its download at the latest. The setting is ignored
+where `CONFIG_PANEL_ENABLED=0`; anyone who reaches the Settings page of an
+instance that has one can switch it on, like any other setting.
+
 What these checks do not give you: authentication. A scan link is a
 capability, and whoever holds it can read the report and delete it. An exported
 report (HTML, JSON, JSON Lines) contains the id that makes that link: whoever
