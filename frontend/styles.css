@@ -2144,7 +2144,8 @@
     .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
     .r2-why code { font-size: var(--fs-sm); color: var(--text); }
     .r2-why mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
-    #report2.is-alone .r2-rail, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
+    /* The button of the filters goes with them: it opened a sheet nobody saw. */
+    #report2.is-alone .r2-rail, #report2.is-alone #r2-catbtn, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone #r2-tokens, #report2.is-urls .rq-help { display: none; }
     #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-alone .r2-main { padding-left: 0; }
     .r2-pagesearch { max-width: 900px; padding-top: var(--sp-5); }
