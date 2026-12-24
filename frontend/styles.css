@@ -508,7 +508,7 @@
     /* The shape of a tier: square, diamond, disc, ring. Read before the tint. */
     .shape, .fd-hero-sev::before { content: ""; position: relative; display: inline-block; flex: none; width: 8px; height: 8px; background: var(--tier, currentColor); }
     .tier-leak .shape, .fd-hero-sev.LEAK::before, .fd-hero-sev.CRITICAL::before { border-radius: 1px; }
-    .tier-pivot .shape, .fd-hero-sev.PIVOT::before, .fd-hero-sev.HIGH::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 10px; height: 10px; }
+    .tier-pivot .shape, .fd-hero-sev.PIVOT::before, .fd-hero-sev.HIGH::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 10px; height: 10px; margin-inline: -1px; }
     .tier-context .shape, .fd-hero-sev.CONTEXT::before, .fd-hero-sev.MEDIUM::before { border-radius: var(--radius-full); }
     .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { border-radius: var(--radius-full); background: none; border: 1.5px solid var(--tier, currentColor); }
     /* Presence: still there, removed (the strongest fact of a report: it gets
@@ -2094,7 +2094,7 @@
     .glyph-pagegone { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%); }
     .glyph-quiet { background: var(--state-absent); }
     .glyph-unread { border: 1.5px solid var(--state-absent); background: linear-gradient(90deg, var(--state-absent) 50%, transparent 50%); }
-    .glyph-undet { width: 10px; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 6px, var(--state-absent) 6px 9px, transparent 9px); }
+    .glyph-undet { height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 5px, var(--state-absent) 5px); }
 
     /* The query bar: sticky under the navigation, so the filters stay in
        view over a long table. */
@@ -2196,7 +2196,7 @@
     .r2-rgroup { margin-top: var(--sp-3); }
     .r2-rgt, .r2-rgh { font-weight: var(--fw-medium); }
     .r2-rgt { padding: 0 var(--sp-2) var(--sp-0-5); font-size: var(--fs-base); color: var(--text); }
-    .r2-rgh .shape { width: 8px; height: 8px; }
+    .r2-rgh .shape { width: 8px; height: 8px; margin-inline: 0; }
     .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     /* Nothing in that category for the period or the filter: faint, not
        disabled, since it can still be opened (--text-disabled is under AA). */
@@ -2216,7 +2216,7 @@
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
     .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
-    .r2-dhead .lvl .shape { width: 10px; height: 10px; }
+    .r2-dhead .lvl .shape { width: 10px; height: 10px; margin-inline: 0; }
     .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
@@ -2315,7 +2315,7 @@
     /* A state as a word, after its shape. */
     .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
     .st-word .glyph { flex: none; width: 8px; height: 8px; }
-    .st-word .glyph-undet { width: 8px; height: 0; border-top: 2px dotted var(--text-faint); background: none; }
+    .st-word .glyph-undet { height: 2px; }
     .lvl { height: 1.6em; vertical-align: top; }
     .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; color: var(--text); }
     .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2526,6 +2526,8 @@
     :root[data-view="compact"] .findings .r2-copy { height: 24px; }
     :root[data-view="compact"] .findings :is(.c-val, .c-note, .c-page) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
     :root[data-view="compact"] .findings .r2-val-text { white-space: nowrap; overflow-wrap: normal; }
+    :root[data-view="compact"] .findings .c-cat .lvl { max-width: 100%; }
+    :root[data-view="compact"] .findings .c-cat .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     :root[data-view="compact"] .findings .c-note code { display: inline; }
     :root[data-view="compact"] .findings .r2-why { display: inline; margin-left: var(--sp-3); }
     :root[data-view="compact"] .r2-grow > th { height: 32px; padding-top: var(--sp-2); }
