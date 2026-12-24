@@ -160,6 +160,8 @@ const Strata = (() => {
      opts.period  { from, to } years in force: the rest is veiled
      opts.lane    [{ m, n }] marks under the drawing, one per month: where
                   the values of one kind first appeared; opts.laneTitle says it
+     opts.eras    [{ from, to, names, title, on }] stretches of months to name
+                  under the drawing, each marked where it begins
      opts.enter   true to lay the layers down from left to right, once
      opts.mini    the drawing alone: no axis, no pins */
   function html(m, opts) {
@@ -180,12 +182,17 @@ const Strata = (() => {
     const most = Math.max(1, ...(o.lane || []).map(k => k.n));
     const lane = !o.lane ? '' : `<div class="st-lane">` + o.lane.filter(k => k.m >= m.lo && k.m <= m.hi).map(k =>
       `<button type="button" class="st-mark" data-m="${Number(k.m)}" style="--x:${pct(x01(m, k.m - m.lo))};--n:${(0.35 + 0.65 * k.n / most).toFixed(2)}" aria-label="${esc(k.title)}" title="${esc(k.title)}"></button>`).join('') + `</div>`;
+    const eras = (o.eras || []).filter(e => e.to >= m.lo && e.from <= m.hi).map((e, i, l) => {
+      const a = Math.max(0, x01(m, e.from - m.lo)), b = l[i + 1] ? Math.min(1, x01(m, l[i + 1].from - m.lo)) : 1, [first, ...more] = e.names;
+      return { a, html: `<button type="button" class="st-era${i ? '' : ' is-first'}${e.on ? ' on' : ''}" data-era="${i}" aria-pressed="${!!e.on}" style="--x:${pct(a)};--w:${pct(b - a)}" title="${esc(e.title)}" aria-label="${esc(e.title)}">`
+        + `<span>${esc(first)}${more.length ? `<span class="st-era-x">, ${esc(more.join(', '))}</span>` : ''}</span></button>` };
+    });
     const ax = axis(m).map(t => `<span class="${t.end ? 'is-' + t.end : t.minor ? 'is-minor' : t.late ? 'is-late' : ''}" style="--x:${pct(t.x)}">${esc(t.t)}</span>`).join('');
     return `<div class="strata${o.enter ? ' is-new' : ''}">`
       + `<div class="st-plot" role="img" aria-label="${esc(o.aria)}">${svg}`
       + (tail ? `<i class="st-tail" style="width:${pct(tail)}"></i>` : '')
-      + veil + `<i class="st-cur" hidden></i></div>`
-      + pins + lane + `<div class="st-axis" aria-hidden="true">${ax}</div><div class="st-tip" hidden></div></div>`;
+      + veil + eras.map(e => (e.a > 0 ? `<i class="st-cut" style="left:${pct(e.a)}"></i>` : '')).join('') + `<i class="st-cur" hidden></i></div>`
+      + pins + lane + (eras.length ? `<div class="st-eras">${eras.map(e => e.html).join('')}</div>` : '') + `<div class="st-axis" aria-hidden="true">${ax}</div><div class="st-tip" hidden></div></div>`;
   }
 
   // What is under a point of the drawing: the month, its year, and the layer.
@@ -204,7 +211,8 @@ const Strata = (() => {
   /* opts.tip(point)      the words of the tooltip, as HTML the caller escaped
      opts.onPick(from,to) years chosen: a click gives one, a drag a range
      opts.onPin(rank)     a pin pressed, by its rank in opts.pins
-     opts.onMark(month)   a mark of the lane pressed */
+     opts.onMark(month)   a mark of the lane pressed
+     opts.onEra(rank)     the name of an era pressed, by its rank in opts.eras */
   function bind(root, m, opts) {
     const box = root && root.querySelector('.strata'), plot = box && box.querySelector('.st-plot');
     if (!plot || !m) return;
@@ -243,6 +251,7 @@ const Strata = (() => {
       });
     }
     if (o.onMark) box.querySelectorAll('.st-mark').forEach(b => b.addEventListener('click', () => o.onMark(Number(b.dataset.m))));
+    if (o.onEra) box.querySelectorAll('.st-era').forEach(b => b.addEventListener('click', () => o.onEra(Number(b.dataset.era))));
     if (o.onPin) box.querySelectorAll('.st-pin').forEach(b => b.addEventListener('click', () => o.onPin(Number(b.dataset.pin))));
   }
 

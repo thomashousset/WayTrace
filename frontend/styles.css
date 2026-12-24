@@ -1823,6 +1823,17 @@
     .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
     .st-mark::before { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; background: var(--tier-leak); opacity: var(--n); }
     .st-mark:hover::before, .st-mark:focus-visible::before { opacity: 1; height: 10px; top: 1px; }
+    /* What the site ran on, named where it began: a line down the drawing,
+       and the name as far as the next one. */
+    .st-cut { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 38%, transparent); pointer-events: none; }
+    .st-eras { position: relative; height: 24px; }
+    .st-era {
+      position: absolute; left: var(--x); top: 0; width: var(--w); height: 100%; padding: 0 var(--sp-2) 0 6px; border: 0; background: none;
+      text-align: left; font: var(--fw-regular) var(--fs-sm)/1 var(--font); color: var(--text);
+    }
+    .st-era.is-first { padding-left: var(--gutter); }
+    .st-era > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+    .st-era:hover > span, .st-era.on > span { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
     .st-axis { position: relative; height: 18px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .st-axis span { position: absolute; left: var(--x); transform: translateX(-50%); }
     .st-axis .is-l { left: var(--gutter); transform: none; }
@@ -1851,8 +1862,9 @@
     .strata.is-new .st-fig { animation: st-lay 700ms var(--ease-in-out) both; }
     @keyframes st-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
     @container strata (max-width: 760px) {
-      .st-pin-l, .st-axis .is-minor, .st-axis .is-late { display: none; }
+      .st-pin-l, .st-axis .is-minor, .st-axis .is-late, .st-era-x { display: none; }
     }
+    @media (pointer: coarse) { .st-eras { height: 36px; } }
     .strata-mini { padding: 0; }
     .t-num { font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     /* Bars per year. A year at zero is hatched: the dashed pattern is kept
