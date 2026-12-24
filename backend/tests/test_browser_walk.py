@@ -111,3 +111,18 @@ def test_the_rest_of_a_list_takes_the_keyboard_with_it():
     # included, and the focus fell on nothing.
     body = _fn("report2NearAll")
     assert body.index("renderFindingDrawer(f)") < body.index("_r2Refocus(null, list()[had]")
+
+
+@needs_node
+def test_what_is_open_over_a_page_leaves_with_it():
+    # back-with-something-open: Back from a report with a detail open led to the
+    # history, and the detail stayed over it. On a phone it covers the screen.
+    out = page("""
+page.win.matchMedia = () => ({ matches: page.win.__wide, addEventListener() {} });
+const drawer = page.el('finding-drawer').classList, exp = page.el('export-drawer').classList, keys = page.el('kb-overlay').classList;
+const go = (hash, wide) => { page.win.__wide = wide; drawer.add('open'); exp.add('open'); keys.add('visible'); page.win.__h = hash; page.run('_closeOverPage(__h)');
+  return [drawer.contains('open'), exp.contains('open') || keys.contains('visible')]; };
+out.away = go('#/history', true); out.other = go('#/s/another', true);
+out.beside = go('#/s/r?cat=emails', true); out.over = go('#/s/r?cat=emails', false);
+""", {"url_id": "r", "domain": "a.example", "status": "completed", "meta": {}, "results": {"emails": [{"value": "a@a.example", "first_seen": "2012-01", "last_seen": "2013-01"}]}})
+    assert out == {"away": [False, False], "other": [False, False], "beside": [True, False], "over": [False, False]}

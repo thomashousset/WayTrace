@@ -6217,8 +6217,21 @@ function _go(hash) {
   // A tab sent to the background meanwhile skips it too (InvalidStateError).
   vt.ready.catch(e => { if (e?.name !== 'AbortError' && e?.name !== 'InvalidStateError') throw e; });
 }
+// What was open over the page left goes with it: the detail of a value stayed
+// over the history once Back had led there, on a phone over the whole screen.
+// Between two states of one report, a detail beside the list stays.
+function _closeOverPage(hash) {
+  const open = (id, c) => !!document.getElementById(id)?.classList.contains(c || 'open');
+  const same = _scanRoute(hash), docked = same && _r2.job && same.id === _r2.job.url_id && open('view-results', 'active') && _fdDocked();
+  if (open('kb-overlay', 'visible')) closeKbHelp();
+  if (_r2SheetOpen()) report2Sheet(false);
+  if (open('export-drawer')) closeExportDrawer();
+  if (open('finding-drawer') && !docked) closeFindingDrawer();
+  document.querySelectorAll('details.wt-menu[open]').forEach(d => { d.open = false; });
+}
 window.addEventListener('hashchange', () => {
   if (!_isRoute(location.hash)) return;
+  _closeOverPage(location.hash);
   // Back or Forward between two states of the report on screen: apply the
   // state, do not fetch and rebuild the scan.
   if (_r2RestoreFromUrl()) return;
