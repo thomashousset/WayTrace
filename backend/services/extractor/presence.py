@@ -306,10 +306,16 @@ class Judge:
 
 def merge_presence(into: dict, entry: dict) -> None:
     """Two readings of one value, each judged: what is said of a value on
-    the pages of both. ``into`` keeps the capture it was first seen on."""
-    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 3, REMOVED: 4, QUIET: 5}
-    mine, theirs = into.get("presence"), entry.get("presence")
-    rank = ranks.get(mine, 2) - ranks.get(theirs, 2)
+    the pages of both. ``into`` keeps the capture it was first seen on, and
+    has its own dates still."""
+    ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 4, REMOVED: 5}
+
+    def _rank(one: dict, other: dict) -> int:
+        if one.get("presence") != QUIET:
+            return ranks.get(one.get("presence"), 2)
+        # As in Judge._presence: it decides unless the other saw the value later.
+        return 3 if (one.get("presence_at") or "")[:7] >= (other.get("last_seen") or "") else 6
+    rank = _rank(into, entry) - _rank(entry, into)
     if rank > 0 or (rank == 0 and (entry.get("presence_at") or "") > (into.get("presence_at") or "")):
         for name in ("presence", "presence_at", "proof", "unread", "quiet_pages"):
             if name in entry:
