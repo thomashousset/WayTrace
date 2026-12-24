@@ -842,6 +842,26 @@ async def list_scans(limit: int = 20, domain: str | None = None) -> list[dict]:
     return out[:limit]
 
 
+async def search_scans(text: str, limit: int = 200, on_event: Callable[[dict], None] | None = None) -> dict:
+    """The saved scans that have a value: an address, a phone number, an
+    account, an identifier, or a part of one. The answer of POST /api/search
+    (docs/API.md). The scans saved before their values were indexed, that no
+    server has indexed since, are indexed first. Nothing is sent anywhere."""
+    import db
+    from services import value_index, value_keys
+    text = (text or "").strip()
+    if len(text) < value_keys.QUERY_MIN:
+        raise InvalidInput(f"type at least {value_keys.QUERY_MIN} characters")
+    path = _database_path()
+    if not path.is_file():
+        return {"query": text, "values": [], "count": 0, "truncated": False, "searched": 0, "waiting": 0, "cut": 0}
+    await db.init_db(str(path))
+    emit = _emitter(on_event)
+    await value_index.catch_up(0, lambda n: n % 50 == 1 and emit(
+        {"event": "step", "step": "Indexing the values of the scans saved earlier..."}))
+    return {"query": text, **await value_index.search(text, None, limit)}
+
+
 _URL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}\Z")
 
 
@@ -1152,6 +1172,7 @@ examples:
       | jq -c 'select(.record == "finding" and .level == "LEAK")'
   python -m waytrace list
   python -m waytrace export <url_id> --format csv -o example.csv
+  python -m waytrace search jane.doe@example.com
 
 exit status:
   0    the report is complete
@@ -1293,6 +1314,23 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--domain", metavar="TEXT", help="only domains containing TEXT")
     ls.add_argument("--format", choices=("text", "json"), default="text")
 
+    se = sub.add_parser("search", parents=[common, reporting], formatter_class=formatter,
+                        help="the saved scans that have a value",
+                        description="The scans of the database that have a value, and when it was there: an "
+                                    "e-mail address, a phone number, an account, an analytics or company "
+                                    "number, a name, or a part of one. Only the values that name somebody or "
+                                    "something are searched, not the paths, the titles or the libraries of a "
+                                    "site. A secret is found by its fingerprint: give the whole of it.",
+                        epilog="examples:\n  python -m waytrace search jane.doe@example.com\n"
+                               "  python -m waytrace search '01 99 00 12 34'\n"
+                               "  python -m waytrace search UA-3812345-1 --format json "
+                               "| jq -r '.values[].scans[].domain' | sort -u\n"
+                               "  python -m waytrace search - < key.txt        a secret, kept out of the "
+                               "shell's history\n\nNothing is sent anywhere: the database is all it reads.")
+    se.add_argument("value", help="what to look for, 3 characters at least; - reads it from stdin")
+    se.add_argument("--limit", type=int, default=200, help="lines at most (default: 200, 1000 at most)")
+    se.add_argument("--format", choices=("text", "json"), default="text")
+
     c = sub.add_parser("categories", formatter_class=formatter,
                        help=f"the {count} categories, with their level and description",
                        description="The extraction categories. The level is the highest one the report "
@@ -1393,6 +1431,8 @@ async def _main(args, out, stderr) -> int:
             return EXIT_OK
         if args.command == "list":
             return await _cmd_list(args, out)
+        if args.command == "search":
+            return await _cmd_search(args, out, progress)
     except WayTraceError as exc:
         progress.say(f"error: {exc.message}", always=True)
         if exc.detail and getattr(args, "verbose", 0):
@@ -1532,6 +1572,37 @@ async def _cmd_list(args, out) -> int:
                      f"{pages:>6}  {r['url_id']}")
     if any(r.get("truncated") for r in rows):
         lines.append("* partial: the scan covers part of its selection")
+    _emit_text(out, "\n".join(lines) + "\n")
+    return EXIT_OK
+
+
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# What became of a value, in the words of the interface.
+_PRESENCE_WORDS = {"present": "still there", "in_last_capture": "still there", "quiet": "not captured since",
+                   "removed": "removed", "page_gone": "page gone", "unread": "not read again"}
+
+
+async def _cmd_search(args, out, progress: Progress) -> int:
+    value = sys.stdin.readline() if args.value == "-" else args.value
+    found = await search_scans(value, limit=args.limit, on_event=progress)
+    if args.format == "json":
+        _emit_text(out, json.dumps(found, ensure_ascii=False, indent=2) + "\n")
+        return EXIT_OK
+    scans = f"{found['searched']} scan{'' if found['searched'] == 1 else 's'}"
+    lines = [] if found["values"] else [f"No value like that in {scans} of {_database_path()}."]
+    width = max([len(s["domain"]) for v in found["values"] for s in v["scans"]] + [0])
+    for v in found["values"]:
+        # Written by a page of somebody else: nothing in it drives the terminal.
+        lines.append(f"{_CONTROL_RE.sub('', v['value'])}  ({v['category']})")
+        for s in v["scans"]:
+            seen = f"{(s['first_seen'] or '?')[:7]} to {(s['last_seen'] or '?')[:7]}"
+            other = f"  as {s['category']}" if s["category"] != v["category"] else ""
+            lines.append(f"  {s['domain']:<{width}}  {seen:<18}  {_PRESENCE_WORDS.get(s['presence'], 'no proof'):<18}"
+                         f"  {s['url_id']}{other}")
+    if found["truncated"]:
+        lines.append(f"... more than {found['count']} lines: type more of the value, or raise --limit")
+    if found["cut"]:
+        lines.append(f"{found['cut']} of the {scans} had more values than are indexed: some may be missing")
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
 
