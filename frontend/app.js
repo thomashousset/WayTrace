@@ -12614,6 +12614,9 @@ function askDeleteMyScan(btn, ev) {
     `<span class="myscans-confirm-q">${esc(t('Delete?'))}</span>`
     + `<button class="btn btn-danger btn-sm myscans-del-yes" type="button" onclick="confirmDeleteMyScan(this, event)">${esc(t('Delete'))}</button>`
     + `<button class="btn btn-ghost btn-sm myscans-del-no" type="button" onclick="cancelDeleteMyScan(this, event)">${esc(t('Keep'))}</button>`;
+  // The button pressed was just replaced: the careful answer takes the focus,
+  // as where a scan is stopped (askStopScan).
+  box.querySelector('.myscans-del-no')?.focus();
 }
 
 function cancelDeleteMyScan(btn, ev) {
@@ -12623,6 +12626,7 @@ function cancelDeleteMyScan(btn, ev) {
   box.classList.remove('confirming');
   box.innerHTML = `<button class="btn btn-ghost btn-icon btn-sm myscans-del" title="${escAttr(box.dataset.label || '')}"`
     + ` aria-label="${escAttr(box.dataset.label || '')}" onclick="askDeleteMyScan(this, event)">${icon('trash', 'ic-sm')}</button>`;
+  box.querySelector('.myscans-del')?.focus();
 }
 
 // Delete a scan the current visitor owns (the url_id is the capability). Only
@@ -12632,6 +12636,7 @@ async function confirmDeleteMyScan(btn, ev) {
   const box = btn.closest('.myscans-actions');
   const urlId = box && box.dataset.uid;
   if (!urlId) return;
+  const at = [...document.querySelectorAll('#my-scans .myscans-actions')].indexOf(box);
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(urlId), { method: 'DELETE' });
     if (!r.ok && r.status !== 404) {
@@ -12639,7 +12644,10 @@ async function confirmDeleteMyScan(btn, ev) {
       showToast(t('Error: ') + (d.detail || r.statusText));
       return;
     }
-    renderMyScans();
+    await renderMyScans();
+    // The line is gone: the one that took its place, or what is left.
+    const left = document.querySelectorAll('#my-scans .myscans-del');
+    if (_r2FocusLost()) (left[Math.min(at, left.length - 1)] || document.querySelector('#my-scans a, #my-scans button'))?.focus();
   } catch (e) {
     showToast(t('Network error: ') + e.message);
   }
