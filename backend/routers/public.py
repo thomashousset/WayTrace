@@ -164,6 +164,10 @@ def _live_to_payload(live: dict) -> dict:
         # seen from one month to another so far (services/strata.py): the page
         # draws the site from it while its pages are being read.
         "live_history": live.get("live_history"),
+        # Of the pages the step counts, those that came from this server's
+        # disk. Absent unless the page cache is on.
+        **({"pages_from_cache": live["pages_from_cache"]}
+           if live.get("pages_from_cache") is not None else {}),
         # Seconds of each step already over, and the pause in progress.
         "timings": timings,
         "archive_pause": pause,
