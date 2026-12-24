@@ -1432,7 +1432,7 @@
     body.wt-export #history-btn,
     body.wt-export #account-btn,
     body.wt-export .wt-fabs,
-    body.wt-export .r2-search-server { display: none; }
+    body.wt-export #r2-vbtn-text { display: none; }
 
     /* History and New scan leave the report, which a file on a disk cannot do.
        They are inert here, so the panel must stop promising them. */
@@ -1984,10 +1984,11 @@
        under its name, and the control of the period. One hue, the accent
         The drawing is an SVG stretched to its box, the words
        around it are HTML and are not. */
-    .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; }
+    .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; container: rp-st / inline-size; }
     .st-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding-inline: var(--gutter); }
     .st-head h2 { font-size: var(--fs-base); font-weight: var(--fw-medium); }
     .st-head p { margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
+    @container rp-st (max-width: 920px) { .st-head p { flex-basis: 100%; margin-left: 0; } }
     .strata { position: relative; --st-h: 100px; --st-foot: 18px; padding-top: var(--sp-2); container: strata / inline-size; }
     /* What stands under the ground: the axis, and the lane of marks if any. */
     .strata:has(> .st-lane) { --st-foot: 33px; }
@@ -2963,22 +2964,24 @@
       body { background: #fff; }
 
       /* Controls print as ink and do nothing on paper. */
-      .navbar, .results-actions, .rp-query, .r2-kbhint,
+      .navbar, .results-actions, .r2-views, .rp-query :is(.wt-menu, .rq-cat, .kbd, .r2-filterx), .r2-search:has(#r2-filter:placeholder-shown),
+      .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
-      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more { display: none !important; }
-      /* The summary prints open, whatever the screen had. */
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty { display: none !important; }
+      /* The words searched and the filters in force stay: a sheet that lists
+         a part of the report says which. */
 
       /* Paper has no viewport to scroll or stick to. And the two-column
          master-detail only works next to a mouse: on a sheet the second
          column lands past the right edge, so the rail becomes a contents
          list above the findings instead of beside them. */
-      .r2-rail, .r2-main, .view, .r2-body {
+      .r2-rail, .r2-main, .view, .r2-body, .rp-query {
         position: static !important; max-height: none !important;
         overflow: visible !important;
       }
       .r2-body { display: block !important; }
-      .r2-rail { width: auto !important; margin-bottom: 18px; }
+      .r2-rail { width: auto !important; margin-bottom: 18px; border: 0; }
       .r2-row, .r2-lane { break-inside: avoid; }
       .dt thead th { position: static !important; }
       h1, h2, h3, .r2-dhead { break-after: avoid; }
