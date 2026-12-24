@@ -42,3 +42,16 @@ page.run('toggleVerPop()'); out.keyboard = open();
 """)
     assert out == {"finger": True, "again": False, "mouse": True, "pressed": True, "left": False, "keyboard": True}
     assert "onmouseenter" not in re.search(r'<div class="home-ver"[^>]*>', INDEX).group(0)
+
+
+@needs_node
+def test_an_address_cut_short_is_an_address_no_page_has():
+    # addresses-that-are-wrong: "#/s/", "#/scope/" and "#/compare/x" showed an
+    # empty page, or a page waiting for an answer nobody had asked for.
+    out = page("""
+for (const hash of ['#/s/', '#/s', '#/scope/', '#/compare/x', '#/compare/', '#/s/abc', '#/scope/a.example', '#/compare/x/y', '#/legal']) {
+  page.run(`navigate(${JSON.stringify(hash)})`);
+  out[hash] = page.el('view-notfound').classList.contains('active');
+}
+""")
+    assert [h for h, gone in out.items() if gone] == ["#/s/", "#/s", "#/scope/", "#/compare/x", "#/compare/"]
