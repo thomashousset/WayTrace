@@ -5,6 +5,7 @@
    says which (services/value_index.py) once the report is on screen; here is
    where it is shown: beside the value, in its detail, in the filters, in the
    search (scan:), in the groups. Nothing is shown when nothing is shared.
+   And the search of a value in every scan, on the page that lists them.
 
    Loaded before app.js, whose state and helpers (_r2, report2State, t, esc,
    nfmt…) are read once a page is shown. An exported report has no server to
@@ -142,6 +143,54 @@ const Crossscan = (() => {
     _r2SyncUrl(false);
   }
 
-  return { read, state, period, link, load, of, domains, known, any, mark, section, rail, railMore, groups, openAt };
+  /* ---- In every scan ----
+     On the page of the scans, the field that filters them by domain also looks
+     for its text among the values of all of them. What is typed goes in the
+     body of the request: in an address it would stay in a log. */
+  const LEAST = 3;
+  let asked = { q: '', seq: 0, d: null, error: false };
+  async function find(text) {
+    const q = String(text || '').trim();
+    asked = { q, seq: asked.seq + 1, d: null, error: false };
+    if (q.length < LEAST) { draw(); return; }
+    const mine = asked.seq;
+    let d = null;
+    try {
+      const r = await fetch(API + '/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q }) });
+      if (r.ok) d = await r.json();
+    } catch (_) {}
+    if (mine !== asked.seq) return;
+    asked.d = d;
+    asked.error = !d;
+    draw();
+  }
+  function draw() {
+    const box = document.getElementById('ms-found');
+    if (!box) return;
+    box.innerHTML = html(asked.q, asked.d, asked.error);
+    box.hidden = !box.innerHTML;
+    document.getElementById('my-scans')?.classList.toggle('is-finding', !!(asked.d && asked.d.values.length));
+  }
+  function html(q, d, error) {
+    if (q.length < LEAST || (!d && !error)) return '';
+    const head = `<h2 class="sec-h">${esc(t('xs.found_h'))}</h2>`;
+    if (error) return head + `<p class="hist-none" role="alert">${esc(t('xs.failed'))}</p>`;
+    const plural = (k, n) => t(n === 1 || (LANG === 'fr' && n === 0) ? k + '1' : k).replace('{n}', nfmt(n));
+    const notes = [d.truncated ? t('xs.truncated').replace('{n}', nfmt(d.count)) : '', d.waiting ? plural('xs.waiting', d.waiting) : '', d.cut ? plural('xs.cut', d.cut) : ''].filter(Boolean).map(s => `<p class="find-note">${esc(s)}</p>`).join('');
+    if (!d.values.length) return head + `<p class="hist-none">${esc(plural('xs.nothing', d.searched).replace('{q}', () => _r2Short(q, 80)))}</p><p class="find-note">${esc(t('xs.what'))}</p>` + notes;
+    const th = (k, cls) => `<th role="columnheader" scope="col" class="${cls}">${esc(t(k))}</th>`, words = q.split(/\s+/);
+    // Two scans of a site are often of one day: the hour tells them apart.
+    const hour = (at) => { const w = new Date(/Z$|[+-]\d\d:?\d\d$/.test(at) ? at : at + 'Z'); return isNaN(w) ? '' : w.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }); };
+    const row = (v, s, i) => { const k = R2_STATE[state(s.presence)], at = String(s.completed_at || '');
+      return `<tr role="row" class="find-row${i ? ' is-again' : ''}"><td role="cell" class="c-val">${i ? `<span class="sr-only">${esc(v.value)}</span>` : `<code>${_r2MarkIn(v.value, words)}</code>`}</td>`
+        + `<td role="cell" class="c-cat">${i && s.category === v.scans[i - 1].category ? '' : esc(catLabel(s.category))}</td>`
+        + `<td role="cell" class="c-dom"><a class="row-link" href="${escAttr(link(s))}">${esc(s.domain)}</a></td><td role="cell" class="c-period">${esc(period(s))}</td>`
+        + `<td role="cell" class="c-state"><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
+        + `<td role="cell" class="c-when"><span class="find-u">${esc(t('xs.scanned'))} </span>${esc(_r2Day(at))} <span class="hist-h">${esc(hour(at))}</span></td></tr>`; };
+    return head + `<table role="table" class="tbl find-t"><thead role="rowgroup"><tr role="row">${th('tb.value', 'c-val')}${th('tb.cat', 'c-cat')}${th('tb.domain', 'c-dom')}${th('xs.seen', 'c-period')}${th('tb.state', 'c-state')}${th('tb.date', 'c-when')}</tr></thead>`
+      + `<tbody role="rowgroup">${d.values.map(v => v.scans.map((s, i) => row(v, s, i)).join('')).join('')}</tbody></table>` + notes;
+  }
+
+  return { read, state, period, link, load, of, domains, known, any, mark, section, rail, railMore, groups, openAt, find, html };
 })();
 if (typeof module !== 'undefined') module.exports = Crossscan;

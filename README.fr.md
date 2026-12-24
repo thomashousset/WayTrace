@@ -269,7 +269,8 @@ vérifier, retenue, écartée, une note).
 Une valeur qu'un autre de vos scans a aussi, sous un autre domaine, le dit : une
 adresse, un compte, un numéro d'entreprise, l'empreinte d'un mot de passe. Sa
 fiche donne le domaine, la période et l'état là-bas, et ouvre l'autre rapport
-sur elle ; `scan:*` dans le champ de recherche les liste toutes. Ce qui est comparé, et ce qui ne
+sur elle ; `scan:*` dans le champ de recherche les liste toutes. La page Mes
+scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
 l'est pas, est dans
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
 
