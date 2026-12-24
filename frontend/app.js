@@ -12623,6 +12623,13 @@ const debouncedPageSearch = _debounce(() => runPageSearch(), 300);
 
 /* ===== KEYBOARD SHORTCUTS ===== */
 
+// One does not type in a box to tick: after ticking the values of a report,
+// the keys are still those of the report.
+function _isTyping(at) {
+  const tag = (at && at.tagName) || '';
+  return tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/^(checkbox|radio)$/.test(at.type));
+}
+
 function showKbHelp() {
   const el = document.getElementById('kb-overlay');
   el.classList.add('visible');
@@ -12637,8 +12644,7 @@ function closeKbHelp() {
 
 document.addEventListener('keydown', (e) => {
   // Skip shortcuts while typing in an input/textarea/select. except Esc
-  const tag = (document.activeElement && document.activeElement.tagName) || '';
-  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  const isTyping = _isTyping(document.activeElement);
 
   if (e.key === 'Escape') {
     // Esc always handled: closes any open drawer/overlay
