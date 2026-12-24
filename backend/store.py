@@ -367,6 +367,10 @@ class JobStore:
             if job.get("status") == "cancelled":
                 fields.pop("status", None)
                 fields.pop("step", None)
+            if "progress" in fields:
+                # The bar never goes back: a download can have a second round
+                # (services/same_content.py), counted from one again.
+                fields["progress"] = max(fields["progress"] or 0, job.get("progress") or 0)
             for key, value in fields.items():
                 if key in job or key == "completed_at":
                     job[key] = value

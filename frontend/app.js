@@ -1082,6 +1082,8 @@ const I18N_EN = {
   'scope.year1': "one year",
   'scope.years': "all {n} years",
   'scope.thin': "Only {n} pages: the report will be thin. Widen the period or pick a deeper level.",
+  'scope.same': "{n} more captures are identical to one of these: not downloaded again, counted at their date.",
+  'scope.same1': "One more capture is identical to one of these: not downloaded again, counted at its date.",
   'scope.now': "starts right away",
   'scope.busy': "starts when the running scan ends",
   'scope.paused': "starts when archive.org's pause ends",
@@ -2325,6 +2327,8 @@ const I18N = {
     'scope.year1': "une année",
     'scope.years': "les {n} années",
     'scope.thin': "Seulement {n} pages : le rapport sera maigre. Élargissez la période ou choisissez une profondeur plus grande.",
+    'scope.same': "{n} autres captures sont identiques à l'une d'elles : pas retéléchargées, comptées à leur date.",
+    'scope.same1': "Une autre capture est identique à l'une d'elles : pas retéléchargée, comptée à sa date.",
     'scope.now': "démarre tout de suite",
     'scope.busy': "démarre à la fin du scan en cours",
     'scope.paused': "démarre à la fin de la pause d'archive.org",
@@ -6176,7 +6180,7 @@ function _scopeSnaps() {
       try { host = new URL(s.url).hostname; } catch (_) { host = ''; }
       const year = parseInt((s.timestamp || '').slice(0, 4), 10);
       const month = (s.timestamp || '').slice(0, 4) + '-' + (s.timestamp || '').slice(4, 6);
-      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path });
+      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path, content: s.content });
     }
   }
   return out;
@@ -6309,9 +6313,24 @@ function _applyBestDensity() {
   updateScopeEstimate();
 }
 
-function _scopeAssembleSelected() {
-  const inScope = _scopeInScope();
-  const dens = SCOPE_DENSITY[scopeDensityIdx];
+/* How many pages of a selection archive.org is asked for. The server reads
+   the captures of one page that are identical once, and counts the others at
+   their date (services/same_content.py); `content` is the number the preflight
+   gives each content, none when it cannot tell. */
+function _scopeAsked(picked) {
+  const seen = new Set();
+  let n = 0;
+  for (const s of picked) {
+    if (s.content != null) { if (seen.has(s.content)) continue; seen.add(s.content); }
+    n++;
+  }
+  return n;
+}
+
+/* The captures the scan is handed, with `asked`: how many of them it will
+   ask archive.org for. */
+function _scopeAssembleSelected(idx = scopeDensityIdx, inScope = _scopeInScope()) {
+  const dens = SCOPE_DENSITY[idx];
   let picked;
   if (!isFinite(dens.perYear)) {
     // Max: fill the cap proportionally to each year's volume, with a floor,
@@ -6331,7 +6350,9 @@ function _scopeAssembleSelected() {
     }
   }
   picked.sort((a, b) => a.ts.localeCompare(b.ts));
-  return picked.map(s => ({ timestamp: s.ts, url: s.url }));
+  const out = picked.map(s => ({ timestamp: s.ts, url: s.url }));
+  out.asked = _scopeAsked(picked);
+  return out;
 }
 
 function renderScopeTimeline() {
@@ -6547,7 +6568,8 @@ function scopePickDepth(idx) {
 
 /* One pass over the selection for what the page measures at once: the count
    each step of the ladder asks for (what _scopeRawCount gives, one step at a
-   time) and the years the selection spans. */
+   time), the pages each depth has archive.org send, and the years the
+   selection spans. */
 function _scopeStats() {
   const inScope = _scopeInScope();
   const byYear = {};
@@ -6555,16 +6577,20 @@ function _scopeStats() {
   const counts = Object.values(byYear);
   const raw = SCOPE_DENSITY.map(d => isFinite(d.perYear)
     ? counts.reduce((a, c) => a + Math.min(c, d.perYear), 0) : inScope.length);
+  const asked = {};
+  for (const d of SCOPE_DEPTHS) asked[d.idx] = _scopeAssembleSelected(d.idx, inScope).asked;
   const years = Object.keys(byYear).map(Number);
-  return { raw, y0: years.length ? Math.min(...years) : null, y1: years.length ? Math.max(...years) : null };
+  return { raw, asked, y0: years.length ? Math.min(...years) : null, y1: years.length ? Math.max(...years) : null };
 }
 
 /* A duration as a range, not a figure: archive.org's speed swings through the
    day, and a "~2 min" that turned into twenty was a promise broken in the
-   first scan. About 0.36 s a page at 10-way concurrency, plus the fixed cost
+   first scan. One request a page, at the rate this instance keeps to at the
+   moment (75 a minute unless archive.org slowed it down), plus the fixed cost
    of the index and the extraction. */
 function _scopeEta(n) {
-  const secs = Math.round(n * 0.36 + 15);
+  const rate = Number((_lastArc || {}).rate_per_minute) || 75;
+  const secs = Math.round(n * 60 / rate + 15);
   const lo = Math.max(1, Math.round(secs / 60)), hi = Math.max(lo + 2, Math.round(secs * 2.5 / 60));
   if (hi < 60) return t('est.range').replace('{a}', lo).replace('{b}', hi);
   const hm = (m) => m < 60 ? t('rp.ago.min').replace('{n}', m)
@@ -6595,8 +6621,9 @@ function _renderScopeDepths(st) {
   }
   SCOPE_DEPTHS.forEach((d, i) => {
     const card = host.children[i];
-    const n = st.raw[d.idx];
+    let n = st.raw[d.idx];
     const over = n > _scopeCap;
+    if (!over) n = st.asked[d.idx];
     const inp = card.querySelector('input');
     inp.checked = scopeDensityIdx === d.idx;
     inp.disabled = over && !inp.checked;
@@ -6684,7 +6711,7 @@ function updateScopeEstimate() {
     return;
   }
   _renderScopeDepths(st);
-  const n = _scopeAssembleSelected().length;
+  const picked = _scopeAssembleSelected(), n = picked.asked, same = picked.length - n;
   const etaTxt = _scopeEta(n);
   // When it starts: after the scans ahead of it, after the one running when
   // there is a single slot (UX-27), after a pause archive.org asked for.
@@ -6730,7 +6757,8 @@ function updateScopeEstimate() {
   el.style.display = '';
   el.innerHTML = `<p class="sum-big"><b class="scope-est-n ${lvl}">${nfmt(shown)}</b> ${esc(pagesW)}</p>`
     + (over ? '' : `<p class="sum-time"><span class="scope-est-t">${esc(etaTxt)}</span>`
-      + (queueTxt ? ` <span class="sum-queue">· ${esc(queueTxt)}</span>` : '') + `</p>`)
+      + (queueTxt ? ` <span class="sum-queue">· ${esc(queueTxt)}</span>` : '') + `</p>`
+      + (same ? `<p class="sum-warn">${esc(t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)))}</p>` : ''))
     + (warn ? `<p class="sum-warn ${lvl}"><span class="scope-est-dot ${lvl}"></span>${esc(warn)}</p>` : '')
     + facts
     + `<p class="sum-compact"><b class="${lvl}">${nfmt(shown)}</b> ${esc(pagesW)} · `

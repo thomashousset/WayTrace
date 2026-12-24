@@ -179,7 +179,8 @@ def test_a_scan_handed_its_captures_uses_the_index_the_scope_page_read(scan):
     down = cap("20141101", W + "/contact", "maintenance")
     caps = [*YEARS, down, OTHER]
     results, _, sent = scan(caps, selected=[YEARS[0], YEARS[2], down, OTHER])
-    assert _said(_jane(results)) == ("present", "2024-06-01") and len(sent) == 4
+    # Of the two captures that share a content, one is asked for.
+    assert _said(_jane(results)) == ("present", "2024-06-01") and len(sent) == 3
 
 
 def test_the_captures_of_an_address_left_out_of_the_selection_stay_out(scan):

@@ -51,7 +51,10 @@ archive.org (CDX API + Wayback Machine)
    counted into the URL inventory (see [URL inventory](#url-inventory)).
 2. **Smart filter** (`services/filters.py`): score each path by OSINT value,
    apply the depth preset and date range, and select a diverse,
-   year-proportional set of snapshots within the cap budget.
+   year-proportional set of snapshots within the cap budget. A scan launched
+   from the scope page is handed its captures instead: the index that page
+   read, still in the cache, tells which are the same bytes at the same URL,
+   and one of each is asked for (`services/same_content.py`).
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.

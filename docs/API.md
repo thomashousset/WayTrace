@@ -41,6 +41,11 @@ converted to punycode. IP addresses are refused (422).
 }
 ```
 
+Each capture of `path_groups[].snapshots` has its `timestamp`, `url`, `digest`
+and `content`: the number of its content, shared by the captures that are the
+same bytes at the same URL (`null` when the index gives no digest). A scan
+handed several of them downloads one.
+
 **Errors:** `503` with `error: "archive_paused"` while requests to archive.org
 are paused, `502` when the index could not be read, with `detail.error` one of
 `archive_paused`, `cdx_refused` (archive.org does not serve this domain),
@@ -119,7 +124,11 @@ Two more fields sit beside `config`:
   exists.
 - `selected_snapshots`: the exact captures to scan, as a list of
   `{ "timestamp": "20200101120000", "url": "http://example.com/page" }`, at
-  most 5000. With it the index is not queried. Each URL must be a plain
+  most 5000. With it the index is not queried. When this instance still holds
+  the index the preflight read, one capture of each content is downloaded and
+  the others count as read, at their date (`meta.pages_deduped`);
+  `"smart_dedup": false` or `"depth": "max"` in `config` downloads them all.
+  Each URL must be a plain
   `http(s)` URL on the scanned domain or one of its subdomains, without a
   `..` path segment, and each timestamp 14 ASCII digits.
 
