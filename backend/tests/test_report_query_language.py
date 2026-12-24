@@ -116,6 +116,18 @@ def test_no_expression_can_hold_the_tab():
 
 
 @needs_node
+def test_repeating_nothing_is_refused_before_it_is_counted():
+    """A group without a character adds no place, so the bound on the places
+    never stopped this one, and a link that carried it froze the tab."""
+    out = module("query.js", r"""
+      const t = performance.now();
+      out = { why: ['((((){9999}){9999}){9999})', '((|){99}){99}', '(?:(){999}){999}x'].map(s => M.expression(s).why), ms: performance.now() - t,
+              ok: ['(){3}a', '\\d{300}', '(ab|cd){20}'].map(s => M.expression(s).why || 'fine') };""")
+    assert out["why"] == ["big"] * 3 and out["ms"] < 500, out
+    assert out["ok"] == ["fine"] * 3
+
+
+@needs_node
 def test_a_search_that_takes_too_long_stops_and_says_so():
     out = page("""page.run("_r2Read.first = (f) => { const t = Date.now(); while (Date.now() - t < 100); return null; }");
       page.run("report2State.filter = 'before:2012'"); page.run('report2Render()');
