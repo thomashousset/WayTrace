@@ -29,6 +29,7 @@ from . import guards, prefilter
 from .helpers import (
     first_group,
     canonicalize_phone_key,
+    email_matches,
     bucket_key,
     is_email_excluded,
     limit_nesting,
@@ -410,7 +411,7 @@ def _whole_emails(txt: str):
     ever wrote. Such a match is preceded, within the same run, by a word
     character; a genuine one is preceded only by punctuation (`--foo@x.com`).
     """
-    for m in EMAIL_RE.finditer(txt):
+    for m in email_matches(txt):
         start = j = m.start()
         while j > 0 and txt[j - 1] in _LOCAL_PART_CHARS:
             j -= 1

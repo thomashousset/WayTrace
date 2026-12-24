@@ -842,14 +842,19 @@ CRYPTO_PATTERNS = {
 # ``123.456.789`` (dots), or ``123456789`` (bare). Mixed/asymmetric
 # formatting like ``867.852832`` is almost always a floating-point
 # number, not a SIREN, and is rejected by the backreference.
-SIREN_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}(?![\d])")
-SIRET_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
-TVA_FR_RE = re.compile(r"\bFR[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
+SIREN_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}(?![\d])")
+SIRET_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
+TVA_FR_RE = re.compile(r"FR(?<!\wFR)[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
 RCS_RE = re.compile(
     r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,
 )
 QUALIOPI_RE = re.compile(r"(?<![A-Za-z0-9])(\d{2})FOR(\d{5})(?:\.(\d+))?(?![A-Za-z0-9])")
+# "R.C.S. Rodez 299 412 759". The dots first: a pattern of its own.
+RCS_DOTTED_RE = re.compile(
+    r"R\.(?<!\w\w\.)\s?C\.\s?S\.?\s{1,3}([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})"
+    r"\s{1,3}(?:[AB]\s{1,3})?(\d{3}[ .]?\d{3}[ .]?\d{3})\b"
+)
 
 # RNCP (Répertoire National des Certifications Professionnelles) -
 # France Compétences certification IDs. Two surface forms:
