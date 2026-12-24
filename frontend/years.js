@@ -83,7 +83,7 @@ const Years = (() => {
     if (!fresh) return;
     const bar = (ev) => { const b = ev.target.closest && ev.target.closest('.yr'); return b && root.contains(b) ? b : null; };
     const year = (b) => Number(b.dataset.y);
-    let from = null, anchor = null;
+    let from = null, last = null, anchor = null;
 
     // Drawn again by the caller: the focus goes back to the year it was on.
     const pick = (a, b, stay) => {
@@ -112,22 +112,22 @@ const Years = (() => {
       const b = bar(ev);
       // A finger scrolls the page; only a mouse or a pen draws a range.
       if (!b || ev.button !== 0 || ev.pointerType === 'touch' || ev.shiftKey) return;
-      from = year(b);
+      from = last = year(b);
     });
     root.addEventListener('pointermove', (ev) => {
       if (ev.pointerType === 'touch') return;
       const b = bar(ev);
       show(b);
-      if (from != null && b && year(b) !== from) mark(from, year(b));
+      if (from != null && b && year(b) !== last) { last = year(b); mark(from, last); }
     });
     root.addEventListener('pointerleave', hide);
     // Released anywhere, over a bar or not, the drag is over.
     document.addEventListener('pointerup', (ev) => {
       if (from == null) return;
-      const a = from, b = bar(ev);
+      const a = from, b = bar(ev), z = b ? year(b) : last;
       from = null;
       // On the bar it started from, it was a click, and the click takes it.
-      if (b && year(b) !== a) { anchor = a; pick(a, year(b)); } else if (!b) pick(a, a);
+      if (!b || z !== a) { anchor = a; pick(a, z); }
     });
     root.addEventListener('click', (ev) => {
       const m = ev.target.closest && ev.target.closest('.yr-mark');
