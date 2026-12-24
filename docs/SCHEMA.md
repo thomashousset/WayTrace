@@ -512,8 +512,8 @@ highlighted), as `python -m waytrace categories` lists them.
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
 | `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates) | LEAK |
-| `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang` | BACKGROUND |
-| `html_titles` | `content`, first 200 characters | `property`, `content` | | CONTEXT |
+| `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang`, `full_length` | BACKGROUND |
+| `html_titles` | `content`, first 200 characters | `property`, `content` | `full_length` | CONTEXT |
 | `jwt_tokens` | `token` (its first 50 characters, then its fingerprint) | `token`, `claims`, `sensitive_claims`, `source` | `alg`, `secret_sha8` | LEAK |
 | `directory_listings` | `path` | `path`, `server_type`, `url` | `entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out` | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | `form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), `full_length`, `variants_left_out` | PIVOT |
@@ -534,7 +534,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `rss_feeds` | `url` | `url`, `feed_type`, `title` | | CONTEXT |
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
 | `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
-| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor` | LEAK |
+| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor`, `key_id` | LEAK |
 | `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | PIVOT |
 | `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
 | `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | CONTEXT |
@@ -777,9 +777,11 @@ the report itself.
     carries both `type` and `platform`.
 12. **Four values are shortened** (`html_comments`, `meta_info`,
     `html_titles` at 200 characters, the value of `hidden_fields` at 40), so
-    two findings can share a `value` in the CSV and in JSON Lines. The full
-    text stays in the finding (`comment`, `content`), and in `attrs`. The CSV
-    and JSON Lines end such a value with `…`.
+    two findings can share a `value` in the CSV and in JSON Lines, which end
+    such a value with `…`. The finding holds more of it (`comment`, `content`,
+    `value`), and so does `attrs`: up to 5,000 characters of a comment, 500 of
+    a hidden value, 300 of a title, 80 to 500 of a meta tag. A text longer than
+    that ends with `…` there too, and the finding has its `full_length`.
 13. **The categories a scan was asked for are not recorded**: a category
     that was not extracted and one that found nothing are both `[]`.
 14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and

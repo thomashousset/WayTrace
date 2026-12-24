@@ -107,10 +107,12 @@ const CaseFile = (() => {
     return out;
   }
   function annotate(text, format, file, findings) {
+    // The server ends a value that is cut with "…", which the page's has not.
+    const of = (category, value) => file.get(category, value) || (value.endsWith('…') ? file.get(category, value.slice(0, -1)) : null);
     if (format === 'jsonl') {
       return text.split('\n').map(l => {
         if (!l) return l;
-        const o = JSON.parse(l), x = o.record === 'finding' ? file.get(o.category, o.value) : null;
+        const o = JSON.parse(l), x = o.record === 'finding' ? of(o.category, String(o.value)) : null;
         if (!x) return l;
         if (x.s) o.review = x.s;
         if (x.n) o.review_note = x.n;
@@ -127,7 +129,7 @@ const CaseFile = (() => {
       const [head, ...body] = rows(text);
       // A cell the server neutralised is the value behind one apostrophe.
       const own = (v) => (v[0] === "'" && _FORMULA.test(v.slice(1)) ? v.slice(1) : v);
-      return [[...head, 'review', 'review_note'], ...body.map(r => { const x = file.get(r[0], own(r[1] || '')) || {}; return [...r, x.s || '', x.n || '']; })]
+      return [[...head, 'review', 'review_note'], ...body.map(r => { const x = of(r[0], own(r[1] || '')) || {}; return [...r, x.s || '', x.n || '']; })]
         .map(r => r.map(_cell).join(',')).join('\r\n') + '\r\n';
     }
     if (format === 'html') {
