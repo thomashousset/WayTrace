@@ -38,7 +38,7 @@ from services.extractor import (
     new_accum, mine_subdomains, process_page, finalize_accum,
     summarize_extraction_limits,
 )
-from services.extractor.helpers import remove_nodes
+from services.extractor.helpers import limit_nesting, remove_nodes
 from services.extractor.url_credentials_extract import mask_url_passwords
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
@@ -62,7 +62,7 @@ def _visible_text(html: str | None) -> str:
     if not html:
         return ""
     try:
-        tree = HTMLParser(html)
+        tree = HTMLParser(limit_nesting(html))
         # Not node.decompose() in a loop: on a tag left open the engine frees
         # tens of thousands of attributes one at a time and rescans the list
         # each time (28 s for a 2 MB page). remove_nodes bounds that case.

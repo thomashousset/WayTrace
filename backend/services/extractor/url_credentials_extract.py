@@ -58,15 +58,35 @@ _PLACEHOLDER_USERS = frozenset({"user", "username", "login", "name", "usr", "foo
 # Where a URL holding a parameter starts, looked for back from the parameter.
 _URL_START_BACK = 600
 _URL_DELIMS = " \t\r\n\"'<>`("
+# How far a URL is read. Written one after the other without a space, a page
+# of URLs is a single run of characters, and each URL of it was read to the
+# end of the run: 208 s for 1 MB of "https://a:b@c.d/". The login is in the
+# first few hundred characters, wherever the address ends.
+_URL_MAX_CHARS = 2048
 
 
 def _sha8(secret: str) -> str:
     return hashlib.sha256(secret.encode("utf-8")).hexdigest()[:8]
 
 
-def _url_at(text: str, scheme_start: int) -> str:
-    end = _URL_END_RE.search(text, scheme_start)
-    return text[scheme_start:end.start() if end else len(text)].rstrip(_TRAILING)
+def _url_at(text: str, scheme_start: int, limit: int = _URL_MAX_CHARS) -> str:
+    stop = min(len(text), scheme_start + limit)
+    end = _URL_END_RE.search(text, scheme_start, stop)
+    return text[scheme_start:end.start() if end else stop].rstrip(_TRAILING)
+
+
+def _whole_logins(logins: list, i: int, start: int) -> int:
+    """How much to read of the URL at ``start``, whose login is ``logins[i]``:
+    _URL_MAX_CHARS, less when that would stop inside the login of another URL
+    written after it without a space. That one is then read on its own, or
+    its password would be left in clear."""
+    stop = start + _URL_MAX_CHARS
+    for later in logins[i + 1:i + 1 + _URL_MAX_CHARS]:
+        if later.start() - 16 >= stop:
+            break
+        if later.end() > stop:
+            return max(logins[i].end(), later.start() - 16) - start
+    return _URL_MAX_CHARS
 
 
 def credentials_in(text: str):
@@ -106,19 +126,22 @@ def mask_url_passwords(text: str) -> str:
     word that was no secret costs nothing."""
     if "@" not in text or "://" not in text:
         return text
-    out, last = [], 0
-    for m in _AUTHORITY_AT_RE.finditer(text):
-        before = _SCHEME_BEFORE_RE.search(text, max(0, m.start() - 16), m.start())
-        if before is None or before.start() < last:
+    # `last`: what is already in `out`. `seen`: read, changed or not.
+    out, last, seen = [], 0, 0
+    logins = list(_AUTHORITY_AT_RE.finditer(text))
+    for i, m in enumerate(logins):
+        before = _SCHEME_BEFORE_RE.search(text, max(seen, m.start() - 16), m.start())
+        if before is None:
             continue
         start = before.start()
-        url = _url_at(text, start)
+        url = _url_at(text, start, _whole_logins(logins, i, start))
         head, sep, rest = url.partition("://")
         masked = head + sep + "://".join(_mask_userinfo(piece) for piece in rest.split("://"))
+        seen = start + len(url)
         if masked != url:
             out.append(text[last:start])
             out.append(masked)
-            last = start + len(url)
+            last = seen
     if not out:
         return text
     out.append(text[last:])
@@ -150,8 +173,9 @@ def mask_strings(value, depth: int = 0):
 def _url_around(text: str, start: int, end: int) -> str:
     lo = max(0, start - _URL_START_BACK)
     cut = max(text.rfind(d, lo, start) for d in _URL_DELIMS)
-    stop = _URL_END_RE.search(text, end)
-    return text[cut + 1 if cut >= lo else lo:stop.start() if stop else len(text)].rstrip(_TRAILING)
+    most = min(len(text), end + _URL_MAX_CHARS)
+    stop = _URL_END_RE.search(text, end, most)
+    return text[cut + 1 if cut >= lo else lo:stop.start() if stop else most].rstrip(_TRAILING)
 
 
 def extract_url_credentials(ctx) -> None:
