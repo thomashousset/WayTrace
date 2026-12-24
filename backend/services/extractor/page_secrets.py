@@ -21,13 +21,18 @@ _INPUT_RE = re.compile(r"<input\b[^<>]{1,4000}>", re.IGNORECASE)
 _ATTRIBUTE_RE = re.compile(r"\b(name|value)\s{0,3}=\s{0,3}(?:\"([^\"]{1,400})\"|'([^']{1,400})'|([^\s\"'<>]{1,400}))", re.IGNORECASE)
 
 
-def hide_secrets(text: str) -> tuple[str, list[str]]:
+def hide_secrets(text: str, met: set[str] | None = None) -> tuple[str, list[str]]:
     """The HTML ``text``, every secret given next to its name masked where it
     stands, and secrets_of(text). What may be a secret and proves nothing is
     masked there too, where the lines and the cells of the page still show
-    that nothing follows it, and is not in the list: it can be a plain word."""
+    that nothing follows it, and is not in the list: it can be a plain word.
+    ``met`` is given both."""
     given = find_all(text)
-    return mask_at(text, given), secrets_of(text, given)
+    secrets = secrets_of(text, given)
+    if met is not None:
+        met.update(secrets)
+        met.update(s.secret for s in given)
+    return mask_at(text, given), secrets
 
 
 def secrets_of(text: str, given: list[Secret] | None = None) -> list[str]:

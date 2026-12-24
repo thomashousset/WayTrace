@@ -78,6 +78,7 @@ META = {
     "last_read": F((STR, NULL)),
     "pages_indexed": F((INT, NULL)),
     "search_partial": F(BOOL),
+    "text_lines": F(BOOL),
     "requests_sent": F((INT, NULL)),
     "connections_opened": F((INT, NULL)),
     "pages_redated": F(INT),

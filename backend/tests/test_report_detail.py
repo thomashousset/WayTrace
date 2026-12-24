@@ -145,10 +145,10 @@ def test_nothing_an_archived_page_wrote_runs_in_the_report():
             for name, value in re.findall(r'\s([a-z-]+)="([^"]*)"', tag):
                 value = htmllib.unescape(value)
                 if name == "href" and not tag.startswith("<use"):
-                    assert re.match(r"https?://", value), value
+                    assert re.match(r"https?://|#/s/", value), value
                 if name.startswith("on"):
                     # A call of the page's own, its arguments literals.
-                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp)\((.*)\)", value, re.S)
+                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave)\((.*)\)", value, re.S)
                     assert call, value
                     args = re.sub(r"(^|, )(?:this(?:\.value)?|event)(?=,|$)", r"\g<1>0", call.group(2))
                     args = re.sub(r"(^|, )'([\w-]*)'(?=,|$)", r'\g<1>"\g<2>"', args)      # a word written in app.js itself
