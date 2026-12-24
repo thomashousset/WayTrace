@@ -183,7 +183,7 @@
       <svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>
       <span class="nav-lang" id="pref-lang" aria-hidden="true"></span>
     </button>
-    <a class="nav-icon nav-hide-sm" id="source-btn" href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub">
+    <a class="nav-icon nav-hide-sm" id="source-btn" href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub" data-i18n-aria="Source on GitHub" data-i18n-title="Source on GitHub">
       <svg class="ic ic-fill" aria-hidden="true"><use href="#i-github"/></svg>
     </a>
   </div>
@@ -586,7 +586,7 @@
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.theme.title">Appearance</h2>
         <p class="setup-desc" data-i18n="setup.theme.desc">The theme new visitors see. Each has a light and a dark version.</p>
-        <div class="seg setup-mode" role="group" aria-label="Light or dark">
+        <div class="seg setup-mode" role="group" aria-label="Light or dark" data-i18n-aria="Light or dark">
           <button type="button" class="seg-opt setup-mode-btn" data-mode="dark" onclick="setupSetMode('dark')" data-i18n="setup.theme.dark">Dark</button>
           <button type="button" class="seg-opt setup-mode-btn" data-mode="light" onclick="setupSetMode('light')" data-i18n="setup.theme.light">Light</button>
         </div>
@@ -716,7 +716,7 @@
            text search; the presence tabs; the filters in force as tokens. -->
       <div class="rp-query" id="r2-query">
         <div class="rq-row rq-row1">
-          <div class="r2-views" role="tablist" aria-label="Report view" onkeydown="report2ViewKey(event)">
+          <div class="r2-views" role="tablist" aria-label="Report view" data-i18n-aria="Report view" onkeydown="report2ViewKey(event)">
             <button id="r2-vbtn-cats" class="r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')" data-i18n="rp.table">Findings</button>
             <button id="r2-vbtn-activity" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')" data-i18n="Timeline">Timeline</button>
             <button id="r2-vbtn-urls" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')" data-i18n="urls.tab">URLs</button>
@@ -730,7 +730,7 @@
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
               <input id="r2-filter" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
                      placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhint"
-                     aria-label="Filter extracted results" oninput="report2Filter(this.value)">
+                     aria-label="Filter extracted results" data-i18n-aria="Filter extracted results" oninput="report2Filter(this.value)">
               <kbd class="kbd" aria-hidden="true">/</kbd>
               <button type="button" class="r2-filterx" id="r2-filterx" onclick="report2FilterClear()" aria-label="Clear the filter" data-i18n-aria="filter.clear" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></button>
             </span>
@@ -777,7 +777,7 @@
            is not announced. -->
       <div class="sr-only" id="r2-live" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- Values ticked in the table, and what can be done with them. -->
-      <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" hidden></div>
+      <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" data-i18n-aria="Selection" hidden></div>
     </div>
     <!-- A star is the one thanks an open-source project can count; asked
          once, under a finished report, never in a popup. -->
@@ -796,10 +796,10 @@
 </div>
 </main>
 
-<aside id="export-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-label="Export findings">
+<aside id="export-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-label="Export findings" data-i18n-aria="Export findings">
   <header class="exp-header">
     <h2 class="exp-title" data-i18n="Export">Export</h2>
-    <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close export"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <div class="exp-body">
     <div class="exp-section">
@@ -827,20 +827,20 @@
 
 <div class="fd-backdrop" id="fd-backdrop" aria-hidden="true" onclick="closeFindingDrawer()"></div>
 
-<aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details">
+<aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details" data-i18n-aria="Finding details">
   <header class="fd-header">
     <h2 class="fd-title" data-i18n="fd.title">Finding</h2>
     <span class="fd-pos" id="fd-pos"></span>
     <button type="button" class="tl-btn btn-icon" onclick="report2Step(-1)" aria-label="Previous" data-i18n-aria="fd.prev"><svg class="ic" aria-hidden="true" style="transform:rotate(180deg)"><use href="#i-chevron-down"/></svg></button>
     <button type="button" class="tl-btn btn-icon" onclick="report2Step(1)" aria-label="Next" data-i18n-aria="fd.next"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
-    <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close details"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <button type="button" class="btn-link fd-back" id="fd-back" onclick="report2Back()" hidden></button>
   <div class="fd-body" id="fd-body"></div>
 </aside>
 
 <div class="kb-overlay" id="kb-overlay" onclick="if(event.target===this)closeKbHelp()">
-  <div class="kb-panel" role="dialog" aria-label="Keyboard shortcuts">
+  <div class="kb-panel" role="dialog" aria-label="Keyboard shortcuts" data-i18n-aria="kb.hint">
     <h2 class="kb-title" data-i18n="kb.title">Keyboard Shortcuts</h2>
     <div class="kb-list">
       <span class="kb-key">t</span><span class="kb-desc" data-i18n="kb.t">Switch to the timeline</span>
