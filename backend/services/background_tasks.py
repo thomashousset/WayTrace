@@ -89,6 +89,9 @@ async def cleanup_loop() -> None:
             purged = await cdx.purge_cache()
             if purged["removed"]:
                 logger.info("Cleanup removed {} cached index files", purged["removed"])
+            # The log names them too.
+            from services import log_files
+            await asyncio.to_thread(log_files.purge_sync)
             from db import maintain
             await maintain()  # PRAGMA optimize + WAL checkpoint
         except asyncio.CancelledError:
