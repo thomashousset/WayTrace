@@ -1029,6 +1029,10 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
     owner_id=None means the anonymous owner, which is the self-hosted build
     where there are no accounts and every scan is unowned. It does NOT mean
     "any owner"; see find_public_demo_scan for the one deliberate exception.
+
+    A scan that chose pages and read none, or saw archive.org refuse most of
+    them, is not one we have: its empty report used to be handed back for as
+    long as it was kept, 14 days, to whoever asked for the domain again.
     """
     if not domain:
         return None
@@ -1045,6 +1049,11 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
             params.append(owner_id)
         sql += " AND COALESCE(source, 'wayback') = ?"
         params.append(source or "wayback")
+        sql += (" AND NOT (CASE WHEN json_valid(meta) THEN"
+                " COALESCE(json_extract(meta, '$.snapshots_analyzed'), 0) > 0"
+                " AND (COALESCE(json_extract(meta, '$.pages_scraped') = 0, 0)"
+                " OR COALESCE(json_extract(meta, '$.pages_blocked'), 0) * 2"
+                " > json_extract(meta, '$.snapshots_analyzed')) ELSE 0 END)")
         sql += " ORDER BY created_at DESC LIMIT 1"
         cur = await db.execute(sql, params)
         row = await cur.fetchone()
