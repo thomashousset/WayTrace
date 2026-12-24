@@ -22,6 +22,10 @@ Les pages viennent d'archive.org, et de Common Crawl si vous l'activez.
 une archive simulée : toutes les valeurs y sont inventées. Les images de cette
 page sont prises hors ligne par [`tools/capture`](tools/capture).</sub>
 
+Pour voir un rapport avant de scanner quoi que ce soit, ouvrez celui d'exemple
+depuis l'accueil : un site fictif, des données inventées, toutes les vues et tous
+les exports. Le guide (`/#/guide`) y suit une enquête.
+
 ## À quoi ressemble une trouvaille
 
 Une ligne de l'export JSON Lines de ce rapport, mise en forme et raccourcie :

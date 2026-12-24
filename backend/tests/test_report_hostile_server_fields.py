@@ -58,7 +58,7 @@ def test_safe_href_lets_only_http_https_and_relative_addresses_through():
     }
     script = "\n".join([
         "const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');",
-        "const escAttr = esc;", _fn("_safeHref"),
+        "const escAttr = esc, IS_EXPORT = false;", (ROOT / "frontend" / "demo.js").read_text(encoding="utf-8"), _fn("_safeHref"),
         f"const cases = {json.dumps(list(cases))};",
         "console.log(JSON.stringify(cases.map(c => _safeHref(c)).concat([_safeHref('https://a/\"onmouseover=\"x')])));",
     ])

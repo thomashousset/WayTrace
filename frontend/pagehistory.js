@@ -124,7 +124,7 @@ const PageHistory = (() => {
   }
   function _capture(c, label) {
     if (!_safeHref(c.capture_url)) return esc(label || c.date);
-    return `<a class="u-cap" href="${_safeHref(c.capture_url)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('ph.open'))}">${esc(label || c.date)}</a>`;
+    return `<a class="u-cap" href="${_safeHref(c.capture_url)}" target="_blank" rel="noopener noreferrer" title="${escAttr(Demo.say('ph.open'))}">${esc(label || c.date)}</a>`;
   }
 
   /* ---- Every page that changed ---- */
@@ -242,7 +242,7 @@ const PageHistory = (() => {
       if (s === 'changed' || s === 'set_aside' || s === 'first') { flush(); out.push(_capHTML(c, host)); } else run.push(c);
     });
     flush();
-    return `<h3 class="ph-h3" id="ph-caps">${esc(t('ph.caps.h'))}</h3><p class="ph-note">${esc(t('ph.caps.d'))}</p>${_periodHTML()}`
+    return `<h3 class="ph-h3" id="ph-caps">${esc(t('ph.caps.h'))}</h3><p class="ph-note">${esc(Demo.say('ph.caps.d'))}</p>${_periodHTML()}`
       + `<table class="dt ph-caps"><caption class="sr-only">${esc(t('ph.caps.h'))}</caption><thead><tr><th scope="col" class="ph-k-date">${esc(t('ph.k.date'))}</th><th scope="col" class="ph-k-text">${esc(t('ph.k.text'))}</th>`
       + `<th scope="col" class="ph-k-del">${esc(t('ph.c.removed'))}</th><th scope="col" class="ph-k-add">${esc(t('ph.c.added'))}</th><th scope="col" class="ph-k-val">${esc(t('ph.k.values'))}</th></tr></thead><tbody>${out.join('')}</tbody></table>`;
   }
@@ -305,7 +305,7 @@ const PageHistory = (() => {
   function _diffHTML(d) {
     const x = kept.diffs.get(_diffKey());
     const caps = new Map(d.captures.map(c => [c.id, c])), a = caps.get(at.a), b = caps.get(at.b);
-    const open = (c) => (c && _safeHref(c.capture_url) ? `<a class="ph-open" href="${_safeHref(c.capture_url)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('ph.open'))}">${esc(t('ph.d.open'))}</a>` : '');
+    const open = (c) => (c && _safeHref(c.capture_url) ? `<a class="ph-open" href="${_safeHref(c.capture_url)}" target="_blank" rel="noopener noreferrer" title="${escAttr(Demo.say('ph.open'))}">${esc(t('ph.d.open'))}</a>` : '');
     const bar = `<div class="ph-bar"><span class="ph-pick">${_select('a', d, at.a)}${open(a)}</span><span class="ph-pick">${_select('b', d, at.b)}${open(b)}</span>`;
     const wrap = (html) => `<div class="ph-diff" id="ph-diff">${html}</div>`;
     if (!x) return wrap(bar + `</div><p class="ph-state">${esc(t('ph.loading'))}</p>`);
