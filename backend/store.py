@@ -117,6 +117,7 @@ class JobStore:
                 # was dropped and the running-scan screen never showed one.
                 "live_counts": None,
                 "live_preview": None,
+                "live_history": None,
                 # Set by a command-line stop (waytrace --keep-partial): the
                 # download is over, and nothing more is asked of archive.org.
                 "stop_requested": False,
@@ -244,6 +245,7 @@ class JobStore:
                 "results": None,
                 "live_counts": None,
                 "live_preview": None,
+                "live_history": None,
                 "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected,
