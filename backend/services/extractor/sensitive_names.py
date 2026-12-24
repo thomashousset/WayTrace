@@ -259,6 +259,18 @@ def document_level(path: str) -> str | None:
     return None
 
 
+def is_sensitive_document(path: str) -> bool:
+    """Whether a document counts among the sensitive files of a site: a leak
+    by its name, or rows of data somebody exported (``export_orders.json``),
+    not every "interne" or "audit" there is."""
+    level = document_level(path)
+    if level != "PIVOT":
+        return level == "LEAK"
+    _folders, name = _split(path)
+    words = set(words_of(_EXTENSIONS_RE.sub("", name)))
+    return not words & _PUBLIC_WORDS and (_ROWS_RE.search(name) is not None or bool(words & _EXPORT_WORDS))
+
+
 @lru_cache(maxsize=4096)
 def archive_level(path: str) -> str | None:
     """The same for an archive (.zip, .tar.gz...): LEAK when it is named for

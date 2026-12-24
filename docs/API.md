@@ -308,7 +308,12 @@ MIME type of any capture.
 name alone (nothing is downloaded for it): `vcs` (`/.git/`, `/.svn/`...),
 `env` (`.env`, `.htpasswd`, `/.ssh/`...), `key_material`, `db_dump`,
 `backup_archive`, `config_backup`, `backup_file`, `config_file`, `logs`,
-`export`, `info_page` (`phpinfo.php`, `server-status`...), `os_artifact`.
+`export` (rows of data somebody exported, and any document named as a leak:
+`liste-mots-de-passe.pdf`), `info_page` (`phpinfo.php`, `server-status`...),
+`os_artifact`. The name of an archive or a document is read as words, as in the
+report: `bakery-menu.zip` and `temoignages-clients.xlsx` are not flagged. Those
+with a copy are findings of `sensitive_paths`
+([SCHEMA.md](SCHEMA.md#what-the-index-answers)).
 A sensitive name served as `page` is most often an error page.
 
 **Bounds.** `URL_INVENTORY_MAX` addresses are kept (25 000 by default; `0`

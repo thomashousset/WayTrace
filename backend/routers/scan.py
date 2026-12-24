@@ -1299,6 +1299,7 @@ async def _scan_pipeline(
             mine_subdomains(pages, domain, accum, cat_set)
         known = await _known_captures(domain, cdx_result, inventory, config, selected_snapshots, cc, use_wb, pages)
         results = await asyncio.to_thread(finalize_accum, accum, categories, known)
+        files_left_out = known.files.left_out if known is not None and known.files is not None else 0
         cdx_result = known = None
         same_content, same_read = identical_captures(accum)
         merge_analytics_ids(results)
@@ -1435,7 +1436,7 @@ async def _scan_pipeline(
             # A value last seen on such a page is not proof that it was removed.
             # Then what a report leaves out for its size: texts cut short,
             # contexts, forms and names past the few kept (extractor/kept.py).
-            "extraction": {**summarize_extraction_limits(pages), **left_out(results)},
+            "extraction": {**summarize_extraction_limits(pages, files_left_out), **left_out(results)},
             # Captures read that are not the page of the site (an anti-robot
             # screen, an outage, an empty application shell), by kind: they
             # prove nothing about the values they lack.
