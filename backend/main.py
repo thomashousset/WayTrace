@@ -27,6 +27,7 @@ from config import settings, APP_VERSION
 from db import init_db
 from routers import health, scan
 from routers import public as public_router
+from routers import crossscan as crossscan_router
 from services import log_files
 from services.background_tasks import queue_worker_loop, cleanup_loop
 from store import store
@@ -536,7 +537,7 @@ _CSP = (
 # kept by a browser or by a cache in between outlives the scan it describes,
 # and would still be served after the scan was deleted.
 _TOKEN_PREFIXES = ("/s/", "/api/s/", "/api/jobs/")
-_TOKEN_PATHS = ("/api/scan", "/api/local-scans")
+_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search")
 
 
 @app.middleware("http")
@@ -568,6 +569,7 @@ app.add_middleware(_HostGuardMiddleware)
 app.include_router(scan.router)
 app.include_router(health.router)
 app.include_router(public_router.router)
+app.include_router(crossscan_router.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
