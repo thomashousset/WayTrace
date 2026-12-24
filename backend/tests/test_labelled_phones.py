@@ -43,3 +43,11 @@ def test_a_french_number_keeps_the_form_it_had():
 ])
 def test_what_no_number_looks_like(html):
     assert _numbers(html) == set()
+
+
+@pytest.mark.parametrize("html,expected", [
+    ("text +1 (646) 555-0177.", {"16465550177"}),
+    ("Call (212) 555-0119. Then wait.", {"2125550119"}),
+])
+def test_a_number_that_ends_a_sentence_is_whole(html, expected):
+    assert _numbers(html) == expected
