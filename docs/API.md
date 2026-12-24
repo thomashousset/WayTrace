@@ -547,7 +547,7 @@ The Settings page in the UI is backed by these. All of them answer `404` when
 | `GET /api/config` | Current value, value at startup, recommended value, bounds and risk zones of every editable setting, grouped. |
 | `PUT /api/config` | `{ "key": value, ... }`: validates, applies while the server runs and stores the values so they survive a restart. Answers `{ "applied": [...], "restart_required": [...] }`, or `400` for an unknown setting, a value out of bounds or a body that is not JSON. |
 | `POST /api/config/reset` | `{ "keys": ["..."] }` drops those stored values, `{}` drops all of them: the settings go back to what the server started with (`.env`). |
-| `POST /api/config/restart` | Restart the server process. |
+| `POST /api/config/restart` | Restart the server process. `409` with `error: "restart_unavailable"` when it runs under `--reload` or `--workers`: the process that started it has to be restarted. |
 | `POST /api/config/complete-setup` | Mark the first-run wizard as done. |
 
 `CORS_ORIGINS`, `EXPOSE_API_DOCS` and `MAX_REQUEST_BODY_BYTES` are not

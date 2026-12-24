@@ -8,6 +8,7 @@ POST /api/config/restart - re-exec the server so restart-required settings take 
 Every endpoint 404s when config_panel_enabled is off (the hosted service).
 """
 import asyncio
+import multiprocessing
 import os
 import sys
 
@@ -145,20 +146,37 @@ async def reset_config(request: Request):
     return {"ok": True}
 
 
+def _runs_under_a_supervisor() -> bool:
+    """True when this process was started by another Python process that keeps
+    it: a worker of `uvicorn --reload` or `--workers`. The supervisor holds
+    the port, and a worker that re-executes the whole command starts a second
+    server on it: "Address already in use", and nothing answers any more."""
+    return multiprocessing.parent_process() is not None
+
+
 async def _reexec_soon() -> None:
     # Let the HTTP response flush, then replace this process with a fresh copy
     # of the exact command that started it. os.execv works the same whether the
     # server runs bare (uvicorn), under Docker, or behind a process manager, so
     # the restart is portable and does not depend on the deployment.
+    # orig_argv and not argv: started as `python -m uvicorn`, argv names a file
+    # inside the package, which does not run as a script.
     await asyncio.sleep(0.4)
-    logger.info("Restarting: re-exec {} {}", sys.executable, sys.argv)
-    os.execv(sys.executable, [sys.executable] + sys.argv)
+    command = [sys.executable, *sys.orig_argv[1:]]
+    logger.info("Restarting: re-exec {}", command)
+    os.execv(sys.executable, command)
 
 
 @router.post("/api/config/restart")
 async def restart_server():
     """Restart the server so restart-required settings take effect. Self-host
-    only (the panel is disabled on the hosted build)."""
+    only (the panel is disabled on the hosted build). Refused under a
+    supervisor, where it used to stop the server for good."""
     _guard()
+    if _runs_under_a_supervisor():
+        raise HTTPException(status_code=409, detail={
+            "error": "restart_unavailable",
+            "message": "This server runs with --reload or --workers and cannot restart itself. "
+                       "Stop it where it was started, and start it again."})
     asyncio.get_event_loop().create_task(_reexec_soon())
     return {"restarting": True}
