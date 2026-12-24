@@ -488,6 +488,10 @@ class _GZipExceptStreamMiddleware(GZipMiddleware):
 # and shrinks about tenfold. Images and fonts are on Starlette's exclusion
 # list, and a response that already carries a Content-Encoding, like the entry
 # files below, is left alone.
+#
+# Inside it, the door of the sample report: it reads what the routes answer.
+from services import demo as _demo
+app.add_middleware(_demo.ReadOnly)
 app.add_middleware(_GZipExceptStreamMiddleware, minimum_size=1024, compresslevel=6)
 
 _STATIC_CACHE = "public, max-age=2592000"  # 30 days for icons/manifest
@@ -571,6 +575,8 @@ app.include_router(health.router)
 app.include_router(public_router.router)
 app.include_router(crossscan_router.router)
 app.include_router(changes.router)
+from routers import demo as demo_router
+app.include_router(demo_router.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 

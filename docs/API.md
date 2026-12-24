@@ -260,7 +260,22 @@ capability needed. Answers under `/api/s/` are sent with
 | `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons, list of captures and index of values included. |
 | `POST /api/search` | The scans that have a value. See [Across scans](#across-scans). |
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
-| `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
+| `GET /api/example-scan` | `url_id` and `domain` of the report the home page offers to whoever has not run a scan, and `invented`: `true` for [the sample report](#the-sample-report), `false` for the latest scan of the domain named by `EXAMPLE_SCAN_DOMAIN`. |
+
+### The sample report
+
+Every instance ships a finished report of a site that does not exist,
+`acme-industries.example`, under the id `demo`, and an earlier scan of it,
+`demo-2022`, to compare it with. Every route under `/api/s/{url_id}` answers for
+them as for a scan, without an account. The company, the people, the keys and
+the captures are invented: `meta.demo` is `true`, and the name of a downloaded
+file starts with `waytrace-sample-invented-data-`.
+
+- They are read-only: any method but `GET` answers `403`, code `sample_report`.
+- They are in no list, count, search across scans or purge.
+- The links to captures, on `web.archive.org` for a scan, are paths of the
+  instance here (`/s/demo/web/{timestamp}/{url}`): a page that says the capture
+  is invented and shows the text the sample keeps of it.
 
 The investigation report (Markdown), the STIX 2.1 bundle and the MISP event have
 no endpoint: the page builds them in the browser, because they carry the notes

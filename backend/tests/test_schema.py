@@ -79,6 +79,7 @@ META = {
     "pages_indexed": F((INT, NULL)),
     "search_partial": F(BOOL),
     "text_lines": F(BOOL),
+    "demo": F(BOOL, required=False),
     "requests_sent": F((INT, NULL)),
     "connections_opened": F((INT, NULL)),
     "pages_redated": F(INT),
@@ -226,6 +227,7 @@ JSONL_SCAN = {
     "limits": F(LIST),
     "duration_seconds": F((NUM, NULL)),
     "findings": F(INT),
+    "demo": F((BOOL, NULL)),
     "pages": F((LIST, NULL)),
 }
 
