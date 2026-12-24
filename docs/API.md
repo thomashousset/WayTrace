@@ -108,8 +108,14 @@ of the future report; the scan itself runs through the queue.
   }
 }
 ```
-Everything except `domain` is optional. `depth` is one of `quick`,
-`standard`, `full`, `max`. Dates are `YYYY-MM`. `source` is the archive read:
+Everything except `domain` is optional. `depth` says how many pages the server
+picks from the index: `quick`, 500 at most, spread over the years; `standard`
+(the default) and `full`, which are the same here, every distinct capture up to
+the instance ceiling (`HOSTED_SNAPSHOT_CEILING`, 3000); `max`, identical
+captures included, 10000 at most and never above that ceiling. These are not
+the depths of the interface, which picks a number of captures per year itself
+and sends them as `selected_snapshots`. Use `cap` for a scan of a given size.
+Dates are `YYYY-MM`. `source` is the archive read:
 `"wayback"` (the default), and, only when `COMMONCRAWL_ENABLED` is set,
 `"commoncrawl"` or `"both"` (one report from the two archives; see
 [ARCHITECTURE.md](ARCHITECTURE.md#common-crawl-a-second-archive-off-by-default)).

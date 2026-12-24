@@ -564,8 +564,10 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                       stop: asyncio.Event | None = None) -> dict:
     """Scan a domain and return its report (the export.json document).
 
-    depth: "quick", "standard" (the default), "full" or "max", as in the
-    interface. cap: most pages to download. date_from, date_to: "YYYY-MM".
+    depth: "quick" (500 pages at most), "standard" (the default) or "full"
+    (the same thing: every distinct capture, up to the instance ceiling),
+    "max" (identical captures too). The interface picks its pages itself, so
+    its depths read fewer. cap: most pages to download. date_from, date_to: "YYYY-MM".
     categories: names from ALL_CATEGORIES, all of them by default (or the
     instance default). exclude_keywords: drop capture URLs containing one of
     these. include_subdomains, exclude_subdomains: host names ("*.name" for
@@ -1198,7 +1200,9 @@ def _parser() -> argparse.ArgumentParser:
     selection = argparse.ArgumentParser(add_help=False)
     group = selection.add_argument_group("what to scan")
     group.add_argument("--depth", choices=("quick", "standard", "full", "max"),
-                       help="how many pages to read, as in the interface (default: standard)")
+                       help="how many pages to read. quick: 500 at most; standard (the default) and full: "
+                            "every distinct capture, up to HOSTED_SNAPSHOT_CEILING; max: identical captures too. "
+                            "The depths of the interface read fewer: use --cap for a size of your own")
     group.add_argument("--from", dest="date_from", metavar="YYYY-MM",
                        help="only captures from this month on")
     group.add_argument("--to", dest="date_to", metavar="YYYY-MM",
