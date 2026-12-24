@@ -742,9 +742,9 @@ const I18N_EN = {
     'ms.pages': 'pages',
     'ms.shared': 'Shared',
   // 2.4 quality-of-life pass.
-  'pres.live_t': 'In the latest capture.',
-  'pres.gone_t': 'Not in the latest captures, with no proof of removal.',
-  'pres.removed_t': 'Gone from its page in a later capture.',
+  'pres.live_t': "In the last known capture of its page.",
+  'pres.gone_t': "Not in the latest captures, with no proof of removal.",
+  'pres.removed_t': "Its page was read again later without it.",
   'feed.more': 'Show the {n} earlier events',
   'cut.t': 'Full value: {v}',
   'scope.customise': 'Open every line',
@@ -936,6 +936,17 @@ const I18N_EN = {
   'rp.tl.log': "Log, newest first",
   'rp.scanned': "Scanned {d}",
   'rp.cats_of': "{c} of {t} categories",
+  'fd.proof': "See the capture that shows it",
+  'pres.say.gone': "Not in the latest captures, with no proof of removal.",
+  'pres.say.unread_missing': "Last seen in {l}, missing on {d}, when its page was last read. {n} later capture(s) not read.",
+  'pres.say.unread': "On its page on {d}, when it was last read. {n} later capture(s) not read.",
+  'pres.say.page_gone': "Last seen in {l}. Its page has not answered since {d}.",
+  'pres.say.removed': "Last seen in {l}, missing on {d}.",
+  'pres.say.live': "Still there on {d}, the last known capture of its page.",
+  'pres.unread_t': "Later captures of its page exist, this scan did not read them.",
+  'pres.page_gone_t': "Its page has answered 404 or a redirection since.",
+  'rp.st.unread': "Not read again",
+  'rp.st.page_gone': "Page gone",
   'note.slug': "Identifier",
   'note.url': "Address",
   'note.pivot_url': "Pivot",
@@ -1386,9 +1397,9 @@ const I18N = {
     'none removed': 'rien de retiré',
     'nothing in this tab': 'rien dans cet onglet',
     'Show fewer events': 'Afficher moins d\'événements',
-    'pres.live_t': 'Présent dans la dernière capture.',
-    'pres.gone_t': 'Absent des dernières captures, sans preuve de retrait.',
-    'pres.removed_t': 'Absent de sa page lors d’une capture ultérieure.',
+    'pres.live_t': "Dans la dernière capture connue de sa page.",
+    'pres.gone_t': "Absente des dernières captures, sans preuve de retrait.",
+    'pres.removed_t': "Sa page a été relue plus tard sans elle.",
     'feed.more': 'Afficher les {n} événements plus anciens',
     'cut.t': 'Valeur complète : {v}',
     'scope.customise': 'Tout déplier',
@@ -2170,6 +2181,17 @@ const I18N = {
     'rp.tl.log': "Journal, du plus récent au plus ancien",
     'rp.scanned': "Scanné le {d}",
     'rp.cats_of': "{c} catégories sur {t}",
+    'fd.proof': "Voir la capture qui le montre",
+    'pres.say.gone': "Absente des dernières captures, sans preuve de retrait.",
+    'pres.say.unread_missing': "Vue pour la dernière fois en {l}, absente le {d}, à la dernière lecture de sa page. {n} capture(s) plus récente(s) non lue(s).",
+    'pres.say.unread': "Sur sa page le {d}, à la dernière lecture. {n} capture(s) plus récente(s) non lue(s).",
+    'pres.say.page_gone': "Vue pour la dernière fois en {l}. Sa page ne répond plus depuis le {d}.",
+    'pres.say.removed': "Vue pour la dernière fois en {l}, absente le {d}.",
+    'pres.say.live': "Encore là le {d}, dernière capture connue de sa page.",
+    'pres.unread_t': "Des captures plus récentes de sa page existent, ce scan ne les a pas lues.",
+    'pres.page_gone_t': "Sa page répond depuis par une erreur 404 ou une redirection.",
+    'rp.st.unread': "Non relue",
+    'rp.st.page_gone': "Page disparue",
     'note.slug': "Identifiant",
     'note.url': "Adresse",
     'note.pivot_url': "Pivot",
@@ -7466,7 +7488,7 @@ let report2State = {
   filter: '',          // value filter, over the whole report
   filterCat: null,     // while the filter holds text: the one category it is restricted to, or null for all
   showEmpty: false,    // rail: reveal the empty categories
-  presence: 'all',     // 'all' | 'live' (present at the last capture) | 'removed' (proved) | 'gone' (undetermined)
+  presence: 'all',     // 'all', or a key of R2_STATE
   period: null,        // {from, to} in years, or null for the whole span
   sort: { col: 'occ', dir: 'desc' },
   selected: null,      // Set of finding positions ticked in the table
@@ -7633,8 +7655,11 @@ function renderReport2(info, findings, job) {
   const idx = new Map();
   findings.forEach((f, i) => idx.set(f, i));
   _r2 = { findings, info, byCat, found, empty, job, lo: 0, hi: 0, byPage, idx, highlights, openIdx: null, multi: false };
+  // Whether this report dates its states: without it they are told by date.
+  _r2.dated = findings.some(f => f.metadata && f.metadata.presence_at);
   _r2.cc = _r2CcScan(info && info.scanMeta);
   _r2Bounds();
+  _r2.states = new Set(findings.map(_r2State));
 
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
   if (!report2State.selected) report2State.selected = new Set();
@@ -7859,7 +7884,7 @@ function _r2ReadUrlState(query) {
   s.filterCat = s.filter.trim() ? name(p.get('in')) : null;
   // "gone" is the undetermined state: not seen at the last capture, and no
   // proof of removal either.
-  s.presence = ['live', 'gone', 'removed'].includes(p.get('p')) ? p.get('p') : 'all';
+  s.presence = Object.keys(R2_STATE).includes(p.get('p')) ? p.get('p') : 'all';
   const y = (v) => (/^\d{4}$/.test(v || '') ? parseInt(v, 10) : null);
   const from = y(p.get('from')), to = y(p.get('to'));
   s.period = (from != null && to != null && from <= to) ? { from, to } : null;
@@ -7882,7 +7907,8 @@ function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
    of both languages, and to a plain word by its value and by whatever the
    extractor noted beside it: a role, a version, the context of a name. */
 const _QUIET_FIELDS = new Set(['first_seen', 'last_seen', 'occurrences', 'source_url', 'source_page_id', 'pages', 'proof', 'presence', 'presence_at', 'unread', 'appeared', 'sources']);
-const R2_STATE_WORDS = { removed: ['removed', 'retiree', 'retire'], live: ['present', 'live', 'there', 'la', 'presente', 'encore-la'], gone: ['gone', 'undetermined', 'unknown', 'indetermine', 'sans-preuve', 'no-proof'] };
+const R2_STATE_WORDS = { removed: ['removed', 'retiree', 'retire'], live: ['present', 'live', 'there', 'la', 'presente', 'encore-la'], page_gone: ['page_gone', 'page-gone', 'page-disparue', 'disparue'],
+  unread: ['unread', 'not-read-again', 'non-relue'], gone: ['gone', 'undetermined', 'unknown', 'indetermine', 'sans-preuve', 'no-proof'] };
 const R2_LEVEL_WORDS = { LEAK: ['leak', 'leaks', 'fuite', 'fuites'], PIVOT: ['pivot', 'lead', 'leads', 'piste', 'pistes'], CONTEXT: ['context', 'contexte'], BACKGROUND: ['background', 'decor'] };
 function _r2Notes(f) {
   const m = f.metadata, out = [];
@@ -7944,16 +7970,46 @@ function _r2PageAt(n) {
 }
 function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).length : (f.occurrences || 1); }
 
-// "Present" = the value's last_seen reaches the archive's latest month.
-function _r2IsLive(f) { const b = _r2Month(f.last_seen); return b != null && b >= _r2.globalHi; }
-// Removed is the server's word, not a date comparison: every page that carried
-// the value was archived again later without it (finalize.resolve_presence).
-// A value that is merely absent from the latest month carries no such claim,
-// and scans made before that check never say "removed" at all.
+/* ---- What became of a value ----
+   The server's word (metadata.presence), each with its date and the capture
+   that shows it (presence_at, proof):
+     live       seen in the last known capture of one of its pages
+     removed    its pages were read again later without it
+     page_gone  its pages have answered 404 or a redirection since
+     unread     later captures of its pages exist, this scan did not read them
+     gone       nothing can be said
+   A report from before these answers only said "removed"; the rest is then
+   told by date, as it was: live when it reaches the last month of the scan. */
+const R2_PRESENCE = { present: 'live', removed: 'removed', page_gone: 'page_gone', unread: 'unread' };
 function _r2IsRemoved(f) { return !!(f.metadata && f.metadata.presence === 'removed'); }
-// One state per value: removed (proved), present (seen at the last capture),
-// or undetermined ('gone': not seen again, and no proof either way).
-function _r2State(f) { return _r2IsRemoved(f) ? 'removed' : (_r2IsLive(f) ? 'live' : 'gone'); }
+function _r2State(f) {
+  const said = f.metadata && f.metadata.presence;
+  if (said && R2_PRESENCE[said]) return R2_PRESENCE[said];
+  if (_r2.dated) return 'gone';
+  const b = _r2Month(f.last_seen);
+  return b != null && b >= _r2.globalHi ? 'live' : 'gone';
+}
+function _r2IsLive(f) { return _r2State(f) === 'live'; }
+// The month a value was found missing: that of the proof, not of its last
+// sight, which can be years before.
+function _r2GoneMonth(f) { return _r2IsRemoved(f) ? _r2Month((f.metadata && f.metadata.presence_at) || f.last_seen) : null; }
+// The capture that settles the state, as a link: one of those read, or an
+// address of the archive this scan did not read.
+function _r2Proof(f) {
+  const p = f.metadata && f.metadata.proof;
+  if (typeof p === 'number') { const c = _r2.job && _r2.job.pages && _r2.job.pages[p - 1] ? _r2PageAt(p) : null; return c ? c.href : ''; }
+  return typeof p === 'string' ? p : '';
+}
+// The state in a sentence, with its dates.
+function _r2StateSay(f) {
+  const m = f.metadata || {}, st = _r2State(f), at = m.presence_at || '';
+  if (!at) return t(R2_STATE[st].tip);
+  // Read again without the value, but not to the end of what the archive
+  // holds: missing then, and nothing is proved of since.
+  const seen = _r2PagesOf(f).reduce((k, p) => (p.ts > k ? p.ts : k), '');
+  const key = st === 'unread' && seen && at.replace(/-/g, '') > seen.slice(0, 8) ? 'unread_missing' : st;
+  return _plural(t('pres.say.' + key).replace('{l}', f.last_seen || '').replace('{d}', at).replace('{n}', nfmt(m.unread || 0)));
+}
 function _r2ApplyPresence(list) {
   const p = report2State.presence;
   return p === 'all' ? list : list.filter(f => _r2State(f) === p);
@@ -7963,11 +8019,13 @@ function _tierName(tier) { return t('lvl.' + String(tier).toLowerCase()); }
 const R2_STATE = {
   live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t' },
   removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t' },
+  page_gone: { cls: 'pagegone', label: 'rp.st.page_gone', tip: 'pres.page_gone_t' },
+  unread: { cls: 'unread', label: 'rp.st.unread', tip: 'pres.unread_t' },
   gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t' },
 };
 function _r2StateTag(f) {
   const s = R2_STATE[_r2State(f)];
-  return `<span class="st-word is-${s.cls}" title="${escAttr(t(s.tip))}"><span class="glyph glyph-${s.cls}" aria-hidden="true"></span>${esc(t(s.label))}</span>`;
+  return `<span class="st-word is-${s.cls}" title="${escAttr(_r2StateSay(f))}"><span class="glyph glyph-${s.cls}" aria-hidden="true"></span>${esc(t(s.label))}</span>`;
 }
 
 /* The period filters, it does not dim: a value stays when the span it was seen
@@ -8056,7 +8114,7 @@ function _r2SortKey(f, col) {
   switch (col) {
     case 'value': return f.value.toLowerCase();
     case 'cat': return _r2TierRank(f.category) * 100 + _r2.found.indexOf(f.category);
-    case 'state': return ({ removed: 0, live: 1, gone: 2 })[_r2State(f)];
+    case 'state': return Object.keys(R2_STATE).indexOf(_r2State(f));
     case 'first': return f.first_seen || '';
     case 'last': return f.last_seen || '';
     case 'src': return _r2SrcDate(f) || '';
@@ -8440,7 +8498,8 @@ function _r2YearCounts(rows) {
     const ya = Math.floor(a / 12) - lo, yb = Math.floor((b == null ? a : b) / 12) - lo;
     for (let y = Math.max(0, ya); y <= Math.min(n - 1, yb); y++) alive[y] += 1;
     if (ya >= 0 && ya < n) up[ya] += 1;
-    if (_r2IsRemoved(f) && yb >= 0 && yb < n) down[yb] += 1;
+    const gone = _r2GoneMonth(f), yd = gone == null ? -1 : Math.floor(gone / 12) - lo;
+    if (yd >= 0 && yd < n) down[yd] += 1;
   }
   return { lo, hi, n, alive, up, down };
 }
@@ -8570,7 +8629,8 @@ function report2RenderRail() {
   const emptyLink = (c) => `<div class="r2-rlink zero${s.openCat === c ? ' on' : ''}" role="button" tabindex="0" data-fk="cat:${escAttr(c)}" onclick="report2OpenCat(${jsArg(c)}, true)" onkeydown="report2RailKey(event,${jsArg(c)})">
       <span class="r2-rname">${esc(catLabel(c))}</span><span class="r2-c">0</span></div>`;
   // The states, with what each would show given the other filters.
-  const by = { removed: 0, live: 0, gone: 0 };
+  const by = {};
+  for (const k of Object.keys(R2_STATE)) by[k] = 0;
   { const p = s.presence; s.presence = 'all';
     try { for (const f of _r2List().rows) by[_r2State(f)] += 1; } finally { s.presence = p; } }
   const state = (key) => `<button type="button" class="r2-rlink${s.presence === key ? ' on' : ''}${by[key] ? '' : ' scrub-empty'}" data-fk="pres:${key}" aria-pressed="${s.presence === key}" title="${escAttr(t(R2_STATE[key].tip))}" onclick="report2SetPresence(${jsArg(key)})">`
@@ -8591,7 +8651,7 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
-    + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${state('live')}${state('removed')}${state('gone')}</div>`
+    + `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>`
     + groups
     + (_r2.empty.length ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
@@ -9744,7 +9804,7 @@ function report2TimelineHTML() {
   const ev = [];
   for (const f of dated) {
     ev.push({ mi: _r2Month(f.first_seen), kind: 'up', f });
-    if (_r2IsRemoved(f) && f.last_seen) ev.push({ mi: _r2Month(f.last_seen), kind: 'down', f });
+    if (_r2GoneMonth(f) != null) ev.push({ mi: _r2GoneMonth(f), kind: 'down', f });
   }
   ev.sort((x, y) => y.mi - x.mi || (x.kind === 'down' ? -1 : 1));
   const cap = report2State.feedAll ? ev.length : R2_LOG;
@@ -10481,7 +10541,6 @@ function report2NearAll() { _fdAll = true; const f = _r2.findings[_r2.openIdx]; 
 function renderFindingDrawer(finding) {
   const body = document.getElementById('fd-body');
   const f = finding, m = f.metadata || {};
-  const state = R2_STATE[_r2State(f)];
   const pages = _r2PagesOf(f);
   const day = (ts) => /^\d{8}/.test(ts) ? `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}` : String(ts || '');
   const line = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : '';
@@ -10495,7 +10554,7 @@ function renderFindingDrawer(finding) {
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
-    + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(t(state.tip))}</span>`)
+    + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(_r2StateSay(f))}${_safeHref(_r2Proof(f)) ? ` <a href="${_safeHref(_r2Proof(f))}" target="_blank" rel="noopener">${esc(t('fd.proof'))}</a>` : ''}</span>`)
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
     // Whatever the extractor noted beside the value, by the name it gave it.
