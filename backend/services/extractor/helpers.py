@@ -359,13 +359,17 @@ _TAG_RE = re.compile(r"<(?:(!--)|(/?)([a-zA-Z][a-zA-Z0-9:_-]*))")
 # Elements whose content is not markup, read up to their closing tag.
 _RAW_TEXT_ENDS = {name: re.compile(rf"</{name}(?![a-z0-9])", re.IGNORECASE) for name in (
     "script", "style", "textarea", "title", "iframe", "xmp", "noembed", "noframes")}
+# In an <svg> or a <math> they hold markup like any other, and "/>" closes a
+# tag. Whether the engine is still in one, only it can say on a page made to
+# mislead: past this many tags passed over on that account, they count.
+_MAX_TAGS_PASSED_OVER = 5_000
 # Elements that do not nest: they have no content, or another one of them
 # closes the first (a page of ten thousand <p> or <li> is three levels deep).
 # Links and forms are among them, so none is ever taken out.
 _FLAT_TAGS = frozenset({
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
     "p", "li", "dt", "dd", "option", "optgroup", "tr", "td", "th", "thead", "tbody", "tfoot", "colgroup",
-    "caption", "rt", "rp", "a", "form", "button", "html", "head", "body", "frame", "frameset", "plaintext",
+    "caption", "a", "form", "button", "html", "head", "body", "frame", "frameset", "plaintext",
 })
 
 
@@ -386,7 +390,7 @@ def limit_nesting(html: str) -> str:
     start = pos = 0
     open_tags: list[tuple[str, bool]] = []      # (name, left out)
     counts: dict[str, int] = {}
-    depth = 0
+    depth = passed_over = self_closed = 0
     while True:
         tag = _TAG_RE.search(html, pos)
         if tag is None:
@@ -399,17 +403,24 @@ def limit_nesting(html: str) -> str:
         if comment:
             continue
         name = name.lower()
-        if name in _RAW_TEXT_ENDS:
-            if not closing:
-                close = _RAW_TEXT_ENDS[name].search(html, pos)
+        if name in _RAW_TEXT_ENDS and passed_over <= _MAX_TAGS_PASSED_OVER:
+            if closing:
+                continue
+            close = _RAW_TEXT_ENDS[name].search(html, pos)
+            if "svg" in counts or "math" in counts:
+                passed_over += sum(1 for _ in _TAG_RE.finditer(html, pos, close.start() if close else len(html)))
+            if passed_over <= _MAX_TAGS_PASSED_OVER:
                 if close is None:
                     break
                 pos = close.start()
-            continue
-        if name in _FLAT_TAGS:
+                continue
+        # In a <template>, a form does not close the one before it.
+        if name in _FLAT_TAGS and not (name == "form" and counts.get("template")):
             continue
         if html[end - 1] == "/" and (counts.get("svg") or counts.get("math")):
-            continue                 # <path ... />: closed there, and nowhere else
+            self_closed += 1         # <path ... />: closed there, and nowhere else
+            if self_closed <= _MAX_TAGS_PASSED_OVER:
+                continue
         if not closing:
             left_out = depth >= MAX_NESTING
             open_tags.append((name, left_out))
