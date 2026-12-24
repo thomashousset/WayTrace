@@ -18,12 +18,14 @@ Client (Browser / curl)
 │  ├── public.py     /s/{url_id}, search,      │
 │  │                 exports, URL inventory,   │
 │  │                 comparison, local scans   │
+│  ├── crossscan.py  values shared by scans    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
 │  ├── store.py   in-memory job index + queue  │
 │  └── db.py      SQLite (jobs, findings,      │
 │                 page FTS, URL inventories,   │
+│                 values shared by the scans,  │
 │                 app_state KV)                │
 ├──────────────────────────────────────────────┤
 │  Scan Pipeline (run_scan)                    │
@@ -114,6 +116,35 @@ nothing: the rows are the ones the index request brings anyway.
   page was not read again" from "this page was read again without the
   value". The categories each scan searched (`meta.categories_searched`,
   `services/scan_scope.py`) are what tells "not found" from "not looked for".
+
+## Values shared by the scans
+
+A value found on two sites ties them: `services/value_index.py` keeps, for each
+scan, those that name somebody or something, so that a report says which of its
+values the other scans have, and the history finds a value in all of them.
+
+- **What is kept.** `services/value_keys.py` reads the findings and gives each
+  its keys: a kind, and a normal form (a phone number with its country code, the
+  SIREN of any French company number, an e-mail in lower case, an account without
+  the address around it). Every category of the registry is either read there or
+  left out with a reason, and a test holds it to that. A secret has its
+  fingerprint for a key, and nothing else of it is written.
+- **When.** Once the scan is saved, in a transaction of its own that never costs
+  the save. Scans saved before are indexed one at a time by the hourly
+  housekeeping (`value_index.catch_up`), which first runs when the server
+  starts, beside it: the row of `scan_index` says that a scan is done, so an
+  interruption costs one scan. Raising `value_index.VERSION` has them all read
+  again the same way.
+- **How much.** 5000 values a scan at most, the secrets and the accounts first
+  when there are more. Measured on 500 scans of 20 000 values, all at that limit
+  (2.5 million rows, 0.46 GB): 0.15 s for a text anywhere in a value, 0.1 s for
+  what one report shares with the others; 0.14 s added to the end of a scan.
+- **Whose.** Every query starts from the scans of one owner (`_MINE`), given by
+  one function of the router (`crossscan._asker`). The owner is read in `jobs`
+  and not copied in the index.
+- **Until when.** Deleted with the scan, in the same transaction, and swept with
+  the expired ones. An HTML export carries none of it: it would name the other
+  domains to whoever the file is given to.
 
 ## Downloading the pages
 
@@ -349,7 +380,8 @@ asks clients to keep.
   full-text search over the scraped pages, the URL inventory of each scan
   (`scan_urls`), the captures it read (`scan_captures`), its icons
   (`scan_favicons`), the pages on disk it justifies (`scan_kept_pages`, empty
-  by default), the incidents met at archive.org (`archive_events`), and an
+  by default), the values it may share with the others (`scan_index`,
+  `scan_values`), the incidents met at archive.org (`archive_events`), and an
   `app_state` key/value table (instance settings, runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.

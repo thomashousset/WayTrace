@@ -11,7 +11,8 @@ step, no third-party host.
   `query.js`, the language of the search field; `pivots.js`, what links two
   findings and where to look one up; `casefile.js`, what the reader decided of
   each finding, kept in the browser; `eras.js`, the periods of a site;
-  `display.js`, how a report is laid out. Loaded before `app.js`.
+  `crossscan.js`, what the other scans have too and the search of a value in all
+  of them; `display.js`, how a report is laid out. Loaded before `app.js`.
 - `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
 - `icons/`, `manifest.webmanifest`, `robots.txt`.
 

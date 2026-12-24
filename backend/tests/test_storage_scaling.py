@@ -70,13 +70,14 @@ async def _fetch(sql, *params):
 async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     versions = [v for v, _sql in db.MIGRATIONS]
     # 23 (the URL inventories), 24 (jobs.source, the archive a scan read),
-    # 25 (the favicons a scan kept), 26 (the captures it read) and 27 (the
-    # pages on disk it justifies) came after them: see
+    # 25 (the favicons a scan kept), 26 (the captures it read), 27 (the
+    # pages on disk it justifies) and 28 (the values it may share with the
+    # others) came after them: see
     # test_url_inventory_storage.py, test_commoncrawl_scan.py,
-    # test_favicons_served_by_the_instance.py, test_captures_per_value.py and
-    # test_page_cache.py.
-    assert versions == sorted(versions) and versions[-7:] == [21, 22, 23, 24, 25, 26, 27]
-    assert {21, 22, 23, 24, 25, 26, 27} <= db._IDEMPOTENT_MIGRATIONS
+    # test_favicons_served_by_the_instance.py, test_captures_per_value.py,
+    # test_page_cache.py and test_value_index.py.
+    assert versions == sorted(versions) and versions[-8:] == [21, 22, 23, 24, 25, 26, 27, 28]
+    assert {21, 22, 23, 24, 25, 26, 27, 28} <= db._IDEMPOTENT_MIGRATIONS
     await db.index_scan_pages("s1", _pages("alpha"))
     # Applied a second time over themselves, as after a start interrupted
     # between a migration and the version it stamps.

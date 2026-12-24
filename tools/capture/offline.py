@@ -53,7 +53,7 @@ PREFIX = "/__capture__/"
 # "commoncrawl" turns the second archive on, scans the main domain from both,
 # and turns it off again before "starting": the other screens show a stock
 # instance, where Common Crawl is off.
-STATES = ("fresh", "empty", "seeded", "commoncrawl", "starting", "live")
+STATES = ("fresh", "empty", "seeded", "related", "commoncrawl", "starting", "live")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -842,6 +842,16 @@ class CaptureServer:
         self.ids["missing"] = "this-scan-does-not-exist"
         self.ids["nourls"] = store_module.generate_url_id()
         self._call(self._save_without_inventory(self.ids["nourls"]))
+
+    def _enter_related(self) -> None:
+        """Two sites that share values with the main one: what its report, and
+        the search of the history, say of the other scans."""
+        self.ids["supplier"] = self._scan(synthetic.SUPPLIER_DOMAIN)
+        self.ids["sister"] = self._scan(synthetic.SISTER_DOMAIN)
+        # The scans written straight to the database, which the hourly pass
+        # would index.
+        from services import value_index
+        self._call(value_index.catch_up(0))
 
     def _check_rich_report(self) -> None:
         """The rich report is only useful while the extractors still find
