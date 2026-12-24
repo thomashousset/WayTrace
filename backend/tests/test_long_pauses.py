@@ -34,9 +34,11 @@ def _in(seconds):
     return format_datetime(datetime.now(timezone.utc) + timedelta(seconds=seconds), usegmt=True)
 
 
-@pytest.mark.parametrize("asked,pause", [("3600", 3600), ("86400", 3600), (_in(1200), 1190), ("900", 900)],
+@pytest.mark.parametrize("asked,pause", [("3600", 3600), ("86400", 3600), (1200, 1190), ("900", 900)],
                          ids=["an-hour", "a-day", "a-date", "15-min"])
 def test_no_request_leaves_before_the_time_asked_for(monkeypatch, asked, pause):
+    if isinstance(asked, int):
+        asked = _in(asked)       # a date, that many seconds from now
     archive = FakeArchive(lambda n, url: FakeResponse(429, {"Retry-After": asked}) if n == 1
                           else FakeResponse(), latency=0.5).install(monkeypatch, scraper)
 

@@ -577,7 +577,7 @@ async def scrape_snapshots(
             logger.warning(
                 "archive.org {} {} requests of job {} for {} pages "
                 "downloaded: not asking for the pages left",
-                "does not serve the pages of" if kind == "excluded" else "cut or refused",
+                "answered 'excluded' to" if kind == "excluded" else "cut or refused",
                 _cuts[kind], job_ref(job_id), _cuts["ok"],
             )
 

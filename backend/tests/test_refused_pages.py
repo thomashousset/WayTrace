@@ -209,10 +209,23 @@ def test_a_404_or_a_page_in_between_ends_the_run():
             assert archive_health.record_refused_answer(f"http://ex.com/{i}") is False
         good()
     assert archive_health.record_refused_answer("http://ex.com/x") is False
-    # The same address again adds nothing: it may be the address.
-    for _ in range(5):
+    # The same address again weighs less: it may be the address.
+    for _ in range(archive_health._REFUSED_ANSWERS_ANY - 2):
         assert archive_health.record_refused_answer("http://ex.com/x") is False
     assert not archive_health.is_hard_block()
+    assert archive_health.record_refused_answer("http://ex.com/x") is True
+
+
+def test_a_site_of_one_page_meets_the_wall_too(monkeypatch, journal):
+    """A hundred captures of the home page: one address, and as many 403."""
+    archive = FakeArchive(lambda n, url: FakeResponse(403), latency=0.5).install(monkeypatch, scraper)
+    captures = [{"timestamp": f"20{i // 12 + 10}{i % 12 + 1:02d}01000000", "url": "http://ex.com/"} for i in range(100)]
+
+    async def main(loop):
+        return await scraper.scrape_snapshots(captures, "job", deadline=loop.time() + 3300)
+    pages = run_virtual(monkeypatch, main)
+    assert len(archive.sent) <= archive_health._REFUSED_ANSWERS_ANY + 2
+    assert all(p["error"] == "blocked" for p in pages)
 
 
 def test_a_second_run_of_refusals_pauses_twice_as_long(monkeypatch):
