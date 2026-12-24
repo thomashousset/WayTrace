@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
-from services import archive_events, archive_health, archive_rate, maintenance
+from services import archive_events, archive_health, archive_rate, maintenance, page_cache
 from services import sources as scan_sources
 from store import store
 
@@ -77,6 +77,7 @@ async def diagnostics():
         },
         "queue": {"active": len(store.active), "waiting": len(store.waiting)},
         "index_cache": await cdx.cache_stats(),
+        **({"page_cache": await page_cache.stats()} if page_cache.enabled() else {}),
         "last_scans": archive_events.recent_scans(),
         # Common Crawl's lanes, apart from archive.org's figures above.
         **({"commoncrawl": _commoncrawl_diagnostics()} if settings.commoncrawl_enabled else {}),
@@ -184,6 +185,9 @@ async def service_status():
             # "commoncrawl" when COMMONCRAWL_ENABLED is set. The scan form
             # offers the choice only when there is one.
             "sources": scan_sources.available(),
+            # Only when pages are kept on disk: a scan may then take less
+            # time than its number of pages says.
+            **({"page_cache": True} if page_cache.enabled() else {}),
         },
         **({"commoncrawl": _commoncrawl_status()} if settings.commoncrawl_enabled else {}),
     }

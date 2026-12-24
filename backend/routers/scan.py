@@ -303,6 +303,7 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
         "pages_selected": meta.get("snapshots_analyzed"),
         "pages_scraped": meta.get("pages_scraped"),
         "pages_failed": meta.get("pages_failed"),
+        **({"pages_from_cache": meta["pages_from_cache"]} if "pages_from_cache" in meta else {}),
         "connections_opened": meta.get("connections_opened"),
         "duration_seconds": meta.get("scan_duration_seconds"),
         "archive": archive,
@@ -313,11 +314,13 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
     def _pairs(values: dict) -> str:
         return " ".join(f"{k}={v}" for k, v in values.items()) or "none"
     logger.info(
-        "Scan summary for job {}: status={}{} pages={}/{} failed={} | archive.org: requests [{}] "
+        "Scan summary for job {}: status={}{} pages={}/{}{} failed={} | archive.org: requests [{}] "
         "connections={} incidents [{}] rate cuts={} pauses={} ({}s) rate avg={}/min end={}/min | "
         "time [{}] total={}s",
         summary["job"], status, f" ({summary['error']})" if summary["error"] else "",
-        summary["pages_scraped"], summary["pages_selected"], summary["pages_failed"],
+        summary["pages_scraped"], summary["pages_selected"],
+        f" from_cache={summary['pages_from_cache']}" if "pages_from_cache" in summary else "",
+        summary["pages_failed"],
         _pairs(archive["requests"]), summary["connections_opened"], _pairs(archive["incidents"]),
         archive["refusals"], archive["pauses"], archive["paused_seconds"],
         archive["rate_avg_per_minute"], archive["rate_end_per_minute"],
@@ -521,7 +524,9 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
         except Exception:
             logger.exception("Failed to persist job {} to DB", job_ref(job_id))
 
-    duration = time.time() - start
+    # A scan whose pages came from this server's disk says nothing of how long
+    # the next one takes: it is left out of the average the queue announces.
+    duration = None if (live.get("meta") or {}).get("pages_from_cache") else time.time() - start
     await store.finish_job(job_id, duration_seconds=duration)
 
 
@@ -1566,6 +1571,10 @@ async def _scan_pipeline(
             # Pages archive.org answered with another capture than the one
             # asked for, each dated by the capture received.
             "pages_redated": scrape_stats.get("redated", 0),
+            # Of the pages scraped, those an earlier scan had left on this
+            # server's disk, not asked for again. Absent when the page cache
+            # is off (services/page_cache.py).
+            **({"pages_from_cache": scrape_stats["from_cache"]} if "from_cache" in scrape_stats else {}),
             "pages_deduped": pages_deduped,
             # Captures not downloaded that have the content of one that was
             # read, and so count as read at their date; and the day of the
