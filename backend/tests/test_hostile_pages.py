@@ -27,6 +27,10 @@ SHAPES = {
     "users-in-a-row": "https://a@c.d/",
     "secrets-in-a-row": "https://c.d/?api_key=abcdef12345&",
 }
+# What comes before the tags never closed, so that they are not where they seem.
+OPENINGS = {
+    "application-shell": ('<div id="root">', "<div>"),      # not_the_page.py parses it too
+}
 
 
 def _read(html):
@@ -48,6 +52,16 @@ def test_twice_the_page_takes_about_twice_the_time(unit):
     small, large = ("<html><body>" + unit * (size // len(unit)) for size in (75_000, 300_000))
     # Four times the page: 4 is linear, 16 quadratic. Judged on the ratio,
     # and measured again before failing, as in test_extractor_linearity.
+    for attempt in range(3):
+        ratio = _seconds(large) / max(_seconds(small), 0.02)
+        if ratio < 8:
+            return
+    pytest.fail(f"{ratio:.1f} times the time for four times the page")
+
+
+@pytest.mark.parametrize("opening,unit", OPENINGS.values(), ids=OPENINGS.keys())
+def test_no_opening_hides_the_tags_never_closed(opening, unit):
+    small, large = (opening + unit * (size // len(unit)) for size in (60_000, 240_000))
     for attempt in range(3):
         ratio = _seconds(large) / max(_seconds(small), 0.02)
         if ratio < 8:

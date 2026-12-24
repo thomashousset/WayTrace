@@ -17,7 +17,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import remove_nodes
+from .helpers import limit_nesting, remove_nodes
 
 CHALLENGE, OUTAGE, SHELL = "challenge", "outage", "shell"
 
@@ -63,7 +63,7 @@ _MESSAGE_MAX_CHARS = 60_000
 
 def _visible_text(html: str) -> str:
     try:
-        tree = HTMLParser(html)
+        tree = HTMLParser(limit_nesting(html))
         remove_nodes(tree.css("script, style, noscript, template"))
         root = tree.body
         return re.sub(r"\s+", " ", root.text(separator=" ", strip=True)).strip() if root is not None else ""
