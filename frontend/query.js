@@ -23,8 +23,9 @@
    interface, so a query can be sent to somebody who reads the other one.
 
    This file parses and matches; it knows findings only through the reader it
-   is given. Nothing it is handed is ever run: an expression that could take
-   exponential time is refused, since a query also arrives by address. */
+   is given. Nothing it is handed is ever run: a query also arrives by
+   address, so its expressions go through the engine below, whose time grows
+   with the text and never with the number of ways to match it. */
 const Query = (() => {
   const FIELDS = {
     cat: ['cat', 'category', 'categorie', 'catégorie'],
@@ -56,11 +57,163 @@ const Query = (() => {
     return mo >= 1 && mo <= 12 ? [y + mo - 1, y + mo - 1] : null;
   }
 
-  // A quantifier applied to a group that already holds one: (a+)+, (a|b*)*.
-  const EXPLOSIVE = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*[+*{]|\([^()]*\|[^()]*\)\s*[+*]/;
-  function _regex(src) {
-    if (!src || src.length > 200 || EXPLOSIVE.test(src) || /\\[1-9]/.test(src)) return null;
-    try { return new RegExp(src, 'iu'); } catch (_) { try { return new RegExp(src, 'i'); } catch (_e) { return null; } }
+  /* ---- Expressions ----
+     Not the browser's own: it goes back over a text once per way to match
+     it, and "\w+a\w+a\w+a\w+!" on five hundred letters holds the tab for
+     minutes. A list of patterns to refuse always misses some. This one
+     follows every way at once, a step per character, whatever the pattern:
+     classes, groups, alternatives, repetitions, ^ $ \b. What it does not know
+     (a back-reference, a look-around) is refused and said. */
+  const RE_MAX = 120;          // characters of an expression
+  const STATES_MAX = 400;      // places it can be in at once, repetitions unrolled
+  const TEXT_MAX = 2000;       // characters of a value it reads
+  const DIGIT = [[48, 57]], WORD = [[48, 57], [65, 90], [95, 95], [97, 122]], BREAK = [[10, 10], [13, 13], [0x2028, 0x2029]];
+  const SPACE = [[9, 13], [32, 32], [160, 160], [0x1680, 0x1680], [0x2000, 0x200a], [0x2028, 0x2029], [0x202f, 0x202f], [0x205f, 0x205f], [0x3000, 0x3000], [0xfeff, 0xfeff]];
+  class Refused extends Error { constructor(why) { super(why); this.why = why; } }
+
+  function _outside(ranges) {
+    const out = [];
+    let at = 0;
+    for (const [a, b] of ranges) { if (a > at) out.push([at, a - 1]); at = b + 1; }
+    if (at <= 0xffff) out.push([at, 0xffff]);
+    return out;
+  }
+  // The characters of a set, case ignored, as a function of their code.
+  function _set(ranges, neg) {
+    const raw = (c) => ranges.some(r => c >= r[0] && c <= r[1]);
+    const has = (c) => {
+      const ch = String.fromCharCode(c), l = ch.toLowerCase(), u = ch.toUpperCase();
+      return (raw(c) || (l.length === 1 && raw(l.charCodeAt(0))) || (u.length === 1 && raw(u.charCodeAt(0)))) !== !!neg;
+    };
+    const low = new Uint8Array(256);
+    for (let c = 0; c < 256; c++) low[c] = has(c) ? 1 : 0;
+    return (c) => (c < 256 ? low[c] === 1 : has(c));
+  }
+
+  function _tree(src) {
+    let i = 0;
+    const alt = () => {
+      const list = [seq()];
+      while (src[i] === '|') { i++; list.push(seq()); }
+      return list.length > 1 ? { t: 'alt', list } : list[0];
+    };
+    const seq = () => { const list = []; while (i < src.length && src[i] !== '|' && src[i] !== ')') list.push(piece()); return { t: 'seq', list }; };
+    // What follows a backslash: a set, one character, or an assertion.
+    const escaped = (inSet) => {
+      const c = src[i++];
+      if (c === undefined) throw new Refused('bad');
+      const set = { d: DIGIT, w: WORD, s: SPACE }[c.toLowerCase()];
+      if (set) return { ranges: c === c.toLowerCase() ? set : _outside(set) };
+      if (!inSet && (c === 'b' || c === 'B')) return { at: c };
+      if (/[1-9k]/.test(c)) throw new Refused('back');
+      if (c === 'x' || c === 'u') {
+        const m = (c === 'x' ? /^[0-9a-f]{2}/i : /^[0-9a-f]{4}/i).exec(src.slice(i));
+        if (!m) throw new Refused('bad');
+        i += m[0].length;
+        return { code: parseInt(m[0], 16) };
+      }
+      const sign = { t: 9, n: 10, r: 13, f: 12, v: 11, b: 8, 0: 0 }[c];
+      if (sign === undefined && /[a-z]/i.test(c)) throw new Refused('bad');
+      return { code: sign === undefined ? c.charCodeAt(0) : sign };
+    };
+    const set = () => {
+      const ranges = [], neg = src[i] === '^';
+      if (neg) i++;
+      const one = () => { if (src[i] !== '\\') return { code: src.charCodeAt(i++) }; i++; return escaped(true); };
+      while (src[i] !== ']') {
+        if (i >= src.length) throw new Refused('bad');
+        const a = one();
+        if (a.ranges) { ranges.push(...a.ranges); continue; }
+        if (src[i] !== '-' || i + 1 >= src.length || src[i + 1] === ']') { ranges.push([a.code, a.code]); continue; }
+        i++;
+        const b = one();
+        if (b.ranges) ranges.push([a.code, a.code], [45, 45], ...b.ranges);
+        else if (b.code < a.code) throw new Refused('bad');
+        else ranges.push([a.code, b.code]);
+      }
+      i++;
+      return { t: 'set', has: _set(ranges, neg) };
+    };
+    const piece = () => {
+      const c = src[i++];
+      let node;
+      if (c === '(') {
+        if (src[i] === '?') { if (src[i + 1] !== ':') throw new Refused('look'); i += 2; }
+        node = alt();
+        if (src[i++] !== ')') throw new Refused('bad');
+      } else if (c === '[') node = set();
+      else if (c === '.') node = { t: 'set', has: _set(BREAK, true) };
+      else if (c === '^' || c === '$') node = { t: 'at', at: c };
+      else if (c === '\\') { const e = escaped(false); node = e.at ? { t: 'at', at: e.at } : { t: 'set', has: _set(e.ranges || [[e.code, e.code]]) }; }
+      else if (c === '*' || c === '+' || c === '?') throw new Refused('bad');
+      else node = { t: 'set', has: _set([[c.charCodeAt(0), c.charCodeAt(0)]]) };
+      const q = /^(?:([*+?])|\{(\d{1,4})(?:(,)(\d{0,4}))?\})\??/.exec(src.slice(i));
+      if (!q) return node;
+      i += q[0].length;
+      if (/^(?:[*+?]|\{\d)/.test(src.slice(i))) throw new Refused('bad');
+      const min = q[1] ? (q[1] === '+' ? 1 : 0) : Number(q[2]);
+      const max = q[1] ? (q[1] === '?' ? 1 : Infinity) : !q[3] ? min : q[4] ? Number(q[4]) : Infinity;
+      if (max < min) throw new Refused('bad');
+      return { t: 'rep', node, min, max };
+    };
+    const out = alt();
+    if (i < src.length) throw new Refused('bad');       // a ")" too many
+    return out;
+  }
+  // The places an expression can be in, built from its end: each piece is
+  // given the place that follows it.
+  function _places(tree) {
+    const st = [];
+    const add = (s) => { if (st.length >= STATES_MAX) throw new Refused('big'); st.push(s); return st.length - 1; };
+    const make = (n, next) => {
+      if (n.t === 'set') return add({ has: n.has, next });
+      if (n.t === 'at') return add({ at: n.at, next });
+      if (n.t === 'seq') return n.list.reduceRight((k, x) => make(x, k), next);
+      if (n.t === 'alt') return n.list.map(x => make(x, next)).reduceRight((b, a) => add({ a, b }));
+      let k = next;
+      if (n.max === Infinity) { k = add({ a: -1, b: next }); st[k].a = make(n.node, k); }
+      else for (let j = n.min; j < n.max; j++) k = add({ a: make(n.node, k), b: next });
+      for (let j = 0; j < n.min; j++) k = make(n.node, k);
+      return k;
+    };
+    const end = add({ end: true });
+    return { st, start: make(tree, end) };
+  }
+  // -> { test(text) }, or { why }: 'long', 'big', 'back', 'look' or 'bad'.
+  function expression(src) {
+    if (src.length > RE_MAX) return { why: 'long' };
+    let st, start;
+    try { ({ st, start } = _places(_tree(src))); } catch (e) { if (e instanceof Refused) return { why: e.why }; throw e; }
+    const seen = new Int32Array(st.length), stack = [];
+    const isWord = (s, i) => i >= 0 && i < s.length && /\w/.test(s[i]);
+    const test = (text) => {
+      const s = String(text).slice(0, TEXT_MAX);
+      let now = [], next = [], done = false;
+      seen.fill(-1);
+      // Every place reached from one without reading a character.
+      const enter = (first, i, list) => {
+        stack.push(first);
+        while (stack.length) {
+          const k = stack.pop(), x = st[k];
+          if (seen[k] === i) continue;
+          seen[k] = i;
+          if (x.end) { done = true; stack.length = 0; return; }
+          if (x.has) list.push(k);
+          else if (!x.at) stack.push(x.b, x.a);
+          else if (x.at === '^' ? i === 0 : x.at === '$' ? i === s.length : (isWord(s, i - 1) !== isWord(s, i)) === (x.at === 'b')) stack.push(x.next);
+        }
+      };
+      for (let i = 0; ; i++) {
+        enter(start, i, now);
+        if (done || i === s.length) return done;
+        const c = s.charCodeAt(i);
+        next = [];
+        for (const k of now) if (st[k].has(c)) enter(st[k].next, i + 1, next);
+        if (done) return true;
+        now = next;
+      }
+    };
+    return { test };
   }
 
   // The words of the field: quotes hold spaces, a slash opens an expression.
@@ -102,8 +255,8 @@ const Query = (() => {
     const terms = [], errors = [];
     for (const k of _tokens(text)) {
       if (k.kind === 're') {
-        const re = _regex(k.value);
-        if (re) terms.push({ ...k, re }); else errors.push(k.raw);
+        const re = expression(k.value);
+        if (re.why) errors.push(k.raw); else terms.push({ ...k, re });
       } else if (k.kind === 'word') terms.push({ ...k, needle: fold(k.value) });
       else if (k.field === 'before' || k.field === 'after' || k.field === 'in' || k.field === 'new') {
         const m = _months(k.value);
@@ -129,7 +282,7 @@ const Query = (() => {
     const one = (t) => {
       switch (t.kind === 'field' ? t.field : t.kind) {
         case 'word': return (f) => read.text(f).includes(t.needle);
-        case 're': return (f) => t.re.test(read.raw(f).slice(0, 2000));
+        case 're': return (f) => t.re.test(read.raw(f));
         case 'cat': return (f) => names(read.cat(f), t.any);
         case 'state': return (f) => names(read.state(f), t.any);
         case 'level': return (f) => names(read.level(f), t.any);
@@ -161,6 +314,6 @@ const Query = (() => {
     return (String(text || '').trim() + ' ' + piece).trim();
   }
 
-  return { parse, matcher, term, toggle, fold, FIELDS };
+  return { parse, matcher, term, toggle, fold, expression, FIELDS };
 })();
 if (typeof module !== 'undefined') module.exports = Query;

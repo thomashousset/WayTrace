@@ -103,3 +103,25 @@ def test_a_level_and_a_state_are_words_in_the_readers_language():
     assert "Fuites" in out and "Retirée" in out and "Encore là" in out
     text = re.sub(r"<[^>]*>", " ", out)
     assert "LEAK" not in text and "PIVOT" not in text
+
+
+@needs_node
+def test_no_link_of_the_table_or_the_detail_tells_where_the_reader_comes_from():
+    out = page("""page.run("report2SetGroup('page')"); page.run("openFindingDrawer(_r2.findings.find(f => f.value === 'jane@a.example').id)");
+      out = page.el('r2-main').innerHTML + page.el('fd-body').innerHTML;""", _indexed())
+    links = re.findall(r'<a [^>]*href="https?:[^>]*>', out)
+    assert len(links) > 8
+    assert all('rel="noopener noreferrer"' in a for a in links), links
+
+
+@needs_node
+def test_an_address_noted_beside_a_value_is_copied_not_opened():
+    """The console of the target at a provider, or its own site: opening it
+    writes the reader's visit in the target's logs."""
+    import copy
+    job = copy.deepcopy(_indexed())
+    job["results"]["auth_providers"] = [{"platform": "okta", "tenant": "acme", "pivot_url": "https://acme-admin.okta.example/",
+                                         "url": "https://www.a.example/login", "first_seen": "2012-09", "last_seen": "2012-09", "occurrences": 1}]
+    out = page("""page.run("openFindingDrawer(_r2.findings.find(f => f.category === 'auth_providers').id)"); out = page.el('fd-body').innerHTML;""", job)
+    assert 'data-copy="https://www.a.example/login"' in out
+    assert not re.search(r'href="[^"]*(okta|/login)', out)
