@@ -133,6 +133,32 @@ def _has_fr_context_near(html: str, pos: int) -> bool:
     return bool(_FR_CONTEXT_RE.search(html[start:pos]))
 
 
+# How far back the start of the tag around a number is looked for.
+_TAG_WINDOW = 4000
+_WORD_RE = re.compile(r"[^\W\d_]{3}")
+
+
+def _in_markup(html: str, pos: int) -> bool:
+    """True when the grouped number at *pos* is part of the markup and not of
+    what the page says.
+
+    ``d="M10 4c242 171 254-3"``: the coordinates of a drawing are written in
+    groups of three digits too, and one in ten satisfies Luhn. A footer that
+    named the head office was enough to let them through: five companies that
+    do not exist on the first real site read. A number glued to a letter or a
+    sign is a coordinate, and so is one inside a tag, but for the sentence a
+    ``<meta>`` carries."""
+    before = html[pos - 1] if pos else ""
+    if before and (before.isalnum() or before in "-.,"):
+        return True
+    start = max(0, pos - _TAG_WINDOW)
+    opened, closed = html.rfind("<", start, pos), html.rfind(">", start, pos)
+    if opened == closed == -1 and start:
+        # Longer than the window: a drawing, unless there are words.
+        return not _WORD_RE.search(html, pos - 80, pos)
+    return opened > closed and html[opened + 1:opened + 2].isalpha() and html[opened + 1:opened + 5].lower() != "meta"
+
+
 def extract_french_business_ids(html: str) -> list[dict]:
     """Return a deduplicated list of French business / training IDs.
 
@@ -164,6 +190,8 @@ def extract_french_business_ids(html: str) -> list[dict]:
         if not _has_fr_separator(m.group(0)):
             if not (fr_context_doc and _has_fr_context_near(html, m.start())):
                 continue
+        elif not _has_fr_context_near(html, m.start()) and _in_markup(html, m.start()):
+            continue
         elif not fr_context_doc:
             # French formatting alone isn't enough: a 3/3/3-grouped run on a
             # page with zero French legal vocabulary is a reference / order
@@ -191,6 +219,8 @@ def extract_french_business_ids(html: str) -> list[dict]:
         if not _has_fr_separator(m.group(0)):
             if not (fr_context_doc and _has_fr_context_near(html, m.start())):
                 continue
+        elif not _has_fr_context_near(html, m.start()) and _in_markup(html, m.start()):
+            continue
         elif not fr_context_doc:
             # See SIRET above: separator formatting on a non-French page is a
             # grouped reference number, not a SIREN.
