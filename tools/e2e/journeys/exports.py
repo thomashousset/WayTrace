@@ -134,6 +134,9 @@ async def offline_copy(p):
     p.check(await p.count("#r2-main .r2-row") < total, "a category filters")
     await p.fill("#r2-filter", "acme")
     p.check(await p.count("#r2-main .r2-row"), "the search finds")
+    # The list is drawn once more after the last letter: on a slow machine the
+    # line aimed at was replaced under the finger.
+    await p.pause(0.6)
     await p.open_row()
     await p.see("#finding-drawer.open .fd-val")
     if p.phone:
