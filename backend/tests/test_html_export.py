@@ -34,8 +34,8 @@ def test_inlines_preload_data_as_valid_json():
     start = html.find(marker) + len(marker)
     end = html.find(";</script>", start)
     payload_raw = html[start:end]
-    # Replace escaped </ back to validate; this round-trip should yield valid JSON
-    payload = json.loads(payload_raw.replace("<\\/", "</"))
+    # The block is JSON as it stands: what is escaped is escaped as \\uXXXX.
+    payload = json.loads(payload_raw)
     assert payload["domain"] == "x.com"
 
 
@@ -165,7 +165,8 @@ def test_export_inlines_the_stylesheet_and_the_script():
     js = (_FRONTEND_PATH.parent / "app.js").read_text(encoding="utf-8")
     # A distinctive line from each file, not the whole body: enough to prove
     # the content travelled, cheap enough not to diff 500 KB.
-    assert css.splitlines()[52].strip() in html      # the --font token
+    font_token = next(l.strip() for l in css.splitlines() if l.strip().startswith("--font:"))
+    assert font_token in html
     assert "__WAYTRACE_PRELOAD__" in js and js.count("function") > 50
     assert "window.__WAYTRACE_PRELOAD__" in html
     assert "</style>" in html and "<script>" in html
@@ -194,3 +195,158 @@ def test_export_neutralises_closing_tags_hidden_in_the_assets(tmp_path):
         frontend_path=tmp_path / "index.html")
     assert "</style><script>alert(1)" not in html
     assert "</script><img src=x" not in html
+
+
+# --- A value from an archived page must not be able to break the file --------
+# Everything in a report was written by someone else. One page title containing
+# "<!--<script" was enough: the HTML parser entered the state where </script>
+# no longer closes the block, the data swallowed the rest of the document, and
+# the export opened as a blank page with no error anywhere.
+
+_HOSTILE_VALUES = [
+    "Acme <!--<script> corp",
+    "hello <!--<SCRIPT/ world",
+    "evil</script><script>alert(1)//",
+    "</SCRIPT ><img src=x onerror=alert(1)>",
+    "--> <script>alert(2)</script> <!--",
+    "]]> & &lt;script&gt; &amp;",
+    "line\u2028separator\u2029here",
+]
+
+
+def _preload_block(html: str) -> str:
+    marker = "window.__WAYTRACE_PRELOAD__ = "
+    start = html.index(marker) + len(marker)
+    return html[start:html.index(";</script>", start)]
+
+
+def _hostile_job():
+    return {
+        "url_id": "abc", "domain": "x.com", "status": "completed",
+        "meta": {"note": _HOSTILE_VALUES[0]},
+        "results": {"html_titles": [{"value": v} for v in _HOSTILE_VALUES]},
+    }
+
+
+def test_no_archived_value_can_leave_the_data_block():
+    block = _preload_block(build_standalone_html(_hostile_job()))
+    # Nothing the HTML parser reacts to is left in the data: not "</script",
+    # not "<!--", not "-->", not "<script". An escape is the only form allowed.
+    for ch in ("<", ">", "&", "\u2028", "\u2029"):
+        assert ch not in block, f"{ch!r} survived in the data block"
+    # And the escaping loses nothing: the browser reads back the same values.
+    assert json.loads(block) == _hostile_job()
+
+
+def test_the_document_survives_a_hostile_value():
+    from selectolax.parser import HTMLParser
+
+    def shape(html):
+        tree = HTMLParser(html)
+        return (len(tree.css("script")), len(tree.css("body > *")),
+                tree.css_first("#view-results") is not None)
+
+    clean = shape(_built())
+    hostile = shape(build_standalone_html(_hostile_job()))
+    # Same number of script blocks, same body: the data block ended where it
+    # was supposed to. Before the fix the body came back empty.
+    assert hostile == clean
+    assert clean[0] >= 3 and clean[1] > 0 and clean[2]
+
+
+def test_a_comment_opener_in_the_script_cannot_trap_the_parser(tmp_path):
+    # app.js has no "<!--" today. The day a string in it does, followed
+    # anywhere by "<script", the inlined copy must not hide its own closing tag.
+    (tmp_path / "index.html").write_text(
+        '<html><head><link rel="stylesheet" href="/styles.css"></head>'
+        '<body><p id="after">still here</p><script src="/app.js"></script>'
+        '<p id="tail">tail</p></body></html>', encoding="utf-8")
+    (tmp_path / "styles.css").write_text("body{color:red}", encoding="utf-8")
+    (tmp_path / "app.js").write_text(
+        'var a = "<!--"; var b = "<script>"; var re = /<!--x/;', encoding="utf-8")
+    html = build_standalone_html(
+        {"url_id": "a", "domain": "b.com", "status": "completed", "results": {}},
+        frontend_path=tmp_path / "index.html")
+    assert "<!--" not in html
+    assert 'var a = "\\x3c!--"' in html           # still "<!--" to JavaScript
+    from selectolax.parser import HTMLParser
+    assert HTMLParser(html).css_first("#tail") is not None
+
+
+# --- The file may not talk to anyone -------------------------------------------
+
+def test_export_carries_a_policy_that_forbids_every_connection():
+    import re
+    html = _built()
+    meta = re.search(
+        r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', html)
+    assert meta, "the exported file has no Content-Security-Policy"
+    policy = {d.split()[0]: d.split()[1:] for d in meta.group(1).split(";") if d.strip()}
+    # Everything not named falls back to this: no fetch, no frame, no remote
+    # image or font, nothing.
+    assert policy["default-src"] == ["'none'"]
+    # The file is one document with its script and styles inside it.
+    assert policy["script-src"] == ["'unsafe-inline'"]
+    assert policy["style-src"] == ["'unsafe-inline'"]
+    for directive, sources in policy.items():
+        for source in sources:
+            assert source in ("'none'", "'unsafe-inline'", "data:"), (directive, source)
+    assert "connect-src" not in policy            # left to default-src 'none'
+    assert policy["base-uri"] == ["'none'"] and policy["form-action"] == ["'none'"]
+
+
+def test_the_policy_comes_before_anything_it_must_govern():
+    html = _built()
+    at = html.index('http-equiv="Content-Security-Policy"')
+    assert html.index("<head") < at
+    for later in ("<script", "<style", "<link", "<title"):
+        assert at < html.index(later), f"{later} is parsed before the policy applies"
+
+
+def test_export_references_no_remote_resource():
+    import re
+    html = _built()
+    # Markup that makes a browser fetch: nothing may point at another host.
+    for tag in re.findall(r"<(?:link|script|img|iframe|source|video|audio|object|embed)\b[^>]*>",
+                          html, re.I):
+        assert not re.search(r"""\b(?:href|src|srcset|data)\s*=\s*["']?(?:https?:)?//""", tag, re.I), tag
+    # The stylesheet: no @import, no remote url(), and no font file expected
+    # beside a page that has nothing beside it.
+    style = html[html.index("<style>"):html.index("</style>")]
+    assert "@import" not in style
+    assert not re.search(r"""url\(\s*["']?(?:https?:)?//""", style, re.I)
+    for face in re.findall(r"@font-face\s*\{[^}]*\}", style, re.I):
+        assert not re.search(r"""url\(\s*["']?(?!data:)""", face, re.I), face
+    assert "fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html
+    assert not re.search(r"""<link\b[^>]*rel\s*=\s*["']?preload""", html, re.I)
+
+
+def test_remote_references_are_stripped_whatever_the_frontend_ships(tmp_path):
+    # The font @import carries semicolons inside its URL: cutting at the first
+    # one would leave half a rule at the top of the stylesheet.
+    (tmp_path / "index.html").write_text(
+        '<html><head>\n'
+        '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+        '  <link rel="dns-prefetch" href="//cdn.example.net">\n'
+        '  <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>\n'
+        '  <link rel="icon" href="/favicon.ico">\n'
+        '  <link rel="stylesheet" href="/styles.css"></head>'
+        '<body><script src="/app.js"></script></body></html>', encoding="utf-8")
+    (tmp_path / "styles.css").write_text(
+        "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');\n"
+        '@import "https://cdn.example.net/x.css" screen;\n'
+        "@import url(local.css);\n"
+        "@font-face{font-family:'Inter';src:url('/fonts/InterVariable.woff2') format('woff2');font-display:swap}\n"
+        "@font-face{font-family:'Tiny';src:url(data:font/woff2;base64,AAAA) format('woff2')}\n"
+        ":root{--font:'Inter',sans-serif}", encoding="utf-8")
+    (tmp_path / "app.js").write_text("var a = 1;", encoding="utf-8")
+    html = build_standalone_html(
+        {"url_id": "a", "domain": "b.com", "status": "completed", "results": {}},
+        frontend_path=tmp_path / "index.html")
+    assert "fonts.g" not in html and "cdn.example.net" not in html
+    assert "@import" not in html and "display=swap" not in html
+    # Served fonts cannot follow the file; one embedded as data: can stay.
+    assert "/fonts/" not in html and "rel=\"preload\"" not in html
+    assert "@font-face{font-family:'Tiny';src:url(data:font/woff2;base64,AAAA)" in html
+    assert ":root{--font:'Inter',sans-serif}\n</style>" in html
+    assert '<link rel="icon" href="/favicon.ico">' in html      # local, left alone

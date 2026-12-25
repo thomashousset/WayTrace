@@ -83,3 +83,34 @@ def test_the_report_has_a_heading_and_the_page_has_a_main(live_server, page):
     }""")
     page.wait_for_timeout(200)
     assert page.locator("#view-results h1").count() == 1
+
+
+def test_the_skip_link_lands_in_main_and_not_on_the_404(live_server, page):
+    # The router used to read #wt-main as an unknown route.
+    page.goto(live_server + "/#/legal", wait_until="networkidle")
+    page.wait_for_timeout(400)
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.className") == "skip-link"
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    assert page.locator("#view-notfound.active").count() == 0
+    assert page.locator("#view-legal.active").count() == 1
+    assert page.evaluate("document.activeElement.id") == "wt-main"
+    assert page.evaluate("location.hash") == "#/legal"     # the page keeps its address
+
+
+def test_home_focus_is_in_the_field_the_visitor_sees(live_server, page):
+    page.goto(live_server + "/", wait_until="networkidle")
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.activeElement.className") == "home-search-input"
+    page.keyboard.type("example.com")
+    assert page.input_value(".home-search-input") == "example.com"
+    # The bar's own field is out of the tab order while the home page hides it.
+    assert page.evaluate("getComputedStyle(document.querySelector('.nav-search')).visibility") == "hidden"
+
+
+def test_the_settings_entry_follows_the_instance(live_server, page):
+    page.goto(live_server + "/", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    panel = page.evaluate("fetch('/api/service-status').then(r => r.json()).then(d => !!d.service.config_panel)")
+    assert page.locator("#settings-btn").is_visible() == panel

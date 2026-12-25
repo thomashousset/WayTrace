@@ -35,6 +35,30 @@ def _guard() -> None:
         raise HTTPException(status_code=404)
 
 
+async def _json_body(request: Request):
+    """The request body as JSON, or a 400. A body that is not JSON used to
+    surface as a 500 with a traceback in the log."""
+    try:
+        return await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="expected a JSON body")
+
+
+# A text setting ends up in places that are one line wide: the page title, the
+# User-Agent sent to archive.org, security.txt. Nothing legitimate needs a
+# control character or more than a few hundred characters there.
+_MAX_TEXT_SETTING = 500
+
+
+def _check_text(key: str, value: object) -> None:
+    if not isinstance(value, str):
+        return
+    if len(value) > _MAX_TEXT_SETTING:
+        raise ValueError(f"{key}: longer than {_MAX_TEXT_SETTING} characters")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in value):
+        raise ValueError(f"{key}: control characters are not allowed")
+
+
 async def setup_completed() -> bool:
     """True once the first-run wizard has been completed or skipped."""
     from db import get_app_state
@@ -94,12 +118,13 @@ async def complete_setup():
 @router.put("/api/config")
 async def put_config(request: Request):
     _guard()
-    body = await request.json()
+    body = await _json_body(request)
     if not isinstance(body, dict) or not body:
         raise HTTPException(status_code=400, detail="expected {key: value}")
     validated: dict[str, object] = {}
     for key, value in body.items():
         try:
+            _check_text(key, value)
             validated[key] = runtime_config.coerce(key, value)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
@@ -111,10 +136,11 @@ async def put_config(request: Request):
 @router.post("/api/config/reset")
 async def reset_config(request: Request):
     _guard()
-    body = await request.json()
+    body = await _json_body(request)
     keys = body.get("keys") if isinstance(body, dict) else None
-    if keys is not None and not isinstance(keys, list):
-        raise HTTPException(status_code=400, detail="keys must be a list")
+    if keys is not None and not (isinstance(keys, list)
+                                 and all(isinstance(k, str) for k in keys)):
+        raise HTTPException(status_code=400, detail="keys must be a list of setting names")
     await runtime_config.reset_keys(keys)
     return {"ok": True}
 

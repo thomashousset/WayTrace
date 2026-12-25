@@ -1,5 +1,170 @@
 # Changelog
 
+## v3.0.0
+
+A new interface, twenty-two new kinds of findings, a dated inventory of every
+address the archive knows, a command line, an optional second archive, and a
+scan that reads pages in full while asking archive.org for less.
+
+**If you run your own instance, read this before updating.**
+
+- WayTrace now answers only to its own host names. Reached through a name of
+  its own (a domain, a reverse proxy), set `ALLOWED_HOSTS=your.name`; until
+  then it answers `400 Invalid Host header` with that advice.
+- Behind a reverse proxy, set `TRUST_PROXY_HEADERS=1`. Proxy headers are
+  ignored until you do, and every visitor then counts as one for the
+  per-address limits.
+- `CORS_ORIGINS` is empty by default: an interface served from another origin
+  has to be listed there.
+- `ARCHIVE_RATE_MIN` drops from 60 to 20 requests a minute, so that a refusal
+  from archive.org really halves the rate, and `SCRAPE_DELAY_MIN`/`MAX` now
+  space requests as they always claimed to. Scans are slower when archive.org
+  is slow; `SCRAPE_DELAY_MIN=0 SCRAPE_DELAY_MAX=0` gives the old pace back.
+- Four database migrations (21 to 24) run at start. The container runs with
+  a read-only root filesystem and no capabilities; everything it writes is
+  under `/data`.
+
+**Archived pages are read in full, in their own encoding.** A scan kept only
+the first network segment of each page: 1 to 36 % of a page of 40 KB to 1 MB,
+the end of a page being where its contacts and legal mentions usually are.
+Pages are now read to the end, connections are reused instead of one being
+opened per page, and ISO-8859-1 or Windows-1252 pages keep their accents. A
+scan out of time to read its pages is saved as partial instead of lost.
+
+**A pause archive.org asks for holds every request, and outlives restarts.**
+Pages already queued used to leave during a `Retry-After` or an open circuit
+breaker; none does now, and a refusal on the capture index, its following
+pages or a favicon stops requests as a refusal on a page does. The server
+reads the incident log at start, so a restart picks the pause and the reduced
+rate up where they were. The command line and the server take turns on
+archive.org: on one machine, one WayTrace talks to it at a time. A quick scan
+reads its 500 pages, no longer the instance's ceiling of 3000.
+
+**A hostile archived page can no longer stall a scan.** Forty-three patterns
+took quadratic, cubic or exponential time on crafted text: 32 KB of a
+repeated tag froze extraction for twelve seconds, a page of 123 bytes for
+more than a minute and a half. All are linear now, a test keeps them so, and
+a literal pre-filter skips the patterns a page cannot match: ordinary pages
+are read two and a half to four times faster. A page that hits a size, count or time
+limit says so in the report.
+
+**Fewer false leaks, and leaks nothing used to catch.** Key templates, images
+served from S3, browser versions and blog posts titled "Index of" no longer
+rank as leaks; private keys, JDBC credentials, signed URLs and links to
+`.env`, `.git` or database dumps do. A database password no longer reappears
+unmasked as an email or in a comment, and the password of a URL is masked
+everywhere. French phone numbers are read as written, seventeen more key
+families are recognised, and seventeen categories that were all "Background"
+now have a level.
+
+**Twenty-two new kinds of findings, seventy in all.** Server code served as
+text, logins in URLs, error pages and stack traces, server paths, links to
+secret files, CMS plugins and JavaScript libraries with their versions,
+third-party hosts and CSP sources, related domains, Microsoft 365 tenants,
+Firebase and Supabase projects, cloud resource ids, affiliate ids, Gravatar
+hashes, invitation links, shared documents, paste and file hosts, onion
+addresses. Categories holding personal data (usernames, bank details,
+messaging handles) stay off unless `PERSONAL_DATA_CATEGORIES=1`. Each category
+is now declared in one place, from which the rest is generated.
+
+**Every address the archive knows, dated, and what became of it.** A report
+now lists every URL the capture index holds for the domain, documents and
+files included, with its first and last capture, its answers over time, and
+whether it is live, removed (with the capture that proves it), no longer
+captured, or never answered. Obvious backups and configuration files are
+flagged. It costs no request: the index was already downloaded, and a third to
+half of it used to be thrown away. Two scans of a domain can be compared,
+and each difference says whether the page was read again.
+
+**A new interface.** Neutral graphite in dark and light, amber kept for the
+main action, selection and focus, one set of buttons, fields and icons, and
+the text of every theme meeting WCAG AA. The report opens on a summary (coverage,
+highlights with leaks first, presence), one query bar, findings grouped by
+level, a sortable table with each value's presence over time, a detail panel
+and a timeline; highlights read in French as in English. Choosing a scan
+offers three depths in pages and minutes, Standard by default, where the
+recommended button used to start the longest scan. A running scan shows its
+steps, the time each took, its findings as they come, and any pause
+archive.org asked for. Fonts are served by your instance, not by Google.
+
+**WayTrace runs from the command line.** `python -m waytrace scan example.com`
+scans without the server and writes JSON Lines, JSON, CSV or a standalone HTML
+page, with progress on stderr and exit statuses scripts can act on;
+`preflight`, `export`, `list` and `categories` come with it. It uses the
+server's settings, rate limits and pauses. The JSON Lines format gives every
+finding the same keys, is also served at `/api/s/{id}/export.jsonl`, and
+`docs/SCHEMA.md` documents every field of a report.
+
+**Common Crawl as a second archive, off by default.** With
+`COMMONCRAWL_ENABLED=true`, a scan can read Common Crawl instead of the Wayback
+Machine, or both in one report: each capture counted once, dates spanning
+both, each finding saying which archive saw it, and "Removed" still proven by
+Wayback captures alone. Common Crawl gets its own slow limits and pauses, and
+never slows archive.org down. Thanks to Magnus1990P, whose fork brought the
+first Common Crawl support this one is built on.
+
+**A web page can no longer drive your local instance.** Requests whose `Host`
+is not the instance's are refused, as are changes sent by another site, the
+request body limit counts what really arrives, and an exported HTML report
+opens offline without contacting anyone, whatever an archived value holds.
+Pages load faster: responses are compressed and unchanged files answer `304`.
+
+**The report no longer hides what it found.** A category shows its rows
+beyond the first 200, the search in the archived pages works on large scans,
+and the open category, filter and tab live in the report's address, so a
+reload or a shared link opens the same view.
+
+**Unique outgoing domains have a line of their own.** The outgoing links
+grouped by site, a toggle inside the category since 2.4 that readers did not
+find, are now a line of the rail under "Outgoing links", in the table of the
+rest of the report (state, span, first and last seen, links), kept in the
+address (`out=domains`). "Copy column" copies the domains it shows, no longer
+the links behind them, and a click on a site lists its links.
+
+**The timeline compares the categories one ticks.** A box on each category
+lane puts it in "Compared categories", side by side, as the 2.x activity view
+composed them (at most eight, kept in the address as `cmp=`). The keyboard
+shortcuts button says so in words again, and domains, dates and counts are
+set in the interface's face: monospace is kept for extracted values and code.
+
+Also: running the tests no longer contacts archive.org (the suite blocks any
+connection that is not local), CI lints the code, tests Python 3.12 and 3.13
+and builds and starts the Docker image, and `tools/capture` photographs every
+screen of the interface offline, against a synthetic archive.
+
+## v2.4.1
+
+**A scan cut short keeps its most recent years.** Downloads started in date
+order, so when a scan reached its time budget the pages left behind were
+always the latest ones: a report could stop in 2008 for an archive that runs
+to 2026, while its header showed the full range. They now start in an order
+spread over the whole period, so a cut thins every year a little instead.
+A finding's source link points at the earliest capture that carried it.
+
+**A domain archive.org refuses is named as such.** The Wayback Machine
+refuses some domains outright (x.com, reddit.com, twitter.com). That answer
+was retried, then reported as a temporary archive.org problem; it is now
+asked once, and the scope page says that trying again will not change it.
+When the archive index does not answer, the scope page no longer shows the
+raw error.
+
+**Internationalised domains are accepted, and a refused input is
+explained.** `café.fr` or `пример.рф` are converted to the punycode form
+the archive indexes. A domain the server would refuse is explained on the
+home page before scanning instead of ending in "Scan failed". `idna` is now
+listed in `requirements.txt`; it was already installed through aiohttp.
+
+**A scan stops asking for pages archive.org keeps cutting off.** On some
+domains archive.org drops the connection on nearly every page, and each page
+was tried four times anyway: 312 failed requests over 19 minutes for one
+85-page report. The scan now stops after ten cut connections when they are at
+least ten times as many as the pages downloaded. The report counts the pages
+it gave up on apart from archive gaps.
+
+Also: the French legal page is rewritten in plain French, on one column, and
+changing page twice in quick succession no longer shows "Something went
+wrong".
+
 ## v2.4.0
 
 This release also carries the 2.2 series, which was never published on its

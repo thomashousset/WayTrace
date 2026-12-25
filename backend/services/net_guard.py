@@ -15,14 +15,24 @@ Two layers close the SSRF surface without breaking legitimate redirects:
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 from contextlib import asynccontextmanager
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlunparse
 
 import aiohttp
 
 _REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _ARCHIVE_HOSTS = ("web.archive.org", "archive.org")
+# Common Crawl, the second archive (services/commoncrawl.py, off unless
+# COMMONCRAWL_ENABLED): its capture index and the host its records are read
+# from, and nothing else. Exact names, no suffix: a subdomain of
+# commoncrawl.org is not one of the two servers this code talks to.
+_COMMONCRAWL_HOSTS = ("index.commoncrawl.org", "data.commoncrawl.org")
+# How much of a redirect's body is read and dropped before the next hop is
+# asked for (see _drop_redirect_body). A longer body is not worth its
+# download: the connection is closed instead, as it was for every redirect.
+_REDIRECT_BODY_MAX_BYTES = 64 * 1024
 
 
 class BlockedAddressError(aiohttp.ClientConnectionError):
@@ -50,6 +60,47 @@ def is_archive_host(url: str) -> bool:
     except ValueError:
         return False
     return host in _ARCHIVE_HOSTS or host.endswith(".archive.org")
+
+
+def is_commoncrawl_url(url: str) -> bool:
+    """True for an https address on one of the two Common Crawl hosts, on the
+    default port and without credentials. Stricter than is_archive_host on
+    purpose: every Common Crawl address is checked with it, the first one of
+    a request as well as each redirect, and an address read from the index
+    (collinfo.json names one per crawl) is never trusted as it stands."""
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlparse(url)
+        port = parts.port
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (parts.scheme == "https" and host in _COMMONCRAWL_HOSTS
+            and port in (None, 443) and parts.username is None and parts.password is None)
+
+
+def _https_redirect_target(url: str) -> str:
+    """A redirect target on an archive.org host, forced onto HTTPS.
+
+    The host allowlist alone let a hop leave TLS: a Location of
+    http://web.archive.org/... was followed in clear, where anyone on the path
+    can rewrite the page that then gets analysed as the domain's own, and
+    https://web.archive.org:22/ was a permitted host on a port of the
+    redirect's choosing. A plain-HTTP hop is upgraded rather than refused
+    (archive.org serves everything over HTTPS, and the request count stays the
+    same); any other scheme or an explicit non-default port is refused."""
+    parts = urlparse(url)
+    try:
+        port = parts.port
+    except ValueError:
+        port = -1
+    default = {"http": 80, "https": 443}.get(parts.scheme)
+    if default is None or port not in (None, default) or parts.username is not None:
+        raise BlockedAddressError(f"refused redirect to {url!r}")
+    if parts.scheme == "http":
+        return urlunparse(parts._replace(scheme="https", netloc=parts.hostname or ""))
+    return url
 
 
 class GuardedResolver(aiohttp.abc.AbstractResolver):
@@ -80,6 +131,31 @@ def guarded_connector(**kwargs) -> aiohttp.TCPConnector:
     return aiohttp.TCPConnector(resolver=GuardedResolver(), **kwargs)
 
 
+async def _drop_redirect_body(resp) -> None:
+    """Read a redirect's body to its end, so its connection can carry the hop.
+
+    aiohttp only returns a connection to the pool once the whole response has
+    arrived. A redirect was left as soon as its Location had been read: when
+    its body was still on the way the connection was closed, and the next
+    hop, to the same host, opened another one, a TCP and TLS handshake more
+    for a capture that already costs two requests.
+
+    Bounded: past _REDIRECT_BODY_MAX_BYTES, or if the transfer breaks, the
+    connection is closed and the hop is followed on a new one, as before."""
+    left = _REDIRECT_BODY_MAX_BYTES
+    try:
+        while True:
+            chunk = await resp.content.read(left + 1)
+            if not chunk:
+                return
+            left -= len(chunk)
+            if left < 0:
+                break
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        pass
+    resp.close()
+
+
 @asynccontextmanager
 async def guarded_wayback_get(session: aiohttp.ClientSession, url: str, *,
                               max_redirects: int = 5, **kwargs):
@@ -95,7 +171,44 @@ async def guarded_wayback_get(session: aiohttp.ClientSession, url: str, *,
                 nxt = urljoin(current, location)
                 if not is_archive_host(nxt):
                     raise BlockedAddressError(f"refused cross-host redirect to {nxt!r}")
+                current = _https_redirect_target(nxt)
+                await _drop_redirect_body(resp)
+                continue
+            yield resp
+            return
+    raise BlockedAddressError(f"too many redirects following {url!r}")
+
+
+@asynccontextmanager
+async def guarded_get(session: aiohttp.ClientSession, url: str, *, url_allowed,
+                      max_redirects: int = 2, before_hop=None, **kwargs):
+    """`async with guarded_get(session, url, url_allowed=pred) as resp:`, for
+    the archives other than archive.org (Common Crawl).
+
+    Where guarded_wayback_get trusts its first address (the scraper builds
+    it) and checks the redirects only, this one checks both: the first
+    address and every redirect target must satisfy `url_allowed`, or
+    BlockedAddressError is raised before anything is sent. Common Crawl's
+    index names an address per crawl in collinfo.json, and an address that
+    comes from a server is not let through unchecked. A redirect is never
+    upgraded or rewritten: it passes the predicate as it is, or the chain
+    stops. `before_hop`, if given, is awaited before each redirect hop, so the
+    caller can pace a hop like a request of its own."""
+    if not url_allowed(url):
+        raise BlockedAddressError(f"refused request to {url!r}")
+    kwargs["allow_redirects"] = False
+    current = url
+    for hop in range(max_redirects + 1):
+        if hop and before_hop is not None:
+            await before_hop()
+        async with session.get(current, **kwargs) as resp:
+            location = resp.headers.get("Location")
+            if resp.status in _REDIRECT_STATUSES and location:
+                nxt = urljoin(current, location)
+                if not url_allowed(nxt):
+                    raise BlockedAddressError(f"refused redirect to {nxt!r}")
                 current = nxt
+                await _drop_redirect_body(resp)
                 continue
             yield resp
             return

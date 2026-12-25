@@ -9,6 +9,7 @@ from services import archive_health as ah
 def _reset():
     with ah._lock:
         ah._fails.clear()
+        ah._recent.clear()
         ah._hard_fails.clear()
         ah._open_until = 0.0
         ah._tripped_hard = False
@@ -205,3 +206,85 @@ def test_cooldown_is_capped(monkeypatch):
         t += 130
     monkeypatch.setattr(ah.time, "time", lambda: t - 130)
     assert ah.seconds_remaining() <= 1800
+
+
+# ---- the failure-rate rule: failures in between successes still count ----
+
+def test_half_the_answers_failing_opens_the_breaker():
+    # Three requests in flight and one answer in two a 503: five failures in a
+    # row almost never happened, each success wiped the streak, and the scan
+    # went on at full rate against a failing service.
+    for _ in range(ah._RECENT_FAIL_THRESHOLD - 1):
+        ah.record_failure()
+        ah.record_success()
+        assert not ah.is_open()
+    ah.record_failure()
+    assert ah.is_open()
+    assert ah.is_hard_block() is False
+
+
+def test_a_few_failures_among_many_successes_do_not_open_it():
+    # One answer in ten failing: ordinary archive.org weather.
+    for _ in range(60):
+        for _ in range(9):
+            ah.record_success()
+        ah.record_failure()
+    assert not ah.is_open()
+
+
+def test_a_third_of_the_answers_failing_does_not_open_it_either():
+    # Below half the breaker stays closed: at a lower bar a scan would spend
+    # an ordinary bad day paused.
+    for _ in range(40):
+        ah.record_success()
+        ah.record_success()
+        ah.record_failure()
+    assert not ah.is_open()
+
+
+def test_missing_captures_count_as_answers_but_do_not_clear_the_streak():
+    # A 404 is archive.org working. Among the recent answers it keeps a few
+    # failures from looking like half of everything...
+    for _ in range(12):
+        ah.record_failure()
+        ah.record_response()
+        ah.record_response()
+        ah.record_success()
+    assert not ah.is_open()
+    # ...and between two failures it does not reset the count of failures in
+    # a row, which only a clean page does.
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+        ah.record_response()
+    assert ah.is_open()
+
+
+def test_the_rate_rule_forgets_old_failures(monkeypatch):
+    clock = {"now": 5000.0}
+    monkeypatch.setattr(ah.time, "time", lambda: clock["now"])
+    for _ in range(ah._RECENT_FAIL_THRESHOLD - 1):
+        ah.record_failure()
+        ah.record_success()
+    clock["now"] += ah._FAIL_WINDOW + 1
+    ah.record_failure()
+    assert not ah.is_open()
+
+
+def test_the_streak_rule_still_trips_on_its_own():
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+    assert ah.is_open()
+
+
+def test_the_rate_rule_starts_afresh_after_a_trip(monkeypatch):
+    clock = {"now": 5000.0}
+    monkeypatch.setattr(ah.time, "time", lambda: clock["now"])
+    for _ in range(ah._FAIL_THRESHOLD):
+        ah.record_failure()
+    assert ah.is_open()
+    clock["now"] += ah._COOLDOWN + 1
+    ah.record_success()
+    assert not ah.is_open()
+    # One failure after the cooldown does not reopen it on old counts.
+    ah.record_failure()
+    assert not ah.is_open()

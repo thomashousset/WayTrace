@@ -18,6 +18,16 @@ from config import settings
 _FAIL_WINDOW = 120        # seconds: failures are counted within this window
 _FAIL_THRESHOLD = 5       # this many soft failures (timeout/429/5xx) trips it
 _COOLDOWN = 180           # seconds the breaker stays open after a soft trip
+# The streak above is cleared by every clean response, so with three requests
+# in flight and half of them failing it almost never reached five in a row: the
+# scan went on at full rate against a service answering 503 every other time,
+# each failure retried. This second rule looks at the last answers, good and
+# bad together, and trips when half of them failed. Half, not less: one
+# answer in ten failing is ordinary archive.org weather, and at a lower bar
+# the pauses would outlast the scan on an ordinary bad day (at a 10 % failure
+# rate, 6 in 20 comes up about every 300 requests; 10 in 20 practically never).
+_RECENT_OUTCOMES = 20     # answers looked at, the most recent ones
+_RECENT_FAIL_THRESHOLD = 10   # this many failed among them (half) trips it
 
 # A "hard block" is a TCP-level connection REFUSAL - the signature of archive.org
 # firewalling our IP, not mere throttling. It needs a very different response: a
@@ -39,8 +49,24 @@ _LAT_WINDOW = 300         # seconds: latency samples older than this are ignored
 _LAT_MAX_SAMPLES = 12     # keep at most this many recent samples
 _SLOW_FAIL_THRESHOLD = 2  # this many recent failures also reads as "slow"
 
+# The capture index (CDX) answers in 3 s or in 50 s from one hour to the next,
+# and when it has not answered within the time we allow, that deadline is
+# ours: archive.org refused nothing. Those expiries used to be counted with
+# the failures above, so two slow preflights, or one and a click on "try
+# again", paused every scan of the instance for three minutes. They are now
+# counted apart and pause the index alone, and the pages of a healthy scan go
+# on. Same threshold and same pause, over a longer window: an attempt is now
+# only sent with time to succeed (cdx._MIN_ATTEMPT_SHARE), so expiries come 30
+# to 45 s apart, and one person going through slow domains one after the
+# other would never have had five of them inside two minutes.
+_INDEX_FAIL_WINDOW = 300
+_index_fails: list[float] = []
+_index_open_until: float = 0.0
+_index_timeouts_total: int = 0   # since the process started, for diagnosis
+
 _lock = threading.Lock()
 _fails: list[float] = []
+_recent: list[tuple[float, bool]] = []   # (timestamp, failed), last _RECENT_OUTCOMES
 _hard_fails: list[float] = []
 _open_until: float = 0.0
 _tripped_hard: bool = False
@@ -49,6 +75,7 @@ _last_hard_trip_at: float = 0.0
 _last_latency: float = 0.0
 _last_latency_at: float = 0.0
 _latencies: list[tuple[float, float]] = []  # (timestamp, seconds), recent only
+_last_success_at: float = 0.0    # time.time() of the last clean answer, 0 = none yet
 
 
 def _median(vals: list[float]) -> float:
@@ -80,15 +107,75 @@ def is_hard_block() -> bool:
 
 
 def record_failure() -> None:
-    """Log a soft failure (timeout / 429 / 5xx). Trips after _FAIL_THRESHOLD."""
+    """Log a soft failure (timeout / 429 / 5xx). Trips after _FAIL_THRESHOLD.
+
+    A trip also halves the request rate, once. The breaker alone paused for
+    three minutes and then went back at the same rate into the same answers:
+    a scan of gov.ly on 2026-12-22 met 86 answers 503 without Retry-After,
+    tripped again and again, spent 1315 of its 1500 seconds paused, and its
+    rate never moved from 80 a minute. Coming back at half the rate is both
+    gentler on archive.org and faster for the scan."""
     global _open_until
     now = time.time()
+    tripped = False
     with _lock:
         _fails[:] = [t for t in _fails if t > now - _FAIL_WINDOW]
         _fails.append(now)
-        if len(_fails) >= _FAIL_THRESHOLD:
+        _note_outcome(now, True)
+        recent_fails = sum(1 for _t, failed in _recent if failed)
+        if len(_fails) >= _FAIL_THRESHOLD or recent_fails >= _RECENT_FAIL_THRESHOLD:
+            tripped = now >= _open_until
             _open_until = now + _COOLDOWN
             _fails.clear()
+            _recent.clear()
+    if tripped:
+        # Imported here: archive_rate is the governor, this module the
+        # breaker, and neither needs the other at import time.
+        from services import archive_rate
+        archive_rate.report_refusal()
+
+
+def record_index_timeout() -> None:
+    """The capture index did not answer within our own deadline. Counted
+    apart from record_failure(): after _FAIL_THRESHOLD of them within
+    _INDEX_FAIL_WINDOW the index is left alone for _COOLDOWN seconds
+    (index_is_open), and nothing else is paused."""
+    global _index_open_until, _index_timeouts_total
+    now = time.time()
+    with _lock:
+        _index_timeouts_total += 1
+        _index_fails[:] = [t for t in _index_fails if t > now - _INDEX_FAIL_WINDOW]
+        _index_fails.append(now)
+        if len(_index_fails) >= _FAIL_THRESHOLD:
+            _index_open_until = now + _COOLDOWN
+            _index_fails.clear()
+
+
+def record_index_success() -> None:
+    """The capture index answered: its run of expiries is over."""
+    global _index_open_until
+    with _lock:
+        _index_fails.clear()
+        if time.time() >= _index_open_until:
+            _index_open_until = 0.0
+
+
+def index_is_open() -> bool:
+    """True while the capture index is left alone after a run of expiries.
+    Index requests must not be sent; page downloads are not concerned."""
+    with _lock:
+        return time.time() < _index_open_until
+
+
+def index_seconds_remaining() -> int:
+    with _lock:
+        return max(0, int(_index_open_until - time.time()))
+
+
+def _note_outcome(now: float, failed: bool) -> None:
+    """Remember one answer for the failure-rate rule. Caller holds _lock."""
+    _recent.append((now, failed))
+    _recent[:] = [o for o in _recent if o[0] > now - _FAIL_WINDOW][-_RECENT_OUTCOMES:]
 
 
 def record_hard_block() -> None:
@@ -98,25 +185,97 @@ def record_hard_block() -> None:
     (usually temporary rate-limiting that clears in seconds) pauses briefly;
     repeated back-to-back refusals (a real block) pause progressively longer,
     capped at archive_hard_cooldown_max."""
-    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
     now = time.time()
     with _lock:
         _hard_fails[:] = [t for t in _hard_fails if t > now - _FAIL_WINDOW]
         _hard_fails.append(now)
         if len(_hard_fails) >= _HARD_FAIL_THRESHOLD:
-            if _last_hard_trip_at and (now - _last_hard_trip_at) <= settings.archive_hard_streak_reset:
-                _hard_streak += 1
-            else:
-                _hard_streak = 0
-            cooldown = min(
-                settings.archive_hard_cooldown_max,
-                settings.archive_hard_cooldown_base * (2 ** _hard_streak),
-            )
-            _open_until = now + cooldown
+            _trip_hard(now)
+
+
+def _next_streak(now: float, last_trip_at: float, streak: int) -> int:
+    """The streak of a hard trip at `now`: one more when the last trip is
+    recent (archive_hard_streak_reset), 0 for a fresh incident."""
+    if last_trip_at and (now - last_trip_at) <= settings.archive_hard_streak_reset:
+        return streak + 1
+    return 0
+
+
+def _hard_cooldown(streak: int) -> float:
+    return min(
+        settings.archive_hard_cooldown_max,
+        settings.archive_hard_cooldown_base * (2 ** streak),
+    )
+
+
+def _trip_hard(now: float) -> None:
+    """Open the breaker for a hard block at `now`. Caller holds _lock."""
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
+    _hard_streak = _next_streak(now, _last_hard_trip_at, _hard_streak)
+    _open_until = now + _hard_cooldown(_hard_streak)
+    _tripped_hard = True
+    _last_hard_trip_at = now
+    _hard_fails.clear()
+    _fails.clear()
+    _recent.clear()
+
+
+def replay_refusals(times: list[float]) -> dict:
+    """The hard-block state a run of connection refusals leaves, from their
+    time.time() instants, replayed in order through the rule
+    record_hard_block applies: two inside _FAIL_WINDOW trip the breaker,
+    trips close together escalate. Changes nothing.
+
+    The breaker lives in the memory of a process. The refusals it counted
+    are also in the incident log (services/archive_events.py), which every
+    process of the machine reads and writes: replayed, they give the pause
+    that process had decided, and the streak the next trip escalates from,
+    to a server that restarts or to a process taking the turn after it."""
+    pending: list[float] = []
+    open_until, streak, last_trip = 0.0, 0, 0.0
+    for t in sorted(times):
+        pending = [p for p in pending if p > t - _FAIL_WINDOW]
+        pending.append(t)
+        if len(pending) >= _HARD_FAIL_THRESHOLD:
+            streak = _next_streak(t, last_trip, streak)
+            open_until = t + _hard_cooldown(streak)
+            last_trip = t
+            pending = []
+    return {"open_until": open_until, "streak": streak, "last_trip_at": last_trip,
+            "pending": pending}
+
+
+def resume(replayed: dict, others_since: float = 0.0) -> float:
+    """Take up a state replay_refusals() rebuilt from the incident log.
+
+    Only ever lengthens or adds: a pause already longer here is kept, and a
+    refusal is added to the ones counted towards the next trip only when it
+    came after `others_since`, the moment this process last let go of the
+    turn (the ones before are its own, counted already). Returns the seconds
+    the breaker is now open for because of it, 0 when nothing changed."""
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
+    now = time.time()
+    with _lock:
+        if replayed["last_trip_at"] >= _last_hard_trip_at and replayed["last_trip_at"]:
+            # The log saw every trip this process saw, and the others'.
+            _hard_streak = replayed["streak"]
+            _last_hard_trip_at = replayed["last_trip_at"]
+        took = 0.0
+        if replayed["open_until"] > max(now, _open_until):
+            _open_until = replayed["open_until"]
             _tripped_hard = True
-            _last_hard_trip_at = now
-            _hard_fails.clear()
-            _fails.clear()
+            took = _open_until - now
+        for t in replayed["pending"]:
+            if t > others_since and t > now - _FAIL_WINDOW and t not in _hard_fails:
+                _hard_fails.append(t)
+        if len(_hard_fails) >= _HARD_FAIL_THRESHOLD:
+            # One refusal here and one there: together, the block this
+            # process would have seen had it met both.
+            before = _open_until
+            _trip_hard(now)
+            _open_until = max(before, _open_until)
+            took = _open_until - now
+        return max(0.0, took)
 
 
 def record_success() -> None:
@@ -129,13 +288,25 @@ def record_success() -> None:
     exactly what slipped through before. The hard window ages out on its own.
     While a hard pause is in force it is left untouched so its cooldown is
     respected; once the cooldown has elapsed a success clears the hard flag."""
-    global _open_until, _tripped_hard
+    global _open_until, _tripped_hard, _last_success_at
     now = time.time()
     with _lock:
+        _last_success_at = now
         _fails.clear()
+        _note_outcome(now, False)
         if now >= _open_until:
             _open_until = 0.0
             _tripped_hard = False
+
+
+def record_response() -> None:
+    """An answer that is neither a failure nor the clean page record_success()
+    stands for: a 404, archive.org working and saying it has no capture. It
+    counts among the recent answers, so a scan of a site full of missing
+    captures does not see its few failures as half of everything, and it
+    leaves the failure streak as it is."""
+    with _lock:
+        _note_outcome(time.time(), False)
 
 
 def record_latency(seconds: float) -> None:
@@ -157,7 +328,11 @@ def status() -> dict:
         now = time.time()
         cooldown = max(0, int(_open_until - now))
         hard = _tripped_hard
-        recent_fail = len([t for t in _fails if t > now - _FAIL_WINDOW])
+        # An index that does not answer in time is slowness too, as it was
+        # when its expiries were counted with the failures.
+        recent_fail = len([t for t in _fails if t > now - _FAIL_WINDOW]) + len(
+            [t for t in _index_fails if t > now - _FAIL_WINDOW])
+        index_cooldown = max(0, int(_index_open_until - now))
         fresh = [sec for (t, sec) in _latencies if t > now - _LAT_WINDOW]
         lat = _last_latency if (now - _last_latency_at) < _LAT_WINDOW else 0.0
     med = _median(fresh)
@@ -178,7 +353,7 @@ def status() -> dict:
     # or a run of failures. One jittery spike (a single 15-50s CDX call while
     # archive.org is otherwise fine) must not trip the banner.
     sustained_slow = len(fresh) >= _SLOW_MIN_SAMPLES and med >= _SLOW_LATENCY
-    if recent_fail >= _SLOW_FAIL_THRESHOLD or sustained_slow:
+    if recent_fail >= _SLOW_FAIL_THRESHOLD or sustained_slow or index_cooldown > 0:
         sev = "very slow" if med >= _SLOW_LATENCY * 2 else "slow"
         return {
             "state": "slow", "cooldown_remaining": 0, "last_latency": round(med or lat, 1),
@@ -203,7 +378,17 @@ def snapshot() -> dict:
         now = time.time()
         return {
             "open": now < _open_until,
+            "hard_block": _tripped_hard and now < _open_until,
             "cooldown_remaining": max(0, int(_open_until - now)),
             "recent_failures": len([t for t in _fails if t > now - _FAIL_WINDOW]),
             "last_latency": round(_last_latency if (now - _last_latency_at) < 600 else 0.0, 1),
+            # Seconds since archive.org last answered a request cleanly, None
+            # when it has not yet: the first thing to look at after a block.
+            "seconds_since_last_success": (
+                int(now - _last_success_at) if _last_success_at else None),
+            "index_paused": now < _index_open_until,
+            "index_cooldown_remaining": max(0, int(_index_open_until - now)),
+            "index_recent_timeouts": len(
+                [t for t in _index_fails if t > now - _INDEX_FAIL_WINDOW]),
+            "index_timeouts_total": _index_timeouts_total,
         }

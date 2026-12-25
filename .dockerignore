@@ -14,6 +14,8 @@ backend/data/
 *.db-journal
 *.db-wal
 *.db-shm
+# The machine-wide archive.org turn (services/archive_lock.py)
+.waytrace-archive.lock
 
 # Secrets — never bake into an image
 .env

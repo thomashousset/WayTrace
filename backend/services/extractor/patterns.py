@@ -17,17 +17,31 @@ EMAIL_RE = re.compile(
 
 # Cloudflare email protection: the email is XOR'd with the first byte of
 # the hex blob. Seen everywhere WP/Drupal + Cloudflare are combined.
-CF_EMAIL_RE = re.compile(r'data-cfemail\s*=\s*"([0-9a-fA-F]{8,})"')
+# Also with single quotes, and the link form Cloudflare writes into the href.
+CF_EMAIL_RE = re.compile(
+    r"""data-cfemail\s*=\s*["']([0-9a-fA-F]{8,})["']|/cdn-cgi/l/email-protection#([0-9a-fA-F]{8,})"""
+)
+# An "@" or a "." written as an escape: mailto:jean%40example.fr,
+# {"email": "jean\u0040example.fr"}, "jean\x40example.fr".
+EMAIL_ESCAPED_AT_RE = re.compile(r"%40|\\u0040|\\x40", re.IGNORECASE)
 
 # Textual obfuscation: foo [at] bar [dot] com, name(at)x(dot)y, etc.
 # Kept strict so prose like "click [at] the [dot] below" is only recognised
 # as an email when the reassembled string re-matches EMAIL_RE.
+# The lookbehind lets a match start only where a run of local-part characters
+# starts. Without it a long run with no "[at]" after it (a hex dump, a minified
+# SVG path) was read again from each of its characters: quadratic.
 EMAIL_OBFUSCATED_AT_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])"
     r"([A-Za-z0-9._%+\-]{2,})\s*[\[\(\{]\s*(?:at|@)\s*[\]\)\}]\s*"
     r"([A-Za-z0-9.\-]+?)\s*[\[\(\{]\s*(?:dot|\.)\s*[\]\)\}]\s*"
     r"([A-Za-z]{2,})",
     re.IGNORECASE,
 )
+
+# The one piece of the pattern above no match can do without, "[at]" in its
+# spellings: it is looked for first, and most pages have none.
+EMAIL_OBFUSCATION_MARK_RE = re.compile(r"[\[\(\{]\s*(?:at|@)\s*[\]\)\}]", re.IGNORECASE)
 
 # JS-concatenation obfuscation: var e = "foo" + "@" + "bar.com".
 EMAIL_JS_CONCAT_RE = re.compile(
@@ -63,21 +77,68 @@ PHONE_RE = re.compile(
     r"(?![\d.])"
 )
 
+# Bounded on both sides, with the same bounds as analytics_ids_extract: the
+# two read the same identifiers and their results are merged by value. With
+# no right bound here, UA-1234567-123 was cut to UA-1234567-12 (another
+# property) and listed next to the whole one; GTM-ABCDEFGHI and a 9-digit
+# Hotjar id the same way.
 TRACKER_PATTERNS = {
-    "GA_Universal": re.compile(r"UA-\d{4,10}-\d{1,2}"),
+    "GA_Universal": re.compile(r"\bUA-\d{4,10}-\d{1,4}\b"),
     # GA4 measurement IDs are always exactly 10 base36 chars after the
     # "G-" prefix. The looser `{8,12}` legacy bound let neighbouring noise
     # (e.g. `G-12345678` from any 8-digit "G-" prefixed string) through
     # while disagreeing with the dedicated extractor in analytics_ids.py.
     "GA4": re.compile(r"\bG-[A-Z0-9]{10}\b"),
-    "GTM": re.compile(r"GTM-[A-Z0-9]{5,8}"),
+    "GTM": re.compile(r"\bGTM-[A-Z0-9]{4,9}\b"),
     "Google_Ads": re.compile(r"AW-\d{9,12}"),
-    "Meta_Pixel": re.compile(r"fbq\([^)]*[\"'](\d{14,16})[\"']"),
-    # Hotjar site IDs are 5-8 digits in practice; the looser `{5,10}` bound
-    # let arbitrary numeric runs through and conflicted with analytics_ids.
-    "Hotjar": re.compile(r"hjid[:\s]*[\"']?(\d{5,8})[\"']?"),
+    # The arguments are read up to the next "fbq(" at most: "fbq(" repeated
+    # with no ")" used to be rescanned to the end of the page from each one.
+    # And the <noscript> image of the same pixel, its id after facebook.com/tr.
+    "Meta_Pixel": re.compile(r"fbq\((?:(?!fbq\()[^)])*[\"'](\d{14,16})[\"']"
+                             r"|facebook\.com/tr/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}id=(\d{14,17})\b"),
+    # Hotjar site IDs are 5 to 9 digits; a longer run is something else, not
+    # cut to its first digits.
+    "Hotjar": re.compile(r"hjid[:=\s]*[\"']?(\d{5,9})(?!\d)"),
     "Mixpanel": re.compile(r"mixpanel\.init\([\"']([a-f0-9]{32})[\"']"),
     "Yandex_Metrica": re.compile(r"ym\((\d{7,10})\s*,"),
+    # Advertising and conversion pixels (audit 05, CAT-11: a family of this
+    # category rather than one of their own). Each needs the vendor's
+    # function name or host; an id passed as a variable is not read.
+    "TikTok_Pixel": re.compile(
+        r"ttq\.load\(\s{0,3}['\"]([A-Z0-9]{18,24})['\"]"
+        r"|analytics\.tiktok\.com/i18n/pixel/(?:events|sdk)\.js\?sdkid=([A-Z0-9]{18,24})"),
+    "LinkedIn_Insight": re.compile(
+        r"_linkedin_(?:data_)?partner_id\s{0,3}=\s{0,3}['\"]?(\d{4,9})"
+        r"|_linkedin_data_partner_ids\.push\(\s{0,3}['\"]?(\d{4,9})"
+        r"|(?:px|dc)\.ads\.linkedin\.com/collect/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}pid=(\d{4,9})"),
+    "Twitter_Pixel": re.compile(
+        r"twq\(\s{0,3}['\"](?:init|config)['\"]\s{0,3},\s{0,3}['\"]([a-z0-9]{5,10})['\"]"
+        r"|(?:analytics\.twitter\.com|t\.co)/i/adsct\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}txn_id=([a-z0-9]{5,10})"),
+    "Pinterest_Tag": re.compile(
+        r"pintrk\(\s{0,3}['\"]load['\"]\s{0,3},\s{0,3}['\"](\d{13})['\"]"
+        r"|ct\.pinterest\.com/v3/\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}tid=(\d{13})"),
+    "Bing_UET": re.compile(
+        r"bat\.bing\.com/action/0\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}ti=(\d{6,9})"
+        r"|bat\.bing\.com/bat\.js[^<]{0,800}?\bti\s{0,3}:\s{0,3}['\"](\d{6,9})['\"]"
+        r"|\bti\s{0,3}:\s{0,3}['\"](\d{6,9})['\"][^<]{0,800}?bat\.bing\.com/bat\.js"),
+    "Criteo": re.compile(
+        r"criteo_q\.push\([^)]{0,300}?account\s{0,3}:\s{0,3}['\"]?(\d{3,7})"
+        r"|\.criteo\.(?:net|com)/js/ld/ld\.js\?a=(\d{3,7})"),
+    "Snap_Pixel": re.compile(
+        r"snaptr\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})['\"]"),
+    "Reddit_Pixel": re.compile(r"rdt\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]((?:t2|a2)_[a-z0-9]{4,14})['\"]"),
+    "Quora_Pixel": re.compile(
+        r"qp\(\s{0,3}['\"]init['\"]\s{0,3},\s{0,3}['\"]([0-9a-f]{32})['\"]|q\.quora\.com/_/ad/([0-9a-f]{32})/pixel"),
+    "Clarity": re.compile(
+        r"clarity\.ms/tag/([a-z0-9]{8,12})\b"
+        r"|[\"']clarity[\"']\s{0,3},\s{0,3}[\"']script[\"']\s{0,3},\s{0,3}[\"']([a-z0-9]{8,12})[\"']"),
+    "Floodlight": re.compile(
+        r"fls\.doubleclick\.net/activityi;src=(\d{5,10});"
+        r"|gtag\(\s{0,3}['\"]config['\"]\s{0,3},\s{0,3}['\"](DC-\d{6,10})['\"]"),
+    "Taboola_Pixel": re.compile(r"cdn\.taboola\.com/libtrc/unip/(\d{6,8})/tfa\.js"),
+    "AdRoll": re.compile(r"adroll_adv_id\s{0,3}=\s{0,3}['\"]([A-Z0-9]{22})['\"]"),
+    "TradeDesk": re.compile(r"insight\.adsrvr\.org/track/(?:pxl|up|evnt)/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}adv=([a-z0-9]{6,8})"),
+    "VK_Pixel": re.compile(r"\b(VK-RTRG-\d{4,8}-[A-Za-z0-9]{4,8})\b"),
 }
 
 # Every host is guarded with (?<![A-Za-z0-9]) so a look-alike domain glued to
@@ -113,6 +174,21 @@ SOCIAL_PATTERNS = {
     ),
 }
 
+# --- Left edge of a hostname label -----------------------------------------
+#
+# "\b[a-z0-9-]+\.vendor\.com" is quadratic on "a-a-a-...": every hyphen is a
+# word boundary, so the label is read to its end from each of them. These two
+# fragments replace that leading \b. They let a match start only where the run
+# of label characters starts, then step to the place \b would have picked:
+# the run's first word boundary. Same matches, each run read at most twice.
+#
+# LABEL_EDGE goes before "[a-z0-9-]+", LABEL_EDGE_ALNUM before
+# "[a-z0-9][a-z0-9-]*" (a label that must open on a letter or digit). The match
+# may now begin on the skipped characters, so read the label from a group, or
+# only test for a match; do not use group(0).
+LABEL_EDGE = r"(?<![a-z0-9\-])(?:-++|[a-z0-9]++)??\b"
+LABEL_EDGE_ALNUM = r"(?<![a-z0-9\-])(?:-++|[a-z0-9]++-++)??\b"
+
 # --- Cloud Buckets ---
 
 # S3 in two shapes, both anchored on amazonaws.com so a stray ".s3-" label on
@@ -123,17 +199,40 @@ SOCIAL_PATTERNS = {
 # a `[a-z0-9]`-led label) so a run of dashes can't be split many ways: the old
 # `(?:[.\-][a-z0-9\-]+)*` overlapped separator and body and backtracked
 # exponentially (a ~50-char archived string could freeze the extraction worker).
+# The host must start where a name starts: BUCKET_NAME.s3.amazonaws.com (a
+# documentation placeholder) used to give the bucket "name", and the
+# path-style branch could start inside a virtual-hosted name.
 S3_RE = re.compile(
+    r"(?<![a-z0-9_.\-])"
     r"(?:[a-z0-9][a-z0-9.\-]{0,62}\.s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com"
     r"|s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com/[a-z0-9._\-]+)"
     r"[^\s\"'<>]*",
     re.IGNORECASE,
 )
-GCS_RE = re.compile(r"storage\.googleapis\.com/[a-z0-9._\-]+", re.IGNORECASE)
-AZURE_RE = re.compile(r"[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
-DO_SPACES_RE = re.compile(r"[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
+# Google Cloud Storage, virtual-hosted (<bucket>.storage.googleapis.com) or
+# path-style (storage.googleapis.com/<bucket>, storage.cloud.google.com),
+# with the object path kept as for S3. Only the path style was known, so
+# acme.storage.googleapis.com/a.png gave the bucket "a.png", and
+# firebasestorage.googleapis.com/v0/... the bucket "v0".
+GCS_RE = re.compile(
+    r"(?<![a-z0-9_.\-])"
+    r"(?:[a-z0-9][a-z0-9._\-]{1,62}\.storage\.googleapis\.com"
+    r"|storage\.(?:googleapis|cloud\.google)\.com/[a-z0-9][a-z0-9._\-]{1,62})"
+    r"[^\s\"'<>]*",
+    re.IGNORECASE,
+)
+# Firebase Storage: the bucket is the path segment after /v0/b/.
+FIREBASE_STORAGE_RE = re.compile(
+    r"(?<![a-z0-9_.\-])firebasestorage\.googleapis\.com/v0/b/[a-z0-9][a-z0-9._\-]{1,100}[^\s\"'<>]*",
+    re.IGNORECASE,
+)
+# Both start on the first character of the host (the lookbehind), not on each
+# of its characters in turn: a long run of letters and digits with no bucket
+# host at its end was otherwise rescanned from every position.
+AZURE_RE = re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
+DO_SPACES_RE = re.compile(r"(?<![a-z0-9.\-])[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
 
-CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE)
+CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE, FIREBASE_STORAGE_RE)
 
 # --- API Keys / Secrets ---
 
@@ -155,7 +254,16 @@ TWILIO_RE = re.compile(r"\b(?:AC|SK)[0-9a-fA-F]{32}\b")
 SENDGRID_RE = re.compile(r"SG\.[0-9A-Za-z_\-]{22}\.[0-9A-Za-z_\-]{43}")
 # Slack: hooks + bot/user/app tokens. xoxb-/xoxp-/xoxa-/xoxr-/xoxs-…
 SLACK_WEBHOOK_RE = re.compile(r"hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[a-zA-Z0-9]+")
-SLACK_TOKEN_RE = re.compile(r"\bxox[bpoasr]-\d+-\d+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?\b")
+# Bot tokens: xoxb-<team>-<bot>-<24 alnum>; user tokens add a fourth number
+# and a 32-hex tail. No length was required: "Tokens start with
+# xoxb-1234-5678-abcd" in a guide ranked as a leaked key. Refresh tokens
+# (xoxe) are long and opaque.
+SLACK_TOKEN_RE = re.compile(
+    r"\bxox[bpoasr]-\d{6,15}-\d{6,15}-(?:[A-Za-z0-9]{20,}|\d{6,15}-[a-f0-9]{20,})\b"
+    r"|\bxoxe(?:\.xox[bp])?-\d-[A-Za-z0-9]{100,}\b"
+)
+# App-level token: xapp-<n>-<app id>-<number>-<64 hex>.
+SLACK_APP_TOKEN_RE = re.compile(r"\bxapp-\d-[A-Z0-9]{8,14}-\d{8,16}-[a-f0-9]{32,}\b")
 # GitHub: classic (gh[pousr]_) + fine-grained (github_pat_…). Fine-grained
 # tokens are exactly 82 chars of [A-Za-z0-9_] after the prefix.
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{82}\b")
@@ -184,8 +292,9 @@ GITLAB_TOKEN_RE = re.compile(
 # HuggingFace user access token: `hf_` + 34-40 alnum.
 HUGGINGFACE_RE = re.compile(r"\bhf_[A-Za-z0-9]{34,40}\b")
 
-# Notion internal-integration secret: `secret_` + 43 alnum.
-NOTION_RE = re.compile(r"\bsecret_[A-Za-z0-9]{43}\b")
+# Notion internal-integration secret: `secret_` + 43 alnum, and the format
+# Notion moved to in 2024, `ntn_` + about 46 alnum.
+NOTION_RE = re.compile(r"\bsecret_[A-Za-z0-9]{43}\b|\bntn_[A-Za-z0-9]{40,50}\b")
 
 # Discord bot token: <id-base64>.<6-char-time>.<27-char-hmac>.
 DISCORD_TOKEN_RE = re.compile(
@@ -212,8 +321,12 @@ NPM_TOKEN_RE = re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")
 
 # Sentry DSN. leaks org slug + project ID even when the public key is
 # random. Format: https://<32hex>@<orgslug>.ingest[.<region>].sentry.io/<projectid>
+# Also the legacy form with a secret key (<public>:<secret>@), and DSNs of
+# a self-hosted Sentry or of the old getsentry.com host.
 SENTRY_DSN_RE = re.compile(
-    r"https?://[a-f0-9]{32}@(?:o\d+\.)?(?:[a-z0-9-]+\.)?ingest(?:\.[a-z]{2})?\.sentry\.io/\d+",
+    r"https?://[a-f0-9]{32}(?::[a-f0-9]{32})?@"
+    r"(?:(?:o\d+\.)?(?:[a-z0-9-]+\.)?ingest(?:\.[a-z]{2})?\.sentry\.io"
+    r"|(?:[a-z0-9-]+\.){0,4}(?:get)?sentry\.[a-z0-9-]+(?:\.[a-z0-9-]+){0,3})/\d+",
     re.IGNORECASE,
 )
 
@@ -222,6 +335,33 @@ SENTRY_DSN_RE = re.compile(
 MAPBOX_TOKEN_RE = re.compile(
     r"\bpk\.eyJ[A-Za-z0-9_\-]{15,}\.[A-Za-z0-9_\-]{20,}\b"
 )
+
+# Mapbox secret token: the same shape with `sk.`, never meant for a page.
+MAPBOX_SECRET_RE = re.compile(r"\bsk\.eyJ[A-Za-z0-9_\-]{15,}\.[A-Za-z0-9_\-]{20,}\b")
+
+# --- Families added with the decoys and table tests in place --------------
+# Each is anchored on a fixed vendor prefix and an exact or minimum length;
+# extract.plausible_secret refuses the templates of all of them.
+# The right edge "(?![A-Za-z0-9_\-])" stands where a key may end on "-".
+_KEY_END = r"(?![A-Za-z0-9_\-])"
+STRIPE_WEBHOOK_RE = re.compile(r"\bwhsec_[A-Za-z0-9]{24,}\b")
+PYPI_TOKEN_RE = re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}" + _KEY_END)
+DOCKERHUB_PAT_RE = re.compile(r"\bdckr_pat_[A-Za-z0-9_\-]{27}" + _KEY_END)
+GOOGLE_OAUTH_SECRET_RE = re.compile(r"\bGOCSPX-[A-Za-z0-9_\-]{28}" + _KEY_END)
+# Short-lived (an hour), but a live session when the page was captured.
+GOOGLE_OAUTH_TOKEN_RE = re.compile(r"\bya29\.[A-Za-z0-9_\-]{30,}" + _KEY_END)
+# Mailchimp API key: 32 hex then the data centre.
+MAILCHIMP_KEY_RE = re.compile(r"\b[a-f0-9]{32}-us\d{1,2}\b")
+# Square access token (exactly EAAA + 60) and application secrets.
+SQUARE_TOKEN_RE = re.compile(r"\bEAAA[A-Za-z0-9_\-]{60}" + _KEY_END + r"|\bsq0(?:atp|csp)-[A-Za-z0-9_\-]{22,43}" + _KEY_END)
+AGE_SECRET_KEY_RE = re.compile(r"\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b")
+POSTMAN_KEY_RE = re.compile(r"\bPMAK-[a-f0-9]{24}-[a-f0-9]{34}\b")
+VAULT_TOKEN_RE = re.compile(r"\bhvs\.[A-Za-z0-9_\-]{24,}" + _KEY_END)
+GRAFANA_TOKEN_RE = re.compile(r"\bglsa_[A-Za-z0-9]{32}_[a-f0-9]{8}\b|\bglc_[A-Za-z0-9+/]{32,}={0,2}")
+DOPPLER_TOKEN_RE = re.compile(r"\bdp\.(?:pt|st|ct|sa|scim|audit)\.[A-Za-z0-9]{40,44}\b")
+# NRAK- is a user API key (secret); NRJS- is the browser agent's (public).
+NEWRELIC_KEY_RE = re.compile(r"\bNRAK-[A-Z0-9]{27}\b|\bNRJS-[a-f0-9]{19}\b")
+AIRTABLE_PAT_RE = re.compile(r"\bpat[A-Za-z0-9]{14}\.[a-f0-9]{64}\b")
 
 # Telegram bot token: <8-10 digit bot id>:<35 base64url chars>.
 # Bot tokens grant full bot control. high LEAK value when accidentally
@@ -398,6 +538,15 @@ STATUS_PAGE_PATTERNS = {
     ),
 }
 
+# First line of a PEM private key. The PGP armor ("BEGIN PGP PRIVATE KEY
+# BLOCK") is not one of these and stays with pgp_keys; PUBLIC KEY and
+# CERTIFICATE are not secrets. extract._pem_private_keys reads the block that
+# follows; this pattern is not in API_KEY_PATTERNS because the value kept is a
+# fingerprint of the block, never the match itself.
+PEM_PRIVATE_KEY_BEGIN_RE = re.compile(
+    r"-----BEGIN ((?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY)-----"
+)
+
 API_KEY_PATTERNS = {
     "AWS": AWS_KEY_RE,
     "Google_API": GOOGLE_API_RE,
@@ -424,6 +573,22 @@ API_KEY_PATTERNS = {
     "Shopify": SHOPIFY_RE,
     "Linear": LINEAR_RE,
     "npm": NPM_TOKEN_RE,
+    "Slack_App_Token": SLACK_APP_TOKEN_RE,
+    "Mapbox_Secret": MAPBOX_SECRET_RE,
+    "Stripe_Webhook": STRIPE_WEBHOOK_RE,
+    "PyPI": PYPI_TOKEN_RE,
+    "DockerHub": DOCKERHUB_PAT_RE,
+    "Google_OAuth_Secret": GOOGLE_OAUTH_SECRET_RE,
+    "Google_OAuth_Token": GOOGLE_OAUTH_TOKEN_RE,
+    "Mailchimp": MAILCHIMP_KEY_RE,
+    "Square": SQUARE_TOKEN_RE,
+    "age_Secret_Key": AGE_SECRET_KEY_RE,
+    "Postman": POSTMAN_KEY_RE,
+    "Vault": VAULT_TOKEN_RE,
+    "Grafana": GRAFANA_TOKEN_RE,
+    "Doppler": DOPPLER_TOKEN_RE,
+    "NewRelic": NEWRELIC_KEY_RE,
+    "Airtable": AIRTABLE_PAT_RE,
 }
 
 # --- Constants ---
@@ -487,7 +652,9 @@ SCRIPT_TECH_PATTERNS = {
     "Next.js": re.compile(r"_next/static|__next", re.IGNORECASE),
     "Nuxt": re.compile(r"_nuxt/", re.IGNORECASE),
     "Remix": re.compile(r"/build/_shared/|__remixContext", re.IGNORECASE),
-    "Gatsby": re.compile(r"/page-data/[^\"']+/page-data\.json|gatsby-chunk", re.IGNORECASE),
+    # The page path stops at the next "/page-data/": the attribute this reads
+    # can be long, and the prefix repeated was rescanned from each occurrence.
+    "Gatsby": re.compile(r"/page-data/(?:(?!/page-data/)[^\"'])+/page-data\.json|gatsby-chunk", re.IGNORECASE),
     "Astro": re.compile(r"/_astro/|astro-island", re.IGNORECASE),
     # UI kits
     "Bootstrap": re.compile(r"bootstrap(?:\.min)?\.(?:js|css)", re.IGNORECASE),
@@ -546,19 +713,19 @@ TECH_COMMENT_RE = re.compile(
 )
 
 # --- Wayback artifact patterns ---
+#
+# What the Wayback Machine injects into a replayed page. The three removals
+# used to be one regex each; the script one was cubic on a page repeating
+# '<script src="/_static/', and it ran on every page before anything else.
+# helpers.strip_wayback_artifacts now walks the page once with these.
 
-WAYBACK_TOOLBAR_RE = re.compile(
-    r"<!-- BEGIN WAYBACK TOOLBAR INSERT -->.*?<!-- END WAYBACK TOOLBAR INSERT -->",
-    re.DOTALL,
-)
-WAYBACK_SCRIPT_RE = re.compile(
-    r'<script[^>]+src="/_static/[^"]*"[^>]*>.*?</script>',
-    re.DOTALL | re.IGNORECASE,
-)
-WAYBACK_DIV_RE = re.compile(
-    r'<div\s+id="wm-ipp-base"[^>]*>.*?</div>\s*</div>\s*</div>',
-    re.DOTALL | re.IGNORECASE,
-)
+WAYBACK_TOOLBAR_BEGIN = "<!-- BEGIN WAYBACK TOOLBAR INSERT -->"
+WAYBACK_TOOLBAR_END = "<!-- END WAYBACK TOOLBAR INSERT -->"
+WAYBACK_SCRIPT_OPEN_RE = re.compile(r"<script", re.IGNORECASE)
+WAYBACK_SCRIPT_SRC_RE = re.compile(r'src="/_static/', re.IGNORECASE)
+WAYBACK_SCRIPT_CLOSE_RE = re.compile(r"</script>", re.IGNORECASE)
+WAYBACK_DIV_OPEN_RE = re.compile(r'<div\s+id="wm-ipp-base"', re.IGNORECASE)
+WAYBACK_DIV_CLOSE_RE = re.compile(r"</div>\s*</div>\s*</div>", re.IGNORECASE)
 
 # --- CMS class indicators ---
 
@@ -569,6 +736,9 @@ CMS_CLASS_INDICATORS = {
     "joomla": "Joomla",
 }
 
+# Do not run this with finditer/search on a whole page: "eyJ" repeated in one
+# long base64 run is rescanned from each occurrence (quadratic). Use
+# jwt_extract.jwt_matches, which tries it once per run.
 JWT_RE = re.compile(
     r"eyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}"
 )
@@ -674,7 +844,7 @@ CRYPTO_PATTERNS = {
 # number, not a SIREN, and is rejected by the backreference.
 SIREN_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}(?![\d])")
 SIRET_RE = re.compile(r"(?<![\d])\d{3}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
-TVA_FR_RE = re.compile(r"\bFR[ ]?[0-9A-HJ-NP-Z]{2}[ .]?\d{3}[ .]?\d{3}[ .]?\d{3}\b")
+TVA_FR_RE = re.compile(r"\bFR[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
 RCS_RE = re.compile(
     r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,

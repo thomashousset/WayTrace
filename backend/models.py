@@ -3,21 +3,51 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from typing import Any
+from urllib.parse import unquote
 
 from typing import Literal
 
+import idna
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# These patterns end on \Z and are applied with fullmatch, and their digits
+# are written [0-9]. "$" also matches just before a trailing newline, and "\d"
+# takes any Unicode digit: "20200101000000\n" and fourteen full-width digits
+# both passed as a timestamp, and "example.com\n" as a domain.
 DOMAIN_RE = re.compile(
     r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+"
-    r"[a-zA-Z]{2,}$"
+    # A letters-only extension, or a punycode one (.xn--p1ai is .рф).
+    r"(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9\-]{1,59})\Z"
 )
 
-IP_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+IP_RE = re.compile(r"^[0-9]{1,3}(?:\.[0-9]{1,3}){3}\Z")
 
-TIMESTAMP_RE = re.compile(r"^\d{14}$")
-WAYBACK_URL_RE = re.compile(r"^https?://[^\s]{3,2048}$")
-DATE_MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+TIMESTAMP_RE = re.compile(r"^[0-9]{14}\Z")
+WAYBACK_URL_RE = re.compile(r"^https?://[^\s]{3,2048}\Z")
+DATE_MONTH_RE = re.compile(r"^[0-9]{4}-[0-9]{2}\Z")
+
+
+def _has_dot_dot_segment(url: str) -> bool:
+    """True when a path segment of `url` is "..", plain or percent-encoded.
+
+    A snapshot URL is appended to https://web.archive.org/web/<timestamp>/ and
+    the HTTP client resolves dot segments over the whole path before sending:
+    enough of them and the request goes to another archive.org endpoint than
+    the capture. The scraper refuses such a page when its turn comes
+    (escapes_archived_site); a request that lists one is refused here, before
+    anything is queued. Stricter than the scraper on purpose: a ".." that
+    stays inside the site is not requested as written either, so nothing
+    worth scanning is lost. The query string is left alone, the client does
+    not resolve it."""
+    head = re.split(r"[?#]", url, maxsplit=1)[0]
+    for _ in range(4):
+        decoded = unquote(head)
+        if decoded == head:
+            break
+        head = decoded
+    else:
+        return True   # still encoded after four rounds: not written by accident
+    return ".." in re.split(r"[/\\]", head)
 
 
 def _normalize_domain(v: str) -> str:
@@ -30,11 +60,34 @@ def _normalize_domain(v: str) -> str:
     v = v.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
     v = v.rsplit("@", 1)[-1].split(":", 1)[0]
     v = v.removeprefix("www.").rstrip(".")
-    if IP_RE.match(v):
+    # An internationalised name (café.fr, пример.рф) is archived under its
+    # punycode form, which is what the archive index is queried with.
+    if not v.isascii():
+        try:
+            v = idna.encode(v, uts46=True).decode("ascii")
+        except (idna.IDNAError, UnicodeError):
+            raise ValueError(f"Invalid domain format: {v}") from None
+    if IP_RE.fullmatch(v):
         raise ValueError("IP addresses are not supported, use a domain name")
-    if not DOMAIN_RE.match(v):
+    if not DOMAIN_RE.fullmatch(v):
         raise ValueError(f"Invalid domain format: {v}")
     return v
+
+
+def snapshot_url_problem(url: str) -> str | None:
+    """Why a scan request would refuse `url` as a snapshot, or None.
+
+    The scraper embeds this URL into a Wayback fetch; requiring a plain
+    http(s) scheme blocks the obvious SSRF-adjacent attempts (javascript:,
+    data:, file:, ftp: that the user could try). The preflight drops the
+    captures this refuses, so the scope picker never offers one: a single
+    archived URL of 2049 characters used to make the whole scan fail.
+    """
+    if not WAYBACK_URL_RE.fullmatch(url):
+        return "url must be a plain http(s) URL"
+    if _has_dot_dot_segment(url):
+        return "url must not contain a '..' path segment"
+    return None
 
 
 class SnapshotRef(BaseModel):
@@ -46,18 +99,16 @@ class SnapshotRef(BaseModel):
     @field_validator("timestamp")
     @classmethod
     def _ts_format(cls, v: str) -> str:
-        if not TIMESTAMP_RE.match(v):
+        if not TIMESTAMP_RE.fullmatch(v):
             raise ValueError("timestamp must be 14 digits (YYYYMMDDhhmmss)")
         return v
 
     @field_validator("url")
     @classmethod
     def _url_format(cls, v: str) -> str:
-        # The scraper embeds this URL into a Wayback fetch; requiring a
-        # plain http(s) scheme blocks the obvious SSRF-adjacent attempts
-        # (javascript:, data:, file:, ftp: that the user could try).
-        if not WAYBACK_URL_RE.match(v):
-            raise ValueError("url must be a plain http(s) URL")
+        problem = snapshot_url_problem(v)
+        if problem:
+            raise ValueError(problem)
         return v
 
 
@@ -94,6 +145,11 @@ class ScanConfig(BaseModel):
     # interactive picker applies this client-side too; this covers the fallback
     # crawl path (huge domains where preflight is skipped).
     exclude_keywords: list[str] | None = None
+    # Which archive the scan reads: the Wayback Machine (the default, and the
+    # only choice the scan routes accept unless COMMONCRAWL_ENABLED is set),
+    # Common Crawl alone, or both merged into one report (services/sources.py).
+    # Kept here so it travels with the job through the queue and a restart.
+    source: Literal["wayback", "commoncrawl", "both"] = "wayback"
 
     @field_validator("exclude_keywords")
     @classmethod
@@ -114,7 +170,7 @@ class ScanConfig(BaseModel):
     def _date_month(cls, v: str | None) -> str | None:
         if v is None:
             return v
-        if not DATE_MONTH_RE.match(v):
+        if not DATE_MONTH_RE.fullmatch(v):
             raise ValueError("date must be YYYY-MM")
         return v
 
@@ -148,6 +204,10 @@ class PreflightResponse(BaseModel):
     suggested_config: ScanConfig
     path_groups: list[PathGroup] = []
     subdomain_groups: list[SubdomainGroup] = []
+    # What each archive holds for the domain, when the preflight was asked
+    # for another source than the Wayback Machine alone; None otherwise.
+    # {"wayback": {...}, "commoncrawl": {...}}: see docs/API.md.
+    sources: dict[str, Any] | None = None
 
 
 class JobCreate(BaseModel):
@@ -215,6 +275,10 @@ class HealthResponse(BaseModel):
     # with an answer instead of a file-by-file comparison. Empty on a source run.
     commit: str = ""
     built_at: str = ""
+    # services/identity.fingerprint of this instance: the command line reads
+    # it to tell a server working in its own database (one that does not take
+    # turns with it, in a container most likely) from one sharing its own.
+    instance: str = ""
 
 
 class StatsResponse(BaseModel):

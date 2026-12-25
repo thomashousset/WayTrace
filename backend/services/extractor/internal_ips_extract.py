@@ -51,9 +51,35 @@ _V_DOT_CONTEXT = re.compile(r"\bv\.\s*$", re.IGNORECASE)
 
 def _in_version_context(html: str, match_start: int) -> bool:
     look = html[max(0, match_start - _VERSION_LOOKBEHIND):match_start]
-    if _VERSION_CONTEXT.search(look):
+    if _VERSION_CONTEXT.search(look) or _NOT_AN_ADDRESS_BEFORE.search(look):
         return True
     return html.startswith("10.", match_start) and bool(_V_DOT_CONTEXT.search(look))
+
+
+# Four numbers that are not an address, read from what surrounds them. Each
+# of these ranked as "internal IP address(es) leaked":
+#   - a product token of a user agent: Chrome/127.0.0.0 (the reduced Chrome
+#     string, on every page that logs its visitors' browser), Safari/10.1.2.3;
+#   - an operating system version: Mac OS X 10.15.7.1, Android 10.0.0.1;
+#   - the number of a clause: Article 10.1.2.3, § 10.2.1.4, chapitre 10.1.1.2.
+_NOT_AN_ADDRESS_BEFORE = re.compile(
+    r"(?:\b[A-Za-z][A-Za-z0-9]{0,20}/"
+    r"|\b(?:os\s?x|mac\s?os|macos|android|ios|iphone\s+os|cpu\s+os|chrome|chromium|firefox|safari)\s*"
+    r"|\b(?:article|art\.|chapitre|chapter|section|paragraphe?|clause|annexe?|appendix|alin[ée]a|figure|fig\.)\s*"
+    r"|§\s*)$",
+    re.IGNORECASE,
+)
+# A unit or a file extension right after: margin:10.5.2.1px, 10.50.20.30 cm,
+# photo_192.168.1.1.jpg.
+_NOT_AN_ADDRESS_AFTER = re.compile(
+    r"(?:px|r?em|pt|vh|vw|deg|%|\s?(?:cm|mm|km|kg|€))(?![A-Za-z])"
+    r"|\.(?:jpe?g|png|gif|webp|svg|ico|bmp|avif|js|css|pdf|html?|php|zip|mp[34])\b",
+    re.IGNORECASE,
+)
+
+
+def _not_an_address_after(html: str, match_end: int) -> bool:
+    return _NOT_AN_ADDRESS_AFTER.match(html, match_end, match_end + 12) is not None
 
 
 # A CIDR suffix glued directly to the IP ("10.0.0.0/8") turns the match
@@ -111,7 +137,10 @@ _SVG_COMMANDS = set("MmLlHhVvCcSsQqTtAaZz")
 _PCT_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
 # Path data around the match: a number or another command after it, or a
 # number before the command letter.
-_PATH_AFTER = re.compile(r"[\s,]*(?:[-\d.]|[MmLlHhVvCcSsQqTtAaZz][\s,]*[-\d.])")
+# Only ever matched over the 8 characters after an address, hence the {0,8}:
+# written with "*", the pattern is quadratic on a run of spaces if someone
+# later runs it over more.
+_PATH_AFTER = re.compile(r"[\s,]{0,8}(?:[-\d.]|[MmLlHhVvCcSsQqTtAaZz][\s,]{0,8}[-\d.])")
 _PATH_BEFORE = re.compile(r"[\d.][\s,]*$")
 
 
@@ -144,6 +173,32 @@ def _in_svg_geometry(html: str, pos: int, end: int, spans) -> bool:
                 or _PATH_BEFORE.search(html, max(0, pos - 9), pos - 1))
 
 
+_RUN_BREAKS = " \t\r\n\"'<>`"
+
+
+def _mask_userinfo_before(before: str) -> str:
+    """The text that precedes an address, minus the password of the URL the
+    address is the host of.
+
+    ``mysql://root:secret@10.0.0.5/prod`` is shown masked by
+    connection_strings; the same characters sat in clear in the context kept
+    here. The context window may have cut the scheme off, so the whole
+    ``user:password`` run goes when no ``://`` is left to tell the user name
+    from the password.
+    """
+    if not before.endswith("@"):
+        return before
+    start = max(before.rfind(c) for c in _RUN_BREAKS) + 1
+    run = before[start:-1]
+    scheme = run.find("://")
+    if scheme == -1:
+        return before[:start] + "****@"
+    user, colon, _password = run[scheme + 3:].partition(":")
+    if not colon:
+        return before
+    return f"{before[:start]}{run[:scheme + 3]}{user}:****@"
+
+
 def extract_internal_ips(html: str) -> list[dict]:
     seen: set[str] = set()
     results: list[dict] = []
@@ -166,7 +221,12 @@ def extract_internal_ips(html: str) -> list[dict]:
         if _in_documentation_context(html, match.start(), match.end()):
             continue
 
-        if _in_version_context(html, match.start()):
+        if _in_version_context(html, match.start()) or _not_an_address_after(html, match.end()):
+            continue
+
+        # 127.0.0.0 names the loopback network, never a host: in a page it is
+        # the version Chrome reports ("Chrome/127.0.0.0").
+        if ip == "127.0.0.0":
             continue
 
         if ip in seen:
@@ -175,7 +235,7 @@ def extract_internal_ips(html: str) -> list[dict]:
 
         ctx_start = max(0, match.start() - _CONTEXT_RADIUS)
         ctx_end = min(len(html), match.end() + _CONTEXT_RADIUS)
-        context = html[ctx_start:ctx_end]
+        context = _mask_userinfo_before(html[ctx_start:match.start()]) + html[match.start():ctx_end]
 
         results.append({"ip": ip, "context": context})
 

@@ -27,6 +27,7 @@ import re
 from loguru import logger
 from selectolax.parser import HTMLParser
 
+from .helpers import remove_nodes
 from .patterns import (
     BTC_LEGACY_RE,
     BTC_BECH32_RE,
@@ -376,11 +377,10 @@ def _strip_noise_tags(html: str) -> str:
     except Exception:
         return html
     for tag in ("script", "style", "svg", "noscript", "template"):
-        for node in tree.css(tag):
-            try:
-                node.decompose()
-            except Exception:
-                pass
+        try:
+            remove_nodes(tree.css(tag))
+        except Exception:
+            pass
     # selectolax doesn't expose a clean attribute-strip primitive; the
     # remaining text() output already drops attribute values, but we want
     # tag attributes gone too. Easiest: serialize back via .html and run a
@@ -474,9 +474,51 @@ def extract_crypto_addresses(html: str) -> list[dict]:
           "validated": True,
           "validation_method": "base58check"|"bech32"|"eip55"|"length"|"length+context" }
     """
-    cleaned = _strip_noise_tags(html)
     results: list[dict] = []
     seen: set[str] = set()
+
+    def _add(label: str, addr: str, method: str) -> None:
+        seen.add(addr)
+        results.append({
+            "type": label,
+            "address": addr,
+            "validated": True,
+            "validation_method": method,
+        })
+
+    # An address that carries a checksum (Base58Check, bech32, EIP-55 mixed
+    # case) is read in the whole page, scripts and attributes included, and
+    # whatever words surround it: a wrong checksum passes once in 2^32, the
+    # context filter has nothing to add. It used to drop most real ones,
+    # since nearly every element has an "id=", a "data-" or an "href" within
+    # 60 characters ("<p id="wallet">1A1z...", "Hashrate", data-address=...,
+    # var donate = "...").
+    for m in ETH_RE.finditer(html):
+        addr = m.group(0)
+        if addr in seen:
+            continue
+        ok, method = _is_eth_valid(addr)
+        if ok and method == "eip55":
+            _add("eth", addr, method)
+    for pattern, label, validator, ctx_keywords in _PIPELINE:
+        if ctx_keywords is not None:
+            continue
+        for m in pattern.finditer(html):
+            addr = m.group(0)
+            if addr in seen:
+                continue
+            try:
+                ok, method = validator(addr)
+            except Exception as exc:
+                logger.debug("crypto validator error for {}: {}", label, exc)
+                continue
+            if ok:
+                _add(label, addr, method)
+
+    # Shapes with no checksum (ETH in one case, Monero, Solana) are kept only
+    # in visible text, away from hash and id vocabulary, and, for the last
+    # two, next to their chain's name.
+    cleaned = _strip_noise_tags(html)
 
     # ETH gets its own loop because it has its own validator with sentinel
     # filtering and EIP-55 mixed-case logic.
@@ -489,15 +531,11 @@ def extract_crypto_addresses(html: str) -> list[dict]:
         ok, method = _is_eth_valid(addr)
         if not ok:
             continue
-        seen.add(addr)
-        results.append({
-            "type": "eth",
-            "address": addr,
-            "validated": True,
-            "validation_method": method,
-        })
+        _add("eth", addr, method)
 
     for pattern, label, validator, ctx_keywords in _PIPELINE:
+        if ctx_keywords is None:
+            continue
         for m in pattern.finditer(cleaned):
             addr = m.group(0)
             if addr in seen:
@@ -516,12 +554,6 @@ def extract_crypto_addresses(html: str) -> list[dict]:
             if not ok:
                 continue
             # Solana: ensure it doesn't collide with an already-validated BTC/etc.
-            seen.add(addr)
-            results.append({
-                "type": label,
-                "address": addr,
-                "validated": True,
-                "validation_method": method,
-            })
+            _add(label, addr, method)
 
     return results

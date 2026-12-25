@@ -52,8 +52,8 @@ def test_detects_s3_website_endpoint():
 
 def test_detects_gcs_bucket():
     html = "https://storage.googleapis.com/my-bucket/object.png"
-    # GCS_RE only captures the host + bucket path segment, not the object.
-    assert "storage.googleapis.com/my-bucket" in _values(_run(html))
+    # The object path is kept, as for S3 (EXT-32).
+    assert "storage.googleapis.com/my-bucket/object.png" in _values(_run(html))
 
 
 def test_detects_azure_blob():
@@ -67,9 +67,10 @@ def test_detects_digitalocean_spaces():
 
 
 def test_detects_case_insensitively_and_lowercases_value():
-    # Mixed-case input must still match and be normalised to lowercase.
-    html = "https://MySpace.NYC3.DigitalOceanSpaces.com/photo.jpg"
-    assert "myspace.nyc3.digitaloceanspaces.com/photo.jpg" in _values(_run(html))
+    # Mixed-case input must still match; the host is lowercased, the object
+    # key keeps its case (EXT-33).
+    html = "https://MySpace.NYC3.DigitalOceanSpaces.com/Photo.jpg"
+    assert "myspace.nyc3.digitaloceanspaces.com/Photo.jpg" in _values(_run(html))
 
 
 # ---------------------------------------------------------------------------

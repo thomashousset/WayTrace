@@ -51,12 +51,21 @@ async def test_cancelling_a_running_scan_stops_the_download_and_frees_the_slot(e
     res = await fresh.create_job("ex.com", "6.6.6.6")
     task = asyncio.create_task(scan_module.run_scan(
         job_id=res["job_id"], config=ScanConfig(), selected_snapshots=SELECTED))
-    await asyncio.sleep(0.2)
+    # The download has started, however long the thread round trips before
+    # it took (a database connection, the inventory lookup): a fixed 0.2 s
+    # was not always enough on a machine stalled on I/O.
+    for _ in range(1000):
+        if state["emitted"] or task.done():
+            break
+        await asyncio.sleep(0.01)
+    assert state["emitted"] > 0
     assert (await fresh.get_job(res["job_id"]))["status"] == "running"
     assert await fresh.cancel_job(res["job_id"]) is True
 
+    # Room for the save that follows the cancel: the bound is not what is
+    # tested, the end of the download is.
     with pytest.raises(asyncio.CancelledError):
-        await asyncio.wait_for(task, timeout=2)
+        await asyncio.wait_for(task, timeout=30)
     n = state["emitted"]
     await asyncio.sleep(0.1)
     assert state["cancelled"] is True

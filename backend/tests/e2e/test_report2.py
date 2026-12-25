@@ -1,8 +1,12 @@
-"""E2E for the Report 2.0 two-view master-detail page.
+"""E2E for the report: rail by tier, one table, the timeline of the same rows.
 
 Drives the browser with a synthetic completed scan (no archive.org), then asserts
-the Categories master-detail and the composable Activity view actually render and
-respond to clicks. Opt-in: WT_E2E=1.
+the rail, the table and the timeline actually render and respond to clicks.
+Opt-in: WT_E2E=1.
+
+The Activity view, its checkbox rail and its "pivots" were replaced by the
+timeline, which draws the rows of the table; the tests of those controls were
+replaced by tests of what took their place.
 """
 import json
 
@@ -22,7 +26,7 @@ FINDINGS = [
 INFO = {"name": "oteria.fr", "findings_summary": {}, "scanMeta": {}}
 
 
-def _open_report(page, live_server):
+def _open_report(page, live_server, info=None):
     page.goto(live_server + "/", wait_until="networkidle")
     page.evaluate(
         """([findings, info]) => {
@@ -31,7 +35,7 @@ def _open_report(page, live_server):
             document.getElementById('view-results').classList.add('active');
             window.renderReport2(info, findings, {url_id: 'e2etest', domain: 'oteria.fr'});
         }""",
-        [FINDINGS, INFO],
+        [FINDINGS, info or INFO],
     )
 
 
@@ -58,8 +62,8 @@ def test_clicking_a_category_opens_it(live_server, page):
     page.locator(".r2-rlink", has_text="Tech stack").first.click()
     main = page.locator("#r2-main")
     assert "nginx" in main.inner_text()
-    # Its per-category activity block renders.
-    assert page.locator(".r2-act").count() >= 1
+    # One category: a table without its category column.
+    assert page.locator("#r2-main table.findings.is-onecat").count() == 1
 
 
 def test_empty_categories_toggle(live_server, page):
@@ -71,28 +75,21 @@ def test_empty_categories_toggle(live_server, page):
     assert page.locator(".r2-emptylist .r2-rlink.zero").count() > 10
 
 
-def test_activity_view_composes_lanes(live_server, page):
+def test_timeline_view_draws_the_rows(live_server, page):
     _open_report(page, live_server)
     page.locator("#r2-vbtn-activity").click()
-    # Composer with lanes and checkboxes.
-    assert page.locator(".r2-composer").count() == 1
-    assert page.locator(".r2-composer .r2-lane").count() >= 1
-    # Category + pivot checkboxes in the rail.
-    assert page.locator(".r2-chk").count() >= 2
-    # Favicon gallery present (we supplied one favicon with an archive source).
+    assert page.locator("#r2-main .r2-tl").count() == 1
+    # One lane per category of the rows, the favicons the site had.
+    assert page.locator("#r2-main .r2-tl .r2-lanes .r2-lane").count() >= 3
     assert page.locator(".r2-favstrip").count() == 1
 
 
-def test_pivot_checkbox_adds_a_lane(live_server, page):
+def test_ticked_values_are_followed_in_the_timeline(live_server, page):
     _open_report(page, live_server)
+    page.locator("#r2-main .r2-row .r2-sel").first.click()
+    assert page.locator("#r2-selbar:not([hidden])").count() == 1
     page.locator("#r2-vbtn-activity").click()
-    before = page.locator(".r2-composer .r2-lane").count()
-    # Tick a pivot that isn't checked yet (find an unchecked pivot row).
-    unchecked = page.locator(".r2-chk.pv:not(.on)").first
-    if unchecked.count() > 0:
-        unchecked.click()
-        after = page.locator(".r2-composer .r2-lane").count()
-        assert after >= before
+    assert page.locator("#r2-main .r2-follow .r2-lane").count() == 1
 
 
 def test_filter_narrows_the_open_category(live_server, page):
@@ -150,60 +147,58 @@ def test_copy_button_is_reachable_on_a_long_row(live_server, page):
     btn.first.click()   # must not throw
 
 
-def test_per_category_timeline_axis_adapts_to_that_category(live_server, page):
+def test_the_trace_column_spans_the_whole_scan(live_server, page):
     _open_with(page, live_server, DATED)
-    # Open the 2005-2008 emails category: its axis years should be around 2005-2008,
-    # NOT the global 2005-2024 span.
-    page.locator(".r2-rlink", has_text="Emails").first.click()
-    years = page.locator("#r2-main .r2-act .r2-years").first.inner_text()
-    assert "2005" in years
-    assert "2021" not in years and "2024" not in years
+    # Every trace sits on the axis of the scan, so two values can be compared
+    # at a glance: the header names the first and the last year of the scan.
+    years = page.locator("#r2-main thead .c-trace .axis").first.inner_text()
+    assert "2005" in years and "2024" in years
 
 
-def test_activity_checkbox_state_updates_in_the_rail(live_server, page):
+def test_a_column_sorts_the_table(live_server, page):
+    _open_with(page, live_server, DATED)
+    page.locator('#r2-main th[data-col="first"] .th-sort').click()
+    assert page.locator('#r2-main th[data-col="first"]').get_attribute("aria-sort") == "ascending"
+    assert "old@x.com" in page.locator("#r2-main tbody .r2-row").first.inner_text()
+    page.locator('#r2-main th[data-col="first"] .th-sort').click()
+    assert "new.x.com" in page.locator("#r2-main tbody .r2-row").first.inner_text()
+
+
+def test_the_rail_groups_categories_by_tier(live_server, page):
+    # The tiers come from the report's highlights, in either vocabulary; a
+    # category no highlight names is BACKGROUND.
+    info = {**INFO, "scanResults": {"highlights": [
+        {"severity": "PIVOT", "category": "emails", "title": "named mailboxes", "values": ["rh@oteria.fr"]},
+        {"severity": "HIGH", "category": "technologies", "title": "stack"}]}}
+    _open_report(page, live_server, info)
+    assert page.locator("#r2-rail .r2-rgroup.tier-pivot .r2-rlink", has_text="Emails").count() == 1
+    assert page.locator("#r2-rail .r2-rgroup.tier-background .r2-rlink", has_text="Subdomains").count() == 1
+    assert page.locator("#r2-rail .r2-rgroup.tier-leak").count() == 0
+    page.locator("#r2-rail .r2-rgroup.tier-pivot .r2-rgh").click()
+    assert "nginx" in page.locator("#r2-main").inner_text()    # HIGH reads as PIVOT
+
+
+def test_the_timeline_log_lists_each_appearance_once(live_server, page):
     _open_report(page, live_server)
     page.locator("#r2-vbtn-activity").click()
-    first = page.locator("#r2-rail .r2-chk").first
-    was_on = "on" in (first.get_attribute("class") or "")
-    first.click()
-    now_on = "on" in (page.locator("#r2-rail .r2-chk").first.get_attribute("class") or "")
-    assert now_on != was_on, "rail checkbox visual did not update on toggle"
+    rows = page.locator("#r2-main .r2-tl .r2-ev.up", has_text="staging.oteria.fr")
+    assert rows.count() == 1
 
 
-def test_activity_offers_many_pivots(live_server, page):
-    _open_report(page, live_server)
+def test_a_list_without_dates_has_an_empty_timeline(live_server, page):
+    undated = [{"id": 1, "category": "emails", "value": "a@x.com", "occurrences": 1, "metadata": {}}]
+    _open_with(page, live_server, undated)
     page.locator("#r2-vbtn-activity").click()
-    # Rich pivot list (subdomains, persons, trackers, emails, tech, favicons…).
-    assert page.locator("#r2-rail .r2-chk.pv").count() >= 4
+    assert page.locator("#r2-main .r2-tl-empty").count() == 1
 
 
-def test_composed_feed_has_no_duplicate_events(live_server, page):
+def test_all_findings_is_one_table_with_a_category_column(live_server, page):
     _open_report(page, live_server)
-    page.locator("#r2-vbtn-activity").click()
-    # staging.oteria.fr is both a subdomain (checked category) and a pivot; its
-    # events must appear once, not twice.
-    rows = page.locator(".r2-composer .r2-ev", has_text="staging.oteria.fr")
-    texts = rows.all_inner_texts()
-    assert len(texts) == len(set(texts)), f"duplicate change-feed events: {texts}"
-
-
-def test_unticking_everything_shows_a_compose_hint(live_server, page):
-    _open_report(page, live_server)
-    page.locator("#r2-vbtn-activity").click()
-    # Untick every checked category and pivot.
-    for _ in range(40):
-        on = page.locator("#r2-rail .r2-chk.on")
-        if on.count() == 0:
-            break
-        on.first.click()
-    assert page.locator(".r2-empty-compose").count() == 1
-
-
-def test_show_all_lists_every_found_category(live_server, page):
-    _open_report(page, live_server)
-    page.locator(".r2-rall", has_text="Show all").click()
-    # Every found category's detail block is rendered at once.
-    assert page.locator("#r2-main .r2-catblock").count() >= 4
+    page.locator(".r2-rall").click()
+    assert page.locator("#r2-main .r2-catblock").count() == 1
+    assert page.locator("#r2-main table.findings:not(.is-onecat)").count() == 1
+    cats = set(page.locator("#r2-main tbody .c-cat").all_inner_texts())
+    assert len(cats) >= 4
 
 
 def test_copy_column_button_present_per_category(live_server, page):
@@ -217,45 +212,42 @@ def test_copy_click_shows_a_confirmation_animation(live_server, page):
     page.locator(".r2-rlink", has_text="Emails").first.click()
     btn = page.locator("#r2-main .r2-row .r2-copy").first
     btn.click()
-    # In-place confirmation: the button gets the .copied class and shows a check.
+    # In-place confirmation: the button gets the .copied class and shows a check
+    # (the check of the icon set since the redesign, no longer a character).
     page.wait_for_selector("#r2-main .r2-copy.copied", timeout=2000)
-    assert "✓" in btn.inner_text()
+    assert btn.locator('use[href="#i-check"]').count() == 1
     # And the value actually reached the clipboard.
     clip = page.evaluate("() => navigator.clipboard.readText()")
     assert "@oteria.fr" in clip
 
 
-def test_pivots_derive_from_ticked_categories(live_server, page):
+def test_the_period_filters_rather_than_dims(live_server, page):
+    _open_with(page, live_server, DATED)
+    page.evaluate("report2SetPeriod(2005, 2008)")
+    rows = page.locator("#r2-main tbody .r2-row")
+    assert rows.count() == 1 and "old@x.com" in rows.first.inner_text()
+    assert page.locator("#r2-tokens .token", has_text="2005").count() == 1
+    page.locator("#r2-tokens .token", has_text="2005").click()
+    assert page.locator("#r2-main tbody .r2-row").count() == 3
+
+
+def test_a_row_opens_its_detail(live_server, page):
     _open_report(page, live_server)
-    page.locator("#r2-vbtn-activity").click()
-    # Subdomains is checked by default (a top category) -> its values are pivots.
-    assert page.locator("#r2-rail .r2-chk.pv", has_text="www.oteria.fr").count() == 1
-    # Untick Subdomains -> its pivots disappear from the list.
-    page.locator("#r2-rail .r2-chk", has_text="Subdomains").first.click()
-    assert page.locator("#r2-rail .r2-chk.pv", has_text="www.oteria.fr").count() == 0
+    page.locator("#r2-main .r2-row", has_text="staging.oteria.fr").locator(".r2-open").click()
+    drawer = page.locator("#finding-drawer.open")
+    assert drawer.count() == 1
+    assert "staging.oteria.fr" in drawer.inner_text()
+    assert page.locator("#r2-main .r2-row.is-open").count() == 1
 
 
-def test_pivot_search_filters_the_list(live_server, page):
+def test_the_selection_copies_the_ticked_values(live_server, page):
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     _open_report(page, live_server)
-    page.locator("#r2-vbtn-activity").click()
-    before = page.locator("#r2-rail .r2-chk.pv").count()
-    assert before >= 2
-    page.fill("#r2-pivfilter", "www")
-    after = page.locator("#r2-rail .r2-chk.pv").count()
-    assert after < before
-    assert page.locator("#r2-rail .r2-chk.pv", has_text="www.oteria.fr").count() == 1
-
-
-def test_no_pivots_hint_when_no_category_ticked(live_server, page):
-    _open_report(page, live_server)
-    page.locator("#r2-vbtn-activity").click()
-    # Untick every category -> the pivot section shows the guidance note.
-    for _ in range(40):
-        on = page.locator("#r2-rail .r2-chk:not(.pv).on")
-        if on.count() == 0:
-            break
-        on.first.click()
-    assert page.locator("#r2-rail .r2-pivnote").count() >= 1
+    page.locator(".r2-rlink", has_text="Emails").first.click()
+    page.locator("#r2-main .r2-selall").click()
+    page.locator("#r2-selbar button", has_text="Copy").click()
+    clip = page.evaluate("() => navigator.clipboard.readText()")
+    assert "contact@oteria.fr" in clip and "rh@oteria.fr" in clip and "nginx" not in clip
 
 
 def test_value_with_a_quote_does_not_break_the_row(live_server, page):
@@ -332,10 +324,9 @@ PRES = [
 def test_summary_strip_shows_stats(live_server, page):
     _open_with(page, live_server, PRES)
     txt = page.locator("#r2-summary").inner_text()
-    assert "3" in txt          # 3 findings
-    assert str(page.evaluate("REPORT2_SCOPE.length")) in txt   # X/N categories
-    # Presence segmented control present with live/gone counts.
-    assert page.locator("#r2-summary .wt-tab").count() == 3
+    assert "3 of 3 findings" in txt
+    # Presence tabs: all, removed, present, undetermined.
+    assert page.locator("#r2-summary .wt-tab").count() == 4
 
 
 def test_presence_filter_narrows_to_still_present(live_server, page):
@@ -344,12 +335,12 @@ def test_presence_filter_narrows_to_still_present(live_server, page):
     # Default: both emails shown.
     assert page.locator("#r2-main .r2-row", has_text="live@x.com").count() == 1
     assert page.locator("#r2-main .r2-row", has_text="gone@x.com").count() == 1
-    # Click "Still present" -> only the live one remains.
-    page.locator(".wt-tab", has_text="Still present").click()
+    # Click "Present" -> only the live one remains.
+    page.locator(".wt-tab", has_text="Present").click()
     assert page.locator("#r2-main .r2-row", has_text="live@x.com").count() == 1
     assert page.locator("#r2-main .r2-row", has_text="gone@x.com").count() == 0
-    # "Disappeared" -> only the gone one.
-    page.locator(".wt-tab", has_text="Disappeared").click()
+    # "Undetermined" -> only the gone one.
+    page.locator(".wt-tab", has_text="Undetermined").click()
     assert page.locator("#r2-main .r2-row", has_text="gone@x.com").count() == 1
     assert page.locator("#r2-main .r2-row", has_text="live@x.com").count() == 0
 
@@ -386,41 +377,38 @@ def test_presence_bound_stable_after_opening_an_old_category(live_server, page):
     # Open the emails category (its newest last_seen is 2018) — this used to shrink
     # the global bound and misclassify presence on the next render.
     page.locator(".r2-rlink", has_text="Emails").first.click()
-    # Now filter to "Still present": ONLY www.x.com (2025) should qualify; the 2018
+    # Now filter to "Present": ONLY www.x.com (2025) should qualify; the 2018
     # emails must NOT be counted live.
-    page.locator(".wt-tab", has_text="Still present").click()
+    page.locator(".wt-tab", has_text="Present").click()
     page.locator(".r2-rlink", has_text="Subdomains").first.click()
     assert page.locator("#r2-main .r2-row", has_text="www.x.com").count() == 1
     page.locator(".r2-rlink", has_text="Emails").first.click()
-    # Emails category under "Still present" must be empty (all disappeared in 2018).
+    # Emails category under "Present" must be empty (all disappeared in 2018).
     assert page.locator("#r2-main .r2-row", has_text="@x.com").count() == 0
     assert page.locator("#r2-main .r2-emptystate").count() == 1
 
 
-def test_pivot_value_with_quote_does_not_inject(live_server, page):
+def test_a_followed_value_with_a_quote_does_not_inject(live_server, page):
     tricky = 'x" onmouseover="window.__hacked=1'
     findings = [
         {"id": 1, "category": "subdomains", "value": tricky, "first_seen": "2020-01", "last_seen": "2025-06", "occurrences": 3, "metadata": {}},
         {"id": 2, "category": "emails", "value": "a@x.com", "first_seen": "2020-01", "last_seen": "2025-06", "occurrences": 5, "metadata": {}},
     ]
     _open_with(page, live_server, findings)
+    page.locator("#r2-main .r2-row", has_text="onmouseover").locator(".r2-sel").click()
     page.locator("#r2-vbtn-activity").click()
-    # The pivot renders (its category is checked by default) and toggling it works
-    # via a data attribute — no injected handler fires.
-    pv = page.locator("#r2-rail .r2-chk.pv", has_text='onmouseover')
-    assert pv.count() == 1
-    pv.first.hover()
-    pv.first.click()
+    lane = page.locator("#r2-main .r2-follow .r2-lane", has_text="onmouseover")
+    assert lane.count() == 1
+    lane.first.hover()
     assert page.evaluate("() => window.__hacked") in (None, 0)
-    assert "on" in (pv.first.get_attribute("class") or "")
 
 
 def test_copy_column_respects_presence_filter(live_server, page):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     _open_with(page, live_server, GLOBALHI)
     page.locator(".r2-rlink", has_text="Subdomains").first.click()
-    page.locator(".wt-tab", has_text="Disappeared").click()
-    # Subdomains has only the live www.x.com -> under "Disappeared" nothing shows,
+    page.locator(".wt-tab", has_text="Undetermined").click()
+    # Subdomains has only the live www.x.com -> under "Undetermined" nothing shows,
     # so copy column copies nothing (not the full category).
     page.locator(".r2-rlink", has_text="Emails").first.click()
     page.locator("#r2-main .r2-copycol").first.click()
@@ -442,10 +430,14 @@ def test_favicon_source_url_with_quote_does_not_inject(live_server, page):
     ]
     _open_with(page, live_server, findings)
     page.locator("#r2-vbtn-activity").click()
-    img = page.locator("#r2-main img.r2-favimg")
-    assert img.count() == 1
-    # The onerror handler must be the benign built-in, not the injected one.
-    assert "window.__xss" not in (img.first.get_attribute("onerror") or "")
+    # The scan kept no copy of this icon: no image is loaded (the page never
+    # asks archive.org for one), the tile is the placeholder and a link to
+    # the archived icon, built on the icon's own address.
+    assert page.locator("#r2-main img.r2-favimg").count() == 0
+    tile = page.locator("#r2-main a.r2-favico")
+    assert tile.count() == 1
+    assert tile.first.get_attribute("href") == "https://web.archive.org/web/20230101000000im_/https://x/favicon.ico"
+    assert tile.first.get_attribute("onerror") is None
     # And nothing executed.
     assert page.evaluate("() => window.__xss") in (None, 0)
 
@@ -557,3 +549,97 @@ def test_the_coverage_sentence_never_invents_a_zero(live_server, page):
     # Nothing known at all: no number claimed.
     silent = _header_text(page, {"total_findings": 12})
     assert not bare_zero.search(silent), silent
+
+
+# --- a category longer than one page ---
+
+def _many(n, cat="endpoints"):
+    return [{"id": i, "category": cat, "value": f"/path/{i:05d}", "first_seen": "2015-01",
+             "last_seen": "2024-06", "occurrences": n - i, "metadata": {}} for i in range(n)]
+
+
+def _wait_rows(page, n, timeout_ms=15000):
+    # wait_for_function evaluates a string, which the app's CSP refuses.
+    for _ in range(timeout_ms // 50):
+        if page.evaluate("document.querySelectorAll('#r2-main .r2-row').length") == n:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never reached {n} rows")
+
+
+def test_a_long_category_offers_the_following_rows(live_server, page):
+    _open_with(page, live_server, _many(520))
+    assert page.locator("#r2-main .r2-row").count() == 200
+    bar = page.locator("#r2-main .r2-more[data-kind='rows']")
+    assert "200" in bar.inner_text() and "520" in bar.inner_text()
+    # The heading says the list is cut, before any scrolling.
+    assert "200" in page.locator("#r2-main .r2-dhead .r2-filtered").inner_text()
+    # Mark the first row: appended means it is still the same node afterwards.
+    page.evaluate("document.querySelector('#r2-main .r2-row').__kept = true")
+    bar.locator(".r2-morebtn", has_text="Show 200 more").click()
+    _wait_rows(page, 400)
+    assert page.evaluate("document.querySelector('#r2-main .r2-row').__kept") is True
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 120 more").click()
+    _wait_rows(page, 520)
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+    assert "/path/00519" in page.locator("#r2-main").inner_text()
+
+
+def test_show_all_fills_a_huge_category_without_freezing_the_page(live_server, page):
+    _open_with(page, live_server, _many(6000))
+    page.evaluate("() => { window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f); })(); }")
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show all").click()
+    _wait_rows(page, 6000)
+    # Frames kept coming while the rows were added: the work was sliced.
+    assert page.evaluate("window.__frames") > 5
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+
+
+def test_appended_rows_follow_the_filter_that_was_typed(live_server, page):
+    _open_with(page, live_server, _many(900))
+    page.fill("#r2-filter", "/path/00")          # 00000..00899 all match
+    assert page.locator("#r2-main .r2-row").count() == 200
+    page.fill("#r2-filter", "/path/000")         # 00000..00099
+    assert page.locator("#r2-main .r2-row").count() == 100
+    assert page.locator("#r2-main .r2-more[data-kind='rows']").count() == 0
+
+
+def test_the_co_occurrence_panel_opens_without_dropping_appended_rows(live_server, page):
+    data = _many(450)
+    for f in data:
+        f["metadata"] = {"source_page_id": f["id"] // 2}
+    _open_with(page, live_server, data)
+    page.locator("#r2-main .r2-more[data-kind='rows'] .r2-morebtn", has_text="Show 200 more").click()
+    _wait_rows(page, 400)
+    page.locator("#r2-main .r2-row", has_text="/path/00390").locator(".r2-cooc-chip").click()
+    assert page.locator("#r2-main .r2-row").count() == 400
+    assert "/path/00391" in page.locator("#r2-main .r2-cooc-panel").first.inner_text()
+
+
+# --- the filter and the rail ---
+
+def test_clicking_a_category_while_filtering_narrows_the_search(live_server, page):
+    _open_report(page, live_server)
+    page.fill("#r2-filter", "oteria")
+    # Every category that matches is listed...
+    assert page.locator("#r2-main .r2-catblock").count() > 1
+    page.locator(".r2-rlink", has_text="Subdomains").first.click()
+    # ...and a click on one keeps the text and keeps only that category.
+    assert page.input_value("#r2-filter") == "oteria"
+    assert page.locator("#r2-main .r2-catblock").count() == 1
+    assert "staging.oteria.fr" in page.locator("#r2-main").inner_text()
+    assert "contact@oteria.fr" not in page.locator("#r2-main").inner_text()
+    # The way back to every category is on the page.
+    page.locator("#r2-main .r2-filterbtn", has_text="Search every category").click()
+    assert page.locator("#r2-main .r2-catblock").count() > 1
+    page.locator("#r2-main .r2-filterbtn", has_text="Clear the filter").click()
+    assert page.input_value("#r2-filter") == ""
+
+
+def test_the_tab_names_the_domain_of_the_report(live_server, page):
+    _open_report(page, live_server)
+    title = page.title()
+    assert title.startswith("oteria.fr") and title.endswith("WayTrace")
+    assert "e2etest" not in title            # the scan id is the key to the scan
+    page.locator(".r2-rlink", has_text="Tech stack").first.click()
+    assert "Tech stack" in page.title()

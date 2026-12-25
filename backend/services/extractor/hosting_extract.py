@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from .patterns import LABEL_EDGE
+
 # Word-boundary anchored patterns so partial substring matches ("fake-vercel"
 # masquerading as Vercel, or "mycloudflarelike" sneaking through) are
 # rejected. Keeping naked-keyword matches (cloudflare, netlify) so obvious
@@ -16,7 +18,7 @@ _HOSTING_SIGNALS: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bAmazonS3\b|\.amazonaws\.com\b", re.I), "AWS S3", "meta/link"),
     (re.compile(r"\.execute-api\.[a-z0-9-]+\.amazonaws\.com\b|\.lambda-url\.[a-z0-9-]+\.on\.aws\b", re.I), "AWS Lambda", "url"),
     (re.compile(r"\bs\d+\.wp\.com\b|\bwordpress\.com\b", re.I), "WordPress.com", "link"),
-    (re.compile(r"\bcdn\.shopify\.com\b|\b[a-z0-9-]+\.myshopify\.com\b|\bShopify\.(?:theme|shop|routes|Checkout|analytics)\b", re.I), "Shopify", "link/script"),
+    (re.compile(r"\bcdn\.shopify\.com\b|" + LABEL_EDGE + r"[a-z0-9-]+\.myshopify\.com\b|\bShopify\.(?:theme|shop|routes|Checkout|analytics)\b", re.I), "Shopify", "link/script"),
     (re.compile(r"\bsquarespace(?:\.com|-cdn)\b", re.I), "Squarespace", "link/script"),
     (re.compile(r"\bwix\.com\b|\bwixstatic\.com\b", re.I), "Wix", "link/script"),
     (re.compile(r"\bwpengine\.com\b", re.I), "WP Engine", "link"),
@@ -27,7 +29,7 @@ _HOSTING_SIGNALS: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bweb\.app\b", re.I), "Firebase Hosting", "url"),
     (re.compile(r"\bazurewebsites\.net\b|\bazure\.com\b", re.I), "Azure", "meta/link"),
     (re.compile(r"\bgoogleusercontent\.com\b|\bappspot\.com\b", re.I), "Google Cloud", "link"),
-    (re.compile(r"\b[a-z0-9-]+\.run\.app\b", re.I), "Google Cloud Run", "url"),
+    (re.compile(LABEL_EDGE + r"[a-z0-9-]+\.run\.app\b", re.I), "Google Cloud Run", "url"),
     (re.compile(r"\brender\.com\b", re.I), "Render", "meta"),
     (re.compile(r"\bfly\.(?:io|dev)\b", re.I), "Fly.io", "meta"),
     (re.compile(r"\bondigitalocean\.app\b", re.I), "DigitalOcean App Platform", "url"),
@@ -58,7 +60,12 @@ _HEADER_HOSTING_SIGNATURES: list[tuple[str, re.Pattern[str], str, str]] = [
     # cache-<2-4 letter airport code>(-|<digit>)<rest>, e.g.
     # cache-iad-kcgs7200103-IAD or cache-fra19156-FRA.
     ("x-served-by", re.compile(r"\bcache-[a-z]{2,4}(?:[-\d])", re.I), "Fastly", "header:x-served-by"),
-    ("x-cache", re.compile(r"\b(?:HIT|MISS)\b", re.I), "Fastly", "header:x-cache"),
+    # "x-cache: HIT" used to mean Fastly. CloudFront, Varnish, Squid, Akamai
+    # and Azure CDN all send it; "Hit from cloudfront" was attributed to
+    # Fastly. Only what names its sender counts.
+    ("x-amz-cf-id", re.compile(r"."), "AWS CloudFront", "header:x-amz-cf-id"),
+    ("x-cache", re.compile(r"\bcloudfront\b", re.I), "AWS CloudFront", "header:x-cache"),
+    ("via", re.compile(r"\bcloudfront\b", re.I), "AWS CloudFront", "header:via"),
     ("x-fastly-request-id", re.compile(r"."), "Fastly", "header:x-fastly-request-id"),
     # OpenResty (nginx fork) commonly sits in front of Lua-extended apps.
     ("server", re.compile(r"\bopenresty\b", re.I), "OpenResty", "header:server"),

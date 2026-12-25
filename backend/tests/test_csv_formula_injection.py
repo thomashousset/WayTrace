@@ -98,3 +98,15 @@ async def test_ordinary_values_are_left_alone(client):
     r = await client.get("/api/s/csvinj/export.csv")
     for v in ("ops@x.com", "203.0.113.9", "AKIAIOSFODNN7EXAMPLE"):
         assert f",{v}," in r.text or f",{v}\r" in r.text
+
+
+@pytest.mark.anyio
+async def test_full_width_formula_characters_are_neutralised_too(client):
+    # Some East Asian spreadsheet setups fold these to = + - @ on import.
+    wide = ["\uff1dHYPERLINK(1)", "\uff0b1", "\uff0d2", "\uff20SUM(1)"]
+    await _csv_with(wide)
+    r = await client.get("/api/s/csvinj/export.csv")
+    import csv as _csv
+    import io
+    cells = [row[1] for row in list(_csv.reader(io.StringIO(r.text)))[1:]]
+    assert cells == ["'" + v for v in wide]
