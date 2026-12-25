@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo root, resolved from this file so it does not depend on the CWD uvicorn
@@ -14,7 +14,41 @@ ENV_FILES = (_REPO_ROOT / ".env", Path(".env"))
 
 # Single source of truth for the tool version, surfaced in the API (/api/health,
 # OpenAPI) and injected into the frontend footer.
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
+
+
+# The most requests WayTrace sends to archive.org in any minute, burst
+# included, whatever .env or the Settings page say (services/archive_rate.py
+# counts them). Refusals were met around 105 a minute while tuning; the
+# default ceiling, ARCHIVE_RATE_MAX, stays at 80.
+ARCHIVE_RATE_HARD_CAP = 120
+
+# The lowest and highest value of the settings that decide how archive.org is
+# treated. A value outside is brought back to the nearest one and said in the
+# log (adjusted_settings): nothing used to check them, and a cooldown of 0
+# asked an address that refuses connections 300 times in a row, a decrease
+# factor of 2 made a 429 raise the rate.
+ARCHIVE_BOUNDS: dict[str, tuple[float, float]] = {
+    "archive_rate_per_minute": (1, ARCHIVE_RATE_HARD_CAP),
+    "archive_rate_min": (1, ARCHIVE_RATE_HARD_CAP),
+    "archive_rate_max": (1, ARCHIVE_RATE_HARD_CAP),
+    "archive_rate_step": (1, 120),
+    "archive_rate_increase_interval": (5, 3600),
+    "archive_rate_decrease_factor": (0.05, 0.95),
+    "archive_rate_burst": (1, 50),
+    "archive_global_concurrency": (1, 50),
+    "archive_retry_count": (0, 10),
+    "archive_hard_cooldown_base": (10, 3600),
+    "archive_hard_cooldown_max": (60, 7200),
+    "archive_hard_streak_reset": (60, 7200),
+    "scrape_delay_min": (0.0, 10.0),
+    "scrape_delay_max": (0.0, 15.0),
+    "scrape_max_retries": (0, 10),
+}
+# The same for the disk space of the kept pages, which always has a bound.
+PAGE_CACHE_MB_BOUNDS = (10, 100_000)
+# setting -> (value found, value used), for the ones brought back.
+adjusted_settings: dict[str, tuple[float, float]] = {}
 
 
 # The levels the logger (loguru) accepts by name.
@@ -50,7 +84,7 @@ class Settings(BaseSettings):
     # may probe up to. Values are requests per minute.
     archive_rate_per_minute: int = 75     # start: 1.25 req/s
     archive_rate_min: int = 20            # floor: 1 request every 3 s (was 60, which left a refusal nothing to cut: 75 -> 60)
-    archive_rate_max: int = 80            # ceiling: ~1.33 req/s (below the ~105/min refusal point measured during tuning)
+    archive_rate_max: int = 80            # ceiling: ~1.33 req/s (below the ~105/min refusal point measured during tuning); never above ARCHIVE_RATE_HARD_CAP
     archive_rate_step: int = 15           # additive increase: +0.25 req/s per bump
     archive_rate_increase_interval: float = 90.0   # seconds clean before a bump
     archive_rate_decrease_factor: float = 0.5      # multiplicative decrease on a refusal
@@ -79,10 +113,6 @@ class Settings(BaseSettings):
     # (year-proportional). Set to 0 to disable the ceiling entirely — that's the
     # mode for a self-hosted / local install, which can scan a domain in full.
     hosted_snapshot_ceiling: int = 3000
-    # Scales the adaptive snapshot cap (services/filters.py) before the depth
-    # preset clamps apply. 1.0 = tuned defaults; raising it fetches more
-    # snapshots per scan (longer scans, preset max caps still win).
-    snapshot_cap_multiplier: float = 1.0
     # Scans are kept (and thus reused by the already-scanned guardrail) for this
     # long. 14 days = a domain isn't re-scanned within two weeks.
     scan_retention_days: int = 14
@@ -173,6 +203,15 @@ class Settings(BaseSettings):
     # is bounded separately: a cached index is kept as long as scans are, and
     # never more than 14 days (services/cdx.py).
     cdx_cache_max_mb: int = 200
+    # Keep the pages read from archive.org on disk, so that scanning a domain
+    # again does not ask for them twice (services/page_cache.py). Off: nothing
+    # is written, and what was kept is deleted. The pages can hold secrets and
+    # personal data: each goes with the last scan that read it, and never stays
+    # longer than scans do. Ignored where the Settings page is switched off
+    # (config_panel_enabled): such an instance is open to visitors.
+    page_cache_enabled: bool = False
+    # Most disk space they may take, in MB: past it the oldest are deleted.
+    page_cache_max_mb: int = 500
     # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
     # built from the capture index rows the scan already holds: no request is
     # added for it. Past this many, the least telling ones are left out (and
@@ -243,6 +282,27 @@ class Settings(BaseSettings):
         # the server from starting. An unknown level falls back to INFO.
         level = str(v or "").strip().upper()
         return level if level in _LOG_LEVELS else "INFO"
+
+    @field_validator(*ARCHIVE_BOUNDS)
+    @classmethod
+    def _archive_bounds(cls, v, info: ValidationInfo):
+        # Brought back and not refused: a .env that worked yesterday must not
+        # stop the server from starting.
+        low, high = ARCHIVE_BOUNDS[info.field_name]
+        if low <= v <= high:
+            return v
+        used = type(v)(high if v > high else low)     # NaN: the lowest
+        adjusted_settings[info.field_name] = (v, used)
+        return used
+
+    @field_validator("page_cache_max_mb")
+    @classmethod
+    def _page_cache_bounds(cls, v: int, info: ValidationInfo) -> int:
+        low, high = PAGE_CACHE_MB_BOUNDS
+        used = min(max(v, low), high)
+        if used != v:
+            adjusted_settings[info.field_name] = (v, used)
+        return used
 
     @field_validator("max_concurrent_scrapes")
     @classmethod

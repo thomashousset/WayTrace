@@ -86,8 +86,10 @@ it runs. Three checks do that, and each has a setting in `.env`:
 - **Cross-origin writes.** A `POST`, `PUT` or `DELETE` sent by a page from
   another origin is refused with `403` (`cross_origin`), so a site you visit
   cannot start a scan, delete a report, change the settings or restart the
-  server. The interface itself, the origins listed in `CORS_ORIGINS`, and
-  clients that are not browsers (curl, scripts) are unaffected.
+  server. The interface itself and clients that are not browsers (curl,
+  scripts) are unaffected. An origin listed in `CORS_ORIGINS` may scan, read,
+  delete and restart the server; a browser does not let it save a setting
+  (`PUT`).
 - **Proxy headers (`TRUST_PROXY_HEADERS`).** `X-Real-IP` and `X-Forwarded-For`
   are ignored unless you set `TRUST_PROXY_HEADERS=1`, because without a proxy
   in front anybody can type them and get around the per-address scan limit.
@@ -99,8 +101,11 @@ it runs. Three checks do that, and each has a setting in `.env`:
   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or a
   client can choose its own address.
 
-The container runs as an unprivileged user with no capabilities, on a
-read-only root filesystem; it writes to the `/data` volume and nowhere else.
+With the compose files shipped here, the container runs as an unprivileged user
+with no capabilities, on a read-only root filesystem; it writes to the `/data`
+volume, and to a `/tmp` held in memory. Started with a plain `docker run`, it
+is still an unprivileged user, and the rest is for you to ask for
+(`--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`).
 
 One WayTrace at a time talks to archive.org from a machine: processes take
 turns on a lock file beside the database and on one in the temporary
@@ -114,11 +119,38 @@ warns when it finds a WayTrace server on `127.0.0.1:8000` working in another
 database; it does not stop, since it cannot tell whether that server shares
 the second lock.
 
+The instance keeps a log, `waytrace.log` (`LOG_DIR`), which names the domains
+looked up, those only previewed included. One file a day, deleted after
+`SCAN_RETENTION_DAYS`, like the scans; with `0` nothing is ever deleted.
+Deleting a scan by hand removes the scan at once, with its values in the index
+the scans are compared by, and the cached index of its
+domain with the last scan of it, not the lines of the log about it: they go at
+the end of that period. The index of a domain only previewed stays 14 days at
+most. What archive.org refused is kept 90 days, without the domain once the
+scans of that time are gone. The log holds neither the address of a visitor nor
+the link of a scan; uvicorn started by hand prints both on its terminal
+(`--no-access-log` stops that, and the image has it). The
+[README](README.md#what-is-sent-what-is-kept) lists everything that is sent and
+kept.
+
+With `PAGE_CACHE_ENABLED` set (it is off by default), the archived pages
+themselves stay in a `page-cache` folder beside the database, secrets and
+personal data included, in files only the account that runs WayTrace can read,
+not encrypted. Each goes with the last scan that read it, and
+`SCAN_RETENTION_DAYS` after its download at the latest. The setting is ignored
+where `CONFIG_PANEL_ENABLED=0`; anyone who reaches the Settings page of an
+instance that has one can switch it on, like any other setting.
+
 What these checks do not give you: authentication. A scan link is a
-capability, and whoever holds it can read the report and delete it. Reports
-also contain what the archived pages contained, including credentials that
-were published by mistake. Treat a link, and an exported report, like the
+capability, and whoever holds it can read the report and delete it. An exported
+report (HTML, JSON, JSON Lines) contains the id that makes that link: whoever
+receives the file and can reach the instance can do the same. Reports also
+contain what the archived pages contained, including credentials that were
+published by mistake. Treat a link, and an exported report, like the
 investigation notes they are.
+
+`OPERATOR_CONTACT`, when set, is public: the instance serves it in
+`/.well-known/security.txt`, and archive.org reads it in every request.
 
 ## What to expect
 

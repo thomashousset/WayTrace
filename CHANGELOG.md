@@ -1,5 +1,189 @@
 # Changelog
 
+## v3.1.0
+
+The report opens on its findings, under a drawing of the site's history, with a
+search language and links from one value to another. Every value says what
+became of it and on what proof. A scan asks archive.org for fewer pages, and
+stops when it is refused.
+
+**If you run your own instance, read this before updating.**
+
+- Nothing has to change in `.env`. Database migrations 26 to 28 run at start.
+  The scans already saved are then read one by one, beside the server, for what
+  they have in common: with hundreds of them it takes a few minutes, during which
+  a search says how many are left.
+- If you start uvicorn with a command of your own, add `--no-proxy-headers`:
+  without it, uvicorn believes the `X-Forwarded-For` of a request that comes
+  from the same machine even with `TRUST_PROXY_HEADERS=0`. The image, the
+  compose files and the README have it.
+- `waytrace.log` is turned over every day and deleted after
+  `SCAN_RETENTION_DAYS`, as was always intended: on a small instance it was
+  never deleted. It names the domains looked up.
+- The archive.org settings have bounds. A value outside them, in `.env` or
+  saved on the Settings page, is brought back to the nearest one at start, with
+  a line in the log. `SNAPSHOT_CAP_MULTIPLIER`, which changed nothing, is gone.
+
+**What changed its meaning.**
+
+- "Still there" is said only of a value on a page captured less than a year
+  before the last capture of the domain. The others have a state of their own:
+  "Not captured since" (it was there, nobody has looked for long), "Page gone"
+  (its page has answered 404 or 410 since, or redirects), "Not read again" (more
+  recent captures exist, this scan did not read them), "Removed", and "No proof"
+  when nothing settles it. Each comes with its day and the capture to open.
+- "Removed" is said less often, and better: a page cut short, an anti-robot
+  screen, an outage page or the empty shell of an application no longer passes
+  for a page without the value.
+- A page is dated by the capture archive.org really gave, which can be years
+  away from the one asked for.
+- The count of a finding is the number of captures that show it, once each. It
+  does not compare with the count of a scan made by 3.0, and the comparison of
+  two scans leaves it out.
+- JWT tokens are written another way: their first characters, then a short
+  fingerprint. Against an older scan they all look new. So do some links,
+  documents, feeds and frames, now known by the address they lead to; in
+  return, a site that moves to https no longer has all of them "removed" and
+  "appeared" at once.
+- On the command line and in the API, `standard` and `full` read the same
+  thing, every distinct capture up to the instance ceiling. That was already so;
+  the help said they were the depths of the interface, which read fewer.
+
+**The report is a table to work in.** The three summary cards are gone, the
+highlights are a view of their own and none is left out. The search field takes
+words, fields, exclusions, dates, ranges and regular expressions, on the value
+and on everything noted beside it, and says why a row is there. Rows gather by
+page, host, year, state, form, extension or any noted field. The timeline and
+the addresses of the site are tables too, and the years filter them all.
+
+**From one value to the others.** The detail of a finding lists the findings
+that carry the same identifier (an address in a comment and in a connection
+string, a database and its dump), then what is worth comparing for its kind.
+"Look elsewhere" names the outside services where a value can be searched and
+what each one learns by it; nothing opens without a click, nothing is offered
+for a secret, and an address of the target is copied rather than opened.
+
+**From one scan to the others.** An address, an account, a company number, the
+same Google Analytics, the same icon, the fingerprint of the same password: what
+a report has in common with your scans of other domains is written beside the
+value. Its detail gives the period and the state there, and opens the other
+report on it. The filters have a line for each of those domains, `scan:*` lists
+everything shared, and the table can be gathered by the other scan. My scans
+looks a value up in every scan, and so do `POST /api/search` and
+`python -m waytrace search`. Only what names somebody or something is compared,
+never the libraries, the fonts or the paths; a secret is known by its fingerprint
+alone. The index stays in the database of the instance, sends nothing, and goes
+with the scan.
+
+**The site drawn year by year.** One layer per year of first appearance, as
+thick as what is left of it: at the top of the report, where it chooses the
+years, on the page of a running scan, in the list of scans, and on the home page
+with an example. Where two of the things a site ran on (engine, server, host,
+front page) changed together, a line marks it, and each part is named:
+"WordPress, PHP 5.4".
+
+**What changed on each page.** A new view compares the captures of a page the
+scan read, from one to the next: the lines that went and came, between which
+dates, the findings that left with them. It opens on the pages that changed
+most, and is one click away from an address and from a finding ("What changed
+when it went"). Two captures are set side by side, any two, and every step has
+its own link. A date, a counter or a line that moved is not counted as a change
+but is shown and named; a number that could be a street, a price or a telephone
+always counts. Where a text was not kept, the view says so and draws nothing
+from it. No request is added and no text is kept that was not: the pages keep
+their line breaks, in the place of a space. A scan made before 3.1 is compared
+sentence by sentence. Also in the API, and as `python -m waytrace changes`.
+
+**A case file.** Mark a finding to check, kept or set aside, and write a note,
+from the detail, from the keyboard or for a whole selection. It stays in your
+browser, per domain, is found again in the next scan of the site, and can go
+with the exports.
+
+**The findings leave with their proof.** From the ones you kept, ticked or
+filtered, the page writes a report in Markdown: what the scan read and did not,
+each finding with its dates to the second, its captures and your note, and the
+limits of the method. It can be printed, with the address of each capture. The
+same choice goes out as a STIX 2.1 bundle or a MISP event, with the TLP marking
+you pick; no value is called an indicator for having been on an archived page.
+All three are built in the browser, notes included, and work from a report saved
+as an HTML file, which now has an Export button.
+
+**The reader chooses the layout.** A Display menu: table, compact list, long
+values in full or values alone, the columns, the size of the text, the place of
+the detail. The default theme is a new one, neutral, whose colours go to the
+years; the amber one stays as Ambre, with Cyanotype and Microfilm beside it.
+
+**Two scans compared without invention.** A category one of the two did not
+search is named as such, no longer counted as gone: each scan records the
+categories it searched. Against a scan made with 3.0, the new way of working out
+dates and counts is not reported as a change of the site.
+
+**Fewer requests to archive.org.** A scan launched from the interface asked for
+every capture chosen, copies included. It now asks for one of each content and
+counts the others as read, at their date; the page says both numbers. A dropped
+request was sent a second time behind WayTrace's back, by the HTTP library: no
+longer. The capture index has a pace of its own, two requests at a time and 15 a
+minute, and nothing the settings hold goes past 120 requests in any minute.
+
+**Pages kept on disk, if you ask for it.** With `PAGE_CACHE_ENABLED=true`, or
+the setting of that name, the pages read from archive.org stay on this server's
+disk, and scanning a domain again does not ask for them twice. Off by default:
+they can hold secrets and personal data, and are not encrypted. They go with the
+last scan that read them, and never stay longer than the scans do.
+
+**A refusal is taken as one.** A `403`, or a page saying that access is blocked,
+counted as a good answer, and a scan went on asking for the rest. One now holds
+every request for 15 seconds; three in a row on different addresses, or five on
+any, end the scan and leave archive.org alone for 15 minutes, then longer. A `Retry-After` is
+honoured up to an hour, given in seconds or as a date. Scans in the queue wait
+for the end of a pause instead of ending empty, and a scan that read nothing, or
+was refused most of its pages, is no longer handed back in place of a new one.
+
+**A scan keeps what it has read.** One page the extraction does not come back
+from costs that page and no longer the scan. A scan that meets its time limit
+while reading is saved with what it has.
+
+**More found, fewer false leaks.** A new category, passwords and secrets given
+next to their name (`DB_PASSWORD`, `clientSecret`, an `Authorization` header),
+makes 71. The files with a sensitive name that the archive holds and no page
+links to are listed, at no extra request; a file a page names and nobody ever
+served is a name to check, no longer a leak. ADO.NET and ODBC connection strings
+are read, and the secret key of a Supabase project is told from the public one.
+Passwords given without quotes are found too: what print_r and var_dump print,
+configuration files, "Password: ..." in the text of a page. What only may be one
+is masked where a page is quoted, not reported.
+Brochures, backup guides, the connection strings of a documentation and the
+default address of a router are no longer leaks.
+
+**What a report leaves out is said.** Comments are kept up to 5,000 characters
+instead of being thrown away past 500, a hidden field keeps every form it was
+in, an internal address up to ten contexts, a folder the names of all its
+captures. A text cut short ends with "…" and gives its full length, titles and
+meta tags included, and the report counts what it had to leave out. Quoting more
+of a page does not quote its passwords: they are masked there too, and in the
+text search.
+
+**Exports and API.** The captures a scan read are in the JSON and JSON Lines
+exports, and each finding gives the numbers of those that show it. The CSV gains
+five columns at the end: `last_source`, `captures`, `presence`, `presence_at`,
+`proof`. In JSON Lines, `presence` has new values (`present`, `quiet`,
+`unread`, `page_gone`) beside the old ones; the schema version stays 1.
+[docs/SCHEMA.md](docs/SCHEMA.md) describes all of it.
+
+**What WayTrace says of itself is checked.** The legal page said that the domain
+typed is never sent to the server. It is, as soon as you press Scan, since the
+server is what asks archive.org. The page now lists what is sent, to whom, what
+is kept and for how long, the README does too, and tests hold the figures of
+both against the code. The depths, the waiting lines and several documents were
+corrected in the same way.
+
+Also: "Restart now" no longer stops a server started with `--reload` or
+`--workers`, it says what to do; a small number of pages covers the whole
+history of a site instead of its first years; choosing the pages of a large site
+no longer holds the server; two shapes of page that took minutes to read take
+seconds; no regular expression received in a link can freeze the report;
+the interface has a new mark, and a phone has a domain field in its bar.
+
 ## v3.0.0
 
 A new interface, twenty-two new kinds of findings, a dated inventory of every
@@ -20,7 +204,7 @@ scan that reads pages in full while asking archive.org for less.
   from archive.org really halves the rate, and `SCRAPE_DELAY_MIN`/`MAX` now
   space requests as they always claimed to. Scans are slower when archive.org
   is slow; `SCRAPE_DELAY_MIN=0 SCRAPE_DELAY_MAX=0` gives the old pace back.
-- Four database migrations (21 to 24) run at start. The container runs with
+- Five database migrations (21 to 25) run at start. The container runs with
   a read-only root filesystem and no capabilities; everything it writes is
   under `/data`.
 
@@ -37,7 +221,8 @@ breaker; none does now, and a refusal on the capture index, its following
 pages or a favicon stops requests as a refusal on a page does. The server
 reads the incident log at start, so a restart picks the pause and the reduced
 rate up where they were. The command line and the server take turns on
-archive.org: on one machine, one WayTrace talks to it at a time. A quick scan
+archive.org: on one machine, one WayTrace talks to it at a time (except a
+container and its host, which share no lock). A quick scan
 reads its 500 pages, no longer the instance's ceiling of 3000.
 
 **A hostile archived page can no longer stall a scan.** Forty-three patterns

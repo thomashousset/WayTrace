@@ -119,7 +119,7 @@ def test_the_running_screen_shows_the_seconds_and_the_scan_s_own_pause():
 
 def test_a_history_row_says_what_it_found_and_read():
     row = _fn("_histRow")
-    assert "s.findings != null" in row and "s.pages" in row
+    assert "s.findings" in row and "num(s.pages" in row
 
 
 def test_a_running_scan_says_which_archive_it_reads(monkeypatch):

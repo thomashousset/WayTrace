@@ -56,13 +56,10 @@ def test_no_form_action_when_form_lacks_action():
     assert results[0]["form_action"] is None
 
 
-def test_value_truncated_at_200_chars():
-    long_value = "x" * 300
-    html = f'<input type="hidden" name="big_token" value="{long_value}">'
-    results = extract_hidden_fields(html)
-    assert len(results) == 1
-    assert len(results[0]["value"]) == 200
-    assert results[0]["value"] == "x" * 200
+def test_a_long_value_is_shortened_and_says_so():
+    html = f'<input type="hidden" name="big_token" value="{"x" * 900}">'
+    [field] = extract_hidden_fields(html)
+    assert field["value"] == "x" * 500 + "…" and field["full_length"] == 900
 
 
 def test_type_attribute_case_insensitive():
@@ -82,10 +79,9 @@ def test_skip_empty_value():
     assert results == []
 
 
-def test_skip_short_value():
-    html = '<input type="hidden" name="flag" value="ab">'
-    results = extract_hidden_fields(html)
-    assert results == []
+def test_a_short_value_is_a_value():
+    html = '<input type="hidden" name="client_id" value="42"><input type="hidden" name="flag" value=" ">'
+    assert [(f["name"], f["value"]) for f in extract_hidden_fields(html)] == [("client_id", "42")]
 
 
 def test_skip_viewstate():

@@ -7,7 +7,7 @@
   <meta name="description" content="OSINT recon tool. Reconstruct a domain's public history from what the Wayback Machine has already archived. Educational, professional, and defensive use only.">
   <!-- The default palette's ground. app.js keeps it in step with the
        mode and the themes page from there on. -->
-  <meta name="theme-color" content="#0D0E11">
+  <meta name="theme-color" content="#101113">
   <meta name="color-scheme" content="dark light">
 
   <!-- Fonts are served by this instance, from /fonts/, and by nobody else:
@@ -107,7 +107,8 @@
      Used as <svg class="ic"><use href="#i-name"/></svg>. The GitHub mark is
      the one filled shape. -->
 <svg hidden aria-hidden="true" focusable="false">
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+<symbol id="i-mark" viewBox="0 0 64 64"><path d="M0 3L17 36L32 16.2L47 36L64 3L64 16.2L47 45.57L32 27.95L17 45.57L0 16.2Z" fill="var(--st-4)"/><path d="M0 15.6L17 44.97L32 27.35L47 44.97L64 15.6L64 28.8L47 54.54L32 39.1L17 54.54L0 28.8Z" fill="var(--st-3)"/><path d="M0 28.2L17 53.94L32 38.5L47 53.94L64 28.2L64 41.4L47 63.51L32 50.24L17 63.51L0 41.4Z" fill="var(--st-2)"/><path d="M0 40.8L17 62.91L32 49.64L47 62.91L64 40.8V57A7 7 0 0 1 57 64H7A7 7 0 0 1 0 57Z" fill="var(--st-0)"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
@@ -141,22 +142,27 @@
 
 <!-- Navbar -->
 <nav class="navbar">
-  <a class="nav-brand" onclick="location.hash='#/'">Way<span>Trace</span></a>
+  <a class="nav-brand" href="#/"><svg class="brand-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="brand-name">WayTrace</span></a>
   <div class="nav-search">
     <div class="field">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="input nav-input" id="domain-input" type="text"
-             placeholder="domain.com" spellcheck="false"
+             placeholder="Scan a domain" data-i18n-ph="nav.ph" aria-label="Scan a domain" data-i18n-aria="nav.ph" spellcheck="false"
              autocomplete="off" autocapitalize="off">
     </div>
     <button class="btn nav-scan-btn" id="scan-btn" onclick="startScan()" data-i18n="nav.scan">Scan</button>
+    <button class="nav-icon nav-sm" type="button" onclick="navFind(false)" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="nav-actions">
+    <!-- A phone: the field above, put over the bar. -->
+    <button class="nav-icon nav-sm" id="nav-find" type="button" onclick="navFind(true)" aria-expanded="false" aria-label="Scan a domain" title="Scan a domain" data-i18n-aria="nav.find" data-i18n-title="nav.find">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+    </button>
     <!-- The bar in the build with no accounts has no account menu to hold the
          pages, so History stays here for that one case. renderAccountControl
          hides it the moment an account control exists, which is the only build
          where the menu does. -->
-    <button class="nav-btn" id="history-btn" onclick="location.hash='#/history'" data-i18n="nav.history">History</button>
+    <button class="nav-btn" id="history-btn" type="button" onclick="location.hash='#/history'" aria-label="History" data-i18n-aria="nav.history"><span class="nav-lbl" data-i18n="nav.history">History</span><svg class="ic nav-sm" aria-hidden="true"><use href="#i-history"/></svg></button>
     <!-- Settings, only where the instance exposes its configuration panel.
          Ships hidden; renderHomeStatus shows it once /api/service-status says
          the panel is on. Without it the page could only be reached by typing
@@ -177,7 +183,7 @@
       <svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>
       <span class="nav-lang" id="pref-lang" aria-hidden="true"></span>
     </button>
-    <a class="nav-icon nav-hide-sm" id="source-btn" href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub">
+    <a class="nav-icon nav-hide-sm" id="source-btn" href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub" data-i18n-aria="Source on GitHub" data-i18n-title="Source on GitHub">
       <svg class="ic ic-fill" aria-hidden="true"><use href="#i-github"/></svg>
     </a>
   </div>
@@ -188,50 +194,79 @@
      navigation, and reachable by keyboard through the skip link above. -->
 <main id="wt-main" tabindex="-1">
 <div id="view-home" class="view">
-  <div class="home-hero">
+  <div class="home-page">
     <div class="home-top">
-      <!-- The version: hover or tap opens what is new in it. -->
-      <div class="home-ver" id="home-ver" hidden onmouseenter="this.classList.add('open')" onmouseleave="this.classList.remove('open')">
+      <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
+      <!-- The version: a mouse over it, or a press by any means, opens what is
+           new in it. -->
+      <div class="home-ver" id="home-ver" hidden onpointerenter="verPopHover(event, true)" onpointerleave="verPopHover(event, false)">
         <button type="button" class="home-ver-btn" onclick="toggleVerPop(event)" aria-expanded="false" aria-controls="home-ver-pop">
           <span class="home-ver-n"></span><span class="home-ver-new" data-i18n="ver.badge">What's new</span>
         </button>
         <div class="home-ver-pop" id="home-ver-pop" role="region" aria-label="What's new" data-i18n-aria="ver.pop"></div>
       </div>
     </div>
-    <h1 class="home-title" data-i18n="home.promise">What a domain published, then removed.</h1>
-    <p class="home-sub" data-i18n-html="home.sub2">Passive recon on what the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain: the emails, accounts, subdomains, keys and internal addresses it exposed, each dated. No request ever reaches the domain.</p>
-    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); if (document.getElementById('domain-input').value) startAdvancedScan();">
+    <p class="home-sub" data-i18n-html="home.sub2">WayTrace reads the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.</p>
+    <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
-             aria-describedby="home-guide" oninput="homeGuideClear()">
+             aria-label="Domain to scan" data-i18n-aria="home.field" aria-describedby="home-guide" oninput="homeGuideClear()">
       <button class="btn btn-primary btn-lg home-search-btn" type="submit" data-i18n="home.scan">Scan</button>
     </form>
     <!-- Written by homeGuide when the input is not a website: an email address,
          a username, or a platform shared by millions. Stays empty otherwise. -->
     <p class="home-guide" id="home-guide" role="status" aria-live="polite" hidden></p>
 
-    <!-- What a report looks like, with the report's own pieces, before anyone
-         runs anything (UX-08). The rows are an illustration; the link opens
-         the real sample report when the instance keeps one. -->
-    <section class="home-sec home-sample" aria-labelledby="home-sample-h">
-      <div class="home-sec-h">
-        <h2 class="ov" id="home-sample-h" data-i18n="home.sample.h">What a report looks like</h2>
-        <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+    <!-- What WayTrace shows, drawn from a site that does not exist and said to
+         be so (Scenes.home). -->
+    <section class="home-ex" aria-labelledby="home-ex-h">
+      <div class="home-ex-say">
+        <h2 class="sec-h" id="home-ex-h" data-i18n="home.ex.h">Example: a site that does not exist</h2>
+        <p data-i18n="home.ex.p">One layer per year: what the site published that year, and how much of it was left afterwards.</p>
       </div>
-      <div class="card home-sample-rows" id="home-sample-rows"></div>
+      <div id="home-strata"></div>
     </section>
 
-    <!-- The scans of this instance, running ones included, to go back to one
-         (UX-72). Self-hosted only: the hosted build refuses the route. -->
-    <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
-      <div class="home-sec-h">
-        <h2 class="ov" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
-        <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
-      </div>
-      <div class="card home-scan-list" id="home-scan-list"></div>
-    </section>
+    <div class="home-tables">
+      <!-- What a scan brings back, with the columns of a report. The rows are
+           an illustration; the link opens the real sample report when the
+           instance keeps one. -->
+      <section class="home-sec home-sample" aria-labelledby="home-sample-h">
+        <div class="home-sec-h">
+          <h2 class="sec-h" id="home-sample-h" data-i18n="home.sample.h">Examples of findings</h2>
+          <a class="home-sec-link" id="home-sample-link" hidden><span data-i18n="home.sample.open">Open the sample report</span></a>
+        </div>
+        <table class="tbl" role="table" aria-labelledby="home-sample-h">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col" class="c-cat" data-i18n="tb.cat">Category</th>
+            <th role="columnheader" scope="col" class="c-val" data-i18n="tb.value">Value</th>
+            <th role="columnheader" scope="col" class="c-first" data-i18n="tb.first">First seen</th>
+            <th role="columnheader" scope="col" class="c-last" data-i18n="tb.last">Last seen</th>
+            <th role="columnheader" scope="col" class="c-state" data-i18n="tb.state">State</th>
+          </tr></thead>
+          <tbody role="rowgroup" id="home-sample-rows"></tbody>
+        </table>
+      </section>
+
+      <!-- The scans of this instance, running ones included, to go back to one
+           (UX-72). Self-hosted only: the hosted build refuses the route. -->
+      <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
+        <div class="home-sec-h">
+          <h2 class="sec-h" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
+          <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span></a>
+        </div>
+        <table class="tbl" role="table" aria-labelledby="home-scans-h">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col" class="c-dom" data-i18n="tb.domain">Domain</th>
+            <th role="columnheader" scope="col" class="c-num" data-i18n="tb.values">Values</th>
+            <th role="columnheader" scope="col" class="c-status" data-i18n="tb.status">Status</th>
+            <th role="columnheader" scope="col" class="c-when" data-i18n="tb.date">Scanned</th>
+          </tr></thead>
+          <tbody role="rowgroup" id="home-scan-list"></tbody>
+        </table>
+      </section>
+    </div>
   </div>
-
 
   <!-- One line where there used to be seven. The status box, the Wayback
        credit, the caption, the version line and two provenance sentences all
@@ -272,16 +307,19 @@
     <div id="error-scope" class="error-msg"></div>
     <div class="scope-wait" id="scope-wait" role="status" aria-live="polite" hidden>
       <div class="scope-wait-row">
-        <span class="scope-wait-dot" aria-hidden="true"></span>
-        <b class="scope-wait-h">archive.org asked us to slow down.</b>
+        <span class="scope-wait-h">archive.org asked us to slow down.</span>
         <span class="scope-wait-t mono">0:00</span>
       </div>
       <p data-i18n="wait.p">Your scan will start by itself when the countdown ends, with every choice on this page. Keep this tab open.</p>
       <div class="scope-wait-bar" aria-hidden="true"><i></i></div>
-      <button type="button" class="btn btn-ghost" onclick="scopeWaitStop()" data-i18n="Cancel">Cancel</button>
+      <button type="button" class="btn" onclick="scopeWaitStop()" data-i18n="Cancel">Cancel</button>
     </div>
-    <div class="scope-domain" id="scope-domain"></div>
+    <h1 class="scope-domain" id="scope-domain"></h1>
     <div class="scope-sub" id="scope-sub"></div>
+    <!-- A report of this domain already on this instance: said before the
+         choice, so a second scan is a decision and not an accident. Filled by
+         _scopePrevious. -->
+    <p class="scope-prev" id="scope-prev" role="status" hidden></p>
     <!-- Shown only when the preflight could not read the index: offers a retry
          before the launch, since a scan started now repeats the same failed
          request. Populated by showFallbackScopeUI. -->
@@ -290,93 +328,103 @@
     <p class="patience scope-patience" id="scope-patience" aria-hidden="true" hidden></p>
     <!-- The shape of the page to come while archive.org lists the captures
          (_scopeWaitStart): a moving bar with the seconds so far, then the
-         depth cards and the lines as placeholders. -->
+         years and the lines as placeholders. -->
     <div class="scope-skel" id="scope-skel" aria-hidden="true" hidden>
       <div class="skel-head"><div class="skel-track"><i></i></div><span class="scope-elapsed" id="scope-elapsed"></span></div>
-      <span class="skel skel-line" style="width: 18%"></span>
-      <div class="skel-cards"><span class="skel skel-card"></span><span class="skel skel-card"></span><span class="skel skel-card"></span></div>
-      <span class="skel skel-line" style="width: 26%"></span>
-      <div class="skel-rows"><span class="skel skel-row"></span><span class="skel skel-row"></span><span class="skel skel-row"></span><span class="skel skel-row"></span></div>
-    </div>
+      <span class="skel skel-years"></span>
+      <div class="skel-rows"><span class="skel skel-row"></span><span class="skel skel-row"></span><span class="skel skel-row"></span></div>
     </div>
 
     <div class="scope-empty" id="scope-empty" hidden>
-      <svg class="ic ic-lg feed-empty-icon" aria-hidden="true"><use href="#i-search"/></svg>
       <div class="scope-empty-none">
-        <div class="feed-empty-title" data-i18n="No archived pages for this domain">No archived pages for this domain</div>
-        <div class="feed-empty-sub" data-i18n="The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.">The Wayback Machine has no archived HTML pages for this domain, so there is nothing to scan. Check the spelling, try it without a subdomain, or scan a different domain.</div>
+        <h2 class="feed-empty-title" data-i18n="No archived pages for this domain">No archived pages for this domain</h2>
+        <p class="feed-empty-sub" data-i18n="scope.empty.none">The Wayback Machine holds no HTML page of it, so there is nothing to scan. Check the spelling, or try the domain without its subdomain.</p>
       </div>
       <div class="scope-empty-refused" hidden>
-        <div class="feed-empty-title" data-i18n="Archive.org refuses access to this domain">Archive.org refuses access to this domain</div>
-        <div class="feed-empty-sub" data-i18n="Its archives cannot be read, so there is nothing to scan. Trying again will not change that.">Its archives cannot be read, so there is nothing to scan. Trying again will not change that.</div>
+        <h2 class="feed-empty-title" data-i18n="Archive.org refuses access to this domain">Archive.org refuses access to this domain</h2>
+        <p class="feed-empty-sub" data-i18n="Its archives cannot be read, so there is nothing to scan. Trying again will not change that.">Its archives cannot be read, so there is nothing to scan. Trying again will not change that.</p>
       </div>
-      <button class="btn btn-primary scope-empty-btn" type="button" onclick="location.hash='#/'" data-i18n="New scan">New scan</button>
+      <button class="btn btn-primary scope-empty-btn" type="button" onclick="location.hash='#/'" data-i18n="scope.empty.other">Scan another domain</button>
     </div>
 
     <div class="scope-adv" id="scope-adv" style="display:none">
-      <div class="scope">
-      <div class="scope-main">
-      <p class="scope-intro" data-i18n-html="scope.intro">WayTrace reads only what the <b>Wayback Machine</b> already archived for
-        this domain. A bigger selection means a longer scan.</p>
-      <p class="scope-intro-cc" id="scope-intro-cc" data-i18n="cc.intro" hidden>WayTrace reads only what the archives already hold for this domain: the Wayback Machine's captures and Common Crawl's crawls.</p>
-      <!-- A report of this domain already on this instance: said before the
-           choice, so a second scan is a decision and not an accident. Filled by
-           _scopePrevious. -->
-      <div class="callout callout-info scope-prev" id="scope-prev" role="status" hidden></div>
       <!-- Which archive the scan reads, when the instance offers Common Crawl
            (service.sources): _renderScopeSource. Hidden otherwise. -->
       <div class="scope-src" id="scope-src" hidden></div>
-      <div class="callout callout-info" id="scope-src-note" role="note" hidden></div>
       <div id="scope-sources" hidden></div>
+      <p class="sc-note" id="scope-src-note" role="note" hidden></p>
 
-      <!-- How deep: three choices in pages and minutes, measured on this
-           domain (_renderScopeDepths). They replace a six-step density slider
-           whose "recommended" end launched every capture. -->
-      <fieldset class="depth" id="scope-depth">
-        <legend class="ov" data-i18n="scope.depth.h">How deep</legend>
-        <div class="depth-cards" id="scope-depth-cards"></div>
-      </fieldset>
+      <!-- What the archive holds, a bar a year (years.js), and the period:
+           chosen on the bars as on the strata of a report, or in the two
+           lists, or to the day. -->
+      <section class="sc-sec" id="scope-set-period" aria-labelledby="scope-years-h">
+        <div id="scope-card-timeline">
+          <div class="sc-h">
+            <h2 id="scope-years-h" data-i18n="scope.years.h">Archived pages, year by year</h2>
+            <p class="sc-how"><span class="if-mouse" data-i18n="scope.years.how">Click a year, or drag over several, to read only those.</span><span class="if-touch" data-i18n="scope.years.tap">Tap a year to read only that one.</span></p>
+          </div>
+          <div class="sc-years" id="scope-histogram"></div>
+          <div class="sc-period">
+            <label><span data-i18n="rp.period.from">From</span> <select class="input" id="scope-y0" onchange="scopePeriodFromLists()"></select></label>
+            <label><span data-i18n="scope.to">to</span> <select class="input" id="scope-y1" onchange="scopePeriodFromLists()"></select></label>
+            <div class="scal-wrap">
+              <button type="button" class="btn scal-trigger" id="scal-field" aria-haspopup="dialog" aria-expanded="false" onclick="scalToggle()" data-i18n="Pick exact dates">Pick exact dates</button>
+              <div class="mrp-pop scal-pop" id="scal-pop" role="dialog" aria-label="Choose exact dates" data-i18n-aria="Pick exact dates" hidden></div>
+            </div>
+            <button class="btn btn-ghost" id="scope-all-years" type="button" onclick="resetScopeRange()" data-i18n="scope.years.all" hidden>All years</button>
+            <span class="sc-exact" id="scope-val-period"></span>
+            <span class="sc-key"><i class="k-part"></i><span data-i18n="scope.key.part">read by this scan</span><i class="k-n"></i><span data-i18n="scope.key.all">archived</span></span>
+          </div>
+        </div>
+      </section>
 
-      <!-- What will be analysed: one line per setting, its value on the line,
-           the setting itself folded under it. Every line already holds a value
+      <!-- How deep: three choices compared line by line, in pages and
+           minutes measured on this domain (_renderScopeDepths). -->
+      <section class="sc-sec" id="scope-depth" aria-labelledby="scope-depth-h">
+        <div class="sc-h"><h2 id="scope-depth-h" data-i18n="scope.sum.depth">Depth</h2></div>
+        <div role="radiogroup" aria-labelledby="scope-depth-h">
+          <table class="dt sc-depths">
+            <thead><tr>
+              <th scope="col" data-i18n="scope.sum.depth">Depth</th>
+              <th scope="col" class="t-right" data-i18n="cmp.pages">Pages read</th>
+              <th scope="col" data-i18n="scope.col.time">Expected time</th>
+              <th scope="col" data-i18n="scope.col.what">What you get</th>
+            </tr></thead>
+            <tbody id="scope-depth-rows"></tbody>
+          </table>
+        </div>
+        <p class="sc-note is-narrow" id="scope-same" hidden></p>
+      </section>
+
+      <!-- The other settings: one line each, its value on the line, the
+           setting itself folded under it. Every line already holds a value
            when the page opens, so a first scan is one click. -->
-      <section class="scope-what" aria-labelledby="scope-what-h">
-        <div class="scope-what-h">
-          <h2 class="ov" id="scope-what-h" data-i18n="scope.what.h">What will be analysed</h2>
-          <span class="scope-what-sub" data-i18n="scope.what.sub">Open a line to change it</span>
+      <section class="sc-sec" aria-labelledby="scope-what-h">
+        <div class="sc-h">
+          <h2 id="scope-what-h" data-i18n="nav.settings">Settings</h2>
           <button type="button" class="btn btn-ghost btn-sm scope-custom-toggle" id="scope-custom-toggle" aria-expanded="false" aria-controls="scope-custom" onclick="toggleScopeCustom()">Open every line</button>
         </div>
         <div class="sets" id="scope-custom">
-        <!-- Period -->
-        <details class="set" id="scope-set-period" ontoggle="_scopeSyncToggle()">
-          <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.set.period">Period</span><span class="set-val" id="scope-val-period"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
-          <div class="set-body">
-            <section class="scope-card" id="scope-card-timeline">
-              <div class="scope-card-head">
-                <span class="scope-tl-hint" id="scope-tl-hint" data-i18n="click a year, then another, to set a range">click a year, then another, to set a range</span>
-                <div class="scope-card-tools">
-                  <span class="scal-wrap">
-                    <button type="button" class="btn btn-sm scal-trigger" id="scal-field" aria-haspopup="dialog" aria-expanded="false" onclick="scalToggle()" data-i18n="Pick exact dates">Pick exact dates</button>
-                    <div class="mrp-pop scal-pop" id="scal-pop" role="dialog" aria-label="Choose a month range" hidden></div>
-                  </span>
-                  <button class="btn btn-sm scope-tl-reset" type="button" onclick="resetScopeRange()" data-i18n="Full range">Full range</button>
-                </div>
-              </div>
-              <div class="scope-tl-bars" id="scope-histogram" role="group" aria-label="Snapshot distribution by year"></div>
-            </section>
-          </div>
-        </details>
-
         <!-- Subdomains -->
         <details class="set" id="scope-card-subs" ontoggle="_scopeSyncToggle()">
           <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="Subdomains">Subdomains</span><span class="set-val" id="scope-sub-meta"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
           <div class="set-body">
             <div class="scope-card-tools">
-              <input class="scope-filter" id="scope-sub-filter" placeholder="filter subdomains…" data-i18n-ph="filter subdomains…" spellcheck="false" oninput="renderScopeSubList()">
-              <button class="scope-mini-btn" type="button" onclick="setAllScopes(true)" data-i18n="setup.cat.all">Select all</button>
-              <button class="scope-mini-btn" type="button" onclick="setAllScopes(false)" data-i18n="setup.cat.none">Select none</button>
+              <input class="scope-filter" id="scope-sub-filter" placeholder="filter subdomains…" data-i18n-ph="filter subdomains…" aria-label="filter subdomains…" data-i18n-aria="filter subdomains…" spellcheck="false" oninput="renderScopeSubList()">
+              <button class="btn" type="button" onclick="setAllScopes(true)" data-i18n="setup.cat.all">Select all</button>
+              <button class="btn" type="button" onclick="setAllScopes(false)" data-i18n="setup.cat.none">Select none</button>
             </div>
-            <div class="scope-list" id="scope-list"></div>
+            <div class="sc-scroll">
+              <table class="dt sc-dt sc-subs">
+                <thead><tr>
+                  <th scope="col" data-i18n="scope.col.sub">Subdomain</th>
+                  <th scope="col" class="t-right c-n" data-i18n="scope.h.pages_c">Archived pages</th>
+                  <th scope="col" class="c-d" data-i18n="rp.col.first_s">First</th>
+                  <th scope="col" class="c-d" data-i18n="rp.col.last_s">Last</th>
+                </tr></thead>
+                <tbody id="scope-list"></tbody>
+              </table>
+            </div>
           </div>
         </details>
 
@@ -385,64 +433,68 @@
         <details class="set" id="scope-set-paths" ontoggle="_scopeSyncToggle()">
           <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.set.left">Pages left out</span><span class="set-val" id="scope-val-paths"></span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
           <div class="set-body">
-            <section class="scope-card" id="scope-card-excl">
+            <div id="scope-card-excl">
               <label class="scope-field-label" for="scope-excl-input" data-i18n="scope.excl.label">Leave out pages whose address contains</label>
               <div class="scope-excl-row">
                 <input class="scope-filter" id="scope-excl-input" placeholder="type a word, press Enter, e.g. blog" data-i18n-ph="type a word, press Enter, e.g. blog" spellcheck="false"
                        onkeydown="if(event.key==='Enter'){event.preventDefault();addScopeKeyword(this.value);this.value='';}">
-                <button class="scope-mini-btn" type="button" onclick="var i=document.getElementById('scope-excl-input');addScopeKeyword(i.value);i.value='';" data-i18n="Add">Add</button>
+                <button class="btn" type="button" onclick="var i=document.getElementById('scope-excl-input');addScopeKeyword(i.value);i.value='';" data-i18n="Add">Add</button>
               </div>
               <div class="scope-chips" id="scope-excl-chips"></div>
               <div class="scope-excl-presets" id="scope-excl-presets"></div>
-            </section>
-            <section class="scope-card" id="scope-card-paths">
-              <div class="scope-card-head">
+            </div>
+            <div id="scope-card-paths">
+              <div class="scope-card-tools">
+                <input class="scope-filter" id="scope-path-filter" placeholder="filter pages…" data-i18n-ph="filter pages…" aria-label="filter pages…" data-i18n-aria="filter pages…" spellcheck="false" oninput="renderScopePaths()">
                 <span class="scope-card-meta" id="scope-paths-meta"></span>
-                <div class="scope-card-tools">
-                  <input class="scope-filter" id="scope-path-filter" placeholder="filter pages…" data-i18n-ph="filter pages…" spellcheck="false" oninput="renderScopePaths()">
-                </div>
               </div>
-              <div class="scope-paths" id="scope-paths-list"></div>
-            </section>
+              <div class="sc-scroll">
+                <table class="dt sc-dt sc-paths">
+                  <thead><tr>
+                    <th scope="col" data-i18n="scope.col.path">Path</th>
+                    <th scope="col" class="t-right c-n" data-i18n="scope.h.pages_c">Archived pages</th>
+                    <th scope="col" class="t-right c-pc" data-i18n="scope.col.share">Share</th>
+                  </tr></thead>
+                  <tbody id="scope-paths-list"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </details>
 
         <!-- Categories (per-scan override, seeded from the instance default).
              Its own fold, kept from before: tests and the setup wizard share
              the picker. -->
-        <section class="set scope-cats-card" id="scope-card-cats">
+        <div class="set scope-cats-card" id="scope-card-cats">
           <div class="set-sum scope-cats-head" id="scope-cats-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleScopeCats()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleScopeCats();}">
             <svg class="ic set-chev scope-cats-caret" id="scope-cats-caret" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="scope.cats.title">Categories</span><span class="set-val" id="scope-cats-summary"></span><span class="set-edit" data-i18n="scope.set.change">Change</span>
           </div>
           <div class="catpick scope-cats-body set-body" id="scope-cats" hidden></div>
-        </section>
+        </div>
         </div>
       </section>
-      <!-- Under 1024 px the summary is a bar of one line at the bottom of the
-           window, too short for the notice: it is read here instead, at the
-           end of the settings, right above the bar. -->
-      <p class="scope-terms scope-terms-narrow" data-i18n-html="scope.terms">By launching a scan you accept the
-      <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
-      </div>
 
-      <!-- The summary of the scan and its launch: beside the settings on a wide
-           screen, kept in view while they scroll; a bar at the bottom of the
-           window under 1024 px. The count and the button sit together, so a
-           change made anywhere on the page shows next to the button it may
-           disable. -->
-      <aside class="card scope-output" id="scope-output" aria-labelledby="scope-sum-h">
-        <h2 class="ov scope-sum-h" id="scope-sum-h" data-i18n="scope.sum.h">Scan summary</h2>
-        <div class="scope-estimate" id="scope-estimate" aria-live="polite"></div>
+      <!-- On a phone the bar below is one line, too short for the notice: it
+           is read here instead, right above it. -->
+      <p class="scope-terms is-narrow" data-i18n-html="scope.terms">By launching a scan you accept the
+      <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
+
+      <!-- What the scan will read, how long it takes, and its button: one bar
+           kept in view at the foot of the window, so a change made anywhere on
+           the page shows next to the button it may disable. -->
+      <aside class="scope-output" id="scope-output" aria-labelledby="scope-sum-h">
+        <h2 class="sr-only" id="scope-sum-h" data-i18n="scope.sum.h">Scan summary</h2>
         <div class="scope-cap-note" id="scope-cap-note" hidden></div>
-        <button class="btn btn-primary btn-lg btn-block scope-launch" id="scope-launch-btn" onclick="launchScopedScan()">Launch scan</button>
-        <!-- Notice, not a checkbox: the legal page already states that using
-             WayTrace is acceptance, so a tick box here would add friction to
-             every scan without adding consent that is not already given. It
-             sits under the button so it is read at the moment it applies. -->
-        <p class="scope-terms" data-i18n-html="scope.terms">By launching a scan you accept the
-        <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
+        <button class="btn btn-primary btn-lg scope-launch" id="scope-launch-btn" onclick="launchScopedScan()">Launch scan</button>
+        <div class="scope-say">
+          <div class="scope-estimate" id="scope-estimate" aria-live="polite"></div>
+          <!-- Notice, not a checkbox: the legal page already states that using
+               WayTrace is acceptance, so a tick box here would add friction to
+               every scan without adding consent that is not already given. -->
+          <p class="scope-terms" data-i18n-html="scope.terms">By launching a scan you accept the
+          <a href="#/legal">terms of use</a>, including what is kept about the scan.</p>
+        </div>
       </aside>
-      </div>
     </div>
   </div>
 </div>
@@ -454,11 +506,10 @@
 
 <div id="view-notfound" class="view">
   <div class="notfound-page">
-    <div class="notfound-code">404</div>
     <h1 class="notfound-title" data-i18n="notfound.title">Page not found</h1>
     <p class="notfound-sub" data-i18n="notfound.sub">This page does not exist or has moved.</p>
     <div class="notfound-acts">
-      <a href="#/" class="btn btn-primary" data-i18n="legal.back">Back to WayTrace</a>
+      <a href="#/" class="btn btn-primary" data-i18n="legal.back">Back to the home page</a>
       <a href="#/history" class="btn" data-i18n="menu.myscans">My scans</a>
     </div>
     <!-- By far the most common way anyone reaches this page is an old report
@@ -472,18 +523,21 @@
 <div id="view-themes" class="view">
   <div class="themes-page">
     <h1 data-i18n="themes.title">Appearance</h1>
-    <p class="themes-sub" data-i18n="themes.sub">Pick a theme, or build your own. Each theme carries a dark and a light face; the Light/Dark button in the navbar switches between them. Your choice is saved in this browser.</p>
+    <p class="themes-sub" data-i18n="themes.sub">Each theme has a dark and a light version; the sun or moon button of the bar goes from one to the other. Your choice stays in this browser.</p>
     <div class="themes-grid" id="themes-grid"></div>
+    <!-- The same choices as the Display menu of a report (display.js). -->
+    <h2 class="themes-custom-title" data-i18n="themes.reports">How a report is laid out</h2>
+    <div class="themes-display" id="themes-display"></div>
     <h2 class="themes-custom-title" data-i18n="themes.custom">Custom palette</h2>
-    <p class="themes-sub" data-i18n="themes.customsub">Choose a background and an accent for each mode; surfaces, borders and highlights are derived automatically so the result always stays coherent.</p>
+    <p class="themes-sub" data-i18n="themes.customsub">A background and an accent for each version; surfaces, borders and highlights are drawn from them.</p>
     <div class="themes-custom" id="theme-custom-card">
       <div class="themes-custom-col">
-        <div class="themes-custom-head" data-i18n="themes.darkface">Dark face</div>
+        <div class="themes-custom-head" data-i18n="themes.darkface">Dark version</div>
         <label class="themes-pick"><input type="color" id="cust-dark-bg"><span data-i18n="themes.bg">Background</span></label>
         <label class="themes-pick"><input type="color" id="cust-dark-ac"><span data-i18n="themes.accent">Accent</span></label>
       </div>
       <div class="themes-custom-col">
-        <div class="themes-custom-head" data-i18n="themes.lightface">Light face</div>
+        <div class="themes-custom-head" data-i18n="themes.lightface">Light version</div>
         <label class="themes-pick"><input type="color" id="cust-light-bg"><span data-i18n="themes.bg2">Background</span></label>
         <label class="themes-pick"><input type="color" id="cust-light-ac"><span data-i18n="themes.accent2">Accent</span></label>
       </div>
@@ -497,10 +551,13 @@
 <div id="view-config" class="view">
   <div class="themes-page">
     <h1 data-i18n="config.title">Settings</h1>
-    <p class="themes-sub" data-i18n="config.sub">These defaults come from a lot of testing, but the whole point is that you can tune everything: every scan and archive.org setting of this install, saved locally and applied when you click Save. Values in the orange zone are aggressive; the red zone carries a real risk that archive.org blocks your IP. Your machine, your rules. If you find a better balance, share your experience.</p>
+    <p class="themes-sub" data-i18n="config.sub">What can be changed while the server runs; the rest is set in .env. A change is saved line by line and applies to the next scans. Past the recommended values archive.org may block your IP address: the line says so.</p>
     <div id="config-disabled" class="scope-cap-note" hidden data-i18n="config.disabled">The settings panel is disabled on this instance.</div>
+    <div id="config-noanswer" class="scope-cap-note is-capped" role="alert" hidden data-i18n="cfg.noanswer">The settings could not be read: the server does not answer. Reload the page in a moment.</div>
     <div id="config-exposed" class="scope-cap-note is-capped" hidden data-i18n="config.exposed">This page has no password. Anyone who can reach this address can change these settings and restart the server. Keep the instance on a network you trust.</div>
     <div class="scope-cap-note is-capped config-restart-bar" id="config-restart-note" hidden></div>
+    <label class="config-find"><span class="sr-only" data-i18n="cfg.find">find a setting…</span><span class="field"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="config-find" type="search" autocomplete="off" spellcheck="false" placeholder="find a setting…" data-i18n-ph="cfg.find" oninput="configFind(this.value)"></span></label>
+    <p class="config-none" id="config-none" role="status" data-i18n="cfg.none" hidden>No setting matches these words.</p>
     <div id="config-groups"></div>
     <div class="themes-actions">
       <button class="btn" type="button" onclick="location.hash='#/setup'" data-i18n="config.runsetup">Run setup again</button>
@@ -514,8 +571,8 @@
     <div class="setup-card">
       <div class="setup-head">
         <h1 class="setup-title" data-i18n="setup.title">Set up your WayTrace instance</h1>
-        <p class="setup-lead" data-i18n="setup.lead">A few optional choices to make this instance yours. You can change all of it later in Settings.</p>
-        <button type="button" class="btn btn-ghost btn-sm setup-skip" onclick="setupSkip()" data-i18n="setup.skip">Skip for now</button>
+        <p class="setup-lead" data-i18n="setup.lead">A few optional choices. All of it can be changed later in Settings.</p>
+        <button type="button" class="btn setup-skip" onclick="setupSkip()" data-i18n="setup.skip">Skip for now</button>
       </div>
 
       <section class="setup-section">
@@ -524,14 +581,14 @@
         <input type="text" id="setup-name" class="config-text setup-input" maxlength="60" placeholder="WayTrace" data-i18n-ph="setup.name.ph" spellcheck="false" oninput="setupOnName()">
         <div class="setup-brand-preview">
           <span class="setup-brand-label" data-i18n="setup.name.preview">Preview</span>
-          <span class="nav-brand setup-brand" id="setup-brand-preview">Way<span>Trace</span></span>
+          <span class="nav-brand setup-brand" id="setup-brand-preview"><svg class="brand-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="brand-name">WayTrace</span></span>
         </div>
       </section>
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.theme.title">Appearance</h2>
-        <p class="setup-desc" data-i18n="setup.theme.desc">Pick the default theme new visitors see. Each theme has a light and a dark face.</p>
-        <div class="seg setup-mode" role="group" aria-label="Light or dark">
+        <p class="setup-desc" data-i18n="setup.theme.desc">The theme new visitors see. Each has a light and a dark version.</p>
+        <div class="seg setup-mode" role="group" aria-label="Light or dark" data-i18n-aria="Light or dark">
           <button type="button" class="seg-opt setup-mode-btn" data-mode="dark" onclick="setupSetMode('dark')" data-i18n="setup.theme.dark">Dark</button>
           <button type="button" class="seg-opt setup-mode-btn" data-mode="light" onclick="setupSetMode('light')" data-i18n="setup.theme.light">Light</button>
         </div>
@@ -540,14 +597,14 @@
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.identity.title">Archive.org identity</h2>
-        <p class="setup-desc" data-i18n="setup.identity.desc">Every request WayTrace sends to archive.org carries a stable identifier for this instance, so your traffic is never confused with another installation's. This is honest attribution, not a disguise, and it never changes.</p>
+        <p class="setup-desc" data-i18n="setup.identity.desc">Every request WayTrace sends to archive.org carries an identifier of this instance, so your traffic is not confused with another installation's. It never changes.</p>
         <div class="setup-id-row">
           <span class="setup-id-label" data-i18n="setup.identity.id">Instance ID</span>
           <code class="setup-id-val" id="setup-instance-id">…</code>
         </div>
         <label class="setup-field-label" for="setup-contact" data-i18n="setup.identity.contact">Operator contact (optional)</label>
         <input type="text" id="setup-contact" class="config-text setup-input" placeholder="you@example.com" data-i18n-ph="setup.identity.contact.ph" spellcheck="false" oninput="setupOnContact()">
-        <small class="setup-hint" data-i18n="setup.identity.contact.hint">Strongly recommended. Without a contact, the only thing archive.org can do about your traffic is block it; with one, they can ask you to slow down first. Leave blank to use the project URL.</small>
+        <small class="setup-hint" data-i18n="setup.identity.contact.hint">Strongly recommended. Without a contact, the only thing archive.org can do about your traffic is block it; with one, they can ask you to slow down first. This instance also publishes it, in /.well-known/security.txt. Leave blank to use the project URL.</small>
         <div class="setup-ua-row">
           <span class="setup-id-label" data-i18n="setup.identity.ua">User-Agent</span>
           <code class="setup-ua-val" id="setup-ua-preview"></code>
@@ -556,7 +613,7 @@
 
       <section class="setup-section">
         <h2 class="setup-h2" data-i18n="setup.cats.title">Default categories</h2>
-        <p class="setup-desc" data-i18n="setup.cats.desc">The intelligence categories WayTrace extracts by default. All are on to start; you can also narrow them for a single scan.</p>
+        <p class="setup-desc" data-i18n="setup.cats.desc">The categories WayTrace extracts by default. All are on to start; you can also narrow them for a single scan.</p>
         <div class="catpick" id="setup-cats"></div>
       </section>
 
@@ -570,7 +627,7 @@
 
 <div id="view-changelog" class="view">
   <div class="cl-page">
-    <h1 class="cl-h" data-i18n="ver.page_h">What changed</h1>
+    <h1 class="cl-h" data-i18n="ver.page_h">What is new</h1>
     <p class="cl-sub" data-i18n="ver.page_sub">What changed in each version, newest first.</p>
     <div id="changelog-list"></div>
   </div>
@@ -579,7 +636,7 @@
 <div id="view-legal" class="view">
   <div class="legal-page">
     <h1 data-i18n="legal.title">Legal notice and terms of use</h1>
-    <p class="legal-updated" data-i18n="legal.updated">Updated November 2026</p>
+    <p class="legal-updated" data-i18n="legal.updated">Updated December 2026</p>
     <div class="legal-text">
       <p class="legal-intro" data-i18n-html="legal.note">WayTrace is an open-source intelligence (OSINT) research tool. It only reads pages already archived publicly by the <a href="https://web.archive.org" target="_blank" rel="noopener">Internet Archive</a> and sends no request to the site being analysed. By using WayTrace, you accept these terms and the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. This page is not legal advice.</p>
 
@@ -610,21 +667,26 @@
       <p data-i18n-html="legal.p4">You choose which domains you analyse and what you do with the results, under your sole responsibility. You must comply with the law that applies, including the law of the country your research concerns. If the results contain personal data, you are responsible for any further processing of it.</p>
 
       <h2 data-i18n="legal.h5">5. Personal data (GDPR)</h2>
-      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes data already archived publicly, does not enrich it, and keeps scans for a limited time. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask for a scan to be deleted (see Contact).</p>
+      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes what was already archived publicly and asks no other source about it, but it does bring together, with their dates, values that were spread over many pages. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask whoever runs this instance to delete a scan.</p>
 
-      <h2 data-i18n="legal.h6">6. Data kept</h2>
-      <p data-i18n-html="legal.p6">Depending on the case, data is kept on this server or only in your browser:</p>
+      <h2 data-i18n="legal.h6">6. What is sent and what is kept</h2>
+      <p data-i18n-html="legal.p6">The domain you type is sent to this server as soon as you press Scan, before any scan is launched; so are the choices of the scan. The server asks the Internet Archive for the list of captures of that domain, then for the pages chosen and a few icons. The Internet Archive sees the domain, the address of this server and a signature that names WayTrace and this instance. It sees your own address only if WayTrace runs on your connection, or when you open an archived page yourself.</p>
+      <p data-i18n="legal.p6k">What is kept, and where:</p>
       <ul>
-        <li data-i18n-html="legal.p6b"><strong>Scan results:</strong> deleted at the end of the retention period shown on the report, together with the archived page content. The report link then stops working.</li>
-        <li data-i18n-html="legal.p6browser"><strong>In your browser:</strong> your theme, your language and, while a scan is being prepared, the domain you typed. This data is never sent to the server.</li>
+        <li data-i18n-html="legal.p6b">With each scan, on this server: the domain, the date, the choices made, the IP address it was asked from, the findings, the addresses of the site, the text of the pages read (600 at most), their icons, and an index of the values that name somebody or something (e-mails, phone numbers, accounts, company numbers), which finds those that several scans have in common; a secret is in it by its fingerprint only. Deleted on the date shown on the report, or at once if you delete the scan. The report link then stops working.</li>
+        <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
+        <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
+        <li data-i18n-html="legal.p6pages">Only if whoever runs this instance has turned it on, on this server: the archived pages themselves, whole, so that a new scan does not ask the Internet Archive for them again. They go with the last scan that read them.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, and your case file (the states and notes you give to findings, filed under the name of the domain). None of it is sent to the server.</li>
       </ul>
+      <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
 
       <h2 data-i18n="legal.h7">7. Source data</h2>
-      <p data-i18n-html="legal.p7">All captures come from the Internet Archive. WayTrace does not host them and does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
-      <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
+      <p data-i18n-html="legal.p7">The captures come from the Internet Archive. WayTrace does not host them, it keeps only what section 6 lists, and it does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
+      <p id="legal-cc" data-i18n-html="legal.p7cc" hidden>When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. Common Crawl then sees the domain and the address of this server. That data is subject to <a href="https://commoncrawl.org/terms-of-use" target="_blank" rel="noopener">Common Crawl's terms of use</a>.</p>
 
       <h2 data-i18n="legal.h8">8. Licence</h2>
-      <p data-i18n-html="legal.p8">WayTrace is free software under the <strong>MIT licence</strong>. It can be installed on your own server, without the page limit of the online service. It is provided "as is", without warranty (see the LICENSE file).</p>
+      <p data-i18n-html="legal.p8">WayTrace is free software under the MIT licence. It can be installed on your own server, where you set how many pages a scan may read. It is provided "as is", without warranty (see the LICENSE file).</p>
 
       <h2 data-i18n="legal.h9">9. Limitation of liability</h2>
       <p data-i18n-html="legal.p9">WayTrace is provided as a research aid, "as is" and without warranty. To the extent permitted by law, the author and the operator accept no liability for damage arising from the use of the tool or its results, or for the content of archived pages.</p>
@@ -648,52 +710,67 @@
         <button class="btn" onclick="openExportDrawer()" data-i18n="Export">Export</button>
       </div>
     </div>
-    <!-- Coverage, highlights and presence: the thirty-second reading. -->
-    <section class="r2-ov" id="r2-overview" aria-labelledby="r2-ov-title" hidden></section>
+    <!-- The section of the site, edge to edge: what it published each year,
+         and what was left of it later (strata.js). -->
+    <section class="rp-strata" id="r2-strata" aria-label="The site, year by year" data-i18n-aria="st.title" hidden></section>
     <div id="report2">
       <!-- One query bar, sticky: the view, the filter, the period, the page
            text search; the presence tabs; the filters in force as tokens. -->
       <div class="rp-query" id="r2-query">
         <div class="rq-row rq-row1">
-          <div class="seg r2-views" role="tablist" aria-label="Report view" onkeydown="report2ViewKey(event)">
-            <button id="r2-vbtn-cats" class="seg-opt r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg> <span class="seg-lbl" data-i18n="rp.table">Table</span></button>
-            <button id="r2-vbtn-activity" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg> <span class="seg-lbl" data-i18n="Timeline">Timeline</span></button>
-            <button id="r2-vbtn-urls" class="seg-opt r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> <span class="seg-lbl" data-i18n="urls.tab">URLs</span></button>
+          <div class="r2-views" role="tablist" aria-label="Report view" data-i18n-aria="Report view" onkeydown="report2ViewKey(event)">
+            <button id="r2-vbtn-cats" class="r2-vbtn active" role="tab" aria-selected="true" aria-controls="r2-main" tabindex="0" onclick="report2SetView('cats')" data-i18n="rp.table">Findings</button>
+            <button id="r2-vbtn-activity" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('activity')" data-i18n="Timeline">Timeline</button>
+            <button id="r2-vbtn-urls" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('urls')" data-i18n="urls.tab">URLs</button>
+            <button id="r2-vbtn-text" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('text')" data-i18n="rp.v.text">Page text</button>
+            <button id="r2-vbtn-changes" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('changes')" data-i18n="ph.tab">Page changes</button>
+            <button id="r2-vbtn-marks" class="r2-vbtn" role="tab" aria-selected="false" aria-controls="r2-main" tabindex="-1" onclick="report2SetView('marks')"><span data-i18n="rp.highlights">Highlights</span> <span class="r2-vn" id="r2-nmarks"></span></button>
           </div>
-          <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
+          <div class="rq-find">
           <label class="r2-search rq-filter">
             <span class="sr-only" data-i18n="Filter extracted results">Filter extracted results</span>
             <span class="field">
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-              <input id="r2-filter" class="input" type="text" autocomplete="off" spellcheck="false"
-                     placeholder="email, subdomain, tech…" data-i18n-ph="email, subdomain, tech…"
-                     aria-label="Filter extracted results" oninput="report2Filter(this.value)">
+              <input id="r2-filter" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                     placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhint"
+                     aria-label="Filter extracted results" data-i18n-aria="Filter extracted results" oninput="report2Filter(this.value)">
               <kbd class="kbd" aria-hidden="true">/</kbd>
+              <button type="button" class="r2-filterx" id="r2-filterx" onclick="report2FilterClear()" aria-label="Clear the filter" data-i18n-aria="filter.clear" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></button>
             </span>
           </label>
+          <span class="sr-only" id="r2-qhint" data-i18n="rp.q.hint">Words and fields. The Syntax button lists them.</span>
+          <details class="wt-menu rq-help" id="r2-qmenu" ontoggle="if (this.open) report2QueryFields()">
+            <summary class="btn" data-i18n="rp.q.help">Syntax</summary>
+            <div class="wt-menu-pop r2-qhelp">
+              <div id="r2-qhelp" data-i18n-html="rp.q.help_h"></div>
+              <div id="r2-qfields"></div>
+            </div>
+          </details>
           <details class="wt-menu rq-period" id="r2-period" hidden>
             <summary class="btn"></summary>
             <div class="wt-menu-pop r2-period-pop"></div>
           </details>
-          <label class="r2-search r2-search-server rq-pages">
-            <span class="sr-only" data-i18n="Search the archived pages">Search the archived pages</span>
-            <span class="field">
-              <svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg>
-              <input type="search" id="pagesearch-input" class="input" autocomplete="off"
-                     placeholder="any word in the archived HTML…"
-                     data-i18n-ph="any word in the archived HTML…"
-                     aria-label="Search the archived page content"
-                     onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
-                     oninput="debouncedPageSearch()">
-            </span>
-          </label>
-          <!-- Said in words, as in 2.x: an icon alone was not found. -->
-          <button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span data-i18n="kb.hint">keyboard shortcuts</span></button>
+          <details class="wt-menu rq-display" id="r2-display" ontoggle="if (this.open) report2DisplayForm()">
+            <summary class="btn" data-i18n="dsp.title">Display</summary>
+            <div class="wt-menu-pop r2-dsp" id="r2-dsp"></div>
+          </details>
+          </div>
+          <button type="button" class="btn rq-cat" id="r2-catbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="r2-rail" onclick="report2Sheet(true)"></button>
         </div>
-        <div class="rq-row rq-row2" id="r2-summary"></div>
+        <div class="sr-only" id="r2-summary"></div>
         <div class="rq-tokens" id="r2-tokens" hidden></div>
       </div>
-      <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
+      <!-- Every word of the archived pages, not only what was extracted. -->
+      <section class="r2-pagesearch" id="r2-pagesearch" hidden>
+        <label class="label" for="pagesearch-input" data-i18n="rp.text.label">A word of the archived pages, extracted or not</label>
+        <span class="field">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="pagesearch-input" class="input" autocomplete="off"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();runPageSearch()}"
+                 oninput="debouncedPageSearch()">
+        </span>
+        <div id="pagesearch-results" class="page-search-results" aria-live="polite"></div>
+      </section>
       <div class="r2-body">
         <aside class="r2-rail" id="r2-rail" aria-label="Categories" data-i18n-aria="Categories"></aside>
         <div class="r2-main" id="r2-main" role="tabpanel" aria-labelledby="r2-vbtn-cats"></div>
@@ -703,7 +780,7 @@
            is not announced. -->
       <div class="sr-only" id="r2-live" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- Values ticked in the table, and what can be done with them. -->
-      <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" hidden></div>
+      <div class="selbar" id="r2-selbar" role="region" aria-label="Selection" data-i18n-aria="Selection" hidden></div>
     </div>
     <!-- A star is the one thanks an open-source project can count; asked
          once, under a finished report, never in a popup. -->
@@ -722,47 +799,78 @@
 </div>
 </main>
 
-<aside id="export-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-label="Export findings">
+<aside id="export-drawer" class="exp-drawer" role="dialog" aria-hidden="true" inert aria-label="Export findings" data-i18n-aria="Export findings">
   <header class="exp-header">
     <h2 class="exp-title" data-i18n="Export">Export</h2>
-    <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close export"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <button class="tl-btn tl-close-btn" onclick="closeExportDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <div class="exp-body">
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="exp.format">Format</div>
-      <div class="seg exp-format-group" id="exp-format-group">
-        <button class="seg-opt exp-format-opt active" data-format="json" onclick="selectExportFormat('json')">JSON</button>
-        <button class="seg-opt exp-format-opt" data-format="csv" onclick="selectExportFormat('csv')">CSV</button>
-        <button class="seg-opt exp-format-opt" data-format="markdown" onclick="selectExportFormat('markdown')" data-i18n="Markdown">Markdown</button>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="exp.format">Format</legend>
+      <div class="exp-opts" id="exp-format-group">
+        <label class="exp-opt"><input type="radio" name="exp-format" value="report" checked onchange="selectExportFormat(this.value)">
+          <span><span data-i18n="exp.fmt.report">Report</span><small data-i18n="exp.fmt.report_d">Markdown: each finding with its dates, its captures and your note</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="stix" onchange="selectExportFormat(this.value)">
+          <span>STIX 2.1<small data-i18n="exp.fmt.stix_d">JSON bundle for a threat intelligence platform</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="misp" onchange="selectExportFormat(this.value)">
+          <span>MISP<small data-i18n="exp.fmt.misp_d">JSON event to import, nothing flagged for detection</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="csv" onchange="selectExportFormat(this.value)">
+          <span>CSV<small data-i18n="export.csv_d">One row per finding, for a spreadsheet</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="json" onchange="selectExportFormat(this.value)">
+          <span>JSON<small data-i18n="export.json_d">Every finding, for your own tools</small></span></label>
+        <label class="exp-opt"><input type="radio" name="exp-format" value="markdown" onchange="selectExportFormat(this.value)">
+          <span><span data-i18n="exp.fmt.markdown">Markdown list</span><small data-i18n="exp.fmt.markdown_d">One line per finding, to paste</small></span></label>
       </div>
-    </div>
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="Categories">Categories</div>
+      <p class="exp-say" id="exp-say" hidden></p>
+    </fieldset>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="exp.what">Findings</legend>
+      <div class="exp-opts" id="exp-picks"></div>
+    </fieldset>
+    <fieldset class="exp-section" id="exp-opts" hidden>
+      <legend class="exp-section-label" data-i18n="exp.opts">What is written with them</legend>
+      <label class="exp-field"><span data-i18n="exp.tlp">Marking</span>
+        <select class="input" id="exp-tlp" onchange="exportTlp = this.value">
+          <option value="" data-i18n="exp.tlp.none">None</option>
+          <option value="clear">TLP:CLEAR</option>
+          <option value="green">TLP:GREEN</option>
+          <option value="amber">TLP:AMBER</option>
+          <option value="amber+strict">TLP:AMBER+STRICT</option>
+          <option value="red">TLP:RED</option>
+        </select></label>
+      <label class="exp-field" id="exp-org-row"><span data-i18n="exp.org">Your organisation</span>
+        <input class="input" id="exp-org" type="text" maxlength="120" autocomplete="off" placeholder="Not given" data-i18n-ph="exp.org_p" oninput="exportOrg = this.value"></label>
+      <label class="exp-opt" id="exp-notes-row"><input type="checkbox" id="exp-notes" checked> <span id="exp-notes-l"></span></label>
+      <label class="exp-opt" id="exp-aside-row"><input type="checkbox" id="exp-aside" checked onchange="renderExportOptions(); renderExportCategories()"> <span id="exp-aside-l"></span></label>
+    </fieldset>
+    <fieldset class="exp-section">
+      <legend class="exp-section-label" data-i18n="Categories">Categories</legend>
       <div class="exp-cat-list" id="exp-cat-list"></div>
-    </div>
-    <div class="exp-section">
-      <div class="exp-section-label" data-i18n="exp.filters">Current filters</div>
-      <div class="exp-filters-hint" id="exp-filters-hint" data-i18n="exp.nofilters">No filters active</div>
-    </div>
+    </fieldset>
   </div>
   <div class="exp-footer">
-    <button class="btn" onclick="copyExport()" data-i18n="Copy">Copy</button>
-    <button class="btn btn-primary" onclick="downloadExport()" data-i18n="Download">Download</button>
+    <button class="btn" onclick="copyExport(event)" data-i18n="Copy">Copy</button>
+    <button class="btn" id="exp-print" onclick="printExport(event)" data-i18n="exp.print">Print</button>
+    <button class="btn btn-primary" onclick="downloadExport(event)" data-i18n="Download">Download</button>
   </div>
 </aside>
 
 <div class="fd-backdrop" id="fd-backdrop" aria-hidden="true" onclick="closeFindingDrawer()"></div>
 
-<aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details">
+<aside id="finding-drawer" class="fd-drawer" role="dialog" aria-hidden="true" inert aria-label="Finding details" data-i18n-aria="Finding details">
   <header class="fd-header">
     <h2 class="fd-title" data-i18n="fd.title">Finding</h2>
-    <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close details"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <span class="fd-pos" id="fd-pos"></span>
+    <button type="button" class="tl-btn btn-icon" onclick="report2Step(-1)" aria-label="Previous" data-i18n-aria="fd.prev"><svg class="ic" aria-hidden="true" style="transform:rotate(180deg)"><use href="#i-chevron-down"/></svg></button>
+    <button type="button" class="tl-btn btn-icon" onclick="report2Step(1)" aria-label="Next" data-i18n-aria="fd.next"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+    <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
+  <button type="button" class="btn-link fd-back" id="fd-back" onclick="report2Back()" hidden></button>
   <div class="fd-body" id="fd-body"></div>
 </aside>
 
 <div class="kb-overlay" id="kb-overlay" onclick="if(event.target===this)closeKbHelp()">
-  <div class="kb-panel" role="dialog" aria-label="Keyboard shortcuts">
+  <div class="kb-panel" role="dialog" aria-label="Keyboard shortcuts" data-i18n-aria="kb.hint">
     <h2 class="kb-title" data-i18n="kb.title">Keyboard Shortcuts</h2>
     <div class="kb-list">
       <span class="kb-key">t</span><span class="kb-desc" data-i18n="kb.t">Switch to the timeline</span>
@@ -770,6 +878,9 @@
       <span class="kb-key">/</span><span class="kb-desc" data-i18n="kb.slash">Focus the search field</span>
       <span class="kb-key">h</span><span class="kb-desc" data-i18n="kb.h">Go to scan History</span>
       <span class="kb-key">n</span><span class="kb-desc" data-i18n="kb.n">New scan (home)</span>
+      <span class="kb-key">j k</span><span class="kb-desc" data-i18n="kb.j">Next or previous finding, or change of a page</span>
+      <span class="kb-key">v r x</span><span class="kb-desc" data-i18n="kb.review">To check, keep, set aside: the open finding or the selection</span>
+      <span class="kb-key">c</span><span class="kb-desc" data-i18n="kb.c">Write a note on the open finding</span>
       <span class="kb-key">Esc</span><span class="kb-desc" data-i18n="kb.esc">Close any open drawer or overlay</span>
       <span class="kb-key">?</span><span class="kb-desc" data-i18n="kb.help">Show this help overlay</span>
     </div>
@@ -777,8 +888,21 @@
   </div>
 </div>
 
+<!-- The report as a sheet of paper, for the time it prints (printExport). -->
+<div id="print-sheet"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
+<script src="/display.js"></script>
+<script src="/strata.js"></script>
+<script src="/years.js"></script>
+<script src="/query.js"></script>
+<script src="/scenes.js"></script>
+<script src="/pivots.js"></script>
+<script src="/casefile.js"></script>
+<script src="/eras.js"></script>
+<script src="/crossscan.js"></script>
+<script src="/caseexport.js"></script>
+<script src="/pagehistory.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

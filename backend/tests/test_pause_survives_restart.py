@@ -99,6 +99,24 @@ async def test_the_escalation_goes_on_across_a_restart(base, boot):
 
 
 @pytest.mark.asyncio
+async def test_a_block_told_by_403s_goes_on_across_a_restart(base, boot):
+    # The refusal that showed the block is logged under its own kind; the
+    # ones before it, http_refused, are not a block and change nothing.
+    _seed(base, (100, "http_refused", None), (99, "http_refused", None), (98, "http_block", None))
+    async with boot():
+        assert archive_health.is_hard_block()
+        assert abs(archive_health.seconds_remaining() - (archive_health._REFUSED_COOLDOWN - 98)) <= 2
+        assert archive_rate.current_rate_per_minute() < settings.archive_rate_per_minute
+
+
+@pytest.mark.asyncio
+async def test_lone_403s_do_not_pause_a_server_that_restarts(base, boot):
+    _seed(base, (30, "http_refused", None), (20, "http_refused", None), (10, "http_refused", None))
+    async with boot():
+        assert not archive_health.is_open()
+
+
+@pytest.mark.asyncio
 async def test_a_retry_after_is_waited_out_across_a_restart(base, boot):
     _seed(base, (20, "http_429", 120))
     async with boot():

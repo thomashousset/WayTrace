@@ -9,6 +9,7 @@
    const page = require('./fake_page.js').load(appPath, { lang, preload, fetch });
    page.run('renderV2InLegacyView(__job)');   page.text('res-meta');   page.done({ ... }) */
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 function load(appPath, opts = {}) {
@@ -79,7 +80,10 @@ function load(appPath, opts = {}) {
   if (opts.preload) win.__WAYTRACE_PRELOAD__ = opts.preload;
   win.window = win; win.self = win; win.globalThis = win;
   const ctx = vm.createContext(win);
-  let src = fs.readFileSync(appPath, 'utf8');
+  // The scripts of index.html, in its order: app.js uses the ones before it.
+  const index = path.join(path.dirname(appPath), 'index.html');
+  const names = fs.existsSync(index) ? [...fs.readFileSync(index, 'utf8').matchAll(/<script src="\/([\w-]+\.js)"/g)].map(m => m[1]).filter(n => n !== 'app.js') : [];
+  let src = names.map(n => fs.readFileSync(path.join(path.dirname(appPath), n), 'utf8')).join('\n;') + '\n;' + fs.readFileSync(appPath, 'utf8');
   // The module-level bindings a test needs to read.
   src += '\n;window.__T = { get r2() { return _r2; }, get urls() { return _urls; }, get state() { return report2State; }, setLang(l) { LANG = l; } };';
   vm.runInContext(src, ctx, { filename: 'app.js' });

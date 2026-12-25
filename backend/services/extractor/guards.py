@@ -121,8 +121,10 @@ def regex_text(text: str) -> str:
     return text[:MAX_REGEX_TEXT_CHARS]
 
 
-def summarize_extraction_limits(pages) -> dict:
-    """Add up ``page["extraction"]`` over the pages of a scan.
+def summarize_extraction_limits(pages, files_left_out: int = 0) -> dict:
+    """Add up ``page["extraction"]`` over the pages of a scan, and the
+    sensitive files of the capture index past the number a report keeps
+    (index_files.MAX_FILES).
 
     ``{"pages_truncated": int, "pages_partial": int, "pages_capped": int,
     "skipped_categories": {category: pages}, "dropped_values": {category:
@@ -144,4 +146,7 @@ def summarize_extraction_limits(pages) -> dict:
             summary["skipped_categories"][category] = summary["skipped_categories"].get(category, 0) + 1
         for category, count in (cut.get("dropped_values") or {}).items():
             summary["dropped_values"][category] = summary["dropped_values"].get(category, 0) + count
+    if files_left_out:
+        dropped = summary["dropped_values"]
+        dropped["sensitive_paths"] = dropped.get("sensitive_paths", 0) + files_left_out
     return summary

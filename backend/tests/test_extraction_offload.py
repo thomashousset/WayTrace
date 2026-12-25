@@ -55,12 +55,12 @@ async def test_extraction_runs_off_the_event_loop(fresh_db, monkeypatch):
 
     # Deliberately slow, BLOCKING per-page extraction (the streamed path calls
     # process_page in batches via asyncio.to_thread). Two pages * 0.2s = ~0.4s.
-    def _slow_process(page, domain, accum, cat_set, page_seq):
+    def _slow_process(page, domain, accum, cat_set, page_seq=None):
         time.sleep(0.2)
         return True
     monkeypatch.setattr(scan_module, "process_page", _slow_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": []})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": []})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -129,12 +129,12 @@ async def test_live_counts_pushed_during_extraction(fresh_db, monkeypatch):
     monkeypatch.setattr(scan_module, "scrape_snapshots", _fake_scrape)
 
     # process_page adds one distinct email per page into accum["emails"].
-    def _fake_process(page, domain, accum, cat_set, page_seq):
+    def _fake_process(page, domain, accum, cat_set, page_seq=None):
         accum["emails"][page["url"]] = {"first_seen": "2020-01"}
         return True
     monkeypatch.setattr(scan_module, "process_page", _fake_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": list(accum["emails"].values())})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": list(accum["emails"].values())})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -183,12 +183,12 @@ async def test_extraction_overlaps_download(fresh_db, monkeypatch):
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _slow_scrape)
 
-    def _fake_process(page, domain, accum, cat_set, page_seq):
+    def _fake_process(page, domain, accum, cat_set, page_seq=None):
         accum["emails"][page["url"]] = {"first_seen": "2020-01"}
         return True
     monkeypatch.setattr(scan_module, "process_page", _fake_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {"emails": list(accum["emails"].values())})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {"emails": list(accum["emails"].values())})
     monkeypatch.setattr(scan_module, "merge_analytics_ids", lambda r: None)
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
 
@@ -243,7 +243,7 @@ async def test_scan_timeout_cancels_the_scrape_task(fresh_db, monkeypatch):
     # is the timeout firing while the scrape is mid-flight.
     monkeypatch.setattr(scan_module, "process_page", lambda *a: True)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda *a: None)
-    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None: {})
+    monkeypatch.setattr(scan_module, "finalize_accum", lambda accum, categories=None, known=None: {})
 
     res = await fresh.create_job("ex.com", "4.4.4.4")
     selected = [{"timestamp": "20200101000000", "url": "http://ex.com/0"}]
@@ -262,3 +262,60 @@ async def test_scan_timeout_cancels_the_scrape_task(fresh_db, monkeypatch):
     await asyncio.sleep(0.1)   # give any orphan a chance to keep emitting
     assert cancelled["v"] is True, "scrape task was not cancelled"
     assert emitted["n"] <= n_at_cancel + 2, "scrape kept running after cancel (orphan)"
+
+
+@pytest.mark.asyncio
+async def test_the_selection_of_the_pages_runs_off_the_event_loop(fresh_db, monkeypatch):
+    """22 500 captures take half a second to choose from: nobody was answered
+    meanwhile, not even the progress of the scan."""
+    import store as store_module
+    import routers.scan as scan_module
+
+    fresh = JobStore()
+    monkeypatch.setattr(store_module, "store", fresh)
+    monkeypatch.setattr(scan_module, "store", fresh)
+    beats = {"n": 0, "during": 0}
+
+    async def _index(domain):
+        return {"snapshots": [], "total_found": 0}
+    monkeypatch.setattr(scan_module, "_fetch_index", _index)
+    real_filter = scan_module.filter_snapshots
+
+    def _slow_filter(snapshots, config):
+        before = beats["n"]
+        time.sleep(0.3)
+        beats["during"] = beats["n"] - before
+        return real_filter(snapshots, config)
+    monkeypatch.setattr(scan_module, "filter_snapshots", _slow_filter)
+
+    async def _heartbeat():
+        while True:
+            beats["n"] += 1
+            await asyncio.sleep(0.01)
+    heart = asyncio.create_task(_heartbeat())
+    try:
+        res = await fresh.create_job("ex.com", "9.9.9.9")
+        await scan_module.run_scan(job_id=res["job_id"], config=ScanConfig())
+    finally:
+        heart.cancel()
+    assert beats["during"] >= 10
+
+
+def test_the_captures_of_a_crawl_are_worked_out_once_per_page_read(monkeypatch):
+    from services import commoncrawl
+    looked_at = {"n": 0}
+    real = commoncrawl.is_cc_usable
+
+    def _counting(row, domain):
+        looked_at["n"] += 1
+        return real(row, domain)
+    monkeypatch.setattr(commoncrawl, "is_cc_usable", _counting)
+    row = {"url": "https://ex.com/a", "timestamp": "20200101000000", "status": "200", "mimetype": "text/html"}
+    crawl = commoncrawl._Crawl({"id": "CC-MAIN-2020-05"}, "ex.com",
+                               {"crawl": "CC-MAIN-2020-05", "pages_total": 2, "pages": {"0": {"rows": [row] * 50}}})
+    first = crawl.usable()
+    assert [crawl.usable() for _ in range(20)] == [first] * 20
+    assert looked_at["n"] == 50
+    crawl.pages["1"] = {"rows": [row] * 3}
+    crawl.usable()
+    assert looked_at["n"] == 50 + 53

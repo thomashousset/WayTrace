@@ -97,7 +97,7 @@ def test_random_passwords_never_survive_the_mask():
 @pytest.mark.parametrize("html", [
     "<pre>jdbc:mysql://db.example.fr:3306/prod?user=root&password=FAKEpw77</pre>",
     "<pre>jdbc:sqlserver://db.example.fr:1433;databaseName=prod;user=sa;password=FAKEpw77;</pre>",
-    "<pre>jdbc:postgresql://localhost:5432/prod?user=app&password=FAKEpw77</pre>",
+    "<pre>jdbc:postgresql://pg.example.fr:5432/prod?user=app&password=FAKEpw77</pre>",
 ])
 def test_jdbc_parameter_credentials_are_masked_and_flagged(html):
     found = extract_connection_strings(html)

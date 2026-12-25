@@ -27,6 +27,7 @@ from db import (
     get_db,
     get_job_head,
     get_job_raw,
+    get_scan_categories,
     get_scan_favicon,
     get_scan_favicons,
     get_scan_urls,
@@ -35,8 +36,9 @@ from db import (
     list_recent_scans,
 )
 from services import scan_compare, url_inventory
-from services.export_formats import iter_jsonl, make_report
+from services.export_formats import iter_jsonl, make_report, proof_url
 from services.favicon_hash import IMAGE_TYPES, image_type
+from services.extractor.captures import capture_address, count_pages, last_page, table_json
 from services.extractor.finalize import ALL_CATEGORIES
 from services.html_export import build_standalone_html
 from store import store
@@ -131,6 +133,9 @@ def _live_progress(live: dict) -> tuple[dict, dict | None]:
 def _live_to_payload(live: dict) -> dict:
     """Serialize an in-memory live job to the same shape as a persisted one."""
     timings, pause = _live_progress(live) if live.get("status") == "running" else ({}, None)
+    # A scan that has just ended has its captures with its results, as the
+    # saved one will; before that there is nothing to number.
+    pages = {"pages": live["pages"]} if live.get("pages") is not None else {}
     return {
         "url_id": live["url_id"],
         "domain": live["domain"],
@@ -146,6 +151,7 @@ def _live_to_payload(live: dict) -> dict:
         "publish_on_complete": bool(live.get("publish_on_complete")),
         "meta": _public_meta(live.get("meta")),
         "results": live.get("results"),
+        **pages,
         "position": store.get_position(live["id"]),
         "eta_seconds": store.get_eta_seconds(live["id"]),
         "total_in_queue": len(store.waiting),
@@ -155,6 +161,14 @@ def _live_to_payload(live: dict) -> dict:
         # The first values found, masked and filtered as the report will be
         # (scan._live_preview), so the page can show them before the end.
         "live_preview": live.get("live_preview"),
+        # What the index listed, the pages chosen, and how many values were
+        # seen from one month to another so far (services/strata.py): the page
+        # draws the site from it while its pages are being read.
+        "live_history": live.get("live_history"),
+        # Of the pages the step counts, those that came from this server's
+        # disk. Absent unless the page cache is on.
+        **({"pages_from_cache": live["pages_from_cache"]}
+           if live.get("pages_from_cache") is not None else {}),
         # Seconds of each step already over, and the pause in progress.
         "timings": timings,
         "archive_pause": pause,
@@ -208,12 +222,16 @@ def _stored_scan_body(job: dict, extra: dict, use_gzip: bool) -> tuple[bytes, bo
 
     Same fields in the same order as _public_view followed by `extra`, with
     `job["results"]` (the stored JSON text, see db.get_job_raw) placed in it
-    untouched. Runs in a thread."""
+    untouched, and after it `pages`, the captures its findings number, when
+    the scan has them. Runs in a thread."""
     head = {k: job.get(k) for k in _PUBLIC_FIELDS if k != "results" and k in job}
     head["meta"] = _public_meta(head.get("meta"))
     opening = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     closing = json.dumps(extra, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     parts = [opening[:-1], b',"results":', job.get("results") or b"null"]
+    pages = table_json(job.get("captures"))
+    if pages is not None:
+        parts += [b',"pages":', pages]
     parts.append(b"," + closing[1:] if extra else b"}")
     body = b"".join(parts)
     if use_gzip and len(body) >= _GZIP_MIN_BYTES:
@@ -317,8 +335,8 @@ async def get_example_scan():
     return {"url_id": row["url_id"], "domain": row["domain"]}
 
 
-async def _scan_counts(url_ids: list[str]) -> dict[str, tuple[int | None, int | None]]:
-    """(total_findings, pages_scraped) of each scan, from its stored meta."""
+async def _scan_facts(url_ids: list[str]) -> dict[str, dict]:
+    """What a row of the listing says of each scan, from its stored meta."""
     if not url_ids:
         return {}
     conn = await get_db()
@@ -334,9 +352,19 @@ async def _scan_counts(url_ids: list[str]) -> dict[str, tuple[int | None, int | 
             meta = json.loads(row["meta"]) if row["meta"] else {}
         except ValueError:
             meta = {}
-        f, p = meta.get("total_findings"), meta.get("pages_scraped")
-        out[row["url_id"]] = (f if isinstance(f, int) else None, p if isinstance(p, int) else None)
+        def _of(key, kind):
+            value = meta.get(key)
+            return value if isinstance(value, kind) else None
+        out[row["url_id"]] = {
+            "findings": _of("total_findings", int), "pages": _of("pages_scraped", int),
+            "first": _of("date_first_seen", str), "last": _of("date_last_seen", str),
+            # Absent from the scans made before it was kept.
+            "strata": _of("strata", dict),
+        }
     return out
+
+
+_NO_FACTS = {"findings": None, "pages": None, "first": None, "last": None, "strata": None}
 
 
 @router.get("/local-scans")
@@ -353,11 +381,12 @@ async def local_scans(limit: int = 50, before: str | None = None, q: str | None 
     scans = await list_recent_scans(
         limit=limit, before=cursor_at or None, before_id=cursor_id or None,
         domain=(q or "").strip().lower() or None)
-    # What a row needs to be worth opening: how much was found and read. Read
-    # from each scan's meta in one query; a scan still running has none yet.
-    counts = await _scan_counts([s["url_id"] for s in scans])
+    # What a row needs to be worth opening: how much was found and read, over
+    # which period, and its outline. Read from each scan's meta in one query; a
+    # scan still running has none yet.
+    facts = await _scan_facts([s["url_id"] for s in scans])
     for s in scans:
-        s["findings"], s["pages"] = counts.get(s["url_id"], (None, None))
+        s.update(facts.get(s["url_id"], _NO_FACTS))
     more = len(scans) == limit
     return {"scans": scans,
             "next_before": f"{scans[-1]['created_at']},{scans[-1]['url_id']}" if more else None}
@@ -381,6 +410,9 @@ async def export_scan_html(url_id: str):
         # The export is a file people hand over, so it gets the same view as
         # the share link and not the whole row.
         view = _public_view({**persisted, "results": _parsed(persisted)})
+        pages = _capture_table(persisted)
+        if pages is not None:
+            view["pages"] = pages
         if urls is not None:
             view["urls_excerpt"] = urls
         return build_standalone_html(view, favicons=icons)
@@ -481,6 +513,13 @@ def _parsed(raw_job: dict):
     return json.loads(raw_job["results"]) if raw_job.get("results") else None
 
 
+def _capture_table(raw_job: dict) -> list | None:
+    """The captures the findings of a scan read with db.get_job_raw number,
+    or None on a scan saved before they were kept."""
+    text = table_json(raw_job.get("captures"))
+    return json.loads(text) if text is not None else None
+
+
 def _export_name(persisted: dict, ext: str) -> str:
     safe = "".join(c if c.isalnum() or c in "-_." else "_"
                    for c in (persisted.get("domain") or "scan"))
@@ -509,7 +548,7 @@ async def export_scan_json(url_id: str):
     # built in one piece on the event loop: 77 ms for a 6 MB report, 251 ms
     # for 18 MB, and several copies of it in memory.
     return StreamingResponse(
-        _json_export(head, persisted.get("results")),
+        _json_export(head, persisted.get("results"), persisted.get("captures")),
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "json")}"'},
     )
@@ -529,7 +568,7 @@ async def export_scan_jsonl(url_id: str):
         report = make_report(domain=persisted.get("domain"), url_id=url_id,
                              completed_at=persisted.get("completed_at"),
                              meta=_public_meta(persisted.get("meta")),
-                             results=_parsed(persisted))
+                             results=_parsed(persisted), pages=_capture_table(persisted))
         yield from iter_jsonl(report)
     return StreamingResponse(
         _lines(),
@@ -538,10 +577,14 @@ async def export_scan_jsonl(url_id: str):
     )
 
 
-def _json_export(head: dict, results_raw: bytes | None):
+def _json_export(head: dict, results_raw: bytes | None, captures: bytes | None = None):
     """The JSON export, piece by piece: exactly the text
     json.dumps({**head, "results": results}, ensure_ascii=False, indent=2)
-    gives, without ever holding all of it."""
+    gives, without ever holding all of it. `captures`, the packed table of
+    the captures read, adds "pages" before the results."""
+    pages = table_json(captures)
+    if pages is not None:
+        head = {**head, "pages": json.loads(pages)}
     results = (json.loads(results_raw) if results_raw else None) or {}
     opening = json.dumps(head, ensure_ascii=False, indent=2)
     yield opening[:-2] + ',\n  "results": '
@@ -563,7 +606,9 @@ _CSV_ROWS_PER_PIECE = 2000
 
 @router.get("/s/{url_id}/export.csv")
 async def export_scan_csv(url_id: str):
-    """Flat CSV of every finding: category, value, dates, occurrences, source.
+    """Flat CSV of every finding: category, value, dates, occurrences, source,
+    then the last capture that shows it, how many do, and whether it is still
+    there, since when, on what proof.
 
     Provenance-first (matches the neutral report): each row carries the archived
     source page rather than a severity verdict."""
@@ -574,18 +619,22 @@ async def export_scan_csv(url_id: str):
         raise HTTPException(status_code=410, detail="Scan expired")
     # Streamed from a thread, like the JSON export.
     return StreamingResponse(
-        _csv_export(persisted.get("results")), media_type="text/csv; charset=utf-8",
+        _csv_export(persisted.get("results"), table_json(persisted.get("captures"))), media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "csv")}"'},
     )
 
 
-def _csv_export(results_raw: bytes | None):
+def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
+    """`pages_raw` is the table of the captures, as JSON text: without it, on
+    an old scan, `last_source` and `captures` are empty."""
     # Imported here to avoid a circular import at module load.
-    from services.extractor.item_values import item_value as _item_value
+    from services.extractor.item_values import written_value
     results = (json.loads(results_raw) if results_raw else None) or {}
+    table = json.loads(pages_raw) if pages_raw else None
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source"])
+    writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source",
+                     "last_source", "captures", "presence", "presence_at", "proof"])
     written = 0
     for cat in sorted(results):
         items = results[cat]
@@ -594,7 +643,7 @@ def _csv_export(results_raw: bytes | None):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            value = _item_value(cat, item)
+            value = written_value(cat, item)
             if value is None:
                 continue
             writer.writerow([_csv_safe(c) for c in (
@@ -602,6 +651,9 @@ def _csv_export(results_raw: bytes | None):
                 item.get("first_seen", ""), item.get("last_seen", ""),
                 item.get("occurrences", 1),
                 item.get("source_url", ""),
+                capture_address(table, last_page(item.get("pages"))),
+                None if table is None else count_pages(item.get("pages")),
+                item.get("presence"), item.get("presence_at"), proof_url(item, table),
             )])
             written += 1
             if written % _CSV_ROWS_PER_PIECE == 0:
@@ -823,6 +875,9 @@ async def _compared_side(head: dict) -> dict:
     """A completed scan as scan_compare.compare reads it."""
     raw = await get_job_raw(head["url_id"])
     blob = await get_scan_urls(head["url_id"])
+    asked = None
+    if "categories_searched" not in (head.get("meta") or {}):
+        asked = await get_scan_categories(head["url_id"])
 
     def _read() -> dict:
         inventory = None
@@ -833,7 +888,8 @@ async def _compared_side(head: dict) -> dict:
                 inventory = None
         return {"url_id": head["url_id"], "created_at": head.get("created_at"),
                 "completed_at": head.get("completed_at"), "meta": head.get("meta") or {},
-                "results": _parsed(raw or {}) or {}, "inventory": inventory}
+                "results": _parsed(raw or {}) or {}, "pages": _capture_table(raw or {}),
+                "inventory": inventory, "categories_asked": asked}
     return await asyncio.to_thread(_read)
 
 
@@ -844,8 +900,10 @@ async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
     one domain, by category of findings and in the URL inventory, the older
     scan being `before`. Holding both url_ids is what it takes: each one is
     the capability to read its own scan, and the comparison shows nothing
-    that reading both would not. See services/scan_compare.py for what the
-    `absence` of each value says, and does not say."""
+    that reading both would not, save the categories a scan was launched with
+    when it recorded nowhere else which ones it searched. See
+    services/scan_compare.py for what the `absence` of each value says, and
+    does not say."""
     if other == url_id:
         raise HTTPException(status_code=422, detail={
             "error": "same_scan", "message": "A scan compared with itself shows no change."})
@@ -873,7 +931,7 @@ async def compare_scans(url_id: str, other: str = Query(..., alias="with"),
 
 
 @router.get("/s/{url_id}/comparable")
-async def comparable_scans(url_id: str, limit: int = 20):
+async def comparable_scans(url_id: str, request: Request, limit: int = 20):
     """The other completed scans of this scan's domain that whoever asks may
     compare it with, newest first.
 

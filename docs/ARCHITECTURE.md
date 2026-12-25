@@ -18,12 +18,15 @@ Client (Browser / curl)
 │  ├── public.py     /s/{url_id}, search,      │
 │  │                 exports, URL inventory,   │
 │  │                 comparison, local scans   │
+│  ├── crossscan.py  values shared by scans    │
+│  ├── changes.py    what changed on a page    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
 │  ├── store.py   in-memory job index + queue  │
 │  └── db.py      SQLite (jobs, findings,      │
 │                 page FTS, URL inventories,   │
+│                 values shared by the scans,  │
 │                 app_state KV)                │
 ├──────────────────────────────────────────────┤
 │  Scan Pipeline (run_scan)                    │
@@ -50,16 +53,28 @@ archive.org (CDX API + Wayback Machine)
    (`filters.is_usable_capture`), after every row, those included, has been
    counted into the URL inventory (see [URL inventory](#url-inventory)).
 2. **Smart filter** (`services/filters.py`): score each path by OSINT value,
-   apply the depth preset and date range, and select a diverse,
-   year-proportional set of snapshots within the cap budget.
+   apply the depth and date range, and select a diverse, year-proportional set
+   of snapshots within the cap (`quick`: 500 pages; `standard` and `full`: the
+   instance ceiling; `max`: the same, identical captures kept). A scan started
+   from the interface skips this step: the scope page picks a number of
+   captures per year and hands them over (`selected_snapshots`). The index that
+   page read, still in the cache, tells which are the same bytes at the same
+   URL, and one of each is asked for (`services/same_content.py`).
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.
 4. **OSINT extraction** (`services/extractor/`): a package with one module per
    category, each declared once in `registry.py`, orchestrated by `extract.py` and
    `finalize.py`. Parsing uses regex + selectolax DOM. Every extracted entity
-   carries `first_seen`, `last_seen` and `occurrences`; `highlights.py` ranks
-   the notable findings.
+   carries `first_seen`, `last_seen` and `occurrences`, and the captures that
+   showed it; `highlights.py` ranks the notable findings.
+5. **What became of each value** (`extractor/captures.py`, `presence.py`):
+   the captures read are numbered by date, each finding gets the numbers of
+   those that show it, and is judged on its pages: still there, page gone,
+   removed, or more recent captures nobody read. The evidence is the index
+   the scan already holds (`services/known_captures.py`), no request more: a
+   capture with the content of one that was read counts as read. The rule is
+   in the module and in [SCHEMA.md](SCHEMA.md#presence).
 
 Steps 3 and 4 overlap: each page is handed to the extraction as it arrives,
 so findings start appearing while pages are still coming in.
@@ -100,7 +115,76 @@ nothing: the rows are the ones the index request brings anyway.
 - **Comparing two scans** (`services/scan_compare.py`) reads both stored
   inventories: the record of the pages each scan read is what tells "this
   page was not read again" from "this page was read again without the
-  value".
+  value". The categories each scan searched (`meta.categories_searched`,
+  `services/scan_scope.py`) are what tells "not found" from "not looked for".
+
+## Values shared by the scans
+
+A value found on two sites ties them: `services/value_index.py` keeps, for each
+scan, those that name somebody or something, so that a report says which of its
+values the other scans have, and the history finds a value in all of them.
+
+- **What is kept.** `services/value_keys.py` reads the findings and gives each
+  its keys: a kind, and a normal form (a phone number with its country code, the
+  SIREN of any French company number, an e-mail in lower case, an account without
+  the address around it). Every category of the registry is either read there or
+  left out with a reason, and a test holds it to that. A secret has its
+  fingerprint for a key, and nothing else of it is written.
+- **When.** Once the scan is saved, in a transaction of its own that never costs
+  the save. Scans saved before are indexed one at a time by the hourly
+  housekeeping (`value_index.catch_up`), which first runs when the server
+  starts, beside it: the row of `scan_index` says that a scan is done, so an
+  interruption costs one scan. Raising `value_index.VERSION` has them all read
+  again the same way.
+- **How much.** 5000 values a scan at most, the secrets and the accounts first
+  when there are more. Measured on 500 scans of 20 000 values, all at that limit
+  (2.5 million rows, 0.46 GB): 0.15 s for a text anywhere in a value, 0.1 s for
+  what one report shares with the others; 0.14 s added to the end of a scan.
+- **Whose.** Every query starts from the scans of one owner (`_MINE`), given by
+  one function of the router (`crossscan._asker`). The owner is read in `jobs`
+  and not copied in the index.
+- **Until when.** Deleted with the scan, in the same transaction, and swept with
+  the expired ones. An HTML export carries none of it: it would name the other
+  domains to whoever the file is given to.
+
+## What changed on a page
+
+The report compares the captures of a page with one another
+(`services/page_history.py`, read from the database by
+`services/page_changes.py`, served by `routers/changes.py`). It sends nothing
+and has no table of its own: the texts are those the page search already keeps
+(`scan_pages_fts`, 600 pages, 40 000 characters each), the captures those of
+`scan_captures`.
+
+- **Lines.** The text of a page used to be stored on one line. A line break
+  now takes the place of a space where the page starts a new line
+  (`services/page_lines.py`): not a character more is kept, and the words the
+  search finds are the same. The passwords are masked on the text as one line,
+  as before, and the breaks put back after, so that a name and its value on two
+  lines are still read together. A secret one page gives next to its name is
+  also taken out of the text of the others: a later capture that dropped the
+  word "Password" would show, beside the one that masks it, what it masks.
+  `meta.text_lines` tells such a scan from an older one, whose texts are
+  compared sentence by sentence.
+- **What the texts do not say** is noted at the end of the scan, in the
+  `texts` key of the stored inventory: the captures that are not the page,
+  broke off or have no text, and those that have the content of another, which
+  is what dates a change closely. Nothing is written of an ordinary capture,
+  so there is at most a short line per capture the scan already lists.
+- **No removal without a reading.** A capture without a text, or that is not
+  the page, is passed over; what stands after the end of a text that was cut is
+  said neither removed nor added.
+- **What is not a change** (a date, a counter, a line that moved) is counted
+  apart and stays in the comparison; the rules are in the module and in
+  [API.md](API.md#what-changed-on-a-page). A line many pages carry is counted
+  apart in the list of the pages.
+- **Hostile pages.** What is said to have gone rests on sets of lines and of
+  words that follow one another, linear in the text. Only the order the lines
+  are shown in needs an alignment, and it has a budget: landmarks first (the
+  lines each text has once), then an exact comparison of the small blocks left.
+  Two texts of 1 MB without a line in common take 0.1 to 0.2 s, where difflib
+  is quadratic. 4 000 lines of a text are compared, a reading stops after 6 s
+  (12 for the whole scan) and says so, and two run at once, in threads.
 
 ## Downloading the pages
 
@@ -128,12 +212,16 @@ nothing: the rows are the ones the index request brings anyway.
   `ARCHIVE_GLOBAL_CONCURRENCY` for the whole process (3), a random delay
   before each request (`SCRAPE_DELAY_MIN` to `SCRAPE_DELAY_MAX`), and one
   token bucket that every request to archive.org draws from: pages, redirect
-  hops, index requests and favicons alike.
+  hops, index requests and favicons alike. The capture index, whose requests
+  weigh far more than a page's, has a lane of its own inside it: two at a time
+  and 15 in any minute.
 - **A pause is for everyone.** A `429`, or a `503` that carries
   `Retry-After`, on a page or on an index request, halves the rate and holds
   every request of the process, queued pages and other scans included, for
-  the time asked (kept between 2 seconds and 10 minutes), or for our own
-  back-off when none is given. The bucket comes out of a pause empty, so
+  the time asked, in seconds or as a date (kept between 2 seconds and an
+  hour), or for our own back-off when none is given. Nobody sits through a long
+  one: a scan whose deadline comes first ends with the pages it has, the rest
+  marked `blocked`, and the preview answers `503` at once. The bucket comes out of a pause empty, so
   requests resume one at a time. A connection cut or a timeout also holds
   every request, for a few seconds, and counts towards the circuit breaker.
   Changing a setting does not lift a pause in progress.
@@ -158,6 +246,49 @@ nothing: the rows are the ones the index request brings anyway.
   (`pages_unextracted`), the scan is saved as partial
   (`truncation_reason: "extract_budget"`), and the report says so.
 
+### Pages kept on disk (off by default)
+
+With `PAGE_CACHE_ENABLED` set, the pages archive.org gave are kept in a
+`page-cache` folder beside the database (`services/page_cache.py`), and a scan
+that comes to the same captures reads them there: no request, no rate token, no
+wait. Off, nothing is written. The pages can hold secrets and personal data,
+and the files are not encrypted.
+
+- **What names a page** is the capture, its date and its URL, hashed. Not the
+  digest of the index, which covers the body alone: the charset the page is
+  decoded with and the headers the report lists are not in it, it is missing
+  from a scan handed its captures, and it says nothing of the capture
+  archive.org really gave after a redirect. Such a page is kept under the
+  capture received; the one asked for is asked for again by the next scan.
+- **What is kept** is a `200` that carries the headers of a capture, received to
+  its end, under the 10 MB cap and not blank. Never a refusal, an error, a
+  block page or a page cut short.
+- **For how long.** The table `scan_kept_pages` says which scans justify each
+  page. A page two scans share goes with the last of them, deleted by hand or
+  by the hourly purge, and in any case `SCAN_RETENTION_DAYS` after its download.
+  Past `PAGE_CACHE_MAX_MB` (500) the oldest go first. A file no stored scan
+  justifies is deleted at the next pass, and switching the setting off deletes
+  them all.
+- **On the disk.** Folder `0700`, files `0600`, written aside then moved into
+  place, compressed, decompressed up to what a page may be. A file that cannot
+  be read is deleted and the page asked for again. Nothing is written when less
+  than 200 MB would be left, and a write that fails stops the keeping of pages
+  for that scan, not the scan.
+- **Where.** Only where the Settings page is on (`CONFIG_PANEL_ENABLED`): on an
+  instance open to visitors, a page read for one would tell the next that the
+  domain has been looked at. `--no-save` neither reads nor keeps any.
+- **What it does not change.** The rate, the pauses, the breaker and the rules
+  that end a scan count what archive.org answers, and a page from disk is none
+  of it. Favicons, the capture index (which has its own cache) and Common Crawl
+  are not concerned. `meta.pages_from_cache` counts these pages; the scope page
+  says a scan may take less time than announced, the time left of a running
+  scan goes by the pace of the pages asked for, and the wait announced in the
+  queue leaves such scans out of its average.
+- **One page never costs the scan.** Markup nested past 512 levels is
+  flattened before it is parsed. A page still being read after two minutes is
+  left behind and counted as not read, the next ones go on in another thread,
+  and a scan that meets its time limit while it reads saves what it has.
+
 ## archive.org Politeness
 
 The request rate is driven by an adaptive AIMD governor
@@ -166,7 +297,11 @@ creeps up by `ARCHIVE_RATE_STEP` after `ARCHIVE_RATE_INCREASE_INTERVAL` clean
 seconds, and is multiplied by `ARCHIVE_RATE_DECREASE_FACTOR` (0.5) the moment
 archive.org refuses a connection or asks to slow down, within
 [`ARCHIVE_RATE_MIN`, `ARCHIVE_RATE_MAX`] (20 to 80). The same module holds
-the pauses described above.
+the pauses described above. Over all of it, 120 requests in any minute is a
+limit no setting moves (`ARCHIVE_RATE_HARD_CAP` in `config.py`, counted by the
+token bucket, burst included): the Settings page stops there, and a higher
+value in `.env` or saved by an earlier version is brought back to it at start,
+with a warning in the log.
 
 `services/archive_health.py` is the circuit breaker. Five failures in two
 minutes, or half of the last twenty answers failed, pause every scan for
@@ -175,8 +310,18 @@ address: the pause then starts at `ARCHIVE_HARD_COOLDOWN_BASE` (2 minutes) and
 doubles while refusals recur, up to `ARCHIVE_HARD_COOLDOWN_MAX` (30 minutes).
 While the breaker is open no new scan is accepted.
 
+archive.org can also refuse with an answer (`services/refusals.py`): a `401`,
+`403` or `451`, or a block page answered with a `200`. One holds every request
+back for fifteen seconds. Three in a row on different addresses, or five on
+any, with no good answer in between, are a block: the scan ends as on refused connections,
+and the pause starts at 15 minutes. Two answers with the same status are not
+refusals and stop nothing: a capture of a page that answered `403` itself, told
+by the headers archive.org puts on every page it replays, and an address
+archive.org excludes for everyone, told by its error header or its text (a scan
+that meets only those stops asking after ten).
+
 The governor, the pauses and the breaker live in the memory of a process; the
-incidents that drive them (refusals, `429`, `503` with `Retry-After`) are also
+incidents that drive them (refusals, blocks, `429`, `503` with `Retry-After`) are also
 written to the `archive_events` table (`services/archive_events.py`). A process
 takes them up from there when the server starts, and whenever it takes this
 machine's turn with archive.org from another process
@@ -195,8 +340,9 @@ another instance than its own (`instance` in `/api/health`, a hash of the
 instance id). With the server in Docker, the command is run in its container.
 
 Every instance sends a stable, identifiable User-Agent
-(`services/identity.py`) with a link to this project and an optional operator
-contact.
+(`services/identity.py`): the version of WayTrace, the operator's contact when
+there is one or else a link to this project, and an identifier of the instance
+that never changes.
 
 ## Common Crawl, a second archive (off by default)
 
@@ -220,7 +366,7 @@ connection at a time from this process, all scans and previews together, at
 `CC_INDEX_RATE_PER_MINUTE` (20) up to `CC_INDEX_RATE_MAX` (30). Records go
 `CC_DATA_CONCURRENCY` (2) at a time at `CC_DATA_RATE_PER_MINUTE` (60) up to
 `CC_DATA_RATE_MAX` (120). A 503 ("SlowDown"), 429, 502 or 504 halves the rate
-of its host and pauses it, for `Retry-After` (at most ten minutes) or for ten
+of its host and pauses it, for `Retry-After` (at most an hour) or for ten
 seconds doubled at each retry. The breakers have archive.org's thresholds and
 their own state: a Common Crawl pause never holds an archive.org request, and
 an archive.org block never holds a Common Crawl one. Every scan has a budget,
@@ -272,8 +418,11 @@ asks clients to keep.
   plus the scan queue (one scan runs at a time by default; the rest wait).
 - `db.py` persists everything in SQLite: finished scans and their findings,
   full-text search over the scraped pages, the URL inventory of each scan
-  (`scan_urls`), and an `app_state` key/value table (instance settings,
-  runtime config overrides).
+  (`scan_urls`), the captures it read (`scan_captures`), its icons
+  (`scan_favicons`), the pages on disk it justifies (`scan_kept_pages`, empty
+  by default), the values it may share with the others (`scan_index`,
+  `scan_values`), the incidents met at archive.org (`archive_events`), and an
+  `app_state` key/value table (instance settings, runtime config overrides).
 - The queue is restart-proof: queued and running jobs persist their submission
   and are re-enqueued on startup under the same `job_id` / `url_id`.
 - A finished scan is addressed by its `url_id`, a 24-char random token
@@ -285,11 +434,13 @@ asks clients to keep.
 
 ## Frontend
 
-A single-page vanilla JS app (`frontend/index.html`, `app.js`, `styles.css`)
+A single-page vanilla JS app (`frontend/index.html`, `app.js`, `styles.css`, and the modules `app.js` is
+built on, listed in `frontend/README.md`)
 served by the backend itself, with its fonts: no build step, no framework, no
 third-party host. Progress is polled from `/api/s/{url_id}`, every second
 while a scan runs and every two seconds while it waits; the report offers
-filtering, full-text search and JSON / CSV / standalone-HTML export. The UI
+filtering, full-text search and JSON, JSON Lines, CSV and standalone HTML
+exports, and builds the report, STIX and MISP files in the browser. The UI
 is bilingual (English / French) and themeable.
 
 ## Key Design Decisions

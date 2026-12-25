@@ -69,12 +69,15 @@ async def _fetch(sql, *params):
 @pytest.mark.asyncio
 async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     versions = [v for v, _sql in db.MIGRATIONS]
-    # 23 (the URL inventories), 24 (jobs.source, the archive a scan read)
-    # and 25 (the favicons a scan kept) came after them: see
-    # test_url_inventory_storage.py, test_commoncrawl_scan.py and
-    # test_favicons_served_by_the_instance.py.
-    assert versions == sorted(versions) and versions[-5:] == [21, 22, 23, 24, 25]
-    assert {21, 22, 23, 24, 25} <= db._IDEMPOTENT_MIGRATIONS
+    # 23 (the URL inventories), 24 (jobs.source, the archive a scan read),
+    # 25 (the favicons a scan kept), 26 (the captures it read), 27 (the
+    # pages on disk it justifies) and 28 (the values it may share with the
+    # others) came after them: see
+    # test_url_inventory_storage.py, test_commoncrawl_scan.py,
+    # test_favicons_served_by_the_instance.py, test_captures_per_value.py,
+    # test_page_cache.py and test_value_index.py.
+    assert versions == sorted(versions) and versions[-8:] == [21, 22, 23, 24, 25, 26, 27, 28]
+    assert {21, 22, 23, 24, 25, 26, 27, 28} <= db._IDEMPOTENT_MIGRATIONS
     await db.index_scan_pages("s1", _pages("alpha"))
     # Applied a second time over themselves, as after a start interrupted
     # between a migration and the version it stamps.
@@ -266,7 +269,8 @@ async def test_the_head_of_a_scan_has_everything_but_the_results(base, monkeypat
     assert "results" not in head and "client_ip" not in head
     raw = await db.get_job_raw("s1")
     assert raw["results"] == b'{"emails": [{"value": "a@ex.com"}]}'
-    assert {k: v for k, v in raw.items() if k != "results"} == head
+    assert raw["captures"] is None          # the scan kept no list of them
+    assert {k: v for k, v in raw.items() if k not in ("results", "captures")} == head
     assert await db.get_job_head("nope") is None and await db.get_job_raw("nope") is None
     assert calls == []                      # the results were never parsed
 

@@ -377,8 +377,9 @@ async def test_only_the_wayback_machine_proves_a_removal(base, pipeline, monkeyp
     # not read again: no claim.
     assert "presence" not in emails["kept@acme.example"]
     # both@ was on the home page in July 2019 (Common Crawl) and January 2020
-    # (Wayback): the latest sighting is a Wayback one, nothing later read.
-    assert "presence" not in emails["both@acme.example"]
+    # (Wayback): the last capture the Wayback Machine has of it shows it.
+    assert emails["both@acme.example"]["presence"] == "present"
+    assert emails["both@acme.example"]["presence_at"] == "2020-01-15"
     # cconly@ was on the home page in July 2019 per Common Crawl, and the
     # Wayback Machine read that page in January 2020 without it.
     assert emails["cconly@acme.example"]["presence"] == "removed"

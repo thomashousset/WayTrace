@@ -22,7 +22,7 @@ def test_scripts_styles_and_images_of_other_hosts():
 def test_one_finding_per_kind_and_host():
     page = "".join(f'<script src="https://cdn.vendor.net/lib-{i}.js"></script>' for i in range(5))
     item, = found("external_resources", page)
-    assert item["value"] == "script:cdn.vendor.net" and item["occurrences"] == 5
+    assert item["value"] == "script:cdn.vendor.net" and item["occurrences"] == 1
 
 
 @pytest.mark.parametrize("html", [

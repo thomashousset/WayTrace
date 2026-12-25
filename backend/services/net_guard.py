@@ -125,6 +125,20 @@ class GuardedResolver(aiohttp.abc.AbstractResolver):
         await self._inner.close()
 
 
+def no_silent_retry(session: aiohttp.ClientSession) -> aiohttp.ClientSession:
+    """Keep aiohttp from sending a request again on its own.
+
+    When the connection drops before the answer, aiohttp sends a GET a second
+    time at once, on a new connection, without telling anyone: no trace, no
+    exception. A dropped connection is how archive.org asks a client to slow
+    down, and it was met with the same request 2 ms later, outside the rate
+    governor and counted nowhere, the capture index included. Every retry is
+    decided, paced and counted here (tests/test_one_request_one_send.py counts
+    them on a real socket, since the attribute is not a public one)."""
+    session._retry_connection = False
+    return session
+
+
 def guarded_connector(**kwargs) -> aiohttp.TCPConnector:
     """A TCPConnector that refuses non-public addresses. Extra kwargs
     (limit, limit_per_host, keepalive_timeout, ...) pass through."""

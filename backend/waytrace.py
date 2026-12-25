@@ -238,8 +238,10 @@ def _peek(path: Path) -> dict:
     so a refusal the server met ten minutes ago still holds this command
     back. The windows are the server's own: a refused connection stays
     relevant until ARCHIVE_HARD_STREAK_RESET seconds have passed without
-    another, a 429 for ARCHIVE_HARD_COOLDOWN_BASE seconds."""
+    another, a run of refusing answers (http_block) for at least the pause it
+    opened, a 429 for ARCHIVE_HARD_COOLDOWN_BASE seconds."""
     from config import settings
+    from services.archive_health import _REFUSED_COOLDOWN
 
     out = {"trouble": None, "scans_in_flight": 0}
     if not path.is_file():
@@ -251,6 +253,7 @@ def _peek(path: Path) -> dict:
     now = datetime.now(timezone.utc)
     try:
         for kind, seconds in (("conn_refused", settings.archive_hard_streak_reset),
+                              ("http_block", max(_REFUSED_COOLDOWN, settings.archive_hard_streak_reset)),
                               ("http_429", settings.archive_hard_cooldown_base)):
             since = (now - timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S")
             row = con.execute("SELECT MAX(occurred_at) FROM archive_events WHERE kind = ? AND occurred_at >= ?",
@@ -278,6 +281,7 @@ def _check_machine(emit) -> None:
     trouble = seen["trouble"]
     if trouble:
         what = ("refused a connection from this machine" if trouble["kind"] == "conn_refused"
+                else "refused several pages in a row to this machine" if trouble["kind"] == "http_block"
                 else "asked this machine to slow down (HTTP 429)")
         raise ArchiveUnavailable(
             f"archive.org {what} at {trouble['at']:%H:%M} UTC (recorded in this instance's database). "
@@ -447,12 +451,13 @@ def _emitter(on_event):
 
 
 def _report_from_row(row: dict, url_id: str | None) -> dict:
-    from routers.public import _public_meta
+    from routers.public import _capture_table, _public_meta
     from services.export_formats import make_report
     raw = row.get("results")
     report = make_report(
         domain=row.get("domain"), url_id=url_id, completed_at=row.get("completed_at"),
         meta=_public_meta(row.get("meta")), results=json.loads(raw) if raw else None,
+        pages=_capture_table(row),
     )
     return report
 
@@ -560,8 +565,10 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                       stop: asyncio.Event | None = None) -> dict:
     """Scan a domain and return its report (the export.json document).
 
-    depth: "quick", "standard" (the default), "full" or "max", as in the
-    interface. cap: most pages to download. date_from, date_to: "YYYY-MM".
+    depth: "quick" (500 pages at most), "standard" (the default) or "full"
+    (the same thing: every distinct capture, up to the instance ceiling),
+    "max" (identical captures too). The interface picks its pages itself, so
+    its depths read fewer. cap: most pages to download. date_from, date_to: "YYYY-MM".
     categories: names from ALL_CATEGORIES, all of them by default (or the
     instance default). exclude_keywords: drop capture URLs containing one of
     these. include_subdomains, exclude_subdomains: host names ("*.name" for
@@ -736,6 +743,7 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
     options would download, and for about how long."""
     from config import settings
     from routers.scan import _apply_hosted_ceiling, _assemble_preflight, _fetch_index, _index_age
+    from services import page_cache
     from services.filters import filter_snapshots
 
     emit = _emitter(on_event)
@@ -760,7 +768,8 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                 # options first, as create_scan does), and what it would have
                 # been without the ceiling.
                 bounded, _ = _apply_hosted_ceiling(config, None)
-                pages = len(filter_snapshots(rows, bounded)["selected"])
+                chosen = filter_snapshots(rows, bounded)["selected"]
+                pages = len(chosen)
                 ceiling = settings.hosted_snapshot_ceiling
                 if ceiling and ceiling > 0:
                     pages = min(pages, ceiling)
@@ -781,6 +790,10 @@ async def preflight_domain(domain: str, *, depth: str | None = None, cap: int | 
                         "pages": pages,
                         "snapshot_ceiling": ceiling,
                         "trimmed_by_ceiling": trimmed,
+                        # Absent unless the page cache is on. The minutes below
+                        # do not count on them.
+                        **({"pages_in_cache": min(pages, await page_cache.held(chosen))}
+                           if page_cache.enabled() else {}),
                         **_estimate(pages),
                     },
                 }
@@ -829,6 +842,26 @@ async def list_scans(limit: int = 20, domain: str | None = None) -> list[dict]:
     return out[:limit]
 
 
+async def search_scans(text: str, limit: int = 200, on_event: Callable[[dict], None] | None = None) -> dict:
+    """The saved scans that have a value: an address, a phone number, an
+    account, an identifier, or a part of one. The answer of POST /api/search
+    (docs/API.md). The scans saved before their values were indexed, that no
+    server has indexed since, are indexed first. Nothing is sent anywhere."""
+    import db
+    from services import value_index, value_keys
+    text = (text or "").strip()
+    if len(text) < value_keys.QUERY_MIN:
+        raise InvalidInput(f"type at least {value_keys.QUERY_MIN} characters")
+    path = _database_path()
+    if not path.is_file():
+        return {"query": text, "values": [], "count": 0, "truncated": False, "searched": 0, "waiting": 0, "cut": 0}
+    await db.init_db(str(path))
+    emit = _emitter(on_event)
+    await value_index.catch_up(0, lambda n: n % 50 == 1 and emit(
+        {"event": "step", "step": "Indexing the values of the scans saved earlier..."}))
+    return {"query": text, **await value_index.search(text, None, limit)}
+
+
 _URL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}\Z")
 
 
@@ -850,7 +883,8 @@ async def load_report(source: str) -> dict:
         raise InvalidInput(f"{source}: {exc}") from None
 
 
-async def _stored_report(url_id: str) -> dict:
+async def _stored_scan(url_id: str) -> dict:
+    """The row of a scan of the configured database, once it has ended."""
     import db
     from routers.public import _is_expired
     path = _database_path()
@@ -864,7 +898,40 @@ async def _stored_report(url_id: str) -> dict:
         raise InvalidInput(f"scan {url_id} has expired (SCAN_RETENTION_DAYS)")
     if row.get("status") not in ("completed", "failed"):
         raise InvalidInput(f"scan {url_id} is {row.get('status')}: nothing is saved until it ends")
-    return _report_from_row(row, url_id)
+    return row
+
+
+async def _stored_report(url_id: str) -> dict:
+    return _report_from_row(await _stored_scan(url_id), url_id)
+
+
+async def page_changes(url_id: str, page: str | None = None, first: str | None = None,
+                       second: str | None = None) -> dict:
+    """What changed on the pages of a saved scan from one capture to the next:
+    the pages that changed, the captures of one (`page`), or two of them side
+    by side (`first` and `second`, their ids). The answers of
+    GET /api/s/{url_id}/changes, /changes/page and /changes/diff."""
+    from services import page_changes as changes
+    from services.page_history import address_asked
+    if not _URL_ID_RE.match(url_id):
+        raise InvalidInput(f"{url_id!r} is not a scan id")
+    if (first or second) and not (page and first and second):
+        raise InvalidInput("two captures of one page are compared: --page, --from and --to go together")
+    row = await _stored_scan(url_id)
+    if row.get("status") != "completed":
+        raise InvalidInput(f"scan {url_id} failed: it kept no page")
+    if page is None:
+        return await changes.changed_pages(row)
+    address = address_asked(page)
+    if address is None:
+        raise InvalidInput(f"{page!r} is not the address of a page")
+    if not first:
+        return await changes.page(row, address)
+    try:
+        return await changes.difference(row, address, first, second)
+    except changes.NoSuchCapture:
+        raise InvalidInput(f"this scan read no such capture of {address} "
+                           f"(those it read: python -m waytrace changes {url_id} --page {address})") from None
 
 
 def _run_sync(coro):
@@ -921,7 +988,9 @@ def render(report: dict, fmt: str) -> Iterator[bytes]:
     elif fmt == "csv":
         # The API's own CSV, formula guard included (routers/public.py).
         from routers.public import _csv_export
-        pieces = _csv_export(json.dumps(report.get("results") or {}).encode("utf-8"))
+        pages = report.get("pages")
+        pieces = _csv_export(json.dumps(report.get("results") or {}).encode("utf-8"),
+                             json.dumps(pages).encode("utf-8") if pages is not None else None)
     elif fmt == "html":
         from routers.public import _public_view
         from services.html_export import build_standalone_html
@@ -930,7 +999,10 @@ def render(report: dict, fmt: str) -> Iterator[bytes]:
                "status": report.get("status") or ("failed" if meta.get("error") else "completed"),
                "completed_at": report.get("completed_at"), "meta": meta,
                "results": report.get("results")}
-        pieces = iter([build_standalone_html(_public_view(job))])
+        view = _public_view(job)
+        if report.get("pages") is not None:
+            view["pages"] = report["pages"]
+        pieces = iter([build_standalone_html(view)])
     else:
         raise InvalidInput(f"unknown format {fmt!r}")
     for piece in pieces:
@@ -1092,6 +1164,8 @@ class Progress:
         parts = [f"{meta.get('pages_scraped', 0)} pages read of {meta.get('snapshots_analyzed', 0)} selected",
                  f"{meta.get('total_findings', 0)} findings",
                  f"{requests} requests to archive.org"]
+        if meta.get("pages_from_cache"):
+            parts.append(f"{meta['pages_from_cache']} pages from this machine's disk")
         if archive.get("pauses"):
             parts.append(f"{archive['pauses']} pause(s), {archive.get('paused_seconds', 0)} s")
         took = meta.get("scan_duration_seconds")
@@ -1104,7 +1178,9 @@ def _configure_logging(verbosity: int) -> None:
     (DEBUG); none by default, the command says what went wrong in its own
     words. Nothing is written to a log file."""
     from loguru import logger
+    from services.log_files import clean
     logger.remove()
+    logger.configure(patcher=clean)
     level = "CRITICAL" if verbosity <= 0 else "INFO" if verbosity == 1 else "DEBUG"
     logger.add(sys.stderr, level=level, format="{level: <8} {message}", diagnose=False)
 
@@ -1130,6 +1206,8 @@ examples:
       | jq -c 'select(.record == "finding" and .level == "LEAK")'
   python -m waytrace list
   python -m waytrace export <url_id> --format csv -o example.csv
+  python -m waytrace search jane.doe@example.com
+  python -m waytrace changes <url_id>
 
 exit status:
   0    the report is complete
@@ -1194,7 +1272,9 @@ def _parser() -> argparse.ArgumentParser:
     selection = argparse.ArgumentParser(add_help=False)
     group = selection.add_argument_group("what to scan")
     group.add_argument("--depth", choices=("quick", "standard", "full", "max"),
-                       help="how many pages to read, as in the interface (default: standard)")
+                       help="how many pages to read. quick: 500 at most; standard (the default) and full: "
+                            "every distinct capture, up to HOSTED_SNAPSHOT_CEILING; max: identical captures too. "
+                            "The depths of the interface read fewer: use --cap for a size of your own")
     group.add_argument("--from", dest="date_from", metavar="YYYY-MM",
                        help="only captures from this month on")
     group.add_argument("--to", dest="date_to", metavar="YYYY-MM",
@@ -1269,6 +1349,41 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--domain", metavar="TEXT", help="only domains containing TEXT")
     ls.add_argument("--format", choices=("text", "json"), default="text")
 
+    se = sub.add_parser("search", parents=[common, reporting], formatter_class=formatter,
+                        help="the saved scans that have a value",
+                        description="The scans of the database that have a value, and when it was there: an "
+                                    "e-mail address, a phone number, an account, an analytics or company "
+                                    "number, a name, or a part of one. Only the values that name somebody or "
+                                    "something are searched, not the paths, the titles or the libraries of a "
+                                    "site. A secret is found by its fingerprint: give the whole of it.",
+                        epilog="examples:\n  python -m waytrace search jane.doe@example.com\n"
+                               "  python -m waytrace search '01 99 00 12 34'\n"
+                               "  python -m waytrace search UA-3812345-1 --format json "
+                               "| jq -r '.values[].scans[].domain' | sort -u\n"
+                               "  python -m waytrace search - < key.txt        a secret, kept out of the "
+                               "shell's history\n\nNothing is sent anywhere: the database is all it reads.")
+    se.add_argument("value", help="what to look for, 3 characters at least; - reads it from stdin")
+    se.add_argument("--limit", type=int, default=200, help="lines at most (default: 200, 1000 at most)")
+    se.add_argument("--format", choices=("text", "json"), default="text")
+    ch = sub.add_parser("changes", parents=[common], formatter_class=formatter,
+                        help="what changed on the pages of a saved scan",
+                        description="The pages whose text changed between two captures the scan read, those that "
+                                    "changed most first; with --page, the captures of one page; with --from and "
+                                    "--to as well, two of them line by line. Read from the database: nothing is "
+                                    "asked of archive.org.",
+                        epilog="examples:\n  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2\n"
+                               "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team\n"
+                               "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team \\\n"
+                               "      --from 20120304101112 --to 20130109080706\n\n"
+                               "A line that only moved, or whose date or counter alone differs, is not counted. "
+                               "In a comparison it is marked ~ instead of - or +.")
+    ch.add_argument("source", metavar="url_id", help="a scan id, as `list` gives it")
+    ch.add_argument("--page", metavar="ADDRESS", help="the captures of this page")
+    ch.add_argument("--from", dest="first", metavar="CAPTURE", help="the id of a capture, as --page lists them")
+    ch.add_argument("--to", dest="second", metavar="CAPTURE", help="the id of the capture to compare it with")
+    ch.add_argument("--limit", type=int, default=50, help="how many pages to list (default: 50; the JSON has them all)")
+    ch.add_argument("--format", choices=("text", "json"), default="text")
+
     c = sub.add_parser("categories", formatter_class=formatter,
                        help=f"the {count} categories, with their level and description",
                        description="The extraction categories. The level is the highest one the report "
@@ -1310,9 +1425,9 @@ def _id_after_dashes(argv: list[str]) -> list[str]:
     """`export -AbC... -f csv` as `export -f csv -- -AbC...`: a scan id saved
     before ids stopped starting with "-" (services/ids.py) is still one, and
     argparse took it for an option. Moved last, after "--", so that the
-    options around it are still read as options. Only for export, only for
-    an argument that is an id and nothing else the command knows."""
-    if not argv or argv[0] != "export" or "--" in argv:
+    options around it are still read as options. Only for export and changes,
+    only for an argument that is an id and nothing else the command knows."""
+    if not argv or argv[0] not in ("export", "changes") or "--" in argv:
         return argv
     for i, arg in enumerate(argv[1:], start=1):
         if (arg.startswith("-") and arg != "-" and _URL_ID_RE.match(arg)
@@ -1369,6 +1484,10 @@ async def _main(args, out, stderr) -> int:
             return EXIT_OK
         if args.command == "list":
             return await _cmd_list(args, out)
+        if args.command == "search":
+            return await _cmd_search(args, out, progress)
+        if args.command == "changes":
+            return await _cmd_changes(args, out)
     except WayTraceError as exc:
         progress.say(f"error: {exc.message}", always=True)
         if exc.detail and getattr(args, "verbose", 0):
@@ -1473,7 +1592,9 @@ async def _cmd_preflight(args, out, progress: Progress) -> int:
     lines.append(f"  a scan would download {scan['pages']:,} pages"
                  + (f" (trimmed to the instance ceiling, {scan['snapshot_ceiling']:,})" if scan["trimmed_by_ceiling"] else ""))
     lines.append(f"  estimated duration     about {_minutes(scan['minutes_likely'])}, up to "
-                 f"{_minutes(scan['minutes_at_most'])} if archive.org asks us to slow down")
+                 f"{_minutes(scan['minutes_at_most'])} if archive.org asks us to slow down"
+                 + (f"; less, since {scan['pages_in_cache']:,} of these pages are on this machine's disk"
+                    if scan.get("pages_in_cache") else ""))
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
 
@@ -1508,6 +1629,109 @@ async def _cmd_list(args, out) -> int:
         lines.append("* partial: the scan covers part of its selection")
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
+
+
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# What became of a value, in the words of the interface.
+_PRESENCE_WORDS = {"present": "still there", "in_last_capture": "still there", "quiet": "not captured since",
+                   "removed": "removed", "page_gone": "page gone", "unread": "not read again"}
+
+
+async def _cmd_search(args, out, progress: Progress) -> int:
+    value = sys.stdin.readline() if args.value == "-" else args.value
+    found = await search_scans(value, limit=args.limit, on_event=progress)
+    if args.format == "json":
+        _emit_text(out, json.dumps(found, ensure_ascii=False, indent=2) + "\n")
+        return EXIT_OK
+    scans = f"{found['searched']} scan{'' if found['searched'] == 1 else 's'}"
+    lines = [] if found["values"] else [f"No value like that in {scans} of {_database_path()}."]
+    width = max([len(s["domain"]) for v in found["values"] for s in v["scans"]] + [0])
+    for v in found["values"]:
+        # Written by a page of somebody else: nothing in it drives the terminal.
+        lines.append(f"{_CONTROL_RE.sub('', v['value'])}  ({v['category']})")
+        for s in v["scans"]:
+            seen = f"{(s['first_seen'] or '?')[:7]} to {(s['last_seen'] or '?')[:7]}"
+            other = f"  as {s['category']}" if s["category"] != v["category"] else ""
+            lines.append(f"  {s['domain']:<{width}}  {seen:<18}  {_PRESENCE_WORDS.get(s['presence'], 'no proof'):<18}"
+                         f"  {s['url_id']}{other}")
+    if found["truncated"]:
+        lines.append(f"... more than {found['count']} lines: type more of the value, or raise --limit")
+    if found["cut"]:
+        lines.append(f"{found['cut']} of the {scans} had more values than are indexed: some may be missing")
+    _emit_text(out, "\n".join(lines) + "\n")
+    return EXIT_OK
+
+
+# What a terminal would act on rather than show: the text comes from archived
+# pages, which can hold escape sequences and marks that reverse a line.
+_NOT_SHOWN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+async def _cmd_changes(args, out) -> int:
+    found = await page_changes(args.source, args.page, args.first, args.second)
+    if args.format == "json":
+        _emit_text(out, json.dumps(found, ensure_ascii=False, indent=2) + "\n")
+        return EXIT_OK
+    lines = (_diff_lines(found) if args.first else _capture_lines(found) if args.page
+             else _changed_lines(found, max(1, args.limit)))
+    _emit_text(out, "\n".join(_NOT_SHOWN.sub("", line) for line in lines) + "\n")
+    return EXIT_OK
+
+
+def _changed_lines(found: dict, limit: int) -> list[str]:
+    counts = found["counts"]
+    pages = [p for p in found["pages"] if any(s["status"] == "changed" for s in p["steps"])]
+    if not pages:
+        return ["No page changed between the captures this scan read."]
+    lines = [f"{'removed':>7}  {'added':>5}  {'changed between':<24}  {'changes':>7}  {'captures':>8}  page"]
+    for page in pages[:limit]:
+        step = max(page["steps"], key=lambda s: (s["removed"] + s["added"], sum(s["shared"].values())))
+        lines.append(f"{step['removed']:>7}  {step['added']:>5}  {step['from_date']} to {step['to_date']}  "
+                     f"{sum(s['status'] == 'changed' for s in page['steps']):>7}  {page['captures']:>8}  {page['address']}")
+    if len(pages) > limit:
+        lines.append(f"... and {len(pages) - limit} more (--limit)")
+    lines.append(f"{counts['same']} pages always the same, {counts['set_aside']} where only dates, counters or the order "
+                 f"differ, {counts['once']} read once. Lines many pages carry (a menu, a footer) are not in the figures.")
+    return lines + (["Stopped for taking too long: this list is incomplete."] if found["partial"] else [])
+
+
+def _capture_lines(found: dict) -> list[str]:
+    if not found["captures"]:
+        return [f"This scan read no capture of {found['address']}."]
+    lines = [found["address"]]
+    for c in found["captures"]:
+        change = c["change"] or {}
+        if change.get("status") == "changed":
+            said = f"-{change['removed']} +{change['added']} since {change['from']}"
+        elif change.get("status") == "set_aside":
+            said = "only " + ", ".join(k.replace("_", " ") for k in change["set_aside"])
+        else:
+            said = {"first": "first capture read", "same": "same text"}.get(change.get("status")) if c["text"] else None
+            said = said or "nothing to compare: " + (c["why"] or "not_recorded").replace("_", " ")
+        lines.append(f"  {c['id']:<17}  {said}")
+        lines += [f"    {sign} {line}" for sign, some in (("-", change.get("gone")), ("+", change.get("new"))) for line in some or ()]
+    return lines
+
+
+def _diff_lines(found: dict) -> list[str]:
+    a, b = found["from"], found["to"]
+    lines = [f"--- {a['capture_url']}", f"+++ {b['capture_url']}"]
+    if not found["available"]:
+        return lines + [f"Nothing to compare: {c['date']}, {(c['why'] or 'not_recorded').replace('_', ' ')}." for c in (a, b) if not c["text"]]
+    last = len(found["blocks"]) - 1
+    for i, block in enumerate(found["blocks"]):
+        if block["op"] == "change":
+            lines += [("~" if "set_aside" in row else "-" if row["op"] == "removed" else "+") + " " + row["text"] for row in block["rows"]]
+            continue
+        head, tail = (0 if i == 0 else 3), (0 if i == last else 3)
+        same = block["lines"]
+        if len(same) > head + tail + 1:
+            same = [*same[:head], None, *same[len(same) - tail:]]
+        lines += ["  " + line if line is not None else f"@@ {len(block['lines']) - head - tail} unchanged lines @@" for line in same]
+    for name, sign in (("gone", "-"), ("new", "+")):
+        for v in (found["values"] or {}).get(name, ()):
+            lines.append(f"finding {sign} {v['category']}: {v['value']}")
+    return lines
 
 
 if __name__ == "__main__":

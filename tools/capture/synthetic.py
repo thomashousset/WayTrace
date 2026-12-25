@@ -38,6 +38,10 @@ REFUSED_DOMAIN = "walled-garden.example"      # the index answers 403
 TIMEOUT_DOMAIN = "slow-index.example"         # the index does not answer in time
 RUNNING_DOMAIN = "northwind-logistics.example"   # its download stalls part-way
 QUEUED_DOMAINS = ("harbour-freight.example", "lumen-press.example")
+# Two sites that have something of the main one: the same people, accounts and
+# company number on the first, a tag manager and a mailbox on the second.
+SISTER_DOMAIN = "meridian-outillage.example"
+SUPPLIER_DOMAIN = "forge-valley.example"
 
 # How many pages of RUNNING_DOMAIN are delivered before its download stalls.
 RUNNING_STALLS_AT = 132
@@ -237,6 +241,13 @@ def _months(first: tuple[int, int], last: tuple[int, int], every: int, salt: str
     return out
 
 
+def digest_of(html: str) -> str:
+    """The digest an index gives a body: its SHA-1, in base 32. A file this
+    archive has no body for (a style sheet, a PDF, an error page) has one made
+    from its address and date instead."""
+    return base64.b32encode(hashlib.sha1(html.encode("utf-8")).digest()).decode()
+
+
 # The last crawl of the main site: what it carries is "still there".
 LAST_CRAWL = (2025, 6)
 
@@ -325,9 +336,6 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
         for ts in stamps:
             scheme = "https" if int(ts[:4]) >= 2017 else "http"
             url = f"{scheme}://{host}{path}"
-            # A page reads the same all year (see _body), so the captures of
-            # one year share a digest and a scan downloads one of them.
-            digest = hashlib.sha1(f"{host}{path}{ts[:4]}".encode()).hexdigest()[:32].upper()
             again = int(hashlib.md5((url + ts).encode()).hexdigest(), 16)
             stamps_this_year = [ts] + [
                 _stamp(int(ts[:4]), month, url + str(k))
@@ -335,8 +343,11 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
             for stamp in stamps_this_year:
                 if (int(stamp[:4]), int(stamp[4:6])) > LAST_CRAWL:
                     continue
-                rows.append({"timestamp": stamp, "url": url, "status": "200",
-                             "mimetype": "text/html", "digest": digest})
+                # The digest is that of the page itself, as in a real index: two
+                # captures share one when they read the same, whatever the date
+                # and the address, and only then.
+                rows.append({"timestamp": stamp, "url": url, "status": "200", "mimetype": "text/html",
+                             "digest": digest_of(_acme_html(host, path, stamp)[0])})
                 known[(url, stamp)] = (host, path)
     # What an index also holds and a scan never reads: style sheets, scripts,
     # images, documents, redirects and dead links.
@@ -418,7 +429,23 @@ def _acme_inventory_rows() -> list[dict]:
 
 def _simple_index(domain: str, stamps: list[str], mime: str = "text/html") -> list[dict]:
     return [{"timestamp": ts, "url": f"http://{domain}/", "status": "200", "mimetype": mime,
-             "digest": hashlib.sha1((domain + ts).encode()).hexdigest()[:32].upper()} for ts in stamps]
+             "digest": digest_of(_sparse_html(ts) if mime == "text/html" else domain + ts)} for ts in stamps]
+
+
+_RELATED = {
+    # domain -> its paths, and the captures of each
+    SISTER_DOMAIN: (("/", "/contact", "/mentions-legales", "/equipe"),
+                    ["20090314101500", "20100622080000", "20110918093000", "20130405160000", "20141120110000", "20160212140000"]),
+    SUPPLIER_DOMAIN: (("/", "/contact"), ["20150908101500", "20180419080000", "20200703093000", "20230516160000"]),
+}
+
+
+def _related_index(domain: str) -> list[dict]:
+    paths, stamps = _RELATED[domain]
+    rows = [{"timestamp": ts, "url": f"http://www.{domain}{path}", "status": "200", "mimetype": "text/html",
+             "digest": digest_of(_related_html(domain, path, ts))} for ts in stamps for path in paths]
+    rows.sort(key=lambda r: (r["timestamp"], r["url"]))
+    return rows
 
 
 def _running_index(domain: str) -> list[dict]:
@@ -426,9 +453,9 @@ def _running_index(domain: str) -> list[dict]:
     for i in range(400):
         ts = _stamp(2009 + i % 16, 1 + (i * 7) % 12, f"{domain}{i}")
         path = "/" if i % 9 == 0 else f"/services/{PRODUCT_WORDS[i % 15]}-{i}"
-        rows.append({"timestamp": ts, "url": f"https://www.{domain}{path}", "status": "200",
-                     "mimetype": "text/html",
-                     "digest": hashlib.sha1(f"{domain}{i}".encode()).hexdigest()[:32].upper()})
+        url = f"https://www.{domain}{path}"
+        rows.append({"timestamp": ts, "url": url, "status": "200", "mimetype": "text/html",
+                     "digest": digest_of(_running_html(domain, url, ts))})
     rows.sort(key=lambda r: (r["timestamp"], r["url"]))
     return rows
 
@@ -448,6 +475,8 @@ def index(domain: str) -> list[dict]:
         return [dict(row) for row in _acme_index()[0]]
     if domain == SPARSE_DOMAIN:
         return _simple_index(domain, ["20190412101500", "20210903080000", "20240118160000"])
+    if domain in _RELATED:
+        return _related_index(domain)
     if domain == NO_PAGE_DOMAIN:
         return _simple_index(domain, ["20150607120000", "20180220093000"], mime="application/pdf")
     if domain == RUNNING_DOMAIN or domain in QUEUED_DOMAINS:
@@ -1054,6 +1083,35 @@ def _sparse_html(ts: str) -> str:
             f'<p><a href="mailto:harbourmaster@{SPARSE_DOMAIN}">harbourmaster@{SPARSE_DOMAIN}</a></p></body></html>')
 
 
+def _related_html(domain: str, path: str, ts: str) -> str:
+    year = int(ts[:4])
+    if domain == SUPPLIER_DOMAIN:
+        body = (f'<p>Forged parts since 1962. <a href="mailto:hello@{domain}">hello@{domain}</a></p>'
+                f'<p>Orders for Acme: <a href="mailto:export@{DOMAIN}">export@{DOMAIN}</a>, +44 20 7946 0958.</p>'
+                if path == "/contact" else "<p>Forged parts since 1962.</p>")
+        return (f'<!DOCTYPE html><html><head><title>Forge Valley</title><link rel="icon" href="/favicon.png">'
+                + ("<script src=\"https://www.googletagmanager.com/gtm.js?id=GTM-ACME123\"></script>" if year >= 2018 else "")
+                + f"</head><body><h1>Forge Valley</h1>{body}"
+                f'<a href="https://www.linkedin.com/company/acme-industries">LinkedIn</a></body></html>')
+    # Still run by the webmaster of the main site, on its accounts.
+    text = {
+        "/": "<p>Outillage de précision pour l'atelier.</p>",
+        "/contact": (f'<p>T&eacute;l. {PHONES_FR[0]}</p><p><a href="mailto:contact@{domain}">contact@{domain}</a>, webmaster : '
+                     f'<a href="mailto:p.lefebvre@{DOMAIN}">p.lefebvre@{DOMAIN}</a></p>'
+                     + (f'<p><a href="mailto:commercial@{DOMAIN}">commercial@{DOMAIN}</a></p>' if year >= 2011 else "")),
+        "/mentions-legales": (f"<p>Meridian Outillage, une marque d'Acme Industries SA, RCS Lyon B {SIREN[:3]} {SIREN[3:6]} {SIREN[6:]}, "
+                              f"SIRET {SIRET[:3]} {SIRET[3:6]} {SIRET[6:9]} {SIRET[9:]}.</p>"
+                              "<p>Hébergeur : OVH, RCS Lille Métropole 424 761 419 00045.</p>"),
+        "/equipe": "".join(
+            '<script type="application/ld+json">%s</script>' % json.dumps({"@context": "https://schema.org", "@type": "Person", "name": n, "jobTitle": r})
+            for n, r, _m, first, last in PEOPLE[:6] if first <= year <= last),
+    }[path]
+    tag = (f'<script>var _gaq = _gaq || []; _gaq.push(["_setAccount", "UA-3812345-4"]);</script>'
+           + (f'<script>var s3 = {{key: "{KEYS["aws"]}", bucket: "acme-backups-2012.s3.amazonaws.com"}};</script>' if year == 2013 else ""))
+    return (f'<!DOCTYPE html><html lang="fr"><head><title>Meridian Outillage</title><link rel="shortcut icon" href="/favicon.ico">{tag}</head>'
+            f"<body><h1>Meridian Outillage</h1>{text}</body></html>")
+
+
 def _running_html(domain: str, url: str, ts: str) -> str:
     n = int(hashlib.md5(url.encode()).hexdigest(), 16)
     name = domain.split(".")[0].replace("-", " ").title()
@@ -1066,7 +1124,7 @@ def _running_html(domain: str, url: str, ts: str) -> str:
             "<a href=\"https://www.%s.example/\">partner</a></body></html>") % (
         name, url.rsplit("/", 1)[-1] or "Home", n % 9, n % 40, name,
         ("contact", "sales", "dispatch", "claims", "billing", "hr")[n % 6], domain, n % 500,
-        domain.split(".")[0], n % 60, n % 300, n % 25, ts[:6], PARTNERS[n % len(PARTNERS)])
+        domain.split(".")[0], n % 60, n % 300, n % 25, ts[:8], PARTNERS[n % len(PARTNERS)])
 
 
 # One capture in this many cannot be served any more, as on the real archive.
@@ -1089,6 +1147,8 @@ def page(url: str, timestamp: str) -> dict:
         return {**result, "html": html, "response_headers": headers}
     if host == SPARSE_DOMAIN:
         return {**result, "html": _sparse_html(timestamp), "response_headers": {"server": "nginx"}}
+    if host.removeprefix("www.") in _RELATED:
+        return {**result, "html": _related_html(host.removeprefix("www."), path, timestamp), "response_headers": {"server": "Apache"}}
     for domain in (RUNNING_DOMAIN,) + QUEUED_DOMAINS:
         if host == domain or host.endswith("." + domain):
             return {**result, "html": _running_html(domain, url, timestamp),
@@ -1213,7 +1273,7 @@ def _cc_archive() -> tuple[tuple[dict, ...], dict[str, bytes], dict[tuple[str, s
             data += member
             places[(url, ts)] = (name, offset, len(member))
             rows.append({"timestamp": ts, "url": url, "status": "200", "mimetype": "text/html",
-                         "digest": hashlib.sha1(f"cc{host}{path}{year}".encode()).hexdigest()[:32].upper(),
+                         "digest": digest_of(html),
                          "crawl": crawl["id"], "filename": name, "offset": offset,
                          "length": len(member), "source": "commoncrawl"})
     rows.sort(key=lambda r: (r["timestamp"], r["url"]))

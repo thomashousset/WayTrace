@@ -120,3 +120,40 @@ def test_still_extracts_ip_without_version_marker():
     html = "<p>Bind the service to 10.0.0.1 on the LAN.</p>"
     results = extract_internal_ips(html)
     assert any(r["ip"] == "10.0.0.1" for r in results)
+
+
+# ---------------------------------------------------------------------------
+# Default addresses and examples
+# ---------------------------------------------------------------------------
+
+def _levels(html: str) -> dict[str, list]:
+    from services.extractor import compute_highlights, extract_all
+    results = extract_all([{"url": "https://www.acme-corp.fr/", "timestamp": "20200115000000", "html": html,
+                            "response_headers": None}], "acme-corp.fr")
+    return {h["severity"]: h["values"] for h in compute_highlights(results, "acme-corp.fr")
+            if h["category"] == "internal_ips"}
+
+
+@pytest.mark.parametrize("ip", ["192.168.0.1", "192.168.1.1", "192.168.1.254", "192.168.178.1", "10.0.0.138",
+                                "172.17.0.1", "172.18.0.1", "10.96.0.1", "192.168.99.100"])
+def test_the_default_address_of_a_device_is_context(ip):
+    assert _levels(f"<p>Interface : http://{ip}/</p>") == {"CONTEXT": [ip]}
+
+
+@pytest.mark.parametrize("ip", ["10.45.3.12", "192.168.4.22", "192.168.1.10", "172.31.4.9", "172.16.0.5", "169.254.169.254"])
+def test_any_other_private_address_stays_a_leak(ip):
+    assert _levels(f"<p>Partage : {ip}</p>") == {"LEAK": [ip]}
+
+
+def test_an_address_given_as_an_example_is_context():
+    html = ("<p>Par exemple, ouvrez http://192.168.1.1 pour joindre votre box, puis attribuez l'adresse 192.168.1.10 "
+            "au serveur.</p>")
+    assert _levels(html) == {"CONTEXT": ["192.168.1.1", "192.168.1.10"]}
+
+
+def test_a_page_that_uses_the_address_outweighs_one_that_explains_it():
+    from services.extractor import compute_highlights, extract_all
+    pages = [{"url": f"https://www.acme-corp.fr/{i}", "timestamp": f"202{i}0115000000", "html": h, "response_headers": None}
+             for i, h in enumerate(["<p>For example, open http://10.20.3.14/</p>", "<script>api='http://10.20.3.14/v1'</script>"])]
+    results = extract_all(pages, "acme-corp.fr")
+    assert [h["severity"] for h in compute_highlights(results, "acme-corp.fr") if h["category"] == "internal_ips"] == ["LEAK"]

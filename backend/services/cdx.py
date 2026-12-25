@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import json
+import math
 import os
 import re
 import threading
@@ -13,7 +14,8 @@ import aiohttp
 from loguru import logger
 
 from config import settings
-from services import archive_events, archive_health, archive_rate, identity, url_inventory
+from services import archive_events, archive_health, archive_rate, identity, refusals, url_inventory
+from services.net_guard import no_silent_retry
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
 # Retry-After is read and bounded here exactly as it is for a page.
@@ -44,12 +46,13 @@ class CdxBlocked(RuntimeError):
 
 
 _BLOCKED_REASON = "archive.org refused the connection: this server's address looks blocked"
+_WALL_REASON = "archive.org refused the connection to its index: a web page came back instead"
 
 
 def _asked_pause(headers) -> float | None:
     """The pause a Retry-After header asks for, in seconds, within the bounds
-    the scraper keeps for a page. None when the header is absent or is not a
-    number of seconds."""
+    the scraper keeps for a page. None when the header is absent or cannot be
+    read."""
     retry_after = _parse_retry_after(headers.get("Retry-After"))
     if retry_after is None:
         return None
@@ -394,6 +397,10 @@ _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
 # (domain, collapse, limit, max) -> [task, callers waiting on it]: one request
 # in flight per index, however many callers want it at the same moment.
 _inflight: dict[tuple, list] = {}
+# Answers 429 on the index since the last good one. Each doubles the pause of
+# our own, 30 s to 8 min: it started again at 30 s with every call, so a person
+# trying again was answered 429 once a minute for as long as they tried.
+_throttled = {"in_a_row": 0}
 
 
 def _remember_unanswered(domain: str, collapse: str | None, kind: str, reason: str) -> None:
@@ -428,6 +435,7 @@ def _raise_if_unanswered(domain: str, collapse: str | None) -> None:
 def reset_state_for_tests() -> None:
     _unanswered.clear()
     _inflight.clear()
+    _throttled["in_a_row"] = 0
 
 
 def _attempt_timeout(deadline: float, request_timeout: int, now: float | None = None) -> float:
@@ -455,7 +463,8 @@ async def _record_index_failure(
     rejected".
     """
     if isinstance(exc, aiohttp.ClientResponseError):
-        kind = archive_events.classify_status(exc.status) or "http_5xx"
+        kind = archive_events.classify_status(exc.status) or (
+            "http_refused" if exc.status in refusals.REFUSAL_STATUSES else "http_5xx")
         status = exc.status
     else:
         kind = archive_events.classify_exception(exc)
@@ -466,6 +475,19 @@ async def _record_index_failure(
         rate_at_event=archive_rate.current_rate_per_minute(),
         domain=domain,
     )
+
+
+async def _met_a_wall(raw: bytes, resp, domain: str, endpoint: str, started: float) -> bool:
+    """True when a web page came back in place of the index: a block page
+    answered with a 200, or an error. Reported as a refusal
+    (services/refusals.py): it used to reach no breaker, and the fallback
+    query left at once."""
+    if raw.lstrip()[:1] != b"<":
+        return False
+    await refusals.met(
+        domain, endpoint=endpoint, status=resp.status, headers=resp.headers,
+        elapsed_ms=int((time.monotonic() - started) * 1000))
+    return True
 
 
 def build_cdx_params(
@@ -520,88 +542,18 @@ def build_cdx_params(
     return params
 
 
-# Approximate records per CDX "page" reported by ``showNumPages=true``.
-# Archive.org's CDX indexes data into blocks of roughly this size; the
-# multiplication is rough (within a factor of ~2) but sufficient for
-# depth-selection thresholding. The figure is **pre-filter**: it does
-# not account for the HTML/200 selection we now apply after the fetch.
-#
 # Measured 2026-09-06 on four domains (sodebo.com, ehesp.fr, security.nl,
 # nginx.org), the usable share of the returned rows is **45 to 70 %**, not the
 # 10 to 30 % this comment claimed before anyone measured it. That share sets how
 # far the request limit must be raised now that the filtering happens on our
 # side, so being wrong by a factor of three here would have picked a badly wrong
 # multiplier. See CDX_DILUTION_FACTOR.
-_CDX_RECORDS_PER_PAGE = 3000
 
 # Multiplier applied to the request limit to compensate for the rows we now
 # fetch and discard. Set from the worst usable share measured, 44.9 % on
 # sodebo.com, so a request still yields about as many usable captures as the
 # server-filtered query returned.
 CDX_DILUTION_FACTOR = 2.5
-
-
-async def cdx_size_probe(
-    domain: str,
-    *,
-    request_timeout: int = 15,
-) -> dict:
-    """Cheap CDX probe. return an approximate record-count estimate.
-
-    Hits ``cdx?url=*.<domain>/*&showNumPages=true`` and parses the
-    integer-only response. One small HTTP request, ~2-10 s on a healthy
-    archive.org. Used to drive the auto-depth picker before the heavy
-    crawl starts.
-
-    The result dict keys:
-      * ``ok`` (bool): probe succeeded.
-      * ``page_count`` (int): raw value returned by archive.org.
-      * ``estimated_records`` (int): ``page_count × _CDX_RECORDS_PER_PAGE``.
-      * ``error`` (str): set when ``ok=False``.
-    """
-    url = f"{CDX_URL}?url=*.{domain}/*&showNumPages=true"
-    timeout = aiohttp.ClientTimeout(total=request_timeout)
-    headers = {"User-Agent": await identity.current_user_agent()}
-    try:
-        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
-            async with archive_rate.slot(_get_global_sem()), session.get(url, allow_redirects=False) as resp:
-                if resp.status in (429, 503):
-                    asked = _asked_pause(resp.headers)
-                    if resp.status == 429:
-                        # Nothing is retried here, so there is no wait of our
-                        # own to share: the first back-off of an index request.
-                        _slow_everything_down(max(30.0, asked or 0.0))
-                    elif asked is not None:
-                        _slow_everything_down(asked)
-                if resp.status != 200:
-                    return {
-                        "ok": False, "page_count": 0, "estimated_records": 0,
-                        "error": f"HTTP {resp.status}",
-                    }
-                raw = (await resp.text()).strip()
-    except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-        return {
-            "ok": False, "page_count": 0, "estimated_records": 0,
-            "error": repr(exc),
-        }
-
-    try:
-        page_count = int(raw)
-    except ValueError:
-        return {
-            "ok": False, "page_count": 0, "estimated_records": 0,
-            "error": f"unexpected probe payload: {raw[:60]!r}",
-        }
-
-    estimated = page_count * _CDX_RECORDS_PER_PAGE
-    logger.info(
-        "CDX size probe for {}: {} pages -> ~{} records",
-        domain, page_count, estimated,
-    )
-    return {
-        "ok": True, "page_count": page_count,
-        "estimated_records": estimated, "error": "",
-    }
 
 
 def detect_and_strip_resume_key(data: list) -> tuple[str | None, list]:
@@ -797,6 +749,16 @@ def _inventory_cap() -> int:
         return 0
 
 
+def _revisits(rows: list[dict]) -> list[dict]:
+    """The rows of captures that repeat an earlier one: the archive came back,
+    found the same content and stored only that. The index gives them no
+    status and no type, so they are never chosen for download, but their
+    digest tells which page was still there at that date
+    (services/known_captures.py)."""
+    return [{"timestamp": r["timestamp"], "url": r["url"], "digest": r["digest"]}
+            for r in rows if r.get("mimetype") == "warc/revisit" and r.get("digest")]
+
+
 async def _feed_inventory(inventory: url_inventory.Builder | None, rows: list[dict]) -> None:
     """Hand one page of parsed rows to the inventory, off the event loop. It
     never costs the index: a failure there only loses the inventory."""
@@ -851,18 +813,9 @@ async def _fetch_cdx_live(
 
     # Circuit breaker: if archive.org is already in cooldown, fail fast instead
     # of adding load to a host that is struggling (protects the server IP).
-    if archive_health.is_open():
-        raise RuntimeError(
-            f"archive.org is rate-limiting us; cooling down for "
-            f"{archive_health.seconds_remaining()}s before more requests"
-        )
-    # The index alone is being left alone, after a run of requests it did not
-    # answer in time (archive_health.record_index_timeout).
-    if archive_health.index_is_open():
-        raise RuntimeError(
-            f"archive.org's capture index is not answering; cooling down for "
-            f"{archive_health.index_seconds_remaining()}s before asking it again"
-        )
+    paused = _index_paused_reason()
+    if paused:
+        raise RuntimeError(paused)
 
     # Same identity as the scraper (services/identity.py). archive.org's only
     # written requirement for automated access is a descriptive User-Agent
@@ -872,6 +825,7 @@ async def _fetch_cdx_live(
     headers = {"User-Agent": await identity.current_user_agent()}
     async with aiohttp.ClientSession(timeout=timeout, headers=headers,
                                      trace_configs=[_connection_trace()]) as session:
+        no_silent_retry(session)
         for attempt in range(1 + retries):
             # Honour the wall-clock budget BEFORE issuing another retry.
             # Without this a 120s-per-request timeout × 4 retries can sit
@@ -896,19 +850,20 @@ async def _fetch_cdx_live(
             # Filled in by the connection trace: did the request reach them.
             _reached = {"connected": None}
             try:
-                async with archive_rate.slot(_get_global_sem()):
+                async with archive_rate.index_slot(_get_global_sem(), max_wait=deadline - time.monotonic()):
+                    # The wait may have outlasted the start of a pause: this
+                    # request left during a hard block decided meanwhile.
+                    paused = _index_paused_reason()
+                    if paused:
+                        raise _Paused(paused)
                     # Recomputed here, not before the slot: waiting for a permit
                     # and a rate token spends the deadline too, and on a busy
                     # process that wait is the larger part.
                     attempt_timeout = _attempt_timeout(deadline, request_timeout)
                     if attempt_timeout <= 0 or attempt_timeout < least_attempt:
                         # Not sent: too little time left for it to succeed.
-                        if last_error is None:
-                            last_error = RuntimeError(
-                                f"deadline of {deadline_seconds}s reached before the "
-                                "request could be sent"
-                            )
-                        break
+                        raise archive_rate.NoSlot(
+                            f"no turn within {deadline_seconds}s to ask the capture index")
                     _request_start = time.monotonic()
                     attempts_sent += 1
                     archive_events.note_request("cdx")
@@ -931,7 +886,9 @@ async def _fetch_cdx_live(
                             # like the pause a page sets (see
                             # _slow_everything_down).
                             _throttle_wait = max(
-                                30 * (2 ** attempt), _asked_pause(resp.headers) or 0.0)
+                                30.0 * 2 ** min(_throttled["in_a_row"], 4),
+                                _asked_pause(resp.headers) or 0.0)
+                            _throttled["in_a_row"] += 1
                             _slow_everything_down(_throttle_wait)
                             await archive_events.record(
                                 "http_429", endpoint="cdx", http_status=429,
@@ -956,6 +913,23 @@ async def _fetch_cdx_live(
                             raw = await resp.read()
                             _request_seconds = time.monotonic() - _request_start
 
+            except _Paused as exc:
+                # Nothing was sent, so nothing is remembered as unanswered.
+                raise RuntimeError(str(exc)) from None
+            except archive_rate.PausedTooLong as exc:
+                # A pause archive.org asked for ends after this call must
+                # answer. It used to be waited out all the same, one of the
+                # few permits held: a scope page announced at 90 s at most
+                # turned for ten minutes.
+                raise RuntimeError(
+                    f"archive.org asked for a pause; cooling down for {math.ceil(exc.seconds)}s "
+                    "before more requests") from None
+            except archive_rate.NoSlot as exc:
+                if last_error is None:
+                    # Nobody was asked anything: other requests of this
+                    # server had the turn. Nothing to remember either.
+                    raise RuntimeError(f"{exc}; cooling down before more requests") from None
+                break
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                 last_error = exc
                 if archive_events.classify_exception(exc) == "conn_refused":
@@ -1053,11 +1027,15 @@ async def _fetch_cdx_live(
                         "CDX returned malformed JSON for {} at char {} and could not be salvaged",
                         domain, exc.pos,
                     )
-                    raise RuntimeError(
-                        f"CDX returned malformed JSON at position {exc.pos}"
-                    ) from exc
+                    if await _met_a_wall(raw, resp, domain, "cdx", _attempt_start):
+                        _remember_unanswered(domain, collapse, "blocked", _WALL_REASON)
+                        raise CdxBlocked(_WALL_REASON) from exc
+                    unreadable = f"CDX returned malformed JSON at position {exc.pos}"
+                    _remember_unanswered(domain, collapse, "error", unreadable)
+                    raise RuntimeError(unreadable) from exc
 
             archive_health.record_index_success()
+            _throttled["in_a_row"] = 0
             if not data or len(data) < 2:
                 logger.info("No archived snapshots found for {}", domain)
                 archive_health.record_success()
@@ -1078,6 +1056,7 @@ async def _fetch_cdx_live(
             # to return, and so max_snapshots keeps counting usable captures.
             raw_rows = parse_cdx_rows(data)
             all_snapshots = [s for s in raw_rows if is_usable_capture(s)]
+            revisits = _revisits(raw_rows)
             await _feed_inventory(inventory, raw_rows)
 
             if resume_key:
@@ -1090,7 +1069,7 @@ async def _fetch_cdx_live(
                     deadline=deadline,
                     remaining=max(0, max_snapshots - len(all_snapshots)),
                     collapse=collapse, server_limit=server_limit,
-                    inventory=inventory,
+                    inventory=inventory, revisits=revisits,
                 )
                 all_snapshots.extend(extra)
 
@@ -1101,6 +1080,8 @@ async def _fetch_cdx_live(
             archive_health.record_latency(_request_seconds)
             archive_health.record_success()
             result = {"snapshots": all_snapshots, "total_found": len(all_snapshots)}
+            if revisits:
+                result["revisits"] = revisits
             if inventory is not None:
                 result["urls_packed"] = await _finish_inventory(inventory, collapse)
             if use_cache:
@@ -1129,6 +1110,24 @@ def _index_paused() -> bool:
     return archive_health.is_open() or archive_health.index_is_open()
 
 
+class _Paused(Exception):
+    """A pause began while the request waited its turn."""
+
+
+def _index_paused_reason() -> str | None:
+    """Why no index request may leave, None when one may. The text is read by
+    routers.scan.classify_failure."""
+    if archive_health.is_open():
+        return (f"archive.org is rate-limiting us; cooling down for "
+                f"{archive_health.seconds_remaining()}s before more requests")
+    # The index alone is being left alone, after a run of requests it did not
+    # answer in time (archive_health.record_index_timeout).
+    if archive_health.index_is_open():
+        return (f"archive.org's capture index is not answering; cooling down for "
+                f"{archive_health.index_seconds_remaining()}s before asking it again")
+    return None
+
+
 async def _fetch_cdx_resume(
     session: aiohttp.ClientSession,
     domain: str,
@@ -1139,6 +1138,7 @@ async def _fetch_cdx_resume(
     collapse: str | None = "timestamp:6",
     server_limit: int | None = None,
     inventory: url_inventory.Builder | None = None,
+    revisits: list[dict] | None = None,
 ) -> list[dict]:
     """Fetch remaining CDX pages, bounded by ``deadline`` and ``remaining``.
 
@@ -1191,7 +1191,9 @@ async def _fetch_cdx_resume(
         _attempt_start = time.monotonic()
         _reached = {"connected": None}
         try:
-            async with archive_rate.slot(_get_global_sem()):
+            async with archive_rate.index_slot(
+                    _get_global_sem(),
+                    max_wait=None if deadline is None else deadline - time.monotonic()):
                 # Same clamp as the first page: a page started just under the
                 # deadline must not then run for a full request timeout on top.
                 kwargs = {}
@@ -1248,6 +1250,9 @@ async def _fetch_cdx_resume(
                         break
                     else:
                         raw = await resp.read()
+        except archive_rate.NoSlot as exc:
+            logger.warning("CDX resume stopped for {} after page {}: {}", domain, page, exc)
+            break
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
             # Fed to the breaker as on the first page: a refusal as a block
             # (CdxBlocked there), an expiry towards the index's own pause, any
@@ -1285,6 +1290,7 @@ async def _fetch_cdx_resume(
         except json.JSONDecodeError as exc:
             data = _salvage_partial_cdx_json(raw, exc, domain)
             if data is None:
+                await _met_a_wall(raw, resp, domain, "cdx_resume", _attempt_start)
                 logger.warning(
                     "CDX resume page {} returned malformed JSON; stopping pagination", page + 1,
                 )
@@ -1300,6 +1306,8 @@ async def _fetch_cdx_resume(
         if not raw_rows:
             break
         await _feed_inventory(inventory, raw_rows)
+        if revisits is not None:
+            revisits.extend(_revisits(raw_rows))
 
         all_extra.extend(snapshots)
         logger.info(

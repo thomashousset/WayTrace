@@ -110,25 +110,6 @@ async def test_l_agent_de_l_index_est_celui_du_telechargement(monkeypatch, tmp_p
 
 
 @pytest.mark.asyncio
-async def test_la_sonde_de_taille_s_identifie_aussi(monkeypatch):
-    """cdx_size_probe ouvre sa propre session. Elle doit s'identifier comme le
-    reste, sinon une seule requete anonyme suffit a nous trahir."""
-    resp = AsyncMock()
-    resp.status = 200
-    resp.headers = {}
-    resp.text = AsyncMock(return_value="12")
-    resp.__aenter__ = AsyncMock(return_value=resp)
-    resp.__aexit__ = AsyncMock(return_value=False)
-    sessions = _SessionsCreees(resp)
-    sessions.patch(monkeypatch)
-
-    await cdx.cdx_size_probe("ex.com")
-
-    entetes = sessions.kwargs[0].get("headers") or {}
-    assert entetes.get("User-Agent", "").startswith("WayTrace/")
-
-
-@pytest.mark.asyncio
 async def test_l_agent_nomme_l_outil_et_sa_version(monkeypatch, tmp_path):
     """L'exigence d'archive.org porte sur le contenu, pas sur la presence d'un
     en-tete quelconque: nom de l'outil et numero de version."""

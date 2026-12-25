@@ -130,6 +130,26 @@ async def test_the_index_request_brings_the_inventory_with_it(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_the_captures_that_repeat_an_earlier_one_are_kept_apart(monkeypatch):
+    """Rows the index already sends: no status and no type, so never chosen
+    for download, but a digest that tells which content was still there."""
+    def again(ts, path, digest):
+        return [ts, f"https://www.{DOMAIN}{path}", "-", "warc/revisit", digest]
+    first = [_HEADER] + _index_rows()[:3] + [again("20210301000000", "/team", "T1")] \
+        + [["a-long-resume-key-exceeding-20-chars-xyz"]]
+    sent = _answers(monkeypatch, first, [again("20220301000000", "/team", "T1")] + _index_rows()[3:])
+    result = await cdx.fetch_cdx_snapshots(DOMAIN, max_snapshots=100, deadline_seconds=30,
+                                           request_timeout=10, retries=0, use_cache=True)
+    assert len(sent) == 2                                   # the two pages of the index, as before
+    assert result["revisits"] == [
+        {"timestamp": ts, "url": f"https://www.{DOMAIN}/team", "digest": "T1"}
+        for ts in ("20210301000000", "20220301000000")]
+    assert not {"warc/revisit"} & {s["mimetype"] for s in result["snapshots"]}
+    # A scan handed its captures finds them in the cached index.
+    assert (await cdx.cached_index(DOMAIN))["revisits"] == result["revisits"]
+
+
+@pytest.mark.anyio
 async def test_the_rows_of_a_resume_page_are_counted_too(monkeypatch):
     first = [_HEADER] + _index_rows()[:3] + [["a-long-resume-key-exceeding-20-chars-xyz"]]
     second = _index_rows()[3:]

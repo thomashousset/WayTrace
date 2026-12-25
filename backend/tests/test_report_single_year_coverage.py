@@ -1,9 +1,8 @@
 """A scan whose values all fall in one year says that year, not "undated".
 
-The coverage card drew one bar a year when the values spanned several, and
-otherwise said "No value of this scan carries a date." A scan of a domain
-archived once (lone-page.example: one page, 2013-08) has eight values, each dated
-2013-08 on its row, under a card claiming none of them is dated.
+A scan of a domain archived once (lone-page.example: one page, 2013-08) has eight
+values, each dated 2013-08 on its row: the header names that month, and no
+drawing of its history is attempted, since there is none.
 
 The page's own code runs under Node, on tests/fake_page.js.
 """
@@ -47,24 +46,28 @@ def _job(results):
             "meta": {"snapshots_analyzed": 1, "pages_scraped": 1, "total_snapshots_found": 2}}
 
 
-def _card(job) -> str:
+def _page(job) -> dict:
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
               f"page.win.__job = {json.dumps(job)};\n"
               "page.run('renderV2InLegacyView(__job)');\n"
-              "page.done({card: page.run('_r2CoverageCard()')});")
+              "page.done({hidden: page.el('r2-strata').hidden, strata: page.el('r2-strata').innerHTML, meta: page.text('res-meta')});")
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
-    return json.loads(out.stdout.strip().splitlines()[-1])["card"]
+    return json.loads(out.stdout.strip().splitlines()[-1])
 
 
 @needs_node
-def test_one_year_is_named():
-    card = _card(_job({"meta_tags": [_v("lone-page.example", "2013-08", "2013-08"), _v("index, follow", "2013-08", "2013-08")]}))
-    assert "Every value of this scan was seen in 2013." in card
-    assert "No value of this scan carries a date." not in card
+def test_one_month_is_named_and_draws_no_history():
+    job = _job({"meta_tags": [_v("lone-page.example", "2013-08", "2013-08"), _v("index, follow", "2013-08", "2013-08")]})
+    job["meta"].update(date_first_seen="2013-08", date_last_seen="2013-08")
+    out = _page(job)
+    assert out["hidden"] is True and out["strata"] == ""
+    assert "August 2013" in out["meta"]
 
 
 @needs_node
-def test_several_years_still_draw_the_bars():
-    card = _card(_job({"meta_tags": [_v("a", "2013-08", "2016-02"), _v("b", "2019-01", "2021-05")]}))
-    assert "r2-bars-cov" in card
+def test_several_years_draw_one_layer_each():
+    out = _page(_job({"meta_tags": [_v("a", "2013-08", "2016-02"), _v("b", "2019-01", "2021-05")]}))
+    assert out["hidden"] is False
+    assert out["strata"].count('class="st-l"') == 2
+    assert ">2013<" in out["strata"] and ">2021<" in out["strata"]

@@ -12,7 +12,8 @@ URL inventory, see services/url_inventory.attach_pages):
                        seen after the latest capture the earlier scan could
                        see. The earlier scan could not have found it.
 * ``not_reread``       the other scan did not read the page where the value
-                       was first found (its `source_url`). The absence says
+                       was last seen (where it was first found, for a scan
+                       that kept no list of its captures). The absence says
                        nothing about the value.
 * ``reread_before``    the other scan read that page, but only at captures
                        older than the last sighting of the value.
@@ -20,12 +21,28 @@ URL inventory, see services/url_inventory.attach_pages):
                        the last sighting of the value, or later, and did not
                        find it there. The closest this comparison comes to
                        "it was taken off that page".
+* ``maybe_not_searched``  the other scan read that page, but may not have
+                       looked for this value: it has nothing in the category
+                       and does not say whether it searched it (a scan from
+                       before that was recorded), or it did not search a
+                       category that also fills this one (scan_scope.py).
 * ``unknown``          nothing to tell it by: the value has no source page, or
                        the other scan has no record of what it read (a scan
                        from before this record existed).
 
 "Read" means downloaded and extracted in full; a page cut by a limit of the
-extractor does not count (same rule as resolve_presence).
+extractor does not count (same rule as extractor/presence.py).
+
+A category one of the two scans did not search is not compared: it is listed
+in ``not_searched``, by scan, and nothing of its values is said or counted.
+
+A scan made before the captures it read were kept with it (up to 3.0) dated a
+value by the pages it downloaded alone, counted it several times a page, and
+judged its presence without the index. Set against a later one, a quarter of
+the values of one same archive had "changed". Between two such scans dates,
+counts and presence are not compared (``dates_compared`` is false): a value has
+changed only if a capture the earlier scan could not see says so, by showing
+it still or by no longer showing it.
 
 The URL inventories are compared the same way: an address one index lists
 and the other does not was most often outside the other index's window (a
@@ -34,9 +51,17 @@ since the archive seldom deletes captures. Nothing here sends a request.
 """
 from __future__ import annotations
 
+import re
+
 from services import url_inventory as ui
+from services import scan_scope
+from services.extractor.captures import capture_address, last_page
+from services.extractor.extract import _STAMP_RE
 from services.extractor.finalize import ALL_CATEGORIES
+from services.extractor.helpers import canonicalize_phone_key
 from services.extractor.item_values import item_value
+from services.extractor.link_keys import link_key, resolve
+from services.extractor.presence import PAGE_GONE, REMOVED
 
 # Fields of a finding whose change is reported.
 _FINDING_FIELDS = ("first_seen", "last_seen", "occurrences", "presence")
@@ -47,23 +72,22 @@ _URL_FIELDS = (("state", lambda e: e[ui.COL["state"]]),
                ("captures", lambda e: e[ui.COL["captures"]]),
                ("last_ok", lambda e: ui._date((e[ui.COL["last_ok"]] or (None,))[0])))
 
-ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "unknown")
+ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "maybe_not_searched", "unknown")
 
 
 def _month(value) -> str | None:
     return value[:7] if isinstance(value, str) and len(value) >= 7 else None
 
 
-def _source_address(item: dict) -> tuple[str | None, int | None]:
-    """(address, timestamp) of the archived page a finding was first seen on."""
-    src = item.get("source_url")
+def _source_address(item: dict, table: list | None) -> tuple[str | None, str | None]:
+    """(address, day) of the page a finding was last seen on, from the
+    captures of its scan; or that of its first capture, and no day."""
+    src = capture_address(table, last_page(item.get("pages"))) or item.get("source_url")
     if not isinstance(src, str) or "/web/" not in src:
         return None, None
-    rest = src.split("/web/", 1)[1]
-    stamp, _, original = rest.partition("/")
-    digits = "".join(ch for ch in stamp if ch.isdigit())[:14]
-    ts = int(digits.ljust(14, "0")) if len(digits) >= 4 else None
-    return (ui.address_of(original) if original else None), ts
+    stamp, _, original = src.split("/web/", 1)[1].partition("/")
+    day = ui._date(ui._ts14(stamp)) if item.get("pages") and table else None
+    return (ui.address_of(original) if original else None), day
 
 
 def _index_last_month(scan: dict) -> str | None:
@@ -77,9 +101,44 @@ def _index_last_month(scan: dict) -> str | None:
     return _month((scan.get("meta") or {}).get("date_last_seen"))
 
 
-def _absence(item: dict, other: dict, *, later_side: bool) -> str:
-    """Why `other` lacks this finding of the other scan, as far as can be
-    told (see the module docstring)."""
+def _by_capture(scan: dict) -> bool:
+    """Whether the scan dated and counted its values by the captures it read,
+    which are then kept with it (db.scan_captures)."""
+    return scan.get("pages") is not None or "last_read" in (scan.get("meta") or {})
+
+
+def _dated_alike(before: dict, after: dict) -> bool:
+    if _by_capture(before) == _by_capture(after):
+        return True
+    # One that found nothing (no page to read) has nothing dated otherwise.
+    return not all(any((side.get("results") or {}).get(c) for c in ALL_CATEGORIES) for side in (before, after))
+
+
+def _latest_it_could_see(scan: dict) -> str | None:
+    """The month of the last capture in the index of the scan; the month it
+    was made when it kept none, since no capture it saw can be later."""
+    last = ((scan.get("inventory") or {}).get("summary") or {}).get("index_last")
+    return last or _month(scan.get("created_at"))
+
+
+def _changes(earlier: dict, item: dict, alike: bool, cutoff: str | None) -> dict:
+    """{field: [before, after]} of what changed in a value both scans have."""
+    if alike:
+        return {f: [earlier.get(f), item.get(f)] for f in _FINDING_FIELDS if earlier.get(f) != item.get(f)}
+    changes: dict = {}
+    if not cutoff:
+        return changes
+    if (_month(item.get("last_seen")) or "") > cutoff:
+        changes["last_seen"] = [earlier.get("last_seen"), item.get("last_seen")]
+    if (item.get("presence") in (REMOVED, PAGE_GONE) and earlier.get("presence") != REMOVED
+            and (_month(item.get("presence_at")) or "") > cutoff):
+        changes["presence"] = [earlier.get("presence"), item["presence"]]
+    return changes
+
+
+def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: bool = True) -> str:
+    """Why `other` lacks this finding of `scan`, as far as can be told (see
+    the module docstring). `sure`: `other` is known to have looked for it."""
     if later_side:
         cutoff = _index_last_month(other)
         first = _month(item.get("first_seen"))
@@ -88,15 +147,17 @@ def _absence(item: dict, other: dict, *, later_side: bool) -> str:
     pages = (other.get("inventory") or {}).get("pages")
     if pages is None:
         return "unknown"
-    address, _ts = _source_address(item)
+    address, day = _source_address(item, scan.get("pages"))
     if address is None:
         return "unknown"
     mark = pages.get(address)
     if not mark or not mark[1]:
         return "not_reread"
-    read_month = _month(ui._date(mark[1]))
-    last = _month(item.get("last_seen"))
-    if read_month and last and read_month >= last:
+    if not sure:
+        return "maybe_not_searched"
+    read = ui._date(mark[1])
+    last = day or _month(item.get("last_seen"))
+    if read and last and read[:len(last)] >= last:
         return "reread_after"
     return "reread_before"
 
@@ -105,19 +166,44 @@ def _finding_view(item: dict, value: str) -> dict:
     view = {"value": value}
     for field in _FINDING_FIELDS:
         view[field] = item.get(field)
+    view["presence_at"] = item.get("presence_at")
     view["source_url"] = item.get("source_url")
     return view
 
 
-def _by_value(category: str, items) -> dict[str, dict]:
-    out: dict[str, dict] = {}
+# Categories whose findings are known by the address they lead to.
+_ADDRESSES = frozenset({"linked_documents", "outgoing_links", "iframe_sources", "js_urls", "rss_feeds", "meta_info"})
+
+
+def _known_by(category: str, item: dict, value: str, domain: str, judged: bool) -> str:
+    """What the extraction knows this value by. A finding shows the first
+    writing it was met in, which depends on the pages a scan read: the same
+    link in http then in https, "0033 1..." then "+33 1...", would be one value
+    gone and another come."""
+    if category in _ADDRESSES and ("://" in value or value.startswith("/")):
+        # "/robots.txt" was one document on whatever host, up to 3.0.
+        where = (item.get("address") if judged else None) or value
+        return link_key(resolve(f"http://{domain}/", where) or value).lower()
+    if category == "phones":
+        return canonicalize_phone_key(re.sub(r"[^\d]", "", value)) or value
+    if category == "html_comments":
+        return value[:80].lower() + _STAMP_RE.sub("#", value[80:].lower())
+    if category == "jwt_tokens" and not judged:
+        # Its fingerprint is not in the scans up to 3.0.
+        return value.partition(" #")[0]
+    return value
+
+
+def _by_value(category: str, items, domain: str = "", judged: bool = True) -> dict[str, tuple[str, dict]]:
+    """What each finding is known by -> (the value it shows, the finding)."""
+    out: dict[str, tuple[str, dict]] = {}
     for item in items or ():
         if not isinstance(item, dict):
             continue
         value = item_value(category, item)
         if value is None or value == "":
             continue
-        out.setdefault(str(value), item)
+        out.setdefault(_known_by(category, item, str(value), domain, judged), (str(value), item))
     return out
 
 
@@ -139,19 +225,30 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
     results_b = before.get("results") or {}
     results_a = after.get("results") or {}
     totals = _empty_totals()
+    domain = (before.get("meta") or {}).get("domain") or (after.get("meta") or {}).get("domain") or ""
+    dated_alike, cutoff = _dated_alike(before, after), _latest_it_could_see(before)
+    judged = _by_capture(before) and _by_capture(after)
     categories: dict[str, dict] = {}
+    not_searched: dict[str, list[str]] = {"before": [], "after": []}
+    compared = 0
     for cat in ALL_CATEGORIES:
         if only and cat != only:
             continue
-        old, new = _by_value(cat, results_b.get(cat)), _by_value(cat, results_a.get(cat))
+        looked_b, looked_a = scan_scope.searched(before, cat), scan_scope.searched(after, cat)
+        if looked_b is False or looked_a is False:
+            not_searched["before"] += [cat] if looked_b is False else []
+            not_searched["after"] += [cat] if looked_a is False else []
+            continue
+        compared += 1
+        alike = scan_scope.searched_alike(before, after, cat)
+        old, new = (_by_value(cat, results.get(cat), domain, judged) for results in (results_b, results_a))
         if not old and not new:
             continue
         part = _empty_totals()
         appeared, disappeared, changed = [], [], []
-        for value, item in new.items():
-            if value in old:
-                diff = {f: [old[value].get(f), item.get(f)] for f in _FINDING_FIELDS
-                        if old[value].get(f) != item.get(f)}
+        for known, (value, item) in new.items():
+            if known in old:
+                diff = _changes(old[known][1], item, dated_alike, cutoff)
                 if diff:
                     part["changed"] += 1
                     if len(changed) < limit:
@@ -160,15 +257,15 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                 else:
                     part["unchanged"] += 1
                 continue
-            why = _absence(item, before, later_side=True)
+            why = _absence(item, after, before, later_side=True, sure=alike and looked_b is True)
             part["appeared"] += 1
             part["absence"]["appeared"][why] += 1
             if len(appeared) < limit:
                 appeared.append({**_finding_view(item, value), "absence": why})
-        for value, item in old.items():
-            if value in new:
+        for known, (value, item) in old.items():
+            if known in new:
                 continue
-            why = _absence(item, after, later_side=False)
+            why = _absence(item, before, after, later_side=False, sure=alike and looked_a is True)
             part["disappeared"] += 1
             part["absence"]["disappeared"][why] += 1
             if len(disappeared) < limit:
@@ -179,7 +276,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                           or part["changed"] > len(changed)),
         }
         _add_totals(totals, part)
-    return {"totals": totals, "categories": categories}
+    return {"totals": totals, "compared": compared, "dates_compared": dated_alike, "not_searched": not_searched, "categories": categories}
 
 
 def _url_view(e: list) -> dict:
@@ -262,6 +359,10 @@ def _side(scan: dict) -> dict:
         # Whether this scan recorded which pages it read: without it, the
         # absences on the other side are "unknown".
         "reads_recorded": bool(inv) and inv.get("pages") is not None,
+        # Whether it kept the captures it read, by which it dates and counts.
+        "captures_recorded": _by_capture(scan),
+        # Whether it recorded which categories it searched.
+        "categories_recorded": isinstance(meta.get("categories_searched"), list),
     }
 
 
@@ -279,9 +380,11 @@ def _coverage(before: dict, after: dict) -> dict:
 def compare(before: dict, after: dict, *, limit: int = 50, only: str | None = None) -> dict:
     """The comparison of two completed scans of one domain, `before` being
     the older. Each is {url_id, created_at, completed_at, meta, results,
-    inventory (dict or None)}. `only` restricts it to one category, or to
-    "urls" for the inventories alone; each list holds `limit` items at most,
-    the totals count them all."""
+    pages (the captures it read, or None), inventory (dict or None),
+    categories_asked (those it was launched with, for a scan that did not
+    record what it searched; None when it names none)}. `only` restricts it to
+    one category, or to "urls" for the inventories alone; each list holds
+    `limit` items at most, the totals count them all."""
     out = {
         "domain": (before.get("meta") or {}).get("domain") or (after.get("meta") or {}).get("domain"),
         "before": _side(before),

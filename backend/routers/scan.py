@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 from contextlib import asynccontextmanager
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -16,7 +18,6 @@ from loguru import logger
 from config import settings
 from db import save_job as _save_job_to_db
 from db import FTS_MAX_CHARS_PER_PAGE, FTS_MAX_PAGES, index_scan_pages, save_scan_favicons, save_scan_urls
-from selectolax.parser import HTMLParser
 from models import (
     DateRange,
     JobCreate,
@@ -31,15 +32,26 @@ from models import (
 )
 from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
 from services.cdx import cached_inventory
-from services import archive_events, archive_health, archive_lock, archive_rate, url_inventory
+from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
+from services import same_content as by_content
 from services import sources as scan_sources
+from services import page_history, page_lines, strata
+from services import value_index
+from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
     new_accum, mine_subdomains, process_page, finalize_accum,
     summarize_extraction_limits,
 )
-from services.extractor.helpers import remove_nodes
+from services.extractor import guards
+from services.extractor.favicon_extract import is_image
+from services.extractor.kept import left_out
+from services.extractor.assigned_secrets_extract import mask_secrets
+from services.extractor.page_secrets import hide_secrets, without
 from services.extractor.url_credentials_extract import mask_url_passwords
+from services.extractor.captures import (
+    capture_table, forget_captures, identical_captures, last_read, pack_table, same_captures,
+)
 from services.extractor.finalize import ALL_CATEGORIES, merge_analytics_ids
 from services.favicon_hash import hash_favicons, keeping as keeping_favicons, numbered_icons
 from services.filters import (
@@ -53,24 +65,40 @@ from store import store, job_ref, PerIpLimitError, QueueFullError
 router = APIRouter(prefix="/api", tags=["scan"])
 
 
-def _visible_text(html: str | None) -> str:
-    """Extract the human-visible text of a page for full-text indexing.
+def _searchable_text(html: str | None, met: set[str] | None = None) -> str:
+    """The text of a page as the page index keeps it: visible, line by line,
+    its passwords masked, cut to size.
 
-    Drops script/style/template noise so a search for a word matches page copy,
-    not inlined JS. Best-effort: any parse error yields an empty string.
-    """
+    Every finding masks the passwords it quotes, and the page index gave them
+    back in the results of a search. The secrets are looked for in the page
+    itself, where their name and their value still have their tags between
+    them ("DB_PASSWORD" in one cell, its value in the next), then in the text.
+    Those found are added to ``met``, for _hide_from_every_page."""
     if not html:
         return ""
-    try:
-        tree = HTMLParser(html)
-        # Not node.decompose() in a loop: on a tag left open the engine frees
-        # tens of thousands of attributes one at a time and rescans the list
-        # each time (28 s for a 2 MB page). remove_nodes bounds that case.
-        remove_nodes(tree.css("script, style, noscript, template"))
-        root = tree.body or tree.root
-        return root.text(separator=" ", strip=True) if root is not None else ""
-    except Exception:
+    page = guards.regex_text(html)
+    masked, secrets = hide_secrets(page, met if met is not None and len(met) < _MAX_SECRETS_MET else None)
+    lines = page_lines.with_breaks(masked + html[len(page):])
+    if not lines:
         return ""
+    text = without(lines.replace(page_lines.BREAK, " "), secrets)
+    return page_lines.put_back(mask_secrets(mask_url_passwords(text)), lines)[:FTS_MAX_CHARS_PER_PAGE]
+
+
+# A short one, or one without a digit nor a capital in it, can be a word of the
+# other pages, the name of the site to begin with.
+_TELLING_SECRET = re.compile(r"(?=.*(?:\d|[a-z][A-Z])).{8}", re.S)
+# Secrets looked for in every page of a scan, the longest first; and those
+# gathered to choose them from, since a hostile page can give any number.
+_MAX_SECRETS_EVERYWHERE, _MAX_SECRETS_MET = 200, 5_000
+
+
+def _hide_from_every_page(rows: list[tuple[str, str, str]], met: set[str]) -> list[tuple[str, str, str]]:
+    """The (timestamp, url, text) of the page index, without the secrets any
+    of the pages gave next to their name. A capture that no longer says
+    "Password:" before one would show it, beside the capture that masks it."""
+    secrets = sorted(filter(_TELLING_SECRET.match, met), key=lambda s: (-len(s), s))[:_MAX_SECRETS_EVERYWHERE]
+    return [(timestamp, url, without(text, secrets)) for timestamp, url, text in rows] if secrets else rows
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +305,7 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
         "pages_selected": meta.get("snapshots_analyzed"),
         "pages_scraped": meta.get("pages_scraped"),
         "pages_failed": meta.get("pages_failed"),
+        **({"pages_from_cache": meta["pages_from_cache"]} if "pages_from_cache" in meta else {}),
         "connections_opened": meta.get("connections_opened"),
         "duration_seconds": meta.get("scan_duration_seconds"),
         "archive": archive,
@@ -287,11 +316,13 @@ def _log_scan_summary(job_id: str, status: str, probe: _ScanProbe, live: dict | 
     def _pairs(values: dict) -> str:
         return " ".join(f"{k}={v}" for k, v in values.items()) or "none"
     logger.info(
-        "Scan summary for job {}: status={}{} pages={}/{} failed={} | archive.org: requests [{}] "
+        "Scan summary for job {}: status={}{} pages={}/{}{} failed={} | archive.org: requests [{}] "
         "connections={} incidents [{}] rate cuts={} pauses={} ({}s) rate avg={}/min end={}/min | "
         "time [{}] total={}s",
         summary["job"], status, f" ({summary['error']})" if summary["error"] else "",
-        summary["pages_scraped"], summary["pages_selected"], summary["pages_failed"],
+        summary["pages_scraped"], summary["pages_selected"],
+        f" from_cache={summary['pages_from_cache']}" if "pages_from_cache" in summary else "",
+        summary["pages_failed"],
         _pairs(archive["requests"]), summary["connections_opened"], _pairs(archive["incidents"]),
         archive["refusals"], archive["pauses"], archive["paused_seconds"],
         archive["rate_avg_per_minute"], archive["rate_end_per_minute"],
@@ -472,6 +503,9 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
     # column as every scan before it did (NULL, read as "wayback").
     source = scan_sources.scan_source(live.get("config"))
     source_kw = {"source": source} if source != scan_sources.WAYBACK else {}
+    captures_kw = {}
+    if live.get("pages") is not None:
+        captures_kw["captures"] = await asyncio.to_thread(pack_table, live["pages"])
     for pause in _SAVE_RETRY_PAUSES:
         if pause:
             await asyncio.sleep(pause)
@@ -486,13 +520,19 @@ async def _persist_and_finish(job_id: str, start: float) -> None:
                 status=live.get("status", "failed"),
                 meta=live.get("meta"),
                 results=live.get("results"),
-                **source_kw,
+                **source_kw, **captures_kw,
             )
+            # What it has in common with the other scans, for their reports
+            # and this one (services/value_index.py). Never costs the save.
+            if live.get("status") == "completed":
+                await value_index.index_scan(live["url_id"], live.get("results"), live.get("meta"))
             break
         except Exception:
             logger.exception("Failed to persist job {} to DB", job_ref(job_id))
 
-    duration = time.time() - start
+    # A scan whose pages came from this server's disk says nothing of how long
+    # the next one takes: it is left out of the average the queue announces.
+    duration = None if (live.get("meta") or {}).get("pages_from_cache") else time.time() - start
     await store.finish_job(job_id, duration_seconds=duration)
 
 
@@ -532,12 +572,33 @@ _MAX_PENDING_HTML_CHARS = 8_000_000
 # no count published and no way to stop it. Must stay under the bound above,
 # or a full backlog could sit in a batch that never starts.
 _BATCH_MAX_HTML_CHARS = 2_000_000
+# Nor does a batch wait longer than this for its other pages, once one more
+# arrives: at 75 requests a minute, twenty-five pages are twenty seconds
+# during which the page of the scan has nothing new to show. The same pages
+# are read, in smaller batches; no request depends on it.
+_BATCH_MAX_WAIT_SECONDS = 5.0
 # Extraction pace assumed until one has been measured, on the slow side.
 _ASSUMED_SECONDS_PER_CHAR = 20e-6
+# A page still being extracted after this long is left behind: its budget is 15
+# seconds at most (services/extractor/guards.py), so what holds it is something
+# that budget cannot interrupt. The thread cannot be stopped either, and goes
+# on beside the scan: past _MAX_PAGES_LEFT_BEHIND the scan extracts no more.
+_PAGE_STALL_SECONDS = 120.0
+_MAX_PAGES_LEFT_BEHIND = 3
+# How often a page being extracted is looked at.
+_STALL_POLL_SECONDS = 1.0
+# What a scan stopped at its time limit during the extraction has to finalize
+# and save what it extracted, on top of that limit.
+_OVERTIME_SECONDS = 120.0
 # Favicon hashing is best effort: at most this long, and never into the last
 # seconds of the scan, which the highlights, the page index and the save need.
 _FAVICON_MAX_SECONDS = 120.0
 _AFTER_FAVICONS_RESERVE_SECONDS = 30.0
+
+
+# A pause archive.org asked for that a scan sits through before it reads the
+# index. While a longer one runs, a new scan is refused and the queue waits.
+_SCAN_WAITS_OUT_SECONDS = 120.0
 
 
 def _scrape_deadline(start: float) -> float:
@@ -617,12 +678,15 @@ async def _fetch_index(domain: str) -> dict:
             # Cached under its own name (cdx._cache_path): it used to share
             # the file of the query above when the scan asked, and not to be
             # kept at all when the preflight did, after three requests.
-            return await fetch_cdx_snapshots(
+            answer = await fetch_cdx_snapshots(
                 domain, max_snapshots=12_000,
                 server_limit=int(12_000 * CDX_DILUTION_FACTOR),
                 deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
                 collapse="urlkey", use_cache=True,
             )
+            # One capture per address: said, since it cannot tell what came
+            # after a capture (known_captures.of_scan).
+            return {**answer, "collapse": "urlkey"}
         except CdxRefused:
             raise
         except RuntimeError:
@@ -686,10 +750,12 @@ async def _inventory_of_selection(domain: str) -> tuple[bytes | None, str | None
 
 
 async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None,
-                          age: int | None, pages: list[dict]) -> dict:
+                          age: int | None, pages: list[dict], identical=(), same=()) -> dict:
     """Store the scan's URL inventory, with what the scan did with each
-    address, and return what its meta says about it (meta.urls). Best effort:
-    an inventory that cannot be kept never costs the scan."""
+    address and what a comparison of the texts of its captures has to know of
+    them (page_history.notes_of), and return what its meta says about it
+    (meta.urls). Best effort: an inventory that cannot be kept never costs the
+    scan."""
     if packed is None:
         return {"available": False, "reason": missing or "no_index"}
     try:
@@ -699,7 +765,8 @@ async def _keep_inventory(job_id: str, packed: bytes | None, missing: str | None
             return {"available": False, "reason": "error"}
 
         def _attach() -> tuple[dict, bytes]:
-            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages)
+            inventory = url_inventory.attach_pages(url_inventory.unpack(packed), pages, identical)
+            inventory["texts"] = page_history.notes_of(pages, same)
             return inventory["summary"], url_inventory.pack(inventory)
         summary, data = await asyncio.to_thread(_attach)
         await save_scan_urls(url_id, url_inventory.FORMAT_VERSION, data)
@@ -869,6 +936,41 @@ def _cc_selection(cc: dict | None, config: ScanConfig | None,
     return filtered, kept, overlap
 
 
+async def _one_of_each(domain: str, config: ScanConfig | None, chosen: list[dict]):
+    """(the captures to ask for, those that share a content, the index they
+    were chosen from) of a scan handed its captures. One capture of each
+    content, unless the scan was asked for them all (services/same_content.py)."""
+    try:
+        index = await cached_index(domain)
+        if config is not None and (config.depth == "max" or not config.smart_dedup):
+            return chosen, [], index
+        return (*await asyncio.to_thread(by_content.one_of_each, chosen, index), index)
+    except Exception as exc:
+        logger.warning("Captures of the same content not told apart, all are asked for: {!r}", exc)
+        return chosen, [], None
+
+
+async def _known_captures(domain: str, index: dict | None, packed: bytes | None, config: ScanConfig | None,
+                          selected: list[dict] | None, cc: dict | None, use_wb: bool, pages: list[dict]):
+    """The index the scan holds, as evidence of what became of each value
+    (services/known_captures.py), or None. A scan handed its captures has the
+    index the scope page read, from this server's cache. Nothing is asked of
+    an archive, and a scan is never lost to it."""
+    try:
+        if not use_wb:
+            index = None
+        elif index is None:
+            index = await cached_index(domain)
+        from services.cc_fetch import source_url
+        return await asyncio.to_thread(
+            known_captures.of_scan, index, packed, config, selected=selected,
+            cc_index=(cc or {}).get("result"), cc_address=source_url,
+            read=[p["url"] for p in pages if p.get("html") is not None])
+    except Exception as exc:
+        logger.warning("Presence not judged, the captures the scan did not read could not be used: {!r}", exc)
+        return None
+
+
 def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict | None,
                    cat_set, cc: dict) -> dict:
     """Subdomains from each archive's URLs, then one accumulator: the two
@@ -885,6 +987,18 @@ def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict |
     return scan_sources.merge_accums(accum, cc_accum)
 
 
+def _copy_findings(*parts):
+    """A copy of what is being accumulated, taken while a thread left behind
+    on a page may still be writing to it."""
+    for tries_left in range(20, 0, -1):
+        try:
+            return copy.deepcopy(parts)
+        except RuntimeError:       # "dictionary changed size during iteration"
+            if tries_left == 1:
+                raise
+            time.sleep(0.05)
+
+
 async def _scan_pipeline(
     job_id: str, domain: str, start: float,
     config: ScanConfig | None = None,
@@ -892,6 +1006,7 @@ async def _scan_pipeline(
 ) -> None:
     empty_results = {cat: [] for cat in ALL_CATEGORIES}
     categories = resolve_categories(config)
+    searched = categories_searched(categories)
     probe = _probes.get(job_id) or _ScanProbe()
     # Which archives this scan reads (services/sources.py). For a Wayback
     # scan `cc` stays None and every branch below that names Common Crawl
@@ -903,6 +1018,8 @@ async def _scan_pipeline(
     cc_selected: list[dict] = []
     cc_overlap = 0
     cc_stats: dict = {}
+    begun = time.monotonic()
+    overtime = None      # the timer of _OVERTIME_SECONDS, once it runs
 
     try:
         pages_deduped = 0
@@ -919,6 +1036,11 @@ async def _scan_pipeline(
         # The URL inventory (services/url_inventory.py), compressed, from the
         # index rows the scan already holds; or why there is none.
         inventory, inventory_missing, inventory_age = None, None, None
+        # The answer of the index, kept to the end: what it lists and nobody
+        # read is what tells a value removed from one not looked at.
+        cdx_result = None
+        # Of the captures handed to the scan, those that share a content.
+        same: list[list[dict]] = []
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
@@ -926,8 +1048,10 @@ async def _scan_pipeline(
             )
             inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
-            total_found = len(snap_list)
-            selected = snap_list
+            selected, same, cdx_result = await _one_of_each(domain, config, snap_list)
+            # What the archive holds, when the index is there to say. The number
+            # of captures handed over is not it: "120 of 120 archived pages".
+            total_found = (cdx_result or {}).get("total_found")
             date_first = f"{snap_list[0]['timestamp'][:4]}-{snap_list[0]['timestamp'][4:6]}" if snap_list else None
             date_last = f"{snap_list[-1]['timestamp'][:4]}-{snap_list[-1]['timestamp'][4:6]}" if snap_list else None
         else:
@@ -940,6 +1064,11 @@ async def _scan_pipeline(
                 job_id, step="Fetching snapshots from CDX API...", progress=5
             )
             _index_started = time.monotonic()
+            held = archive_rate.hold_remaining()
+            if use_wb and 0 < held <= _SCAN_WAITS_OUT_SECONDS:
+                # A short pause: the scan waits, where the scope page would
+                # be told to come back.
+                await asyncio.sleep(held)
             if use_cc:
                 cdx_result, cc = await _scan_indexes(job_id, domain, config, use_wb)
             else:
@@ -958,10 +1087,13 @@ async def _scan_pipeline(
             await store.update_job(
                 job_id, step="Selecting diverse snapshots...", progress=10
             )
-            filtered = filter_snapshots(cdx_result["snapshots"], config)
+            # Off the event loop: on a large index the selection takes half a
+            # second, during which the server answered nobody.
+            filtered = await asyncio.to_thread(filter_snapshots, cdx_result["snapshots"], config)
             cc_filtered = None
             if cc is not None:
-                cc_filtered, cc_selected, cc_overlap = _cc_selection(cc, config, filtered["selected"])
+                cc_filtered, cc_selected, cc_overlap = await asyncio.to_thread(
+                    _cc_selection, cc, config, filtered["selected"])
 
             if not filtered["selected"] and not cc_selected:
                 await store.update_job(
@@ -981,6 +1113,7 @@ async def _scan_pipeline(
                         "truncation_reason": None,
                         "date_first_seen": None,
                         "date_last_seen": None,
+                        "categories_searched": searched,
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
                         "archive": probe.archive(),
@@ -1017,10 +1150,21 @@ async def _scan_pipeline(
 
         # Phase 3: Scraping
         n_selected = len(selected) + len(cc_selected)
+        # The period the scan is about to read, before any page of it has been:
+        # the page draws its axis, then the layers as they come.
+        stamps = [s["timestamp"] for s in (*selected, *cc_selected)]
+        period = tuple(f"{ts[:4]}-{ts[4:6]}" for ts in (min(stamps), max(stamps))) if stamps else (None, None)
+        # Handed its captures, a scan may have no index: no count of it then.
+        history = {"captures": None if cdx_result is None else total_found, "pages": n_selected}
+
+        def _history(accum: dict, other: dict | None = None) -> dict:
+            return {**history, **(strata.live(accum, other, period) or {})}
+
         await store.update_job(
             job_id,
             step=f"Scraping {n_selected} archived pages...",
             progress=15,
+            live_history=_history({}),
         )
 
         # Phases 3+4 OVERLAP: extract pages AS they download instead of waiting for
@@ -1034,7 +1178,6 @@ async def _scan_pipeline(
         # Of a scan of both archives, Common Crawl's pages are extracted into
         # an accumulator of their own and merged at the end (_merge_sources).
         cc_accum = new_accum() if (cc is not None and use_wb) else None
-        page_seq: dict = {}
         _q: asyncio.Queue = asyncio.Queue()
         _DONE = object()
         # Back-pressure: HTML handed over and not yet extracted. Past the
@@ -1061,8 +1204,8 @@ async def _scan_pipeline(
                 budget=cc["budget"]))
         else:
             scrape_task = asyncio.ensure_future(
-                scrape_snapshots(selected, job_id, on_page=_on_page, stats=scrape_stats,
-                                 deadline=_scrape_deadline(start))
+                by_content.download(scrape_snapshots, selected, same, job_id, on_page=_on_page, stats=scrape_stats,
+                                      deadline=_scrape_deadline(start))
             )
         scrape_task.add_done_callback(lambda _t: _q.put_nowait(_DONE))
 
@@ -1072,6 +1215,12 @@ async def _scan_pipeline(
         _stop = threading.Event()
         # Pace of the extraction so far, to tell whether a page still fits.
         _pace = {"chars": 0, "seconds": 0.0}
+        # What the extraction thread is on: its number, the page of its batch
+        # and since when. A thread left behind on a page keeps its number, so
+        # it finds out that it is no longer the current one, and stops.
+        _work = {"thread": 0, "page": -1, "since": 0.0, "left_behind": 0}
+        received: list[dict] = []      # every page the download handed over
+        secrets_met: set[str] = set()  # those of all the pages, for the text kept of each
 
         def _fits(html: str) -> bool:
             """Whether this page can be extracted before the deadline, going
@@ -1081,8 +1230,10 @@ async def _scan_pipeline(
             per_char = (_pace["seconds"] / _pace["chars"]) if _pace["chars"] else _ASSUMED_SECONDS_PER_CHAR
             return time.monotonic() + len(html) * per_char <= extract_deadline
 
-        def _process_batch(batch):
-            for p in batch:
+        def _process_batch(batch, number):
+            for i, p in enumerate(batch):
+                if _work["thread"] != number:
+                    return
                 if _stop.is_set() or not _fits(p["html"]):
                     # Downloaded, not extracted: counted in the report.
                     p["unextracted"] = True
@@ -1090,24 +1241,72 @@ async def _scan_pipeline(
                     continue
                 _t0 = time.monotonic()
                 _chars = len(p["html"])
-                process_page(p, domain,
-                             cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
-                             else accum, cat_set, page_seq)
-                # The raw page is not needed past this point: keep only the
-                # visible text the page index stores. The scraper's result
-                # list holds every page until the scan ends, so a 3000-page
-                # scan used to carry all its HTML to the very end.
-                # The password of a URL login is masked here as it is in
-                # every finding (finalize_accum): kept in the page index, it
-                # came back in the search results. Masked before the cut, so
-                # that a URL cut in two is not left half recognised.
-                p["text"] = mask_url_passwords(_visible_text(p["html"]))[:FTS_MAX_CHARS_PER_PAGE]
+                _html = p["html"]
+                _work.update(page=i, since=_t0)
+                try:
+                    process_page(p, domain,
+                                 cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
+                                 else accum, cat_set)
+                    # The raw page is not needed past this point: keep only the
+                    # visible text the page index stores. The scraper's result
+                    # list holds every page until the scan ends, so a 3000-page
+                    # scan used to carry all its HTML to the very end.
+                    _text = _searchable_text(_html, secrets_met)
+                except Exception as exc:
+                    # One page never costs the scan: counted as not read.
+                    logger.warning("Job {}: page {} not extracted: {!r}", job_ref(job_id), p.get("url"), exc)
+                    p["unextracted"] = True
+                    _text = ""
+                if _work["thread"] != number:
+                    return
+                p["text"] = _text
                 p["html"] = ""
                 _pace["chars"] += _chars
                 _pace["seconds"] += time.monotonic() - _t0
 
+        def _stalled() -> bool:
+            now = time.monotonic()
+            late = min(_FINALIZE_RESERVE_SECONDS, settings.scan_timeout_seconds * 0.05) / 4
+            return now - _work["since"] > _PAGE_STALL_SECONDS or now > extract_deadline + late
+
+        async def _go_on_without_the_thread() -> None:
+            """The extraction thread does not come back: from here on the scan
+            works on a copy of what it has accumulated."""
+            nonlocal accum, cc_accum
+            _work["thread"] += 1
+            accum, cc_accum = await asyncio.to_thread(_copy_findings, accum, cc_accum)
+
+        async def _extract(chunk: list) -> None:
+            """_process_batch on a worker thread, without waiting for ever on
+            a page it does not come back from. That page is counted as not
+            read; the next ones are read by another thread. One page used to
+            hold the whole scan until its time limit, and lose it."""
+            while chunk:
+                _work.update(page=-1, since=time.monotonic())
+                work = asyncio.ensure_future(
+                    asyncio.to_thread(_process_batch, chunk, _work["thread"]))
+                work.add_done_callback(lambda w: w.cancelled() or w.exception())
+                while True:
+                    await asyncio.wait({work}, timeout=_STALL_POLL_SECONDS)
+                    if work.done():
+                        work.result()
+                        return
+                    if _stalled():
+                        break
+                at = max(0, _work["page"])
+                _work["left_behind"] += 1
+                await _go_on_without_the_thread()
+                chunk[at].update(unextracted=True, html="")
+                logger.warning(
+                    "Job {}: page {} left behind after {:.0f}s of extraction",
+                    job_ref(job_id), chunk[at].get("url"), time.monotonic() - _work["since"])
+                if _work["left_behind"] >= _MAX_PAGES_LEFT_BEHIND:
+                    _stop.set()      # the pages left are marked, not read
+                chunk = chunk[at + 1:]
+
         batch: list = []
         batch_chars = 0
+        batch_since = 0.0
         ex_seen = 0
         _preview_at = {"t": 0.0}
 
@@ -1118,7 +1317,7 @@ async def _scan_pipeline(
             chunk, batch[:] = batch[:], []
             chunk_chars, batch_chars = batch_chars, 0
             try:
-                await asyncio.to_thread(_process_batch, chunk)
+                await _extract(chunk)
             finally:
                 # Extracted or not, these pages no longer hold their HTML.
                 _pending["chars"] -= chunk_chars
@@ -1130,8 +1329,15 @@ async def _scan_pipeline(
                 live_counts = {c: len(accum[c].keys() | cc_accum[c].keys())
                                for c in ALL_CATEGORIES if accum[c] or cc_accum[c]}
             # Don't fight the scraper's step/progress during the overlap; just
-            # stream the live counts so findings fill in as pages arrive.
-            await store.update_job(job_id, live_counts=live_counts)
+            # stream the live counts so findings fill in as pages arrive, and
+            # the drawing with them. That one is counted in a thread, like the
+            # pages: on a large scan it walks a few tens of thousands of values.
+            live = {"live_counts": live_counts}
+            try:
+                live["live_history"] = await asyncio.to_thread(_history, accum, cc_accum)
+            except Exception as exc:
+                # A courtesy, like the preview below: it never stops a scan.
+                logger.warning("Live history failed for job {}: {}", job_ref(job_id), exc)
             # The first values themselves, now and then. The accumulator is
             # only written by _process_batch, awaited just above, so the copy
             # sees a page fully extracted or not at all.
@@ -1139,11 +1345,12 @@ async def _scan_pipeline(
             if now - _preview_at["t"] >= _LIVE_PREVIEW_EVERY:
                 _preview_at["t"] = now
                 try:
-                    preview = await asyncio.to_thread(_live_preview, accum, categories)
-                    await store.update_job(job_id, live_preview=preview)
+                    live["live_preview"] = await asyncio.to_thread(_live_preview, accum, categories)
                 except Exception as exc:
                     # A preview is a courtesy: it never stops a scan.
                     logger.warning("Live preview failed for job {}: {}", job_ref(job_id), exc)
+            # Together, so the counts, the drawing and the values agree.
+            await store.update_job(job_id, **live)
 
         # The scrape runs as a separate task, so if the pipeline is cancelled
         # (scan timeout) or the consumer raises, we MUST cancel it too — otherwise
@@ -1154,12 +1361,33 @@ async def _scan_pipeline(
                 if item is _DONE:
                     probe.phase("download_seconds", time.monotonic() - _download_started)
                     break
+                received.append(item)
                 if item.get("html") is not None:
+                    if not batch:
+                        batch_since = time.monotonic()
                     batch.append(item)
                     batch_chars += len(item["html"])
-                if len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS:
+                if (len(batch) >= 25 or batch_chars >= _BATCH_MAX_HTML_CHARS
+                        or (batch and time.monotonic() - batch_since >= _BATCH_MAX_WAIT_SECONDS)):
                     await _flush()
             await _flush()  # tail
+        except asyncio.CancelledError:
+            _stop.set()
+            live = await store.get_job(job_id)
+            if (time.monotonic() - begun < settings.scan_timeout_seconds - 0.5
+                    or not live or live.get("status") == "cancelled"):
+                raise
+            # The time limit of the scan, met during the extraction. Every
+            # deadline above ends it sooner, unless something held the whole
+            # process past them (one call that keeps the interpreter lock).
+            # The scan used to be saved as failed with nothing: it is
+            # finished instead, with what was extracted.
+            task = asyncio.current_task()
+            task.uncancel()
+            overtime = asyncio.get_running_loop().call_later(_OVERTIME_SECONDS, task.cancel)
+            logger.warning("Job {} reached its time limit during the extraction: saving what it has",
+                           job_ref(job_id))
+            await _go_on_without_the_thread()
         except BaseException:
             _stop.set()
             raise
@@ -1171,7 +1399,16 @@ async def _scan_pipeline(
                 except (asyncio.CancelledError, Exception):
                     pass
 
-        pages = scrape_task.result()   # full list (incl. failed pages) for meta/FTS
+        if overtime is None:
+            pages = scrape_task.result()   # full list (incl. failed pages) for meta/FTS
+        else:
+            while not _q.empty():
+                if (item := _q.get_nowait()) is not _DONE:
+                    received.append(item)
+            pages = sorted(received, key=lambda p: p.get("timestamp") or "")
+            for p in pages:
+                if p.get("html"):
+                    p.update(unextracted=True, html="")
         # Time spent reading pages, in the extraction thread: it overlaps the
         # download, so the two do not add up to the scan's duration.
         probe.phase("extraction_seconds", _pace["seconds"])
@@ -1201,7 +1438,11 @@ async def _scan_pipeline(
             accum = _merge_sources(pages, domain, accum, cc_accum, cat_set, cc)
         else:
             mine_subdomains(pages, domain, accum, cat_set)
-        results = await asyncio.to_thread(finalize_accum, accum, categories)
+        known = await _known_captures(domain, cdx_result, inventory, config, selected_snapshots, cc, use_wb, pages)
+        results = await asyncio.to_thread(finalize_accum, accum, categories, known)
+        files_left_out = known.files.left_out if known is not None and known.files is not None else 0
+        cdx_result = known = None
+        same_content, same_read = identical_captures(accum)
         merge_analytics_ids(results)
         if cc is not None:
             scan_sources.fill_missing_sources(results)
@@ -1220,6 +1461,8 @@ async def _scan_pipeline(
         favicons = results.get("favicons") or []
         if cc is not None:
             favicons = scan_sources.wayback_favicons(favicons) if use_wb else []
+        # A few icons only are asked for: not a manifest in place of one.
+        favicons = [f for f in favicons if is_image(f)]
         # Stopped from the command line (--keep-partial, Ctrl-C): the person
         # asked for the requests to end, and up to sixteen icons, with their
         # redirects, used to be asked for after that.
@@ -1248,7 +1491,8 @@ async def _scan_pipeline(
         # of its addresses is told by the Wayback pages.
         urls_meta = await _keep_inventory(
             job_id, inventory, inventory_missing, inventory_age,
-            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"])
+            pages if cc is None else [p for p in pages if p.get("source") != "commoncrawl"], same_read,
+            same_captures(accum))
         inventory = None
         probe.phase("finalize_seconds", time.monotonic() - _finalize_started)
         _search_index_started = time.monotonic()
@@ -1277,7 +1521,8 @@ async def _scan_pipeline(
                 # ones meant a long history was searchable only in its
                 # first months.
                 capped = len(fts_rows) > FTS_MAX_PAGES
-                fts_rows = _evenly_spaced(fts_rows, FTS_MAX_PAGES)
+                fts_rows = await asyncio.to_thread(
+                    _hide_from_every_page, _evenly_spaced(fts_rows, FTS_MAX_PAGES), set(secrets_met))
                 pages_indexed = await index_scan_pages(_uid, fts_rows)
                 search_partial = capped
         except Exception as exc:
@@ -1291,6 +1536,8 @@ async def _scan_pipeline(
         # meaning is not obvious.
         pages_attempted = len(pages)
         selected_total = len(selected) + len(cc_selected)
+        if selected_snapshots:
+            pages_deduped = len(selected_snapshots) - len(selected)
         truncated = pages_attempted < selected_total
         truncation_reason = None
         if truncated:
@@ -1330,12 +1577,31 @@ async def _scan_pipeline(
             # categories skipped when a page ran out of time, values dropped
             # by the per-page ceiling. All zero and empty on an ordinary scan.
             # A value last seen on such a page is not proof that it was removed.
-            "extraction": summarize_extraction_limits(pages),
+            # Then what a report leaves out for its size: texts cut short,
+            # contexts, forms and names past the few kept (extractor/kept.py).
+            "extraction": {**summarize_extraction_limits(pages, files_left_out), **left_out(results)},
+            # Captures read that are not the page of the site (an anti-robot
+            # screen, an outage, an empty application shell), by kind: they
+            # prove nothing about the values they lack.
+            "pages_inconclusive": dict(Counter(
+                p["not_the_page"] for p in pages if p.get("not_the_page"))),
             # What the download cost archive.org: requests sent, redirect
             # hops and retries included, and connections opened.
             "requests_sent": scrape_stats.get("requests"),
             "connections_opened": scrape_stats.get("connections"),
+            # Pages archive.org answered with another capture than the one
+            # asked for, each dated by the capture received.
+            "pages_redated": scrape_stats.get("redated", 0),
+            # Of the pages scraped, those an earlier scan had left on this
+            # server's disk, not asked for again. Absent when the page cache
+            # is off (services/page_cache.py).
+            **({"pages_from_cache": scrape_stats["from_cache"]} if "from_cache" in scrape_stats else {}),
             "pages_deduped": pages_deduped,
+            # Captures not downloaded that have the content of one that was
+            # read, and so count as read at their date; and the day of the
+            # last capture read, those included.
+            "pages_same_content": same_content,
+            "last_read": last_read(capture_table(accum)),
             "pages_attempted": pages_attempted,
             # How many pages the content search covers, and whether the cap
             # (FTS_MAX_PAGES) left some out, so the report can say so.
@@ -1343,6 +1609,10 @@ async def _scan_pipeline(
             # the search partial.
             "pages_indexed": pages_indexed,
             "search_partial": search_partial,
+            # The text of a page is kept line by line (services/page_lines.py):
+            # it was one long line before, which the comparison of two captures
+            # reads another way.
+            "text_lines": True,
             "truncated": truncated,
             "truncation_reason": truncation_reason,
             # Combien d'adresses distinctes ce rapport couvre, et si cette
@@ -1354,6 +1624,10 @@ async def _scan_pipeline(
             "index_stale": index_stale,
             "date_first_seen": date_first,
             "date_last_seen": date_last,
+            # An empty category that is not here was not searched. One that
+            # collects personal data can be turned on or off during the scan:
+            # only searched if it was on from its start to its end.
+            "categories_searched": [c for c in categories_searched(categories) if c in searched],
             # The URL inventory: totals by state and kind, per year, and how
             # it was built (see services/url_inventory.py); the addresses are
             # listed by /api/s/{url_id}/urls.
@@ -1368,6 +1642,9 @@ async def _scan_pipeline(
                 len(v) for k, v in results.items()
                 if k in ALL_CATEGORIES and isinstance(v, list)
             ),
+            # The outline of the site, for the list of scans: how many values
+            # were seen from one year (or quarter) to another.
+            "strata": strata.stored(results),
             # Where the time went, in seconds per phase, and what the scan
             # cost archive.org: see _ScanProbe.
             "timings": probe.timings(),
@@ -1385,12 +1662,16 @@ async def _scan_pipeline(
             step="Scan complete",
             meta=meta,
             results=results,
+            pages=capture_table(accum),
         )
         logger.info("Scan completed for job {} in {}s", job_ref(job_id), duration)
 
     except Exception as exc:
         logger.error("Scan pipeline error for job {}: {}", job_ref(job_id), exc)
         raise
+    finally:
+        if overtime is not None:
+            overtime.cancel()
 
 
 # ---------------------------------------------------------------------------
@@ -1414,8 +1695,12 @@ def _live_preview(accum: dict, categories: list[str] | None) -> dict:
     The accumulator is copied first: finalize_accum works in place, and the
     scan goes on adding to it. Each item keeps its plain fields only, strings
     cut at _LIVE_PREVIEW_MAX_CHARS: the page needs a value to show, not the
-    sources and contexts the report carries."""
-    results = finalize_accum(copy.deepcopy(accum), categories)
+    sources and contexts the report carries. Nor its captures: their numbers
+    change with every page that comes in, and the table they point into is
+    only known at the end."""
+    partial = copy.deepcopy(accum)
+    forget_captures(partial)
+    results = finalize_accum(partial, categories)
     merge_analytics_ids(results)
     out: dict = {}
     for cat, items in results.items():
@@ -1446,6 +1731,7 @@ def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse
     unique_paths: set[str] = set()
     unique_content: set[tuple[str, str]] = set()
     by_path: dict[str, list[dict]] = {}
+    contents = {(s["timestamp"], s["url"]): n for s, n in zip(html_snaps, by_content.numbered(html_snaps))}
     for snap in html_snaps:
         path = _normalize_path(snap["url"])
         unique_paths.add(path)
@@ -1480,6 +1766,7 @@ def _assemble_preflight(snapshots: list[dict], domain: str) -> PreflightResponse
                     timestamp=s["timestamp"],
                     url=s["url"],
                     digest=s.get("digest"),
+                    content=contents[s["timestamp"], s["url"]],
                 )
                 for s in snaps
             ],
@@ -1564,6 +1851,17 @@ async def _preflight_index(domain: str) -> dict:
         return held
 
 
+def _paused_detail(message: str) -> dict:
+    """The body of a 503 while archive.org is left alone, and for how long:
+    the breaker's pause, the index's own, or the one a Retry-After asked for."""
+    if archive_health.is_open():
+        message = archive_health.status()["message"]
+    return {"error": "archive_paused", "message": message,
+            "retry_after": max(archive_health.seconds_remaining(),
+                               archive_health.index_seconds_remaining(),
+                               int(archive_rate.hold_remaining()))}
+
+
 @router.post("/scan/preflight", response_model=PreflightResponse)
 async def scan_preflight(body: JobCreate, request: Request, response: Response = None):
     """Lightweight CDX probe. bounded so a flaky archive.org returns a
@@ -1597,14 +1895,7 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
         code, message = classify_failure(exc)
         if code == "archive_paused":
             # Nothing was sent. Same answer as before for a paused archive.
-            paused = archive_health.is_open()
-            raise HTTPException(
-                status_code=503,
-                detail={"error": "archive_paused",
-                        "message": archive_health.status()["message"] if paused else message,
-                        "retry_after": archive_health.seconds_remaining() if paused
-                        else archive_health.index_seconds_remaining()},
-            )
+            raise HTTPException(status_code=503, detail=_paused_detail(message))
         raise HTTPException(status_code=502, detail={"error": code, "message": message})
 
     # How old the list is, for a page that wants to say so: 0 when it was
@@ -1674,12 +1965,18 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
     async def _cc() -> None:
         nonlocal cc_result, cc_error
         try:
-            async with _cc_preflight_turn(get_client_ip(request)):
+            # And this machine's turn, as for archive.org: a command-line scan
+            # reading Common Crawl has governors of its own, whose rates would
+            # add up with this server's.
+            async with _cc_preflight_turn(get_client_ip(request)), archive_lock.archive_turn(
+                    wait_seconds=_PREFLIGHT_TURN_WAIT_SECONDS):
                 cc_result = await _fetch_cc_index(
                     body.domain, body.config, shared=True, wait_if_paused=False,
                     deadline_seconds=settings.cc_preflight_deadline_seconds)
         except CcError as exc:
             cc_error = classify_failure(exc)[0]
+        except archive_lock.ArchiveBusy:
+            cc_error = "commoncrawl_unreachable"
         except Exception as exc:     # never a 500 for the second archive
             logger.warning("Common Crawl preflight for {} failed: {!r}", body.domain, exc)
             cc_error = "commoncrawl_unreachable"
@@ -1699,12 +1996,7 @@ async def _preflight_with_commoncrawl(body: JobCreate, request: Request, respons
             except RuntimeError as exc:
                 code, message = classify_failure(exc)
                 if code == "archive_paused":
-                    paused = archive_health.is_open()
-                    raise HTTPException(status_code=503, detail={
-                        "error": "archive_paused",
-                        "message": archive_health.status()["message"] if paused else message,
-                        "retry_after": archive_health.seconds_remaining() if paused
-                        else archive_health.index_seconds_remaining()})
+                    raise HTTPException(status_code=503, detail=_paused_detail(message))
                 raise HTTPException(status_code=502, detail={"error": code, "message": message})
         await cc_task
     finally:
@@ -1819,12 +2111,10 @@ async def create_scan(body: JobCreate, request: Request):
     # request, so we never add load while it is rate-limiting us. A scan of
     # Common Crawl alone asks archive.org nothing and is not held by it; a
     # pause of Common Crawl's own is waited out by the scan.
-    if scan_sources.reads_wayback(source) and archive_health.is_open():
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "archive_paused", "message": archive_health.status()["message"],
-                    "retry_after": archive_health.seconds_remaining()},
-        )
+    if scan_sources.reads_wayback(source) and (
+            archive_health.is_open() or archive_rate.hold_remaining() > _SCAN_WAITS_OUT_SECONDS):
+        raise HTTPException(status_code=503, detail=_paused_detail(classify_failure(
+            RuntimeError("cooling down"))[1]))
     if body.config and body.config.categories is not None:
         invalid = [c for c in body.config.categories if c not in ALL_CATEGORIES]
         if invalid:

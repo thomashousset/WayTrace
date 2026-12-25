@@ -16,6 +16,7 @@ import html as _html_unescape
 import json
 import math
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Callable
@@ -30,6 +31,7 @@ from .helpers import (
     canonicalize_phone_key,
     bucket_key,
     is_email_excluded,
+    limit_nesting,
     normalize_phone,
     remove_nodes,
     phone_display,
@@ -37,6 +39,7 @@ from .helpers import (
     ts_to_month,
     update_entity,
 )
+from .link_keys import base_of, link_key, object_key, resolve
 from .patterns import (
     API_KEY_PATTERNS,
     CF_EMAIL_RE,
@@ -52,11 +55,8 @@ from .patterns import (
     TRACKER_PATTERNS,
 )
 from .adsense_extract import extract_adsense_ids
-from .connstring_extract import (
-    _split_userinfo,
-    extract_connection_strings,
-    mask_connection_strings,
-)
+from .comment_credentials import iter_comments, read_comment
+from .connstring_extract import _split_userinfo, extract_connection_strings
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
 from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
@@ -65,10 +65,12 @@ from .hosting_extract import detect_hosting
 from .iframe_extract import extract_iframe_sources
 from .internal_ips_extract import extract_internal_ips
 from .js_urls_extract import extract_js_urls
+from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
-from .meta_info_extract import extract_meta_info
+from .meta_info_extract import extract_meta_info, extract_title
 from .outgoing_links_extract import extract_outgoing_links
 from .persons_extract import extract_persons
+from .secret_values import sha8
 from .technologies_extract import extract_technologies
 from .verification_extract import extract_verification_tags
 from .assets_extract import extract_assets
@@ -663,7 +665,7 @@ def _strip_noise_for_phones(html: str) -> str:
     negligible compared to the FP reduction (709 SVG-coord matches were
     observed on a single 210-page corpus before this filter).
     """
-    local = HTMLParser(html)
+    local = HTMLParser(limit_nesting(html))
     for tag in _PHONE_NOISE_TAGS:
         remove_nodes(local.css(tag))
     return local.text(separator=" ")
@@ -1257,7 +1259,7 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
         for match in pattern.finditer(ctx.raw_text):
             url = _bucket_url(match.group(0))
             # One object, whatever cache-busting parameter follows it.
-            key = url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0]
+            key = object_key(url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0])
             update_entity(ctx.accum["cloud_buckets"], key, ctx.month,
                           {"value": url, "bucket": bucket_key(url)})
 
@@ -1523,16 +1525,37 @@ def _cat_linked_documents(ctx: ExtractionContext) -> None:
         # href, otherwise viewers/proxies produce false positives.
         path_only = href.split("#", 1)[0].split("?", 1)[0]
         if _DOC_EXTENSIONS.search(path_only):
-            if path_only in seen:
+            # Known by where it leads: "bilan.pdf" is another document in
+            # another folder, and the same one once the site is in https.
+            address = resolve(base_of(ctx), path_only) or path_only
+            key = link_key(address)
+            if key in seen:
                 continue
-            seen.add(path_only)
+            seen.add(key)
+            # Said when the writing alone does not tell which file it is.
+            said = path_only.startswith("/") and key.startswith((ctx.domain + "/", "//")) or "//" in path_only
             ext = re.search(r'\.(\w+)$', path_only)
             ext_str = ext.group(1).lower() if ext else "unknown"
             update_entity(
-                ctx.accum["linked_documents"], path_only, ctx.month,
-                {"url": href, "extension": ext_str},
+                ctx.accum["linked_documents"], key, ctx.month,
+                {"url": href, "extension": ext_str, **({} if said else {"address": address})},
             )
 
+
+# A comment used to be left out past the first of these lengths. Longer ones are
+# kept whole up to the second, in a scan until they hold the third together
+# (then cut at the first), and looked into for a credential up to the fourth.
+_LONG_COMMENT = 500
+_COMMENT_MAX = 5_000
+_LONG_COMMENTS_PER_SCAN = 1_000_000
+_COMMENT_READ = 100_000
+# What a cache or a template engine writes anew in the same comment on every
+# page: dates, times, durations, identifiers.
+_STAMP_RE = re.compile(
+    r"\d{4}[-/.]\d{2}[-/.]\d{2}|\d{1,2}[ /.-]\w{2,9}[ /.-]\d{4}|\d{1,2}:\d{2}(?::\d{2})?|\d{1,9}[.,]\d{1,9}"
+    r"|\b\d{10,13}\b|\b[0-9a-f]{16,64}\b|\b\d{1,6}(?= (?:queries|requ[eê]tes|ms|seconds?|secondes?)\b)", re.IGNORECASE)
+_CODE_OPEN_RE = re.compile(r"<(script|style)\b[^<>]{0,2000}>", re.IGNORECASE)
+_CODE_CLOSE_RES = {"script": re.compile(r"</script", re.IGNORECASE), "style": re.compile(r"</style", re.IGNORECASE)}
 
 _COMMENT_EXCLUDE = {"wayback", "end ", "begin ", "[if ", "[endif", "<!-", "<!["}
 
@@ -1558,59 +1581,115 @@ _COMMENT_NOISE_SUBSTRINGS = (
 )
 
 
-def _iter_html_comments(raw: str):
-    """The text of each ``<!-- ... -->``, as ``<!--(.*?)-->`` found them.
+def _code_spans(raw: str) -> list[tuple[int, int]]:
+    """Where the scripts and the style sheets of the page are. Old pages wrap
+    theirs in "<!-- ... -->": two thousand characters of code, not a comment."""
+    spans, pos = [], 0
+    while (opening := _CODE_OPEN_RE.search(raw, pos)) is not None:
+        closing = _CODE_CLOSE_RES[opening.group(1).lower()].search(raw, opening.end())
+        pos = closing.end() if closing else len(raw)
+        spans.append((opening.end(), pos))
+    return spans
 
-    Two ``str.find`` instead of the regex: on a page that opens comments and
-    never closes them, the regex read to the end of the page from each "<!--"
-    (4.5 s for 64 KB). Without a "-->" left, no later comment can close either.
-    """
-    start = raw.find("<!--")
-    while start != -1:
-        end = raw.find("-->", start + 4)
-        if end == -1:
-            return
-        yield raw[start + 4:end]
-        start = raw.find("<!--", end + 3)
+
+def _kept_comment(comment: str, limit: int) -> dict:
+    """The comment within ``limit`` characters: its beginning, and what is
+    around its first masked credential when that is further on."""
+    at = comment.find("****")
+    if len(comment) <= limit or at < limit * 0.9:
+        return cut("comment", comment, limit)
+    around = comment[max(0, at - limit // 4):at + limit // 4].strip()
+    return {"comment": f"{comment[:limit // 2].rstrip()}… {around}…", "full_length": len(comment)}
 
 
 def _cat_html_comments(ctx: ExtractionContext) -> None:
-    for body in _iter_html_comments(ctx.raw_text):
+    from .assigned_secrets_extract import find_secrets, mask_secrets, without
+    store = ctx.accum["html_comments"]
+    code = None
+    for start, body in iter_comments(ctx.raw_text):
         comment = body.strip()
-        if len(comment) < 10 or len(comment) > 500:
+        length = len(comment)
+        if length < 10:
             continue
-        if "://" in comment:
-            comment = mask_connection_strings(comment)
-        lower = comment.lower()
+        if length > _LONG_COMMENT:
+            if code is None:
+                code = _code_spans(ctx.raw_text)
+            i = bisect_right(code, (start, len(ctx.raw_text)))
+            if i and start < code[i - 1][1]:
+                continue
+            comment = comment[:_COMMENT_READ]
+        clear = comment
+        comment, credential = read_comment(comment)
+        comment = without(mask_secrets(comment), ctx.cache.get("secrets", ()))
+        if not credential and "****" in comment and (secrets := find_secrets(clear)):
+            credential = sha8(secrets[0].secret)
+        # What a long comment is, it says at its beginning.
+        lower = (comment if length <= _LONG_COMMENT else comment[:_LONG_COMMENT]).lower()
         if any(lower.startswith(exc) for exc in _COMMENT_EXCLUDE):
             continue
         if "wayback" in lower:
             continue
         if any(noise in lower for noise in _COMMENT_NOISE_SUBSTRINGS):
             continue
-        key = comment[:80].lower()
-        update_entity(
-            ctx.accum["html_comments"], key, ctx.month,
-            {"comment": comment[:300]},
-        )
+        # Known by its whole text. The one a cache dates anew on every page is
+        # one comment, and its other dates are counted.
+        rest = _STAMP_RE.sub("#", comment[80:].lower())
+        key = f"{comment[:80].lower()}|{sha8(rest)}|{length if length > _COMMENT_READ else ''}|{credential}"
+        known = store.get(key)
+        if known is None:
+            held = ctx.accum.get("_long_comments", 0)
+            limit = _COMMENT_MAX if held < _LONG_COMMENTS_PER_SCAN else _LONG_COMMENT
+            if length > _LONG_COMMENT:
+                ctx.accum["_long_comments"] = held + min(length, limit)
+            info = _kept_comment(comment, limit)
+            if length > _COMMENT_READ:
+                info["full_length"] = length
+            if credential:
+                info.update(has_credentials=True, secret_sha8=credential)
+            info[SHOWN] = hash(comment)
+            update_entity(store, key, ctx.month, info)
+        else:
+            update_entity(store, key, ctx.month)
+            if known.get(SHOWN) != hash(comment):
+                count_variant(known, comment)
 
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
-    extract_meta_info(ctx.tree, ctx.month, ctx.accum)
+    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx), secrets=ctx.cache.get("secrets", ()))
+
+
+def _cat_html_titles(ctx: ExtractionContext) -> None:
+    extract_title(ctx.tree, ctx.month, ctx.accum, secrets=ctx.cache.get("secrets", ()))
 
 
 def _cat_hidden_fields(ctx: ExtractionContext) -> None:
     # Pass ctx.tree so the sub-extractor doesn't re-parse the HTML. On a
     # 500-page scan this removes ~5 redundant HTMLParser allocations per
     # page × 500 pages = 2500 saved parses.
+    from .assigned_secrets_extract import without
+    store = ctx.accum["hidden_fields"]
     for field in extract_hidden_fields(ctx.html, tree=ctx.tree):
-        key = f"{field['name']}:{field['value'][:40]}"
-        update_entity(ctx.accum["hidden_fields"], key, ctx.month, field)
+        shown = without(field["value"], ctx.cache.get("secrets", ()))
+        if shown != field["value"]:
+            field.update(value=shown, secret_sha8=sha8(field["value"]))
+        key = f"{field['name']}:{field['value']}:{field.get('full_length', '')}:{field.get('secret_sha8', '')}"
+        update_entity(store, key, ctx.month, field)
+        # The same field in another form: where that one leads.
+        keep_also("hidden_fields", store[key], (field["form_action"],))
 
 
 def _cat_internal_ips(ctx: ExtractionContext) -> None:
+    store = ctx.accum["internal_ips"]
     for ip_info in extract_internal_ips(ctx.raw_text):
-        update_entity(ctx.accum["internal_ips"], ip_info["ip"], ctx.month, ip_info)
+        known = store.get(ip_info["ip"])
+        update_entity(store, ip_info["ip"], ctx.month, ip_info)
+        if known is None:
+            continue
+        # One page that uses the address outweighs those that explain it.
+        if not ip_info.get("example") and known.pop("example", None):
+            known.pop("contexts", None)
+            known["context"] = ip_info["context"]
+        merge_kept("internal_ips", known, ip_info)
 
 
 def _cat_adsense_ids(ctx: ExtractionContext) -> None:
@@ -1625,14 +1704,24 @@ def _cat_verification_tags(ctx: ExtractionContext) -> None:
         update_entity(ctx.accum["verification_tags"], key, ctx.month, tag)
 
 
+def _record_link(ctx: ExtractionContext, category: str, link: dict) -> None:
+    """Store a finding that is an address (``link["url"]``) under the key of
+    that address, once per page."""
+    key = link_key(resolve(base_of(ctx), link["url"]) or link["url"])
+    seen = ctx.cache.setdefault(f"links:{category}", set())
+    if key not in seen:
+        seen.add(key)
+        update_entity(ctx.accum[category], key, ctx.month, link)
+
+
 def _cat_iframe_sources(ctx: ExtractionContext) -> None:
     for iframe in extract_iframe_sources(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["iframe_sources"], iframe["url"], ctx.month, iframe)
+        _record_link(ctx, "iframe_sources", iframe)
 
 
 def _cat_js_urls(ctx: ExtractionContext) -> None:
     for js_url in extract_js_urls(ctx.html, tree=ctx.tree):
-        update_entity(ctx.accum["js_urls"], js_url["url"], ctx.month, js_url)
+        _record_link(ctx, "js_urls", js_url)
 
 
 def _cat_connection_strings(ctx: ExtractionContext) -> None:
@@ -1652,7 +1741,7 @@ def _cat_favicons(ctx: ExtractionContext) -> None:
 
 def _cat_outgoing_links(ctx: ExtractionContext) -> None:
     for link in extract_outgoing_links(ctx.html, ctx.domain, tree=ctx.tree):
-        update_entity(ctx.accum["outgoing_links"], link["url"], ctx.month, link)
+        _record_link(ctx, "outgoing_links", link)
 
 
 def _cat_hosting(ctx: ExtractionContext) -> None:
@@ -1808,7 +1897,7 @@ def _extract_page(
     guard: guards.PageGuard,
 ) -> None:
     html = strip_wayback_artifacts(html)
-    tree = HTMLParser(html)
+    tree = HTMLParser(limit_nesting(html))
     # The DOM extractors read the whole tree; the regexes a bounded text.
     html = guards.regex_text(html)
     ctx = ExtractionContext(

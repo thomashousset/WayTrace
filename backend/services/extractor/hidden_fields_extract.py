@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from selectolax.parser import HTMLParser
 
+from .assigned_secrets_extract import secret_in
+from .kept import cut
+from .secret_values import sha8
+
+_MAX_VALUE = 500
+
 NOISE_NAMES: frozenset[str] = frozenset({
     "__VIEWSTATE",
     "__EVENTVALIDATION",
@@ -26,11 +32,13 @@ def extract_hidden_fields(html: str, tree: HTMLParser | None = None) -> list[dic
 
     Filters:
     - Skips inputs with no name attribute
-    - Skips empty values or values shorter than 3 characters
+    - Skips empty values (``client_id=42`` is not one)
     - Skips known ASP.NET / Rails / SharePoint noise field names
-    - Truncates values to 200 characters
+    - Shortens values to 500 characters, and says so (kept.cut)
 
-    Returns a list of dicts with keys: name, value, form_action.
+    Returns a list of dicts with keys: name, value, form_action. The value of
+    a field named for a password or a secret is masked, its fingerprint in
+    ``secret_sha8``, as assigned_secrets shows one.
     """
     if tree is None:
         if not html:
@@ -51,9 +59,12 @@ def extract_hidden_fields(html: str, tree: HTMLParser | None = None) -> list[dic
         if name in NOISE_NAMES:
             continue
 
-        value = attrs.get("value") or ""
-        if len(value) < 3:
+        value = (attrs.get("value") or "").strip()
+        if not value:
             continue
+        shown = cut("value", value, _MAX_VALUE)
+        if secret_in(name, value):
+            shown = {"value": "****", "secret_sha8": sha8(value)}
 
         # Walk up to find the nearest parent <form> and grab its action.
         form_action: str | None = None
@@ -66,7 +77,7 @@ def extract_hidden_fields(html: str, tree: HTMLParser | None = None) -> list[dic
 
         results.append({
             "name": name,
-            "value": value[:200],
+            **shown,
             "form_action": form_action,
         })
 

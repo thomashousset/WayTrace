@@ -386,8 +386,8 @@ def _function_cases() -> list[Case]:
 
     return [
         Case(
-            "extract._iter_html_comments",
-            lambda t: [m.group(1) for m in comment_old.finditer(t)], lambda t: list(extract._iter_html_comments(t)),
+            "comment_credentials.iter_comments",
+            lambda t: [m.group(1) for m in comment_old.finditer(t)], lambda t: [body for _start, body in extract.iter_comments(t)],
             ["<!--", "-->", "a", " ", "-", ">", "<!", "\n", "text", "--"],
             examples=["<!--a--><!-- b <!-- c -->x<!---->y<!--z", "<!-->x-->", "<!--->", "<!---->"],
         ),

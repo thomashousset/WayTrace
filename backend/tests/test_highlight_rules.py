@@ -40,21 +40,26 @@ def test_a_technology_seen_throughout_is_not_a_change():
 def test_a_technology_that_appears_or_goes_is_a_change():
     results = {"technologies": [
         {"technology": "WordPress", **_seen("2017-01", "2022-01")},
-        {"technology": "React", **_seen("2020-05", "2022-01")},
-        {"technology": "jQuery", **_seen("2017-01", "2018-06", presence="removed")},
+        {"technology": "React", **_seen("2020-05", "2022-01", appeared="proved")},
+        {"technology": "jQuery", **_seen("2017-01", "2018-06", presence="removed", presence_at="2019-02-11")},
     ]}
     [h] = _hl(results, "technologies")
     assert h["title"] == "2 technology change(s) over time"
     assert h["values"] == ["React", "jQuery"]
     assert "React (appeared 2020-05)" in h["detail"]
-    assert "jQuery (removed after 2018-06)" in h["detail"]
+    # Last seen, then read without: it went somewhere in between.
+    assert "jQuery (removed between 2018-06 and 2019-02)" in h["detail"]
+    assert h["params"]["changes"] == [
+        {"technology": "React", "change": "appeared", "month": "2020-05"},
+        {"technology": "jQuery", "change": "removed", "month": "2018-06", "by": "2019-02"}]
 
 
-def test_the_first_month_of_the_scan_counts_every_category():
-    """A technology first seen with the scan's first page did not appear."""
+def test_a_page_read_for_the_first_time_shows_no_change():
+    """PHP is first seen a year into the scan, on a page nobody had read
+    before: it may have been there all along."""
     results = {"emails": [{"value": "a@example.fr", **_seen("2015-02", "2015-02")}],
                "technologies": [{"technology": "PHP", **_seen("2016-01", "2020-01")}]}
-    assert [h["values"] for h in _hl(results, "technologies")] == [["PHP"]]
+    assert _hl(results, "technologies") == []
 
 
 def test_one_favicon_seen_for_years_is_not_a_change():
@@ -82,7 +87,7 @@ def test_two_different_icons_are_a_change():
 def test_an_unhashed_icon_replaced_by_another_is_a_change():
     results = {"favicons": [
         {"url": "https://www.example.fr/old.ico", **_seen("2010-01", "2014-01", presence="removed")},
-        {"url": "https://www.example.fr/new.png", **_seen("2014-03", "2022-01")},
+        {"url": "https://www.example.fr/new.png", **_seen("2014-03", "2022-01", appeared="proved")},
     ]}
     [h] = _hl(results, "favicons")
     assert h["values"] == ["https://www.example.fr/old.ico", "https://www.example.fr/new.png"]
@@ -113,13 +118,30 @@ def test_an_admin_or_api_route_is_a_lead(path):
 @pytest.mark.parametrize("category,path", [
     ("endpoints", "/.env"), ("endpoints", "/.git/config"), ("endpoints", "/backup.sql"),
     ("endpoints", "/phpmyadmin/"), ("endpoints", "/server-status"), ("endpoints", "/config.php.bak"),
-    ("endpoints", "/wp-config.php"), ("endpoints", "/backup/"), ("endpoints", "/id_rsa"),
+    ("endpoints", "/wp-config.php"), ("endpoints", "/id_rsa"), ("endpoints", "/index.php.old"),
     ("endpoints", "/logs/error.log"), ("assets", "/backup/site.zip"), ("assets", "/dump.sql.gz"),
 ])
 def test_a_sensitive_file_path_is_a_leak(category, path):
     results = {category: [{"path": path, **_seen("2020-01", "2020-01")}]}
     levels = [(h["severity"], h["values"]) for h in _hl(results, category)]
     assert levels == [("LEAK", [path])]
+
+
+@pytest.mark.parametrize("path", ["/backup/", "/dump", "/sauvegarde/offres", "/archives/site.old"])
+def test_a_path_whose_name_only_suggests_is_a_lead(path):
+    results = {"endpoints": [{"path": path, **_seen("2020-01", "2020-01")}]}
+    [h] = _hl(results, "endpoints")
+    assert (h["severity"], h["key"], h["values"]) == ("PIVOT", "pivot.endpoints.telling_names", [path])
+
+
+@pytest.mark.parametrize("category,path", [
+    ("endpoints", "/tag/backup"), ("endpoints", "/category/sauvegarde"), ("endpoints", "/blog/tags/dump/"),
+    ("assets", "/downloads/app-2.4.1.zip"), ("assets", "/presse/kit-presse.zip"), ("assets", "/feed.gz"),
+    ("assets", "/wp-content/uploads/logo-hd.zip"), ("assets", "/themes/www-acme-theme.zip"),
+])
+def test_labels_press_material_and_downloads_are_nothing(category, path):
+    results = {category: [{"path": path, **_seen("2020-01", "2020-01")}]}
+    assert _hl(results, category) == []
 
 
 def test_a_leak_path_is_not_listed_twice():
@@ -153,3 +175,34 @@ def test_a_public_library_or_a_lookalike_is_not_sensitive(url):
 def test_a_route_of_the_target_or_an_unknown_host_is_a_lead(url):
     results = {"js_urls": [{"url": url, **_seen("2020-01", "2020-01")}]}
     assert [h["values"] for h in _hl(results, "js_urls")] == [[url]]
+
+
+# ---------------------------------------------------------------------------
+# The order of the leaks, and one level per value
+# ---------------------------------------------------------------------------
+
+def test_secrets_come_before_files_and_files_before_the_rest():
+    results = {
+        "assets": [{"path": "/backup/site.zip", **_seen("2020-01", "2020-01")}],
+        "endpoints": [{"path": "/.env", **_seen("2020-01", "2020-01")}],
+        "internal_ips": [{"ip": "10.45.3.12", **_seen("2020-01", "2020-01")}],
+        "linked_documents": [{"url": "/f/mots-de-passe.xlsx", **_seen("2020-01", "2020-01")}],
+        "assigned_secrets": [{"value": "DB_PASSWORD=****", **_seen("2020-01", "2020-01")}],
+        "api_keys": [{"type": "AWS", "value": "x", "tier": "secret", **_seen("2020-01", "2020-01")}],
+        "phones": [{"value": "+33188615589", **_seen("2020-01", "2020-01")}],
+    }
+    assert [h["category"] for h in compute_highlights(results, DOMAIN)] == [
+        "assigned_secrets", "api_keys", "linked_documents", "endpoints", "assets", "internal_ips", "phones"]
+
+
+def test_a_value_keeps_the_most_serious_level_it_is_given():
+    """A row's level is read from the value it shows. Two tokens of one issuer
+    are cut to the same text: the harmless one hid the other."""
+    shown = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz..."
+    results = {"jwt_tokens": [
+        {"token": shown, "alg": "HS256", "sensitive_claims": ["role"], **_seen("2020-01", "2020-01")},
+        {"token": shown, "alg": "HS256", "sensitive_claims": [], **_seen("2020-01", "2020-01")},
+        {"token": "eyJother...", "alg": "HS256", "sensitive_claims": [], **_seen("2020-01", "2020-01")},
+    ]}
+    assert [(h["severity"], h["values"]) for h in _hl(results, "jwt_tokens")] == [
+        ("LEAK", [shown]), ("PIVOT", ["eyJother..."])]

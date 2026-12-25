@@ -57,6 +57,7 @@ async def test_an_ordinary_scan_reports_nothing_cut(fresh_db, monkeypatch):
     assert meta["extraction"] == {
         "pages_truncated": 0, "pages_partial": 0, "pages_capped": 0,
         "skipped_categories": {}, "dropped_values": {},
+        "shortened": {}, "variants_left_out": {}, "favicons_not_hashed": 0,
     }
 
 
@@ -71,20 +72,20 @@ async def test_a_page_over_the_text_limit_is_counted(fresh_db, monkeypatch):
 
 
 def test_the_text_index_survives_a_tag_left_open():
-    from routers.scan import _visible_text
+    from services.page_lines import with_breaks
     # One unterminated tag swallows the rest of the page as its attributes;
     # removing it attribute by attribute took half a minute at 2 MB.
     hostile = "<html><body><p>kept words</p>" + '<script src="/_static/' * 20000
     started = time.perf_counter()
-    text = _visible_text(hostile)
+    text = with_breaks(hostile)
     assert time.perf_counter() - started < 5
     assert "kept words" in text
 
 
 def test_the_text_index_still_drops_scripts_and_styles():
-    from routers.scan import _visible_text
+    from services.page_lines import with_breaks
     html = ("<html><body><p>visible copy</p><script>var hidden = 1;</script>"
             "<style>.x{color:red}</style><noscript>fallback</noscript></body></html>")
-    text = _visible_text(html)
+    text = with_breaks(html)
     assert "visible copy" in text
     assert "hidden" not in text and "color" not in text and "fallback" not in text
