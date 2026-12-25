@@ -33,8 +33,7 @@ const Demo = (() => {
   // Under the name of the site, over every view of the report.
   function note(job) {
     if (!on(job)) return '';
-    return `<p class="demo-note">${esc(t('demo.note'))}`
-      + (IS_EXPORT ? '' : ` <a href="#/guide">${esc(t('demo.follow'))}</a>`) + `</p>`;
+    return `<p class="demo-note">${esc(t('demo.note'))}</p>`;
   }
   // Two scans side by side.
   const compared = (id) => (id === ID || id === EARLIER ? `<p class="demo-note">${esc(t('demo.note'))}</p>` : '');

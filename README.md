@@ -22,8 +22,7 @@ from a simulated archive: every value in it is made up. The pictures of this
 page are taken offline by [`tools/capture`](tools/capture).</sub>
 
 To see a report before scanning anything, open the sample one from the home
-page: a fictitious site, invented data, every view and every export. The guide
-(`/#/guide`) follows an investigation in it.
+page: a fictitious site, invented data, every view and every export.
 
 ## What a finding looks like
 

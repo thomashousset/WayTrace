@@ -178,8 +178,7 @@ nobody has to wait for a scan, or to have an account, to see what one gives.
 - **Whose.** Nobody's, and the same for everybody: it needs no owner filter.
 
 Run `tools/demo/build.py` again when the extractors or the synthetic site
-change; `--check` says whether it is needed. The guide (`frontend/guide.js`)
-quotes figures of this report, and `tests/test_demo_report.py` checks them.
+change; `--check` says whether it is needed.
 
 ## What changed on a page
 

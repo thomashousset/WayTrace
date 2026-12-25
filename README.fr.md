@@ -24,7 +24,7 @@ page sont prises hors ligne par [`tools/capture`](tools/capture).</sub>
 
 Pour voir un rapport avant de scanner quoi que ce soit, ouvrez celui d'exemple
 depuis l'accueil : un site fictif, des données inventées, toutes les vues et tous
-les exports. Le guide (`/#/guide`) y suit une enquête.
+les exports.
 
 ## À quoi ressemble une trouvaille
 

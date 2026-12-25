@@ -2018,15 +2018,12 @@ const I18N_EN = {
   'demo.note': "Sample report. The company, the people, the keys and the captures are invented, and no archive was asked for anything.",
   'demo.source': "WayTrace sample report",
   'demo.tag': "[INVENTED DATA]",
-  'demo.follow': "Follow an investigation in this report",
   'demo.out': "The values of this report are invented: a search finds nothing, or somebody else.",
   'demo.fav.open': "Open the date of this icon in the sample",
   'demo.fav.notkept': "The sample keeps no copy of this icon",
   'demo.ph.open': "Opens the text the sample keeps of this capture",
   'demo.ph.caps.d': "Oldest first, each compared with the one before it. A date opens the text the sample keeps of the capture.",
   'home.try.say': "A fictitious company, twenty years of invented pages. Nothing to scan, no account.",
-  'home.try.guide': "How to read a report",
-  'nav.guide': "Guide",
   'hint.states': "What these states mean",
   'hint.try': "Searches on this report",
   'hint.q.gone': "leaks that were taken off their page",
@@ -2038,7 +2035,6 @@ const I18N_EN = {
   'hint.text_n': "{n} page(s) can be searched.",
   'hint.case': "Sort the findings as you read them, with a note if you wish. It stays in this browser, and the exports can carry it.",
   'hint.case_keys': "Keys: v, r, x, and c for the note.",
-  'hint.guide': "Guide: an investigation step by step, the states, the search",
   'ph.others': "and {n} more",
   'ph.partial': "The comparison took too long and was stopped: what is below is incomplete.",
   'ph.passed': "{n} capture(s) in between, not comparable",
@@ -4221,15 +4217,12 @@ const I18N = {
     'demo.note': "Rapport d'exemple. L'entreprise, les personnes, les clés et les captures sont inventées, et rien n'a été demandé à une archive.",
     'demo.source': "Rapport d'exemple de WayTrace",
     'demo.tag': "[DONNÉES INVENTÉES]",
-    'demo.follow': "Suivre une enquête dans ce rapport",
     'demo.out': "Les valeurs de ce rapport sont inventées : une recherche ne trouve rien, ou quelqu'un d'autre.",
     'demo.fav.open': "Ouvrir la date de cette icône dans l'exemple",
     'demo.fav.notkept': "L'exemple ne garde pas de copie de cette icône",
     'demo.ph.open': "Ouvre le texte que l'exemple garde de cette capture",
     'demo.ph.caps.d': "De la plus ancienne à la plus récente, chacune comparée à la précédente. Une date ouvre le texte que l'exemple garde de la capture.",
     'home.try.say': "Une entreprise fictive, vingt ans de pages inventées. Rien à scanner, pas de compte.",
-    'home.try.guide': "Comment lire un rapport",
-    'nav.guide': "Guide",
     'hint.states': "Ce que ces états veulent dire",
     'hint.try': "Des recherches sur ce rapport",
     'hint.q.gone': "fuites retirées de leur page",
@@ -4241,7 +4234,6 @@ const I18N = {
     'hint.text_n': "{n} page(s) où chercher.",
     'hint.case': "Triez les trouvailles au fil de la lecture, avec une note si besoin. Tout reste dans ce navigateur, et les exports peuvent le reprendre.",
     'hint.case_keys': "Touches : v, r, x, et c pour la note.",
-    'hint.guide': "Guide : une enquête pas à pas, les états, la recherche",
     'ph.others': "et {n} autre(s)",
     'ph.partial': "La comparaison prenait trop de temps et a été arrêtée : ce qui suit est incomplet.",
     'ph.passed': "{n} capture(s) entre les deux, impossible(s) à comparer",
@@ -4822,7 +4814,6 @@ function applyI18n() {
   // language switch or it keeps the previous language.
   if (document.getElementById('view-legal')?.classList.contains('active')) buildLegalToc();
   if (document.getElementById('view-changelog')?.classList.contains('active')) renderChangelogPage();
-  if (document.getElementById('view-guide')?.classList.contains('active')) Guide.render();
   // The status line under the home page is written by renderHomeStatus, not by
   // a data-i18n attribute, so it kept the previous language until the next poll.
   if (_lastSvc) { try { renderHomeStatus(_lastSvc, _lastArc || {}); } catch (_) {} }
@@ -5584,7 +5575,7 @@ function navigate(hash) {
   const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
-  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'guide']);
+  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms']);
   if (!valid.has(view)) view = 'notfound';
   // An address cut before what it was about (a link copied by half): these
   // pages had nothing to draw, and stayed blank or waiting for good.
@@ -5597,7 +5588,7 @@ function navigate(hash) {
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
-  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'guide', 'notfound'];
+  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'notfound'];
 
   views.forEach(v => {
     const el = $('view-' + v);
@@ -5608,7 +5599,7 @@ function navigate(hash) {
   // new page.
   if (document.activeElement?.closest('.view:not(.active)')) $('wt-main')?.focus({ preventScroll: true });
 
-  [['guide-btn', 'guide'], ['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
+  [['history-btn', 'history'], ['settings-btn', 'config'], ['theme-btn', 'themes']].forEach(([id, v]) => {
     const b = $(id);
     if (!b) return;
     b.classList.toggle('active', view === v);
@@ -5650,8 +5641,6 @@ function navigate(hash) {
     renderThemesPage();
   } else if (view === 'changelog') {
     renderChangelogPage();
-  } else if (view === 'guide') {
-    Guide.render();
   } else if (view === 'config') {
     renderConfigPage();
   } else if (view === 'setup') {
@@ -6073,7 +6062,7 @@ const CHANGELOG_NOTES = [
       "Un scan entier s'enregistre dans un fichier .waytrace et s'ouvre dans un autre WayTrace. Le fichier n'est pas chiffré, et un scan importé le dit partout.",
       "Plus de personnes, d'adresses, de numéros et de comptes sont reconnus, avec moins d'inventions. Deux nouvelles catégories : les noms de machines internes et les numéros d'entreprise européens.",
       "Face à un scan fait avant la 3.2, une valeur peut paraître nouvelle parce que WayTrace la reconnaît maintenant, et non parce que le site a changé. La comparaison le dit, et replie ces valeurs.",
-      "Un rapport d'exemple s'ouvre depuis l'accueil, sans scan, avec un guide qui y suit une enquête pas à pas.",
+      "Un rapport d'exemple s'ouvre depuis l'accueil, sans scan.",
       "Un rapport explique ses états, propose des recherches tirées de ses propres données, et dit quel filtre vide une liste.",
     ], en: [
       "A new view, Cards: what the pages give of one person, one organisation or one machine is put together, and each line says why it is there. Names that look alike are listed apart, and you decide.",
@@ -6082,7 +6071,7 @@ const CHANGELOG_NOTES = [
       "A whole scan is saved in a .waytrace file and opens in another WayTrace. The file is not encrypted, and an imported scan says so everywhere.",
       "More people, addresses, numbers and accounts are recognised, with fewer inventions. Two new categories: internal host names and European company numbers.",
       "Against a scan made before 3.2, a value can look new because WayTrace now recognises it, and not because the site changed. The comparison says so, and folds these values.",
-      "A sample report opens from the home page, without a scan, with a guide that follows an investigation in it step by step.",
+      "A sample report opens from the home page, without a scan.",
       "A report explains its states, offers searches made from its own data, and says which filter leaves a list empty.",
     ] },
   { v: '3.1', date: '2026-12', fr: [

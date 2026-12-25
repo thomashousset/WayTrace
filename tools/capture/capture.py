@@ -280,7 +280,7 @@ SCREENS = (
     Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-scans",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
 
-    # -- the sample report and the guide, on an instance without a scan --------
+    # -- the sample report, on an instance without a scan ----------------------
     Screen("120-sample", "/s/demo", state="empty", sizes=EVERY, expect="#res-meta .demo-note",
            note="The sample report every instance ships: said to be invented under the name of the site."),
     Screen("121-sample-detail", "/s/demo?q=id%3A%3D10.12.4.17", state="empty", scroll="#r2-main@76",
@@ -290,8 +290,6 @@ SCREENS = (
            expect="#r2-main .ph-caps .ph-q", note="The history of a page of the sample."),
     Screen("123-sample-compared", "/compare/demo/demo-2022", state="empty", expect="#view-compare.active .cmp-scans",
            note="The two scans of the sample, three years apart."),
-    Screen("124-guide", "/guide", state="empty", sizes=EVERY, full=True, expect="#guide-body .g-steps li:nth-child(4)",
-           note="The guide: a question answered in the sample, the states, the search, the case file."),
     Screen("125-states-explained", "/s/demo?p=unread", state="empty", sizes=("desktop",), do=("click:.r2-means > summary",),
            expect=".r2-means[open] dd", note="What the states mean, in the rail and over the list of the one chosen."),
     Screen("126-nothing-left", "/s/demo?q=cat%3Aapi_keys%20host%3Astaging&p=removed", state="empty", scroll="#r2-query",
