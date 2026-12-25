@@ -44,7 +44,8 @@ _STATE = """() => {
 # Pressing these on the page they lead to, or in the state they set, rightly
 # changes nothing.
 _STILL = ('.nav-brand', '[aria-current=page]', '.active', '.on', '[aria-selected=true]', '[aria-pressed=true]', ':checked',
-          'input:not([type=checkbox], [type=radio])', 'select', 'a[href^="mailto:"]')
+          'input:not([type=checkbox], [type=radio])', 'select', 'a[href^="mailto:"]',
+          '[data-fk=tm-imp]')      # opens the window of the system, which the page does not see
 
 
 async def explore(p, route, prepare=None, within=None, seen=None):
@@ -109,6 +110,8 @@ _PLACES = {
     "refused": ("/s/{refused}", "seeded"), "expired": ("/s/{expired}", "seeded"), "missing": ("/s/{missing}", "seeded"),
     "report": ("/s/{report}", "seeded"), "sparse": ("/s/{sparse}", "seeded"), "nopage": ("/s/{nopage}", "seeded"),
     "timeline": ("/s/{report}?view=activity", "seeded"), "urls": ("/s/{report}?view=urls", "seeded"),
+    "cards": ("/s/{report}?view=cards", "seeded"), "alike": ("/s/{report}?view=cards&ct=like", "seeded"), "terms": ("/terms", "seeded"),
+    "sample": ("/s/demo", "seeded"), "imported": ("/s/{imported}", "imported"),
     "text": ("/s/{report}?view=text", "seeded"), "marks": ("/s/{report}?view=marks", "seeded"),
 }
 

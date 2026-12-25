@@ -68,6 +68,7 @@ class Capture:
     archive: str = "wayback"
     whole: bool = False             # read to its end, and the page itself: it proves what it lacks
     same_as: int | None = None      # number of the capture read whose content it has
+    kind: str | None = None         # "script", "robots", "sitemap": not a page (services/site_files.py)
 
 
 class CaptureLog:
@@ -83,7 +84,7 @@ class CaptureLog:
         self.by_archive = False
 
     def add(self, timestamp: str, url: str, address: str | None = None, *, read: bool = True,
-            whole: bool = False) -> int:
+            whole: bool = False, kind: str | None = None) -> int:
         """The bit that stands for this capture in ``entry["_on"]``. The same
         capture gives the same bit; it counts as read once it was, whatever
         named it before."""
@@ -97,6 +98,8 @@ class CaptureLog:
         else:
             self.rows[n].read |= read
             self.rows[n].whole |= whole
+        if kind is not None:
+            self.rows[n].kind = kind
         return 1 << n
 
     def belongs_to(self, archive: str) -> None:
@@ -248,6 +251,25 @@ def _sorted_rows(log: CaptureLog, read: bool) -> list[int]:
                   key=lambda i: (rows[i].timestamp, rows[i].url, rows[i].address or ""))
 
 
+def _read_in(rows: list[Capture], shown: dict[str | None, int], on: int) -> list[str] | None:
+    """What showed a value, "page" and the kinds of files, when a file did;
+    None for what only pages showed."""
+    kinds = [kind for kind, bits in shown.items() if kind is not None and on & bits]
+    return (["page"] if on & shown.get(None, 0) else []) + sorted(kinds) if kinds else None
+
+
+def _by_kind(rows: list[Capture]) -> dict[str | None, int]:
+    """kind -> the bits of the captures read that are one; empty when the
+    scan read nothing but pages."""
+    if not any(row.kind for row in rows):
+        return {}
+    bits: dict[str | None, int] = {}
+    for i, row in enumerate(rows):
+        if row.read:
+            bits[row.kind] = bits.get(row.kind, 0) | 1 << i
+    return bits
+
+
 def settle(accum: dict, categories: list[str], known: Known | None = None) -> None:
     """Number the captures read and write on every value what its captures
     say of it. Leaves the table of the captures in ``accum``."""
@@ -269,6 +291,7 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
     # Values that were always seen together hold the same integer: computed
     # once, which is most of a template's links.
     said: dict[tuple, dict] = {}
+    kinds = _by_kind(rows)
     for category in categories:
         for entry in (accum.get(category) or {}).values():
             if not isinstance(entry, dict):
@@ -291,6 +314,9 @@ def settle(accum: dict, categories: list[str], known: Known | None = None) -> No
                 facts = _facts(log, read, seen, named, only_named(on | at))
                 if "1" in seen and not untracked:
                     facts.update((header_judge if headers else judge)(seen))
+                read_in = _read_in(rows, kinds, on) if kinds else None
+                if read_in:
+                    facts["read_in"] = read_in
                 said[on, at, untracked, headers] = facts
             entry.update(facts)
     accum[TABLE] = [[rows[i].timestamp, mask_url_passwords(rows[i].url),

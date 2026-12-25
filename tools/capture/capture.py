@@ -70,6 +70,12 @@ LOADING_MARKERS = (".skel",)
 
 _ACME = "acme-industries.example"
 
+# A list of watched terms as the browser keeps it (frontend/terms.js), in two cases.
+_WATCHED = "wt_terms:" + json.dumps({"v": 1, "groups": [
+    {"name": "Forges 2012", "on": True, "terms": ["Pierre Lefebvre", "+33 1 99 00 12 34", "meridian-outillage.example", "UA-3812345-9", "Nadia Benali"]},
+    {"name": "", "on": True, "terms": ["WordPress", "p.lefebvre@" + _ACME, "10.12.4.17", "nobody@nowhere.example"]}],
+    "searches": [{"name": "Leaks before 2012", "q": "level:leak before:2012"}, {"name": "People, not the press", "q": "cat:email,persons -presse"}]}, separators=(",", ":"))
+
 SCREENS = (
     # -- first run, and an instance that has not scanned anything yet --------
     Screen("01-setup-wizard", "/setup", state="fresh", sizes=EVERY, full=True,
@@ -189,6 +195,8 @@ SCREENS = (
            note="Hidden fields gathered by the form they were sent to, any noted field being a group."),
     Screen("83-report-category-column", "/s/{report}?cat=meta_info", sizes=BOTH, expect="#r2-main td.c-note",
            note="A category open: the column that tells its rows apart, here the property of the meta tag."),
+    Screen("99-report-internal-hosts", "/s/{report}?cat=internal_hosts", sizes=BOTH, expect="#r2-main td.c-note",
+           note="The names of machines of the internal network, with where each was read."),
     Screen("84-report-case-file", "/s/{report}?cat=api_keys", sizes=BOTH, scroll="#r2-main@76",
            do=("click:#r2-main .r2-row:nth-child(3) .r2-open", "click:[data-fk='case:aside']", "click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:check']",
                "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']", "fill:#fd-case-n=Same account as the 2012 dump. Ask the client."),
@@ -197,13 +205,13 @@ SCREENS = (
            expect="#v2-exp-case:not([hidden])", note="The export menu once there is a case file: it can go with the export."),
     Screen("98-report-export-case-report", "/s/{report}?cat=api_keys", sizes=EVERY,
            do=("click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:kept']", "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']",
-               "fill:#fd-case-n=Same account as the 2012 dump. Ask the client.", "press:#fd-case-n=Tab", "click:#finding-drawer .tl-close-btn", "click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(1)"),
-           expect="#export-drawer.open #exp-notes-row:not([hidden])", note="The report made from the kept findings: the formats, which findings, the marking, who signs, the notes."),
-    Screen("98-report-export-stix", "/s/{report}?cat=api_keys", sizes=BOTH,
-           do=("click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:kept']", "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']",
                "fill:#fd-case-n=Same account as the 2012 dump. Ask the client.", "press:#fd-case-n=Tab", "click:#finding-drawer .tl-close-btn", "click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(2)"),
+           expect="#export-drawer.open #exp-notes-row:not([hidden])", note="The report made from the kept findings: the formats, which findings, the marking, who signs, the notes."),
+    Screen("106-report-export-stix", "/s/{report}?cat=api_keys", sizes=BOTH,
+           do=("click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:kept']", "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']",
+               "fill:#fd-case-n=Same account as the 2012 dump. Ask the client.", "press:#fd-case-n=Tab", "click:#finding-drawer .tl-close-btn", "click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(3)"),
            expect="#export-drawer.open #exp-say:not([hidden])", note="The same for STIX 2.1: what becomes an observation, what becomes a note, and that no indicator is made."),
-    Screen("98-report-export-misp", "/s/{report}?cat=api_keys", sizes=BOTH, do=("click:#r2-main .r2-selall", "click:#r2-selbar button:nth-of-type(4)", "click:#exp-format-group input[value=misp]"),
+    Screen("107-report-export-misp", "/s/{report}?cat=api_keys", sizes=BOTH, do=("click:#r2-main .r2-selall", "click:#r2-selbar button:nth-of-type(4)", "click:#exp-format-group input[value=misp]"),
            expect="#export-drawer.open #exp-say:not([hidden])", note="Opened from the selection, for MISP: no organisation to give, the event is that of whoever imports it."),
     Screen("86-report-display-menu", "/s/{report}", sizes=BOTH, do=("click:#r2-display > summary",), expect="#r2-display[open] .dsp input:checked",
            note="The display menu: kind of list, columns, text, strata, filters, detail."),
@@ -216,7 +224,7 @@ SCREENS = (
     Screen("90-report-display-own", "/s/{report}?tier=LEAK", storage=('wt_display:{"cols":["cat","last","page"],"text":"large","strata":"small","rail":"off","detail":"bottom"}',),
            do=("click:#r2-main .r2-row:nth-child(2) .r2-open",), expect="#finding-drawer.open .fd-val",
            note="Other choices: three columns, large text, reduced strata, filters behind a button, the detail at the bottom."),
-    Screen("77-report-found-in-a-field", "/s/{report}?q=form_action%3Aformmail%7Ccheckout%20proprety%3Ax", expect="#r2-main .r2-why",
+    Screen("108-report-found-in-a-field", "/s/{report}?q=form_action%3Aformmail%7Ccheckout%20proprety%3Ax", expect="#r2-main .r2-why",
            note="Rows found by a field noted beside the value, and a field nothing has."),
     Screen("79-report-detail-identifiers", "/s/{report}?q=val%3A%3D10.12.4.17", sizes=EVERY, scroll="#r2-main@76",
            do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-gs table:not([hidden]) tr",
@@ -252,6 +260,14 @@ SCREENS = (
     Screen("105-report-detail-its-page", "/s/{report}?cat=persons&p=removed", scroll="#r2-main@76",
            do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-dl a[href*='view=changes']",
            note="The detail of a name removed: a link to what changed on its page when it went."),
+    Screen("110-report-cards", "/s/{report}?view=cards", sizes=EVERY, full=True, expect="#r2-main .cd-all .cd-row",
+           note="The cards of the report: people, organisations, infrastructure, with what else is on each."),
+    Screen("111-report-cards-to-compare", "/s/{report}?view=cards&ct=like", sizes=EVERY, expect="#r2-main .cd-pairs .cd-row",
+           note="The names that look alike, for the reader to put together or not."),
+    Screen("112-report-card", "/s/{report}?view=cards&ct=person&cf=grant", sizes=EVERY, full=True, do=("click:#r2-main .cd-name",), expect="#r2-main .cd-mem .cd-row",
+           note="The card of a person: why each finding is on it, the names alike, the linked cards, the pages."),
+    Screen("113-report-card-organisation", "/s/{report}?view=cards&ct=org", full=True, do=("click:#r2-main .cd-name",), expect="#r2-main .cd-rel .cd-row",
+           note="The card of the company: its shared mailboxes, the accounts of the same name, its people."),
     Screen("62-report-compare-menu", "/s/{report}", do=("click:#v2-compare-btn",),
            expect="#v2-compare-menu[open] .wt-menu-pop a", note="Compare with…: the other scans of the domain."),
     Screen("70-report-new-leaks", "/s/{report}?tier=LEAK", sizes=EVERY, scroll="#r2-main@76", expect="#r2-main .r2-row",
@@ -263,6 +279,25 @@ SCREENS = (
            expect="#r2-main .r2-row", note="A login written in a URL: the password is masked."),
     Screen("63-compare", "/compare/{report}/{report2}", sizes=EVERY, full=True, expect="#view-compare.active .cmp-scans",
            note="Two scans compared: pages read by each, findings and addresses that differ, and why a value is absent."),
+
+    # -- the sample report, on an instance without a scan ----------------------
+    Screen("120-sample", "/s/demo", state="empty", sizes=EVERY, expect="#res-meta .demo-note",
+           note="The sample report every instance ships: said to be invented under the name of the site."),
+    Screen("121-sample-detail", "/s/demo?q=id%3A%3D10.12.4.17", state="empty", scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-case .fd-note",
+           note="A finding of the sample: what the case file is for, the captures, and no link to an archive."),
+    Screen("122-sample-changes", "/s/demo?view=changes&page=acme-industries.example%2Fteam", state="empty",
+           expect="#r2-main .ph-caps .ph-q", note="The history of a page of the sample."),
+    Screen("123-sample-compared", "/compare/demo/demo-2022", state="empty", expect="#view-compare.active .cmp-scans",
+           note="The two scans of the sample, three years apart."),
+    Screen("125-states-explained", "/s/demo?p=unread", state="empty", sizes=("desktop",), do=("click:.r2-means > summary",),
+           expect=".r2-means[open] dd", note="What the states mean, in the rail and over the list of the one chosen."),
+    Screen("126-nothing-left", "/s/demo?q=cat%3Aapi_keys%20host%3Astaging&p=removed", state="empty", scroll="#r2-query",
+           expect="#r2-main .r2-loosen li", note="Several filters that leave nothing: what each one hides."),
+    Screen("127-page-text", "/s/demo?view=text", state="empty", expect="#pagesearch-results .ps-say",
+           note="The search in the text of the pages, before a word is typed."),
+    Screen("128-searches", "/s/demo", state="empty", do=("click:#r2-qmenu > summary",), expect="#r2-qhelp tr",
+           note="The Syntax menu opens on searches made from the report."),
 
     # -- what the scans have in common ----------------------------------------
     Screen("91-report-across-scans", "/s/{report}?q=scan%3A*", state="related", sizes=EVERY, expect="#r2-main .r2-across",
@@ -281,6 +316,37 @@ SCREENS = (
     Screen("97-history-value-not-found", "/history", state="related", do=("fill:#ms-q=nobody@nowhere.example",), expect="#ms-found .find-note",
            note="A value no scan has: what was searched is said."),
 
+    # -- the watched terms ------------------------------------------------------
+    Screen("130-terms-empty", "/terms", sizes=EVERY, expect="#view-terms.active #tm-in",
+           note="Watched terms, nothing in the list yet."),
+    Screen("131-terms", "/terms", storage=(_WATCHED,), sizes=EVERY, full=True, expect="#tm-body .tm-list tbody tr",
+           note="The list by case, the saved searches, the file."),
+    Screen("132-terms-added", "/terms", storage=(_WATCHED,), do=("fill:#tm-in=Paul Durand", "click:.tm-form button[type=submit]", "click:[data-fk='tm-ask:all']"), expect="#tm-body .tm-ask",
+           note="A term added, and the question asked before everything is erased."),
+    Screen("133-report-watched", "/s/{report}?q=term%3A*", storage=(_WATCHED,), sizes=EVERY, scroll="#r2-main@76", expect="#r2-main .r2-watch",
+           note="The findings that hold a watched term: which one beside each value, and in the rail by case."),
+    Screen("134-report-watched-rail", "/s/{report}", storage=(_WATCHED,), sizes=("mobile",), do=("click:#r2-catbtn", "wait:#r2-rail .r2-rwatch"), expect="#r2-rail.is-open .r2-rwatch",
+           note="On a phone, the same in the sheet of the filters."),
+    Screen("135-report-watched-detail", "/s/{report}?q=term%3A*", storage=(_WATCHED,), sizes=BOTH, scroll="#r2-main@76", do=("wait:#r2-main .r2-watch", "click:#r2-main .r2-row .r2-open"),
+           expect="#finding-drawer.open .fd-watch", note="The detail: the terms it holds, their case, and where they stand."),
+    Screen("136-report-searches-menu", "/s/{report}?q=level%3Aleak", storage=(_WATCHED,), sizes=BOTH, do=("click:#r2-saved > summary",), expect="#r2-saved[open] .tm-keep",
+           note="The searches kept, and the one in the field to keep under a name."),
+    Screen("137-report-texts-asked", "/s/{report}?view=text", storage=(_WATCHED,), sizes=BOTH, scroll="#r2-query@60", expect="#watch-texts [data-fk=tm-read]",
+           note="The text of the pages: what the button does is said before it is pressed."),
+    Screen("138-report-texts-found", "/s/{report}?view=text", storage=(_WATCHED,), sizes=EVERY, full=True, scroll="#r2-query@60", do=("click:#watch-texts [data-fk=tm-read]", "wait:#watch-texts .tm-t"),
+           expect="#watch-texts .tm-t tbody tr", note="The terms found in the texts, by page, with the words around them."),
+    # -- the scripts and other files of a site --------------------------------
+    Screen("140-scope-site-files", "/scope/" + _ACME, sizes=EVERY, full=True,
+           do=("click:#scope-set-files > summary", "click:#scope-files-on"), expect="#scope-files-plan .sc-files tbody tr",
+           note="Its scripts, robots.txt and sitemaps asked for: which will be read, in place of how many pages, what is left out."),
+    Screen("141-report-site-files", "/s/{files}?q=read_in%3Ascript", state="files", sizes=EVERY, scroll="#r2-main@76",
+           expect="#r2-main .r2-infile", note="The values a script gave, found by read_in:script, each saying where it was read."),
+    Screen("142-report-site-files-detail", "/s/{files}?q=read_in%3Ascript&in=api_keys", state="files", sizes=BOTH, scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-val",
+           note="The detail of a key read in a script: where it was read, and the capture of the script that shows it."),
+    Screen("143-report-site-files-cost", "/s/{files}", state="files", do=("click:.r2-scandetails > summary",),
+           expect=".r2-scandetails[open]", note="The scan details: how many files were read, in place of how many pages."),
+
     # -- an instance that offers Common Crawl (off by default) ------------------
     Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
            note="Common Crawl on: the scope page offers a choice of archive."),
@@ -296,6 +362,25 @@ SCREENS = (
            note="A value seen by both archives: each one's dates and occurrences."),
     Screen("69-legal-commoncrawl", "/legal", state="commoncrawl", scroll="#legal-cc@160", expect="#legal-cc:not([hidden])",
            note="The legal page says what Common Crawl reading means, only when it is on."),
+
+    # -- a scan kept in one file ----------------------------------------------
+    Screen("150-archive-save", "/s/{report}", sizes=EVERY, do=("click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:#finding-drawer .tl-close-btn",
+               "click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(1)"),
+           expect="#archive-drawer.open #arc-case", note="Saving the whole scan: what is in the file, that it is in clear, and the case file, not ticked."),
+    Screen("151-archive-saved", "/s/{report}", sizes=BOTH, do=("click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(1)", "click:#arc-go"),
+           expect="#archive-drawer.open .arc-sum", note="Once it is saved: its checksum, to give by another way."),
+    Screen("152-archive-open", "/history", state="imported", sizes=EVERY, do=("click:#hist-import", "archive:#arc-file"),
+           expect="#archive-drawer.open #arc-case", note="Opening a file: what is sent, what it proves, and the notes it carries, not taken by default."),
+    Screen("153-archive-refused", "/history", state="imported", sizes=BOTH, do=("click:#hist-import", "archive:#arc-file=cut", "click:#arc-go"),
+           expect="#archive-drawer.open .arc-say.is-error", note="A file cut short: refused, and why."),
+    Screen("154-archive-opened", "/history", state="imported", sizes=BOTH, do=("click:#hist-import", "archive:#arc-file", "click:#arc-case", "click:#arc-go"),
+           expect="#view-results.active #res-meta .arc-note", note="The same file opened, its notes taken: the report it gives."),
+    Screen("155-report-imported", "/s/{imported}", state="imported", sizes=EVERY, expect="#res-meta .arc-note",
+           note="A report opened from a file: what it is, that nothing proves it, its checksum."),
+    Screen("156-history-imported", "/history", state="imported", sizes=EVERY, expect="#my-scans .hist-row",
+           note="My scans with one that was imported."),
+    Screen("157-compare-imported", "/compare/{report2}/{imported}", state="imported", sizes=BOTH, expect="#view-compare.active .cmp-scans",
+           note="A scan made here compared with one from a file: the table says which."),
 
     # -- the other pages ----------------------------------------------------
     Screen("50-history", "/history", state="live", sizes=EVERY, full=True, expect="#my-scans .hist-row",
@@ -838,7 +923,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _serve(server, lang: str) -> int:
-    server.advance("live")
+    import offline
+    server.advance(offline.STATES[-1])    # every scan the addresses below name exists by then
     print(f"WayTrace, seeded and offline, at {server.base_url}  (Ctrl+C to stop)")
     for screen in SCREENS:
         if screen.state in ("fresh", "empty"):

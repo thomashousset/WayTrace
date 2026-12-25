@@ -121,6 +121,32 @@ def test_a_refused_index_still_serves_an_earlier_answer(monkeypatch):
     assert out["index"]["stale"] is True and out["index"]["total_found"] == 1
 
 
+# --- a certificate this machine does not trust ---------------------------------
+
+def test_a_certificate_not_trusted_is_not_blamed_on_the_archive(monkeypatch):
+    """A Python with no root certificates: the person read that archive.org had
+    refused the request, and three attempts paused every scan."""
+    import ssl
+
+    import routers.scan as scan_module
+    archive = FakeArchive(lambda n, url: aiohttp.ClientConnectorCertificateError(
+        _CK, ssl.SSLCertVerificationError(1, "self-signed certificate in certificate chain")))
+    seen = {}
+
+    async def body(loop):
+        for _ in range(6):
+            try:
+                await scan_module._fetch_index("one.example")
+            except Exception as exc:
+                seen["error"] = exc
+        seen["open"] = archive_health.is_open()
+        seen["rate"] = archive_rate.current_rate_per_minute()
+    _run(monkeypatch, archive, body)
+    assert len(archive.sent) == 6, "one connection each time it is asked: no retry, no fallback"
+    assert not seen["open"] and seen["rate"] == settings.archive_rate_per_minute
+    assert scan_module.classify_failure(seen["error"])[0] == "tls_untrusted"
+
+
 # --- the resume pages -------------------------------------------------------
 
 def _endless_index(n, url):

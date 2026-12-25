@@ -1,0 +1,21 @@
+{
+ "domain": "st-aldhelm-parish.example",
+ "tld": "org.uk",
+ "path": "/who.html",
+ "date": "19970822",
+ "about": "English parish page typed in a PRE block: clergy with titles, numbers with area code in brackets, one address in capitals.",
+ "expect": {
+  "persons": ["Geoffrey Plumtree", "Winifred Oakhurst"],
+  "phones": ["+441632960144", "+441632960158"],
+  "emails": ["VICAR@ST-ALDHELM-PARISH.example", "hall-bookings@st-aldhelm-parish.example"],
+  "addresses": ["2 Church Lane NE49 7QT"]
+ },
+ "either": {
+  "organizations": ["St Aldhelm's Parish Church"],
+  "persons": ["St Aldhelm"]
+ },
+ "never": {
+  "persons": ["Holy Communion", "Book Common Prayer"],
+  "phones": ["1997 08 22"]
+ }
+}

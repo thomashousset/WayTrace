@@ -1,0 +1,20 @@
+{
+ "domain": "aquario-club.example",
+ "tld": "net",
+ "path": "/viewtopic.php?id=733",
+ "date": "20050121",
+ "about": "French aquarium forum on PunBB: a sale with a phone number written in two ways, a Skype name, a real name in a signature.",
+ "expect": {
+  "emails": ["fabrice.lemoigne@poissonrouge.example"],
+  "phones": ["+33639980109", "+33261910188"],
+  "persons": ["Fabrice Lemoigne"],
+  "messaging_handles": ["skype:fab.lemoigne", "yahoo:discus_44"]
+ },
+ "either": {
+  "usernames": ["discus44", "Nemo2000"]
+ },
+ "never": {
+  "persons": ["Juwel Rio", "Aqua Club", "Membre Actif"],
+  "phones": ["180 240 60 50", "2005 01 21"]
+ }
+}

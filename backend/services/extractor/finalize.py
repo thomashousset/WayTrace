@@ -33,6 +33,7 @@ def extract_page_safe(
     html: str, url: str, timestamp: str, domain: str, accum: dict,
     categories: set[str] | None = None,
     response_headers: dict | None = None,
+    file: str | None = None,
 ) -> bool:
     """Extract data from a single page, returning True on success."""
     try:
@@ -40,6 +41,7 @@ def extract_page_safe(
             html, url, timestamp, domain, accum,
             categories=categories,
             response_headers=response_headers,
+            file=file,
         )
         return True
     except Exception as exc:
@@ -212,6 +214,10 @@ def _merge_captures(existing: dict, a: dict) -> None:
                           "last_seen": max(one["last_seen"], other["last_seen"]),
                           "occurrences": max(one["occurrences"], other["occurrences"])}
         existing["sources"] = both
+    if a.get("read_in") or existing.get("read_in"):
+        # What only pages showed says nothing of it.
+        existing["read_in"] = sorted({*(a.get("read_in") or ["page"]), *(existing.get("read_in") or ["page"])},
+                                     key=lambda kind: (kind != "page", kind))
     existing["pages"] = captures.union_pages(existing.get("pages"), a["pages"])
     existing["occurrences"] = captures.count_pages(existing["pages"])
 
@@ -259,7 +265,7 @@ def merge_analytics_ids(result: dict) -> None:
             item = {"type": a.get("platform", ""), "id": a.get("id_value", ""),
                     "pivot_url": a.get("pivot_url", "")}
             for kk in ("first_seen", "last_seen", "occurrences",
-                       "source_url", "source_page_id", "pages", "platform", "sources",
+                       "source_url", "source_page_id", "pages", "platform", "sources", "read_in",
                        *PRESENCE_FIELDS):
                 if kk in a:
                     item[kk] = a[kk]
@@ -347,6 +353,9 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
     ``page["extraction"]``; the key is absent otherwise."""
     if page["html"] is None:
         return False
+    # "script", "robots" or "sitemap" when the capture is one of the files of
+    # the site and not a page (services/site_files.py).
+    file = page.get("file")
     counts_before = {cat: len(accum[cat]) for cat in ALL_CATEGORIES}
     touched: dict[int, dict] = {}
     ctx = TOUCHED.set(touched)
@@ -356,6 +365,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
             page["html"], page["url"], page["timestamp"], domain, accum,
             categories=cat_set,
             response_headers=page.get("response_headers"),
+            file=file,
         )
 
         # These two read the page as downloaded, within the same size limit
@@ -380,12 +390,12 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
                         "alg": jwt_info["alg"],
                         "claims": jwt_info["claims"],
                         "sensitive_claims": list(jwt_info["sensitive_claims"].keys()),
-                        "source": jwt_info["source"],
+                        "source": file if file and jwt_info["source"] == "html" else jwt_info["source"],
                     },
                 )
 
         # Directory listing detection
-        if cat_set is None or "directory_listings" in cat_set:
+        if file is None and (cat_set is None or "directory_listings" in cat_set):
             dirlist = detect_directory_listing(html, page["url"], page["timestamp"])
             if dirlist:
                 month = ts_to_month(page["timestamp"])
@@ -407,7 +417,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
         prefilter.forget_texts()
     # An anti-robot screen, a site down that day, the shell of a JavaScript
     # application: read, and not what the site published at this address.
-    other = not_the_page(page["html"])
+    other = not_the_page(page["html"]) if file is None else None
     if other:
         page["not_the_page"] = other
     else:
@@ -439,7 +449,7 @@ def process_page(page: dict, domain: str, accum: dict, cat_set: set | None,
     # end: not when its extraction failed or hit a limit, nor when its
     # transfer broke off. A value it did not get to was not removed.
     whole = bool(processed and not cut and not page.get("truncated") and not other)
-    bit = captures.log_of(accum).add(page["timestamp"], page["url"], page.get("source_url"), whole=whole)
+    bit = captures.log_of(accum).add(page["timestamp"], page["url"], page.get("source_url"), whole=whole, kind=file)
     for entry in touched.values():
         captures.mark(entry, bit)
     return bool(processed)

@@ -1,5 +1,101 @@
 # Changelog
 
+## v3.2.0
+
+A report now gathers what it knows of one person, one company or one machine,
+marks the names and numbers you follow, and can be kept in a file or handed to a
+colleague. More is found on a page, and a scan can also read the scripts of a
+site. A sample report opens from the home page, without a scan.
+
+**If you run your own instance, read this before updating.**
+
+- Nothing has to change in `.env`, and there is no database migration.
+- A scan can now be opened from a file. `SCAN_IMPORT_ENABLED=0` turns that off; it
+  is always off where `CONFIG_PANEL_ENABLED=0`.
+- More names of people are read (see below), and that category is on by default.
+  If your instance is open to others, decide whether you want it, and say so in
+  your legal page.
+- `/api/example-scan` answers with the sample report where it used to answer 404.
+  `EXAMPLE_SCAN_DOMAIN` still comes first.
+
+**What changed its meaning, if you compare with an older scan.**
+
+- **A value the older scan lacks may have been there all along.** This version
+  recognises more people, addresses, phone numbers and accounts, and drops some
+  that were never one. A scan now records which version read its pages. Against
+  one made before 3.2, a value only one of the two has, on a page both read, is
+  said to be possibly WayTrace's doing and not the site's, and is folded at the
+  end of its list. Dates, numbers of captures and states are compared only where a
+  capture made since the older scan settles them. A category the older scan did
+  not have is listed as not searched.
+- Some values are written another way: `jean@nospam.acme.fr` is now
+  `jean@acme.fr`, an address escaped in a mail link is decoded, a phone number that
+  ended a sentence is whole. A name in capitals, without its accents or with the
+  family name first in capitals is the same person as the name written plainly.
+- Between a scan that read the scripts of the site and one that did not, what
+  the scripts gave is listed as coming from an address the other did not read.
+
+**Cards.** A new view of the report gathers what designates the same person or
+account, the same organisation, the same machine or service account, with its
+dates, its pages and its captures. Each line says why it is there: the same
+identifier, the word of a page, or your own decision. Names that only look alike
+are listed apart, for you to put together or not; nothing is joined on a
+resemblance. Your decisions stay in your browser, with the case file.
+
+**Watched terms.** Keep the names, e-mails, phone numbers, domains and
+identifiers you follow in a list, by case: typed, pasted or read from a file. Each
+report marks the findings that hold one and says which, `term:*` lists them, and a
+button looks for all of them in the text of the archived pages. The list stays in
+your browser, which does the comparing: no term is sent to the server, written in
+the address of a report or put in an HTML export. A search can be kept under a
+name too, and run again on any report.
+
+**The files of a site.** A scan can also read the scripts, `robots.txt` and
+sitemaps the archive kept, where API routes, internal machines and keys are often
+written. It is off by default. They take the place of pages, one in five at most,
+and archive.org gets no more requests than without them, nor does Common Crawl.
+Known libraries are left out, and one capture of each content is read. The scope
+page says which files, and how many pages they replace; in the report,
+`read_in:script` lists what a script gave. `--site-files` on the command line,
+`config.site_files` in the API.
+
+**A scan in one file.** Export, "WayTrace archive…", saves a whole scan: findings,
+captures, addresses, page texts and icons. "Open a file" in My scans opens it in
+any WayTrace, with every view, without asking archive.org for anything;
+`python -m waytrace export` and `import` do the same. The file is not encrypted,
+and holds the secrets and the personal data of the report as they were read. Your
+case file goes with it only if you tick the box; it is added in your browser and
+never sent to the server. An imported scan says everywhere that it is one: the
+checksum tells that a file is the one that was saved, not that what it says is
+true. The format is in `docs/ARCHIVE_FORMAT.md`.
+
+**More found, less invented.** People are read in legal notices, tables and team
+pages, and each says what made it a name. E-mail addresses hidden from robots,
+in words, in pieces or backwards, are put back together. German and Spanish phone
+numbers, postal addresses and companies are read in the text of a page. Two new
+categories make 73: the names of machines of an internal network
+(`srv-files01`, `sql01.corp.acme.local`), and the company numbers of eleven European
+countries other than France, checked where they carry a check digit. On fictional pages
+written for this and kept apart, the values found went from 32% to 83%;
+`python -m tests.extraction_bench` gives the figures category by category. Real
+pages will give less.
+
+**A sample report.** The home page opens a complete report of a
+fictitious company: no scan, no account, no request to an archive. Every view, the
+comparison and the exports work on it. Its data is said to be invented everywhere,
+it stays out of your history and of the searches across your scans, and it cannot
+be saved as an archive. Every
+report now explains its states where they filter, offers searches made from its
+own data, and says which filter leaves a list empty.
+
+**Fixed.** The table of the Syntax menu was empty in English. On a tablet, the
+name of the search field in the bar was cut. Enter in the search of the page texts
+drew its results twice, and took the keyboard off the first ones. A machine
+without root certificates was told that archive.org refused the request, and its
+scans were paused: it is told what is wrong, and `SSL_CERT_FILE` repairs it. The coordinates of
+a drawing passed for French company numbers, and the time a WordPress cache was
+emptied for the version of its plugins.
+
 ## v3.1.0
 
 The report opens on its findings, under a drawing of the site's history, with a

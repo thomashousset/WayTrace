@@ -39,7 +39,7 @@ def test_the_short_run_is_short_and_plays_both_sizes_and_languages(bench):
     class Options:
         only, essential, viewport, lang = None, True, "both", "all"
     turns = bench.plan(Options)
-    assert 10 <= len(turns) <= 45
+    assert 10 <= len(turns) <= 56
     assert {t.size for t in turns} == {"desktop", "phone"} and {t.lang for t in turns} == {"en", "fr"}
     assert len({(t.journey.name, t.size) for t in turns}) == len(turns)
 

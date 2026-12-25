@@ -1,0 +1,20 @@
+{
+ "domain": "rando-valcombe.example",
+ "tld": "fr",
+ "path": "/bureau.htm",
+ "date": "20011004",
+ "about": "Hiking club made with FrontPage: committee table, one name per row, addresses masked in several French ways.",
+ "expect": {
+  "emails": ["president@rando-valcombe.example", "m.lestrade@rando-valcombe.example", "tresorier@rando-valcombe.example", "webmestre@rando-valcombe.example"],
+  "phones": ["+33353010118", "+33353010176", "+33639980134"],
+  "persons": ["Maurice Lestrade", "Josiane Peyrac", "Hervé Quillon", "Sandrine Aubertot"],
+  "linked_documents": ["programme_2001.doc", "bulletin.rtf"]
+ },
+ "either": {
+  "organizations": ["Les Randonneurs de Valcombe"],
+  "addresses": ["Maison des Associations 25320", "3 place de la Mairie 25320"]
+ },
+ "never": {
+  "persons": ["Grande Traversée", "Saint Christophe"]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "domain": "forum-vieilles-meules.example",
+ "tld": "com",
+ "path": "/viewtopic.php?t=1882",
+ "date": "20040614",
+ "about": "phpBB 2 thread about old mopeds: nicknames are not names, one phone and two addresses given in posts.",
+ "expect": {
+  "emails": ["bernardin.kolb@sauterelle-net.example", "meules59@pigeonvole.example"],
+  "phones": ["+33639980177", "+33353010155"],
+  "persons": ["Bernardin Kolb"],
+  "messaging_handles": ["msn:meules59@pigeonvole.example", "icq:118204377", "aim:tontonpiston"]
+ },
+ "either": {
+  "usernames": ["TontonPiston", "GrosCube59", "Bernardin"]
+ },
+ "never": {
+  "persons": ["Gros Cube", "Mar Juin", "Tonton Piston", "Motobécane Bleue"],
+  "phones": ["118204377", "2004 18 42"]
+ }
+}

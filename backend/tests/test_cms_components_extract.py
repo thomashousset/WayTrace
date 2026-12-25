@@ -51,3 +51,9 @@ def test_each_version_is_its_own_finding():
 ])
 def test_no_component_without_a_cms_path(html):
     assert values("cms_components", html) == []
+
+
+@pytest.mark.parametrize("ver", ["1732813633", "20190507", "5f8d0c1ab2"])
+def test_the_time_a_cache_was_emptied_is_no_version(ver):
+    html = f'<link href="/wp-content/themes/hello-elementor/style.css?ver={ver}" rel="stylesheet">'
+    assert values("cms_components", html) == ["wordpress theme hello-elementor"]

@@ -381,7 +381,7 @@ def test_a_favicon_is_an_instance_path_an_embedded_image_or_nothing():
     data = "data:image/png;base64," + base64.b64encode(PNG).decode()
     script = "\n".join([
         "let IS_EXPORT = false;",
-        "let _r2 = { job: { url_id: 'a/b c' } };",
+        "let _r2 = { job: { url_id: 'a/b c' } };", (ROOT / "frontend" / "demo.js").read_text(encoding="utf-8"),
         _line("const FAV_DATA_RE = "), _fn("_r2FavSrc"), _fn("_r2FavArchived"),
         "const src = (m) => _r2FavSrc({ metadata: m });",
         "const out = {",

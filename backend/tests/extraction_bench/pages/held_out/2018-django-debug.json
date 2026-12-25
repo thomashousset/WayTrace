@@ -1,0 +1,25 @@
+{
+ "domain": "api.quillfeather.example",
+ "tld": "com",
+ "path": "/v1/orders/88",
+ "date": "20180411",
+ "about": "Django debug page: settings, a database host, a developer's home directory, library versions.",
+ "expect": {
+  "internal_hosts": ["pg-main-01.quill.internal", "cache01.quill.internal"],
+  "internal_ips": ["10.21.0.14"],
+  "server_paths": ["/home/tobiasr/projects/quill/orders/views.py"],
+  "emails": ["ops@quillfeather.example"],
+  "persons": ["Tobias Ringwald"]
+ },
+ "either": {
+  "subdomains": ["api.quillfeather.example"],
+  "usernames": ["tobiasr"],
+  "emails": ["tobias.ringwald@quillfeather.example"],
+  "server_paths": ["/usr/lib/python3.5/site-packages"]
+ },
+ "never": {
+  "internal_ips": ["2.0.4.1", "3.5.2.0"],
+  "phones": ["1523441234"],
+  "persons": ["Exception Type", "Python Path"]
+ }
+}

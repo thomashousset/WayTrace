@@ -20,9 +20,12 @@ strictly archive-only OSINT tool.
 from __future__ import annotations
 
 import re
+from itertools import chain
 
+from . import prefilter
 from .patterns import (
     QUALIOPI_RE,
+    RCS_DOTTED_RE,
     RCS_RE,
     RNCP_BARE_RE,
     RNCP_URL_RE,
@@ -46,6 +49,11 @@ _FR_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 
+
+# What each of its alternatives holds.
+_FR_CONTEXT_NEEDLES = prefilter.needles((
+    "siren", "siret", "kbis", "insee", "pappers", "infogreffe", "qualiopi", "tva", "rcs", "raison", "social", "immatricul",
+    "entrepreneur"))
 
 _TVA_CONTEXT_RE = re.compile(r"TVA|VAT|intra[\s\-]?com|USt", re.IGNORECASE)
 _TVA_CONTEXT_WINDOW = 40
@@ -125,6 +133,32 @@ def _has_fr_context_near(html: str, pos: int) -> bool:
     return bool(_FR_CONTEXT_RE.search(html[start:pos]))
 
 
+# How far back the start of the tag around a number is looked for.
+_TAG_WINDOW = 4000
+_WORD_RE = re.compile(r"[^\W\d_]{3}")
+
+
+def _in_markup(html: str, pos: int) -> bool:
+    """True when the grouped number at *pos* is part of the markup and not of
+    what the page says.
+
+    ``d="M10 4c242 171 254-3"``: the coordinates of a drawing are written in
+    groups of three digits too, and one in ten satisfies Luhn. A footer that
+    named the head office was enough to let them through: five companies that
+    do not exist on the first real site read. A number glued to a letter or a
+    sign is a coordinate, and so is one inside a tag, but for the sentence a
+    ``<meta>`` carries."""
+    before = html[pos - 1] if pos else ""
+    if before and (before.isalnum() or before in "-.,"):
+        return True
+    start = max(0, pos - _TAG_WINDOW)
+    opened, closed = html.rfind("<", start, pos), html.rfind(">", start, pos)
+    if opened == closed == -1 and start:
+        # Longer than the window: a drawing, unless there are words.
+        return not _WORD_RE.search(html, pos - 80, pos)
+    return opened > closed and html[opened + 1:opened + 2].isalpha() and html[opened + 1:opened + 5].lower() != "meta"
+
+
 def extract_french_business_ids(html: str) -> list[dict]:
     """Return a deduplicated list of French business / training IDs.
 
@@ -136,11 +170,12 @@ def extract_french_business_ids(html: str) -> list[dict]:
 
     # Cheap doc-wide pre-check: skip the expensive near-window scan when
     # the page contains zero French legal terms at all.
-    fr_context_doc = bool(_FR_CONTEXT_RE.search(html))
+    fr_context_doc = prefilter.may_hold(html, _FR_CONTEXT_NEEDLES) and bool(_FR_CONTEXT_RE.search(html))
 
     # SIRET first so a 14-digit run is not also captured as a 9-digit SIREN.
     siret_spans: list[tuple[int, int]] = []
-    for m in SIRET_RE.finditer(html):
+    # Neither number is kept without that context, in any form.
+    for m in SIRET_RE.finditer(html) if fr_context_doc else ():
         digits = _norm(m.group(0))
         if len(digits) != 14:
             continue
@@ -155,6 +190,8 @@ def extract_french_business_ids(html: str) -> list[dict]:
         if not _has_fr_separator(m.group(0)):
             if not (fr_context_doc and _has_fr_context_near(html, m.start())):
                 continue
+        elif not _has_fr_context_near(html, m.start()) and _in_markup(html, m.start()):
+            continue
         elif not fr_context_doc:
             # French formatting alone isn't enough: a 3/3/3-grouped run on a
             # page with zero French legal vocabulary is a reference / order
@@ -167,7 +204,7 @@ def extract_french_business_ids(html: str) -> list[dict]:
         out.append({"type": "siret", "value": digits, "raw": m.group(0), "validated": True})
         siret_spans.append((m.start(), m.end()))
 
-    for m in SIREN_RE.finditer(html):
+    for m in SIREN_RE.finditer(html) if fr_context_doc else ():
         # Skip when this 9-digit run is part of a SIRET we already captured.
         if any(start <= m.start() < end for start, end in siret_spans):
             continue
@@ -182,6 +219,8 @@ def extract_french_business_ids(html: str) -> list[dict]:
         if not _has_fr_separator(m.group(0)):
             if not (fr_context_doc and _has_fr_context_near(html, m.start())):
                 continue
+        elif not _has_fr_context_near(html, m.start()) and _in_markup(html, m.start()):
+            continue
         elif not fr_context_doc:
             # See SIRET above: separator formatting on a non-French page is a
             # grouped reference number, not a SIREN.
@@ -215,7 +254,7 @@ def extract_french_business_ids(html: str) -> list[dict]:
         seen.add(key)
         out.append({"type": "tva_fr", "value": normalized, "raw": raw, "validated": validated})
 
-    for m in RCS_RE.finditer(html):
+    for m in chain(RCS_RE.finditer(html), RCS_DOTTED_RE.finditer(html)):
         city = m.group(1).strip()
         siren_raw = m.group(2)
         siren_digits = _norm(siren_raw)

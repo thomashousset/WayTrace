@@ -1,0 +1,21 @@
+{
+ "domain": "northlight-conf.example",
+ "tld": "org",
+ "path": "/speakers",
+ "date": "20160829",
+ "about": "Conference programme: speaker cards with affiliations, handles, a code-of-conduct contact, times that look like numbers.",
+ "expect": {
+  "persons": ["Oluwaseun Adeyinka", "Marguerite Tollefsen", "Ravi Shanbhag", "Chloé Winterbourne"],
+  "emails": ["conduct@northlight-conf.example", "sponsors@northlight-conf.example"],
+  "phones": ["+16465550177"],
+  "social_profiles": ["twitter:seun_adey", "twitter:mtollef", "github:rshanbhag", "twitter:northlightconf"],
+  "subdomains": ["cfp.northlight-conf.example", "2015.northlight-conf.example"],
+  "analytics_trackers": ["UA-9946604-3"]
+ },
+ "either": {},
+ "never": {
+  "persons": ["Coffee Break", "Machine Learning", "Code Conduct", "Grand Ballroom", "Keynote Speaker", "Opening Remarks"],
+  "phones": ["09 00 10 30 11 00"],
+  "social_profiles": ["twitter:share", "twitter:intent"]
+ }
+}

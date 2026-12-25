@@ -31,6 +31,8 @@ import zlib
 from functools import lru_cache
 from urllib.parse import urlsplit
 
+import synthetic_files
+
 DOMAIN = "acme-industries.example"
 SPARSE_DOMAIN = "quiet-harbour.example"       # three captures, a handful of findings
 NO_PAGE_DOMAIN = "paper-archive.example"      # captures, none of them a page
@@ -360,8 +362,11 @@ def _acme_index() -> tuple[tuple[dict, ...], dict]:
               ("/sitemap.xml", "text/xml"), ("/feed/", "application/rss+xml")]
     for path, mime in extras:
         for ts in _months((2004 + rng.randrange(8), 1 + rng.randrange(12)), (2025, 5), 1 + rng.randrange(3), path):
-            rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}{path}", "status": "200",
-                         "mimetype": mime, "digest": hashlib.sha1((path + ts).encode()).hexdigest()[:32].upper()})
+            text = synthetic_files.body(path, ts, DOMAIN)
+            rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}{path}", "status": "200", "mimetype": mime,
+                         "digest": (hashlib.sha1((path + ts).encode()).hexdigest()[:32].upper() if text is None
+                                    else synthetic_files.digest(text))})
+    rows.extend(synthetic_files.rows(DOMAIN))
     for i in range(260):
         ts = _stamp(2005 + i % 20, 1 + i % 12, f"gone{i}")
         rows.append({"timestamp": ts, "url": f"http://www.{DOMAIN}/old/page-{i}.php",
@@ -720,8 +725,10 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
         if e == 3:
             ld = '<script type="application/ld+json">' + json.dumps([
                 {"@context": "https://schema.org", "@type": "Person", "name": name, "jobTitle": role,
-                 "worksFor": {"@type": "Organization", "name": "Acme Industries SA"}}
-                for name, role, _box, _a, _b in people]) + "</script>"
+                 "worksFor": {"@type": "Organization", "name": "Acme Industries SA"},
+                 # Some give their address there, the others only beside their name.
+                 **({"email": f"mailto:{box}@{DOMAIN}"} if first % 2 else {})}
+                for name, role, box, first, _b in people]) + "</script>"
         return f"L'équipe - {brand}" if e < 3 else f"Leadership team · {brand}", "", f"<h1>Team</h1>{cards}{ld}"
 
     if kind == "about":
@@ -759,7 +766,7 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
                f'<a href="/docs/rapport-annuel-{year - 1}.pdf">Rapport annuel {year - 1}</a>')
         who = next((p for p in PEOPLE if p[1] == "Press Officer" and _on_site(p[3], p[4], year)), None)
         contact = (f'<p class="byline">Contact presse : <span class="author">{who[0]}</span>, '
-                   f'<a href="mailto:{who[2]}@{DOMAIN}">{who[2]}@{DOMAIN}</a>, {PHONES_INTL[2]}</p>' if who else
+                   f'<a href="mailto:{who[2]}@{DOMAIN}">{who[0]}</a>, {PHONES_INTL[2]}</p>' if who else
                    f'<p>Contact presse : <a href="mailto:presse@{DOMAIN}">presse@{DOMAIN}</a></p>')
         return f"Espace presse - {brand}" if e < 3 else f"Newsroom · {brand}", "", f"<h1>Press</h1><ul>{docs}</ul>{kit}{contact}"
 
@@ -1141,6 +1148,9 @@ def page(url: str, timestamp: str) -> dict:
     if int(hashlib.md5((url + timestamp).encode()).hexdigest(), 16) % GAP_EVERY == 0 and path not in ("/", "/checkout"):
         return {**result, "html": None, "error": "http_404"}
     if host == DOMAIN or host.endswith("." + DOMAIN):
+        text = synthetic_files.body(path, timestamp, DOMAIN)
+        if text is not None:
+            return {**result, "html": text, "response_headers": {}}
         if (url, timestamp) not in _acme_index()[1]:
             return {**result, "html": None, "error": "http_404"}
         html, headers = _acme_html(host, path, timestamp)

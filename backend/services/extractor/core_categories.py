@@ -11,6 +11,7 @@ registry.py).
 """
 from __future__ import annotations
 
+from .declared_links import settle_names
 from .registry import KEY, LEGACY, CategorySpec
 
 # The order the older categories run on a page, before the leaks are moved
@@ -127,6 +128,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("value"),
         extract="extract:_cat_emails",
         rules=LEGACY, value_doc="`value`",
+        other_fields="`named` (the names on the links that give the address)",
+        post=settle_names,
     ),
     CategorySpec(
         name="subdomains", level="PIVOT", group="identity",
@@ -232,13 +235,14 @@ CORE: tuple[CategorySpec, ...] = (
         name="persons", level="PIVOT", group="identity",
         label={"en": "Named persons", "fr": "Personnes nommées"},
         description={
-            "en": "Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts.",
-            "fr": "Personnes nommées dans les signatures, méta et JSON-LD. Pivotez vers LinkedIn, les fuites et les organigrammes.",
+            "en": "People the pages name: bylines, JSON-LD, legal notices, team pages, tables, signatures. Pivot to LinkedIn, breaches and org charts.",
+            "fr": "Personnes que les pages nomment : signatures, JSON-LD, mentions légales, pages d'équipe, tableaux. Pivotez vers LinkedIn, les fuites et les organigrammes.",
         },
         fields=(("name", KEY), ("context", "")),
         value=lambda item: item.get("name") or item.get("value"),
         extract="extract:_cat_persons",
         rules=LEGACY, value_doc="`name`",
+        other_fields="`declared` (what the JSON-LD of the person gives: `email`, `phone`, `url`, `job`, `org`)",
     ),
     CategorySpec(
         name="phones", level="PIVOT", group="identity",
@@ -257,8 +261,8 @@ CORE: tuple[CategorySpec, ...] = (
         name="organizations", level="PIVOT", group="identity",
         label={"en": "Organizations", "fr": "Organisations"},
         description={
-            "en": "Organizations declared in JSON-LD / structured data.",
-            "fr": "Organisations déclarées en JSON-LD / données structurées.",
+            "en": "Organizations declared in JSON-LD, and companies named with their legal form in a legal notice.",
+            "fr": "Organisations déclarées en JSON-LD, et sociétés nommées avec leur forme juridique dans des mentions légales.",
         },
         fields=(("name", KEY), ("type", ""), ("url", "")),
         value=lambda item: item.get("name") or item.get("value"),
@@ -270,8 +274,8 @@ CORE: tuple[CategorySpec, ...] = (
         name="addresses", level="PIVOT", group="identity",
         label={"en": "Postal addresses", "fr": "Adresses postales"},
         description={
-            "en": "Postal addresses declared in JSON-LD / structured data.",
-            "fr": "Adresses postales déclarées en JSON-LD / données structurées.",
+            "en": "Postal addresses declared in JSON-LD or written in the page: a street, a postcode, a town.",
+            "fr": "Adresses postales déclarées en JSON-LD ou écrites dans la page : une rue, un code postal, une ville.",
         },
         fields=(("value", KEY), ("street", ""), ("city", ""), ("postal_code", ""), ("country", "")),
         value=lambda item: item.get("value") or ", ".join(filter(None, [item.get("street"), item.get("city")])),

@@ -1,0 +1,22 @@
+{
+ "domain": "tuckahoe-marine.example",
+ "tld": "com",
+ "path": "/about.html",
+ "date": "20000816",
+ "about": "American boat yard: vanity toll-free number, two owners, a counter, a masked address in capitals.",
+ "expect": {
+  "emails": ["DOCKMASTER@TUCKAHOE-MARINE.example", "parts@tuckahoe-marine.example"],
+  "phones": ["+18045550126", "+18045550129"],
+  "persons": ["Wendell Crabtree", "Lorraine Crabtree"],
+  "addresses": ["3310 Old Ferry Rd 23069"],
+  "messaging_handles": ["aim:TuckahoeBoats"]
+ },
+ "either": {
+  "phones": ["+18005552628"],
+  "organizations": ["Tuckahoe Marine"]
+ },
+ "never": {
+  "persons": ["Old Ferry", "Boston Whaler", "Evinrude Johnson"],
+  "phones": ["000184223"]
+ }
+}

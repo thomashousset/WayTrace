@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import html as html_text
 import json
 import re
 from contextlib import asynccontextmanager
@@ -35,8 +36,9 @@ from services.cdx import cached_inventory
 from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
 from services import same_content as by_content
 from services import sources as scan_sources
-from services import page_history, page_lines, strata
+from services import page_history, page_lines, site_files, strata
 from services import value_index
+from services.extractor.version import EXTRACTOR
 from services.scan_scope import categories_searched
 from services.extractor import (
     ALL_CATEGORIES, compute_highlights,
@@ -83,6 +85,16 @@ def _searchable_text(html: str | None, met: set[str] | None = None) -> str:
         return ""
     text = without(lines.replace(page_lines.BREAK, " "), secrets)
     return page_lines.put_back(mask_secrets(mask_url_passwords(text)), lines)[:FTS_MAX_CHARS_PER_PAGE]
+
+
+def _searchable_file(text: str | None, kind: str, met: set[str]) -> str:
+    """What the page index keeps of a file of the site: a robots.txt, line by
+    line. Not a script nor a sitemap: a line of minified code is a whole file,
+    and a list of addresses is in the report."""
+    if kind != site_files.ROBOTS or not text:
+        return ""
+    lines = guards.regex_text(text)[:FTS_MAX_CHARS_PER_PAGE * 2].splitlines()
+    return _searchable_text("<br>".join(map(html_text.escape, lines)), met)
 
 
 # A short one, or one without a digit nor a capital in it, can be a word of the
@@ -150,6 +162,12 @@ _FAILURE_SIGNATURES: tuple[tuple[str, str, str], ...] = (
     ("archive_paused", "refused the connection",
      "Scanning is paused so this server does not get blocked by archive.org. "
      "Try again in a few minutes."),
+    # Not archive.org's doing: the root certificates of this machine, or an
+    # interception on its network.
+    ("tls_untrusted", "certificate not trusted",
+     "This machine does not trust the certificate it received for archive.org, "
+     "so the connection was not opened. Either its root certificates are missing "
+     "(set SSL_CERT_FILE), or something on the network intercepts the connection."),
     # A 403 on the index: the Wayback Machine does not serve this domain.
     ("cdx_refused", "refuses the capture index",
      "Archive.org refuses access to the archives of this domain. Trying again "
@@ -951,7 +969,8 @@ async def _one_of_each(domain: str, config: ScanConfig | None, chosen: list[dict
 
 
 async def _known_captures(domain: str, index: dict | None, packed: bytes | None, config: ScanConfig | None,
-                          selected: list[dict] | None, cc: dict | None, use_wb: bool, pages: list[dict]):
+                          selected: list[dict] | None, cc: dict | None, use_wb: bool, pages: list[dict],
+                          files: list[dict] = ()):
     """The index the scan holds, as evidence of what became of each value
     (services/known_captures.py), or None. A scan handed its captures has the
     index the scope page read, from this server's cache. Nothing is asked of
@@ -965,10 +984,32 @@ async def _known_captures(domain: str, index: dict | None, packed: bytes | None,
         return await asyncio.to_thread(
             known_captures.of_scan, index, packed, config, selected=selected,
             cc_index=(cc or {}).get("result"), cc_address=source_url,
-            read=[p["url"] for p in pages if p.get("html") is not None])
+            read=[p["url"] for p in pages if p.get("html") is not None], files=files)
     except Exception as exc:
         logger.warning("Presence not judged, the captures the scan did not read could not be used: {!r}", exc)
         return None
+
+
+async def _with_files(config: ScanConfig | None, selected: list[dict], same: list[list[dict]],
+                      index: dict | None, use_wb: bool, handed: bool):
+    """(what is read of the site's files, the captures to ask for, those that
+    share a content) of a scan whose captures are chosen. As many captures as
+    before: a file takes the place of a page (services/site_files.py). A scan
+    that did not ask for the files goes through untouched."""
+    if config is None or not config.site_files:
+        return None, selected, same
+    if not use_wb:
+        return site_files.Choice(selected, reason="commoncrawl"), selected, same
+    try:
+        choice = await site_files.choose_for(selected, index, config, handed=handed)
+    except Exception as exc:
+        logger.warning("The files of the site are not read, they could not be chosen: {!r}", exc)
+        return site_files.Choice(selected, reason="error"), selected, same
+    if not choice.files:
+        return choice, selected, same
+    kept = {(p["timestamp"], p["url"]) for p in choice.pages}
+    return (choice, sorted(choice.pages + choice.files, key=lambda s: s["timestamp"]),
+            [g for g in same if (g[0]["timestamp"], g[0]["url"]) in kept])
 
 
 def _merge_sources(pages: list[dict], domain: str, accum: dict, cc_accum: dict | None,
@@ -1041,6 +1082,8 @@ async def _scan_pipeline(
         cdx_result = None
         # Of the captures handed to the scan, those that share a content.
         same: list[list[dict]] = []
+        # Its scripts, robots.txt and sitemaps, when it was asked to read them.
+        files: site_files.Choice | None = None
         if selected_snapshots:
             # Advanced mode: user-selected snapshots ; skip CDX + filter
             await store.update_job(
@@ -1049,6 +1092,7 @@ async def _scan_pipeline(
             inventory, inventory_missing, inventory_age = await _inventory_of_selection(domain)
             snap_list = [{"timestamp": s["timestamp"], "url": s["url"]} for s in selected_snapshots]
             selected, same, cdx_result = await _one_of_each(domain, config, snap_list)
+            files, selected, same = await _with_files(config, selected, same, cdx_result, use_wb, True)
             # What the archive holds, when the index is there to say. The number
             # of captures handed over is not it: "120 of 120 archived pages".
             total_found = (cdx_result or {}).get("total_found")
@@ -1113,6 +1157,7 @@ async def _scan_pipeline(
                         "truncation_reason": None,
                         "date_first_seen": None,
                         "date_last_seen": None,
+                        "extractor": EXTRACTOR,
                         "categories_searched": searched,
                         "scan_duration_seconds": round(time.time() - start, 1),
                         "timings": probe.timings(),
@@ -1128,7 +1173,9 @@ async def _scan_pipeline(
                 return
 
             total_found = cdx_result["total_found"]
-            selected = filtered["selected"]
+            files, selected, same = await _with_files(
+                config, filtered["selected"], same,
+                None if cc is not None and cc["wb_error"] is not None else cdx_result, use_wb, False)
             date_first = filtered["date_first_seen"]
             date_last = filtered["date_last_seen"]
             pages_deduped = filtered.get("pages_deduped", 0)
@@ -1174,6 +1221,7 @@ async def _scan_pipeline(
         # appear on the loading page while pages are still downloading, and the
         # CPU-bound extraction overlaps the (rate-limited, mostly-idle) network wait.
         cat_set = set(categories) if categories else None
+        file_kinds = files.kinds() if files is not None else {}
         accum = new_accum()
         # Of a scan of both archives, Common Crawl's pages are extracted into
         # an accumulator of their own and merged at the end (_merge_sources).
@@ -1244,6 +1292,10 @@ async def _scan_pipeline(
                 _html = p["html"]
                 _work.update(page=i, since=_t0)
                 try:
+                    if file_kinds and p.get("source") != "commoncrawl":
+                        _kind = site_files.reader_of(p, file_kinds)
+                        if _kind is not None:
+                            p["file"] = _kind
                     process_page(p, domain,
                                  cc_accum if (cc_accum is not None and p.get("source") == "commoncrawl")
                                  else accum, cat_set)
@@ -1251,7 +1303,8 @@ async def _scan_pipeline(
                     # visible text the page index stores. The scraper's result
                     # list holds every page until the scan ends, so a 3000-page
                     # scan used to carry all its HTML to the very end.
-                    _text = _searchable_text(_html, secrets_met)
+                    _text = (_searchable_file(_html, p["file"], secrets_met) if p.get("file")
+                             else _searchable_text(_html, secrets_met))
                 except Exception as exc:
                     # One page never costs the scan: counted as not read.
                     logger.warning("Job {}: page {} not extracted: {!r}", job_ref(job_id), p.get("url"), exc)
@@ -1438,7 +1491,8 @@ async def _scan_pipeline(
             accum = _merge_sources(pages, domain, accum, cc_accum, cat_set, cc)
         else:
             mine_subdomains(pages, domain, accum, cat_set)
-        known = await _known_captures(domain, cdx_result, inventory, config, selected_snapshots, cc, use_wb, pages)
+        known = await _known_captures(domain, cdx_result, inventory, config, selected_snapshots, cc, use_wb, pages,
+                                      files.files if files is not None else ())
         results = await asyncio.to_thread(finalize_accum, accum, categories, known)
         files_left_out = known.files.left_out if known is not None and known.files is not None else 0
         cdx_result = known = None
@@ -1603,6 +1657,10 @@ async def _scan_pipeline(
             "pages_same_content": same_content,
             "last_read": last_read(capture_table(accum)),
             "pages_attempted": pages_attempted,
+            # Of a scan asked to read the scripts, robots.txt and sitemaps:
+            # how many, in place of how many pages, and why others were not.
+            # They are counted among the pages above, being requests like them.
+            **({"site_files": site_files.meta_of(files, pages)} if files is not None else {}),
             # How many pages the content search covers, and whether the cap
             # (FTS_MAX_PAGES) left some out, so the report can say so.
             # Pages without visible text are never indexed and do not make
@@ -1613,6 +1671,9 @@ async def _scan_pipeline(
             # it was one long line before, which the comparison of two captures
             # reads another way.
             "text_lines": True,
+            # Which version of the extractors read the pages: two scans made
+            # by two of them differ without the site having changed.
+            "extractor": EXTRACTOR,
             "truncated": truncated,
             "truncation_reason": truncation_reason,
             # Combien d'adresses distinctes ce rapport couvre, et si cette
@@ -2092,7 +2153,9 @@ async def create_scan(body: JobCreate, request: Request):
     # a fresh, denser scan. Scoped to the caller: another account's scan of the
     # same domain is none of their business, and its existence is itself the
     # disclosure.
-    if not body.force and not body.selected_snapshots:
+    # Nor when it asks for the files of the site: the report kept may have been
+    # made without them.
+    if not body.force and not body.selected_snapshots and not (body.config and body.config.site_files):
         from db import find_recent_scan_for_domain
         try:
             existing = await find_recent_scan_for_domain(body.domain, owner_id, source)

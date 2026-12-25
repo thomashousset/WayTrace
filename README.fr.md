@@ -4,7 +4,7 @@
 
 WayTrace lit les pages que la Wayback Machine a gardées d'un domaine et liste ce
 qu'elles exposaient : e-mails, comptes, sous-domaines, clés, adresses internes,
-fichiers, 71 catégories en tout. Chaque valeur est donnée avec la première et la
+fichiers, 73 catégories en tout. Chaque valeur est donnée avec la première et la
 dernière fois qu'elle a été vue, les captures qui la montrent, et ce qu'elle est
 devenue.
 
@@ -21,6 +21,10 @@ Les pages viennent d'archive.org, et de Common Crawl si vous l'activez.
 <sub>Un rapport sur un site qui n'existe pas, `acme-industries.example`, lu dans
 une archive simulée : toutes les valeurs y sont inventées. Les images de cette
 page sont prises hors ligne par [`tools/capture`](tools/capture).</sub>
+
+Pour voir un rapport avant de scanner quoi que ce soit, ouvrez celui d'exemple
+depuis l'accueil : un site fictif, des données inventées, toutes les vues et tous
+les exports.
 
 ## À quoi ressemble une trouvaille
 
@@ -94,6 +98,14 @@ suivante montre ce que contient l'archive, année par année, et laisse choisir 
 profondeur, la période, les sous-domaines, les pages à écarter et les
 catégories. Aucune page n'est téléchargée avant que vous lanciez le scan.
 
+Un scan lit des pages HTML. Sur cette page, « Fichiers du site » (désactivé par
+défaut) lui fait lire aussi les scripts, le `robots.txt` et les sitemaps gardés
+par l'archive, où l'on trouve souvent des routes d'API et des hôtes internes.
+Ils prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas
+une requête de plus. Les bibliothèques connues et les paquets de tiers sont
+écartés. Dans le rapport, `read_in:script` liste les valeurs données par un
+script. En ligne de commande : `--site-files`.
+
 | Profondeur | Captures lues |
 |---|---|
 | Rapide | 12 par an au plus, réparties régulièrement |
@@ -124,7 +136,12 @@ curl localhost:8000/api/s/<url_id>
 
 Les rapports s'exportent en JSON, en JSON Lines, en CSV, ou en un fichier HTML
 qui s'ouvre hors ligne sans serveur dessous ; les adresses du site s'exportent
-en CSV ou en texte. La page fait aussi un rapport des trouvailles que vous avez
+en CSV ou en texte. Le scan entier peut être enregistré dans un fichier
+`.waytrace`, pour le garder après son expiration ou l'ouvrir dans un autre
+WayTrace avec toutes ses vues et sans requête à archive.org (« Mes scans »,
+« Ouvrir un fichier ») : le fichier n'est pas chiffré, et rien ne prouve ce que
+dit un fichier qu'on vous donne
+([docs/ARCHIVE_FORMAT.md](docs/ARCHIVE_FORMAT.md)). La page fait aussi un rapport des trouvailles que vous avez
 retenues, avec leurs dates, leurs captures et vos notes (en Markdown ou sur
 papier), et la même chose en paquet STIX 2.1 ou en événement MISP ; ceux-là sont
 fabriqués dans votre navigateur. Référence complète des points d'entrée :
@@ -168,6 +185,10 @@ python -m waytrace changes <url_id> --page example.com/team
 
 # Les scans qui ont cette adresse, ce compte, ce téléphone ou ce numéro d'entreprise
 python -m waytrace search jeanne.martin@example.com
+
+# Un scan enregistré dans un fichier, puis ouvert ailleurs
+python -m waytrace export <url_id> -o example.waytrace
+python -m waytrace import example.waytrace
 ```
 
 Avec Docker : `docker compose run --rm -T waytrace python -m waytrace scan
@@ -212,18 +233,18 @@ est décrit dans [docs/SCHEMA.md](docs/SCHEMA.md) (en anglais).
 
 ## Ce qui est extrait
 
-71 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`, le nombre
+73 catégories. Tout porte `first_seen`, `last_seen` et `occurrences`, le nombre
 de captures qui le montrent.
 
 | | |
 |---|---|
 | **Identité** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Fuites** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
+| **Fuites** (7) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` `internal_hosts` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Technique et SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Traceurs** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
-| **Signaux d'organisation** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Signaux d'organisation** (5) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` `company_registrations` |
 | **Canaux et partages** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Contenu** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
@@ -281,10 +302,26 @@ scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
 l'est pas, est dans
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
 
+La page Termes suivis, ouverte depuis Mes scans, garde les noms, e-mails,
+téléphones, domaines et identifiants qui vous intéressent, par affaire. Chaque
+rapport marque les trouvailles qui en contiennent un et dit lequel ; `terme:*`
+les liste, et un bouton de la vue Texte des pages les cherche tous dans le texte
+des pages archivées. La liste reste dans votre navigateur, qui compare lui-même :
+aucun terme n'est envoyé au serveur. Des recherches peuvent aussi y être gardées
+sous un nom et relancées sur n'importe quel rapport.
+
 La vue Pages modifiées compare les captures lues de chaque page, d'une à la
 suivante : les lignes retirées et ajoutées, entre quelles dates, et les
 trouvailles parties avec elles. Une date, un compteur ou une ligne seulement
 déplacée sont montrés, sans être comptés.
+
+La vue Fiches réunit ce qui désigne la même personne ou le même compte, la même
+organisation ou le même élément d'infrastructure (un compte publicitaire, un
+bucket, un hôte), avec ses dates, ses pages et ses captures. Chaque trouvaille
+d'une fiche dit pourquoi elle y est : le même identifiant, ou la parole d'une
+page (les données structurées d'une personne, le texte d'un lien vers une
+adresse). Deux noms qui se ressemblent sont seulement montrés côte à côte :
+vous les réunissez ou non, et ce choix reste dans votre dossier.
 
 ## Fonctionnement
 
@@ -297,7 +334,7 @@ déplacée sont montrés, sans être comptés.
                   réutilisées, concurrence plafonnée, sous un régulateur AIMD qui
                   ralentit et met toutes les requêtes en pause quand archive.org
                   le demande
-4. extractor/     71 catégories, expressions régulières et analyse DOM selectolax
+4. extractor/     73 catégories, expressions régulières et analyse DOM selectolax
 5. presence.py    ce que chaque valeur est devenue, d'après les pages lues et l'index
 ```
 
@@ -341,7 +378,8 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
 - **À votre instance** : le domaine, dès que vous cliquez sur Analyser, avant
   même qu'un scan soit lancé ; puis les choix du scan.
 - **À archive.org** : le domaine, pour lister ses captures, puis les pages
-  choisies et 16 icônes au plus. archive.org voit l'adresse de la machine où
+  choisies (ou des scripts, robots.txt et sitemaps à la place de certaines, si
+  vous le demandez) et 16 icônes au plus. archive.org voit l'adresse de la machine où
   tourne WayTrace et un User-Agent : la version de WayTrace, `OPERATOR_CONTACT`
   ou l'adresse de ce projet, et un identifiant de l'instance qui ne change
   jamais. Common Crawl voit la même chose quand un scan le lit.
@@ -361,8 +399,13 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   secrets et les données personnelles qu'elles contiennent, pour qu'un nouveau
   scan ne les redemande pas à archive.org. Elles disparaissent avec le dernier
   scan qui les a lues.
+- **Importé d'un fichier** : ce que contient le fichier est conservé comme un
+  scan fait ici, et disparaît de même. Un fichier que vous enregistrez est à
+  supprimer par vous.
 - **Dans le navigateur** : le thème, la langue, vos choix d'affichage d'un
-  rapport et votre dossier. Rien n'en est envoyé.
+  rapport, votre dossier, vos termes suivis et vos recherches enregistrées. Rien
+  n'en est envoyé ; la page peut joindre le dossier à un fichier `.waytrace`
+  qu'elle enregistre, dans votre navigateur, si vous cochez la case.
 
 Sauf si vous le déplacez, tout est dans le dossier de la base (`/data` sous
 Docker). Un lien suivi depuis un rapport est une visite de votre part : vers
@@ -383,6 +426,7 @@ Les réglages sont dans `.env`. Ceux qui comptent :
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Plafond de captures par scan. `0` le désactive : un grand domaine est alors lu en entier, pendant des heures |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Durée maximale d'un scan |
 | `SCAN_RETENTION_DAYS` | `14` | Durée de conservation d'un scan terminé |
+| `SCAN_IMPORT_ENABLED` | `1` | Ouvrir les scans enregistrés dans un fichier `.waytrace`. Toujours désactivé avec `CONFIG_PANEL_ENABLED=0` |
 | `ALLOWED_HOSTS` | vide | Noms d'hôte auxquels l'instance répond, en plus de localhost et des adresses IP. `*.example.org` couvre les sous-domaines, `*` désactive la vérification |
 | `TRUST_PROXY_HEADERS` | `0` | `1` quand un proxy inverse que vous maîtrisez pose `X-Real-IP` ou `X-Forwarded-For`. À `0`, ces en-têtes sont ignorés |
 | `CORS_ORIGINS` | vide | Autres origines autorisées à appeler l'API depuis un navigateur |

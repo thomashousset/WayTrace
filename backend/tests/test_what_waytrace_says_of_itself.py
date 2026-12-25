@@ -133,6 +133,9 @@ def test_the_changelog_names_the_last_migration():
     entry = text[text.index(f"## v{APP_VERSION}"):]
     entry = entry[:entry.index("\n## v", 5)]
     named = re.findall(r"[Mm]igrations? \(?(?:\d+ (?:to|and) )?(\d+)", " ".join(entry.split()))
+    if "there is no database migration" in " ".join(entry.split()):
+        # Then the last one is that of an earlier release.
+        named = re.findall(r"[Mm]igrations? \(?(?:\d+ (?:to|and) )?(\d+)", " ".join(text.split()))
     assert named and max(map(int, named)) == max(number for number, _ in db.MIGRATIONS)
 
 

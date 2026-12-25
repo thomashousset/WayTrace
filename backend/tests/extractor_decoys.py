@@ -215,6 +215,22 @@ DECOYS: list[dict] = [
      "forbid": {"paste_and_file_hosting": "*"}, "why": "service pages and a short /s/ path", "ref": "CAT-27"},
     {"html": "<p>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad.onion french-onion-soup.onion.recipes</p>",
      "forbid": {"darknet_addresses": "*"}, "why": "an onion address with a wrong checksum, a recipe site", "ref": "CAT-33"},
+    {"html": '<a href="http://contact/">mistyped</a><a href="http://localhost:8080/x">l</a><pre>http://your-server/ docker-compose.local</pre>'
+             "<script>var a=window.app.local,b='user.settings.local',r=new RegExp('\\\\bword\\\\b');</script>"
+             "<p>_ipp._tcp.local org.freedesktop.DBus.Local</p>",
+     "forbid": {"internal_hosts": "*"}, "why": "a mistyped link, a template, properties and services", "ref": "bench"},
+    {"html": "<p>USt-IdNr.: DE994120587. NIF 12345678Z. CIF B99412075. P. IVA 99941205893. Company number to be announced. HRB 12.</p>",
+     "forbid": {"company_registrations": "*"}, "why": "wrong check digits, the identity number of a person", "ref": "bench"},
+    {"html": "<h2>Nos Tarifs</h2><p>Directeur : voir page Contact</p><h3>Service Client</h3><p>Responsable</p>"
+             "<p>Rendez-vous rue du Dr Jean Vasseur, Mme La Présidente. Contact: Grand Palais.</p>"
+             "<table><tr><th>Name</th><th>Price</th></tr><tr><td>Blue Widget</td><td>12</td></tr></table>",
+     "forbid": {"persons": "*"}, "why": "headings, a street, a product", "ref": "bench"},
+    {"html": "<p>Look at the dot com boom. Meet us at acme.com or at some point in the future. LOOK AT WWW.ACME.COM. Click [at] the.below</p>",
+     "forbid": {"emails": "*"}, "why": "prose that says at and dot", "ref": "bench"},
+    {"html": "<p>Hébergeur : Hébergis SAS, 2 quai du Transit, 59100 Roubaix, RCS Lille</p>",
+     "forbid": {"organizations": "*", "addresses": "*"}, "why": "the host's details in a legal notice", "ref": "bench"},
+    {"html": "<p>Tel : du 12/03/2021 au 15/03/2021. Fax 2021. Mobile first since 2012. Phone case ref 1234</p>",
+     "forbid": {"phones": "*"}, "why": "dates and years after a phone word", "ref": "bench"},
     {"html": "<script>ttq.load(pixelId); twq('track','PageView'); var ti = 5;</script>"
              "<p>facebook.com/tr is blocked; clarity.ms/tag/ is the path</p>",
      "forbid": {"analytics_trackers": "*"}, "why": "pixel calls without a literal id", "ref": "CAT-11"},

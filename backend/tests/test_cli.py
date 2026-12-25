@@ -241,10 +241,10 @@ def test_no_option_can_make_a_scan_faster():
     sub = next(a for a in parser._actions if a.dest == "command")
     allowed = {
         "scan": {"-h", "--help", "-v", "--verbose", "-q", "--quiet", "--no-progress", "--depth", "--from", "--to",
-                 "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword", "--category",
+                 "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword", "--site-files", "--category",
                  "-o", "--output", "-f", "--format", "--force", "--no-save", "--keep-partial"},
         "preflight": {"-h", "--help", "-v", "--verbose", "-q", "--quiet", "--no-progress", "--depth", "--from",
-                      "--to", "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword",
+                      "--to", "--cap", "--include-subdomain", "--exclude-subdomain", "--exclude-keyword", "--site-files",
                       "--format"},
     }
     for name, expected in allowed.items():

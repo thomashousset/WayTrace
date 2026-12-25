@@ -25,8 +25,8 @@ def test_a_saved_report_has_no_search_of_the_pages():
 def test_the_arrows_pass_over_the_view_a_saved_report_lacks():
     job = {"url_id": "u1", "domain": "a.example", "status": "completed", "created_at": "2026-12-22T03:00:00", "meta": {"pages_scraped": 1},
            "results": {"emails": [{"value": "a@a.example", "first_seen": "2010-01", "last_seen": "2010-01", "occurrences": 1}], "highlights": []}}
-    walk = """const seen = []; for (let i = 0; i < 6; i++) { page.run("report2ViewKey({ key: 'ArrowRight', preventDefault() {} })"); seen.push(page.run('report2State.view')); } out = seen;"""
-    assert page(walk, job) == ["activity", "urls", "text", "changes", "marks", "cats"]
+    walk = """const seen = []; for (let i = 0; i < 7; i++) { page.run("report2ViewKey({ key: 'ArrowRight', preventDefault() {} })"); seen.push(page.run('report2State.view')); } out = seen;"""
+    assert page(walk, job) == ["cards", "activity", "urls", "text", "changes", "marks", "cats"]
     head = "const page = require(%r).load(%r, { preload: %s });\nlet out;\npage.run('renderPublicScan(window.__WAYTRACE_PRELOAD__)');\n"
     out = run_node(head % (str(PAGE), str(FRONTEND / "app.js"), json.dumps(job)) + walk + "\npage.done(out);")
-    assert out == ["activity", "urls", "marks", "cats", "activity", "urls"]
+    assert out == ["cards", "activity", "urls", "marks", "cats", "cards", "activity"]

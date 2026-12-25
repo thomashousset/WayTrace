@@ -1,0 +1,21 @@
+{
+ "domain": "colegio-valdesauce.example",
+ "tld": "es",
+ "path": "/index.php/equipo-directivo",
+ "date": "20090923",
+ "about": "Spanish school on Joomla 1.5: staff list in a table with a header, two addresses masked, calendar dates.",
+ "expect": {
+  "persons": ["Amparo Villacampa Ruiz", "Ignacio Sorolla Pérez", "Lourdes Etxeberria"],
+  "phones": ["+34910000171"],
+  "emails": ["direccion@colegio-valdesauce.example", "secretaria@colegio-valdesauce.example"],
+  "addresses": ["Calle del Molino, 4 28410"],
+  "linked_documents": ["calendario_2009-2010.pdf"]
+ },
+ "either": {
+  "organizations": ["Colegio Valdesauce"]
+ },
+ "never": {
+  "persons": ["Equipo Directivo", "Educación Infantil", "Jefe Estudios", "Semana Blanca"],
+  "phones": ["2009 2010"]
+ }
+}

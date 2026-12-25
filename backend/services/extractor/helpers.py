@@ -6,7 +6,7 @@ import re
 from contextvars import ContextVar
 from functools import lru_cache
 
-from .patterns import EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_BEGIN, WAYBACK_TOOLBAR_END, WAYBACK_SCRIPT_OPEN_RE, WAYBACK_SCRIPT_SRC_RE, WAYBACK_SCRIPT_CLOSE_RE, WAYBACK_DIV_OPEN_RE, WAYBACK_DIV_CLOSE_RE
+from .patterns import EMAIL_RE, EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_BEGIN, WAYBACK_TOOLBAR_END, WAYBACK_SCRIPT_OPEN_RE, WAYBACK_SCRIPT_SRC_RE, WAYBACK_SCRIPT_CLOSE_RE, WAYBACK_DIV_OPEN_RE, WAYBACK_DIV_CLOSE_RE
 
 
 def ts_to_month(timestamp: str) -> str:
@@ -110,6 +110,32 @@ def jsonld_texts(value) -> list[str]:
     ("telephone": ["+33 1 ...", "+33 6 ..."])."""
     items = value if isinstance(value, (list, tuple)) else [value]
     return [t for t in (jsonld_text(v) for v in items) if t]
+
+
+_LOCAL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-")
+
+
+def email_matches(text: str):
+    """``EMAIL_RE.finditer(text)``, looking at the "@" of the text only: a
+    megabyte of script holds a dozen, and the pattern used to be tried on each
+    of its words."""
+    end = 0
+    at = text.find("@")
+    while at != -1:
+        start = at
+        first = max(end, at - 64)
+        while start > first and text[start - 1] in _LOCAL_CHARS:
+            start -= 1
+        found = None
+        while start < at:
+            found = EMAIL_RE.match(text, start)
+            if found:
+                break
+            start += 1
+        if found:
+            yield found
+            end = found.end()
+        at = text.find("@", max(end, at + 1))
 
 
 _GIT_HOSTS = {"github.com", "gitlab.com", "bitbucket.org", "ssh.dev.azure.com",

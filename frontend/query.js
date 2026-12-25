@@ -19,6 +19,7 @@
      ext:sql  site:cdn.example  folder:/backup/                       repertoire:
      review:kept                what the reader decided of it         dossier:
      scan:*  scan:acme.example  also in another scan, in that one
+     term:*  term:"jane doe"    holds a watched term, that one or one of that case   terme:
      form_action:formmail       that text in a field the extractor noted
      version:*                  the field is there
 
@@ -57,6 +58,7 @@ const Query = (() => {
     range: ['range', 'tranche'],
     review: ['review', 'dossier', 'statut'],
     scan: ['scan', 'scans'],
+    term: ['term', 'terme', 'terms', 'termes'],
   };
   const ALIAS = {};
   for (const [k, names] of Object.entries(FIELDS)) for (const n of names) ALIAS[n] = k;
@@ -329,7 +331,8 @@ const Query = (() => {
      knows, and everything in it is optional: { noted: [field names],
      cats: { key: [names] }, states: [names], levels: [names], reviews: [names],
      scans: [the domains that share a value with it], or false where the other
-     scans cannot be asked,
+     scans cannot be asked, terms: [the watched terms and the names of their
+     cases], or false where there is no list,
      holds(text): whether some value has that text }. */
   function parse(text, ctx) {
     const terms = [], errors = [], c = ctx || {};
@@ -377,6 +380,8 @@ const Query = (() => {
       else if (field === 'review' && k.value !== '*' && unknown(c.reviews)) bad('review', unknown(c.reviews));
       else if (field === 'scan' && c.scans === false) bad('scan');
       else if (field === 'scan' && c.scans && !re && any[0] !== '*' && !any.some(v => c.scans.some(d => (k.exact ? d === v : d.includes(v))))) bad('scan_name');
+      else if (field === 'term' && c.terms === false) bad('term');
+      else if (field === 'term' && c.terms && !re && any[0] !== '*' && !any.some(v => c.terms.some(d => (k.exact ? fold(d) === v : fold(d).includes(v))))) bad('term_name');
       else terms.push(t);
     }
     return { terms, errors };
@@ -385,7 +390,8 @@ const Query = (() => {
   /* read: how to read a finding. value(f) the value, text(f) the folded text
      to search, notes(f) what was noted beside it as [name, text, [parts]],
      cat(f) state(f) level(f) review(f) the folded names each answers to, the
-     key first, scans(f) the domains whose scan has it too, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
+     key first, scans(f) the domains whose scan has it too, terms(f) the watched
+     terms it holds and their cases, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
      its months or null, captures(f) their number, numbers(f) the captures it
      was seen on, facet(f, name) what is worked out from the value (id, shape,
      ext, folder, site, net, range), sharing(words) the set of the captures
@@ -431,6 +437,7 @@ const Query = (() => {
         case 'state': case 'level': return (f) => t.any.some(v => _named(read[t.field](f), v));
         // "*": another scan has it, whichever.
         case 'scan': return (f) => (t.any[0] === '*' ? read.scans(f).length > 0 : among(t, read.scans(f)));
+        case 'term': return (f) => (t.any[0] === '*' ? read.terms(f).length > 0 : among(t, read.terms(f)));
         case 'host': return (f) => read.hosts(f).some(h => host(t, h));
         case 'page': return (f) => among(t, read.pages(f));
         case 'id': case 'shape': case 'ext': case 'folder': case 'site': case 'net': case 'range': return (f) => among(t, read.facet(f, t.field));
@@ -470,6 +477,20 @@ const Query = (() => {
     return [String(text || '').trim(), ...want.filter(w => !had.includes(w))].filter(Boolean).join(' ');
   }
 
-  return { parse, matcher, term, toggle, fold, expression, FIELDS };
+  // Whether the query has all the terms of a piece.
+  function has(text, piece) {
+    const own = _tokens(text).map(k => k.raw);
+    return _tokens(piece).every(k => own.includes(k.raw));
+  }
+  // The query without what it says of a field, "*" excepted, which names nothing.
+  function without(text, field) {
+    const all = _tokens(text), left = all.filter(k => !(k.name && ALIAS[fold(k.name)] === field && k.value !== '*'));
+    return left.length === all.length ? String(text || '') : left.map(k => k.raw).join(' ');
+  }
+
+  // The terms of a query, as they were typed.
+  const split = (text) => _tokens(text).map(k => k.raw);
+
+  return { parse, matcher, term, toggle, has, without, split, fold, expression, FIELDS };
 })();
 if (typeof module !== 'undefined') module.exports = Query;

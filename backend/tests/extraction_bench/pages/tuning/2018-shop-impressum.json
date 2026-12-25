@@ -1,0 +1,24 @@
+{
+ "domain": "teekontor-hallig.example",
+ "tld": "de",
+ "path": "/impressum/",
+ "date": "20180605",
+ "about": "WooCommerce legal notice: sole trader, mobile with (0), dispute-resolution link, consent and pixel ids.",
+ "expect": {
+  "persons": ["Friederike Harmsen"],
+  "emails": ["moin@teekontor-hallig.example"],
+  "phones": ["+494066969410", "+4917640690321"],
+  "addresses": ["Deichstraße 14 a 20459"],
+  "company_ids": ["DE:DE997301644"],
+  "analytics_trackers": ["UA-9944871-3", "994120877530162"],
+  "social_profiles": ["instagram:teekontor.hallig", "facebook:teekontorhallig"]
+ },
+ "either": {
+  "organizations": ["Teekontor Hallig"]
+ },
+ "never": {
+  "persons": ["Allgemeine Geschäftsbedingungen", "Google Analytics", "Grüner Tee"],
+  "phones": ["49201820180605"],
+  "emails": ["info@ec.europa.eu"]
+ }
+}
