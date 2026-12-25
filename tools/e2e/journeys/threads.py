@@ -1,5 +1,5 @@
 """What the reader follows: cards, watched terms, the files of a site, a scan
-kept in a file, the sample report and its guide."""
+kept in a file, the sample report."""
 import gzip
 import json
 import re
@@ -239,8 +239,8 @@ async def a_file_that_is_no_scan(p):
 
 
 @journey(state="empty", essential=True, langs=("en", "fr"))
-async def the_sample_and_its_guide(p):
-    """From the home page of a new instance to the sample, then every step of the guide: each search finds what the step says."""
+async def the_sample(p):
+    """From the home page of a new instance to the sample: every view, said to be invented, and no link to an archive that never had it."""
     await p.open("/")
     await p.click("#home-try-link")
     await p.see("#view-results.active #res-meta .demo-note")
@@ -250,15 +250,6 @@ async def the_sample_and_its_guide(p):
         links = await p.run("() => [...document.querySelectorAll('#view-results a[href]')].map(a => a.getAttribute('href')).filter(h => /web\\.archive\\.org\\/web\\/\\d/.test(h)).slice(0, 3)")
         p.check(not links, f"{tab}: no link to an archive that never had it: {links}")
     p.check(await p.run("() => !document.querySelector(\"#v2-export-menu [onclick*='ScanArchive']\")"), "the sample is not offered as an archive")
-    await p.click("#res-meta .demo-note a")
-    await p.see("#guide-body .g-steps li")
-    await p.covered("#guide-body")
-    await p.shot("guide")
-    links = await p.run("() => [...document.querySelectorAll('#guide-body a[href*=\"?\"]')].map(a => a.getAttribute('href').slice(1))")
-    p.check(len(links) >= 9, "the steps, the searches and the cards")
-    for link in links:
-        await p.open(link)
-        await p.see("#r2-main .r2-row, #r2-main .cd-row")
     # A capture opens here, and says that it is one of the sample.
     await p.open("/s/demo?q=cat%3Aconnection_strings")
     await p.open_row()

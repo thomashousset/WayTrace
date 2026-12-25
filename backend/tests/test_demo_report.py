@@ -273,58 +273,6 @@ def test_a_real_report_is_as_it_was(job):
     assert "invented" not in out["head"] and ARCHIVE + "*/" in out["links"] and demo.WEB not in out["links"]
 
 
-# --- the guide says what the sample shows ------------------------------------
-
-@needs_node
-@pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_steps_of_the_guide_are_true(job, lang):
-    out = page("""
-      const list = (q) => page.run(`(() => { report2State.filter = ${JSON.stringify(q)}; const r = _r2List().rows;
-        return { errors: _r2Q.errors.length, rows: r.map(f => ({ cat: f.category, v: String(f.value), first: f.first_seen, last: f.last_seen, state: _r2State(f),
-          at: (f.metadata || {}).presence_at, n: _r2Captures(f), day: (_r2PagesOf(f)[0] || {}).ts, url: (_r2PagesOf(f)[0] || {}).url })) }; })()`);
-      out.steps = page.run('Guide.STEPS.map(s => s.q)').map(list);
-      out.searches = page.run(`Guide.TEXT.${page.run('LANG')}.searches.map(s => s[0])`).map(list);
-      out.html = page.run('Guide.html()');
-    """, job, lang)
-    for got in out["steps"] + out["searches"]:
-        assert got["rows"] and not got["errors"]
-    strings, address, account, on_page = (s["rows"] for s in out["steps"])
-    text = re.sub(r"<[^>]+>", "", out["html"])
-
-    assert len(strings) == 4
-    leak = next(f for f in strings if f["v"] == "mysql://acme_app:****@10.12.4.17:3306/acme_prod")
-    assert (leak["n"], leak["day"][:8], leak["state"], leak["at"]) == (1, "20120922", "page_gone", "2013-03-16")
-    assert leak["url"].endswith("/debug.php")
-
-    assert len(address) == 5
-    comment = next(f for f in address if f["cat"] == "html_comments")
-    assert comment["v"] == "Debug: db host is 10.12.4.17, replica 10.12.4.18"
-    assert (comment["n"], comment["first"], comment["last"], comment["state"]) == (93, "2010-03", "2016-12", "unread")
-
-    error = next(f for f in account if f["cat"] == "error_messages" and f["v"].startswith("mysql:"))
-    assert "Access denied for user 'acme_app'@'10.12.4.21'" in error["v"]
-    assert error["first"] == "2009-05" and error["url"].endswith("/phpinfo.php")
-
-    assert len(on_page) == 27
-    assert {"api_keys", "cloud_buckets", "url_credentials"} <= {f["cat"] for f in on_page}
-
-    import html as _html
-    said = _html.unescape(text)
-    for piece in (leak["v"], comment["v"], "93 captures", "27 findings" if lang == "en" else "27 trouvailles",
-                  "Page gone" if lang == "en" else "Page disparue", "Not read again" if lang == "en" else "Non relue"):
-        assert piece in said
-
-
-@needs_node
-def test_the_two_languages_of_the_guide_say_the_same_things():
-    text = page("out = page.run('JSON.parse(JSON.stringify(Guide.TEXT))');")
-    en, fr = text["en"], text["fr"]
-    assert set(en) == set(fr)
-    for key in ("steps", "not", "searches"):
-        assert len(en[key]) == len(fr[key])
-    assert [to for to, _ in en["cards_go"]] == [to for to, _ in fr["cards_go"]]
-
-
 def test_the_sample_shows_what_this_version_reads(job):
     """Values read in a script, a robots.txt and a sitemap, a name a page gives
     with its address, a machine of the internal network."""
@@ -389,6 +337,6 @@ def test_split_gives_the_terms_back():
 
 
 def test_nothing_opens_by_itself():
-    for name in ("demo.js", "hints.js", "guide.js"):
+    for name in ("demo.js", "hints.js"):
         source = (FRONTEND / name).read_text(encoding="utf-8")
         assert "setTimeout" not in source and "wtDialogOpened" not in source and "localStorage" not in source

@@ -80,11 +80,11 @@ written for this and kept apart, the values found went from 32% to 83%;
 `python -m tests.extraction_bench` gives the figures category by category. Real
 pages will give less.
 
-**A sample report, and a guide.** The home page opens a complete report of a
+**A sample report.** The home page opens a complete report of a
 fictitious company: no scan, no account, no request to an archive. Every view, the
 comparison and the exports work on it. Its data is said to be invented everywhere,
 it stays out of your history and of the searches across your scans, and it cannot
-be saved as an archive. A guide answers a question in it step by step. Every
+be saved as an archive. Every
 report now explains its states where they filter, offers searches made from its
 own data, and says which filter leaves a list empty.
 

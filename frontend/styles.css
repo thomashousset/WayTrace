@@ -756,8 +756,8 @@
       visibility: hidden;
       pointer-events: none;
     }
-    /* A tablet: the guide took the room of the field. The source is in the
-       footer of the home page. */
+    /* A tablet: room for the field. The source is in the footer of the home
+       page. */
     @media (max-width: 899px) {
       #source-btn { display: none; }
       .nav-btn { padding-inline: var(--sp-2); }
@@ -1444,8 +1444,6 @@
        including the local filter, the category rail and the preferences. */
     body.wt-export .nav-search,
     body.wt-export #history-btn,
-    body.wt-export #guide-btn,
-    body.wt-export .to-guide,
     body.wt-export #account-btn,
     body.wt-export .wt-fabs,
     body.wt-export #r2-vbtn-changes,
@@ -3385,8 +3383,8 @@
        scan: a sentence to read, not a badge. */
     .demo-note { flex-basis: 100%; max-width: none; font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text); }
     .cmp-head + .demo-note { margin-bottom: var(--sp-3); }
-    .demo-note a, .guide a, .dc-page a, .to-guide a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .demo-note a:hover, .guide a:hover, .dc-page a:hover, .to-guide a:hover { text-decoration-color: var(--accent); }
+    .dc-page a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .dc-page a:hover { text-decoration-color: var(--accent); }
     .home-try { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-3); font-size: var(--rd-text); line-height: 1.5; color: var(--text); }
     .home-try .home-sec-link { font-size: inherit; color: var(--text); }
 
@@ -3394,7 +3392,7 @@
     .r2-means > summary { padding: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer; }
     .r2-means > summary:hover { color: var(--text); }
     .r2-means dl { padding: 0 var(--sp-2) var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-snug); }
-    .r2-means dt, .g-states dt { display: flex; align-items: center; gap: var(--sp-2); color: var(--text); }
+    .r2-means dt { display: flex; align-items: center; gap: var(--sp-2); color: var(--text); }
     .r2-means dd { margin: var(--sp-0-5) 0 var(--sp-2); color: var(--text-dim); }
     .r2-loosen { margin: var(--sp-2) 0 0; padding: 0; list-style: none; color: var(--text); font-variant-numeric: tabular-nums; }
     .r2-loosen li { padding: var(--sp-0-5) 0; overflow-wrap: anywhere; }
@@ -3404,27 +3402,7 @@
     #r2-qtry:not(:empty) { margin-bottom: var(--sp-3); }
     #r2-qtry .btn-link { text-align: left; }
     #r2-qtry .t-num { width: 4em; text-align: right; }
-    .to-guide { margin-top: var(--sp-3); font-size: var(--fs-sm); }
-    /* As a line of text, not as an item of the menu it stands in. */
-    .wt-menu-pop .to-guide a { display: inline; padding: 0; background: none; }
-    @media (hover: none) and (pointer: coarse) { .fd-keys, .g-keys { display: none; } }
-
-    /* The guide: read from top to bottom, one column. */
-    .guide > :is(p, ul, ol, dl), .guide li > p { font-size: 15px; line-height: 1.5; color: var(--text); }
-    .guide > p { margin-top: var(--sp-2); }
-    .guide h2 { margin: var(--sp-8) 0 0; font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
-    .guide h3 { margin: var(--sp-5) 0 0; font-size: 15px; font-weight: var(--fw-medium); }
-    .guide :is(ol, ul) { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
-    .guide li { margin-top: var(--sp-2); padding-left: var(--sp-1); }
-    .g-steps li { margin-top: var(--sp-4); }
-    .g-steps li > p + p { margin-top: var(--sp-1); }
-    .guide code { overflow-wrap: anywhere; }
-    .g-states { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-6); margin: var(--sp-3) 0 0; }
-    .g-states dd { margin: 0; }
-    .g-table { width: 100%; margin-top: var(--sp-3); border-collapse: collapse; font-size: var(--fs-base); }
-    .g-table td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: top; line-height: 1.5; color: var(--text); }
-    .g-table td:first-child { width: 45%; padding-right: var(--sp-4); }
-    .g-keys .g-table td:first-child { width: 7em; }
+    @media (hover: none) and (pointer: coarse) { .fd-keys { display: none; } }
 
     /* The page that stands for a capture of the sample (routers/demo.py). */
     .dc-page { max-width: 90ch; padding: var(--sp-8) var(--gutter) var(--sp-12); font-size: 15px; line-height: 1.5; color: var(--text); }
@@ -3434,12 +3412,7 @@
     .dc-links a + a { margin-left: var(--sp-4); }
     .dc-text { margin-top: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--border-subtle); font: var(--fw-regular) var(--fs-sm)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
     @media (max-width: 639px) {
-      .g-states { grid-template-columns: minmax(0, 1fr); gap: 0; }
-      .g-states dd { margin-bottom: var(--sp-2); }
-      .g-table td { display: block; width: auto; }
-      .g-table td:first-child { width: auto; padding: var(--sp-2) 0 0; }
-      .g-table td + td { padding-top: 0; border-top: 0; }
       #r2-qtry .t-num { width: auto; text-align: left; }
       .r2-loosen .btn-link { gap: .4em; }
-      .home-try .home-sec-link, .demo-note a, .r2-means > summary, .to-guide a, .r2-loosen .btn-link, .guide > p > a, .dc-links a { display: inline-flex; align-items: center; min-height: 44px; }
+      .home-try .home-sec-link, .r2-means > summary, .r2-loosen .btn-link, .dc-links a { display: inline-flex; align-items: center; min-height: 44px; }
     }
