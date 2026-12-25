@@ -207,6 +207,66 @@ MIGRATIONS: list[tuple[int, str]] = [
             PRIMARY KEY (url_id, n)
         );
     """),
+    # The captures a scan read, in date order: what the "pages" of its
+    # findings number (services/extractor/captures.py). One row per scan, the
+    # list compressed in it, and not a column of jobs: the listings of scans
+    # read that table and have no use for it. Written in the same transaction
+    # as the results, deleted with the scan (delete_job) and swept with the
+    # expired ones (delete_expired_jobs). A scan saved before has no row.
+    (26, """
+        CREATE TABLE IF NOT EXISTS scan_captures (
+            url_id TEXT PRIMARY KEY,
+            data   BLOB NOT NULL
+        );
+    """),
+    # The archived pages each scan may read from, or leave in, the page cache
+    # (services/page_cache.py): a page stays on disk as long as one scan of
+    # this table that is still stored names it. The key is a hash of the
+    # capture's address, so the table lists no address. Empty unless
+    # PAGE_CACHE_ENABLED. Deleted with its scan (delete_job) and swept with the
+    # expired ones (delete_expired_jobs).
+    (27, """
+        CREATE TABLE IF NOT EXISTS scan_kept_pages (
+            key    BLOB NOT NULL,
+            url_id TEXT NOT NULL,
+            PRIMARY KEY (key, url_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS idx_scan_kept_pages_scan ON scan_kept_pages(url_id);
+    """),
+    # The values of each scan that name somebody or something, for a report to
+    # say which of them the other scans have (services/value_index.py). The
+    # rows of a scan are kept together, under a number of its own rather than
+    # its url_id, which would be written twice in each of its thousands of
+    # rows. The index holds all that a search compares. No owner here: it is
+    # read in jobs. A secret is there by its fingerprint only. Filled by the
+    # scans to come, and by value_index.catch_up for those already stored: the
+    # migration itself reads none, so that a large base starts at once.
+    # Deleted with its scan (delete_job) and swept with the expired ones
+    # (delete_expired_jobs).
+    (28, """
+        CREATE TABLE IF NOT EXISTS scan_index (
+            id       INTEGER PRIMARY KEY,
+            url_id   TEXT NOT NULL UNIQUE,
+            version  INTEGER NOT NULL,
+            kept     INTEGER NOT NULL,
+            left_out INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS scan_values (
+            scan        INTEGER NOT NULL,
+            n           INTEGER NOT NULL,
+            kind        TEXT NOT NULL,
+            norm        TEXT NOT NULL,
+            category    TEXT NOT NULL,
+            at          INTEGER NOT NULL,
+            shown       TEXT,
+            first_seen  TEXT,
+            last_seen   TEXT,
+            presence    TEXT,
+            presence_at TEXT,
+            PRIMARY KEY (scan, n)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS idx_scan_values_norm ON scan_values(norm, kind);
+    """),
 ]
 
 # Migrations whose OperationalError is expected and safe to swallow. v1/v2 ALTER
@@ -221,7 +281,7 @@ _LEGACY_ADHOC_MIGRATIONS: set[int] = {1, 2}
 # "duplicate column name" on the next boot and crash-loop the app). Statements
 # here are only forgiven for the "already applied" errors below, never for a
 # genuine failure.
-_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25}
+_IDEMPOTENT_MIGRATIONS: set[int] = {7, 13, 18, 21, 22, 23, 24, 25, 26, 27, 28}
 _ALREADY_APPLIED = ("duplicate column name", "already exists")
 
 _db_path: str | None = None
@@ -443,9 +503,12 @@ async def save_job(
     completed_at: datetime | None = None,
     user_id: int | None = None,
     source: str | None = None,
+    captures: bytes | None = None,
 ) -> None:
     """Insert or update a job row, preserving is_published/published_at on update.
-    `source` is the archive the scan read (None keeps what the row holds)."""
+    `source` is the archive the scan read (None keeps what the row holds).
+    `captures` is the packed table the "pages" of the results number: saved
+    with them or not at all, since either means nothing without the other."""
     db = await get_db()
     try:
         await db.execute(
@@ -473,6 +536,9 @@ async def save_job(
                 user_id, source,
             ),
         )
+        if captures is not None:
+            await db.execute(
+                "INSERT OR REPLACE INTO scan_captures (url_id, data) VALUES (?, ?)", (url_id, captures))
         await db.commit()
     finally:
         await db.close()
@@ -660,7 +726,9 @@ async def get_job_head(url_id: str) -> dict | None:
 
 async def get_job_raw(url_id: str) -> dict | None:
     """A stored scan as get_job_head gives it, plus `results` as the JSON text
-    it is stored as, in bytes and not parsed (None when there is none).
+    it is stored as, in bytes and not parsed (None when there is none), and
+    `captures`, the packed table of the captures it read (captures.table_json
+    reads it; None on a scan saved before it was kept).
 
     For the callers that hand the results on as they are, or read them in a
     thread: parsing them here costs the event loop 25 ms for 6 MB, and
@@ -668,16 +736,36 @@ async def get_job_raw(url_id: str) -> dict | None:
     db = await get_db()
     try:
         cur = await db.execute(
-            f"SELECT {_HEAD_COLUMNS}, CAST(results AS BLOB) AS results FROM jobs WHERE url_id = ?",
+            f"SELECT {_HEAD_COLUMNS}, CAST(results AS BLOB) AS results,"
+            " (SELECT data FROM scan_captures c WHERE c.url_id = jobs.url_id) AS captures"
+            " FROM jobs WHERE url_id = ?",
             (url_id,))
         row = await cur.fetchone()
         if row is None:
             return None
         raw = _row_to_head(row)
         raw["results"] = bytes(row["results"]) if row["results"] is not None else None
+        raw["captures"] = bytes(row["captures"]) if row["captures"] is not None else None
         return raw
     finally:
         await db.close()
+
+
+async def get_scan_categories(url_id: str) -> list[str] | None:
+    """The categories a scan was launched with, for one that did not record
+    those it searched (services/scan_scope.py). None when its launch named
+    none, which left them to the settings of the instance that day."""
+    db = await get_db()
+    try:
+        cur = await db.execute("SELECT config_json FROM jobs WHERE url_id = ?", (url_id,))
+        row = await cur.fetchone()
+    finally:
+        await db.close()
+    try:
+        asked = (_json.loads(row["config_json"]) if row and row["config_json"] else {}).get("categories")
+    except (ValueError, AttributeError):
+        return None
+    return [c for c in asked if isinstance(c, str)] if isinstance(asked, list) and asked else None
 
 
 async def get_job_by_job_id(job_id: str) -> dict | None:
@@ -731,10 +819,17 @@ async def delete_job(url_id: str) -> bool:
         await _delete_scan_pages(db, url_id)
         await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
         await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
+        await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
+        await db.execute("DELETE FROM scan_kept_pages WHERE url_id = ?", (url_id,))
+        await delete_scan_values(db, url_id)
         await db.commit()
-        return cur.rowcount > 0
+        removed = cur.rowcount > 0
     finally:
         await db.close()
+    # The pages on disk that only this scan had read go with it.
+    from services import page_cache
+    await page_cache.sweep()
+    return removed
 
 
 async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
@@ -751,6 +846,13 @@ async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
         "DELETE FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
         (span[0], span[1], url_id))
     await db.execute("DELETE FROM scan_pages_range WHERE url_id = ?", (url_id,))
+
+
+async def delete_scan_values(db: aiosqlite.Connection, url_id: str) -> None:
+    """Remove a scan from the index of the values the scans share, inside the
+    caller's transaction (services/value_index.py)."""
+    await db.execute("DELETE FROM scan_values WHERE scan IN (SELECT id FROM scan_index WHERE url_id = ?)", (url_id,))
+    await db.execute("DELETE FROM scan_index WHERE url_id = ?", (url_id,))
 
 
 async def save_scan_urls(url_id: str, version: int, data: bytes) -> None:
@@ -811,6 +913,46 @@ async def get_scan_favicons(url_id: str) -> dict[int, tuple[str, bytes]]:
             "SELECT n, content_type, data FROM scan_favicons WHERE url_id = ? ORDER BY n", (url_id,))
         return {int(n): (str(kind), bytes(data)) for n, kind, data in await cur.fetchall()
                 if data is not None}
+    finally:
+        await db.close()
+
+
+async def justify_pages(url_id: str, keys: list[bytes]) -> None:
+    """This scan may read these pages from the page cache, or leave them
+    there: none is deleted for want of a reason while the scan is stored."""
+    db = await get_db()
+    try:
+        await db.executemany("INSERT OR IGNORE INTO scan_kept_pages (key, url_id) VALUES (?, ?)",
+                             [(key, url_id) for key in keys])
+        await db.commit()
+    finally:
+        await db.close()
+
+
+async def pages_justified(keys: list[bytes]) -> set[bytes]:
+    """Those of these pages that a stored scan justifies. Asked of the scans
+    themselves, so that one removed in any other way than delete_job counts
+    as gone."""
+    found: set[bytes] = set()
+    db = await get_db()
+    try:
+        for start in range(0, len(keys), 500):
+            some = keys[start:start + 500]
+            cur = await db.execute(
+                "SELECT DISTINCT p.key FROM scan_kept_pages p JOIN jobs j ON j.url_id = p.url_id"
+                f" WHERE p.key IN ({','.join('?' * len(some))})", some)
+            found.update(bytes(row[0]) for row in await cur.fetchall())
+        return found
+    finally:
+        await db.close()
+
+
+async def forget_kept_pages() -> None:
+    """The page cache was switched off and emptied: what named its pages goes."""
+    db = await get_db()
+    try:
+        await db.execute("DELETE FROM scan_kept_pages")
+        await db.commit()
     finally:
         await db.close()
 
@@ -918,6 +1060,41 @@ async def _next_page_rowid(db: aiosqlite.Connection) -> int:
     return int((await cur.fetchone())[0]) + 1
 
 
+async def list_scan_pages(url_id: str) -> list[tuple[int, str, str]]:
+    """The pages of a scan whose text is kept: (where, timestamp, url), `where`
+    being what read_scan_pages takes."""
+    db = await get_db()
+    try:
+        cur = await db.execute(
+            "SELECT first_rowid, last_rowid FROM scan_pages_range WHERE url_id = ?", (url_id,))
+        span = await cur.fetchone()
+        if span is None:
+            return []
+        # Within the scan's own run of rowids, as in search_scan_pages.
+        cur = await db.execute(
+            "SELECT rowid, timestamp, url FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
+            (span[0], span[1], url_id))
+        return [(int(r[0]), r[1] or "", r[2] or "") for r in await cur.fetchall()]
+    finally:
+        await db.close()
+
+
+async def read_scan_pages(url_id: str, where: list[int]) -> dict[int, str]:
+    """The text kept of these pages of the scan (list_scan_pages), by `where`."""
+    db = await get_db()
+    try:
+        out: dict[int, str] = {}
+        for i in range(0, len(where), 200):
+            some = where[i:i + 200]
+            cur = await db.execute(
+                f"SELECT rowid, text FROM scan_pages_fts WHERE rowid IN ({','.join('?' * len(some))}) AND url_id = ?",
+                (*some, url_id))
+            out.update((int(r[0]), r[1] or "") for r in await cur.fetchall())
+        return out
+    finally:
+        await db.close()
+
+
 async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[dict]:
     """Full-text search within a scan's pages. Returns url/timestamp + a
     highlighted snippet, ranked by relevance (bm25)."""
@@ -959,7 +1136,7 @@ async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[di
         )
         rows = await cur.fetchall()
         return [
-            {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"]}
+            {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"].replace("\n", " ")}
             for r in rows
         ]
     finally:
@@ -1029,6 +1206,11 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
     owner_id=None means the anonymous owner, which is the self-hosted build
     where there are no accounts and every scan is unowned. It does NOT mean
     "any owner"; see find_public_demo_scan for the one deliberate exception.
+
+    A scan that chose pages and read none, or less than one in ten because
+    archive.org refused the others, is not one we have: its empty report used
+    to be handed back for as long as it was kept, 14 days, to whoever asked for
+    the domain again.
     """
     if not domain:
         return None
@@ -1045,6 +1227,12 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
             params.append(owner_id)
         sql += " AND COALESCE(source, 'wayback') = ?"
         params.append(source or "wayback")
+        sql += (" AND NOT (CASE WHEN json_valid(meta) THEN"
+                " COALESCE(json_extract(meta, '$.snapshots_analyzed'), 0) > 0"
+                " AND (COALESCE(json_extract(meta, '$.pages_scraped') = 0, 0)"
+                " OR (COALESCE(json_extract(meta, '$.pages_blocked'), 0) > 0"
+                " AND COALESCE(json_extract(meta, '$.pages_scraped') * 10"
+                " < json_extract(meta, '$.snapshots_analyzed'), 0))) ELSE 0 END)")
         sql += " ORDER BY created_at DESC LIMIT 1"
         cur = await db.execute(sql, params)
         row = await cur.fetchone()
@@ -1114,6 +1302,15 @@ async def delete_expired_jobs() -> int:
         await db.execute("DELETE FROM scan_urls WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         # And their favicons: url_id leads the primary key of both tables.
         await db.execute("DELETE FROM scan_favicons WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And the captures their findings number.
+        await db.execute("DELETE FROM scan_captures WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And what they say of the pages on disk, which page_cache.sweep()
+        # deletes next.
+        await db.execute("DELETE FROM scan_kept_pages WHERE url_id NOT IN (SELECT url_id FROM jobs)")
+        # And the values that made them findable from the other scans.
+        await db.execute("DELETE FROM scan_values WHERE scan IN"
+                         " (SELECT id FROM scan_index WHERE url_id NOT IN (SELECT url_id FROM jobs))")
+        await db.execute("DELETE FROM scan_index WHERE url_id NOT IN (SELECT url_id FROM jobs)")
         await db.commit()
         return deleted
     finally:

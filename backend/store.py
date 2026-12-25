@@ -16,6 +16,7 @@ import json
 import uuid
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
 from loguru import logger
 
@@ -111,12 +112,18 @@ class JobStore:
                 "updated_at": now,
                 "meta": None,
                 "results": None,
+                # The captures the findings' "pages" number, with the results.
+                "pages": None,
                 # Findings counted so far, per category, while the scan runs.
                 # Declared here because update_job only writes the keys a job
                 # already has: undeclared, every count the pipeline published
                 # was dropped and the running-scan screen never showed one.
                 "live_counts": None,
                 "live_preview": None,
+                "live_history": None,
+                # Of the pages counted by the step, those that came from the
+                # page cache. None: it is off (services/page_cache.py).
+                "pages_from_cache": None,
                 # Set by a command-line stop (waytrace --keep-partial): the
                 # download is over, and nothing more is asked of archive.org.
                 "stop_requested": False,
@@ -242,8 +249,11 @@ class JobStore:
                 "updated_at": datetime.now(timezone.utc),
                 "meta": None,
                 "results": None,
+                "pages": None,
                 "live_counts": None,
                 "live_preview": None,
+                "live_history": None,
+                "pages_from_cache": None,
                 "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected,
@@ -265,8 +275,9 @@ class JobStore:
         uid = job.get("user_id")
         return ("u", uid) if uid is not None else ("ip", job.get("client_ip"))
 
-    async def take_next(self) -> str | None:
-        """Promote one waiting job to active if a slot is free.
+    async def take_next(self, ready: Callable[[dict], bool] | None = None) -> str | None:
+        """Promote one waiting job to active if a slot is free. With `ready`,
+        only a job it accepts; the others keep their place.
 
         Fair scheduling: among waiting jobs, pick the one whose owner currently
         has the fewest active scans (tie broken by queue arrival order). This
@@ -285,11 +296,15 @@ class JobStore:
             best_jid = None
             best_load = None
             for jid in self.waiting:  # deque preserves arrival order
+                if ready is not None and not ready(self._jobs.get(jid) or {}):
+                    continue
                 load = active_by_owner.get(self._owner_key(self._jobs.get(jid)), 0)
                 if best_load is None or load < best_load:
                     best_jid, best_load = jid, load
                     if load == 0:
                         break  # cannot do better than an idle owner
+            if best_jid is None:
+                return None
             self.waiting.remove(best_jid)
             self.active.append(best_jid)
             return best_jid
@@ -363,6 +378,10 @@ class JobStore:
             if job.get("status") == "cancelled":
                 fields.pop("status", None)
                 fields.pop("step", None)
+            if "progress" in fields:
+                # The bar never goes back: a download can have a second round
+                # (services/same_content.py), counted from one again.
+                fields["progress"] = max(fields["progress"] or 0, job.get("progress") or 0)
             for key, value in fields.items():
                 if key in job or key == "completed_at":
                     job[key] = value

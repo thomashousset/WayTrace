@@ -87,7 +87,7 @@ def test_the_header_counts_the_categories_of_the_report_it_heads():
     personal = _job({"usernames": [_item("jdoe")], "bank_details": [_item("FR76 0000")],
                      "emails": [_item("b@a.example")]})
     body = """
-const said = (id) => page.text(id).match(/in (\\d+) of (\\d+) categories/);
+const said = (id) => page.text(id).match(/(\\d+) of (\\d+) categories/);
 page.win.__a = %s; page.win.__b = %s;
 const out = {};
 // First report of the session: _r2 still empty when the header is drawn.
@@ -130,14 +130,14 @@ def test_a_value_with_dollar_signs_is_shown_whole_in_its_tooltip():
 const v = %s;
 const html = page.run(`_r2Cut(${JSON.stringify(v)}, 40)`);
 const title = /title="([^"]*)"/.exec(html)[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-page.run(`report2State.filter = ${JSON.stringify('$&x$$')}`);
+page.run(`report2State.pick = { title: ${JSON.stringify('$&x$$')}, cat: 'emails', values: new Set() }`);
 const tok = page.run(`report2RenderTokens(); document.getElementById('r2-tokens').innerHTML`);
 page.done(({ title, tok }));
 """ % json.dumps(v)
     out = _page(body)
     assert out["title"] == "Full value: " + v
     label = re.search(r'aria-label="([^"]*)"', out["tok"]).group(1)
-    assert label.endswith("&quot;$&amp;x$$&quot;"), label
+    assert label.endswith("$&amp;x$$"), label
 
 
 def test_no_value_from_a_page_is_used_as_a_replacement_string():

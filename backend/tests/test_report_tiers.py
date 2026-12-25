@@ -65,10 +65,10 @@ def test_a_running_scan_does_not_guess_levels():
 
 
 def test_highlights_are_written_from_their_key():
-    card = _fn("_r2HighlightsCard")
-    assert "_r2HlText(h, 'title')" in card and "_r2HlText(h, 'tip')" in card
-    # The detail is a few values: shown in every language.
-    assert "(h.detail ? " in card
+    table = _fn("report2MarksHTML")
+    assert "_r2HlText(h, 'title')" in table and "_r2HlText(h, 'tip')" in table
+    # The detail stands in for the values a highlight does not list.
+    assert "esc(h.detail || '')" in table
     text = _fn("_r2HlText")
     # An unknown key, or a scan from before keys, keeps the server's English
     # (its plurals made to agree, _plural).

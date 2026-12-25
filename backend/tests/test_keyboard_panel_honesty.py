@@ -35,5 +35,6 @@ def test_panel_documents_at_least_the_core_shortcuts():
 def test_every_documented_shortcut_is_implemented():
     handled = _handled_keys()
     handled.add("Esc")  # written Escape in the handler
-    dead = [k for k in _documented_keys() if k not in handled]
+    # A line may document two keys ("j k").
+    dead = [k for line in _documented_keys() for k in line.split() if k not in handled]
     assert dead == [], f"the panel promises keys nothing implements: {dead}"

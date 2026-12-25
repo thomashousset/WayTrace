@@ -34,7 +34,7 @@ def test_favicons_are_named_by_url() -> None:
         {"url": "https://example.com/old.ico", "first_seen": "2001-03",
          "last_seen": "2002-06", "occurrences": 4, "presence": "removed"},
         {"url": "https://example.com/new.ico", "first_seen": "2002-07",
-         "last_seen": "2009-06", "occurrences": 9},
+         "last_seen": "2009-06", "occurrences": 9, "appeared": "proved"},
     ]}
     assert _values_for(results, "favicons") == ["https://example.com/old.ico", "https://example.com/new.ico"]
 

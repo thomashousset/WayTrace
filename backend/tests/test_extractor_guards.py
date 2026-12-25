@@ -115,7 +115,7 @@ def test_an_oversized_inline_script_is_read_up_to_the_limit(monkeypatch):
     monkeypatch.setattr(guards, "MAX_REGEX_TEXT_CHARS", 2_000)
     script = 'var a="https://api.acme-corp.fr/v1/first";' + "x=1;" * 800 + 'var b="https://api.acme-corp.fr/v1/second";'
     page, accum = _run(f"<html><body><script>{script}</script></body></html>")
-    urls = set(accum["js_urls"])
+    urls = {u["url"] for u in accum["js_urls"].values()}
     assert "https://api.acme-corp.fr/v1/first" in urls and "https://api.acme-corp.fr/v1/second" not in urls
     assert page["extraction"]["truncated"] is True
 
@@ -137,7 +137,8 @@ def test_a_page_adds_a_bounded_number_of_values_per_category(monkeypatch):
         "truncated": False, "partial": False, "skipped_categories": [], "dropped_values": {"emails": 40},
     }
     # What is kept is a normal entry, with its source page.
-    entry = accum["emails"]["agent00000@acme-corp.fr"]
+    entry = finalize.finalize_accum(accum)["emails"][0]
+    assert entry["value"] == "agent00000@acme-corp.fr" and entry["pages"] == "1"
     assert entry["occurrences"] == 1 and entry["source_url"].endswith("/p")
 
 
@@ -293,16 +294,17 @@ def _presence_after(second_page_is_cut: bool, monkeypatch, clock) -> str | None:
         _slow(monkeypatch, clock, "api_keys", 60.0)
     process_page(later, DOMAIN, accum, None, {})
     assert ("extraction" in later) is second_page_is_cut
-    (entry,) = finalize.finalize_accum(accum)["emails"]
+    known = finalize.Known.of_pages([first, later], DOMAIN)
+    (entry,) = finalize.finalize_accum(accum, known=known)["emails"]
     return entry.get("presence")
 
 
 def test_a_page_cut_short_does_not_prove_that_a_value_was_removed(monkeypatch, clock):
     """"Removed" means every page that carried the value was read again later
     without it. A later capture whose e-mail category was skipped did not
-    read it: no claim."""
+    read it: it counts among the captures nobody read."""
     assert _presence_after(False, monkeypatch, clock) == "removed"
-    assert _presence_after(True, monkeypatch, clock) is None
+    assert _presence_after(True, monkeypatch, clock) == "unread"
 
 
 def test_extract_page_returns_the_same_report(monkeypatch):

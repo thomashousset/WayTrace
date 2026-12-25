@@ -28,7 +28,7 @@ def _en(key: str) -> str:
 
 def test_the_inventory_is_a_view_of_the_report_kept_in_the_address():
     assert 'id="r2-vbtn-urls"' in INDEX and "report2SetView('urls')" in INDEX
-    assert "p.get('view') === 'urls' ? 'urls'" in _fn("_r2ReadUrlState")
+    assert "['r2-vbtn-urls', 'urls']" in APP and "R2_VIEWS.some(" in _fn("_r2ReadUrlState")
     assert "_urlsWriteParams(p)" in _fn("_r2UrlQuery")
     read = _fn("_urlsReadParams")
     # What comes from the address is checked before it reaches a handler.
@@ -102,3 +102,14 @@ def test_a_cut_list_is_asked_again_alone_up_to_a_thousand():
 
 def test_the_removals_lead_the_transitions():
     assert "'live->removed'" in _fn("_cmpUrls")
+
+
+def test_what_only_one_scan_read_is_folded_and_counted():
+    # Fifty images "page not read again" opened the comparison: a difference of
+    # reading, not of the site. They are the last line of their category.
+    assert "'not_reread', 'not_listed'" in APP[APP.index("const CMP_SILENT"):][:80]
+    table = _fn("_cmpTable")
+    assert table.index("silent(c.appeared), urls, true") > table.index("_cmpRows('changed'")
+    assert "{n}" in _en("cmp.silent") and "says nothing" in _en("cmp.silent")
+    # The four counts of a category are columns, and each head sorts by its own.
+    assert "cmpSort(${jsArg(k)})" in _fn("_cmpFindings") and "_cmp.sort === k" in _fn("cmpSort")

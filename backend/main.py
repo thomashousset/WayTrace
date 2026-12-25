@@ -25,27 +25,15 @@ from loguru import logger
 
 from config import settings, APP_VERSION
 from db import init_db
-from routers import health, scan
+from routers import changes, health, scan
 from routers import public as public_router
+from routers import crossscan as crossscan_router
+from services import log_files
 from services.background_tasks import queue_worker_loop, cleanup_loop
 from store import store
 
 
-def _log_file_path() -> Path | None:
-    """Where the persistent log goes, or None if we cannot write one.
-
-    Beside the database, which is the only directory a deployment guarantees to
-    keep. The container's stdout log is attached to the container, so rebuilding
-    the image destroys it: that is how the record of twenty-three failed scans
-    was lost. Never fatal, a container that cannot write a log must still serve.
-    """
-    try:
-        base = Path(settings.log_dir) if settings.log_dir else \
-            Path(settings.database_url).expanduser().resolve().parent / "logs"
-        base.mkdir(parents=True, exist_ok=True)
-        return base / "waytrace.log"
-    except OSError:
-        return None
+_log_file_path = log_files.path
 
 
 # The level the sinks were last opened with (see the lifespan).
@@ -54,6 +42,7 @@ _sinks_level: dict[str, str] = {}
 
 def _configure_logging() -> None:
     logger.remove()
+    logger.configure(patcher=log_files.clean)
     _sinks_level["level"] = settings.log_level
     fmt = (
         "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
@@ -71,20 +60,19 @@ def _configure_logging() -> None:
     # Retention deliberately tracks the scan retention window rather than being
     # generous: these lines name the domains that were scanned, and on this
     # service a domain is an investigation target. The log must not outlive the
-    # scan it describes. 0 retention days (self-host "keep forever") means no
-    # deletion here either.
+    # scan it describes: a file a day, deleted by the hourly cleanup
+    # (services/log_files.py). 0 retention days (self-host "keep forever")
+    # means no deletion here either.
     #
     # It carries no url_id: uvicorn's access log is a stdlib logger writing
     # straight to stdout, it never reaches this sink, and it is switched off in
     # the image anyway.
     path = _log_file_path()
     if path is not None:
-        days = settings.scan_retention_days
         try:
             logger.add(
                 path, format=fmt, level=settings.log_level,
-                rotation="20 MB",
-                retention=(f"{days} days" if days > 0 else None),
+                rotation=log_files.DailyOrFull(),
                 compression="gz", encoding="utf-8", diagnose=False,
             )
         except OSError as exc:
@@ -549,7 +537,7 @@ _CSP = (
 # kept by a browser or by a cache in between outlives the scan it describes,
 # and would still be served after the scan was deleted.
 _TOKEN_PREFIXES = ("/s/", "/api/s/", "/api/jobs/")
-_TOKEN_PATHS = ("/api/scan", "/api/local-scans")
+_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search")
 
 
 @app.middleware("http")
@@ -581,6 +569,8 @@ app.add_middleware(_HostGuardMiddleware)
 app.include_router(scan.router)
 app.include_router(health.router)
 app.include_router(public_router.router)
+app.include_router(crossscan_router.router)
+app.include_router(changes.router)
 from routers import selfhost_config as selfhost_config_router
 app.include_router(selfhost_config_router.router)
 
@@ -650,14 +640,13 @@ async def serve_security_txt():
     # self-hosted install that bothered to configure a contact.
     base = (getattr(settings, "public_base_url", "") or "").rstrip("/")
     lines = [
-        "# WayTrace is one small server run by one person.",
+        # Whoever runs this instance is not the author of WayTrace: nothing is
+        # said here in their name.
+        "# This is an instance of WayTrace, run by the contact below.",
         "#",
-        "# Reports are welcome and a person answers them. If you want to test",
-        "# actively, say so first so we can agree a scope: the scans on this",
-        "# server are investigations in progress that belong to the people who",
-        "# ran them, and that data is not mine to gamble with.",
-        "#",
-        "# There is no bounty. There is credit, and a straight answer.",
+        "# Before testing it actively, write first to agree a scope: the scans",
+        "# on this server belong to the people who ran them.",
+        "# A flaw in WayTrace itself goes to the project (see Policy).",
         f"Contact: {uri}",
         f"Expires: {expires}",
         "Preferred-Languages: en, fr",
@@ -738,6 +727,23 @@ async def serve_styles(request: Request):
 @app.get("/app.js", include_in_schema=False)
 async def serve_app_js(request: Request):
     return _entry_response(request, *_entry_file(FRONTEND_DIR / "app.js"), "text/javascript")
+
+
+# What app.js is built on, loaded before it, revalidated and compressed like it:
+# the reader's display (first, so that a report is drawn with it),
+# the drawing of the strata, the bars per year, the language of the search
+# field, the drawings outside a report, the pivots, the case file the reader
+# keeps in the browser, the eras of a site, what the scans have in common, the
+# exports made from the case file, the history of its pages.
+def _serve_module(name: str):
+    async def serve(request: Request):
+        return _entry_response(request, *_entry_file(FRONTEND_DIR / name), "text/javascript")
+    return serve
+
+
+for _name in ("display.js", "strata.js", "years.js", "query.js", "scenes.js",
+              "pivots.js", "casefile.js", "eras.js", "crossscan.js", "caseexport.js", "pagehistory.js"):
+    app.get(f"/{_name}", include_in_schema=False)(_serve_module(_name))
 
 
 # index.html is read once at import; each request re-injects the instance

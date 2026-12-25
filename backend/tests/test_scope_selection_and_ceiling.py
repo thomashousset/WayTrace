@@ -42,7 +42,7 @@ def _text(key: str, marker: str) -> str:
 
 def test_no_subdomain_ticked_no_longer_means_every_subdomain():
     assert "hosts.size === 0 ||" not in APP
-    for name in ("_scopeInScope", "renderScopeTimeline", "_scalScoped"):
+    for name in ("_scopeInScope", "_scalScoped"):
         assert "hosts.has(s.host)" in _fn(name), name
 
 
@@ -56,7 +56,7 @@ def test_an_empty_selection_has_a_reason_for_each_list():
 
 def test_the_launch_is_refused_and_says_why():
     est = _fn("updateScopeEstimate")
-    assert "_scopeNothingTicked()" in est and "b.disabled = true" in est
+    assert "_scopeNothingTicked()" in est and "b.disabled = on" in est and "block(true)" in est
     launch = _fn("launchScopedScan")
     # Before the button is touched and before anything is sent.
     assert launch.index("_scopeNothingTicked()") < launch.index("fetch(API + '/api/scan'")

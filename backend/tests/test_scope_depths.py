@@ -6,7 +6,9 @@
   beside it (UX-19). Three choices now, each in pages and minutes, measured
   on the domain, and Standard is the default.
 - The settings were 2,000 px above the count and the button that reflect them
-  (UX-24): the summary and the button now sit together, in view.
+  (UX-24): the count and the button sit together, in view.
+- The three depths were three cards, read one after the other: they are three
+  lines of a table, their pages and minutes one under the other.
 """
 import re
 from pathlib import Path
@@ -49,19 +51,27 @@ def test_a_depth_over_the_ceiling_cannot_be_picked_and_says_why():
     assert "n > _scopeCap" in body and "inp.disabled" in body and "scope.depth.over" in body
 
 
+def test_the_depths_are_compared_in_a_table():
+    table = INDEX[INDEX.index('id="scope-depth"'):INDEX.index('id="scope-depth-rows"')]
+    assert table.count('<th scope="col"') == 4 and 'role="radiogroup"' in table
+    rows = _fn("_renderScopeDepths")
+    # A radio per line, described by what the depth brings; the line picks it too.
+    assert 'type="radio" name="scope-depth"' in rows and "aria-describedby" in rows
+    assert "inp.disabled" in _fn("scopeDepthRow")
+
+
 def test_the_count_and_the_button_sit_together_and_stay_in_view():
     aside = INDEX[INDEX.index('id="scope-output"'):]
     aside = aside[:aside.index("</aside>")]
     assert 'id="scope-estimate"' in aside and 'id="scope-launch-btn"' in aside
-    assert re.search(r"\.scope-output \{ position: sticky; top:", CSS)
-    narrow = CSS[CSS.index("@media (max-width: 1023px) {\n      .scope {"):]
-    assert re.search(r"\.scope-output \{\s*position: sticky; top: auto; bottom: 0;", narrow)
+    # At every width, at the foot of the window.
+    assert re.search(r"\.scope-output \{\s*position: sticky; bottom: 0;", CSS)
 
 
 def test_every_new_label_exists_in_both_languages():
     en = APP[APP.index("const I18N_EN"):]
     fr = APP[APP.index("const I18N = {"):]
     for key in ("scope.depth.quick", "scope.depth.standard", "scope.depth.full", "scope.depth.over",
-                "scope.what.h", "scope.sum.h", "scope.thin", "scope.prev.h", "est.span"):
+                "scope.years.h", "scope.sum.h", "scope.sum.read", "scope.thin", "scope.prev.h", "est.span"):
         assert f"'{key}':" in en[:en.index("\n};")], key
         assert f"'{key}':" in fr[:fr.index("\n};")], key

@@ -126,3 +126,12 @@ def test_a_line_break_in_the_contact_cannot_add_a_field(client, path):
     assert sum(l.startswith("Contact:") for l in lines) == 1
     assert not any(l.startswith("Canonical: https://evil.example") for l in lines)
     assert sum(l.startswith("Policy:") for l in lines) == 1
+
+
+def test_it_speaks_for_nobody(client):
+    """The file is published in the name of whoever runs the copy: it says
+    whose tool it is, and promises nothing for them."""
+    settings.operator_contact = "sec@example.org"
+    text = client.get(PATHS[0]).text
+    assert "an instance of WayTrace" in text
+    assert "one person" not in text and "mine" not in text

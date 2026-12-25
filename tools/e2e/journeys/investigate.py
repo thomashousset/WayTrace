@@ -1,0 +1,81 @@
+"""What ties scans together, what changed on a page, what an investigation leaves with."""
+import json
+
+from bench import journey
+
+_TEAM = "/s/{report}?view=changes&page=acme-industries.example%2Fteam"
+
+
+@journey(essential=True, langs=("en", "fr"))
+async def pages_that_changed(p):
+    """The list of the pages that changed, one of them, two of its captures, and Back through all of it."""
+    await p.open("/s/{report}?view=changes")
+    await p.see("#r2-main .ph-dt .ph-row")
+    await p.covered("#r2-main .ph-dt")
+    await p.click("#r2-main .ph-row a", nth=1)
+    await p.see("#ph-diff .ph-l.is-del, #ph-diff .ph-l.is-add")
+    p.check(await p.count("#ph-diff .ph-l") > 0, "the two captures are shown line by line")
+    await p.click("[data-fk='phnext']")
+    await p.shot("compared")
+    await p.click(".ph-back a")
+    await p.see("#r2-main .ph-dt .ph-row")
+    await p.back()
+    await p.see("#ph-diff")
+
+
+@journey()
+async def the_captures_of_a_page(p):
+    """The captures of one page by its address, kept by a reload."""
+    await p.open(_TEAM)
+    await p.see("#r2-main .ph-caps")
+    before = await p.text("#ph-h")
+    await p.reload()
+    await p.see("#r2-main .ph-caps")
+    p.check(await p.text("#ph-h") == before and "/team" in before, "the same page after a reload")
+
+
+@journey(state="related", essential=True, langs=("en", "fr"))
+async def a_value_of_another_scan(p):
+    """From a value to the other scan that has it, and back."""
+    await p.open("/s/{report}?q=scan%3A*")
+    await p.see("#r2-main .r2-across")
+    await p.open_row()
+    await p.see("#finding-drawer.open .fd-across tbody tr")
+    before = await p.text("#res-domain")
+    await p.click("#finding-drawer .fd-across tbody a")
+    await p.until(f"document.querySelector('#res-domain').textContent.trim() !== {json.dumps(before.strip())}", "the other report")
+    await p.see("#finding-drawer.open .fd-across tbody tr")
+
+
+@journey(state="related", langs=("en", "fr"))
+async def a_value_in_every_scan(p):
+    """The search of the history: a name, then one nobody has."""
+    await p.open("/history")
+    await p.fill("#ms-q", "lefebvre")
+    await p.see("#ms-found .find-row")
+    p.check(await p.count("#ms-found .find-row") > 1, "the scans that have it")
+    await p.fill("#ms-q", "nobody@nowhere.example")
+    await p.gone("#ms-found .find-row")
+    await p.see("#ms-found .hist-none")
+    await p.fill("#ms-q", "lefebvre")
+    await p.click("#ms-found .find-row a")
+    await p.see("#finding-drawer.open")
+
+
+@journey(essential=True, langs=("en", "fr"))
+async def exports_of_an_investigation(p):
+    """The written report, STIX and MISP: each file is saved, and holds what was kept."""
+    await p.open("/s/{report}?cat=api_keys")
+    await p.open_row()
+    await p.click("#fd-case [data-fk='case:kept']")
+    await p.click("#finding-drawer .tl-close-btn")
+    await p.click("#v2-download-btn")
+    await p.click("#v2-export-menu .wt-menu-b", nth=0)
+    await p.see("#export-drawer.open")
+    await p.shot("drawer")
+    for value, holds in (("report", b"acme-industries.example"), ("stix", b'"type":"bundle"'), ("misp", b'"Event"')):
+        await p.click(f"#export-drawer label:has(input[value='{value}'])")
+        name, body = await p.download(p.click("#export-drawer .exp-footer .btn-primary"))
+        p.check(holds in body.replace(b": ", b":"), f"{name} is a {value} file")
+        if value != "report":
+            json.loads(body)

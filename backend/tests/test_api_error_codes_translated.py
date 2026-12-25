@@ -51,10 +51,11 @@ def test_no_refusal_code_was_added_without_a_sentence():
     # them, it needs its sentence like any other. The same goes for the two
     # Common Crawl refusals: the interface offers that archive only where
     # /api/service-status lists it, and the choice of captures one by one
-    # only for the Wayback Machine.
+    # only for the Wayback Machine. Nor does it look for a value of fewer than
+    # three characters (crossscan.js).
     known = {"auth_required", "invalid_filter", "invalid_cursor", "no_inventory",
              "different_domains", "same_scan", "not_completed",
-             "commoncrawl_disabled", "selection_unsupported"}
+             "commoncrawl_disabled", "selection_unsupported", "too_short"}
     missing = [c for c in sorted(_error_codes())
                if c not in known and ("'api.%s'" % c) not in js]
     assert missing == [], f"a refusal with no sentence of its own: {missing}"

@@ -116,6 +116,9 @@ class SnapshotDetail(BaseModel):
     timestamp: str
     url: str
     digest: str | None = None
+    # Number of its content among those of the domain: captures that share it
+    # are one page to download (services/same_content.py). None: not known.
+    content: int | None = None
 
 
 class PathGroup(BaseModel):
@@ -136,7 +139,10 @@ class ScanConfig(BaseModel):
     # 'max' is the completeness-first preset: skip dedup, raise caps,
     # and do per-path coverage instead of budget allocation. Use when
     # you're investigating an incident and would rather pay wall-time
-    # than miss a snapshot.
+    # than miss a snapshot. 'quick' stops at 500 pages; 'standard' and 'full'
+    # both take every distinct capture up to the instance ceiling
+    # (services/filters.py). The interface has depths of its own and sends
+    # the captures it picked.
     depth: Literal["quick", "standard", "full", "max"] = "standard"
     categories: list[str] | None = None
     smart_dedup: bool = True

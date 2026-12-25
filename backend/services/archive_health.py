@@ -38,6 +38,18 @@ _HARD_FAIL_THRESHOLD = 2  # this many refusals in the window = "we are blocked"
 # and record_hard_block(): short on a first/isolated refusal, longer only when
 # refusals recur close together.
 
+# archive.org can also refuse in words: a 403, or a page saying that access is
+# blocked (services/refusals.py). One alone may be about the address asked
+# for; this many in a row on different addresses, with no good answer in
+# between, is about this server, and so are a few more on whatever addresses
+# (a site may have a single page, archived a hundred times). Somebody or something decided it, it is no
+# accident of the network, so the pause starts long and doubles up to
+# archive_hard_cooldown_max.
+_REFUSED_ANSWERS_THRESHOLD = 3
+_REFUSED_ANSWERS_ANY = 5         # in a row, the same address or not
+_REFUSED_ANSWERS_WINDOW = 3600   # seconds: older refusals no longer count
+_REFUSED_COOLDOWN = 900          # 15 min: first pause after such a run
+
 # "Slow mode" is advisory UX only (the breaker is the real ban protection). It
 # must reflect SUSTAINED slowness, not archive.org's normal per-request jitter:
 # the same CDX query routinely answers in 3s / 15s / 50s while archive.org is
@@ -68,10 +80,12 @@ _lock = threading.Lock()
 _fails: list[float] = []
 _recent: list[tuple[float, bool]] = []   # (timestamp, failed), last _RECENT_OUTCOMES
 _hard_fails: list[float] = []
+_refused_answers: list[tuple[float, str]] = []   # (timestamp, address), since the last good answer
 _open_until: float = 0.0
 _tripped_hard: bool = False
 _hard_streak: int = 0            # consecutive hard-block trips (drives cooldown escalation)
 _last_hard_trip_at: float = 0.0
+_last_hard_pause: float = 0.0    # seconds the last hard trip paused for
 _last_latency: float = 0.0
 _last_latency_at: float = 0.0
 _latencies: list[tuple[float, float]] = []  # (timestamp, seconds), recent only
@@ -125,7 +139,8 @@ def record_failure() -> None:
         recent_fails = sum(1 for _t, failed in _recent if failed)
         if len(_fails) >= _FAIL_THRESHOLD or recent_fails >= _RECENT_FAIL_THRESHOLD:
             tripped = now >= _open_until
-            _open_until = now + _COOLDOWN
+            # Never sooner than the end of a longer pause already running.
+            _open_until = max(_open_until, now + _COOLDOWN)
             _fails.clear()
             _recent.clear()
     if tripped:
@@ -193,38 +208,75 @@ def record_hard_block() -> None:
             _trip_hard(now)
 
 
-def _next_streak(now: float, last_trip_at: float, streak: int) -> int:
+def record_refused_answer(address: str) -> bool:
+    """Log an answer that refuses this server (services/refusals.py): a 403, a
+    block page. Returns True when it is the one that shows a block: the
+    _REFUSED_ANSWERS_THRESHOLD-th in a row on different addresses, or the
+    _REFUSED_ANSWERS_ANY-th on any. The breaker is then open as for refused
+    connections, and for longer. Before that it is a failure like another."""
+    now = time.time()
+    with _lock:
+        _refused_answers[:] = [r for r in _refused_answers if r[0] > now - _REFUSED_ANSWERS_WINDOW]
+        _refused_answers.append((now, address))
+        blocked = (len({a for _t, a in _refused_answers}) >= _REFUSED_ANSWERS_THRESHOLD
+                   or len(_refused_answers) >= _REFUSED_ANSWERS_ANY)
+        if blocked:
+            _trip_hard(now, refused=True)
+    if not blocked:
+        record_failure()
+    return blocked
+
+
+def _next_streak(now: float, last_trip_at: float, last_pause: float, streak: int) -> int:
     """The streak of a hard trip at `now`: one more when the last trip is
-    recent (archive_hard_streak_reset), 0 for a fresh incident."""
-    if last_trip_at and (now - last_trip_at) <= settings.archive_hard_streak_reset:
+    recent (archive_hard_streak_reset), 0 for a fresh incident.
+
+    Recent counts from the end of the pause that trip decided. It counted
+    from the trip: after a pause of 16 minutes the 15 of the default were
+    over before anything could be asked again, so the next block was taken for
+    a fresh incident, paused for two minutes, and the 30 minutes of
+    archive_hard_cooldown_max were never reached."""
+    if last_trip_at and now - (last_trip_at + last_pause) <= settings.archive_hard_streak_reset:
         return streak + 1
     return 0
 
 
-def _hard_cooldown(streak: int) -> float:
+def _hard_cooldown(streak: int, refused: bool = False) -> float:
+    """The pause of a hard trip. `refused`: decided by a run of refusing
+    answers and not by refused connections."""
+    if refused:
+        return max(_REFUSED_COOLDOWN,
+                   min(settings.archive_hard_cooldown_max, _REFUSED_COOLDOWN * (2 ** streak)))
     return min(
         settings.archive_hard_cooldown_max,
         settings.archive_hard_cooldown_base * (2 ** streak),
     )
 
 
-def _trip_hard(now: float) -> None:
-    """Open the breaker for a hard block at `now`. Caller holds _lock."""
-    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
-    _hard_streak = _next_streak(now, _last_hard_trip_at, _hard_streak)
-    _open_until = now + _hard_cooldown(_hard_streak)
+def _trip_hard(now: float, refused: bool = False) -> None:
+    """Open the breaker for a hard block at `now` (`refused`: see
+    _hard_cooldown). Caller holds _lock."""
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at, _last_hard_pause
+    _hard_streak = _next_streak(now, _last_hard_trip_at, _last_hard_pause, _hard_streak)
+    _last_hard_pause = _hard_cooldown(_hard_streak, refused)
+    # A longer pause already running is kept: two refused connections during
+    # one of 180 s used to bring it down to 120.
+    _open_until = max(_open_until, now + _last_hard_pause)
     _tripped_hard = True
     _last_hard_trip_at = now
     _hard_fails.clear()
+    _refused_answers.clear()
     _fails.clear()
     _recent.clear()
 
 
-def replay_refusals(times: list[float]) -> dict:
+def replay_refusals(times: list[float], blocks: list[float] | tuple = ()) -> dict:
     """The hard-block state a run of connection refusals leaves, from their
     time.time() instants, replayed in order through the rule
     record_hard_block applies: two inside _FAIL_WINDOW trip the breaker,
-    trips close together escalate. Changes nothing.
+    trips close together escalate. `blocks` are the instants a run of refusing
+    answers opened the breaker (record_refused_answer): each is a trip.
+    Changes nothing.
 
     The breaker lives in the memory of a process. The refusals it counted
     are also in the incident log (services/archive_events.py), which every
@@ -232,17 +284,19 @@ def replay_refusals(times: list[float]) -> dict:
     that process had decided, and the streak the next trip escalates from,
     to a server that restarts or to a process taking the turn after it."""
     pending: list[float] = []
-    open_until, streak, last_trip = 0.0, 0, 0.0
-    for t in sorted(times):
+    open_until, streak, last_trip, pause = 0.0, 0, 0.0, 0.0
+    for t, refused in sorted([(t, False) for t in times] + [(t, True) for t in blocks]):
         pending = [p for p in pending if p > t - _FAIL_WINDOW]
-        pending.append(t)
-        if len(pending) >= _HARD_FAIL_THRESHOLD:
-            streak = _next_streak(t, last_trip, streak)
-            open_until = t + _hard_cooldown(streak)
+        if not refused:
+            pending.append(t)
+        if refused or len(pending) >= _HARD_FAIL_THRESHOLD:
+            streak = _next_streak(t, last_trip, pause, streak)
+            pause = _hard_cooldown(streak, refused)
+            open_until = max(open_until, t + pause)
             last_trip = t
             pending = []
     return {"open_until": open_until, "streak": streak, "last_trip_at": last_trip,
-            "pending": pending}
+            "last_pause": pause, "pending": pending}
 
 
 def resume(replayed: dict, others_since: float = 0.0) -> float:
@@ -253,13 +307,14 @@ def resume(replayed: dict, others_since: float = 0.0) -> float:
     came after `others_since`, the moment this process last let go of the
     turn (the ones before are its own, counted already). Returns the seconds
     the breaker is now open for because of it, 0 when nothing changed."""
-    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at
+    global _open_until, _tripped_hard, _hard_streak, _last_hard_trip_at, _last_hard_pause
     now = time.time()
     with _lock:
         if replayed["last_trip_at"] >= _last_hard_trip_at and replayed["last_trip_at"]:
             # The log saw every trip this process saw, and the others'.
             _hard_streak = replayed["streak"]
             _last_hard_trip_at = replayed["last_trip_at"]
+            _last_hard_pause = replayed["last_pause"]
         took = 0.0
         if replayed["open_until"] > max(now, _open_until):
             _open_until = replayed["open_until"]
@@ -271,9 +326,7 @@ def resume(replayed: dict, others_since: float = 0.0) -> float:
         if len(_hard_fails) >= _HARD_FAIL_THRESHOLD:
             # One refusal here and one there: together, the block this
             # process would have seen had it met both.
-            before = _open_until
             _trip_hard(now)
-            _open_until = max(before, _open_until)
             took = _open_until - now
         return max(0.0, took)
 
@@ -293,6 +346,7 @@ def record_success() -> None:
     with _lock:
         _last_success_at = now
         _fails.clear()
+        _refused_answers.clear()
         _note_outcome(now, False)
         if now >= _open_until:
             _open_until = 0.0
@@ -304,8 +358,10 @@ def record_response() -> None:
     stands for: a 404, archive.org working and saying it has no capture. It
     counts among the recent answers, so a scan of a site full of missing
     captures does not see its few failures as half of everything, and it
-    leaves the failure streak as it is."""
+    leaves the failure streak as it is. It does end a run of refusing
+    answers: archive.org is answering this server."""
     with _lock:
+        _refused_answers.clear()
         _note_outcome(time.time(), False)
 
 

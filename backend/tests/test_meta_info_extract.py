@@ -1,7 +1,7 @@
 """Tests for meta_info extraction."""
 from selectolax.parser import HTMLParser
 
-from services.extractor.meta_info_extract import extract_meta_info
+from services.extractor.meta_info_extract import extract_meta_info, extract_title
 
 
 def _run(html: str) -> dict:
@@ -11,10 +11,10 @@ def _run(html: str) -> dict:
 
 
 def _run_full(html: str) -> dict:
-    """Return both buckets (meta_info + html_titles) since the HTML <title>
-    now lives in its own category."""
+    """Both buckets: the <title> has a category, and an extractor, of its own."""
     accum = {"meta_info": {}, "html_titles": {}}
     extract_meta_info(HTMLParser(html), "2025-06", accum)
+    extract_title(HTMLParser(html), "2025-06", accum)
     return accum
 
 
@@ -118,8 +118,9 @@ def test_alternate_link_with_hreflang():
 def test_alternate_link_without_hreflang():
     res = _run('<link rel="alternate" href="https://example.com/rss.xml">')
     keys = list(res.keys())
-    # Key is "alternate:https://..." when no hreflang
-    assert any(k.startswith("alternate:https://") for k in keys)
+    # Key is "alternate:<address>" when no hreflang, without the scheme: the
+    # same feed once the site is in https.
+    assert "alternate:example.com/rss.xml" in keys
 
 
 def test_manifest_link():

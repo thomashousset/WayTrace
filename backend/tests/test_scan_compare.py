@@ -6,6 +6,7 @@ is "deleted" only in the reader's head; the comparison tells apart a page the
 other scan never read again from a page it read again later without the
 value, and says when it cannot tell.
 """
+import json
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -18,7 +19,9 @@ from httpx import ASGITransport, AsyncClient
 
 import db
 from services import scan_compare, url_inventory
+from services.extractor import finalize
 from store import store
+from tests.node_page import needs_node, page
 
 D = "cmp.example"
 NOW = datetime.now(timezone.utc)
@@ -216,7 +219,187 @@ async def test_the_comparable_scans_are_the_ones_the_guardrail_would_give(client
 
 def test_the_absence_of_a_value_without_a_source_page_is_unknown():
     other = {"inventory": {"pages": {}, "summary": {"index_last": "2024-12"}}, "meta": {}}
-    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01"}, other,
+    assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01"}, {}, other,
                                  later_side=False) == "unknown"
     assert scan_compare._absence({"first_seen": "2020-01", "last_seen": "2020-01",
-                                  "source_url": "not a capture"}, other, later_side=False) == "unknown"
+                                  "source_url": "not a capture"}, {}, other, later_side=False) == "unknown"
+
+
+def _scan(emails, *, pages=None, read=None, judged=True):
+    """A side of a comparison: `read` maps each address read to the last
+    capture of it that was read."""
+    return {"meta": {"last_read": "2024-06-01", "categories_searched": ["emails"]} if judged else {}, "results": {"emails": emails}, "pages": pages,
+            "inventory": {"pages": {f"{D}{p}": [ts, ts] for p, ts in (read or {}).items()},
+                          "entries": [], "summary": {"index_last": "2024-12"}}}
+
+
+def _why(scan, other):
+    found = scan_compare.compare(scan, other)["findings"]["categories"]["emails"]["disappeared"]
+    return found[0]["absence"]
+
+
+def test_a_value_is_looked_for_where_it_was_last_seen():
+    # First on /contact in 2012, on /team until 2020.
+    item = {**_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact"), "pages": "1-2"}
+    table = [["20120101000000", f"https://www.{D}/contact", None], ["20200501000000", f"https://www.{D}/team", None]]
+    scan = _scan([item], pages=table)
+    assert _why(scan, _scan([], read={"/contact": 20240101000000})) == "not_reread"
+    assert _why(scan, _scan([], read={"/team": 20190101000000})) == "reread_before"
+    # To the day: a capture of the same month, earlier than the last sighting.
+    assert _why(scan, _scan([], read={"/team": 20200430000000})) == "reread_before"
+    assert _why(scan, _scan([], read={"/team": 20200502000000})) == "reread_after"
+
+
+def test_a_scan_that_counted_otherwise_does_not_change_every_value():
+    def emails(**k):
+        return [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact", **k)]
+    def changes(old, new, **older):
+        out = scan_compare.compare(_scan(old, **older), _scan(new))["findings"]["categories"]["emails"]
+        return out["changed"][0]["changes"] if out["changed"] else None
+    judged = emails(occurrences=2, presence="present", presence_at="2020-05-02")
+    assert changes(emails(occurrences=9), judged, judged=False) is None
+    # The later one corrects what the older one said of the same captures.
+    assert changes(emails(presence="removed"), judged, judged=False) is None
+    assert changes(emails(), emails(presence="removed", presence_at="2021-03-04"), judged=False) is None
+    assert changes(emails(occurrences=1, presence="unread"), judged) == {
+        "occurrences": [1, 2], "presence": ["unread", "present"]}
+
+
+def test_a_change_the_older_scan_could_not_see_is_still_one():
+    """Its index stops in 2024-12: what a later capture shows is of the site,
+    whatever the way each scan dates."""
+    def compared(old, new, *, before=None, after=None):
+        found = scan_compare.compare(_scan(old, **(before or {"judged": False})), _scan(new, **(after or {})))["findings"]
+        emails = found["categories"]["emails"]
+        assert emails["totals"]["changed"] + emails["totals"]["unchanged"] == 1
+        return found["dates_compared"], emails["changed"][0]["changes"] if emails["changed"] else None
+
+    def seen(last, **k):
+        return [_email("a@cmp.example", "2012-01", last, "20120101000000", "/contact", **k)]
+    old = seen("2020-05", occurrences=9)
+    assert compared(old, seen("2025-02", presence="present", presence_at="2025-02-01")) == (
+        False, {"last_seen": ["2020-05", "2025-02"]})
+    for state in ("removed", "page_gone"):
+        assert compared(old, seen("2020-05", presence=state, presence_at="2025-02-01")) == (
+            False, {"presence": [None, state]})
+    # In a month its index covers, it is the method that differs.
+    assert compared(old, seen("2024-12", presence="removed", presence_at="2024-12-31")) == (False, None)
+    # Already said removed; the page went away since.
+    assert compared(seen("2020-05", presence="removed"), seen("2020-05", presence="page_gone", presence_at="2025-02-01")
+                    ) == (False, None)
+    # Two scans of one method are compared in full, two of 3.0 included.
+    assert compared(old, seen("2019-01"), after={"judged": False}) == (
+        True, {"last_seen": ["2020-05", "2019-01"], "occurrences": [9, 1]})
+
+
+def test_an_older_scan_is_known_by_the_captures_it_did_not_keep():
+    item = [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact")]
+    old, new = _scan(item, judged=False), _scan(item, pages=[["20120101000000", f"https://www.{D}/contact", None]])
+    out = scan_compare.compare(old, new)
+    assert (out["before"]["captures_recorded"], out["after"]["captures_recorded"]) == (False, True)
+    assert out["findings"]["dates_compared"] is False
+    # Without an index, what came after the day it was made.
+    old["inventory"], old["created_at"] = None, "2026-11-20T10:00:00Z"
+    later = [{**item[0], "last_seen": "2026-11"}], [{**item[0], "last_seen": "2026-12"}]
+    changed = [scan_compare.compare(old, _scan(e))["findings"]["totals"]["changed"] for e in later]
+    assert changed == [0, 1]
+    # A scan that had no page to read is not one of an older version.
+    assert scan_compare.compare(_scan([], judged=False), new)["findings"]["dates_compared"] is True
+
+
+@needs_node
+def test_the_page_says_that_the_two_scans_do_not_date_alike():
+    item = [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact")]
+    old, new = _scan(item, judged=False), _scan(item)
+    made = [scan_compare.compare(*pair) for pair in ((old, new), (new, old), (new, new))]
+    out = page(f"""page.win.__d = {json.dumps(made)};
+      out.html = page.run("__d.map(_cmpHTML)"); out.fr = page.run("LANG = 'fr'; _cmpHTML(__d[0])");""")
+    said = ["older version of WayTrace" in h for h in out["html"]]
+    assert said == [True, True, False]
+    assert "The earlier scan was made with" in out["html"][0] and "The later scan was made with" in out["html"][1]
+    assert "version antérieure de WayTrace" in out["fr"]
+
+
+def test_a_value_written_in_two_ways_is_one_value():
+    """A finding shows the first writing it was met in, and two scans do not
+    read the same first page. The link a site had in http then in https, the
+    phone number written two ways, the comment a cache dates anew were each
+    "taken off", on proof of a later reading, and "new"."""
+    def body(link, home, phone, at):
+        return (f'<html><head><link rel="canonical" href="{home}/contact">'
+                f'<link rel="alternate" type="application/rss+xml" href="{home}/feed.xml"></head><body>'
+                f'<a href="{link}://partner.org/page">p</a><a href="{home}/docs/bilan.pdf">bilan</a>'
+                f'<iframe src="{link}://player.partner.org/v"></iframe><p>Tel : <a href="tel:{phone}">{phone}</a></p>'
+                f'<!-- Performance optimized by W3 Total Cache. Learn more about it on its own page, served from disk, '
+                f'generated {at} --></body></html>')
+    old = {"timestamp": "20120601000000", "url": f"http://{D}/contact",
+           "html": body("http", f"http://{D}", "01 42 68 53 00", "2012-06-01 10:11:12")}
+    new = {"timestamp": "20200601000000", "url": f"https://www.{D}/contact",
+           "html": body("https", f"https://www.{D}", "+33 1 42 68 53 00", "2020-06-01 08:09:10")}
+
+    def side(*pages):
+        inventory = url_inventory.build(D, [_row(p["timestamp"], "/contact") for p in (old, new)], 100)
+        accum = finalize.new_accum()
+        read = [dict(p) for p in pages]
+        for page in read:
+            finalize.process_page(page, D, accum, None)
+        results = finalize.finalize_accum(accum)
+        return {"meta": {"domain": D, "last_read": "2020-06-01"}, "results": results,
+                "pages": finalize.capture_table(accum), "inventory": url_inventory.attach_pages(inventory, read)}
+    both, last = side(old, new), side(new)
+    for before, after in ((both, last), (last, both)):
+        found = scan_compare.compare(before, after)["findings"]
+        for category in ("outgoing_links", "linked_documents", "iframe_sources", "rss_feeds", "phones", "html_comments"):
+            totals = found["categories"][category]["totals"]
+            assert (totals["appeared"], totals["disappeared"]) == (0, 0), category
+        assert found["totals"]["appeared"] == found["totals"]["disappeared"] == 0
+    # And shown as the later scan writes it.
+    changed = scan_compare.compare(both, last)["findings"]["categories"]["outgoing_links"]["changed"]
+    assert [c["value"] for c in changed] == ["https://partner.org/page"]
+
+
+def test_a_document_has_its_host_in_the_later_scan_only():
+    def document(**k):
+        return {"url": "/robots.txt", "first_seen": "2015-01", "last_seen": "2015-01", "occurrences": 1, **k}
+
+    def appeared(judged):
+        before, after = _scan([], judged=judged), _scan([])
+        before["results"] = {"linked_documents": [document()]}
+        after["results"] = {"linked_documents": [document(), document(address=f"http://blog.{D}/robots.txt")]}
+        return scan_compare.compare(before, after)["findings"]["totals"]["appeared"]
+    assert appeared(judged=False) == 0
+    assert appeared(judged=True) == 1
+
+
+def test_a_token_has_its_fingerprint_in_the_later_scan_only():
+    def token(value):
+        return {"token": value, "first_seen": "2015-01", "last_seen": "2015-01", "occurrences": 1}
+
+    def totals(old, new, judged):
+        before, after = _scan([], judged=judged), _scan([])
+        before["results"], after["results"] = {"jwt_tokens": [token(old)]}, {"jwt_tokens": [token(new)]}
+        found = scan_compare.compare(before, after)["findings"]["totals"]
+        return found["appeared"], found["disappeared"]
+    assert totals("eyJhbGci...", "eyJhbGci... #f04948c1", judged=False) == (0, 0)
+    assert totals("eyJhbGci... #00000000", "eyJhbGci... #f04948c1", judged=True) == (1, 1)
+
+
+@needs_node
+def test_each_count_is_called_by_what_it_counts():
+    item = [_email("a@cmp.example", "2012-01", "2020-05", "20120101000000", "/contact")]
+    more = [{**item[0], "occurrences": 5}]
+    made = [scan_compare.compare(_scan(item, judged=j), _scan(more, judged=j)) for j in (True, False)]
+    out = page(f"""page.win.__d = {json.dumps(made)};
+      out.en = page.run("__d.map(d => _cmpHTML(d))"); out.fr = page.run("LANG = 'fr'; __d.map(d => _cmpHTML(d))");
+      out.address = page.run("_cmpChange({{ captures: [3, 4] }})");""")
+    def plain(html):
+        return html.replace("&nbsp;", " ").replace("\u00a0", " ")
+    out = {"en": [plain(h) for h in out["en"]], "fr": [plain(h) for h in out["fr"]], "address": plain(out["address"])}
+    # Captures read that show it, the word of the report; in two scans of 3.0,
+    # which counted a value several times a page, the times it was met.
+    assert "captures 1 → 5" in out["en"][0] and "captures 1 → 5" in out["fr"][0]
+    assert "occurrences 1 → 5" in out["en"][1] and "occurrences 1 → 5" in out["fr"][1]
+    assert "captures 3 → 4" in out["address"]
+    assert "occurrence" not in (out["en"][0] + out["fr"][0]).lower()
+    # The months of the pages it chose, which are not those of its values.
+    assert "Period of the pages" in out["en"][0] and "Values seen" not in out["en"][0]

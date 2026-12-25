@@ -27,7 +27,7 @@ import re
 from loguru import logger
 from selectolax.parser import HTMLParser
 
-from .helpers import remove_nodes
+from .helpers import limit_nesting, remove_nodes
 from .patterns import (
     BTC_LEGACY_RE,
     BTC_BECH32_RE,
@@ -373,7 +373,7 @@ def _strip_noise_tags(html: str) -> str:
     """Drop <script>, <style>, <svg>, and ``data-*`` attribute values from
     the HTML before scanning. Done with selectolax to be cheap and safe."""
     try:
-        tree = HTMLParser(html)
+        tree = HTMLParser(limit_nesting(html))
     except Exception:
         return html
     for tag in ("script", "style", "svg", "noscript", "template"):

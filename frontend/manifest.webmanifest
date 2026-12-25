@@ -4,8 +4,8 @@
   "description": "OSINT recon tool. Reconstruct a domain's public history from the Wayback Machine.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0D0E11",
-  "theme_color": "#0D0E11",
+  "background_color": "#101113",
+  "theme_color": "#101113",
   "lang": "en",
   "categories": ["utilities", "productivity", "education"],
   "icons": [

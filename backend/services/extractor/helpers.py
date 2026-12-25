@@ -1,8 +1,10 @@
 """Shared helper functions for the extractor."""
 from __future__ import annotations
 
+import math
 import re
 from contextvars import ContextVar
+from functools import lru_cache
 
 from .patterns import EMAIL_EXCLUDE, EMAIL_EXCLUDE_ANYWHERE, EMAIL_EXCLUDE_WHOLE, EMAIL_PLACEHOLDER_DOMAINS, IMAGE_EXTENSIONS, ASSET_EXTENSIONS, EMAIL_SEMVER_DOMAIN_RE, WAYBACK_TOOLBAR_BEGIN, WAYBACK_TOOLBAR_END, WAYBACK_SCRIPT_OPEN_RE, WAYBACK_SCRIPT_SRC_RE, WAYBACK_SCRIPT_CLOSE_RE, WAYBACK_DIV_OPEN_RE, WAYBACK_DIV_CLOSE_RE
 
@@ -11,11 +13,11 @@ def ts_to_month(timestamp: str) -> str:
     return f"{timestamp[:4]}-{timestamp[4:6]}"
 
 
-# The entries the page being extracted touched. process_page sets it around
-# one page so it can record which archived address carried each value, which
-# is what later lets a report say a value was removed rather than merely
-# "not seen again" (finalize.resolve_presence). None outside a page.
-TOUCHED: ContextVar[list | None] = ContextVar("wt_touched", default=None)
+# The entries the page being extracted touched, by id(). process_page sets it
+# around one page so it can record which capture showed each value, which is
+# what later lets a report say a value was removed rather than merely "not
+# seen again" (presence.py). None outside a page.
+TOUCHED: ContextVar[dict[int, dict] | None] = ContextVar("wt_touched", default=None)
 
 
 def update_entity(
@@ -24,7 +26,10 @@ def update_entity(
     touched = TOUCHED.get()
     if key in store:
         entry = store[key]
-        entry["occurrences"] += 1
+        # Once per capture: a value read by three patterns, or written in
+        # the header and the footer of a page, is one sighting.
+        if touched is None or id(entry) not in touched:
+            entry["occurrences"] += 1
         if month < entry["first_seen"]:
             entry["first_seen"] = month
         if month > entry["last_seen"]:
@@ -39,12 +44,34 @@ def update_entity(
             entry.update(extra)
         store[key] = entry
     if touched is not None:
-        touched.append(entry)
+        touched[id(entry)] = entry
     else:
         # Touched outside a page (subdomains mined from the capture index, a
         # merge): its dates no longer come from pages alone, so no removal is
         # claimed for it.
         entry["_untracked"] = True
+
+
+def writable(value, depth: int = 0):
+    """``value`` as JSON and UTF-8 can write it. What a page gives as JSON can
+    hold what neither can: 1e999 and NaN (None here), half of a surrogate pair
+    (U+FFFD), a list nested past any use (None)."""
+    if isinstance(value, str):
+        if not value.isascii():
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError:
+                return value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (dict, list, tuple)):
+        if depth >= 20:
+            return None
+        if isinstance(value, dict):
+            return {writable(k): writable(v, depth + 1) for k, v in value.items()}
+        return [writable(v, depth + 1) for v in value]
+    return value
 
 
 def jsonld_text(value, _depth: int = 0) -> str:
@@ -346,6 +373,100 @@ def strip_wayback_artifacts(html: str) -> str:
     html = _strip_wayback_scripts(html)
     html = _strip_wayback_div(html)
     return html
+
+
+# How deep the elements of a page may be nested before it is parsed. Browsers
+# stop at 512; no page read so far comes near it.
+MAX_NESTING = 512
+_TAG_RE = re.compile(r"<(?:(!--)|(/?)([a-zA-Z][a-zA-Z0-9:_-]*))")
+# Elements whose content is not markup, read up to their closing tag.
+_RAW_TEXT_ENDS = {name: re.compile(rf"</{name}(?![a-z0-9])", re.IGNORECASE) for name in (
+    "script", "style", "textarea", "title", "iframe", "xmp", "noembed", "noframes")}
+# In an <svg> or a <math> they hold markup like any other, and "/>" closes a
+# tag. Whether the engine is still in one, only it can say on a page made to
+# mislead: past this many tags passed over on that account, they count.
+_MAX_TAGS_PASSED_OVER = 5_000
+# Elements that do not nest: they have no content, or another one of them
+# closes the first (a page of ten thousand <p> or <li> is three levels deep).
+# Links and forms are among them, so none is ever taken out.
+_FLAT_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+    "p", "li", "dt", "dd", "option", "optgroup", "tr", "td", "th", "thead", "tbody", "tfoot", "colgroup",
+    "caption", "a", "form", "button", "html", "head", "body", "frame", "frameset", "plaintext",
+})
+
+
+@lru_cache(maxsize=2)      # a page is parsed four times in a row
+def limit_nesting(html: str) -> str:
+    """``html`` without the tags opened more than MAX_NESTING levels deep;
+    their text stays, and so do the links. Returned as it is, which is the
+    case of every ordinary page, when nothing is that deep.
+
+    For each tag the HTML engine looks through all the elements still open:
+    60 000 ``<div>`` never closed, a page of 300 KB, took over a minute to
+    parse, 1 MB two and a half, in one call that holds the interpreter and
+    that no time budget can interrupt. The scan that met the page timed out
+    and lost everything it had read."""
+    if html.count("<") <= MAX_NESTING:
+        return html
+    kept: list[str] = []
+    start = pos = 0
+    open_tags: list[tuple[str, bool]] = []      # (name, left out)
+    counts: dict[str, int] = {}
+    depth = passed_over = self_closed = 0
+    while True:
+        tag = _TAG_RE.search(html, pos)
+        if tag is None:
+            break
+        comment, closing, name = tag.groups()
+        end = html.find("-->", tag.end()) if comment else html.find(">", tag.end())
+        if end == -1:
+            break                    # never closed: the rest is not markup
+        pos = end + (3 if comment else 1)
+        if comment:
+            continue
+        name = name.lower()
+        if name in _RAW_TEXT_ENDS and passed_over <= _MAX_TAGS_PASSED_OVER:
+            if closing:
+                continue
+            close = _RAW_TEXT_ENDS[name].search(html, pos)
+            if "svg" in counts or "math" in counts:
+                passed_over += sum(1 for _ in _TAG_RE.finditer(html, pos, close.start() if close else len(html)))
+            if passed_over <= _MAX_TAGS_PASSED_OVER:
+                if close is None:
+                    break
+                pos = close.start()
+                continue
+        # In a <template>, a form does not close the one before it.
+        if name in _FLAT_TAGS and not (name == "form" and counts.get("template")):
+            continue
+        if html[end - 1] == "/" and (counts.get("svg") or counts.get("math")):
+            self_closed += 1         # <path ... />: closed there, and nowhere else
+            if self_closed <= _MAX_TAGS_PASSED_OVER:
+                continue
+        if not closing:
+            left_out = depth >= MAX_NESTING
+            open_tags.append((name, left_out))
+            counts[name] = counts.get(name, 0) + 1
+            depth += not left_out
+        elif counts.get(name):
+            # Closes the last one opened, and what was left open inside it.
+            left_out = False
+            while True:
+                opened, left_out = open_tags.pop()
+                counts[opened] -= 1
+                depth -= not left_out
+                if opened == name:
+                    break
+        else:
+            continue
+        if left_out:
+            kept.append(html[start:tag.start()])
+            start = pos
+    if not kept:
+        return html
+    kept.append(html[start:])
+    return " ".join(kept)
 
 
 # Past this many attributes a tag is not removed whole (see remove_nodes). No

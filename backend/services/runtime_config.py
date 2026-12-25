@@ -17,8 +17,9 @@ a restart or otherwise. They are set in the environment only.
 
 Risk zones are advisory only: green below ``orange``, orange below ``red``,
 red beyond (direction ``below`` flips the comparison). Red means a real chance
-archive.org hard-blocks the host IP; nothing is clamped beyond technical
-validity, a self-hosted install answers for its own politeness.
+archive.org hard-blocks the host IP. The request rate has a ceiling nothing
+here goes past, config.ARCHIVE_RATE_HARD_CAP: a value saved above it by an
+earlier version is brought back to it at start (load_overrides).
 """
 from __future__ import annotations
 
@@ -27,16 +28,16 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-from config import settings
+from config import ARCHIVE_RATE_HARD_CAP, PAGE_CACHE_MB_BOUNDS, adjusted_settings, settings
 
 _STATE_KEY = "cfg_overrides"
 
 
 # Theme preset ids, kept in sync with THEME_PRESETS in frontend/app.js. The
 # backend only needs the ids (to validate default_theme); the frontend owns the
-# palettes. "" means "ship default" (warm dark).
+# palettes. "" means the default theme (Échelle).
 THEME_PRESET_IDS: tuple[str, ...] = (
-    "truffe", "encre", "fjord", "retro", "vampire", "tokyo", "pastel", "mousse",
+    "ambre", "cyanotype", "microfilm", "truffe", "encre", "fjord", "retro", "vampire", "tokyo", "pastel", "mousse",
     "estampe", "solaire", "horizon", "sakura", "miel", "terminal", "neon",
     "lagon", "rouille", "bordeaux", "brume", "galerie",
 )
@@ -53,7 +54,7 @@ class Tunable:
     step: float | None = None
     unit: str | None = None         # s, req/min, days, bytes...
     restart: bool = False           # frozen at boot, needs a restart
-    hook: str | None = None         # rate_reset | sem_reset
+    hook: str | None = None         # rate_reset | sem_reset | ua_reset | page_cache
     risk: dict | None = None        # {"direction": "above"|"below", "orange": x, "red": y}
     choices: tuple = field(default_factory=tuple)
     infinite_at: object = None      # value that means "unlimited" (e.g. 0), shown as ∞
@@ -80,7 +81,7 @@ TUNABLES: dict[str, Tunable] = {
     "instance_name": Tunable(
         "instance", "str", "Display name for this instance, shown in the header and page title. Empty uses plain WayTrace."),
     "operator_contact": Tunable(
-        "instance", "str", "Optional email or URL sent to archive.org in the User-Agent so they can reach you. Empty uses the project URL.",
+        "instance", "str", "Optional email or URL sent to archive.org in the User-Agent so they can reach you, and published in /.well-known/security.txt. Empty uses the project URL.",
         hook="ua_reset"),
     "default_theme": Tunable(
         "instance", "choice", "Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.",
@@ -93,15 +94,15 @@ TUNABLES: dict[str, Tunable] = {
     # --- archive.org politeness -------------------------------------------
     "archive_rate_per_minute": Tunable(
         "archive", "int", "Starting request rate of the adaptive governor.",
-        recommended=75, min=1, max=600, unit="req/min", hook="rate_reset",
+        recommended=75, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min", hook="rate_reset",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_min": Tunable(
         "archive", "int", "Floor the adaptive rate never drops below.",
-        recommended=20, min=1, max=600, unit="req/min",
+        recommended=20, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_max": Tunable(
         "archive", "int", "Ceiling the adaptive rate may probe up to.",
-        recommended=80, min=1, max=600, unit="req/min",
+        recommended=80, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_step": Tunable(
         "archive", "int", "Additive rate increase after a clean interval.",
@@ -200,11 +201,7 @@ TUNABLES: dict[str, Tunable] = {
     # --- snapshot selection ------------------------------------------------
     "hosted_snapshot_ceiling": Tunable(
         "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
-        recommended=0, min=0, max=100000, infinite_at=0),
-    "snapshot_cap_multiplier": Tunable(
-        "selection", "float", "Scales the adaptive snapshot cap before depth presets. Above 1.0 scans fetch more pages and take longer.",
-        recommended=1.0, min=0.1, max=50.0, step=0.1,
-        risk={"direction": "above", "orange": 3, "red": 10}),
+        recommended=3000, min=0, max=100000, infinite_at=0),
     # --- scans & queue -----------------------------------------------------
     "max_active_total": Tunable(
         "queue", "int", "Scans running at the same time; the rest wait in queue.",
@@ -222,6 +219,12 @@ TUNABLES: dict[str, Tunable] = {
     "scan_retention_days": Tunable(
         "queue", "int", "How long finished scans are kept and reused. 0 keeps them forever.",
         recommended=14, min=0, max=3650, unit="days", infinite_at=0),
+    "page_cache_enabled": Tunable(
+        "queue", "bool", "Keep the pages read from archive.org on this server's disk, so that scanning a domain again does not ask for them twice. They can hold secrets and personal data: each one is deleted with the last scan that read it.",
+        recommended=False, hook="page_cache"),
+    "page_cache_max_mb": Tunable(
+        "queue", "int", "Most disk space the kept pages may take; past it the oldest are deleted.",
+        recommended=500, min=PAGE_CACHE_MB_BOUNDS[0], max=PAGE_CACHE_MB_BOUNDS[1], unit="MB", hook="page_cache"),
     "cleanup_interval_seconds": Tunable(
         "queue", "int", "Pause between expired-scan cleanup passes.",
         recommended=3600, min=60, max=86400, unit="s"),
@@ -302,6 +305,26 @@ def coerce(key: str, value) -> object:
     raise ValueError(f"{key}: unsupported type")
 
 
+def _brought_back(key: str, value) -> object | None:
+    """The nearest value the registry accepts for a number out of its bounds,
+    None for anything else that is wrong with it."""
+    spec = TUNABLES.get(key)
+    if spec is None or spec.type not in ("int", "float") or isinstance(value, bool) \
+            or not isinstance(value, (int, float)) or spec.min is None or spec.max is None:
+        return None
+    try:
+        return coerce(key, type(value)(min(max(value, spec.min), spec.max)))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _say_brought_back(name: str, where: str, found, used) -> None:
+    why = (f"WayTrace never sends archive.org more than {ARCHIVE_RATE_HARD_CAP} requests a minute"
+           if used == ARCHIVE_RATE_HARD_CAP and name.lower().startswith("archive_rate_")
+           else "that is as far as it goes")
+    logger.warning("{} is {} {}: {} is used instead, {}", name, found, where, used, why)
+
+
 def _run_hooks(hooks: set[str]) -> None:
     if "rate_reset" in hooks:
         from services import archive_rate
@@ -314,6 +337,9 @@ def _run_hooks(hooks: set[str]) -> None:
     if "ua_reset" in hooks:
         from services import identity
         identity.reset_ua_cache()
+    if "page_cache" in hooks:
+        from services import page_cache
+        page_cache.setting_changed()
 
 
 def apply(values: dict[str, object]) -> list[str]:
@@ -357,8 +383,10 @@ async def reset_keys(keys: list[str] | None) -> None:
 
 async def load_overrides() -> None:
     """Boot: snapshot defaults, then re-apply persisted overrides."""
-    from db import get_app_state
+    from db import get_app_state, set_app_state
     _ensure_boot_snapshot()
+    for key, (found, used) in adjusted_settings.items():
+        _say_brought_back(key.upper(), "in .env or the environment", found, used)
     raw = await get_app_state(_STATE_KEY)
     if not raw:
         return
@@ -368,13 +396,29 @@ async def load_overrides() -> None:
         logger.warning("cfg_overrides: unreadable JSON, ignoring")
         return
     valid: dict[str, object] = {}
+    changed = False
     for key, value in stored.items():
+        if key not in TUNABLES:
+            # A setting of another version: forgotten, not complained about at
+            # every start.
+            logger.info("cfg_overrides: {} is no longer a setting, forgotten", key)
+            changed = True
+            continue
         try:
             valid[key] = coerce(key, value)
         except ValueError as exc:
-            logger.warning(f"cfg_overrides: dropping {key}: {exc}")
+            used = _brought_back(key, value)
+            if used is None:
+                logger.warning(f"cfg_overrides: dropping {key}: {exc}")
+                continue
+            valid[key] = used
+            changed = True
+            _say_brought_back(key, "on the Settings page", value, used)
     _overrides.clear()
     _overrides.update(valid)
+    if changed:
+        # Written down, so the page and the next start agree with it.
+        await set_app_state(_STATE_KEY, json.dumps(_overrides))
     if valid:
         apply(valid)
         logger.info(f"config overrides applied: {', '.join(sorted(valid))}")

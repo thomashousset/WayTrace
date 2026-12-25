@@ -61,9 +61,9 @@ page.win.__job = %s;
 page.run('renderV2InLegacyView(__job)');
 page.run("report2SetView('activity')");
 const main = () => page.el('r2-main').innerHTML;
-const cmp = () => { const m = main(); const a = m.indexOf('r2-tlsec-cmp'), b = m.indexOf('r2-tlsec-bycat'); return m.slice(a, b); };
+const cmp = () => { const m = main(); const a = m.indexOf('r2-tlsec-cmp'), b = m.indexOf('r2-tlsec-bycat'); return a < 0 ? '' : m.slice(a, b); };
 const out = {};
-out.hint = /Tick categories below/.test(cmp());
+out.hint = /tick categories to set them side by side/.test(main()) && cmp() === '';
 out.boxes = (main().match(/class="r2-tlcmp"/g) || []).length;
 page.run("report2TlCompare('emails', true)"); page.run("report2TlCompare('api_keys', true)");
 out.state = page.run('report2State.tlCmp.join()');
@@ -90,7 +90,9 @@ page.done((out));
 
 @needs_node
 def test_the_shortcut_button_says_what_it_is():
-    html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    # In words, over the list: an icon alone was not found.
     import re
-    btn = re.search(r'<button class="[^"]*r2-kbhint[^"]*"[^>]*>.*?</button>', html, re.S).group(0)
-    assert 'data-i18n="kb.hint"' in btn and "keyboard shortcuts</span>" in btn
+    js = (ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
+    head = js[js.index("function _r2ListHead("):js.index("function report2CatBlock(")]
+    btn = re.search(r'<button class="[^"]*r2-kbhint[^"]*"[^>]*>.*?</button>', head, re.S).group(0)
+    assert "t('kb.hint')" in btn and "<svg" not in btn and "icon(" not in btn

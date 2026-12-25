@@ -2,50 +2,53 @@
 
 **English** · [Français](README.fr.md)
 
-Reconstruct what a domain published, and then deleted, from the pages the
-Wayback Machine kept. 70 categories of findings, each dated with the month it
-first appeared and the month it was last seen.
+WayTrace reads the pages the Wayback Machine kept of a domain and lists what
+they exposed: emails, accounts, subdomains, keys, internal addresses, files,
+71 categories in all. Each value comes with the first and the last time it was
+seen, the captures that show it, and what became of it.
 
-**No API key. No traffic to the target.** Every byte comes from archive.org.
+It needs no API key, and it sends nothing to the domain you look at. The pages
+come from archive.org, and from Common Crawl if you turn it on.
 
 [![Live at waytrace.org](https://img.shields.io/badge/live-waytrace.org-E87A48)](https://waytrace.org)
 [![tests](https://github.com/thomashousset/WayTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/thomashousset/WayTrace/actions/workflows/ci.yml)
 ![MIT License](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue)
 
-![The report](docs/screenshots/report.png)
+![A report](docs/screenshots/report.png)
 
-<sub>Taken on waytrace.org. The two floating buttons bottom right are hosted-only
-and are not in the self-hosted build.</sub>
+<sub>A report on a site that does not exist, `acme-industries.example`, read
+from a simulated archive: every value in it is made up. The pictures of this
+page are taken offline by [`tools/capture`](tools/capture).</sub>
 
 ## What a finding looks like
 
-A real scan of `compaq.com`, a company absorbed into HP in 2002. 199 archived pages read,
-1931 findings, 28 of them still present in the most recent snapshot.
+One line of the JSON Lines export of that report, spread out and shortened:
 
 ```json
 {
-  "path": "/alphaserver/site_index.html",
-  "first_seen": "2001-04",
-  "last_seen": "2016-04",
-  "occurrences": 97,
-  "source_url": "https://web.archive.org/web/20010405141733/http://www.compaq.com:80/..."
+  "category": "emails",
+  "level": "PIVOT",
+  "value": "camille.rousseau@acme-industries.example",
+  "first_seen": "2009-03",
+  "last_seen": "2022-05",
+  "occurrences": 40,
+  "presence": "removed",
+  "presence_at": "2023-06-16",
+  "proof_url": "https://web.archive.org/web/20230616213235/https://www.acme-industries.example/team",
+  "source_url": "https://web.archive.org/web/20090323141016/http://intranet.acme-industries.example/"
 }
 ```
 
-```json
-{
-  "value": "openvms.compaq.com",
-  "first_seen": "2000-06",
-  "last_seen": "2009-10",
-  "occurrences": 60,
-  "source": "html",
-  "source_url": "https://web.archive.org/web/20000620181347/http://www.compaq.com:80/..."
-}
-```
+Forty of the captures read show the address, from March 2009 to May 2022. On
+16 June 2023 its page was read again without it. `source_url` opens the first
+capture that shows the value, `proof_url` the one that settles what became of
+it.
 
-Every finding carries the archived page it came from, so any claim can be
-opened and checked. Nothing is inferred.
+Only a subdomain known from the address of a capture, with no page read, has no
+such link. What a value is, on the other hand (a person, a host, a technology),
+is recognised by rules, and rules make mistakes: open the page before relying
+on it.
 
 ## Quick start
 
@@ -62,13 +65,16 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp ../.env.example ../.env
-uvicorn main:app --reload     # http://localhost:8000
+uvicorn main:app --no-proxy-headers     # http://localhost:8000
 ```
 
-Hot reload in Docker: `docker compose -f docker-compose.dev.yml up`.
+`--no-proxy-headers` leaves the client's address to WayTrace, which believes a
+proxy only if you say there is one (`TRUST_PROXY_HEADERS`). To work on the code,
+add `--reload`, or use `docker compose -f docker-compose.dev.yml up`; the
+restart button of the Settings page does not work in that mode.
 
 Hosted at [waytrace.org](https://waytrace.org) if you would rather not install
-anything. The self-hosted build has no accounts, a per-scan snapshot ceiling
+anything. The self-hosted build has no accounts, a ceiling of pages per scan
 that is yours to set or remove, and a Settings page for the scan and
 archive.org options.
 
@@ -80,8 +86,21 @@ one line of `.env` each, see [Upgrading](#upgrading) and
 
 ## Usage
 
-Open `http://localhost:8000`, type a domain, press Scan. Press Enter instead
-to pick subdomains, a date range and a snapshot density before launching.
+Open `http://localhost:8000`, type a domain, press Scan. The next page shows
+what the archive holds, year by year, and lets you choose the depth, the
+period, the subdomains, the pages to leave out and the categories. No page is
+downloaded before you launch the scan.
+
+| Depth | Captures read |
+|---|---|
+| Quick | 12 a year at most, evenly spread |
+| Standard, the default | 50 a year at most, evenly spread |
+| Full | every one the index lists: one per page and per month |
+
+A depth that asks for more than the ceiling of the instance cannot be picked.
+Two captures that are the same bytes at the same address are downloaded once:
+the other counts as read, at its date. The page says how many pages will be
+asked for, and about how long it takes.
 
 Or drive it over HTTP:
 
@@ -100,8 +119,12 @@ curl -X POST localhost:8000/api/scan \
 curl localhost:8000/api/s/<url_id>
 ```
 
-Reports export as JSON, CSV, or a single self-contained HTML file that opens
-offline with no server under it. Full endpoint reference: [docs/API.md](docs/API.md).
+Reports export as JSON, JSON Lines, CSV, or a single HTML file that opens
+offline with no server under it; the addresses of the site export as CSV or
+text. The page also makes a report of the findings you kept, with their dates,
+their captures and your notes (Markdown, or on paper), and the same as a STIX
+2.1 bundle or a MISP event; these are built in your browser. Full endpoint
+reference: [docs/API.md](docs/API.md).
 
 ## Command line
 
@@ -121,10 +144,10 @@ python -m waytrace preflight example.com
 # A quick scan, one JSON line per finding
 python -m waytrace scan example.com --depth quick -o example.jsonl
 
-# The leaks only, still present in the last capture, straight into jq
+# The leaks only, still there in the last capture of their page, straight into jq
 python -m waytrace scan example.com --format jsonl \
-  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "in_last_capture")
-           | {category, value, last_seen, source_url}'
+  | jq -c 'select(.record == "finding" and .level == "LEAK" and .presence == "present")
+           | {category, value, presence_at, proof_url}'
 
 # One subdomain, a period, two categories, as CSV
 python -m waytrace scan example.com --include-subdomain shop.example.com \
@@ -133,6 +156,13 @@ python -m waytrace scan example.com --include-subdomain shop.example.com \
 # The scans already saved, then one of them as a standalone page
 python -m waytrace list
 python -m waytrace export <url_id> -o report.html
+
+# What changed on its pages from one capture to the next
+python -m waytrace changes <url_id>
+python -m waytrace changes <url_id> --page example.com/team
+
+# Which of the scans have this address, account, phone or company number
+python -m waytrace search jane.doe@example.com
 ```
 
 With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
@@ -142,14 +172,16 @@ in Docker, run the command this way, not from the sources on the host: a
 container and a process on the host share no lock, so they would not take
 turns with archive.org and their requests would add up. The command warns when
 a WayTrace server answering on `127.0.0.1:8000` works in another database
-than its own (`WAYTRACE_SERVER_URL` names another address, `off` turns the
-check off); it never stops because of it.
+than its own (`WAYTRACE_SERVER_URL`, in the environment and not in `.env`,
+names another address, or `off` to skip the check); it never stops because of
+it.
 
 A scan of the same domain saved within `SCAN_RETENTION_DAYS` is returned
 instead of scanning again, whatever its options, with a warning when they
-differ (`--force` scans again), `--no-save` saves no scan to the
-database (archive.org's refusals and requests to slow down are still recorded
-there, without the domain), and Ctrl-C cancels; with `--keep-partial` it stops the
+differ; `--force` scans again, and so does a scan limited to some subdomains
+or run with `--no-save`. `--no-save` saves no scan to the database
+(archive.org's refusals and requests to slow down are still recorded there,
+without the domain). Ctrl-C cancels; with `--keep-partial` it stops the
 download and writes what was read. The command has no option for the request
 rate or the concurrency: it runs under the same governor, pauses and circuit
 breaker as the server, one scan at a time, and two commands on one machine
@@ -174,13 +206,14 @@ has the rest.
 
 ## What it extracts
 
-70 categories. Everything carries `first_seen`, `last_seen` and `occurrences`.
+71 categories. Everything carries `first_seen`, `last_seen` and `occurrences`,
+the number of captures that show it.
 
 | | |
 |---|---|
 | **Identity** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Leaks** (5) | `source_code_leaks` `url_credentials` `error_messages` `server_paths` `sensitive_paths` |
+| **Leaks** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Stack and SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Tracking** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
@@ -193,39 +226,74 @@ The exact list is `ALL_CATEGORIES` in
 declared in the category registry
 ([`backend/services/extractor/registry.py`](backend/services/extractor/registry.py)).
 `usernames`, `messaging_handles` and `bank_details` collect personal data:
-they stay empty unless the instance sets `PERSONAL_DATA_CATEGORIES=1`. The
-password of a login written in a URL is masked in every category.
+they stay empty unless the instance sets `PERSONAL_DATA_CATEGORIES=1`.
+`analytics_ids` is empty in a finished report: its findings are merged into
+`analytics_trackers`. The passwords found are masked. API keys are not: they
+are shown as the page had them.
 
-Findings are ranked into four tiers: **LEAK** for exposure the owner did not
-mean to publish, **PIVOT** for a lead worth chasing, **CONTEXT** for
-background, **BACKGROUND** for everything listed but never highlighted.
+Findings have one of four levels, named here as in the interface, then as in
+the exports: **Leaks** (`LEAK`), what the owner did not mean to publish;
+**Leads** (`PIVOT`), worth following; **Context** (`CONTEXT`); **Background**
+(`BACKGROUND`), listed and never highlighted.
 
 ## Reading a report
 
-![Activity over time](docs/screenshots/activity.png)
+The drawing at the top has one layer per year: what the site published that
+year, and how much of it was left afterwards. Click a year, or drag over
+several, to filter everything under it. The search field takes words, fields
+and expressions (`cat:email`, `host:staging`, `before:2012`, `-excluded`), and
+the Syntax button lists them.
 
-The Activity view puts categories on a shared time axis and marks the month
-each value appeared and the month it stopped. **Seen in** the scan's last
-month means a value reached the most recent archived snapshot this scan
-looked at, which is not the same as being live on the site today. **Removed**
-is stronger: every page that carried the value was archived again later, and
-read without it. A value that was simply not seen again carries no such claim.
+Each value has a state and, when the archive settles it, the day and the capture
+that show it:
+
+| State | What it means |
+|---|---|
+| Still there | The last known capture of its page shows it, less than a year before the last capture of the domain |
+| Not captured since | The same, but nobody has captured that page for longer: the value was there that day |
+| Removed | Its page was read again later without it, and nothing more recent was left unread |
+| Page gone | Its page has answered 404 or 410 since, or redirects elsewhere |
+| Not read again | More recent captures of its page exist, and this scan did not read them |
+| No proof | Nothing in the archive settles it |
+
+None of them says what is online today: the archive only knows the day of its
+last capture.
+
+![The timeline](docs/screenshots/activity.png)
+
+The timeline sets the categories side by side, year by year, and logs each
+appearance and each removal with its capture. The case file keeps what you
+decided of each finding (to check, kept, set aside, a note) in your browser.
+
+A value that another of your scans has too, under another domain, says so: an
+address, an account, a company number, the fingerprint of a password. Its detail
+gives the domain, the period and the state there, and opens that report on it;
+`scan:*` in the search field lists them all. The page My scans looks a value up
+in every scan. What is compared, and what is not, is in
+[docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
+
+The view Page changes compares the captures of each page that were read, from
+one to the next: the lines removed and added, between which dates, and the
+findings that went with them. A date, a counter or a line that only moved is
+shown and not counted.
 
 ## How it works
 
 ```
-1. cdx.py         ask archive.org's CDX index which HTML captures exist
-2. filters.py     score paths by OSINT value, spread the pick across years,
-                  drop captures whose digest is identical to one already taken
+1. cdx.py         ask archive.org's CDX index which captures of the domain exist
+2. selection      the scope page spreads its pick over the years; filters.py
+                  does it for the API and the command line, by score of the
+                  path. One capture of each content is kept (same_content.py)
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     70 category modules, regex plus selectolax DOM parsing
+4. extractor/     71 categories, regular expressions and selectolax DOM parsing
+5. presence.py    what became of each value, from the pages read and the index
 ```
 
 FastAPI, SQLite, aiohttp, selectolax. No JavaScript framework and no build
-step: the frontend is `index.html`, `app.js` and `styles.css`, served as they
-are. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+step: the frontend is `index.html`, `styles.css`, `app.js` and a few modules
+beside it, served as they are. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Common Crawl, a second archive (off by default)
 
@@ -254,21 +322,55 @@ from an instance, and a slow-down it asks for never slows archive.org down,
 nor the reverse. Turning it on tells Common Crawl the domains you look up,
 with this instance's address and User-Agent.
 
+## What is sent, what is kept
+
+- **To your instance**: the domain, as soon as you press Scan, before any scan
+  is launched; then the choices of the scan.
+- **To archive.org**: the domain, to list its captures, then the pages chosen
+  and 16 icons at most. archive.org sees the address of the machine WayTrace
+  runs on and a User-Agent: the version of WayTrace, `OPERATOR_CONTACT` or the
+  address of this project, and an identifier of the instance that never
+  changes. Common Crawl sees the same when a scan reads it.
+- **Kept with a scan**: the domain, the date, the options, the IP address that
+  asked for it, the findings, the addresses of the site, the text of 600 pages
+  at most, the icons, and an index of the values that name somebody or something,
+  which tells what your scans have in common (a secret is in it by its
+  fingerprint only). Deleted after `SCAN_RETENTION_DAYS` (14), or at once
+  when you delete the scan.
+- **Kept besides**: the list of captures of each domain looked up, even without
+  a scan, 14 days at most and deleted with the last scan of the domain; the
+  log, `waytrace.log`, which names those domains, as long as the scans; and what
+  archive.org refused, 90 days, without the domain once the scans of that time
+  are gone.
+- **Kept only if you turn it on** (`PAGE_CACHE_ENABLED`, off by default): the
+  archived pages themselves, whole and unencrypted, with whatever secrets and
+  personal data they hold, so that a new scan does not ask archive.org for them
+  again. They go with the last scan that read them.
+- **In the browser**: the theme, the language, how you like a report laid out,
+  and your case file. None of it is sent.
+
+Unless you move it, all of it is in the folder of the database (`/data` in
+Docker). A link followed from a report is a visit of yours: to web.archive.org,
+whose replay decides what it loads, or to a service listed under "Look
+elsewhere", beside what it learns.
+
 ## Configuration
 
-Everything lives in `.env`. The ones worth knowing:
+The settings are in `.env`. The ones worth knowing:
 
 | Variable | In `.env.example` | What it does |
 |---|---|---|
+| `OPERATOR_CONTACT` | empty | An email or a URL where archive.org can reach you. It goes in the User-Agent, and the instance publishes it in `/.well-known/security.txt` |
 | `MAX_CONCURRENT_SCRAPES` | `4` | Per-scan request cap against archive.org |
 | `ARCHIVE_GLOBAL_CONCURRENCY` | `3` | Process-wide ceiling shared by every running scan |
-| `ARCHIVE_RATE_MIN` | `20` | Floor of the adaptive request rate, in requests per minute. It was `60`, which left a refusal almost nothing to cut |
-| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it, which is what you want self-hosted |
+| `ARCHIVE_RATE_MIN` | `20` | Floor of the adaptive request rate, in requests per minute |
+| `ARCHIVE_RATE_MAX` | `80` | Ceiling of that rate. A WayTrace process never sends archive.org more than 120 requests in any minute, whatever is set here or on the Settings page |
+| `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it: a large domain is then read in full, for hours |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
 | `TRUST_PROXY_HEADERS` | `0` | `1` when a reverse proxy you control sets `X-Real-IP` or `X-Forwarded-For`. At `0` those headers are ignored |
-| `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser. It used to default to `http://localhost:5173,http://localhost:3000` |
+| `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser |
 | `COMMONCRAWL_ENABLED` | false | Offer Common Crawl as a second archive (see above). Its own settings start with `CC_` |
 | `DATABASE_URL` | unset | SQLite path. Unset, it lands at `waytrace.db` in the repository root |
 | `PERSONAL_DATA_CATEGORIES` | `0` | `1` runs the categories that collect personal data (`usernames`, `messaging_handles`, `bank_details`). Off, a scan leaves them empty |
@@ -276,16 +378,31 @@ Everything lives in `.env`. The ones worth knowing:
 Full list in [`.env.example`](.env.example), one line per setting.
 
 The Settings page (`#/config`) changes most of them while the server runs and
-keeps the change across restarts. Three are read once, when the server starts,
-and are set in `.env` only: `CORS_ORIGINS`, `EXPOSE_API_DOCS` and
-`MAX_REQUEST_BODY_BYTES`. The Settings page used to list them, and a value
-saved there was never applied.
+keeps the change across restarts. The others are set in `.env` and need a
+restart, among them `ALLOWED_HOSTS`, `TRUST_PROXY_HEADERS`, `TRUST_CLOUDFLARE`,
+`CORS_ORIGINS`, `MAX_ACTIVE_PER_IP`, `URL_INVENTORY_MAX`, `CDX_CACHE_MAX_MB`,
+`EXPOSE_API_DOCS`, `MAX_REQUEST_BODY_BYTES`, `LOG_DIR` and `DATABASE_URL`.
 
 ## Upgrading
 
-Coming from 2.4.1 or earlier: an instance opened at `http://localhost:8000`,
-or at an IP address, works as before. Three other setups each need a line in
-`.env`, then a restart.
+### From 3.0
+
+Nothing has to change in `.env`. Worth knowing:
+
+- If you start uvicorn with a command of your own, add `--no-proxy-headers`:
+  without it, uvicorn believes the `X-Forwarded-For` of a request that comes
+  from the same machine, whatever `TRUST_PROXY_HEADERS` says.
+- A rate above 120 requests a minute, in `.env` or saved on the Settings page,
+  is brought back to 120 at start, with a line in the log.
+  `SNAPSHOT_CAP_MULTIPLIER`, which changed nothing, is gone and ignored.
+- Compared with a scan made by 3.0, some values look new without being so: the
+  JWT tokens, written another way, and some links and documents, now known by
+  the address they lead to. [CHANGELOG.md](CHANGELOG.md) has the details.
+
+### From 2.4.1 or earlier
+
+An instance opened at `http://localhost:8000`, or at an IP address, works as
+before. Three other setups each need a line in `.env`, then a restart.
 
 **You reach the instance by a name** (`waytrace.lan`, a domain of yours). Set
 `ALLOWED_HOSTS=waytrace.lan`. Until then every request to that name is
@@ -324,6 +441,9 @@ changes something (`POST`, `PUT`, `DELETE`) is answered `403`:
 {"detail": {"error": "cross_origin", "message": "Cross-origin request refused. If the page you are on is this instance's own address, add its host name to ALLOWED_HOSTS. For any other address that may call the API (another site, a non-standard port), add its origin to CORS_ORIGINS."}}
 ```
 
+A listed origin can scan, read and delete. It cannot save a change of the
+Settings page (`PUT`): open the instance at its own address for that.
+
 `curl` and scripts are not affected: a request with neither an `Origin` nor a
 `Sec-Fetch-Site` header does not come from a web page.
 
@@ -335,13 +455,18 @@ new default.
 ## Tests
 
 ```bash
-cd backend && python -m pytest tests/ -q
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest tests -q
 ```
+
+The suite sends nothing over the network. [CONTRIBUTING.md](CONTRIBUTING.md) has
+the rest.
 
 ## Legal
 
-WayTrace reads a public archive. It sends nothing to the domain you are
-looking at, and it cannot see anything archive.org has not already published.
+WayTrace reads public archives. It sends nothing to the domain you are
+looking at, and it cannot see anything they have not already published.
 That does not make everything it surfaces free to use: archived pages can hold
 personal data, and what you may do with that is governed by the law where you
 are, not by this tool.

@@ -20,7 +20,7 @@ from .registry import KEY, LEGACY, CategorySpec
 DISPATCH_ORDER = (
     "http_headers", "endpoints", "emails", "phones", "subdomains", "analytics_trackers",
     "social_profiles", "persons", "technologies", "cloud_buckets", "api_keys", "linked_documents",
-    "html_comments", "meta_info", "hidden_fields", "internal_ips", "adsense_ids",
+    "html_comments", "meta_info", "html_titles", "hidden_fields", "internal_ips", "adsense_ids",
     "verification_tags", "iframe_sources", "js_urls", "connection_strings", "crypto_addresses",
     "favicons", "outgoing_links", "hosting", "french_business_ids", "assets", "analytics_ids",
     "cookie_consent", "rss_feeds", "github_repos", "sitemaps_and_robots", "pgp_keys",
@@ -280,7 +280,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="linked_documents", level="LEAK", group="content",
-        label={"en": "Linked documents (PDF, etc.)", "fr": "Documents liés (PDF, etc.)"},
+        label={"en": "Linked documents (PDF, etc.)", "fr": "Documents liés"},
         description={
             "en": "Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.",
             "fr": "Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.",
@@ -289,6 +289,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("url") or item.get("value"),
         extract="extract:_cat_linked_documents",
         rules=LEGACY, value_doc="`url`",
+        other_fields="`address` (the resolved URL, when `url` alone does not tell which file it is)",
     ),
     CategorySpec(
         name="html_comments", level="LEAK", group="content",
@@ -301,6 +302,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("comment", "")[:200],
         extract="extract:_cat_html_comments",
         rules=LEGACY, value_doc="`comment`, first 200 characters",
+        other_fields="`has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates)",
     ),
     CategorySpec(
         name="meta_info", level="BACKGROUND", group="content",
@@ -313,7 +315,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("content", "")[:200],
         extract="extract:_cat_meta_info",
         rules=LEGACY, value_doc="`content`, first 200 characters",
-        other_fields="`cdn_host`, `hreflang`",
+        other_fields="`cdn_host`, `hreflang`, `full_length`",
     ),
     CategorySpec(
         name="html_titles", level="CONTEXT", group="content",
@@ -324,8 +326,9 @@ CORE: tuple[CategorySpec, ...] = (
         },
         fields=(("property", 'title'), ("content", KEY)),
         value=lambda item: item.get("content", "")[:200],
-        extract=None, filled_by="the meta_info extractor, next to meta_info",
+        extract="extract:_cat_html_titles",
         rules=LEGACY, value_doc="`content`, first 200 characters",
+        other_fields="`full_length`",
     ),
     CategorySpec(
         name="jwt_tokens", level="LEAK", group="sensitive",
@@ -337,8 +340,8 @@ CORE: tuple[CategorySpec, ...] = (
         fields=(("token", KEY), ("claims", dict), ("sensitive_claims", list), ("source", "")),
         value=lambda item: item.get("token") or item.get("value"),
         extract=None, filled_by="finalize.process_page, on the page as downloaded",
-        rules=LEGACY, value_doc="`token`",
-        other_fields="`alg`",
+        rules=LEGACY, value_doc="`token` (its first 50 characters, then its fingerprint)",
+        other_fields="`alg`, `secret_sha8`",
     ),
     CategorySpec(
         name="directory_listings", level="LEAK", group="sensitive",
@@ -351,6 +354,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("path") or item.get("url") or item.get("value"),
         extract=None, filled_by="finalize.process_page, on the page as downloaded",
         rules=LEGACY, value_doc="`path`",
+        other_fields="`entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out`",
     ),
     CategorySpec(
         name="hidden_fields", level="PIVOT", group="sensitive",
@@ -363,6 +367,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: f"{item.get('name', '')}:{item.get('value', '')[:40]}",
         extract="extract:_cat_hidden_fields",
         rules=LEGACY, value_doc="`name:value`, the value cut at 40 characters",
+        other_fields="`form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), "
+                     "`full_length`, `variants_left_out`",
     ),
     CategorySpec(
         name="internal_ips", level="LEAK", group="sensitive",
@@ -375,6 +381,8 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("ip") or item.get("value"),
         extract="extract:_cat_internal_ips",
         rules=LEGACY, value_doc="`ip`",
+        other_fields="`contexts` (every context it was read in, when several, 10 at most), `variants_left_out`, "
+                     "`example` (the page only explains with it)",
     ),
     CategorySpec(
         name="adsense_ids", level="PIVOT", group="analytics",
@@ -428,13 +436,14 @@ CORE: tuple[CategorySpec, ...] = (
         name="connection_strings", level="LEAK", group="sensitive",
         label={"en": "Connection strings", "fr": "Chaînes de connexion"},
         description={
-            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://...).",
-            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://...).",
+            "en": "Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
+            "fr": "Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://, ADO.NET...).",
         },
         fields=(("type", ""), ("value", KEY), ("has_credentials", False)),
         value=lambda item: item.get("value"),
         extract="extract:_cat_connection_strings",
         rules=LEGACY, value_doc="`value`",
+        other_fields="`sample` (`example`, `local`)",
     ),
     CategorySpec(
         name="crypto_addresses", level="PIVOT", group="sensitive",
@@ -581,7 +590,7 @@ CORE: tuple[CategorySpec, ...] = (
         value=lambda item: item.get("identifier") or item.get("pivot_url") or item.get("value"),
         extract="extract:_cat_pgp_keys",
         rules=LEGACY, value_doc="`identifier`, else `pivot_url`",
-        other_fields="`armor`",
+        other_fields="`armor`, `key_id`",
     ),
     CategorySpec(
         name="bug_bounty_programs", level="PIVOT", group="content",
@@ -648,7 +657,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Chat & support widgets", "fr": "Chat et support"},
         description={
             "en": "Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.",
-            "fr": "Widgets de chat et d’assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L’identifiant regroupe les sites d’un même exploitant.",
+            "fr": "Widgets de chat et d'assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L'identifiant regroupe les sites d'un même exploitant.",
         },
         fields=(("vendor", ""), ("tenant_id", ""), ("pivot_url", "")),
         value=_value_support_chat,
@@ -687,7 +696,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Mobile apps", "fr": "Applications mobiles"},
         description={
             "en": "Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).",
-            "fr": "Applications iOS et Android liées par les bannières d’application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l’application (éditeur, avis, versions).",
+            "fr": "Applications iOS et Android liées par les bannières d'application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l'application (éditeur, avis, versions).",
         },
         fields=(("store", ""), ("app_id", ""), ("pivot_url", "")),
         value=lambda item: item.get("pivot_url") or f"{item.get('store','')}:{item.get('app_id','')}",
@@ -699,7 +708,7 @@ CORE: tuple[CategorySpec, ...] = (
         label={"en": "Media & content CDNs", "fr": "Hébergement de médias"},
         description={
             "en": "Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.",
-            "fr": "Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l’exploitant.",
+            "fr": "Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l'exploitant.",
         },
         fields=(("vendor", ""), ("account_id", ""), ("pivot_url", "")),
         value=_value_cdn_accounts,

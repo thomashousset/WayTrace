@@ -48,7 +48,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(scan_module, "compute_highlights", lambda r, d: [])
     monkeypatch.setattr(
         scan_module, "finalize_accum",
-        lambda accum, categories=None: {"emails": [{"value": v} for v in accum["emails"]]})
+        lambda accum, categories=None, known=None: {"emails": [{"value": v} for v in accum["emails"]]})
 
     async def _no_favicons(*a, **k):
         return 0
@@ -138,7 +138,7 @@ async def test_the_backlog_of_unextracted_html_is_bounded(fresh_db, pipeline, mo
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _fast_scrape)
 
-    def _slow_extraction(page, domain, accum, cat_set, page_seq):
+    def _slow_extraction(page, domain, accum, cat_set, page_seq=None):
         time.sleep(0.004)
         accum["emails"][page["url"]] = {}
         counts["extracted"] += 1
@@ -172,7 +172,7 @@ async def test_the_download_waits_when_the_extraction_is_stuck(fresh_db, pipelin
 
     stuck = threading.Event()
 
-    def _extraction(page, domain, accum, cat_set, page_seq):
+    def _extraction(page, domain, accum, cat_set, page_seq=None):
         stuck.wait(10)
         accum["emails"][page["url"]] = {}
         return True
@@ -219,7 +219,7 @@ async def test_a_scan_out_of_time_to_extract_is_saved_partial_not_lost(fresh_db,
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _scrape)
 
-    def _slow_extraction(page, domain, accum, cat_set, page_seq):
+    def _slow_extraction(page, domain, accum, cat_set, page_seq=None):
         time.sleep(0.2)
         accum["emails"][page["url"]] = {}
         return True
@@ -260,7 +260,7 @@ async def test_a_page_too_large_for_the_time_left_is_not_started(fresh_db, pipel
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _scrape)
 
-    def _extraction(page, domain, accum, cat_set, page_seq):
+    def _extraction(page, domain, accum, cat_set, page_seq=None):
         seen.append(len(page["html"]))
         time.sleep(len(page["html"]) * 20e-6)        # 20 ms per thousand characters
         accum["emails"][page["url"]] = {}
@@ -291,7 +291,7 @@ async def test_cancelling_a_scan_stops_the_extraction_after_the_current_page(fre
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _scrape)
 
-    def _extraction(page, domain, accum, cat_set, page_seq):
+    def _extraction(page, domain, accum, cat_set, page_seq=None):
         time.sleep(0.2)
         extracted.append(page["url"])
         return True

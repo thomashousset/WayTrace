@@ -11,7 +11,9 @@ attributes it also lands in.
 import re
 from pathlib import Path
 
-APP = (Path(__file__).resolve().parents[2] / "frontend" / "app.js").read_text()
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+# The two that write what an archived page said: checked as one.
+APP = (FRONTEND / "app.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "pagehistory.js").read_text(encoding="utf-8")
 
 
 def test_no_quoted_escape_inside_an_inline_handler():
