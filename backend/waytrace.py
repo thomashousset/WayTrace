@@ -96,7 +96,7 @@ class ScanInterrupted(WayTraceError):
 
 # Failure codes of the server (routers/scan.py classify_failure) by kind.
 _REFUSED_CODES = {"cdx_refused"}
-_UNAVAILABLE_CODES = {"archive_paused", "cdx_timeout", "cdx_error", "cdx_malformed"}
+_UNAVAILABLE_CODES = {"archive_paused", "cdx_timeout", "cdx_error", "cdx_malformed", "tls_untrusted"}
 
 _PAGE_STEP_RE = re.compile(r"^Scraping page ([0-9]+)/([0-9]+)")
 

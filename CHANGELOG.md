@@ -90,7 +90,11 @@ own data, and says which filter leaves a list empty.
 
 **Fixed.** The table of the Syntax menu was empty in English. On a tablet, the
 name of the search field in the bar was cut. Enter in the search of the page texts
-drew its results twice, and took the keyboard off the first ones.
+drew its results twice, and took the keyboard off the first ones. A machine
+without root certificates was told that archive.org refused the request, and its
+scans were paused: it is told what is wrong, and `SSL_CERT_FILE` repairs it. The coordinates of
+a drawing passed for French company numbers, and the time a WordPress cache was
+emptied for the version of its plugins.
 
 ## v3.1.0
 

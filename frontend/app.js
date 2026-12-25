@@ -764,6 +764,8 @@ const I18N_EN = {
       "Archive.org's snapshot index for this domain did not answer within the time we allow. This is not about the size of the site, that index varies in speed from one hour to the next. Try again a little later.",
     'err.cdx_error':
       "Archive.org refused the snapshot index request. That is temporary on their side, try again in a few minutes.",
+    'err.tls_untrusted':
+      "This machine does not trust the certificate it received for archive.org, so the connection was not opened. Either its root certificates are missing (set SSL_CERT_FILE), or something on the network intercepts the connection.",
     'err.cdx_refused':
       "Archive.org refuses access to the archives of this domain. Trying again will not change that.",
     'err.scan_timeout':
@@ -2753,6 +2755,8 @@ const I18N = {
       "L'index des captures d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
     'err.cdx_error':
       "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+    'err.tls_untrusted':
+      "Cette machine ne reconnaît pas le certificat reçu pour archive.org : la connexion n'a pas été ouverte. Soit ses certificats racines manquent (réglez SSL_CERT_FILE), soit quelque chose sur le réseau intercepte la connexion.",
     'err.cdx_refused':
       "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':

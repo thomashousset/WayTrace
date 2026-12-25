@@ -45,6 +45,14 @@ class CdxBlocked(RuntimeError):
     no retry, and no fallback query from the caller."""
 
 
+class CdxUntrusted(CdxBlocked):
+    """The certificate presented for archive.org is not one this machine
+    trusts: its own certificates are missing, or something on the network
+    answers in archive.org's place. Nothing was asked of archive.org, so
+    nothing counts against it, and asking again changes nothing."""
+
+
+_UNTRUSTED_REASON = "certificate not trusted: the connection to archive.org was not opened"
 _BLOCKED_REASON = "archive.org refused the connection: this server's address looks blocked"
 _WALL_REASON = "archive.org refused the connection to its index: a web page came back instead"
 
@@ -932,6 +940,11 @@ async def _fetch_cdx_live(
                 break
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                 last_error = exc
+                if isinstance(exc, aiohttp.ClientConnectorCertificateError):
+                    # It went to the breaker, retried three times, and the
+                    # person read that archive.org had refused the request.
+                    logger.error("CDX: {}: {}", _UNTRUSTED_REASON, exc.certificate_error)
+                    raise CdxUntrusted(_UNTRUSTED_REASON) from exc
                 if archive_events.classify_exception(exc) == "conn_refused":
                     # The connection itself refused. It went to the breaker
                     # as a soft failure and was asked again 5 s later, then
