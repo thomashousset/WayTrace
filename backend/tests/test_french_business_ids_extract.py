@@ -191,3 +191,31 @@ def test_tva_with_a_wrong_key_is_not_reported(html):
 def test_a_letter_key_is_kept_unvalidated_next_to_the_word():
     [tva] = [it for it in extract_french_business_ids("<p>N° TVA : FRAB732829320</p>") if it["type"] == "tva_fr"]
     assert tva["validated"] is False
+
+
+# ---------------------------------------------------------------------------
+# The coordinates of a drawing
+# ---------------------------------------------------------------------------
+
+_OFFICE = "<footer>Siège social : 12 quai de la Gare</footer>"
+
+
+@pytest.mark.parametrize("drawing", [
+    '<svg><path d="M10 4c242 171 254-3 1 2z"/></svg>',
+    '<svg><path d="M 8 9 242 171 254 12 4z"/></svg>',
+    '<svg><polygon points="750 842 767 12"/></svg>',
+    '<svg><path d="' + "M 1 2 " * 1500 + '242 171 254 z"/></svg>',
+    "<style>a{background:url(data:image/svg+xml,%3Cpath d='M1 1l242 171 254 3'/%3E)}</style>",
+])
+def test_the_coordinates_of_a_drawing_are_no_company(drawing):
+    assert _run(_OFFICE + drawing) == []
+
+
+@pytest.mark.parametrize("html", [
+    _OFFICE + "<p>552 081 317</p>",
+    _OFFICE + "<p>Lyon, <b>552 081 317</b></p>",
+    '<meta name="description" content="Siège social à Lyon, une maison fondée en 1950 par des artisans de la région, 552 081 317">',
+    '<input value="SIREN 552 081 317">',
+])
+def test_a_number_the_page_says_is_kept(html):
+    assert [i["value"] for i in _run(html)] == ["552081317"]

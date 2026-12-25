@@ -9,7 +9,9 @@ plugins sign the page with.
 
 WordPress hands its own version to every asset that declares none: a
 component whose ``?ver=`` equals the core version seen on the same page gets
-no version.
+no version. Nor does one whose ``?ver=`` is the time a cache was emptied
+(``?ver=1732813633``) or a hash: each emptying made a new "version", forty of
+them for the three components of the first real site read.
 """
 from __future__ import annotations
 
@@ -54,8 +56,8 @@ def extract_cms_components(ctx) -> None:
         _record(ctx, "wordpress", "core", "wordpress", version)
     for m in _WP_COMPONENT_RE.finditer(text):
         version = m.group("ver") or ""
-        if version in core:
-            version = ""   # the core's ?ver=, not the component's own
+        if version in core or (len(version) >= 8 and "." not in version):
+            version = ""   # the core's ?ver=, a time or a hash: not the component's own
         _record(ctx, "wordpress", _WP_KIND[m.group("dir")], m.group("slug"), version)
     for m in _WP_COMMENT_RE.finditer(text):
         _record(ctx, "wordpress", "plugin", m.group(1), m.group(2))
