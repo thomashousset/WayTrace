@@ -21,7 +21,7 @@ def _frontend_categories() -> set[str]:
     src = APP_JS.read_text(encoding="utf-8")
     start = src.index("const CAT_DESCRIPTIONS")
     end = src.index("\n};", start)
-    return set(re.findall(r"^  ([a-z_]+):", src[start:end], re.MULTILINE))
+    return set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[start:end], re.MULTILINE))
 
 
 def test_every_registered_extractor_is_a_declared_category():
@@ -66,7 +66,7 @@ def test_every_category_has_an_explicit_label():
 
     def keys_of(name: str) -> set[str]:
         start = src.index("const " + name)
-        return set(re.findall(r"^  ([a-z_]+):", src[start:src.index("\n};", start)], re.MULTILINE))
+        return set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[start:src.index("\n};", start)], re.MULTILINE))
 
     missing = keys_of("CAT_DESCRIPTIONS") - keys_of("CAT_LABELS")
     assert not missing, (
@@ -81,12 +81,71 @@ def test_report_reads_every_category_value_the_server_reads():
     report does not falls to the report's default branch, which looks for a
     `value` key, and five categories (support_chat and the other SaaS tenant
     ids) rendered as rows with an occurrence count and no value at all.
-    Only categories whose items really keep their value under `value` may be
+    The older categories have a case of their own; the others are read from
+    the value terms the registry writes into CAT_VALUE_TERMS. Only
+    categories whose items really keep their value under `value` may be
     left to the default."""
-    py = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "item_values.py").read_text(encoding="utf-8")
-    server = set(re.findall(r'category == "([a-z_]+)"', py))
+    from services.extractor.registry import REGISTRY
     src = APP_JS.read_text(encoding="utf-8")
     start = src.index("function _v2ItemValue")
     report = set(re.findall(r"case '([a-z_]+)'", src[start:src.index("\n}\n", start)]))
-    plain_value = {"addresses", "api_keys", "connection_strings"}
-    assert server - plain_value <= report, sorted(server - plain_value - report)
+    terms_start = src.index("const CAT_VALUE_TERMS")
+    terms = set(re.findall(r"^  ([a-z][a-z0-9_]*):", src[terms_start:src.index("\n};", terms_start)], re.MULTILINE))
+    plain_value = {"addresses", "api_keys", "connection_strings", "emails", "subdomains", "cloud_buckets",
+                   "french_business_ids"}
+    older = {n for n, s in REGISTRY.items() if callable(s.value)}
+    assert older - plain_value <= report, sorted(older - plain_value - report)
+    assert set(REGISTRY) - older == terms, sorted((set(REGISTRY) - older) ^ terms)
+
+
+# ---------------------------------------------------------------------------
+# Writers, readers and values of the categories (EXT-109)
+# ---------------------------------------------------------------------------
+
+# Filled outside CATEGORY_EXTRACTORS: by the JSON-LD pass (organizations,
+# addresses), by process_page (jwt_tokens, directory_listings) and by the
+# meta extractor (html_titles, next to meta_info). The registry says so
+# (``filled_by``); these five are the ones it has always been.
+_WRITTEN_ELSEWHERE = {"organizations", "addresses", "jwt_tokens", "directory_listings", "html_titles"}
+
+
+def test_the_categories_filled_elsewhere_are_those_the_registry_names():
+    from services.extractor.registry import REGISTRY
+    assert {n for n, s in REGISTRY.items() if s.extract is None} == _WRITTEN_ELSEWHERE
+
+
+def test_every_category_has_a_writer():
+    assert set(CATEGORY_EXTRACTORS) | _WRITTEN_ELSEWHERE == set(ALL_CATEGORIES)
+
+
+def test_finalize_returns_exactly_the_categories():
+    from services.extractor.finalize import finalize_accum, new_accum
+    assert set(finalize_accum(new_accum())) == set(ALL_CATEGORIES)
+
+
+def test_the_highlights_read_only_real_categories():
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    read = set(re.findall(r'results\.get\(\s*"([a-z_]+)"', src))
+    assert read and read <= set(ALL_CATEGORIES), sorted(read - set(ALL_CATEGORIES))
+
+
+def test_every_highlight_names_the_values_it_covers():
+    """A block without values covers its whole category for the reader
+    (EXT-99): every block must pass items=."""
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    blocks = re.findall(r"\b_add\(\n(.*?)\n\s*\)\n", src, re.S)
+    assert len(blocks) > 30
+    missing = [b.split("\n")[0].strip() + " " + b.split("\n")[1].strip() for b in blocks if "items=" not in b]
+    assert not missing, missing
+
+
+def test_every_highlight_category_has_an_item_value_branch():
+    """The values of a block are read by item_value(category): a category it
+    does not know falls back to item["value"], absent from most items."""
+    from services.extractor.highlights import compute_highlights
+    src = (Path(__file__).resolve().parents[1] / "services" / "extractor" / "highlights.py").read_text(encoding="utf-8")
+    categories = set(re.findall(r'_add\(\s*"[A-Z]+",\s*"([a-z_]+)"', src)) - {"outreach", "api_keys_public"}
+    # Every category declares its value in the registry.
+    from services.extractor.registry import REGISTRY
+    assert categories <= set(REGISTRY), sorted(categories - set(REGISTRY))
+    assert compute_highlights({}, "example.fr") == []

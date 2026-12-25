@@ -1,0 +1,223 @@
+"""Decoys: values that look like a finding and are not one.
+
+One entry per false positive the extractor once produced, or would produce
+without a guard. ``test_extractor_decoys`` runs each page through the whole
+extractor and the highlights, and checks that nothing forbidden comes out.
+A false positive reported by a user goes here before it is fixed.
+
+Each decoy:
+    html     the page (or a fragment of it)
+    headers  response headers, optional
+    forbid   {category: "*"} for "this category stays empty", or
+             {category: [values]} for "none of these values"
+    no_leak  categories that must raise no leak-level highlight
+    why      what the decoy is
+    ref      the audit finding (audit/06, EXT-nn) or a short tag
+
+Secrets are made up and assembled from pieces (tests/fake_secrets.py).
+"""
+from __future__ import annotations
+
+from tests.fake_secrets import BASE62, HEX, token
+
+_D = "-" * 5
+_X = "x"
+
+DECOYS: list[dict] = [
+    # ---- api_keys: documentation templates (EXT-07) ---------------------
+    {"html": "<pre>STRIPE_KEY=sk_" + "live_" + _X * 24 + "</pre>", "forbid": {"api_keys": "*"},
+     "no_leak": ["api_keys"], "why": "Stripe key template", "ref": "EXT-07"},
+    {"html": "<pre>AKIA" + "X" * 16 + "</pre><pre>AKIA" + "0" * 16 + "</pre>", "forbid": {"api_keys": "*"},
+     "why": "AWS key id templates", "ref": "EXT-07"},
+    {"html": "<pre>aws_access_key_id = AKIAIOSFODNN7EXAMPLE</pre>", "forbid": {"api_keys": "*"},
+     "why": "AWS documentation key", "ref": "EXT-07"},
+    {"html": "<pre>gh" + "p_" + _X * 36 + "</pre>", "forbid": {"api_keys": "*"},
+     "why": "GitHub token template", "ref": "EXT-07"},
+    {"html": "<pre>sk-" + "proj-YOUR_API_KEY_HERE_REPLACE_ME</pre>", "forbid": {"api_keys": "*"},
+     "why": "OpenAI key template", "ref": "EXT-07"},
+    {"html": "<pre>SG." + _X * 22 + "." + _X * 43 + "</pre>", "forbid": {"api_keys": "*"},
+     "why": "SendGrid key template", "ref": "EXT-07"},
+    {"html": "<code>sk_" + "test_" + "4eC39HqLyjWD" + "arjtT1zdp7dc</code>", "forbid": {"api_keys": "*"},
+     "why": "Stripe's own documentation key", "ref": "EXT-07"},
+    {"html": "<pre>hf" + "_abcdefghijklmnopqrstuvwxyz0123456789</pre>", "forbid": {"api_keys": "*"},
+     "why": "the alphabet in order", "ref": "EXT-08"},
+    {"html": '<li id="cache-key-5d41402abc4b2a76b9719d911017c592">x</li>', "forbid": {"api_keys": "*"},
+     "why": "an md5 after key-", "ref": "EXT-08"},
+    {"html": "<p>Your file starts with " + _D + "BEGIN RSA PRIVATE KEY" + _D + ".</p>", "forbid": {"api_keys": "*"},
+     "why": "PEM header quoted by a tutorial", "ref": "EXT-09"},
+    {"html": "<pre>" + _D + "BEGIN PRIVATE KEY" + _D + "\n" + "X" * 64 + "\n" + _D + "END PRIVATE KEY" + _D + "</pre>",
+     "forbid": {"api_keys": "*"}, "why": "PEM block of X's", "ref": "EXT-09"},
+    {"html": "<p>sid=AC" + token(32, HEX, "decoy-twilio") + "</p>", "forbid": {"api_keys": "*"},
+     "why": "Twilio-shaped md5 with no Twilio word", "ref": "EXT-08"},
+
+    # ---- connection strings and emails (EXT-36, EXT-10, EXT-13) ------------
+    {"html": "<pre>mysql://root:S3cretFAKE@db.example.fr:3306/prod</pre>",
+     "forbid": {"emails": "*"}, "why": "password@host read as a mailbox", "ref": "EXT-36"},
+    {"html": 'var api = "https://admin:S3cretFAKE@intranet.example.fr/api/";', "forbid": {"emails": "*"},
+     "why": "URL credentials read as a mailbox", "ref": "EXT-10"},
+    {"html": '<a href="https://deploy:S3cr3tPass@staging.example.com/">x</a>', "forbid": {"emails": "*"},
+     "why": "URL credentials read as a mailbox", "ref": "audit-05 #1"},
+    {"html": '<a href="https://user:pass@files.example.fr/x">x</a>', "forbid": {"emails": "*"},
+     "why": "URL credentials read as a mailbox", "ref": "EXT-13"},
+    {"html": "<pre>mysql://root:p@ss:w0rd@db.example.fr/prod</pre>", "forbid": {"emails": "*"},
+     "why": "password holding an @", "ref": "EXT-36"},
+    {"html": '<img src="/img/logo@2x.png"><img src="/img/hero@2x.webp">', "forbid": {"emails": "*"},
+     "why": "retina image names", "ref": "emails"},
+
+    # ---- cloud buckets (EXT-35, EXT-32) ------------------------------------
+    {"html": '<img src="https://acme-site-assets.s3.amazonaws.com/img/logo.png">', "no_leak": ["cloud_buckets"],
+     "why": "an image served from S3", "ref": "EXT-35"},
+    {"html": '<script src="https://s3.amazonaws.com/static.hotjar.com/h.js"></script>', "no_leak": ["cloud_buckets"],
+     "why": "a third party's bucket", "ref": "EXT-35"},
+    {"html": "<pre>https://BUCKET_NAME.s3.amazonaws.com/</pre>", "forbid": {"cloud_buckets": "*"},
+     "why": "bucket name placeholder", "ref": "EXT-32"},
+
+    # ---- internal IPs (EXT-30) ---------------------------------------------
+    {"html": '<script>ua="Mozilla/5.0 (X11; Linux x86_64) Chrome/127.0.0.0 Safari/537.36"</script>',
+     "forbid": {"internal_ips": "*"}, "no_leak": ["internal_ips"], "why": "Chrome's reduced user agent", "ref": "EXT-30"},
+    {"html": "<p>Mac OS X 10.15.7.1</p>", "forbid": {"internal_ips": "*"}, "why": "OS version", "ref": "EXT-30"},
+    {"html": "<p>Article 10.1.2.3 du règlement</p>", "forbid": {"internal_ips": "*"}, "why": "clause number", "ref": "EXT-30"},
+    {"html": "<p>dimensions 10.50.20.30 cm</p>", "forbid": {"internal_ips": "*"}, "why": "dimensions", "ref": "EXT-30"},
+    {"html": "<style>.a{margin:10.5.2.1px}</style>", "forbid": {"internal_ips": "*"}, "why": "CSS value", "ref": "EXT-30"},
+    {"html": '<img src="/img/photo_192.168.1.1.jpg">', "forbid": {"internal_ips": "*"}, "why": "file name", "ref": "EXT-30"},
+    {"html": "<p>Ouvrez http://127.0.0.1:8000 dans votre navigateur</p>", "no_leak": ["internal_ips"],
+     "why": "tutorial loopback", "ref": "EXT-30"},
+    {"html": "<p>Firmware version 10.0.0.1</p><p>Windows 10.0.19045.3803</p>", "forbid": {"internal_ips": "*"},
+     "why": "versions", "ref": "internal_ips"},
+
+    # ---- directory listings (EXT-83) ---------------------------------------
+    {"html": "<html><head><title>Index of /my-favorite-movies - Blog de Jean</title></head><body><p>x</p></body></html>",
+     "forbid": {"directory_listings": "*"}, "no_leak": ["directory_listings"], "why": "blog post title", "ref": "EXT-83"},
+    {"html": '<p>Cliquez sur <a href="..">Parent Directory</a> pour revenir.</p>',
+     "forbid": {"directory_listings": "*"}, "why": "article link", "ref": "EXT-83"},
+    {"html": "<table><tr><th>Name</th><th>Last modified</th><th>Size</th></tr></table>",
+     "forbid": {"directory_listings": "*"}, "why": "download table", "ref": "EXT-83"},
+
+    # ---- PGP (EXT-45, EXT-46) ----------------------------------------------
+    {"html": "<p>commit f7d4c8e1a3b9f2e5d6c8a0b1e3d5f7c9a1b3d5f7</p>", "forbid": {"pgp_keys": "*"},
+     "why": "git commit sha", "ref": "pgp_keys"},
+
+    # ---- phones (EXT-15 to EXT-17) -----------------------------------------
+    {"html": "<p>Du 01 02 2020 au 03 04 2021</p>", "forbid": {"phones": "*"}, "why": "date after 'au'", "ref": "EXT-17"},
+    {"html": "<p>Contact le 12-05-2021</p>", "forbid": {"phones": "*"}, "why": "date after a keyword", "ref": "EXT-17"},
+    {"html": "<p>Contact: commande n° 2023-45-678901</p>", "forbid": {"phones": "*"}, "why": "order number", "ref": "EXT-17"},
+    {"html": "<p>C+11 14 17 20 standards</p>", "forbid": {"phones": "*"}, "why": "C++ versions", "ref": "EXT-17"},
+    {"html": "<p>Score +10 20 30 40 points</p>", "forbid": {"phones": "*"}, "why": "scores", "ref": "EXT-17"},
+    {"html": "<p>Numéro de SIRET : 732 829 320 00074 RCS Nîmes B 732 829 320</p>", "forbid": {"phones": "*"},
+     "why": "SIREN after its name", "ref": "EXT-17"},
+    {"html": '<div data-mobile="1234567"></div>', "forbid": {"phones": "*"}, "why": "placeholder", "ref": "EXT-17"},
+    {"html": '<script>var c={"tel":"9h00 - 18h00 lundi"}</script>', "forbid": {"phones": "*"}, "why": "opening hours", "ref": "EXT-17"},
+    {"html": '<script>var c={"phone":"field_5f3c1a9b2e123"}</script>', "forbid": {"phones": "*"}, "why": "field id", "ref": "EXT-17"},
+    {"html": "<p>Tél : +33 (0)1 42 68 53 00</p>", "forbid": {"phones": ["42685300", "+330142685300"]},
+     "why": "the trunk zero form", "ref": "EXT-16"},
+    {"html": "<p>Tel.: 030 / 123 45 67</p>", "forbid": {"phones": "*"}, "why": "slashed area code", "ref": "EXT-16"},
+    {"html": "<p>Valid ports: 1024-65535, 256-2047</p>", "forbid": {"phones": "*"}, "why": "port ranges", "ref": "phones"},
+    {"html": "<p>Version 2.10.5.3</p>", "forbid": {"phones": "*"}, "why": "version", "ref": "phones"},
+    {"html": "<p>Tél : 01 23 45 67 89</p>", "forbid": {"phones": "*"}, "why": "template number", "ref": "phones"},
+
+    # ---- business ids (EXT-75) ---------------------------------------------
+    {"html": "<p>code FRAB123456789 ref FR12345678901</p>", "forbid": {"french_business_ids": "*"},
+     "why": "product codes shaped like VAT numbers", "ref": "EXT-75"},
+    {"html": "<p>TVA FR00732829320</p>", "forbid": {"french_business_ids": ["FR00732829320"]},
+     "why": "VAT number with a wrong key", "ref": "EXT-75"},
+
+    # ---- highlights (EXT-95 to EXT-97) -------------------------------------
+    {"html": '<a href="/apiculture/miel">miel</a><a href="/administration-des-ventes">x</a><a href="/authors/jean">y</a>',
+     "no_highlight": ["endpoints"], "why": "paths that start like a route", "ref": "EXT-96"},
+    {"html": '<script>var u = "https://maps.googleapis.com/maps/api/js?key=x"; '
+             'var p = "https://player.vimeo.com/api/player.js";</script>',
+     "no_highlight": ["js_urls"], "why": "public library API paths", "ref": "EXT-97"},
+
+    # ---- hosting (EXT-62) --------------------------------------------------
+    {"html": "<html></html>", "headers": {"X-Cache": "Hit from cloudfront", "X-Amz-Cf-Id": "abc"},
+     "forbid": {"hosting": ["Fastly"]}, "why": "X-Cache is not Fastly", "ref": "EXT-62"},
+
+    # ---- social profiles (EXT-51) ------------------------------------------
+    {"html": '<html xmlns:fb="http://www.facebook.com/2008/fbml"><body></body></html>',
+     "forbid": {"social_profiles": "*"}, "why": "the fbml namespace", "ref": "EXT-51"},
+    {"html": '<a href="https://www.facebook.com/policy.php">a</a><a href="https://www.facebook.com/hashtag/acme">b</a>'
+             '<a href="https://l.facebook.com/l.php?u=x">c</a>',
+     "forbid": {"social_profiles": "*"}, "why": "facebook routes", "ref": "EXT-51"},
+    {"html": '<img src="/assets/twitter.com/icon.svg"><img src="/img/facebook.com/logo.png">',
+     "forbid": {"social_profiles": "*"}, "why": "asset folders named after a platform", "ref": "EXT-51"},
+    {"html": '<a href="https://twitch.tv/directory">d</a><a href="https://github.com/site/terms">e</a>',
+     "forbid": {"social_profiles": "*"}, "why": "platform routes", "ref": "EXT-51"},
+
+    # ---- third-party accounts (EXT-64, EXT-70) -----------------------------
+    {"html": '<script>FB.init({app_id: "fbapp1234"});</script>', "forbid": {"support_chat": "*"},
+     "why": "Facebook app id", "ref": "EXT-64"},
+    {"html": '<a href="https://slack.zendesk.com/hc/en-us/articles/1">Slack help</a>', "forbid": {"support_chat": "*"},
+     "why": "another company's help centre", "ref": "EXT-64"},
+    {"html": '<a href="https://itunes.apple.com/fr/album/x/id1400000000">album</a>', "forbid": {"mobile_apps": "*"},
+     "why": "an album", "ref": "EXT-70"},
+
+    # ---- analytics (EXT-48) ------------------------------------------------
+    {"html": "<script>ga('create','UA-1234567-123','auto')</script>",
+     "forbid": {"analytics_trackers": ["UA-1234567-12"]}, "why": "property cut short", "ref": "EXT-48"},
+    {"html": "<script>gtag('config', 'GTM-XXXXXX'); gtag('config', 'G-XXXXXXXXXX');</script>",
+     "forbid": {"analytics_trackers": "*", "analytics_ids": "*"}, "why": "documentation ids", "ref": "analytics"},
+
+    # ---- crypto ------------------------------------------------------------
+    {"html": "<p>etag: 1c2aa3ac8a14cd42b8885b2341979faa</p><p>id=550e8400-e29b-41d4-a716-446655440000</p>",
+     "forbid": {"crypto_addresses": "*"}, "why": "hashes and uuids", "ref": "crypto"},
+    {"html": "<script>var h='0x52908400098527886e0f7030069857d2e4169ee7';</script>",
+     "forbid": {"crypto_addresses": "*"}, "why": "40 hex with no checksum in a script", "ref": "EXT-42"},
+    {"html": "<p>Bitcoin : 136dJgBD4Gj1PsY6mKkhYszBi95DaKAe36</p>", "forbid": {"crypto_addresses": "*"},
+     "why": "wrong checksum", "ref": "crypto"},
+
+    # ---- JWT ---------------------------------------------------------------
+    {"html": "<p>eyJ" + token(20, BASE62, "jwt-a") + "</p>", "forbid": {"jwt_tokens": "*"},
+     "why": "a base64 run starting eyJ", "ref": "jwt"},
+
+    # ---- the categories added with the registry (audit 05, wave 1) -----------
+    {"html": "<pre>&lt;?php echo $x; ?&gt;</pre><textarea><?php $a = 1; ?></textarea>"
+             "<script>var t = '<?php echo $x ?>';</script><p>50 <% off today %></p>",
+     "forbid": {"source_code_leaks": "*"}, "why": "PHP shown on purpose, and a percent sign", "ref": "CAT-03"},
+    {"html": '<pre>https://user:password@example.com/ and https://USER:${PASS}@host.tld</pre>',
+     "forbid": {"url_credentials": "*"}, "why": "URL login placeholders", "ref": "CAT-02"},
+    {"html": "<p>Warning: this product contains nuts. Read the notice on line 3 of the label.</p>",
+     "forbid": {"error_messages": "*"}, "why": "a warning that is no error", "ref": "CAT-04"},
+    {"html": '<a href="/home/about/team">x</a><img src="/usr/local/img.png"><p>Visit /home or /opt</p>',
+     "forbid": {"server_paths": "*"}, "why": "URL paths that look like filesystem paths", "ref": "CAT-05"},
+    {"html": '<a href="https://other.org/backup.sql">x</a><a href="/slides/keynote-2019.key">k</a>',
+     "forbid": {"sensitive_paths": "*"}, "why": "another site's dump, a presentation file", "ref": "CAT-06"},
+    {"html": '<a href="/blog/best-wp-content-plugins/">x</a><script src="/modules/app.js"></script>',
+     "forbid": {"cms_components": "*"}, "why": "a blog slug and a module path with no CMS", "ref": "CAT-46"},
+    {"html": '<script src="/js/app.3.2.1.js"></script><a href="/docs/vue-2.0-migration">m</a>',
+     "forbid": {"js_libraries": "*"}, "why": "a versioned app bundle and a docs page", "ref": "CAT-47"},
+    {"html": '<link rel="canonical" href="https://other.org/"><a href="https://ext.io/">x</a><img src="/a.png">',
+     "forbid": {"external_resources": "*"}, "why": "a canonical and a plain link load nothing", "ref": "CAT-48"},
+    {"html": "<p>x</p>", "headers": {"content-security-policy": "script-src 'nonce-r4nd0m' 'sha256-AbCd='"},
+     "forbid": {"csp_sources": "*"}, "why": "nonces and hashes change on every response", "ref": "CAT-49"},
+    {"html": '<link rel="alternate" hreflang="en" href="https://en.example.fr/"><script>location="/home"</script>',
+     "forbid": {"related_domains": "*"}, "why": "a subdomain of the target and a relative redirect", "ref": "CAT-50"},
+    {"html": "<p>login.microsoftonline.com/common/oauth2 onmicrosoft.com sharepoint.com</p>",
+     "forbid": {"microsoft365_tenants": "*"}, "why": "the common endpoint and bare suffixes", "ref": "CAT-16"},
+    {"html": "<script>var cfg = {appId: 'my-app'};</script><p>see firebaseapp.com docs, region eu-west-1</p>",
+     "forbid": {"baas_configs": "*"}, "why": "an app name and a region alone", "ref": "CAT-14"},
+    {"html": "<p>docs at azurewebsites.net and herokuapp.com; cloudfront.net is a CDN</p>",
+     "forbid": {"cloud_resource_ids": "*"}, "why": "provider suffixes in prose", "ref": "CAT-15"},
+    {"html": '<a href="https://www.amazon.fr/dp/B08?ref=tag-21">x</a><p>hashtag=summer-21 booking.com/aid</p>',
+     "forbid": {"affiliate_ids": "*"}, "why": "short parameters outside a network URL", "ref": "CAT-12"},
+    {"html": '<img src="//www.gravatar.com/avatar/00000000000000000000000000000000?d=mp">',
+     "forbid": {"gravatar_hashes": "*"}, "why": "the null avatar", "ref": "CAT-23"},
+    {"html": '<a href="/user/login">l</a><a href="/users/sign_in">s</a><a href="https://other.com/author/bob/">b</a>',
+     "forbid": {"usernames": "*"}, "why": "routes, and an author of another site", "ref": "CAT-41"},
+    {"html": "<p>DOWNLOAD COMPUTER SOFTWARE FRANCAIS, ref AB12 3456 7890 1234, FR76 3000 6000 0112 3456 7890 188</p>",
+     "forbid": {"bank_details": "*"}, "why": "capitals, a reference, an IBAN with a wrong key", "ref": "CAT-35"},
+    {"html": '<a href="https://t.me/acme_official">c</a><a href="https://zoom.us/pricing">p</a><a href="https://t.me/+33612345678">n</a>',
+     "forbid": {"invite_links": "*"}, "why": "a public channel, a pricing page, a phone number", "ref": "CAT-24"},
+    {"html": "<p>skype: call us! wa.me/ is whatsapp; the gossip: nothing. mysip:foo</p>",
+     "forbid": {"messaging_handles": "*"}, "why": "schemes in prose", "ref": "CAT-25"},
+    {"html": '<a href="https://docs.google.com/">h</a><a href="https://www.notion.so/product">n</a><a href="https://trello.com/pricing">p</a>',
+     "forbid": {"shared_documents": "*"}, "why": "service home and pricing pages", "ref": "CAT-26"},
+    {"html": '<a href="https://pastebin.com/archive">a</a><a href="https://mega.nz/pro">m</a><a href="https://acme.fr/s/short">s</a>',
+     "forbid": {"paste_and_file_hosting": "*"}, "why": "service pages and a short /s/ path", "ref": "CAT-27"},
+    {"html": "<p>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad.onion french-onion-soup.onion.recipes</p>",
+     "forbid": {"darknet_addresses": "*"}, "why": "an onion address with a wrong checksum, a recipe site", "ref": "CAT-33"},
+    {"html": "<script>ttq.load(pixelId); twq('track','PageView'); var ti = 5;</script>"
+             "<p>facebook.com/tr is blocked; clarity.ms/tag/ is the path</p>",
+     "forbid": {"analytics_trackers": "*"}, "why": "pixel calls without a literal id", "ref": "CAT-11"},
+    {"html": "<p>Your key file starts with PuTTY-User-Key-File-2: ssh-rsa</p>",
+     "forbid": {"api_keys": "*"}, "why": "a PuTTY header quoted by a tutorial", "ref": "CAT-01"},
+]

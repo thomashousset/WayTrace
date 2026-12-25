@@ -31,6 +31,8 @@ pydantic>=2.10.0,<3
 pydantic-settings>=2.7.0,<3
 aiohttp>=3.11.0,<4
 PyJWT>=2.8.0,<3
+# Already pulled in by aiohttp (through yarl); named because models.py imports it.
+idna>=3.7,<4
 # Held below 1.0 for the reason at the top of this file. Lifting it means
 # moving 23 modules to `selectolax.lexbor`, a different HTML engine whose parse
 # results have to be re-checked against the extractor tests, not a one-line swap.

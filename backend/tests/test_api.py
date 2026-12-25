@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 
@@ -52,6 +53,26 @@ def relax_caps(monkeypatch):
         monkeypatch.setattr(settings, "require_account_to_scan", False)
 
 
+@pytest.fixture(autouse=True)
+def dispatched_scans(monkeypatch):
+    """Stand in for the scan pipeline.
+
+    POST /api/scan hands an accepted job to run_scan in a background task. Left
+    in place, that task set off towards web.archive.org while the test was
+    still running: the suite sent real requests about a.com, dup.com and the
+    like, and whether a slot was still held depended on how fast the attempt
+    failed. These tests are about the route (what it accepts, refuses, queues
+    and dispatches), so the stand-in records the job it is handed and leaves it
+    in its slot, as a scan that has not finished yet."""
+    dispatched: list[str] = []
+
+    async def _recorded_run_scan(job_id, config=None, selected_snapshots=None):
+        dispatched.append(job_id)
+
+    monkeypatch.setattr("routers.scan.run_scan", _recorded_run_scan)
+    return dispatched
+
+
 @pytest_asyncio.fixture
 async def client():
     transport = ASGITransport(app=app)
@@ -98,7 +119,7 @@ async def test_stats(client):
 
 
 @pytest.mark.anyio
-async def test_scan_returns_url_id_and_position(client):
+async def test_scan_returns_url_id_and_position(client, dispatched_scans):
     resp = await client.post("/api/scan", json={"domain": "example.com"})
     assert resp.status_code == 200
     data = resp.json()
@@ -107,6 +128,9 @@ async def test_scan_returns_url_id_and_position(client):
     assert data["url"] == f"/s/{data['url_id']}"
     assert data["status"] == "queued"
     assert data["position"] == 0  # first job goes to active
+    # ... and an active job is handed to the pipeline at once, exactly once.
+    await asyncio.sleep(0)
+    assert dispatched_scans == [data["job_id"]]
 
 
 @pytest.mark.anyio
@@ -155,6 +179,31 @@ async def test_scan_rejects_foreign_snapshot_url(client):
 
 
 @pytest.mark.anyio
+async def test_scan_rejects_a_snapshot_url_that_climbs_out_of_its_site(client, dispatched_scans):
+    # "http://example.com/../../../save/x" is on the scanned domain, and was
+    # requested as https://web.archive.org/save/x. Refused before it is queued.
+    resp = await client.post("/api/scan", json={
+        "domain": "example.com",
+        "selected_snapshots": [
+            {"timestamp": "20200101000000", "url": "http://example.com/a"},
+            {"timestamp": "20200101000000", "url": "http://example.com/../../../save/x"},
+        ],
+    })
+    assert resp.status_code == 422
+    assert dispatched_scans == []
+
+
+@pytest.mark.anyio
+async def test_scan_rejects_a_timestamp_followed_by_a_newline(client, dispatched_scans):
+    resp = await client.post("/api/scan", json={
+        "domain": "example.com",
+        "selected_snapshots": [{"timestamp": "20200101000000\n", "url": "http://example.com/a"}],
+    })
+    assert resp.status_code == 422
+    assert dispatched_scans == []
+
+
+@pytest.mark.anyio
 async def test_scan_accepts_own_domain_and_subdomain_snapshots(client):
     resp = await client.post("/api/scan", json={
         "domain": "example.com",
@@ -181,6 +230,56 @@ async def test_scan_refused_with_503_when_breaker_open(client, monkeypatch):
     r = await client.post("/api/scan", json={"domain": "example.com"})
     assert r.status_code == 503
     assert r.json()["detail"]["error"] == "archive_paused"
+
+
+def test_normalize_domain_accepts_internationalised_names():
+    # The archive indexes these hosts under their punycode form. A visitor who
+    # typed one was refused before, and the interface blamed archive.org.
+    from models import _normalize_domain
+    assert _normalize_domain("café.fr") == "xn--caf-dma.fr"
+    assert _normalize_domain("https://www.пример.рф/page") == "xn--e1afmkfd.xn--p1ai"
+    assert _normalize_domain("xn--e1afmkfd.xn--p1ai") == "xn--e1afmkfd.xn--p1ai"
+    assert _normalize_domain("Bücher.DE") == "xn--bcher-kva.de"
+
+
+def test_normalize_domain_rejects_what_is_still_not_a_host():
+    from models import _normalize_domain
+    for bad in ["under_score.com", "a.xn--", "exa mple.com", "-lead.com",
+                "café", "\u2603\u2603.\u2603", "x" * 64 + ".com"]:
+        with pytest.raises(ValueError):
+            _normalize_domain(bad)
+
+
+def test_frontend_domain_rule_matches_the_server():
+    # app.js checks the domain before the sign-in wall with its own copy of
+    # DOMAIN_RE; if the two drift, a name passes one and fails the other.
+    import pathlib
+    import re
+    from models import DOMAIN_RE
+    js = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "app.js").read_text()
+    m = re.search(r"const _DOMAIN_OK = /(.+)/;", js)
+    assert m, "_DOMAIN_OK not found in app.js"
+    front = re.compile(m.group(1))
+    for host in ["example.com", "a.b.example.co.uk", "xn--caf-dma.fr",
+                 "xn--e1afmkfd.xn--p1ai", "a-b.io", "under_score.com", "-a.com",
+                 "a-.com", "example", "example.c", "1.2.3.4", "a.xn--",
+                 "x" * 63 + ".com", "x" * 64 + ".com", "ex..com"]:
+        assert bool(front.match(host)) == bool(DOMAIN_RE.match(host)), host
+
+
+@pytest.mark.anyio
+async def test_refused_request_is_logged_without_its_value(client):
+    from loguru import logger
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO")
+    try:
+        resp = await client.post("/api/scan/preflight", json={"domain": "secret_value.com"})
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 422
+    logged = [l for l in lines if "422 on POST /api/scan/preflight" in l]
+    assert logged and "domain" in logged[0]
+    assert not any("secret_value" in l for l in lines)
 
 
 @pytest.mark.anyio
@@ -220,17 +319,43 @@ async def test_preflight_empty_archive_returns_200(client, monkeypatch):
 
 
 def test_hosted_ceiling_clamps_and_defaults_cap(monkeypatch):
-    """On the hosted service the per-scan cap is bounded by the ceiling, and
-    a scan with no cap is defaulted to it (max-by-default, but bounded)."""
+    """On the hosted service the per-scan cap is bounded by the ceiling. A
+    scan with no cap keeps its depth's own cap, which the selection bounds by
+    the ceiling (see test_every_depth_is_bounded_by_the_ceiling)."""
     from routers.scan import _apply_hosted_ceiling
     from models import ScanConfig
     monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 100)
     cfg, _ = _apply_hosted_ceiling(ScanConfig(cap=999999), None)
     assert cfg.cap == 100                      # clamped down
     cfg2, _ = _apply_hosted_ceiling(None, None)
-    assert cfg2.cap == 100                     # defaulted to ceiling
+    assert cfg2 is None                        # left to the depth
     cfg3, _ = _apply_hosted_ceiling(ScanConfig(cap=40), None)
     assert cfg3.cap == 40                      # already under ceiling, untouched
+
+
+def _many_snapshots(n):
+    return [{"timestamp": f"{2005 + i % 18}0101000000", "url": f"https://e.com/p{i}",
+             "mimetype": "text/html", "statuscode": "200", "digest": f"D{i}"}
+            for i in range(n)]
+
+
+def test_every_depth_is_bounded_by_the_ceiling(monkeypatch):
+    """A quick scan read up to the ceiling (3000 by default) instead of its own
+    500, because the ceiling stood in for the missing cap. Each depth now keeps
+    its cap, and the ceiling only ever lowers it."""
+    from routers.scan import _apply_hosted_ceiling
+    from services.filters import filter_snapshots
+    from models import ScanConfig
+    snaps = _many_snapshots(4000)
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 3000)
+    quick, _ = _apply_hosted_ceiling(ScanConfig(depth="quick"), None)
+    assert len(filter_snapshots(snaps, quick)["selected"]) <= 500
+    full, _ = _apply_hosted_ceiling(ScanConfig(depth="max"), None)
+    assert len(filter_snapshots(snaps, full)["selected"]) <= 3000
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 100)
+    quick, _ = _apply_hosted_ceiling(ScanConfig(depth="quick"), None)
+    assert len(filter_snapshots(snaps, quick)["selected"]) <= 100
+    assert len(filter_snapshots(snaps, quick, apply_ceiling=False)["selected"]) > 100
 
 
 def test_hosted_ceiling_trims_selected_snapshots_representatively(monkeypatch):
@@ -252,7 +377,7 @@ def test_hosted_ceiling_disabled_is_unlimited(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_second_scan_same_domain_attaches_to_live_one(client):
+async def test_second_scan_same_domain_attaches_to_live_one(client, dispatched_scans):
     """Launch hardening: a domain already in flight is not scanned twice; the
     second submission attaches to the live scan (force=True bypasses)."""
     r1 = await client.post("/api/scan", json={"domain": "dup.com"})
@@ -262,6 +387,10 @@ async def test_second_scan_same_domain_attaches_to_live_one(client):
     assert r2.json()["live"] is True
     r3 = await client.post("/api/scan", json={"domain": "dup.com", "force": True})
     assert r3.json()["url_id"] != r1.json()["url_id"]
+    # Attaching starts nothing: only the first and the forced submission
+    # reached the pipeline.
+    await asyncio.sleep(0)
+    assert dispatched_scans == [r1.json()["job_id"], r3.json()["job_id"]]
 
 
 @pytest.mark.anyio
@@ -324,16 +453,21 @@ async def test_per_ip_limit_triggers_429(client, monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_queue_full_triggers_503(client, monkeypatch):
+async def test_queue_full_triggers_503(client, monkeypatch, dispatched_scans):
     monkeypatch.setattr(settings, "max_active_per_ip", 100)
     monkeypatch.setattr(settings, "max_queue_total", 2)
     monkeypatch.setattr(settings, "max_active_total", 1)
-    await client.post("/api/scan", json={"domain": "a.com"})
-    await client.post("/api/scan", json={"domain": "b.com"})
+    first = await client.post("/api/scan", json={"domain": "a.com"})
+    second = await client.post("/api/scan", json={"domain": "b.com"})
     r = await client.post("/api/scan", json={"domain": "c.com"})
     assert r.status_code == 503
     assert r.json()["detail"]["error"] == "service_full"
     assert "retry-after" in {k.lower() for k in r.headers}
+    # The one active slot went to the first job; the second waits for the
+    # queue worker and must not have been started by the route.
+    assert second.json()["position"] == 1
+    await asyncio.sleep(0)
+    assert dispatched_scans == [first.json()["job_id"]]
 
 
 

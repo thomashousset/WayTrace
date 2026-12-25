@@ -1,0 +1,204 @@
+"""url_credentials: a user name and password written in a URL, and secrets
+passed as URL parameters.
+
+``https://deploy:S3cret@staging.example.com/`` is how a link to a staging
+server often carries its basic-auth login; ``git clone https://jdoe:<token>@``
+how a token gets into a page. Nothing flagged either: the address came out
+as an outgoing link, and the password with it.
+
+The password is never kept. The finding shows the scheme, the user and the
+host, the password as ``****`` and the first 8 hex digits of its SHA-256, so
+the same password can be seen coming back elsewhere. ``mask_url_passwords``
+does the same to every other category's findings (finalize_accum): the
+password of a URL is masked wherever the URL shows up, as connection_strings
+always masked its own.
+
+A secret given as a parameter (``?access_token=``, ``&api_key=``,
+``client_secret=``) is a finding too, its value masked in the finding
+(elsewhere it stays as it was: only URL passwords are masked everywhere).
+Bare ``key=``, ``token=``, ``code=`` are left out on purpose: mostly CSRF
+tokens and application parameters. Signed storage URLs are cloud_buckets'
+(they rank as leaks there). Placeholders (``user:password@``, ``${PASS}``,
+``{API_KEY}``) are not findings.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from urllib.parse import unquote
+
+from .connstring_extract import _mask_userinfo, _split_userinfo
+from .helpers import update_entity
+from .registry import KEY, CategorySpec, Rule
+
+# Schemes whose URLs carry a login. Those of connection_strings (mysql, ftp,
+# ldap, smtp...) are its own.
+_SCHEMES = frozenset({"http", "https", "ws", "wss", "sftp", "ssh", "git", "svn", "svn+ssh", "rsync", "smb",
+                      "imap", "imaps", "pop3", "pop3s", "webdav", "dav", "davs"})
+# "://" then an authority holding an "@" before any "/": the only URLs with a
+# login. Found from the literal, so a page of plain links costs one scan.
+_AUTHORITY_AT_RE = re.compile(r"://[^\s\"'<>/@\\`]{1,300}@")
+_SCHEME_BEFORE_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]{0,15})$")
+_URL_END_RE = re.compile(r"[\s\"'<>`\\]")
+_HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?")
+_TRAILING = ".,;:)]}"
+
+_SECRET_PARAM_RE = re.compile(
+    r"[?&](?:amp;)?(api[_\-]?key|apikey|access[_\-]?token|auth[_\-]?token|private[_\-]?token|client[_\-]?secret"
+    r"|secret[_\-]?key|passw(?:or)?d|pwd|oauth[_\-]?token)=([^&\s\"'<>#]{8,256})",
+    re.IGNORECASE,
+)
+# A placeholder, not a credential.
+_PLACEHOLDER_SECRET_RE = re.compile(
+    r"^(?:pass(?:word|wd)?|pwd|secret|changeme|token|key|test|demo|example|x{3,}|\*{3,}|\.{3,}|12345?6?"
+    r"|(?:your|my)[_\-]?\w*|\w*(?:here|placeholder|example)\w*)$|[{}<>$]|%[sd(]",
+    re.IGNORECASE,
+)
+_PLACEHOLDER_USERS = frozenset({"user", "username", "login", "name", "usr", "foo", "you", "yourname"})
+# Where a URL holding a parameter starts, looked for back from the parameter.
+_URL_START_BACK = 600
+_URL_DELIMS = " \t\r\n\"'<>`("
+
+
+def _sha8(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()[:8]
+
+
+def _url_at(text: str, scheme_start: int) -> str:
+    end = _URL_END_RE.search(text, scheme_start)
+    return text[scheme_start:end.start() if end else len(text)].rstrip(_TRAILING)
+
+
+def credentials_in(text: str):
+    """``(scheme, user, password, host, port)`` of every URL of ``text``
+    that carries a login."""
+    for m in _AUTHORITY_AT_RE.finditer(text):
+        before = _SCHEME_BEFORE_RE.search(text, max(0, m.start() - 16), m.start())
+        if before is None:
+            continue
+        scheme = before.group(1).lower()
+        start = before.start()
+        if scheme not in _SCHEMES or (start and (text[start - 1].isalnum() or text[start - 1] in "+.-")):
+            continue
+        url = _url_at(text, start)
+        parts = _split_userinfo(url)
+        if parts is None:
+            continue
+        _head, userinfo, after = parts
+        user, colon, password = userinfo.partition(":")
+        if not colon or not user or not password:
+            continue
+        authority = re.split(r"[/?#]", after, maxsplit=1)[0]
+        host, _, port = authority.partition(":")
+        if not _HOST_RE.fullmatch(host) or (port and not port.isdigit()):
+            continue
+        if "." not in host and host.lower() != "localhost":
+            continue
+        clear = unquote(password)
+        if user.lower() in _PLACEHOLDER_USERS or _PLACEHOLDER_SECRET_RE.search(clear):
+            continue
+        yield scheme, unquote(user), clear, host.lower(), port
+
+
+def mask_url_passwords(text: str) -> str:
+    """``text`` with the password of every URL login in it replaced by
+    ``****``, user and host kept. Placeholders are masked too: masking a
+    word that was no secret costs nothing."""
+    if "@" not in text or "://" not in text:
+        return text
+    out, last = [], 0
+    for m in _AUTHORITY_AT_RE.finditer(text):
+        before = _SCHEME_BEFORE_RE.search(text, max(0, m.start() - 16), m.start())
+        if before is None or before.start() < last:
+            continue
+        start = before.start()
+        url = _url_at(text, start)
+        head, sep, rest = url.partition("://")
+        masked = head + sep + "://".join(_mask_userinfo(piece) for piece in rest.split("://"))
+        if masked != url:
+            out.append(text[last:start])
+            out.append(masked)
+            last = start + len(url)
+    if not out:
+        return text
+    out.append(text[last:])
+    return "".join(out)
+
+
+def mask_strings(value, depth: int = 0):
+    """``value`` with every string in it (dict values, list items, nested)
+    passed through mask_url_passwords. Returns ``value`` itself when nothing
+    changed."""
+    if isinstance(value, str):
+        return mask_url_passwords(value)
+    if depth >= 4:
+        return value
+    if isinstance(value, dict):
+        for key, item in value.items():
+            new = mask_strings(item, depth + 1)
+            if new is not item:
+                value[key] = new
+        return value
+    if isinstance(value, list):
+        for i, item in enumerate(value):
+            new = mask_strings(item, depth + 1)
+            if new is not item:
+                value[i] = new
+    return value
+
+
+def _url_around(text: str, start: int, end: int) -> str:
+    lo = max(0, start - _URL_START_BACK)
+    cut = max(text.rfind(d, lo, start) for d in _URL_DELIMS)
+    stop = _URL_END_RE.search(text, end)
+    return text[cut + 1 if cut >= lo else lo:stop.start() if stop else len(text)].rstrip(_TRAILING)
+
+
+def extract_url_credentials(ctx) -> None:
+    text = ctx.raw_text
+    store = ctx.accum["url_credentials"]
+    for scheme, user, password, host, port in credentials_in(text):
+        value = f"{scheme}://{user}:****@{host}{':' + port if port else ''}"
+        sha8 = _sha8(password)
+        update_entity(store, f"{value}|{sha8}", ctx.month, {
+            "value": value, "kind": "basic_auth", "scheme": scheme, "user": user, "host": host,
+            "param": "", "secret_sha8": sha8,
+        })
+    for m in _SECRET_PARAM_RE.finditer(text):
+        secret = unquote(m.group(2))
+        if _PLACEHOLDER_SECRET_RE.search(secret) or len(set(secret)) < 4:
+            continue
+        url = _url_around(text, m.start(), m.end())
+        masked = url.replace(m.group(2), "****")
+        sha8 = _sha8(secret)
+        host = ""
+        if "://" in masked:
+            host = re.split(r"[/?#:]", masked.split("://", 1)[1], maxsplit=1)[0].lower()
+        update_entity(store, f"{masked}|{sha8}", ctx.month, {
+            "value": masked, "kind": "query_secret", "scheme": masked.split("://", 1)[0].lower() if host else "",
+            "user": "", "host": host, "param": m.group(1).lower(), "secret_sha8": sha8,
+        })
+
+
+CATEGORY = CategorySpec(
+    name="url_credentials", level="LEAK", group="sensitive",
+    label={"en": "Credentials in URLs", "fr": "Identifiants dans les adresses web"},
+    description={
+        "en": "Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, "
+              "api_key=, client_secret=). The password is masked here and in every other category; its fingerprint "
+              "tells when the same one comes back.",
+        "fr": "Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre "
+              "(access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres "
+              "catégories ; son empreinte montre quand le même revient.",
+    },
+    fields=(("value", KEY), ("kind", ""), ("scheme", ""), ("user", ""), ("host", ""), ("param", ""),
+            ("secret_sha8", "")),
+    value=("value",),
+    extract=extract_url_credentials,
+    rules=(
+        Rule("LEAK", "{count} credential(s) written in URLs",
+             "Anyone who read the page could log in: check whether the login still opens the host, and change it",
+             key="leak.url_credentials"),
+    ),
+    run_first=True,
+)

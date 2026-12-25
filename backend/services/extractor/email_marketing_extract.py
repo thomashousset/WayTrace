@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .helpers import update_entity
+from .patterns import LABEL_EDGE_ALNUM
 
 
 _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
@@ -26,7 +27,7 @@ _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
     "marketo": [
         re.compile(r"munchkin\.(?:js|init)", re.IGNORECASE),
         re.compile(r"munchkin\.marketo\.net", re.IGNORECASE),
-        re.compile(r"\d+\.mktoresp\.com", re.IGNORECASE),
+        re.compile(r"(?<!\d)\d+\.mktoresp\.com", re.IGNORECASE),
     ],
     "klaviyo": [
         re.compile(r"static\.klaviyo\.com", re.IGNORECASE),
@@ -52,7 +53,10 @@ _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
 
 _ID_PATTERNS: dict[str, re.Pattern] = {
     # Mailchimp audience: the u=<hex> of the list-manage subscribe URL.
-    "mailchimp": re.compile(r"list-manage\.com/[^\"'?]*\?[^\"']*\bu=([0-9a-f]{20,})", re.IGNORECASE),
+    # Path and query are capped (200 and 500 characters, far above a real
+    # subscribe URL): unbounded, "list-manage.com/" repeated with no "u="
+    # was read to the next quote from each occurrence.
+    "mailchimp": re.compile(r"list-manage\.com/[^\"'?]{0,200}\?[^\"']{0,500}\bu=([0-9a-f]{20,})", re.IGNORECASE),
     # HubSpot portal id (numeric) from the tracking-script filename.
     "hubspot": re.compile(r"js\.hs-scripts\.com/(\d{4,})\.js", re.IGNORECASE),
     # Marketo munchkin id, e.g. 123-ABC-456.
@@ -72,7 +76,7 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
         re.IGNORECASE,
     ),
     # ActiveCampaign account subdomain.
-    "activecampaign": re.compile(r"\b([a-z0-9][a-z0-9-]*)\.activehosted\.com", re.IGNORECASE),
+    "activecampaign": re.compile(LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.activehosted\.com", re.IGNORECASE),
     # Brevo (Sendinblue) form serve id.
     "brevo": re.compile(r"sibforms\.com/serve/([A-Za-z0-9_-]{6,})", re.IGNORECASE),
 }

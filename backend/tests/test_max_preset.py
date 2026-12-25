@@ -38,8 +38,12 @@ def test_max_preset_keeps_all_under_cap():
     assert result["snapshots_selected"] == 1000
 
 
-def test_max_preset_caps_at_upper_bound():
-    """>10000 snapshots still cap via _allocate_budget_by_score."""
+def test_max_preset_caps_at_upper_bound(monkeypatch):
+    """>10000 snapshots still cap via _allocate_budget_by_score. The preset's
+    own bound, on an instance with no snapshot ceiling (a ceiling lowers it
+    further: tests/test_api.py::test_every_depth_is_bounded_by_the_ceiling)."""
+    from config import settings
+    monkeypatch.setattr(settings, "hosted_snapshot_ceiling", 0)
     snaps = []
     for i in range(1500):
         for yr in range(2010, 2025):

@@ -14,7 +14,11 @@ ENV_FILES = (_REPO_ROOT / ".env", Path(".env"))
 
 # Single source of truth for the tool version, surfaced in the API (/api/health,
 # OpenAPI) and injected into the frontend footer.
-APP_VERSION = "2.4.0"
+APP_VERSION = "3.0.0"
+
+
+# The levels the logger (loguru) accepts by name.
+_LOG_LEVELS = frozenset({"TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"})
 
 
 class Settings(BaseSettings):
@@ -45,7 +49,7 @@ class Settings(BaseSettings):
     # archive_rate_per_minute is the STARTING rate; _max is the hard ceiling it
     # may probe up to. Values are requests per minute.
     archive_rate_per_minute: int = 75     # start: 1.25 req/s
-    archive_rate_min: int = 60            # floor: 1 req/s
+    archive_rate_min: int = 20            # floor: 1 request every 3 s (was 60, which left a refusal nothing to cut: 75 -> 60)
     archive_rate_max: int = 80            # ceiling: ~1.33 req/s (below the ~105/min refusal point measured during tuning)
     archive_rate_step: int = 15           # additive increase: +0.25 req/s per bump
     archive_rate_increase_interval: float = 90.0   # seconds clean before a bump
@@ -94,12 +98,18 @@ class Settings(BaseSettings):
     # before; the hosted service leaves them empty too. instance_name brands
     # the UI, operator_contact is folded into the archive.org User-Agent (see
     # services/identity.py), default_theme is applied before paint when the
-    # browser has no saved theme, and default_categories (empty = all 48)
+    # browser has no saved theme, and default_categories (empty = all of them)
     # narrows extraction for scans submitted without an explicit set.
     instance_name: str = ""
     operator_contact: str = ""
     default_theme: str = ""
     default_categories: list[str] = Field(default_factory=list)
+    # The categories that collect personal data (local account names,
+    # messaging handles, bank details: registry.CategorySpec.personal) are
+    # off unless this is set. Off, a scan lists them with nothing in them,
+    # whatever default_categories or the scan asks for. A report can be
+    # shared by its link; turning them on is the operator's call.
+    personal_data_categories: bool = False
 
     # Self-host configuration panel (#/config + /api/config): edit the scan and
     # archive.org politeness settings from the UI, persisted in app_state.
@@ -118,17 +128,26 @@ class Settings(BaseSettings):
     expose_api_docs: bool = False
 
     # Only trust CF-Connecting-IP / X-Forwarded-For for the client IP when
-    # Cloudflare actually sits in front. Off by default: a reverse proxy that
-    # overwrites X-Real-IP with the real remote host already prevents a direct
-    # client from forging its IP to dodge the per-IP caps. Set
-    # TRUST_CLOUDFLARE=1 only if Cloudflare fronts the app.
+    # Cloudflare actually sits in front. Off by default: a direct client could
+    # otherwise forge its IP to dodge the per-IP caps. Set TRUST_CLOUDFLARE=1
+    # only if Cloudflare fronts the app (it implies TRUST_PROXY_HEADERS).
     trust_cloudflare: bool = False
+    # X-Real-IP / X-Forwarded-For are whatever the sender typed unless a reverse
+    # proxy you control overwrites them, and the per-IP scan cap counts against
+    # the address they carry. Off by default, so an instance reached directly
+    # only ever believes the TCP peer. Set TRUST_PROXY_HEADERS=1 when a reverse
+    # proxy (nginx, Caddy, Traefik) sits in front and sets one of them;
+    # otherwise every visitor shares the proxy's address and the cap with it.
+    trust_proxy_headers: bool = False
 
     # Reject request bodies larger than this (bytes) before reading them, so an
     # unauthenticated POST can't OOM the single worker. The largest legitimate
     # body is selected_snapshots (max 5000 small objects); 2 MB is ample.
     max_request_body_bytes: int = 2_000_000
     archive_request_timeout: int = 60
+    # Retries of a failed capture-index request. An upper bound: the preflight
+    # and the scan never retry more than twice (once for the fallback query),
+    # whatever is set here; a lower value is obeyed (routers/scan.py).
     archive_retry_count: int = 3
     scan_timeout_seconds: int = 3600
     # Wall-clock budget for the scrape phase. archive.org latency is erratic, so
@@ -149,14 +168,81 @@ class Settings(BaseSettings):
     # the CDX cache and destroyed the only record of why a scan failed.
     cdx_cache_dir: str = ""
     log_dir: str = ""
+    # Most disk space the cached capture indexes may take, in MB. Past it the
+    # oldest files are deleted by the hourly cleanup (0 = no size bound). Age
+    # is bounded separately: a cached index is kept as long as scans are, and
+    # never more than 14 days (services/cdx.py).
+    cdx_cache_max_mb: int = 200
+    # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
+    # built from the capture index rows the scan already holds: no request is
+    # added for it. Past this many, the least telling ones are left out (and
+    # counted), in the order url_inventory.priority gives. 0 builds none. The
+    # stored inventory weighs a few tens of bytes per address, compressed.
+    url_inventory_max: int = 25_000
 
-    # CORS
-    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    # Common Crawl, a second archive a scan may read instead of, or as well
+    # as, the Wayback Machine (services/commoncrawl.py, cc_fetch.py). Off by
+    # default: off, nothing of it runs, the scan request refuses it, and not a
+    # request leaves for Common Crawl. Its public index server is a small
+    # shared machine that answers 503 when pushed, so everything below is set
+    # low, with its own governors and breakers: what Common Crawl answers
+    # never slows archive.org down, and the reverse. Rates are requests per
+    # minute; each governor starts at *_rate_per_minute, may creep up to
+    # *_rate_max, and halves on a 503, a 429 or a refusal.
+    commoncrawl_enabled: bool = False
+    # The capture index (index.commoncrawl.org): one connection at a time,
+    # always, whatever is set here.
+    cc_index_rate_per_minute: int = 20
+    cc_index_rate_max: int = 30
+    # The records (data.commoncrawl.org), one byte-range request each.
+    cc_data_rate_per_minute: int = 60
+    cc_data_rate_max: int = 120
+    cc_data_concurrency: int = 2
+    cc_request_timeout: int = 30
+    cc_max_retries: int = 2
+    # Crawls read per scan (the newest of each year in the scan's dates,
+    # spread evenly past this many), and index pages per crawl (one page is
+    # some 3000 captures, read spread over the crawl's pages).
+    cc_max_crawls: int = 16
+    cc_max_pages_per_crawl: int = 2
+    # Records downloaded per scan, chosen year by year like the Wayback pages,
+    # and every request a scan may send to Common Crawl, index and records,
+    # retries included. Past the budget the scan stops asking and says so.
+    cc_max_pages_per_scan: int = 300
+    cc_request_budget: int = 400
+    # How long the index may take: in a scan, and in a preflight, which
+    # answers a waiting browser and reads the rest of the index later (what
+    # it read is kept, crawl by crawl, and the scan starts from there).
+    cc_index_deadline_seconds: int = 300
+    cc_preflight_deadline_seconds: int = 45
+    # A record larger than this, compressed, is not asked for. Common Crawl
+    # cuts the payloads it stores at about a megabyte (general knowledge).
+    cc_max_record_bytes: int = 5 * 1024 * 1024
+
+    # CORS. Empty by default: the frontend is served by this same process, so
+    # no other origin needs the API. The former default opened it to whatever
+    # happened to run on localhost:5173 and localhost:3000 on the same machine.
+    cors_origins: str = ""
+    # Host names this instance answers to, comma-separated, on top of the ones
+    # always accepted (localhost and literal IP addresses) and of the hosts
+    # already named in CORS_ORIGINS. A request whose Host header is anything
+    # else is refused (see _HostGuardMiddleware in main.py). "*.example.org"
+    # covers subdomains; "*" switches the check off.
+    allowed_hosts: str = ""
 
     # Database. Docker images pin DATABASE_URL=/data/waytrace.db explicitly
     # (Dockerfile + every compose file); this default only serves bare-metal
     # runs, where /data is not creatable, so it lands at the repo root.
     database_url: str = str(_REPO_ROOT / "waytrace.db")
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _known_log_level(cls, v):
+        # The logger knows its levels in capitals only, and refuses any other
+        # spelling while main.py is being imported: "debug" in a .env stopped
+        # the server from starting. An unknown level falls back to INFO.
+        level = str(v or "").strip().upper()
+        return level if level in _LOG_LEVELS else "INFO"
 
     @field_validator("max_concurrent_scrapes")
     @classmethod
@@ -170,6 +256,22 @@ class Settings(BaseSettings):
     def _timeout_bounds(cls, v: int) -> int:
         if v < 5 or v > 120:
             raise ValueError("archive_request_timeout must be between 5 and 120")
+        return v
+
+    @field_validator("cc_index_rate_per_minute", "cc_index_rate_max",
+                     "cc_data_rate_per_minute", "cc_data_rate_max")
+    @classmethod
+    def _cc_rate_bounds(cls, v: int) -> int:
+        # A rate of 0 would never hand out a token: refused, not slept on.
+        if v < 1 or v > 600:
+            raise ValueError("Common Crawl rates must be between 1 and 600 per minute")
+        return v
+
+    @field_validator("cc_data_concurrency")
+    @classmethod
+    def _cc_concurrency_bounds(cls, v: int) -> int:
+        if v < 1 or v > 8:
+            raise ValueError("cc_data_concurrency must be between 1 and 8")
         return v
 
     @property

@@ -143,7 +143,7 @@ def extract_favicons(
                       "msapplication-square310x310logo",
                       "msapplication-wide310x150logo"):
             # Sizes are encoded right in the name. preserve them.
-            sz_match = re.search(r"(\d+x\d+)", name)
+            sz_match = re.search(r"(?<!\d)(\d+x\d+)", name)
             _add(_resolve(content, base_url), "ms-tile-image",
                  sz_match.group(1) if sz_match else None)
 

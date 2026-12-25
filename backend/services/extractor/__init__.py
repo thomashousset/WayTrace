@@ -8,6 +8,7 @@ from .finalize import (  # noqa: F401
     new_accum, mine_subdomains, process_page,
 )
 from .highlights import compute_highlights  # noqa: F401
+from .guards import summarize_extraction_limits  # noqa: F401
 
 # Re-export patterns and helpers for tests and external consumers
 from .patterns import (  # noqa: F401
@@ -36,12 +37,29 @@ from .favicon_extract import extract_favicons  # noqa: F401
 from .outgoing_links_extract import extract_outgoing_links  # noqa: F401
 from .hosting_extract import detect_hosting  # noqa: F401
 
+# Last, once every module is loaded: put the literal pre-filter in front of
+# the package's patterns (see prefilter.py). The names above that are patterns
+# are bound again below so they are the gated ones too.
+from . import prefilter as _prefilter  # noqa: E402
+import sys as _sys  # noqa: E402
+
+_prefilter.install(_sys.modules[__name__])
+from .patterns import (  # noqa: F401,E402,F811
+    EMAIL_RE, PHONE_RE, TRACKER_PATTERNS, SOCIAL_PATTERNS,
+    S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE,
+    AWS_KEY_RE, GOOGLE_API_RE, STRIPE_RE, TWILIO_RE, SENDGRID_RE,
+    SLACK_WEBHOOK_RE, GITHUB_TOKEN_RE,
+    SCRIPT_TECH_PATTERNS,
+    JWT_RE,
+)
+
 __all__ = [
     "ALL_CATEGORIES",
     "extract_page_safe",
     "finalize_accum",
     "compute_highlights",
     "extract_all",
+    "summarize_extraction_limits",
     # Patterns
     "EMAIL_RE", "PHONE_RE", "TRACKER_PATTERNS", "SOCIAL_PATTERNS",
     "S3_RE", "GCS_RE", "AZURE_RE", "DO_SPACES_RE",

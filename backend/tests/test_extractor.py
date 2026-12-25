@@ -99,7 +99,9 @@ class TestSecretPatternsExtended:
 
     def test_slack_bot_token_matched(self):
         from services.extractor.patterns import SLACK_TOKEN_RE
-        token = "xoxb-" + "1" * 12 + "-" + "2" * 13 + "-" + "A" * 16
+        # A bot token ends on 24 characters; the pattern now asks for 20 or
+        # more ("xoxb-1234-5678-abcd" in a guide ranked as a leaked key).
+        token = "xoxb-" + "1" * 12 + "-" + "2" * 13 + "-" + "A" * 24
         assert SLACK_TOKEN_RE.search(token)
 
     def test_google_oauth_client_id_matched(self):
@@ -589,7 +591,10 @@ def test_extract_all_has_all_categories():
         "support_chat", "email_marketing", "payment_processors",
         "mobile_apps", "cdn_accounts",
     }
-    assert set(results.keys()) == expected_keys
+    # The 48 older categories, and those the registry added since.
+    from services.extractor.registry import REGISTRY
+    assert expected_keys <= set(results)
+    assert set(results.keys()) == expected_keys | set(REGISTRY)
 
 
 # ---------------------------------------------------------------------------
@@ -614,26 +619,34 @@ class TestComputeHighlights:
         assert "API key" in leak[0]["title"]
 
     def test_cloud_buckets_are_leak(self):
+        # A bucket in use is a lead; an object that should not be public is
+        # the leak (EXT-35).
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["cloud_buckets"] = [
             {"value": "mybucket.s3.amazonaws.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "mybucket.s3.amazonaws.com/backup.sql", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
         ]
         highlights = compute_highlights(results, "example.com")
         leak = [h for h in highlights if h["severity"] == "LEAK"]
         assert len(leak) == 1
-        assert "bucket" in leak[0]["title"]
+        assert leak[0]["values"] == ["mybucket.s3.amazonaws.com/backup.sql"]
+        pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "cloud_buckets"]
+        assert pivot[0]["values"] == ["mybucket.s3.amazonaws.com"]
 
     def test_named_internal_emails_are_pivot(self):
-        """Dotted/hyphenated internal mailboxes = PIVOT; gmail externe ignored."""
+        """Internal mailboxes of a person = PIVOT. A consumer-webmail address
+        is a person's own and has its own PIVOT block since EXT-98 (it used
+        to be ignored); a third-party company address is not a lead."""
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["emails"] = [
             {"value": "jane.doe@example.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 3},
-            {"value": "user@gmail.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "jdupont@gmail.com", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
+            {"value": "sales@partner.org", "first_seen": "2022-01", "last_seen": "2022-06", "occurrences": 1},
         ]
         highlights = compute_highlights(results, "example.com")
-        pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "emails"]
-        assert len(pivot) == 1
-        assert "1 named mailbox" in pivot[0]["title"]
+        pivot = {h["title"]: h["values"] for h in highlights if h["severity"] == "PIVOT" and h["category"] == "emails"}
+        assert pivot == {"1 named mailbox(es) @example.com": ["jane.doe@example.com"],
+                         "1 personal mailbox(es) (consumer webmail)": ["jdupont@gmail.com"]}
 
     def test_generic_mailbox_is_not_pivot(self):
         """Public mailboxes like contact@/info@ don't qualify as PIVOT."""
@@ -663,14 +676,18 @@ class TestComputeHighlights:
         assert severities.index("PIVOT") < severities.index("CONTEXT")
 
     def test_tech_change_is_pivot(self):
+        # A change is a technology that appears during the scan (EXT-95);
+        # one seen from the first month to the last did not change.
         results = {cat: [] for cat in ALL_CATEGORIES}
         results["technologies"] = [
             {"technology": "WordPress", "version": "5.9", "first_seen": "2020-01", "last_seen": "2023-06", "occurrences": 10},
+            {"technology": "React", "first_seen": "2022-03", "last_seen": "2023-06", "occurrences": 2},
         ]
         highlights = compute_highlights(results, "example.com")
         pivot = [h for h in highlights if h["severity"] == "PIVOT" and h["category"] == "technologies"]
         assert len(pivot) == 1
         assert "technology change" in pivot[0]["title"]
+        assert pivot[0]["values"] == ["React"]
 
     def test_highlight_structure(self):
         results = {cat: [] for cat in ALL_CATEGORIES}
@@ -1471,31 +1488,40 @@ class TestCryptoAddresses:
         out = self._addrs(html)
         assert out == []
 
-    def test_addr_inside_script_rejected(self):
+    # A checksummed address in a script, a style or an attribute is an
+    # address (EXT-42): a wrong checksum passes once in 2^32, so where the
+    # string sits says nothing. These three used to expect it dropped.
+    def test_addr_inside_script_found(self):
         html = (
             "<html><body><script>"
             "var addr='1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';"
             "</script></body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
 
-    def test_addr_inside_style_rejected(self):
+    def test_addr_inside_style_found(self):
         html = (
             "<html><body><style>"
             ".foo { content: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'; }"
             "</style></body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
 
-    def test_addr_inside_data_attr_rejected(self):
+    def test_addr_inside_data_attr_found(self):
         html = (
             '<html><body><div data-id="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa">x</div>'
             "</body></html>"
         )
         out = self._addrs(html)
-        assert out == []
+        assert [a["address"] for a in out] == ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]
+
+    def test_unchecksummed_eth_inside_script_rejected(self):
+        # No checksum to vouch for it: an all-lowercase 40-hex run in a
+        # script is a hash as often as an address.
+        html = "<script>var h='0x52908400098527886e0f7030069857d2e4169ee7';</script>"
+        assert self._addrs(html) == []
 
     def test_sol_without_keyword_rejected(self):
         addr = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
@@ -1538,8 +1564,8 @@ class TestFrenchBusinessIds:
         )
 
     def test_tva_fr(self):
-        out = self._ids("<p>TVA intra. : FR40552100554</p>")
-        assert any(i["type"] == "tva_fr" and i["value"] == "FR40552100554" for i in out)
+        out = self._ids("<p>TVA intra. : FR96552100554</p>")
+        assert any(i["type"] == "tva_fr" and i["value"] == "FR96552100554" for i in out)
 
     def test_rcs_with_city(self):
         out = self._ids("<p>RCS Paris B 552 100 554 capital social ...</p>")

@@ -93,7 +93,11 @@ def extract_technologies(
         # commas, semicolons, or " and " (e.g. "WordPress 6.4; WP Rocket
         # 3.17; Yoast SEO"). Split on all three so each plugin counts as
         # its own fingerprint.
-        for chunk in re.split(r"\s*(?:[,;]|\s+and\s+)\s*", content):
+        # The whitespace before a separator is taken from where it starts
+        # ("(?<!\s)") and is not shared between two repeats: written as
+        # \s*(?:[,;]|\s+and\s+)\s*, a generator tag holding a long run of
+        # spaces took cubic time (3 s for 2000 spaces, minutes for 8000).
+        for chunk in re.split(r"(?:(?<!\s)\s+)?[,;]\s*|(?<!\s)\s+and(?=\s)\s*", content):
             # "Joomla! 1.5 - Open Source Content Management": the brand's "!"
             # and the tagline after " - " are not part of the name.
             chunk = re.sub(r"(?<=\w)!", "", chunk.split(" - ", 1)[0]).strip()
@@ -102,7 +106,7 @@ def extract_technologies(
             # Split off trailing semver-ish version: "WP Rocket 3.17.1.4".
             m = re.match(
                 r"^(?P<tech>[A-Za-z][A-Za-z0-9 .+\-]*?)"
-                r"(?:\s+v?(?P<ver>\d+(?:\.\d+){0,3}[A-Za-z0-9.+\-]*))?$",
+                r"(?:(?<!\s)\s+v?(?P<ver>\d+(?:\.\d+){0,3}[A-Za-z0-9.+\-]*))?$",
                 chunk,
             )
             if m:

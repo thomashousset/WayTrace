@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import random
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from services import scraper
+from tests.fake_archive import ChunkedBody
 
 
 def _mock_response(status: int, *, retry_after: str | None = None, html: str = ""):
@@ -15,9 +17,9 @@ def _mock_response(status: int, *, retry_after: str | None = None, html: str = "
     resp.status = status
     resp.headers = {"Retry-After": retry_after} if retry_after is not None else {}
     resp.text = AsyncMock(return_value=html)
-    # Body-size-cap code path reads via resp.content.read(n), so stub that too.
-    resp.content = MagicMock()
-    resp.content.read = AsyncMock(return_value=html.encode("utf-8"))
+    # The body arrives in pieces, as from a real connection: a double that
+    # returned all of it from one read() hid pages cut at their first piece.
+    resp.content = ChunkedBody(html.encode("utf-8"), piece=4096)
     resp.__aenter__ = AsyncMock(return_value=resp)
     resp.__aexit__ = AsyncMock(return_value=False)
     return resp
@@ -32,12 +34,19 @@ def _install_scraper_patches(monkeypatch, sleeps, responses):
     """Patch asyncio.sleep (recording), random jitter (0), ClientSession (mocked),
     and settings (low concurrency / small timeouts)."""
     real_sleep = asyncio.sleep
+    # The clock moves with the fake sleeps: a pause is now waited out until
+    # it is over, not slept once, so time has to pass for the code under test.
+    clock = {"now": 1000.0}
 
     async def fake_sleep(s):
         sleeps.append(round(s, 3))
+        clock["now"] += s
         await real_sleep(0)
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    from services import archive_health as _health, archive_rate as _rate
+    monkeypatch.setattr(_rate, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
+    monkeypatch.setattr(_health, "time", SimpleNamespace(time=lambda: clock["now"]))
     monkeypatch.setattr(random, "uniform", lambda a, b: 0)
     monkeypatch.setattr(scraper, "store", _FakeStore())
     monkeypatch.setattr(scraper.settings, "max_concurrent_scrapes", 2)

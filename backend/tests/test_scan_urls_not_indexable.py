@@ -114,3 +114,29 @@ def test_the_access_log_redacts_both_shapes_of_a_scan_url():
                 f"/api/s/{uid}/search?q=secret"):
         assert uid not in rx.sub("[gone]", url), f"{url} keeps its token"
     assert rx.sub("[gone]", "/api/health") == "/api/health"
+
+
+@pytest.mark.anyio
+async def test_a_refused_request_is_logged_without_its_scan_token(client):
+    """The 422 line names the path, and under /api/s/ the path is the
+    credential. It is logged with the token blanked."""
+    from loguru import logger
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO")
+    try:
+        r = await client.get("/api/s/wrk00yyyyyyyyyyyyyyyyyyy/search?limit=notanumber")
+    finally:
+        logger.remove(sink)
+    assert r.status_code == 422
+    logged = [l for l in lines if "422 on GET" in l]
+    assert logged and "/api/s/[id]/search" in logged[0]
+    assert not any("wrk00yyyyyyyyyyyyyyyyyyy" in l for l in lines)
+
+
+def test_only_the_token_segment_is_blanked():
+    from main import _loggable_path
+    assert _loggable_path("/api/s/abc123/export.json") == "/api/s/[id]/export.json"
+    assert _loggable_path("/s/abc123") == "/s/[id]"
+    assert _loggable_path("/api/jobs/0000-1111/stream") == "/api/jobs/[id]/stream"
+    for untouched in ("/api/scan/preflight", "/api/health", "/styles.css", "/"):
+        assert _loggable_path(untouched) == untouched

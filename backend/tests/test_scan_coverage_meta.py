@@ -20,6 +20,7 @@ import pytest
 
 from config import settings
 from services import scraper
+from tests.fake_archive import ChunkedBody
 
 
 @pytest.fixture
@@ -27,9 +28,12 @@ def anyio_backend():
     return "asyncio"
 
 
-class _FakeContent:
-    async def read(self, *a):
-        return b"<html></html>"
+class _FakeContent(ChunkedBody):
+    """The page body, delivered in several reads as a connection does."""
+    body = b"<html></html>"
+
+    def __init__(self):
+        super().__init__(self.body, piece=5)
 
 
 class _FakeResp:
@@ -87,7 +91,8 @@ async def test_stats_keys_always_exist(monkeypatch):
     monkeypatch.setattr(settings, "scrape_budget_seconds", 0)
     stats = {}
     assert await scraper.scrape_snapshots([], "job-empty", stats=stats) == []
-    assert stats == {"budget_exhausted": False, "dropped": 0, "requested": 0}
+    assert stats == {"budget_exhausted": False, "dropped": 0, "requested": 0,
+                     "requests": 0, "connections": 0}
 
 
 @pytest.mark.anyio

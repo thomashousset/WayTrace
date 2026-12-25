@@ -16,13 +16,19 @@ from selectolax.parser import HTMLParser
 from .helpers import update_entity
 
 
+# In both link patterns the path is read up to the next store host at most
+# ("(?!host)"): the host repeated with no id after it was otherwise read to
+# the end of the page from each occurrence. The id found is the same; the
+# match starts at the last host before it.
+_APPLE_HOST = r"(?:apps|itunes)\.apple\.com/"
+_PLAY_HOST = r"play\.google\.com/store/apps/details\?"
 # App Store numeric id from an apps.apple.com / itunes link.
 _APPLE_LINK_RE = re.compile(
-    r"(?:apps|itunes)\.apple\.com/[^\s\"']*?/id(\d{6,12})\b", re.IGNORECASE
+    _APPLE_HOST + r"(?:(?!" + _APPLE_HOST + r")[^\s\"'])*?/id(\d{6,12})\b", re.IGNORECASE
 )
 # Play Store package id from a store link.
 _PLAY_LINK_RE = re.compile(
-    r"play\.google\.com/store/apps/details\?[^\"'\s]*?\bid=([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+)"
+    _PLAY_HOST + r"(?:(?!" + _PLAY_HOST + r")[^\"'\s])*?\bid=([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+)"
 )
 # apple-itunes-app smart banner: content="app-id=284882215".
 _ITUNES_META_RE = re.compile(r"app-id=(\d{6,12})", re.IGNORECASE)
@@ -70,7 +76,18 @@ def extract_mobile_apps(
                 _emit(accum, "android", content, month)
 
     # --- plain store links anywhere in the markup ---
+    # An Apple link is an app only under /app/: the same id pattern names a
+    # developer page (all the apps of a publisher), an album, a podcast. A
+    # developer page was listed as an iOS app; it is kept as what it is.
     for m in _APPLE_LINK_RE.finditer(raw_text):
-        _emit(accum, "ios", m.group(1), month)
+        path = m.group(0).lower()
+        if "/app/" in path:
+            _emit(accum, "ios", m.group(1), month)
+        elif "/developer/" in path:
+            update_entity(
+                accum["mobile_apps"], f"ios-developer:{m.group(1)}", month,
+                {"store": "ios", "kind": "developer", "app_id": m.group(1),
+                 "pivot_url": f"https://apps.apple.com/developer/id{m.group(1)}"},
+            )
     for m in _PLAY_LINK_RE.finditer(raw_text):
         _emit(accum, "android", m.group(1), month)

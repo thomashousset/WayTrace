@@ -5,21 +5,37 @@ services:
     # a LAN should front it with a reverse proxy (nginx/caddy) that adds
     # auth. Exposing the scan endpoints publicly with no auth lets anyone
     # queue scans against archive.org under this host's IP (ban vector).
+    # Behind such a proxy, two lines in .env: ALLOWED_HOSTS=<the name you
+    # browse to> and TRUST_PROXY_HEADERS=1 (both explained in .env.example).
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - waytrace-data:/data
     # Your settings: .env is kept out of the image (.dockerignore), so compose
     # has to hand it over. Optional, so a bare `docker compose up` still works.
-    # The two lines under environment win over it: the database must stay on
+    # The lines under environment win over it: the database must stay on
     # the /data volume.
     env_file:
       - path: .env
         required: false
     environment:
-      - LOG_LEVEL=INFO
+      # Your LOG_LEVEL from .env (or from the shell), INFO when there is none.
+      # A fixed value here used to win over the one in .env.
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DATABASE_URL=/data/waytrace.db
+      # SQLite's temporary files go to the volume, not to the in-memory /tmp.
+      - SQLITE_TMPDIR=/data
     restart: unless-stopped
+    # The process needs no privilege at all: it runs as an ordinary user, binds
+    # a high port and writes to /data only. So it gets no capability, no way to
+    # gain one, and a root filesystem it cannot write to; /tmp is memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Handle SIGTERM cleanly so uvicorn can drain in-flight requests
     # before Docker SIGKILLs the PID-1 process on shutdown.
     init: true

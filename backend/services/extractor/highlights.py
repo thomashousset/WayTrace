@@ -9,9 +9,79 @@ Severity labels:
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from services.extractor.item_values import item_value
 from services.extractor.helpers import bucket_key
+from services.extractor.registry import REGISTRY
+
+
+# Every highlight a rule of this module gives, by its key: the key stays the
+# same from one version to the next (an interface translates the highlight
+# by it), and the English template of its title names the params it carries.
+# The categories of the registry add their own (registry.Rule.key). Both
+# lists are written into docs/SCHEMA.md (python -m services.extractor
+# --write), and tests/test_highlight_keys.py checks them against the rules.
+HIGHLIGHT_KEYS: dict[str, str] = {
+    "leak.api_keys.secret": "{count} secret API key(s) exposed ({types})",
+    "pivot.api_keys.public": "{count} public-by-design API key(s) ({types})",
+    "pivot.api_keys.test": "{count} test-mode secret key(s) ({types})",
+    "leak.cloud_buckets.sensitive": "{count} sensitive cloud storage object(s) or signed URL(s)",
+    "pivot.cloud_buckets.referenced": "{count} cloud bucket(s) referenced",
+    "leak.connection_strings.credentials": "{count} connection string(s) with credentials ({types})",
+    "leak.directory_listings": "{count} directory listing(s) exposed in archive",
+    "leak.jwt_tokens.sensitive_claims": "{count} JWT token(s) with sensitive claims",
+    "leak.internal_ips": "{count} internal IP address(es) leaked",
+    "pivot.subdomains": "{count} subdomain(s) discovered",
+    "pivot.emails.named": "{count} named mailbox(es) @{domain}",
+    "pivot.emails.personal": "{count} personal mailbox(es) (consumer webmail)",
+    "leak.endpoints.sensitive_paths": "{count} sensitive file path(s) archived",
+    "leak.assets.sensitive_paths": "{count} sensitive file path(s) archived",
+    "pivot.endpoints.routes": "{count} admin / API / auth endpoint(s) archived",
+    "pivot.analytics_trackers": "{count} analytics tracker ID(s) ({types})",
+    "pivot.persons": "{count} named person(s)",
+    "pivot.technologies.changes": "{count} technology change(s) over time ({changes})",
+    "pivot.jwt_tokens": "{count} JWT token(s) found (alg seen: {algs})",
+    "pivot.favicons.changes": "{count} favicon change(s) detected",
+    "pivot.crypto_addresses": "{count} cryptocurrency address(es) ({types})",
+    "pivot.verification_tags": "{count} domain verification tag(s) ({services})",
+    "pivot.adsense_ids.publishers": "{count} Adsense publisher ID(s)",
+    "pivot.hidden_fields": "{count} hidden form field(s)",
+    "pivot.js_urls.routes": "{count} sensitive URL(s) in JavaScript",
+    "pivot.github_repos": "{count} GitHub repo(s) referenced",
+    "leak.pgp_keys.private": "{count} PGP private key block(s) published",
+    "pivot.pgp_keys": "{count} PGP material reference(s) ({kinds})",
+    "pivot.support_chat": "{count} chat/support widget tenant id(s)",
+    "pivot.email_marketing": "{count} marketing-account id(s)",
+    "pivot.payment_processors": "{count} merchant id(s)",
+    "pivot.cdn_accounts": "{count} media/content SaaS account id(s)",
+    "pivot.mobile_apps": "{count} linked mobile app(s)",
+    "pivot.sitemaps_and_robots.disclosures": "{count} disclosure file(s) ({kinds})",
+    "pivot.phones": "{count} phone number(s)",
+    "pivot.french_business_ids": "{count} validated company identifier(s) (SIREN, SIRET, VAT, RCS)",
+    "pivot.organizations": "{count} organisation(s) declared in structured data",
+    "pivot.addresses": "{count} postal address(es) declared in structured data",
+    "pivot.auth_providers": "{count} identity provider tenant(s)",
+    "pivot.job_boards": "{count} job board account(s)",
+    "pivot.bug_bounty_programs": "{count} bug bounty or disclosure program(s)",
+    "pivot.captcha_providers.sitekeys": "{count} captcha site key(s)",
+    "pivot.social_profiles": "{count} social profile(s)",
+    "leak.html_comments.credentials": "{count} HTML comment(s) holding a credential",
+    "pivot.html_comments.notes": "{count} developer comment(s) (TODO, debug, paths, queries)",
+    "leak.linked_documents.sensitive": "{count} sensitive document(s) linked",
+    "context.emails.generic": "{count} generic mailbox(es) @{domain}",
+    "context.linked_documents": "{count} document(s) linked",
+    "context.status_pages": "{count} status page(s) referenced",
+    "context.http_headers": "{count} response header value(s) archived",
+    "context.iframe_sources": "{count} embedded frame(s)",
+    "context.html_titles": "{count} page title(s)",
+    "context.internal_ips.loopback": "{count} loopback address(es) in pages",
+    "context.hosting": "Hosting signals: {providers}",
+    "context.cookie_consent": "CMP detected: {platforms}",
+    "context.rss_feeds": "{count} feed(s) discovered",
+    "context.sitemaps_and_robots": "{count} sitemap/robots/humans file(s) ({kinds})",
+    "background.outreach": "Public-web presence: {profiles} social profile(s) + {links} external link(s)",
+}
 
 
 # Lower integer = higher priority. BACKGROUND is never highlighted.
@@ -23,14 +93,160 @@ _GENERIC_EMAIL_LOCAL_PARTS = (
     "marketing@", "press@", "sales@", "rgpd@", "dpo@", "careers@",
     "handicap@", "accessibilite@", "hr@", "recruiting@",
 )
+# A mailbox named for a function, not a person (compared with the local part
+# minus digits and a "+tag"). The test used to be "holds a dot or a hyphen":
+# jdupont@ (initial and name, the most common scheme) was not a person, and
+# service-client@ was one.
+_ROLE_LOCAL_PARTS = frozenset({
+    "info", "infos", "contact", "contacts", "support", "hello", "bonjour", "team", "equipe", "office",
+    "marketing", "press", "presse", "sales", "vente", "ventes", "commercial", "rgpd", "dpo", "careers",
+    "jobs", "emploi", "recrutement", "recruiting", "handicap", "accessibilite", "hr", "rh", "accueil",
+    "direction", "compta", "comptabilite", "facturation", "billing", "sav", "service-client",
+    "serviceclient", "webmaster", "admin", "administrateur", "administration", "secretariat",
+    "communication", "newsletter", "abuse", "postmaster", "help", "aide", "boutique", "shop", "commande",
+    "commandes", "reservation", "reservations", "devis", "partenariats", "juridique", "legal", "privacy",
+    "security", "securite", "technique", "tech", "it", "formation", "evenements", "events", "mairie",
+    "noreply", "no-reply", "ne-pas-repondre", "service", "clients", "client", "general", "mail", "email",
+})
+# Consumer webmail: an address there is a person's own (EXT-98).
+_PERSONAL_EMAIL_DOMAINS = frozenset({
+    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "hotmail.com", "hotmail.fr", "outlook.com",
+    "outlook.fr", "live.com", "live.fr", "msn.com", "orange.fr", "wanadoo.fr", "free.fr", "laposte.net",
+    "sfr.fr", "neuf.fr", "icloud.com", "me.com", "gmx.com", "gmx.fr", "gmx.de", "proton.me",
+    "protonmail.com", "aol.com", "yandex.ru", "mail.ru", "club-internet.fr", "aliceadsl.fr", "bbox.fr",
+    "numericable.fr", "web.de", "libero.it", "free.fr",
+})
 
-_INTERESTING_ENDPOINT_RE = re.compile(
-    r"^/(api|admin|login|auth|dashboard|internal|staging|debug|graphql)",
+
+def _email_role(value: str) -> bool:
+    local = value.split("@", 1)[0].split("+", 1)[0].rstrip("0123456789").lower()
+    return local in _ROLE_LOCAL_PARTS
+
+
+# An HTML comment that holds a credential, or a developer's note worth
+# reading (EXT-85). Others stay in the background.
+_COMMENT_CREDENTIAL_RE = re.compile(
+    r"pass(?:word|wd)?\s*[:=]|mot\s+de\s+passe|\bmdp\s*[:=]|\bpwd\s*[:=]|api[_\-]?key\s*[:=]"
+    r"|secret\s*[:=]|token\s*[:=]|identifiants?\s*:",
+    re.IGNORECASE,
+)
+_COMMENT_NOTE_RE = re.compile(
+    r"\b(?:todo|fixme|hack|xxx|debug|test\s+account|staging|preprod|recette|ne\s+pas\s+publier"
+    r"|login|admin)\b|/var/www/|/home/[a-z]|[A-Z]:\\\\|\bselect\s.{1,80}?\sfrom\s",
+    re.IGNORECASE,
+)
+# A document nobody publishes on purpose (EXT-84).
+_SENSITIVE_DOCUMENT_RE = re.compile(
+    r"(?:^|[/_.\-])(?:backup|sauvegarde|dump|export|salaires?|paie|clients?|passwords?|mdp|confidentiel"
+    r"|interne|internal|private|prive)(?:[/_.\-]|$)",
     re.IGNORECASE,
 )
 
+# An admin, API or authentication route. The prefix must end where a path
+# segment ends: "^/(api|admin|...)" alone took /apiculture/miel,
+# /administration-des-ventes, /authors/jean and /login-help-article.
+_INTERESTING_ENDPOINT_RE = re.compile(
+    r"^/(?:api|admin|administrator|wp-admin|wp-login\.php|login|signin|auth|oauth|sso|dashboard"
+    r"|backoffice|bo|manager|console|internal|intranet|extranet|private|staging|preprod|recette"
+    r"|dev|test|debug|graphql|swagger|api-docs|actuator|cgi-bin)(?:[/.?#]|$)",
+    re.IGNORECASE,
+)
+# A file nobody publishes on purpose: configuration, version-control
+# metadata, database tools, dumps and backups, keys. A leak, not a lead.
+_SENSITIVE_PATH_RE = re.compile(
+    r"(?:^|/)(?:\.env|\.git|\.svn|\.hg|\.htpasswd|\.htaccess|\.DS_Store|wp-config|config\.(?:php|inc|ya?ml|json)"
+    r"|phpinfo|phpmyadmin|adminer|server-status|server-info|web\.config|composer\.(?:json|lock)|id_rsa|id_dsa)"
+    r"(?:[./\-_]|$)"
+    # A folder or file named for what it holds; not a word of a slug
+    # (/blog/backup-strategies, /produits/pma-3000).
+    r"|(?:^|/)(?:dumps?|backups?|sauvegardes?|pma)(?:[./]|$)"
+    r"|\.(?:sql|bak|old|orig|swp|log|zip|tar|tgz|gz|7z|kdbx|pem|key|pfx|p12)$",
+    re.IGNORECASE,
+)
+# Third-party hosts whose public API paths (/maps/api/js, /api/player.js)
+# are not the target's routes.
+_PUBLIC_API_HOSTS = (
+    "googleapis.com", "gstatic.com", "google.com", "youtube.com", "ytimg.com", "vimeo.com",
+    "twitter.com", "x.com", "twimg.com", "facebook.com", "facebook.net", "instagram.com",
+    "linkedin.com", "stripe.com", "paypal.com", "cloudflare.com", "jsdelivr.net", "unpkg.com",
+    "jquery.com", "bootstrapcdn.com", "recaptcha.net", "hcaptcha.com", "gravatar.com", "wp.com",
+    "wordpress.org", "wordpress.com", "shopify.com", "hubspot.com", "hsforms.net", "intercom.io",
+    "zendesk.com", "zdassets.com", "mapbox.com", "openstreetmap.org", "apple.com", "microsoft.com",
+    "bing.com", "yandex.ru", "addthis.com", "sharethis.com", "disqus.com", "typekit.net",
+    "fontawesome.com", "cookiebot.com", "onetrust.com", "cookielaw.org", "hotjar.com",
+    "segment.com", "segment.io", "mixpanel.com", "sentry.io", "newrelic.com", "nr-data.net",
+    "algolia.net", "algolianet.com", "pinterest.com", "tiktok.com", "spotify.com", "soundcloud.com",
+    "dailymotion.com", "amazonaws.com", "akamaihd.net", "cloudfront.net",
+)
+
+
+# A route segment anywhere in the path of a script URL: /api/, /v2/internal/.
+_JS_ROUTE_SEGMENT_RE = re.compile(
+    r"(?:^|/)(?:api|admin|internal|staging|debug|graphql)(?:[/.?#]|$)", re.IGNORECASE)
+
+
+def _path_of(url: str) -> str:
+    try:
+        return urlparse(url).path or "/"
+    except ValueError:
+        return ""
+
+
+def _is_public_api_host(url: str, domain: str) -> bool:
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return False
+    if not host or host == domain or host.endswith("." + domain):
+        return False
+    return any(host == h or host.endswith("." + h) for h in _PUBLIC_API_HOSTS)
+
+
+def _first_month(results: dict) -> str:
+    """The first month any finding of the scan was seen: the start of what
+    the scan can tell apart."""
+    months = [
+        item.get("first_seen") for items in results.values() if isinstance(items, list)
+        for item in items if isinstance(item, dict) and item.get("first_seen")
+    ]
+    return min(months) if months else ""
+
+
+# An object no site means to serve: dumps, backups, archives, exports, keys.
+_SENSITIVE_OBJECT_RE = re.compile(
+    r"\.(?:sql|bak|dump|old|zip|tar|t?gz|7z|rar|csv|xlsx?|env|pem|key|pfx|p12|kdbx|log|db|sqlite3?)$",
+    re.IGNORECASE,
+)
+# Words of a bucket or object name, split on . - _ /, that say what it holds.
+_SENSITIVE_NAME_WORDS = frozenset({
+    "backup", "backups", "dump", "dumps", "private", "internal", "secret", "secrets",
+    "confidential", "logs", "database", "db", "sauvegarde", "sauvegardes", "export", "exports",
+})
+_NAME_SPLIT_RE = re.compile(r"[./_\-]+")
+# Query parameters of a signed URL: AWS v4 and v2, Azure SAS, Google.
+_SIGNED_URL_RE = re.compile(
+    r"[?&](?:amp;)?(?:x-amz-signature|signature|sig|x-goog-signature)=", re.IGNORECASE)
+
+
+def _bucket_is_sensitive(item: dict) -> bool:
+    value = str(item.get("value", ""))
+    if _SIGNED_URL_RE.search(value):
+        return True
+    path = value.split("?", 1)[0].split("#", 1)[0]
+    if _SENSITIVE_OBJECT_RE.search(path):
+        return True
+    name = (item.get("bucket") or bucket_key(value)).split(":", 1)[-1]
+    words = set(_NAME_SPLIT_RE.split(name.lower()))
+    tail = path.split("/", 1)[1] if "/" in path else ""
+    words |= set(_NAME_SPLIT_RE.split(tail.lower()))
+    return bool(words & _SENSITIVE_NAME_WORDS)
+
 
 def compute_highlights(results: dict, domain: str) -> list[dict]:
+    # Every block names the values it covers (items=). A block without them
+    # covers its whole category for the reader: the support-chat and
+    # marketing blocks counted only the entries with an account id, and the
+    # entries without one inherited the lead level all the same (EXT-99).
     """Analyze extraction results and generate prioritized OSINT highlights."""
     highlights: list[dict] = []
 
@@ -42,6 +258,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         pivot_tip: str,
         items: list | None = None,
         value_category: str | None = None,
+        *,
+        key: str,
+        params: dict,
     ) -> None:
         """*items* are the findings this highlight covers, and must be given
         whenever the highlight describes only some of its category. A reader
@@ -60,13 +279,20 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
         *value_category* is for the one highlight whose *category* is a
         display grouping rather than an extractor category: "outreach"
         gathers social profiles and outgoing links, and neither of those is a
-        key item_value knows."""
+        key item_value knows.
+
+        *key* names the rule, the same in every report (HIGHLIGHT_KEYS lists
+        them, with an English template of the title), and *params* the
+        numbers and names its title is made of: what an interface needs to
+        write the highlight in another language than the English title."""
         entry = {
             "severity": severity,
             "category": category,
             "title": title,
             "detail": detail,
             "pivot_tip": pivot_tip,
+            "key": key,
+            "params": params,
         }
         if items is not None:
             src = value_category or category
@@ -79,6 +305,7 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
     api_keys = results.get("api_keys", [])
     secret_keys = [k for k in api_keys if k.get("tier", "secret") == "secret"]
     public_keys = [k for k in api_keys if k.get("tier") == "public"]
+    test_keys = [k for k in api_keys if k.get("tier") == "test"]
     if secret_keys:
         types = set(k.get("type", "Unknown") for k in secret_keys)
         _add(
@@ -87,6 +314,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(k.get("value", "")[:20] + "..." for k in secret_keys[:5]),
             "Test if key is still active; rotate if you own it",
             items=secret_keys,
+            key="leak.api_keys.secret",
+            params={"count": len(secret_keys), "types": sorted(types)},
         )
     if public_keys:
         types = set(k.get("type", "Unknown") for k in public_keys)
@@ -96,22 +325,61 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(k.get("value", "")[:20] + "..." for k in public_keys[:5]),
             "Frontend SDK / OAuth client IDs cluster sites on the same operator account",
             items=public_keys,
+            key="pivot.api_keys.public",
+            params={"count": len(public_keys), "types": sorted(types)},
             value_category="api_keys",
         )
+    if test_keys:
+        # A test-mode secret: no money behind it, but it names the account.
+        types = set(k.get("type", "Unknown") for k in test_keys)
+        _add(
+            "PIVOT", "api_keys",
+            f"{len(test_keys)} test-mode secret key(s) ({', '.join(sorted(types))})",
+            ", ".join(k.get("value", "")[:20] + "..." for k in test_keys[:5]),
+            "A test key reads the account's test data only; the account it belongs to is the lead",
+            items=test_keys,
+            key="pivot.api_keys.test",
+            params={"count": len(test_keys), "types": sorted(types)},
+        )
 
+    # A page that loads its logo from S3 exposes nothing: every bucket used
+    # to rank as "cloud bucket(s) exposed", a leak. What is a leak is an
+    # object that should not be public (a dump, a backup, a key file), a
+    # bucket named for such things, or a signed URL, which grants access to
+    # whoever holds it. The rest is a lead: the bucket is the owner's, and
+    # its permissions are worth a look.
     cloud_buckets = results.get("cloud_buckets", [])
-    if cloud_buckets:
+    exposed = [b for b in cloud_buckets if _bucket_is_sensitive(b)]
+    referenced = [b for b in cloud_buckets if not _bucket_is_sensitive(b)]
+
+    def _bucket_names(items):
         # Counted per bucket, not per URL: every object of one bucket is its
         # own entity (the path matters), and four images used to read "4
         # cloud buckets". Scans saved before the bucket field parse it here.
-        names = list(dict.fromkeys(
+        return list(dict.fromkeys(
             (b.get("bucket") or bucket_key(b.get("value", ""))).split(":", 1)[-1]
-            for b in cloud_buckets))
+            for b in items))
+
+    if exposed:
         _add(
             "LEAK", "cloud_buckets",
-            f"{len(names)} cloud bucket(s) exposed",
+            f"{len(exposed)} sensitive cloud storage object(s) or signed URL(s)",
+            ", ".join(b.get("value", "")[:80] for b in exposed[:3]),
+            "Check whether the object is still served; a signed URL grants access until it expires",
+            items=exposed,
+            key="leak.cloud_buckets.sensitive",
+            params={"count": len(exposed)},
+        )
+    if referenced:
+        names = _bucket_names(referenced)
+        _add(
+            "PIVOT", "cloud_buckets",
+            f"{len(names)} cloud bucket(s) referenced",
             ", ".join(names[:5]),
             "Check bucket permissions (aws s3 ls, gsutil ls)",
+            items=referenced,
+            key="pivot.cloud_buckets.referenced",
+            params={"count": len(names)},
         )
 
     cred_conns = [c for c in results.get("connection_strings", []) if c.get("has_credentials")]
@@ -123,6 +391,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(c.get("value", "")[:60] for c in cred_conns[:3]),
             "Credentials were in the archived HTML. assume compromised, rotate",
             items=cred_conns,
+            key="leak.connection_strings.credentials",
+            params={"count": len(cred_conns), "types": sorted(types)},
         )
 
     dirlistings = results.get("directory_listings", [])
@@ -133,6 +403,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(d.get("path", "") for d in dirlistings[:5]),
             "Check if the listed files are still reachable",
             items=dirlistings,
+            key="leak.directory_listings",
+            params={"count": len(dirlistings)},
         )
 
     sensitive_jwts = [j for j in results.get("jwt_tokens", []) if j.get("sensitive_claims")]
@@ -143,9 +415,17 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(", ".join(j.get("sensitive_claims", []))[:60] for j in sensitive_jwts[:3]),
             "Decode claims; if alg is 'none' or RS256→HS256 is accepted, test forged signatures",
             items=sensitive_jwts,
+            key="leak.jwt_tokens.sensitive_claims",
+            params={"count": len(sensitive_jwts)},
         )
 
-    ips = results.get("internal_ips", [])
+    # A loopback address (127.x) names the machine that reads the page: on a
+    # public page it is a tutorial ("open http://127.0.0.1:8000") or a dev
+    # leftover, not a map of the owner's network. Private, link-local and
+    # carrier ranges stay leaks.
+    all_ips = results.get("internal_ips", [])
+    loopback = [i for i in all_ips if str(i.get("ip", "")).startswith("127.")]
+    ips = [i for i in all_ips if not str(i.get("ip", "")).startswith("127.")]
     if ips:
         _add(
             "LEAK", "internal_ips",
@@ -153,6 +433,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(i.get("ip", "") for i in ips[:5]),
             "169.254.169.254 = AWS IMDS SSRF evidence; RFC1918 IPs map internal network topology",
             items=ips,
+            key="leak.internal_ips",
+            params={"count": len(ips)},
         )
 
     # ----- PIVOT: the next breadcrumb ------------------------------------
@@ -163,16 +445,29 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(subdomains)} subdomain(s) discovered",
             ", ".join(s.get("value", "") for s in subdomains[:5]),
             "Pivot via crt.sh / Shodan / DNS brute. archive.org lists ≠ live surface",
+            items=subdomains,
+            key="pivot.subdomains",
+            params={"count": len(subdomains)},
         )
 
     # Named-mailbox emails (jane.doe@, j-smith@) are PIVOT; generic
     # info@/contact@/support@ are CONTEXT and shown in that bucket below.
     emails = results.get("emails", [])
-    domain_emails = [e for e in emails if e.get("value", "").endswith(f"@{domain}")]
+
+    def _on_target(value: str) -> bool:
+        host = value.rsplit("@", 1)[-1].lower()
+        return host == domain or host.endswith("." + domain)
+
+    domain_emails = [e for e in emails if _on_target(e.get("value", ""))]
     named_emails = [
         e for e in domain_emails
         if not any(e["value"].startswith(g) for g in _GENERIC_EMAIL_LOCAL_PARTS)
-        and ("." in e["value"].split("@", 1)[0] or "-" in e["value"].split("@", 1)[0])
+        and not _email_role(e["value"])
+    ]
+    role_emails = [e for e in domain_emails if e not in named_emails]
+    personal_emails = [
+        e for e in emails
+        if e.get("value", "").rsplit("@", 1)[-1].lower() in _PERSONAL_EMAIL_DOMAINS and not _email_role(e["value"])
     ]
     if named_emails:
         _add(
@@ -181,10 +476,37 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(e.get("value", "") for e in named_emails[:5]),
             "Cross-check on HIBP, LinkedIn, GitHub commits. Staff naming scheme = guessable peers",
             items=named_emails,
+            key="pivot.emails.named",
+            params={"count": len(named_emails), "domain": domain},
+        )
+    if personal_emails:
+        _add(
+            "PIVOT", "emails",
+            f"{len(personal_emails)} personal mailbox(es) (consumer webmail)",
+            ", ".join(e.get("value", "") for e in personal_emails[:5]),
+            "A personal address published by the site: often its author's or owner's own",
+            items=personal_emails,
+            key="pivot.emails.personal",
+            params={"count": len(personal_emails)},
         )
 
     endpoints = results.get("endpoints", [])
-    interesting_endpoints = [e for e in endpoints if _INTERESTING_ENDPOINT_RE.match(e.get("path", ""))]
+    for category, key in (("endpoints", "path"), ("assets", "path")):
+        sensitive_paths = [e for e in results.get(category, []) if _SENSITIVE_PATH_RE.search(e.get(key, ""))]
+        if sensitive_paths:
+            _add(
+                "LEAK", category,
+                f"{len(sensitive_paths)} sensitive file path(s) archived",
+                ", ".join(e.get(key, "") for e in sensitive_paths[:5]),
+                "Configuration, dumps and backups: check whether each is still served, and what the archived copy holds",
+                items=sensitive_paths,
+                key=f"leak.{category}.sensitive_paths",
+                params={"count": len(sensitive_paths)},
+            )
+    interesting_endpoints = [
+        e for e in endpoints
+        if _INTERESTING_ENDPOINT_RE.match(e.get("path", "")) and not _SENSITIVE_PATH_RE.search(e.get("path", ""))
+    ]
     if interesting_endpoints:
         _add(
             "PIVOT", "endpoints",
@@ -192,6 +514,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(e.get("path", "") for e in interesting_endpoints[:5]),
             "Check each path live. old staging paths often survive deploys",
             items=interesting_endpoints,
+            key="pivot.endpoints.routes",
+            params={"count": len(interesting_endpoints)},
         )
 
     trackers = results.get("analytics_trackers", [])
@@ -203,6 +527,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(f"{t.get('type', '')}:{t.get('id', '')}" for t in trackers[:5]),
             "Same tracker ID across domains ⇒ same operator. Use PublicWWW / BuiltWith for pivot",
             items=trackers,
+            key="pivot.analytics_trackers",
+            params={"count": len(trackers), "types": sorted(types)},
         )
 
     persons = results.get("persons", [])
@@ -212,22 +538,38 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(persons)} named person(s)",
             ", ".join(p.get("name", "") for p in persons[:5]),
             "Feed into LinkedIn/Intelligence X; confirm role via archive snapshots",
+            items=persons,
+            key="pivot.persons",
+            params={"count": len(persons)},
         )
 
-    changed_techs = [
-        t for t in results.get("technologies", [])
-        if t.get("first_seen") != t.get("last_seen")
-    ]
+    # A change is a technology that appeared after the scan's first month or
+    # that was shown removed. "first_seen != last_seen" used to be the test,
+    # which is a technology seen over more than one month: one that did NOT
+    # change. It also put every technology of the category at this level.
+    start = _first_month(results)
+
+    def _change(item) -> str:
+        if item.get("presence") == "removed":
+            return f"removed after {item.get('last_seen', '')}"
+        if start and item.get("first_seen", "") > start:
+            return f"appeared {item.get('first_seen', '')}"
+        return ""
+
+    changed_techs = [t for t in results.get("technologies", []) if _change(t)]
     if changed_techs:
-        details = ", ".join(
-            f"{t.get('technology', '')} ({t.get('first_seen', '')} → {t.get('last_seen', '')})"
-            for t in changed_techs[:3]
-        )
+        details = ", ".join(f"{t.get('technology', '')} ({_change(t)})" for t in changed_techs[:3])
         _add(
             "PIVOT", "technologies",
             f"{len(changed_techs)} technology change(s) over time",
             details,
             "Find the migration window; check old version for CVEs still live on unmerged forks",
+            items=changed_techs,
+            key="pivot.technologies.changes",
+            params={"count": len(changed_techs), "changes": [
+                {"technology": t.get("technology", ""), "change": "removed" if t.get("presence") == "removed" else "appeared",
+                 "month": t.get("last_seen", "") if t.get("presence") == "removed" else t.get("first_seen", "")}
+                for t in changed_techs[:3]]},
         )
 
     jwts = results.get("jwt_tokens", [])
@@ -239,12 +581,23 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"alg seen: {', '.join(sorted({j.get('alg', '?') for j in plain_jwts}))}",
             "Decode claims for user/role hints; archive.org often caches debug tokens",
             items=plain_jwts,
+            key="pivot.jwt_tokens",
+            params={"count": len(plain_jwts), "algs": sorted({j.get("alg", "?") for j in plain_jwts})},
         )
 
-    changed_favs = [
-        f for f in results.get("favicons", [])
-        if f.get("first_seen") != f.get("last_seen")
-    ]
+    # The icon changed when two different icons were served: two file hashes
+    # when the scan could hash them, else two icon URLs one of which came or
+    # went during the scan. "first_seen != last_seen" used to be the test: an
+    # icon seen over more than one month, which is an icon that did NOT
+    # change.
+    favicons = results.get("favicons", [])
+    hashed = [f for f in favicons if f.get("sha256")]
+    if hashed:
+        icons = len({f["sha256"] for f in hashed})
+        changed_favs = hashed if icons > 1 else []
+    else:
+        icons = len({f.get("url") for f in favicons})
+        changed_favs = [f for f in favicons if _change(f)] if icons > 1 else []
     if changed_favs:
         _add(
             "PIVOT", "favicons",
@@ -252,6 +605,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(f.get("url", "")[:60] for f in changed_favs[:3]),
             "Hash the favicon with mmh3 → Shodan http.favicon.hash: and Censys services.http.response.favicons.hash",
             items=changed_favs,
+            key="pivot.favicons.changes",
+            params={"count": len(changed_favs)},
         )
 
     crypto = results.get("crypto_addresses", [])
@@ -263,6 +618,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(c.get("address", "")[:20] + "..." for c in crypto[:3]),
             "Trace on blockchain explorer; same address across domains ⇒ same operator",
             items=crypto,
+            key="pivot.crypto_addresses",
+            params={"count": len(crypto), "types": sorted(types)},
         )
 
     verif = results.get("verification_tags", [])
@@ -274,6 +631,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(f"{v.get('service', '')}:{v.get('verification_id', '')[:20]}" for v in verif[:3]),
             "Some services (google-site-verification) chain to the registrant account",
             items=verif,
+            key="pivot.verification_tags",
+            params={"count": len(verif), "services": sorted(services)},
         )
 
     adsense = results.get("adsense_ids", [])
@@ -285,6 +644,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 f"{len(pubs)} Adsense publisher ID(s)",
                 ", ".join(f"ca-pub-{a.get('id', '')}" for a in pubs[:3]),
                 "Pub IDs cluster sites owned by the same operator (spyonweb, publicwww)",
+                items=pubs,
+                key="pivot.adsense_ids.publishers",
+                params={"count": len(pubs)},
             )
 
     hidden = results.get("hidden_fields", [])
@@ -295,11 +657,17 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(f"{h.get('name', '')}={h.get('value', '')[:30]}" for h in hidden[:3]),
             "Check for CSRF tokens, workflow states, internal IDs",
             items=hidden,
+            key="pivot.hidden_fields",
+            params={"count": len(hidden)},
         )
 
+    # Judged on the path only, as a segment of its own ("/api/", not "/apiary"),
+    # and not on a public library's host: maps.googleapis.com/maps/api/js
+    # and player.vimeo.com/api/player.js used to count.
     sensitive_js = [
         u for u in results.get("js_urls", [])
-        if any(p in u.get("url", "").lower() for p in ("/api", "/internal", "/admin", "/staging", "/debug"))
+        if _JS_ROUTE_SEGMENT_RE.search(_path_of(u.get("url", "")))
+        and not _is_public_api_host(u.get("url", ""), domain)
     ]
     if sensitive_js:
         _add(
@@ -308,6 +676,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(u.get("url", "")[:80] for u in sensitive_js[:3]),
             "Archive.org caches unminified bundles. scan for endpoints / API shape clues",
             items=sensitive_js,
+            key="pivot.js_urls.routes",
+            params={"count": len(sensitive_js)},
         )
 
     github_repos = results.get("github_repos", [])
@@ -317,9 +687,26 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(github_repos)} GitHub repo(s) referenced",
             ", ".join(g.get("pivot_url", "") for g in github_repos[:5]),
             "Browse commits and contributor list. Same owner across domains ⇒ same operator",
+            items=github_repos,
+            key="pivot.github_repos",
+            params={"count": len(github_repos)},
         )
 
-    pgp_keys = results.get("pgp_keys", [])
+    # A published PRIVATE key block is a secret, not a lead: it used to be
+    # counted with the fingerprints as "PGP material reference(s)".
+    all_pgp = results.get("pgp_keys", [])
+    private_pgp = [k for k in all_pgp if k.get("armor") == "private"]
+    pgp_keys = [k for k in all_pgp if k.get("armor") != "private"]
+    if private_pgp:
+        _add(
+            "LEAK", "pgp_keys",
+            f"{len(private_pgp)} PGP private key block(s) published",
+            ", ".join(k.get("identifier", "") for k in private_pgp[:3]),
+            "The key must be considered compromised: revoke it. Mail and files encrypted to it can be read",
+            items=private_pgp,
+            key="leak.pgp_keys.private",
+            params={"count": len(private_pgp)},
+        )
     if pgp_keys:
         kinds = sorted({k.get("kind", "") for k in pgp_keys})
         _add(
@@ -327,6 +714,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(pgp_keys)} PGP material reference(s) ({', '.join(kinds)})",
             ", ".join(k.get("identifier", "") for k in pgp_keys[:3]),
             "Lookup fingerprint on keys.openpgp.org / keybase to map to identities",
+            items=pgp_keys,
+            key="pivot.pgp_keys",
+            params={"count": len(pgp_keys), "kinds": kinds},
         )
 
     # Third-party SaaS tenant ids: the account identifier is the operator
@@ -338,6 +728,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(support_chat)} chat/support widget tenant id(s)",
             ", ".join(f"{c.get('vendor', '')}:{c.get('tenant_id', '')}" for c in support_chat[:5]),
             "Same Intercom app_id / Crisp id / Zendesk subdomain across sites ⇒ same operator",
+            items=support_chat,
+            key="pivot.support_chat",
+            params={"count": len(support_chat)},
         )
 
     email_marketing = [c for c in results.get("email_marketing", []) if c.get("account_id")]
@@ -347,6 +740,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(email_marketing)} marketing-account id(s)",
             ", ".join(f"{c.get('platform', '')}:{c.get('account_id', '')}" for c in email_marketing[:5]),
             "HubSpot portal / Mailchimp audience / Marketo munchkin id clusters sites on one account",
+            items=email_marketing,
+            key="pivot.email_marketing",
+            params={"count": len(email_marketing)},
         )
 
     payments = [c for c in results.get("payment_processors", []) if c.get("merchant_id")]
@@ -357,6 +753,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(f"{c.get('processor', '')}:{c.get('merchant_id', '')}" for c in payments[:5]),
             "A Shopify store number / PayPal button / Paddle vendor reused elsewhere ⇒ same seller",
             items=payments,
+            key="pivot.payment_processors",
+            params={"count": len(payments)},
         )
 
     cdn_accounts = results.get("cdn_accounts", [])
@@ -366,6 +764,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(cdn_accounts)} media/content SaaS account id(s)",
             ", ".join(f"{c.get('vendor', '')}:{c.get('account_id', '')}" for c in cdn_accounts[:5]),
             "Cloudinary cloud / Contentful space / Algolia app id is account-scoped ⇒ same operator",
+            items=cdn_accounts,
+            key="pivot.cdn_accounts",
+            params={"count": len(cdn_accounts)},
         )
 
     mobile_apps = results.get("mobile_apps", [])
@@ -375,6 +776,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(mobile_apps)} linked mobile app(s)",
             ", ".join(a.get("pivot_url", "") for a in mobile_apps[:5]),
             "App Store / Play listing carries the developer name, reviews and version history",
+            items=mobile_apps,
+            key="pivot.mobile_apps",
+            params={"count": len(mobile_apps)},
         )
 
     # security.txt and ads.txt are PIVOT-grade discoveries: security.txt
@@ -391,9 +795,152 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(s.get("url", "")[:80] for s in pivot_disclosures[:3]),
             "Fetch directly: security.txt → researcher contact; ads.txt → ad network pivots",
             items=pivot_disclosures,
+            key="pivot.sitemaps_and_robots.disclosures",
+            params={"count": len(pivot_disclosures), "kinds": kinds},
+        )
+
+    # Categories that had no rule, so a SIRET ranked with a viewport tag
+    # (EXT-94): identities of the owner are leads.
+    phones = results.get("phones", [])
+    if phones:
+        _add(
+            "PIVOT", "phones",
+            f"{len(phones)} phone number(s)",
+            ", ".join(str(p.get("value") or p.get("normalized", "")) for p in phones[:5]),
+            "Reverse-lookup the number; the same number on two sites ties them to one owner",
+            items=phones,
+            key="pivot.phones",
+            params={"count": len(phones)},
+        )
+    business_ids = [b for b in results.get("french_business_ids", []) if b.get("validated")]
+    if business_ids:
+        _add(
+            "PIVOT", "french_business_ids",
+            f"{len(business_ids)} validated company identifier(s) (SIREN, SIRET, VAT, RCS)",
+            ", ".join(f"{b.get('type', '')}:{b.get('value', '')}" for b in business_ids[:5]),
+            "Look the company up in the national register (annuaire-entreprises.data.gouv.fr): officers, address, history",
+            items=business_ids,
+            key="pivot.french_business_ids",
+            params={"count": len(business_ids)},
+        )
+    for category, label in (("organizations", "organisation(s) declared in structured data"),
+                            ("addresses", "postal address(es) declared in structured data")):
+        found = results.get(category, [])
+        if found:
+            _add(
+                "PIVOT", category,
+                f"{len(found)} {label}",
+                ", ".join(str(item_value(category, o) or "") for o in found[:3]),
+                "The site's own statement of who runs it and where",
+                items=found,
+                key=f"pivot.{category}",
+                params={"count": len(found)},
+            )
+    for category, label, tip in (
+        ("auth_providers", "identity provider tenant(s)", "The tenant names the organisation's identity platform; its login page is a lead"),
+        ("job_boards", "job board account(s)", "Job postings name teams, tools and sometimes people"),
+        ("bug_bounty_programs", "bug bounty or disclosure program(s)", "The program's scope lists the assets the owner claims"),
+    ):
+        found = results.get(category, [])
+        if found:
+            _add("PIVOT", category, f"{len(found)} {label}",
+                 ", ".join(str(item_value(category, o) or "") for o in found[:3]), tip, items=found,
+                 key=f"pivot.{category}", params={"count": len(found)})
+    captcha_keys = [c for c in results.get("captcha_providers", []) if c.get("sitekey")]
+    if captcha_keys:
+        _add(
+            "PIVOT", "captcha_providers",
+            f"{len(captcha_keys)} captcha site key(s)",
+            ", ".join(f"{c.get('provider', '')}:{c.get('sitekey', '')}" for c in captcha_keys[:3]),
+            "A site key is account-scoped: the same key on another site, the same owner",
+            items=captcha_keys,
+            key="pivot.captcha_providers.sitekeys",
+            params={"count": len(captcha_keys)},
+        )
+    socials = results.get("social_profiles", [])
+    if socials:
+        _add(
+            "PIVOT", "social_profiles",
+            f"{len(socials)} social profile(s)",
+            ", ".join(f"{s.get('platform', '')}:{s.get('handle', '')}" for s in socials[:5]),
+            "The accounts the site links to as its own; their history and followers are leads",
+            items=socials,
+            key="pivot.social_profiles",
+            params={"count": len(socials)},
+        )
+
+    comments = results.get("html_comments", [])
+    credential_comments = [c for c in comments if _COMMENT_CREDENTIAL_RE.search(c.get("comment", ""))]
+    note_comments = [c for c in comments if c not in credential_comments and _COMMENT_NOTE_RE.search(c.get("comment", ""))]
+    if credential_comments:
+        _add(
+            "LEAK", "html_comments",
+            f"{len(credential_comments)} HTML comment(s) holding a credential",
+            ", ".join(c.get("comment", "")[:60] for c in credential_comments[:3]),
+            "Left in the page source: assume the credential was seen, check whether it still works",
+            items=credential_comments,
+            key="leak.html_comments.credentials",
+            params={"count": len(credential_comments)},
+        )
+    if note_comments:
+        _add(
+            "PIVOT", "html_comments",
+            f"{len(note_comments)} developer comment(s) (TODO, debug, paths, queries)",
+            ", ".join(c.get("comment", "")[:60] for c in note_comments[:3]),
+            "Developer notes name environments, paths and accounts the page never shows",
+            items=note_comments,
+            key="pivot.html_comments.notes",
+            params={"count": len(note_comments)},
+        )
+
+    documents = results.get("linked_documents", [])
+    sensitive_docs = [d for d in documents if _SENSITIVE_DOCUMENT_RE.search(_path_of(d.get("url", "")) or d.get("url", ""))]
+    if sensitive_docs:
+        _add(
+            "LEAK", "linked_documents",
+            f"{len(sensitive_docs)} sensitive document(s) linked",
+            ", ".join(d.get("url", "")[:80] for d in sensitive_docs[:3]),
+            "Exports, backups and internal files: check the archived copy and whether it is still served",
+            items=sensitive_docs,
+            key="leak.linked_documents.sensitive",
+            params={"count": len(sensitive_docs)},
         )
 
     # ----- CONTEXT: understanding the target -----------------------------
+    if role_emails:
+        _add(
+            "CONTEXT", "emails",
+            f"{len(role_emails)} generic mailbox(es) @{domain}",
+            ", ".join(e.get("value", "") for e in role_emails[:5]),
+            "Functional mailboxes: the departments the site exposes",
+            items=role_emails,
+            key="context.emails.generic",
+            params={"count": len(role_emails), "domain": domain},
+        )
+    ordinary_docs = [d for d in documents if d not in sensitive_docs]
+    for category, items, label, tip in (
+        ("linked_documents", ordinary_docs, "document(s) linked", "Document metadata (author, software, dates) often names people"),
+        ("status_pages", results.get("status_pages", []), "status page(s) referenced", "Incident history dates outages and migrations"),
+        ("http_headers", results.get("http_headers", []), "response header value(s) archived", "Server and framework versions at the time of the capture"),
+        ("iframe_sources", results.get("iframe_sources", []), "embedded frame(s)", "Embedded services the site relied on"),
+        ("html_titles", results.get("html_titles", []), "page title(s)", "Titles date the site's changes of name and purpose"),
+    ):
+        if items:
+            _add("CONTEXT", category, f"{len(items)} {label}",
+                 ", ".join(str(item_value(category, i) or "")[:60] for i in items[:3]), tip, items=items,
+                 key=f"context.{category}", params={"count": len(items)})
+
+    if loopback:
+        _add(
+            "CONTEXT", "internal_ips",
+            f"{len(loopback)} loopback address(es) in pages",
+            ", ".join(i.get("ip", "") for i in loopback[:5]),
+            "Usually a tutorial or a development URL left in the page; the port and path tell which",
+            items=loopback,
+            key="context.internal_ips.loopback",
+            params={"count": len(loopback)},
+        )
+
     hosts = results.get("hosting", [])
     if hosts:
         providers = [h.get("provider", "") for h in hosts]
@@ -402,6 +949,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"Hosting signals: {', '.join(providers)}",
             ", ".join(providers),
             "Identifies infrastructure provider; informs follow-up scope",
+            items=hosts,
+            key="context.hosting",
+            params={"count": len(hosts), "providers": providers},
         )
 
     cookie_consent = results.get("cookie_consent", [])
@@ -415,6 +965,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
                 for c in cookie_consent[:3]
             ),
             "Account-id (when present) clusters sites on the same operator's CMP",
+            items=cookie_consent,
+            key="context.cookie_consent",
+            params={"count": len(cookie_consent), "platforms": platforms},
         )
 
     rss_feeds = results.get("rss_feeds", [])
@@ -424,6 +977,9 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             f"{len(rss_feeds)} feed(s) discovered",
             ", ".join(f.get("url", "")[:80] for f in rss_feeds[:3]),
             "Feeds list publication cadence and authors; cross-reference with persons",
+            items=rss_feeds,
+            key="context.rss_feeds",
+            params={"count": len(rss_feeds)},
         )
 
     # Sitemaps + robots that are NOT security/ads (those went into PIVOT above).
@@ -439,6 +995,8 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
             ", ".join(s.get("url", "")[:80] for s in informational_sitemaps[:3]),
             "Sitemaps enumerate site structure; humans.txt sometimes exposes the team",
             items=informational_sitemaps,
+            key="context.sitemaps_and_robots",
+            params={"count": len(informational_sitemaps), "kinds": kinds},
         )
 
     # ----- BACKGROUND: bundled once so the panel isn't cluttered ---------
@@ -460,8 +1018,25 @@ def compute_highlights(results: dict, domain: str) -> list[dict]:
              if socials else ""),
             "Useful for profile confirmation and content-timing checks",
             items=socials,
+            key="background.outreach",
+            params={"profiles": len(socials), "links": len(outgoing_other)},
             value_category="social_profiles",
         )
+
+    # ----- the categories that declare their rules in the registry ------
+    # Each rule covers the findings it selects, named by item_value.
+    for spec in REGISTRY.values():
+        if spec.legacy_rules:
+            continue
+        found = results.get(spec.name) or []
+        for rule in spec.rules:
+            chosen = [i for i in found if isinstance(i, dict) and (rule.where is None or rule.where(i))]
+            if not chosen:
+                continue
+            detail = (rule.detail(chosen) if rule.detail is not None else
+                      ", ".join(str(item_value(spec.name, i) or "")[:80] for i in chosen[:5]))
+            _add(rule.level, spec.name, rule.title.format(count=len(chosen)), detail, rule.tip, items=chosen,
+                 key=rule.key, params={"count": len(chosen)})
 
     highlights.sort(key=lambda h: (SEVERITY_ORDER.get(h["severity"], 99), h["category"]))
     return highlights

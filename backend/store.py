@@ -11,6 +11,7 @@ restarts. Running scans at restart time die and need to be re-submitted.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import uuid
 from collections import deque
@@ -36,6 +37,17 @@ def retention_timedelta() -> timedelta:
     """How long a finished scan is kept. scan_retention_days <= 0 means forever."""
     days = settings.scan_retention_days
     return _RETENTION_FOREVER if days <= 0 else timedelta(days=days)
+
+
+def job_ref(identifier: object) -> str:
+    """What a log line says instead of a job id or a url_id: eight characters
+    derived from it, the same for the same scan, from which the id cannot be
+    found again.
+
+    Both ids open the scan to whoever holds them (/api/jobs/{id},
+    /api/s/{url_id}), for as long as it is kept. Written out in the log, the
+    log file became a list of keys to every report it mentions."""
+    return hashlib.blake2s(str(identifier or "").encode("utf-8"), digest_size=4).hexdigest()
 
 
 class PerIpLimitError(Exception):
@@ -99,6 +111,15 @@ class JobStore:
                 "updated_at": now,
                 "meta": None,
                 "results": None,
+                # Findings counted so far, per category, while the scan runs.
+                # Declared here because update_job only writes the keys a job
+                # already has: undeclared, every count the pipeline published
+                # was dropped and the running-scan screen never showed one.
+                "live_counts": None,
+                "live_preview": None,
+                # Set by a command-line stop (waytrace --keep-partial): the
+                # download is over, and nothing more is asked of archive.org.
+                "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected_snapshots,
                 "publish_on_complete": publish_on_complete,
@@ -141,7 +162,7 @@ class JobStore:
                 notify_email=notify_email,
             )
         except Exception as exc:
-            logger.debug("queue persistence skipped for {}: {}", job_id, exc)
+            logger.debug("queue persistence skipped for {}: {}", job_ref(job_id), exc)
         return res
 
     async def restore_pending_jobs(self) -> int:
@@ -163,18 +184,18 @@ class JobStore:
                 # it may well be what keeps restarting the process. Stop the
                 # loop here; the person sees why and can run it again.
                 logger.warning("Not restoring job {}: started {} times without finishing",
-                               row.get("url_id"), row.get("start_attempts"))
+                               job_ref(row.get("job_id")), row.get("start_attempts"))
                 try:
                     from db import fail_job_row
                     await fail_job_row(row["url_id"], "restart_loop")
                 except Exception:
-                    logger.exception("could not mark job {} failed", row.get("url_id"))
+                    logger.exception("could not mark job {} failed", job_ref(row.get("job_id")))
                 continue
             try:
                 if await self._restore_one(row):
                     restored += 1
             except Exception:
-                logger.exception("Could not restore job {}", row.get("url_id"))
+                logger.exception("Could not restore job {}", job_ref(row.get("job_id")))
                 # Don't leave a phantom 'queued'/'running' row that can never
                 # run (e.g. a config_json the current schema can't parse): mark
                 # it failed so it stops showing as in-flight and isn't retried
@@ -185,7 +206,8 @@ class JobStore:
                         from db import update_job_queue_status
                         await update_job_queue_status(url_id, "failed")
                     except Exception:
-                        logger.debug("could not mark unrestorable job {} failed", url_id)
+                        logger.debug("could not mark unrestorable job {} failed",
+                                     job_ref(row.get("job_id")))
         return restored
 
     async def _restore_one(self, row: dict) -> bool:
@@ -220,6 +242,9 @@ class JobStore:
                 "updated_at": datetime.now(timezone.utc),
                 "meta": None,
                 "results": None,
+                "live_counts": None,
+                "live_preview": None,
+                "stop_requested": False,
                 "config": config,
                 "selected_snapshots": selected,
                 "publish_on_complete": bool(row.get("publish_on_complete")),
@@ -273,7 +298,8 @@ class JobStore:
     # Lookups + updates
     # ------------------------------------------------------------------
 
-    async def find_live_job_for_domain(self, domain: str, owner_id: int | None) -> dict | None:
+    async def find_live_job_for_domain(self, domain: str, owner_id: int | None,
+                                       source: str | None = None) -> dict | None:
         """The OWNER's oldest queued/running job for this domain, or None.
 
         Guardrail against the same person submitting the same domain twice: the
@@ -284,13 +310,17 @@ class JobStore:
         reason: attaching across accounts would tell the caller that somebody
         else is scanning that domain right now, and then hand them the report.
         owner_id=None is the anonymous owner (self-hosted build), not a
-        wildcard."""
+        wildcard. With `source`, only a job reading that archive matches
+        (services/sources.py): a Common Crawl scan in flight is not what
+        someone asking for a Wayback one is waiting for."""
         async with self._lock:
             candidates = [
                 j for j in self._jobs.values()
                 if j.get("domain") == domain
                 and j.get("user_id") == owner_id
                 and j.get("status") in ("queued", "running")
+                and (source is None
+                     or (getattr(j.get("config"), "source", None) or "wayback") == source)
             ]
             if not candidates:
                 return None

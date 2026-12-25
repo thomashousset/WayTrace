@@ -154,3 +154,49 @@ def test_the_markdown_export_says_what_it_is_about(exported, page):
     assert "2026-09-01" in head          # the day the scan was taken
     assert "WayTrace" in head
     assert "—" not in md                 # house style: no em dashes
+
+
+def test_the_client_side_csv_neutralises_full_width_formulas(exported, page):
+    # The server's export.csv prefixes these four as well: some East Asian
+    # spreadsheet setups fold them to = + - @ before deciding what a cell is.
+    page.goto(exported)
+    page.wait_for_timeout(1200)
+    cells = page.evaluate("""() => formatExport([
+      {category: 'emails', value: '\\uFF1DHYPERLINK(1)'},
+      {category: 'emails', value: '\\uFF0B1'},
+      {category: 'emails', value: '\\uFF0D2'},
+      {category: 'emails', value: '\\uFF20SUM(1)'},
+    ], 'csv').split('\\n').slice(1).map(line => line.split(',')[1])""")
+    assert cells == ['"\'＝HYPERLINK(1)"', '"\'＋1"', '"\'－2"', '"\'＠SUM(1)"']
+
+
+def test_the_markdown_export_keeps_hostile_values_inert(exported, page):
+    """A value is whatever an archived page contained. Pasted into a written
+    report as it came, an image loaded from the attacker's server for every
+    reader, a link wore another name, a tag passed through as HTML and a line
+    break started a heading or a table."""
+    page.goto(exported)
+    page.wait_for_timeout(1200)
+    md = page.evaluate("""() => formatExport([
+      {category: 'emails', value: '![x](https://attacker.example/p.png)'},
+      {category: 'emails', value: '[reassuring text](https://phish.example)'},
+      {category: 'emails', value: '<img src=x onerror=alert(1)>'},
+      {category: 'emails', value: 'a | b\\n|---|---|\\n| x | y |'},
+      {category: 'emails', value: 'one\\n\\n# a heading of the page'},
+      {category: 'emails', value: 'has `one` and ``two`` backticks'},
+      {category: 'emails', value: 'ends with a backtick`'},
+    ], 'markdown')""")
+    items = [line for line in md.split("\n") if line.startswith("- ")]
+    # One line per finding: none of them got out of its own.
+    assert items == [
+        "- `![x](https://attacker.example/p.png)`",
+        "- `[reassuring text](https://phish.example)`",
+        "- `<img src=x onerror=alert(1)>`",
+        "- `a | b |---|---| | x | y |`",
+        "- `one # a heading of the page`",
+        "- ```has `one` and ``two`` backticks```",
+        "- `` ends with a backtick` ``",
+    ]
+    # The only headings are the document's own.
+    assert [line for line in md.split("\n") if line.startswith("#")] == [
+        "# stripedemo.com", "## Emails"]

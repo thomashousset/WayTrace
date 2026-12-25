@@ -61,7 +61,7 @@ def test_a_whole_category_highlight_leaves_values_empty():
     nothing to narrow, and the reader can safely apply it to the lot."""
     results = {"cloud_buckets": [{"value": "s3://a"}, {"value": "s3://b"}]}
     h = _by_cat(compute_highlights(results, "example.com"))["cloud_buckets"]
-    assert h["severity"] == "LEAK"
+    assert h["severity"] == "PIVOT"
     assert h.get("values") in (None, [], ["s3://a", "s3://b"])
 
 

@@ -1,32 +1,37 @@
 """Per-page extraction orchestrator.
 
-All categories are registered in ``CATEGORY_EXTRACTORS``. ``extract_page``
-builds a single ``ExtractionContext`` per call and dispatches to each
-registered extractor that is enabled.
+The categories are declared in the registry (registry.py), which gives
+``CATEGORY_EXTRACTORS`` and the order they run. ``extract_page`` builds a
+single ``ExtractionContext`` per call and dispatches to each extractor that
+is enabled.
 
-To add a category:
-  1. Write a function ``def _cat_foo(ctx: ExtractionContext) -> None``
-     (either inline here or in a sibling ``foo_extract.py`` module).
-  2. Register it in ``CATEGORY_EXTRACTORS`` below.
-  3. Ensure ``finalize.ALL_CATEGORIES`` and ``finalize_accum`` know about it.
+To add a category, see registry.py: one module ``<name>_extract.py`` with its
+extractor and its ``CATEGORY = CategorySpec(...)``, nothing to add here.
 """
 from __future__ import annotations
 
+import bisect
+import hashlib
 import html as _html_unescape
 import json
+import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from loguru import logger
 from selectolax.parser import HTMLParser
 
+from . import guards, prefilter
 from .helpers import (
+    first_group,
     canonicalize_phone_key,
     bucket_key,
     is_email_excluded,
     normalize_phone,
+    remove_nodes,
     phone_display,
     strip_wayback_artifacts,
     ts_to_month,
@@ -36,18 +41,25 @@ from .patterns import (
     API_KEY_PATTERNS,
     CF_EMAIL_RE,
     CLOUD_BUCKET_PATTERNS,
+    EMAIL_ESCAPED_AT_RE,
     EMAIL_JS_CONCAT_RE,
     EMAIL_OBFUSCATED_AT_RE,
+    EMAIL_OBFUSCATION_MARK_RE,
     EMAIL_RE,
+    PEM_PRIVATE_KEY_BEGIN_RE,
     PHONE_RE,
     SOCIAL_PATTERNS,
     TRACKER_PATTERNS,
 )
 from .adsense_extract import extract_adsense_ids
-from .connstring_extract import extract_connection_strings
+from .connstring_extract import (
+    _split_userinfo,
+    extract_connection_strings,
+    mask_connection_strings,
+)
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
-from .french_business_ids_extract import extract_french_business_ids
+from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
 from .hidden_fields_extract import extract_hidden_fields
 from .hosting_extract import detect_hosting
 from .iframe_extract import extract_iframe_sources
@@ -106,10 +118,14 @@ class ExtractionContext:
     # prefix has been stripped upstream). Lets subdomain mining on CSP /
     # CORS work even when http_headers hasn't been populated yet.
     response_headers: dict | None = None
+    # What several categories read of the page, computed once by the first
+    # that asks (helpers.page_links, prefilter.lowered): name -> value.
+    cache: dict = field(default_factory=dict)
 
 
-# Subdomain regex cache (per-domain, lazy)
-_subdomain_re_cache: dict[str, re.Pattern] = {}
+# Subdomain regex cache (per-domain, lazy). Bounded: one compiled pattern per
+# scanned domain, kept for ever, grew without limit on a long-lived server.
+_SUBDOMAIN_RE_CACHE_SIZE = 64
 
 # Origin hostnames built from a customer host kept whole: Akamai, Cloudflare
 # origin names and S3 virtual-host buckets. The S3 region part has no hyphen
@@ -120,29 +136,28 @@ _ORIGIN_SUFFIX = (
 )
 
 
+@lru_cache(maxsize=_SUBDOMAIN_RE_CACHE_SIZE)
 def _get_subdomain_re(domain: str) -> re.Pattern:
-    pat = _subdomain_re_cache.get(domain)
-    if pat is None:
-        # Whole host, both ends bounded. One label used to be allowed, so
-        # a.b.example.fr came out as the made-up b.example.fr; and nothing
-        # stopped the match on the right, so shop.example.fr.attacker.net and
-        # blog.example.frites.com came out as shop./blog.example.fr. The left
-        # guard keeps a match from starting inside a longer name; the right
-        # guard refuses a domain that is only the prefix of another one.
-        #
-        # A dot or hyphen just before is still fine when nothing label-like
-        # precedes it: *.api.example.fr (CSP, certificate), "...vpn." or a
-        # "-staging." list item. A dot just after is fine before a capital
-        # (a sentence glued on: "extranet.example.fr.Pour") and before the
-        # CDN/S3 origin names that carry the host whole
-        # (static.example.fr.edgesuite.net, assets.example.fr.s3.amazonaws.com).
-        pat = re.compile(
-            rf"(?:(?<![a-zA-Z0-9\-.])|(?<=(?<![a-zA-Z0-9\-])[.\-]))"
-            rf"((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{{0,61}}[a-zA-Z0-9])?\.)+{re.escape(domain)})"
-            rf"(?:(?![a-zA-Z0-9\-]|\.[a-z0-9])|(?={_ORIGIN_SUFFIX}))"
-        )
-        _subdomain_re_cache[domain] = pat
-    return pat
+    # Whole host, both ends bounded. One label used to be allowed, so
+    # a.b.example.fr came out as the made-up b.example.fr; and nothing
+    # stopped the match on the right, so shop.example.fr.attacker.net and
+    # blog.example.frites.com came out as shop./blog.example.fr. The left
+    # guard keeps a match from starting inside a longer name; the right
+    # guard refuses a domain that is only the prefix of another one.
+    #
+    # A dot or hyphen just before is still fine when nothing label-like
+    # precedes it: *.api.example.fr (CSP, certificate), "...vpn." or a
+    # "-staging." list item. A dot just after is fine before a capital
+    # (a sentence glued on: "extranet.example.fr.Pour") and before the
+    # CDN/S3 origin names that carry the host whole
+    # (static.example.fr.edgesuite.net, assets.example.fr.s3.amazonaws.com).
+    pat = re.compile(
+        rf"(?:(?<![a-zA-Z0-9\-.])|(?<=(?<![a-zA-Z0-9\-])[.\-]))"
+        rf"((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{{0,61}}[a-zA-Z0-9])?\.)+{re.escape(domain)})"
+        rf"(?:(?![a-zA-Z0-9\-]|\.[a-z0-9])|(?={_ORIGIN_SUFFIX}))"
+    )
+    # Gated on the domain itself: a page that never names it is not scanned.
+    return prefilter.gate(pat)
 
 
 # ---------------------------------------------------------------------------
@@ -402,6 +417,39 @@ def _whole_emails(txt: str):
         yield m
 
 
+# How far back a URL's "://" is looked for before an address-shaped match.
+_URL_USERINFO_LOOKBACK = 300
+_URL_RUN_END = frozenset("\"'<>`")
+
+
+def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
+    """True when the address-shaped text at *start* is the ``user:password@``
+    part of a URL.
+
+    ``https://deploy:S3cret@staging.acme.fr/`` and
+    ``mysql://root:S3cret@db.acme.fr/prod`` both read as the mailbox
+    ``s3cret@...``: the password came out, lowercased, as an email address.
+    The URL is rebuilt from its ``://`` to the end of the match and split the
+    way the connection-string masker splits it; the match is a credential when
+    its ``@`` is the one that closes the userinfo, or stands before it.
+    ``mailto://`` is the one scheme whose authority really is a mailbox.
+    """
+    look = txt[max(0, start - _URL_USERINFO_LOOKBACK):start]
+    i = look.rfind("://")
+    if i == -1:
+        return False
+    for ch in look[i + 3:]:
+        if ch in _URL_RUN_END or ch.isspace():
+            return False
+    if look[:i].lower().endswith("mailto"):
+        return False
+    parts = _split_userinfo("x" + look[i:] + address)
+    if parts is None:
+        return False
+    userinfo_at = len(parts[0]) + len(parts[1])
+    return 1 + len(look) - i + address.index("@") <= userinfo_at
+
+
 def _cat_emails(ctx: ExtractionContext) -> None:
     """Extract emails from raw HTML + three obfuscation variants commonly
     seen on WP/Drupal/Cloudflare pages.
@@ -432,17 +480,29 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     # 1 + 2: plain + entity-decoded pass
     for txt in (ctx.raw_text, _html_unescape.unescape(ctx.raw_text)):
         for m in _whole_emails(txt):
+            if _in_url_userinfo(txt, m.start(), m.group()):
+                continue
             _emit(m.group())
     # 3: Cloudflare
     for m in CF_EMAIL_RE.finditer(ctx.raw_text):
-        decoded = _decode_cloudflare_email(m.group(1))
+        decoded = _decode_cloudflare_email(m.group(1) or m.group(2))
         if decoded:
             _emit(decoded)
+    # 3b: an "@" written as %40, \u0040 or \x40 (mailto links, JSON). The
+    # escapes are decoded on a copy and only the addresses that hold such an
+    # escape are taken from it.
+    if EMAIL_ESCAPED_AT_RE.search(ctx.raw_text):
+        decoded_text = EMAIL_ESCAPED_AT_RE.sub("@", ctx.raw_text)
+        decoded_text = re.sub(r"%2[eE]|\\u002[eE]|\\x2[eE]", ".", decoded_text)
+        for m in _whole_emails(decoded_text):
+            if m.group() not in ctx.raw_text and not _in_url_userinfo(decoded_text, m.start(), m.group()):
+                _emit(m.group())
     # 4: [at]/[dot] textual obfuscation. scan visible_text only to reduce
     # FPs on raw HTML attributes. Additionally require the reassembled
     # TLD to be in a short public-suffix list so English prose like
     # "click [at] the [dot] below" doesn't register as click@the.below.
-    for m in EMAIL_OBFUSCATED_AT_RE.finditer(ctx.visible_text):
+    marked = EMAIL_OBFUSCATION_MARK_RE.search(ctx.visible_text)
+    for m in EMAIL_OBFUSCATED_AT_RE.finditer(ctx.visible_text) if marked else ():
         tld = m.group(3).lower()
         if tld not in _OBFUSCATED_EMAIL_TLD_WHITELIST:
             continue
@@ -464,7 +524,7 @@ _PHONE_REJECT_PATTERNS = [
     re.compile(r"^\d+\.\d+\.\d+"),                      # version numbers
     re.compile(r"^\d{7,}$"),                            # long bare digit sequences
     re.compile(r"^\d+px"),                              # CSS pixel values
-    re.compile(r"\d+\.\d{3,}"),                         # GPS decimal degrees
+    re.compile(r"(?<!\d)\d+\.\d{3,}"),                  # GPS decimal degrees
     re.compile(r"\d[\s,]*000"),                         # salary/price ranges
     re.compile(r"^20\d{2}[-/]\d{3,}$"),                # year-prefixed IDs
 ]
@@ -478,11 +538,15 @@ _PHONE_REJECT_PATTERNS = [
 # French additions (joindre, appeler, ligne, accueil, standard, num[ée]ro)
 # catch natural prose around French contact pages where the literal
 # "téléphone" rarely appears within the preceding window.
+# "au" alone used to be a keyword ("nous joindre au 01..."), so in "du 01 02
+# 2020 au 03 04 2021" the second date was a phone. The verbs that open such a
+# phrase are keywords themselves.
 _PHONE_CONTEXT_KEYWORDS = re.compile(
     r"(?:phone|tel(?:ephone)?|t[ée]l(?:[ée]phone)?|fax|call|mobile|"
     r"whatsapp|viber|contact|hotline|numero|num[ée]ro|"
-    r"joindre|appeler|ligne|accueil|standard|"
-    r"nous\s+(?:joindre|appeler|contacter)|\bau\s*:?\s*$)",
+    r"joindre|appel(?:er|ez)?|compos(?:er|ez)|ligne|accueil|standard|"
+    r"n[°o]\s*(?:vert|azur|indigo)|"
+    r"nous\s+(?:joindre|appeler|contacter))",
     re.IGNORECASE,
 )
 _PHONE_CONTEXT_WINDOW = 80
@@ -518,6 +582,63 @@ _PHONE_JSON_KV_RE = re.compile(
 _FR_PHONE_DIGITS_RE = re.compile(r"^(?:\+?33|0)[1-79]\d{8}$")
 
 
+# A French number, the way the French write it: 01 42 68 53 00, 01.42.68.53.00,
+# 01-42-68-53-00, 01/42/68/53/00, 0142685300, +33 1 42 68 53 00,
+# +33 (0)1 42 68 53 00, 0033 1 42 68 53 00. The national part is either
+# bare or separated between every pair: "01 02 2020" cannot be read as
+# 01 02 20 20. It runs before the generic pattern, which knew none of the
+# dotted forms (every match holding a dot was dropped as a decimal), read
+# the "(0)" form as its last eight digits, and needs separators.
+_FR_PHONE_RE = re.compile(
+    r"(?<![\w.,+/\-])"
+    r"(?P<prefix>(?:\+|00)33[\s.\-]?(?:\(0\)[\s.\-]?)?|0)"
+    r"[1-9](?P<sep>\d{8}|(?:[\s.\-/]\d{2}){4})"
+    r"(?!\d|[.\-/]\d)"
+)
+# Freephone and shared-cost numbers written in threes: 0 800 123 456.
+_FR_SPECIAL_PHONE_RE = re.compile(r"(?<![\w.,+/\-])0\s?8\d{2}(?:[\s.]\d{3}){2}(?!\d|[.\-/]\d)")
+
+# A dotted number other than French is kept in one shape only, the North
+# American 800.555.1234, and next to a keyword: elsewhere dots are decimals.
+_DOTTED_NANP_RE = re.compile(r"^\(?[2-9]\d{2}\)?\.[2-9]\d{2}\.\d{4}$")
+
+# Rejected whatever the keyword around them.
+_PHONE_NEVER_RE = (
+    # A date: 03 04 2021, 12-05-2021, 2021/05/12, 2023-45-678901 (an order).
+    re.compile(r"^\d{2}[\s\-/.]\d{2}[\s\-/.](?:19|20)\d{2}$"),
+    re.compile(r"^(?:19|20)\d{2}[\s\-/.]\d{1,2}[\s\-/.]"),
+    # No country code starts +0, and a North American area code never starts
+    # with 0 or 1: "+10 20 30 40 points" is a score.
+    re.compile(r"^\+(?:0|1[\s\-.]?\(?[01])"),
+)
+# Identifiers that precede a number: SIREN, SIRET, VAT, company register.
+_BUSINESS_ID_CONTEXT_RE = re.compile(
+    r"\b(?:SIRE[NT]|R\.?\s?C\.?\s?S\.?|TVA|VAT|APE|NAF|capital)\b", re.IGNORECASE)
+_BUSINESS_ID_WINDOW = 40
+
+
+def _placeholder_phone(digits: str) -> bool:
+    """01 23 45 67 89, 06 12 34 56 78, 1234567, 00 00 00 00 00: the numbers
+    a template prints. A counting run of seven or a digit eight times."""
+    run = up = 1
+    for a, b in zip(digits, digits[1:]):
+        run = run + 1 if a == b else 1
+        up = up + 1 if int(b) == int(a) + 1 else 1
+        if run >= 8 or up >= 7:
+            return True
+    return False
+
+
+def _looks_like_business_id(text: str, start: int, digits: str) -> bool:
+    """A SIREN or SIRET printed after its name ("RCS Nîmes B 732 829 320") is
+    not a phone, though it has a phone's shape."""
+    if len(digits) not in (9, 14):
+        return False
+    if not _BUSINESS_ID_CONTEXT_RE.search(text, max(0, start - _BUSINESS_ID_WINDOW), start):
+        return False
+    return _luhn_ok(digits)
+
+
 def _has_phone_context(text: str, match_start: int) -> bool:
     window_start = max(0, match_start - _PHONE_CONTEXT_WINDOW)
     return bool(_PHONE_CONTEXT_KEYWORDS.search(text[window_start:match_start]))
@@ -544,9 +665,16 @@ def _strip_noise_for_phones(html: str) -> str:
     """
     local = HTMLParser(html)
     for tag in _PHONE_NOISE_TAGS:
-        for node in local.css(tag):
-            node.decompose()
+        remove_nodes(local.css(tag))
     return local.text(separator=" ")
+
+
+# What a phone written in an attribute or a JSON value may hold besides its
+# digits. Anything else (letters, "_", "h" between two digits) means the value
+# is something else that holds digits: "9h00 - 18h00 lundi", "field_5f3c1a9",
+# "Contactez-nous au 12345678 poste".
+_PHONE_EXTENSION_RE = re.compile(r"(?<!\s)\s*(?:ext\.?|x|poste)\s*\d{1,5}$", re.IGNORECASE)
+_PHONE_FOREIGN_CHAR_RE = re.compile(r"[^\d\s.\-()+/]")
 
 
 def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
@@ -554,9 +682,15 @@ def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
     raw = (raw or "").strip()
     if not raw:
         return
+    # The extension is not part of the number ("... poste 12").
+    raw = _PHONE_EXTENSION_RE.sub("", raw).strip()
+    if not raw or _PHONE_FOREIGN_CHAR_RE.search(raw):
+        return
     normalized = normalize_phone(raw)
     digits_only = re.sub(r"[^\d]", "", normalized)
     if len(digits_only) < 7 or len(digits_only) > 15:
+        return
+    if _placeholder_phone(digits_only) or any(p.search(raw) for p in _PHONE_NEVER_RE):
         return
     key = canonicalize_phone_key(digits_only)
     update_entity(
@@ -573,16 +707,72 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # blobs never reach the regex. ctx.visible_text comes from the shared
     # tree.text() which walks every text node, including noise tags.
     text = _strip_noise_for_phones(ctx.html)
+
+    def _record(raw: str) -> None:
+        normalized = normalize_phone(raw)
+        key = canonicalize_phone_key(re.sub(r"[^\d]", "", normalized))
+        update_entity(
+            ctx.accum["phones"], key, ctx.month,
+            {
+                "raw": raw, "normalized": normalized,
+                "value": phone_display(key, normalized),
+            },
+        )
+
+    # French numbers first, in every way they are written; the generic
+    # pattern below skips what they already cover.
+    taken: list[tuple[int, int]] = []
+    for pattern in (_FR_PHONE_RE, _FR_SPECIAL_PHONE_RE):
+        for match in pattern.finditer(text):
+            raw = match.group()
+            digits_only = re.sub(r"[^\d]", "", normalize_phone(raw))
+            if _placeholder_phone(digits_only[-9:]) or _looks_like_business_id(text, match.start(), digits_only):
+                continue
+            # A bare 0142685300, or an 08 number, is also the shape of an
+            # identifier: it needs a keyword. The other forms carry their own
+            # signal (separators, or the +33 prefix).
+            groups = match.groupdict()
+            national = re.sub(r"[^\d]", "", raw)[-9:]
+            separated = pattern is _FR_SPECIAL_PHONE_RE or not (groups.get("sep") or "").isdigit()
+            prefixed = (groups.get("prefix") or "0") != "0"
+            strong = (separated or prefixed) and national[0] != "8"
+            if not strong and not _has_phone_context(text, match.start()):
+                continue
+            taken.append(match.span())
+            _record(raw)
+
+    taken.sort()
+    taken_starts = [a for a, _b in taken]
     for match in PHONE_RE.finditer(text):
         raw = match.group().strip()
+        # Spans already read as French numbers do not overlap one another:
+        # the one that starts last before this match's end is the only one
+        # that can cover it.
+        i = bisect.bisect_left(taken_starts, match.end()) - 1
+        if i >= 0 and taken[i][1] > match.start():
+            continue
         normalized = normalize_phone(raw)
         digits_only = re.sub(r"[^\d]", "", normalized)
         if len(digits_only) < 7 or len(digits_only) > 15:
             continue
-        if any(p.match(raw) or p.search(raw) for p in _PHONE_REJECT_PATTERNS):
+        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only):
             continue
         if "." in raw:
-            # any string containing a decimal point (prices, floats, CSS)
+            # Any string containing a decimal point (prices, floats, CSS,
+            # versions) is dropped, except the North American dotted form
+            # next to a keyword. French dotted numbers were read above.
+            if _DOTTED_NANP_RE.match(raw) and _has_phone_context(text, match.start()):
+                _record(raw)
+            continue
+        if any(p.match(raw) or p.search(raw) for p in _PHONE_REJECT_PATTERNS):
+            continue
+        before = text[max(0, match.start() - 3):match.start()]
+        # "C+11 14 17 20": a "+" glued to a word is not a country code.
+        # "030 / 123 45 67": the area code sits before a slash this pattern
+        # cannot read; the tail alone is a wrong number.
+        if (raw.startswith("+") and before[-1:].isalnum()) or before.rstrip().endswith("/"):
+            continue
+        if _looks_like_business_id(text, match.start(), digits_only):
             continue
         # Accept unconditionally if the match carries its own signal
         # (international prefix, parenthesised area code, or a strict
@@ -608,7 +798,8 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # explicit intent.
     for node in ctx.tree.css('a[href^="tel:"]'):
         href = node.attributes.get("href", "")
-        _emit_phone(ctx, href[4:])
+        # tel:+33%201%2042... : the %20 used to become digits of the number.
+        _emit_phone(ctx, unquote(href[4:]))
 
     # data-phone / data-tel / data-telephone / data-mobile. explicit
     # intent on any element (commonly buttons / spans wired to click-to-
@@ -623,7 +814,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
     # blobs that carry "telephone":"…" / "phone":"…". The key whitelist
     # keeps this from harvesting arbitrary strings.
     for node in ctx.tree.css("script"):
-        body = node.text() or ""
+        body = guards.regex_text(node.text() or "")
         if not body:
             continue
         # Cheap pre-check on potentially large script bodies before the
@@ -828,7 +1019,7 @@ def _cat_subdomains(ctx: ExtractionContext) -> None:
         try:
             data = json.loads(body)
         except (json.JSONDecodeError, ValueError):
-            for m in subdomain_re.finditer(body):
+            for m in subdomain_re.finditer(guards.regex_text(body)):
                 _record_subdomain(ctx, m.group(0), "jsonld")
             continue
         _walk_jsonld_for_subdomains(ctx, data)
@@ -897,7 +1088,8 @@ def _is_placeholder_id(tid: str) -> bool:
 def _cat_analytics_trackers(ctx: ExtractionContext) -> None:
     for tracker_type, pattern in TRACKER_PATTERNS.items():
         for match in pattern.finditer(ctx.raw_text):
-            tid = match.group(1) if match.lastindex else match.group()
+            # A pattern with several forms puts the id in the group of its form.
+            tid = first_group(match)
             if _is_placeholder_id(tid):
                 continue
             key = f"{tracker_type}:{tid}"
@@ -926,11 +1118,16 @@ _SOCIAL_RESERVED_BY_PLATFORM = {
         "enterprise", "codespaces", "collections", "trending", "readme",
         "security", "customer-stories", "team", "pulls", "issues", "new",
         "orgs", "organizations", "apps", "join", "pricing", "contact",
+        "site", "events", "resources", "solutions", "mobile", "git-guides",
     },
     "instagram": {"reel", "reels", "stories", "tv", "accounts", "directory"},
     "facebook": {
         "tr", "pages", "groups", "events", "watch", "gaming",
         "profile.php", "marketplace", "bookmarks",
+        # Routes taken for pages: people/<name>/<id>, the hashtag and help
+        # pages, a short link (l.php), the Graph API version (v2.8).
+        "people", "hashtag", "policy", "policies", "legal", "help", "business",
+        "ads", "login", "photo", "photos", "video", "videos", "notes", "l",
     },
     "twitter": {"home", "hashtag", "messages", "compose", "tos", "privacy"},
     "x": {"home", "hashtag", "messages", "compose"},
@@ -944,28 +1141,63 @@ _SOCIAL_RESERVED_BY_PLATFORM = {
 # social_profiles list. drop them.
 _LINKEDIN_ANON_HANDLE_RE = re.compile(r"^ACoA[A-Za-z0-9_\-]{20,}$")
 
+# Not a handle: a file name (twitter.com/logo.png under /assets/), a script
+# (policy.php), a Graph API version (v2.8), a year (the xmlns:fb namespace,
+# facebook.com/2008/fbml, on countless pages of 2010-2015).
+_NOT_A_HANDLE_RE = re.compile(
+    r"\.(?:png|jpe?g|gif|svg|ico|webp|php|html?|js|css|xml)$|^v\d+\.\d+$|^(?:19|20)\d{2}$",
+    re.IGNORECASE,
+)
+# The punctuation of the sentence a URL ends ("facebook.com/AcmeFR.").
+_HANDLE_TRAILING_RE = re.compile(r"[.,;:]+$")
+# LinkedIn: the pub/ form carries its id after the name (/pub/jean/1a/2b/3c).
+_LINKEDIN_PUB_TAIL_RE = re.compile(r"(?:/[0-9a-z]{1,3}){1,3}", re.IGNORECASE)
+_LINKEDIN_SEGMENT_RE = re.compile(r"linkedin\.com/([a-z]+)/", re.IGNORECASE)
+_YOUTUBE_SEGMENT_RE = re.compile(r"youtube\.com/(channel/|@|user/|c/)", re.IGNORECASE)
+
+
+def _host_is_a_path_segment(text: str, start: int) -> bool:
+    """True when the platform host found at *start* is a folder name of a
+    path (/assets/twitter.com/icon.svg), not the host of a link: a link's
+    host follows "//" or starts the text, a path segment follows one "/"."""
+    return start >= 1 and text[start - 1] == "/" and (start < 2 or text[start - 2] != "/")
+
 
 def _cat_social_profiles(ctx: ExtractionContext) -> None:
     for platform, pattern in SOCIAL_PATTERNS.items():
         for match in pattern.finditer(ctx.raw_text):
-            handle = match.group(1).rstrip("/")
+            handle = _HANDLE_TRAILING_RE.sub("", match.group(1).rstrip("/"))
             if not handle or len(handle) < 2:
                 continue
             if handle.lower() in _SOCIAL_EXCLUDE_HANDLES:
+                continue
+            if _NOT_A_HANDLE_RE.search(handle):
+                continue
+            # The host may begin with "www." or a country label: the match
+            # starts at the platform name, so look before that label.
+            host_start = match.start()
+            while host_start > 0 and (ctx.raw_text[host_start - 1].isalnum() or ctx.raw_text[host_start - 1] in ".-"):
+                host_start -= 1
+            if _host_is_a_path_segment(ctx.raw_text, host_start):
                 continue
             reserved = _SOCIAL_RESERVED_BY_PLATFORM.get(platform)
             if reserved and handle.lower() in reserved:
                 continue
             if platform == "linkedin" and _LINKEDIN_ANON_HANDLE_RE.match(handle):
                 continue
-            key = f"{platform}:{handle.lower()}"
+            # One account on twitter.com and on x.com: one profile, under the
+            # platform name and URL it was first seen with.
+            key = f"{'twitter' if platform == 'x' else platform}:{handle.lower()}"
+            yt = _YOUTUBE_SEGMENT_RE.search(match.group(0)) if platform == "youtube" else None
             url_map = {
                 "twitter": f"https://twitter.com/{handle}",
                 "x": f"https://x.com/{handle}",
                 "facebook": f"https://facebook.com/{handle}",
                 "instagram": f"https://instagram.com/{handle}",
                 "telegram": f"https://t.me/{handle}",
-                "youtube": f"https://youtube.com/{handle}",
+                # The path type is part of the address: youtube.com/<id> of a
+                # channel id is a dead link, /channel/<id> is the channel.
+                "youtube": f"https://youtube.com/{yt.group(1) if yt else ''}{handle}",
                 "github": f"https://github.com/{handle}",
                 "tiktok": f"https://tiktok.com/@{handle}",
                 "snapchat": f"https://snapchat.com/add/{handle}",
@@ -973,8 +1205,16 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
                 "pinterest": f"https://pinterest.com/{handle}",
             }
             if platform == "linkedin":
-                segment = "company" if "/company/" in match.group(0) else "in"
+                # The kind of page is part of the address: a school, a
+                # company and a person are three different pages. Every
+                # non-company page used to be rebuilt as /in/.
+                seg = _LINKEDIN_SEGMENT_RE.search(match.group(0))
+                segment = seg.group(1).lower() if seg else "in"
                 url = f"https://linkedin.com/{segment}/{handle}"
+                if segment == "pub":
+                    tail = _LINKEDIN_PUB_TAIL_RE.match(ctx.raw_text, match.end())
+                    if tail:
+                        url += tail.group(0)
             else:
                 url = url_map.get(platform, "")
             update_entity(
@@ -991,12 +1231,35 @@ def _cat_technologies(ctx: ExtractionContext) -> None:
     extract_technologies(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
 
 
+# Punctuation the URL pattern takes from the sentence around the URL.
+_BUCKET_TRAILING_RE = re.compile(r"[).,;:'\"\]\\]+$")
+# Parameters that make the URL a signed one: kept in the key, since two
+# signatures are two grants.
+_BUCKET_SIGNED_RE = re.compile(r"[?&](?:x-amz-signature|signature|sig|x-goog-signature)=", re.IGNORECASE)
+
+
+def _bucket_url(raw: str) -> str:
+    """The URL as the page meant it: JSON "\\/" and "&amp;" undone, trailing
+    punctuation dropped, the host in lowercase and nothing else. Object keys
+    and signatures are case-sensitive: the whole value used to be lowercased,
+    so B.png and b.png were one object and a signed URL no longer worked."""
+    url = _BUCKET_TRAILING_RE.sub("", raw.replace("\\/", "/").replace("&amp;", "&"))
+    cut = len(url)
+    for stop in "/?#":
+        i = url.find(stop)
+        if i != -1:
+            cut = min(cut, i)
+    return url[:cut].lower() + url[cut:]
+
+
 def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
     for pattern in CLOUD_BUCKET_PATTERNS:
         for match in pattern.finditer(ctx.raw_text):
-            bucket = match.group(0).lower()
-            update_entity(ctx.accum["cloud_buckets"], bucket, ctx.month,
-                          {"value": bucket, "bucket": bucket_key(bucket)})
+            url = _bucket_url(match.group(0))
+            # One object, whatever cache-busting parameter follows it.
+            key = url if _BUCKET_SIGNED_RE.search(url) else url.split("?", 1)[0].split("#", 1)[0]
+            update_entity(ctx.accum["cloud_buckets"], key, ctx.month,
+                          {"value": url, "bucket": bucket_key(url)})
 
 
 # Some "API keys" are designed to be public (frontend SDK keys, OAuth
@@ -1007,6 +1270,11 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
 def _api_key_tier(key_type: str, value: str) -> str:
     """Return ``"public"`` for keys safe to embed in a webpage, else
     ``"secret"``. Public keys are PIVOT-grade; secrets are LEAK-grade."""
+    if key_type == "Sentry_DSN" and re.match(r"https?://[a-f0-9]{32}:", value, re.IGNORECASE):
+        # The legacy DSN with its secret key writes events as the project.
+        return "secret"
+    if key_type == "NewRelic" and value.startswith("NRJS-"):
+        return "public"
     if key_type in ("Google_API", "Google_OAuth_Client", "Mapbox", "Sentry_DSN"):
         # Mapbox pk.* and Sentry DSNs are designed to ship to the
         # browser; the OSINT value is in the org/project they reveal,
@@ -1016,9 +1284,13 @@ def _api_key_tier(key_type: str, value: str) -> str:
         # highlights demote them from LEAK to PIVOT.
         return "public"
     if key_type == "Stripe":
-        # pk_test_/pk_live_ are publishable keys. sk_*/rk_* stay secret.
+        # pk_test_/pk_live_ are publishable keys. sk_*/rk_* stay secret,
+        # except in test mode: a test key reads the account's test data and
+        # moves no money. It still names the account, so it stays a lead.
         if value.startswith("pk_"):
             return "public"
+        if value.startswith(("sk_test_", "rk_test_")):
+            return "test"
         return "secret"
     return "secret"
 
@@ -1031,6 +1303,8 @@ def _api_key_tier(key_type: str, value: str) -> str:
 # bare AC<32hex> with no context is almost always a hash.
 _API_KEY_CONTEXT_REQUIRED = {
     "Twilio": re.compile(r"twilio|account[_\-]?sid|auth[_\-]?token", re.IGNORECASE),
+    # key-<32> is also how an md5 is written after "key-" (id="key-5d41...").
+    "Mailgun": re.compile(r"mailgun|api:key-", re.IGNORECASE),
 }
 _API_KEY_CONTEXT_WINDOW = 60
 
@@ -1038,6 +1312,72 @@ _API_KEY_CONTEXT_WINDOW = 60
 # tutorials copied onto a site carry them verbatim. A real key never spells
 # EXAMPLE in capitals, so a match that does is the sample, not a leak.
 _SAMPLE_KEY_MARK = "EXAMPLE"
+
+# Documentation writes a key the way the vendor's format looks and fills it
+# with nothing: sk_live_xxxxxxxx..., AKIA0000000000000000, YOUR_API_KEY_HERE.
+# Tutorials copied onto a site carry them verbatim and they ranked as leaks.
+# Matched against the whole key, case ignored. Every piece is long enough
+# that a generated key holds it by chance less than once in 10^6.
+_PLACEHOLDER_KEY_RE = re.compile(
+    r"x{6}|0{8}|\*{4}|\.{4}|0123456789|1234567890|abcdefghij|qwertyuiop"
+    r"|your[_\-]?(?:api[_\-]?|secret[_\-]?|access[_\-]?)?(?:key|token|secret)"
+    r"|replace[_\-]?(?:me|this|with)|change[_\-]?me|insert[_\-]?(?:your|key|here)"
+    r"|placeholder|example|redacted|dummy|sample[_\-]?key"
+    r"|<[^<>]{0,40}>|\{\{|\$\{",
+    re.IGNORECASE,
+)
+_KEY_BODY_RE = re.compile(r"[A-Za-z0-9]+")
+_REPEATED_CHAR_RE = re.compile(r"(.)\1{5}")
+# A name written in words after the prefix is a CSS class or a variable, not
+# a key: glrt-container-wrapper-primary-layout,
+# secret_santa...RegistrationFormHandlerV2x.
+_SLUG_KEY_RE = re.compile(r"^[a-z]+[_\-](?:[a-z]{2,}[_\-]){2,}[a-z]{2,}$")
+_CAMEL_KEY_RE = re.compile(r"^[a-z]+[_\-][a-z]+(?:[A-Z][a-z]{2,}){3,}[A-Za-z0-9]{0,4}$")
+
+# Keys the vendors publish in their own documentation, as SHA-256 so that no
+# file here holds them: Stripe's long-time test keys. A page that quotes one
+# copied the docs.
+_PUBLISHED_SAMPLE_KEYS = frozenset({
+    "2cafc0970149a84f3b9e62eaf169f36f59907a3b3e31f7b82e68c69cd27f7326",
+    "b1471f544ceeea31333bde7e1ecbaad6eac0d4a749412ad29bd66ef895b81c6b",
+    "f2d6ca16515033e5dce14eba840b979d27b5cbae24bb3e5bf484339667f86397",
+    "5895b89c8fb33402a5bfc23aad5aaf863fbb438a51e1a0bb02b0ce618c8fdf9d",
+})
+
+
+def _shannon_bits(text: str) -> float:
+    counts: dict[str, int] = {}
+    for ch in text:
+        counts[ch] = counts.get(ch, 0) + 1
+    n = len(text)
+    return -sum(c / n * math.log2(c / n) for c in counts.values())
+
+
+def plausible_secret(value: str) -> bool:
+    """False for a key that is a template, not a key.
+
+    The test runs on the key's longest run of letters and digits (the random
+    part: "sk_live_" and "SG." are separators away from it) and rejects what
+    no generator produces: a placeholder word, a character six times in a
+    row, too few distinct characters, too little entropy. The floors sit well
+    under what random keys of each length reach: measured on 200 000 draws per
+    alphabet (hex to base64) and length, fewer than one in 10^5 real keys falls
+    below them.
+    """
+    if _PLACEHOLDER_KEY_RE.search(value) or _SLUG_KEY_RE.match(value) or _CAMEL_KEY_RE.match(value):
+        return False
+    if hashlib.sha256(value.encode("utf-8", "replace")).hexdigest() in _PUBLISHED_SAMPLE_KEYS:
+        return False
+    body = max(_KEY_BODY_RE.findall(value), key=len, default="")
+    if len(body) < 8:
+        return True
+    if _REPEATED_CHAR_RE.search(body):
+        return False
+    if len(set(body)) < min(8, len(body) // 3):
+        return False
+    floor = 2.0 if len(body) < 24 else 2.5 if len(body) < 40 else 3.0
+    return _shannon_bits(body) >= floor
+
 
 # The Gemini API key has the same AIza shape as a Maps or Firebase browser
 # key, but it is billed per call and never meant for a page. Next to the
@@ -1050,7 +1390,96 @@ _GEMINI_CONTEXT_RE = re.compile(
 _GEMINI_CONTEXT_WINDOW = 200
 
 
+# A PEM block is a few kilobytes (an RSA-4096 key: 3.2 KB). Past this
+# distance the END line found belongs to another block.
+_PEM_MAX_BODY_CHARS = 16_000
+# What a block may hold besides base64: tags a CMS wrapped the lines in, and
+# the "\n" of a key carried in a JSON string (service-account files).
+_PEM_TAG_RE = re.compile(r"<[^<>]{0,200}>")
+_PEM_ESCAPED_NEWLINE_RE = re.compile(r"\\[nr]")
+_PEM_BASE64_RE = re.compile(r"[A-Za-z0-9+/=]+")
+
+
+def _pem_private_keys(text: str):
+    """``(label, fingerprint, encrypted)`` of each PEM private key in *text*.
+
+    A key is its BEGIN line, a base64 body and the END line of the same kind.
+    The header alone is not one (tutorials quote it), nor is a body of dots or
+    X's. The body is never returned: the fingerprint, 16 hex digits of the
+    SHA-256 of the base64 body, is enough to tell that the same key shows up
+    on another page or another site.
+
+    Linear on a page that repeats BEGIN lines: the END line of a kind is
+    searched once and remembered for the BEGIN lines that precede it.
+    """
+    next_end: dict[str, int] = {}
+    for begin in PEM_PRIVATE_KEY_BEGIN_RE.finditer(text):
+        label = begin.group(1)
+        marker = f"-----END {label}-----"
+        end = next_end.get(label, 0)
+        if end != -1 and end < begin.end():
+            end = next_end[label] = text.find(marker, begin.end())
+        if end == -1 or end - begin.end() > _PEM_MAX_BODY_CHARS:
+            continue
+        body = _PEM_ESCAPED_NEWLINE_RE.sub("\n", text[begin.end():end])
+        body = _PEM_TAG_RE.sub("\n", body)
+        # "Proc-Type: 4,ENCRYPTED" and "DEK-Info: ..." open an encrypted key.
+        lines = [line.strip() for line in body.splitlines()]
+        encrypted = label.startswith("ENCRYPTED") or any("ENCRYPTED" in line for line in lines if ":" in line)
+        compact = "".join("".join(line.split()) for line in lines if ":" not in line)
+        if len(compact) < 64 or len(set(compact)) < 16 or not _PEM_BASE64_RE.fullmatch(compact):
+            continue
+        yield label, hashlib.sha256(compact.encode("ascii")).hexdigest()[:16], encrypted
+
+
+# The kind of a PEM private key, from its BEGIN line.
+_PEM_KINDS = {"RSA PRIVATE KEY": "rsa", "EC PRIVATE KEY": "ec", "DSA PRIVATE KEY": "dsa",
+              "OPENSSH PRIVATE KEY": "openssh", "PRIVATE KEY": "pkcs8", "ENCRYPTED PRIVATE KEY": "pkcs8_encrypted"}
+# The account a Google service-account key file names, next to its key: it
+# ties the key to a project (audit 05, CAT-01).
+_SERVICE_ACCOUNT_RE = re.compile(
+    r"[\"']client_email[\"']\s{0,3}:\s{0,3}[\"']([a-z0-9][a-z0-9\-]{2,40}@[a-z0-9\-]{4,40}\.iam\.gserviceaccount\.com)[\"']")
+_SERVICE_ACCOUNT_WINDOW = 4000
+# A PuTTY key file: its algorithm, then "Private-Lines: N" and N lines of
+# base64. The private part is fingerprinted, never kept.
+_PUTTY_RE = re.compile(r"PuTTY-User-Key-File-[23]:\s{1,3}((?:ssh|ecdsa)-[a-z0-9\-]{3,40})")
+_PUTTY_PRIVATE_RE = re.compile(r"Private-Lines:\s{0,3}(\d{1,3})")
+_PUTTY_MAX_DISTANCE = 8000
+
+
+def _putty_private_keys(text: str):
+    """``(algorithm, fingerprint)`` of each PuTTY private key file in *text*."""
+    for m in _PUTTY_RE.finditer(text):
+        lines = _PUTTY_PRIVATE_RE.search(text, m.end(), m.end() + _PUTTY_MAX_DISTANCE)
+        if lines is None:
+            continue
+        body = _PEM_TAG_RE.sub("\n", _PEM_ESCAPED_NEWLINE_RE.sub("\n", text[lines.end():lines.end() + 6000]))
+        wanted = int(lines.group(1))
+        rows = [row.strip() for row in body.splitlines() if row.strip()][:wanted]
+        compact = "".join(rows)
+        if (len(rows) < wanted or len(compact) < 40 or len(set(compact)) < 16
+                or not _PEM_BASE64_RE.fullmatch(compact)):
+            continue
+        yield m.group(1), hashlib.sha256(compact.encode("ascii")).hexdigest()[:16]
+
+
 def _cat_api_keys(ctx: ExtractionContext) -> None:
+    text = ctx.raw_text
+    for label, fingerprint, encrypted in _pem_private_keys(text):
+        value = f"{label} (sha256:{fingerprint})"
+        info = {"type": "PEM_Private_Key", "value": value, "tier": "secret",
+                "fingerprint": fingerprint, "encrypted": encrypted, "kind": _PEM_KINDS.get(label, "pkcs8")}
+        at = text.find(f"-----BEGIN {label}-----")
+        account = _SERVICE_ACCOUNT_RE.search(
+            text, max(0, at - _SERVICE_ACCOUNT_WINDOW), at + _SERVICE_ACCOUNT_WINDOW) if at != -1 else None
+        if account:
+            info["service_account"] = account.group(1)
+        update_entity(ctx.accum["api_keys"], value, ctx.month, info)
+    for algorithm, fingerprint in _putty_private_keys(text):
+        value = f"PuTTY {algorithm} private key (sha256:{fingerprint})"
+        update_entity(ctx.accum["api_keys"], value, ctx.month,
+                      {"type": "PuTTY_Private_Key", "value": value, "tier": "secret",
+                       "fingerprint": fingerprint, "kind": "putty"})
     for key_type, pattern in API_KEY_PATTERNS.items():
         context_re = _API_KEY_CONTEXT_REQUIRED.get(key_type)
         for match in pattern.finditer(ctx.raw_text):
@@ -1060,7 +1489,7 @@ def _cat_api_keys(ctx: ExtractionContext) -> None:
                 if not context_re.search(ctx.raw_text[lo:hi]):
                     continue
             secret = match.group(0)
-            if _SAMPLE_KEY_MARK in secret:
+            if _SAMPLE_KEY_MARK in secret or not plausible_secret(secret):
                 continue
             tier = _api_key_tier(key_type, secret)
             if key_type == "Google_API":
@@ -1129,11 +1558,29 @@ _COMMENT_NOISE_SUBSTRINGS = (
 )
 
 
+def _iter_html_comments(raw: str):
+    """The text of each ``<!-- ... -->``, as ``<!--(.*?)-->`` found them.
+
+    Two ``str.find`` instead of the regex: on a page that opens comments and
+    never closes them, the regex read to the end of the page from each "<!--"
+    (4.5 s for 64 KB). Without a "-->" left, no later comment can close either.
+    """
+    start = raw.find("<!--")
+    while start != -1:
+        end = raw.find("-->", start + 4)
+        if end == -1:
+            return
+        yield raw[start + 4:end]
+        start = raw.find("<!--", end + 3)
+
+
 def _cat_html_comments(ctx: ExtractionContext) -> None:
-    for match in re.finditer(r'<!--(.*?)-->', ctx.raw_text, re.DOTALL):
-        comment = match.group(1).strip()
+    for body in _iter_html_comments(ctx.raw_text):
+        comment = body.strip()
         if len(comment) < 10 or len(comment) > 500:
             continue
+        if "://" in comment:
+            comment = mask_connection_strings(comment)
         lower = comment.lower()
         if any(lower.startswith(exc) for exc in _COMMENT_EXCLUDE):
             continue
@@ -1236,56 +1683,102 @@ def _cat_http_headers(ctx: ExtractionContext) -> None:
         )
 
 
-CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = {
-    "http_headers": _cat_http_headers,
-    "endpoints": _cat_endpoints,
-    "emails": _cat_emails,
-    "phones": _cat_phones,
-    "subdomains": _cat_subdomains,
-    "analytics_trackers": _cat_analytics_trackers,
-    "social_profiles": _cat_social_profiles,
-    "persons": _cat_persons,
-    "technologies": _cat_technologies,
-    "cloud_buckets": _cat_cloud_buckets,
-    "api_keys": _cat_api_keys,
-    "linked_documents": _cat_linked_documents,
-    "html_comments": _cat_html_comments,
-    "meta_info": _cat_meta_info,
-    "hidden_fields": _cat_hidden_fields,
-    "internal_ips": _cat_internal_ips,
-    "adsense_ids": _cat_adsense_ids,
-    "verification_tags": _cat_verification_tags,
-    "iframe_sources": _cat_iframe_sources,
-    "js_urls": _cat_js_urls,
-    "connection_strings": _cat_connection_strings,
-    "crypto_addresses": _cat_crypto_addresses,
-    "favicons": _cat_favicons,
-    "outgoing_links": _cat_outgoing_links,
-    "hosting": _cat_hosting,
-    "french_business_ids": _cat_french_business_ids,
-    "assets": lambda ctx: extract_assets(ctx.tree, ctx.month, ctx.accum),
-    "analytics_ids": lambda ctx: extract_analytics_ids(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "cookie_consent": lambda ctx: extract_cookie_consent(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "rss_feeds": lambda ctx: extract_rss_feeds(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum),
-    "github_repos": lambda ctx: extract_github_repos(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "sitemaps_and_robots": lambda ctx: extract_sitemaps(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum),
-    "pgp_keys": lambda ctx: extract_pgp_keys(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "bug_bounty_programs": lambda ctx: extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum),
-    "captcha_providers": lambda ctx: extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum),
-    "status_pages": lambda ctx: extract_status_pages(ctx.raw_text, ctx.month, ctx.accum),
-    "job_boards": lambda ctx: extract_job_boards(ctx.raw_text, ctx.month, ctx.accum),
-    "auth_providers": lambda ctx: extract_auth_providers(ctx.raw_text, ctx.month, ctx.accum),
-    "support_chat": lambda ctx: extract_support_chat(ctx.raw_text, ctx.month, ctx.accum),
-    "email_marketing": lambda ctx: extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum),
-    "payment_processors": lambda ctx: extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum),
-    "mobile_apps": lambda ctx: extract_mobile_apps(ctx.tree, ctx.raw_text, ctx.month, ctx.accum),
-    "cdn_accounts": lambda ctx: extract_cdn_accounts(ctx.raw_text, ctx.month, ctx.accum),
-}
+# The extractors below write through a module of their own; these adapters
+# give each the context it reads. The registry (core_categories.py) names
+# every page extractor of the older categories as "extract:_cat_<category>".
+def _cat_assets(ctx: ExtractionContext) -> None:
+    extract_assets(ctx.tree, ctx.month, ctx.accum)
+
+
+def _cat_analytics_ids(ctx: ExtractionContext) -> None:
+    extract_analytics_ids(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_cookie_consent(ctx: ExtractionContext) -> None:
+    extract_cookie_consent(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_rss_feeds(ctx: ExtractionContext) -> None:
+    extract_rss_feeds(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum)
+
+
+def _cat_github_repos(ctx: ExtractionContext) -> None:
+    extract_github_repos(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_sitemaps_and_robots(ctx: ExtractionContext) -> None:
+    extract_sitemaps(ctx.tree, ctx.raw_text, ctx.page_url, ctx.month, ctx.accum)
+
+
+def _cat_pgp_keys(ctx: ExtractionContext) -> None:
+    extract_pgp_keys(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_bug_bounty_programs(ctx: ExtractionContext) -> None:
+    extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_captcha_providers(ctx: ExtractionContext) -> None:
+    extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_status_pages(ctx: ExtractionContext) -> None:
+    extract_status_pages(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_job_boards(ctx: ExtractionContext) -> None:
+    extract_job_boards(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_auth_providers(ctx: ExtractionContext) -> None:
+    extract_auth_providers(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_support_chat(ctx: ExtractionContext) -> None:
+    extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
+
+
+def _cat_email_marketing(ctx: ExtractionContext) -> None:
+    extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_payment_processors(ctx: ExtractionContext) -> None:
+    extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_mobile_apps(ctx: ExtractionContext) -> None:
+    extract_mobile_apps(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
+
+
+def _cat_cdn_accounts(ctx: ExtractionContext) -> None:
+    extract_cdn_accounts(ctx.raw_text, ctx.month, ctx.accum)
+
+
+# Last, once every function the registry names is defined: the registry
+# resolves "extract:_cat_..." against this module while it is being loaded.
+from . import registry as _registry  # noqa: E402
+
+# category -> page extractor, in the order they run (registry.dispatch_order).
+CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = _registry.extractors()
 
 
 # JSON-LD structured data fans out across multiple buckets (persons, phones,
 # organizations, addresses), so it runs if any of those is requested.
 _JSONLD_STRUCTURED_CATEGORIES = {"persons", "phones", "organizations", "addresses"}
+# The two it alone fills: what a page lost when the pass was skipped.
+_JSONLD_ONLY_CATEGORIES = ("organizations", "addresses")
+
+# The categories the report ranks as leaks run first: a page that spends its
+# time budget (guards.PAGE_TIME_BUDGET_SECONDS) has at least been read for
+# them. JWTs and directory listings, the other two, are read by process_page
+# whatever the time. The rest keeps the registry's order; none of the leaks
+# shares a bucket with another extractor, so moving them changes no result.
+_LEAKS_FIRST = _registry.leaks_first()
+_RUN_ORDER = _LEAKS_FIRST + tuple(c for c in CATEGORY_EXTRACTORS if c not in _LEAKS_FIRST)
+# Literals a category needs in the page before its extractor runs (registry
+# ``triggers``): category -> needles of the pre-filter.
+_TRIGGERS = {name: prefilter.needles(spec.triggers)
+             for name, spec in _registry.REGISTRY.items() if spec.triggers}
 
 
 # ---------------------------------------------------------------------------
@@ -1297,13 +1790,31 @@ def extract_page(
     html: str, page_url: str, timestamp: str, domain: str, accum: dict,
     categories: set[str] | None = None,
     response_headers: dict | None = None,
+) -> dict | None:
+    """Extract one page into ``accum``. Returns what the per-page limits cut
+    (``guards.PageGuard.report``), None when they cut nothing."""
+    with guards.page_guard(len(html)) as guard:
+        _extract_page(
+            html, page_url, timestamp, domain, accum, categories,
+            response_headers, guard,
+        )
+        return guard.report()
+
+
+def _extract_page(
+    html: str, page_url: str, timestamp: str, domain: str, accum: dict,
+    categories: set[str] | None,
+    response_headers: dict | None,
+    guard: guards.PageGuard,
 ) -> None:
     html = strip_wayback_artifacts(html)
     tree = HTMLParser(html)
+    # The DOM extractors read the whole tree; the regexes a bounded text.
+    html = guards.regex_text(html)
     ctx = ExtractionContext(
         tree=tree,
         raw_text=html,
-        visible_text=tree.text(separator=" "),
+        visible_text=guards.regex_text(tree.text(separator=" ")),
         domain=domain,
         month=ts_to_month(timestamp),
         accum=accum,
@@ -1316,8 +1827,21 @@ def extract_page(
     # Without this, a NoneType in any single category lets extract_page_safe
     # discard EVERY category's findings for the page (lost emails, phones,
     # subdomains... all wiped by one stray .strip() on None).
-    for cat, fn in CATEGORY_EXTRACTORS.items():
+    off = _registry.switched_off()
+    for cat in _RUN_ORDER:
+        fn = CATEGORY_EXTRACTORS[cat]
         if categories is not None and cat not in categories:
+            continue
+        # The personal-data categories, unless the instance turns them on.
+        if cat in off:
+            continue
+        # Between two categories is the only place a page can be stopped.
+        if guard.out_of_time():
+            guard.skipped.append(cat)
+            continue
+        # A category whose literals are all absent has nothing to find.
+        needles = _TRIGGERS.get(cat)
+        if needles is not None and not prefilter.may_hold(ctx.raw_text, needles):
             continue
         try:
             fn(ctx)
@@ -1328,6 +1852,12 @@ def extract_page(
             )
 
     if categories is None or categories & _JSONLD_STRUCTURED_CATEGORIES:
+        if guard.out_of_time():
+            guard.skipped += [
+                c for c in _JSONLD_ONLY_CATEGORIES
+                if categories is None or c in categories
+            ]
+            return
         try:
             extract_jsonld_structured(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, ctx.domain)
         except Exception as exc:

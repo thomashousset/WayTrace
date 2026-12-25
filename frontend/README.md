@@ -1,13 +1,31 @@
 # WayTrace Frontend
 
-Single-file frontend served by the FastAPI backend at `/`.
+The interface, served by the FastAPI backend at `/`. No framework, no build
+step, no third-party host.
 
-- `index.html`, vanilla JS, no build step, dark theme by default.
-- Tabs per extraction category, sortable columns, global search,
-  JSON/CSV export.
-- Polls `GET /api/jobs/{id}` (or subscribes to the SSE stream) for live
-  progress.
+- `index.html`, `app.js` and `styles.css`: the whole application. English and
+  French texts are in `app.js`.
+- `fonts/`: Inter and Geist Mono, served by the instance from `/fonts/`.
+- `icons/`, `manifest.webmanifest`, `robots.txt`.
 
-To work on the frontend, run the backend (see the root [README](../README.md))
-and open <http://localhost:8000>. Changes to `index.html` are picked up
-on a browser reload.
+What it does:
+
+- Home, scope (subdomains, dates and snapshot density before launching), scan
+  history, and a Settings page on a self-hosted instance. Views are hash
+  routes (`#/scope`, `#/history`, `#/config`, `#/s/<url_id>`).
+- Follows a scan by polling `GET /api/s/{url_id}`: every second while it
+  runs, every two seconds while it waits in the queue. The same address
+  returns the report once the scan is finished.
+- The report: one section per extraction category, a filter over the whole
+  report, a search in the text of the archived pages, the Activity view.
+- Exports: JSON, CSV and a standalone HTML file from the server, and JSON,
+  CSV or Markdown built in the browser from the findings already in the page.
+
+To work on it, run the backend (see the root [README](../README.md)) and open
+<http://localhost:8000>. The three files are read again when they change, so a
+browser reload is enough. One exception: with an instance name or a default
+theme set, `index.html` is read once, when the server starts.
+
+The browser tests are in `backend/tests/e2e` and are skipped unless asked for,
+see [CONTRIBUTING.md](../CONTRIBUTING.md). The other frontend tests in
+`backend/tests` read these files as text.

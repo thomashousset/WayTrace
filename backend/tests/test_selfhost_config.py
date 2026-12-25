@@ -189,6 +189,98 @@ async def test_retention_zero_is_accepted_and_infinite(client):
     assert flat["scan_retention_days"]["infinite_at"] == 0
 
 
+# --- settings the panel cannot apply are not offered ---------------------------
+# main.py builds the application at import, before the stored overrides are
+# loaded, and reads these three right there. The panel listed them: the value
+# was saved, flagged "restart required", and never applied, by a restart or
+# otherwise.
+
+_ENV_ONLY = {
+    "cors_origins": "https://other.example",
+    "expose_api_docs": True,
+    "max_request_body_bytes": 5_000_000,
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key, value", sorted(_ENV_ONLY.items()))
+async def test_settings_read_at_import_are_not_in_the_panel(client, key, value):
+    assert key not in runtime_config.TUNABLES
+    flat = {s["key"] for g in (await client.get("/api/config")).json()["groups"]
+            for s in g["settings"]}
+    assert key not in flat
+    before = getattr(settings, key)
+    r = await client.put("/api/config", json={key: value})
+    assert r.status_code == 400
+    assert getattr(settings, key) == before
+    assert key not in json.loads(await dbmod.get_app_state("cfg_overrides") or "{}")
+
+
+@pytest.mark.parametrize("key, value", sorted(_ENV_ONLY.items()))
+def test_they_are_still_set_through_the_environment(monkeypatch, key, value):
+    from config import Settings
+    monkeypatch.setenv(key.upper(), "1" if value is True else str(value))
+    assert getattr(Settings(_env_file=None), key) == value
+
+
+@pytest.mark.asyncio
+async def test_a_value_saved_for_them_by_an_older_version_is_dropped_at_boot():
+    # The other overrides of the same blob still apply.
+    stored = dict(_ENV_ONLY, max_concurrent_scrapes=9)
+    await dbmod.set_app_state("cfg_overrides", json.dumps(stored))
+    before = {k: getattr(settings, k) for k in _ENV_ONLY}
+    await runtime_config.load_overrides()
+    assert settings.max_concurrent_scrapes == 9
+    assert {k: getattr(settings, k) for k in _ENV_ONLY} == before
+    assert runtime_config.overrides() == {"max_concurrent_scrapes": 9}
+
+
+@pytest.mark.asyncio
+async def test_the_snapshot_ceiling_can_be_set_to_no_ceiling(client):
+    # 0 means no ceiling. The panel now says so, with the same "unlimited"
+    # control as the retention: before, 0 was one number among others.
+    d = (await client.get("/api/config")).json()
+    flat = {s["key"]: s for g in d["groups"] for s in g["settings"]}
+    assert flat["hosted_snapshot_ceiling"]["infinite_at"] == 0
+    r = await client.put("/api/config", json={"hosted_snapshot_ceiling": 0})
+    assert r.status_code == 200
+    assert settings.hosted_snapshot_ceiling == 0
+    status = (await client.get("/api/service-status")).json()
+    assert status["service"]["snapshot_ceiling"] == 0
+
+
+# --- a settings change never lifts a pause archive.org asked for ---------------
+# Saving the starting rate or the burst, or resetting them, used to rebuild the
+# rate governor, which forgot the pause in progress with it.
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [
+    lambda c: c.put("/api/config", json={"archive_rate_per_minute": 42}),
+    lambda c: c.put("/api/config", json={"archive_rate_burst": 4}),
+    lambda c: c.post("/api/config/reset", json={"keys": ["archive_rate_burst"]}),
+    lambda c: c.post("/api/config/reset", json={}),
+], ids=["save-rate", "save-burst", "reset-one", "reset-all"])
+async def test_a_settings_change_keeps_a_pause_in_progress(client, change):
+    await client.put("/api/config", json={"archive_rate_burst": 5})
+    archive_rate.hold(300)
+    r = await change(client)
+    assert r.status_code == 200
+    assert 299 < archive_rate.hold_remaining() <= 300
+    # No burst at the end of the pause: a bucket first used during it starts
+    # empty too.
+    assert archive_rate._get_bucket()._tokens == 0.0
+
+
+@pytest.mark.asyncio
+async def test_the_rate_after_the_pause_is_the_reduced_one(client):
+    archive_rate.hold(300)
+    r = await client.put("/api/config", json={"archive_rate_per_minute": 42})
+    assert r.status_code == 200
+    # The new starting rate, cut as the refusal behind the pause had cut the
+    # old one. Without a pause it applies whole (next test).
+    assert archive_rate.current_rate_per_minute() == 21.0
+
+
 @pytest.mark.asyncio
 async def test_rate_governor_hook_applies_new_start_rate(client):
     r = await client.put("/api/config", json={"archive_rate_per_minute": 42,
@@ -209,3 +301,36 @@ def test_snapshot_cap_multiplier_scales_adaptive_cap():
     settings.snapshot_cap_multiplier = 1000.0
     full = ScanConfig(depth="full")
     assert _apply_depth_to_cap(1000, full) == DEPTH_PRESETS["full"]["max_cap"]
+
+
+# --- malformed requests are refused, not crashed on ----------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method,path", [("PUT", "/api/config"), ("POST", "/api/config/reset")])
+async def test_a_body_that_is_not_json_is_a_400(client, method, path):
+    for body in (b"not json", b"", b"\xff\xfe"):
+        r = await client.request(method, path, content=body,
+                                 headers={"Content-Type": "application/json"})
+        assert r.status_code == 400, (body, r.status_code)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keys", [[{}], [["scan_retention_days"]], [1], "scan_retention_days",
+                                  {"scan_retention_days": 1}])
+async def test_reset_refuses_keys_that_are_not_setting_names(client, keys):
+    await client.put("/api/config", json={"scan_retention_days": 3})
+    r = await client.post("/api/config/reset", json={"keys": keys})
+    assert r.status_code == 400
+    assert settings.scan_retention_days == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["operator_contact", "instance_name"])
+async def test_text_settings_take_one_line_of_reasonable_length(client, key):
+    before = getattr(settings, key)
+    for bad in ("a@b.c\nCanonical: https://evil.example/", "tab\there", "nul\x00", "x" * 501):
+        r = await client.put("/api/config", json={key: bad})
+        assert r.status_code == 400, repr(bad)
+        assert getattr(settings, key) == before
+    r = await client.put("/api/config", json={key: "Équipe sécurité <sec@example.org>"})
+    assert r.status_code == 200

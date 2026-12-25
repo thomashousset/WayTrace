@@ -2,12 +2,18 @@
 and the scan-completion moment. Opt-in: WT_E2E=1."""
 
 
-def test_search_pill_shows_a_focus_halo(live_server, page):
+def test_search_pill_shows_a_focus_ring(live_server, page):
+    # The pill draws the one focus ring of the interface, an outline, in place
+    # of the halo (a box-shadow) it had of its own.
     page.goto(live_server + "/", wait_until="networkidle")
     page.locator(".home-search-input").focus()   # :focus-within applies programmatically
-    shadow = page.evaluate(
-        "() => getComputedStyle(document.querySelector('.home-search')).boxShadow")
-    assert shadow and shadow != "none", "search pill has no visible focus halo"
+    ring = page.evaluate(
+        """() => {
+            const s = getComputedStyle(document.querySelector('.home-search'));
+            return s.outlineStyle + '|' + s.outlineWidth;
+        }""")
+    assert ring.split("|")[0] == "solid" and ring.split("|")[1] != "0px", \
+        f"search pill has no visible focus ring: {ring}"
 
 
 def test_scan_button_has_a_keyboard_focus_ring(live_server, page):

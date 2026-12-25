@@ -11,7 +11,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import jsonld_text, update_entity
 
 
 _PERSON_EXCLUDE = {
@@ -70,7 +70,11 @@ def _reads_as_label_or_org(name: str) -> bool:
 # name in front is the finding. Kept whole, as before, when every part
 # reads as a name ("Jean Dupont, Marie Durand") or the front is a single
 # word ("Dupont, Jean").
-_ROLE_SEPARATOR_RE = re.compile(r"\s+[-–—|·]\s+|\s*,\s+")
+#
+# The whitespace before the separator is taken from where it starts
+# ("(?<!\s)"), not from each of its characters: an author tag holding a long
+# run of spaces was read once per space (6 s for 32 KB).
+_ROLE_SEPARATOR_RE = re.compile(r"(?<!\s)\s+[-–—|·]\s+|(?:(?<!\s)\s+)?,\s+")
 
 
 def _name_before_role(text: str, domain: str) -> str:
@@ -155,7 +159,8 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
             isinstance(atype, list) and "Person" in atype
         )
         if is_person:
-            name = (data.get("name") or "").strip()
+            # "name" may be a list of spellings, a language-tagged value...
+            name = jsonld_text(data.get("name"))
             if name and _is_valid_person(name, domain):
                 update_entity(
                     accum["persons"], name.lower(), month,
@@ -220,6 +225,11 @@ def extract_persons(
     for node in tree.css('script[type="application/ld+json"]'):
         try:
             data = json.loads(node.text())
-            _walk_jsonld_authors(data, month, accum, domain=domain)
         except (json.JSONDecodeError, TypeError):
+            continue
+        # One block that cannot be read must not cost the blocks after it,
+        # nor the persons the rest of the page named.
+        try:
+            _walk_jsonld_authors(data, month, accum, domain=domain)
+        except Exception:  # noqa: BLE001 - a third party wrote the block
             continue

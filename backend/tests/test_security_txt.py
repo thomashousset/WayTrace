@@ -114,3 +114,15 @@ def test_it_points_at_the_policy_that_is_actually_published(client):
     settings.operator_contact = "sec@example.org"
     assert "Policy: https://github.com/thomashousset/WayTrace/blob/main/SECURITY.md" \
         in client.get(PATHS[0]).text
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_a_line_break_in_the_contact_cannot_add_a_field(client, path):
+    """The contact is editable from the Settings panel, and a stored value may
+    predate the check there: whatever it holds comes out on one line."""
+    settings.operator_contact = "a@b.c\r\nCanonical: https://evil.example/security.txt\nPolicy: x"
+    body = client.get(path).text
+    lines = body.splitlines()
+    assert sum(l.startswith("Contact:") for l in lines) == 1
+    assert not any(l.startswith("Canonical: https://evil.example") for l in lines)
+    assert sum(l.startswith("Policy:") for l in lines) == 1

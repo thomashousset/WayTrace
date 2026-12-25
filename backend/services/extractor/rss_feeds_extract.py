@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import update_entity, url_runs
 
 
 # URL tail patterns that almost always denote a feed.
@@ -18,8 +18,11 @@ from .helpers import update_entity
 # Covers WordPress (`/feed/`, `?feed=rss2|atom|rdf`), Atom/RSS XMLs,
 # Hugo / Jekyll-style `/index.xml`, Blogger (`/feeds/posts/default`),
 # Tumblr (`/rss`), Substack (`/feed`), Ghost (`/rss/`).
-_FEED_URL_RE = re.compile(
-    r"https?://[^\s\"'<>]+?"
+#
+# This is only the tail: _feed_urls() pairs it with the URL it ends. As one
+# regex ("https?://[^\s\"'<>]+?" in front), a run of nested URLs with no feed
+# tail was read to its end from each "http://" in it (3.5 s for 32 KB).
+_FEED_TAIL_RE = re.compile(
     r"(?:"
     r"/feed\.xml|/rss\.xml|/atom\.xml|/index\.xml"
     r"|/feeds/posts/default(?:/?-/[^\s\"'<>]+)?(?:\?[^\s\"'<>]*)?"
@@ -30,11 +33,40 @@ _FEED_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Pattern for stripping stylesheet link tags from raw HTML before sweep.
-_STYLESHEET_LINK_RE = re.compile(
-    r"<link\b[^>]*\brel\s*=\s*['\"]?stylesheet['\"]?[^>]*>",
-    re.IGNORECASE,
-)
+# Stylesheet <link> tags are dropped from the raw HTML before the sweep: the
+# tag opening, and the rel= that makes it a stylesheet. As one regex
+# (<link\b[^>]*\brel\s*=\s*['\"]?stylesheet['\"]?[^>]*>), "<link" repeated
+# with no ">" was read to the end of the page from each occurrence.
+_LINK_OPEN_RE = re.compile(r"<link\b", re.IGNORECASE)
+_REL_STYLESHEET_RE = re.compile(r"\brel\s*=\s*['\"]?stylesheet", re.IGNORECASE)
+
+
+def _strip_stylesheet_links(text: str) -> str:
+    kept: list[str] = []
+    pos = 0
+    opening = _LINK_OPEN_RE.search(text)
+    while opening is not None:
+        end = text.find(">", opening.end())
+        if end == -1:
+            # No ">" left: neither this tag nor a later one ever ends.
+            break
+        if _REL_STYLESHEET_RE.search(text, opening.end(), end):
+            kept.append(text[pos:opening.start()])
+            pos = end + 1
+        # Past the ">": a second "<link" before it would get the same answer.
+        opening = _LINK_OPEN_RE.search(text, end + 1)
+    if not kept:
+        return text
+    kept.append(text[pos:])
+    return "".join(kept)
+
+
+def _feed_urls(text: str):
+    """Each URL ending in a feed tail: the whole run of URL characters from
+    its first scheme, with at least one character between scheme and tail."""
+    for start, scheme_end, end in url_runs(text):
+        if _FEED_TAIL_RE.search(text, scheme_end + 1, end):
+            yield text[start:end]
 
 
 def _classify(url: str, declared_type: str = "") -> str:
@@ -87,9 +119,8 @@ def extract_rss_feeds(
 
     # 2. Fallback URL sweep for bare /feed or /rss.xml references.
     # Drop stylesheet <link> tags first so `feed.xml` stylesheets don't count.
-    sweep_text = _STYLESHEET_LINK_RE.sub("", raw_text)
-    for m in _FEED_URL_RE.finditer(sweep_text):
-        url = m.group(0)
+    sweep_text = _strip_stylesheet_links(raw_text)
+    for url in _feed_urls(sweep_text):
         # Skip obvious wayback artifacts (safety net; helpers already stripped).
         if "web.archive.org" in url:
             continue

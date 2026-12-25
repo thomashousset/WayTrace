@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
-from services import archive_health, archive_rate, maintenance
+from services import archive_events, archive_health, archive_rate, maintenance
+from services import sources as scan_sources
 from store import store
 
 router = APIRouter(prefix="/api", tags=["health"])
@@ -22,6 +23,7 @@ def set_start_time() -> None:
 @router.get("/health", response_model=HealthResponse)
 async def health():
     active = await store.active_count()
+    from services import identity
     return HealthResponse(
         status="ok",
         active_jobs=active,
@@ -29,6 +31,7 @@ async def health():
         version=APP_VERSION,
         commit=settings.waytrace_commit,
         built_at=settings.waytrace_built_at,
+        instance=identity.fingerprint(await identity.get_instance_id()),
     )
 
 
@@ -38,6 +41,65 @@ async def archive_status():
     Includes the live adaptive request rate so it can be watched auto-tuning."""
     return {**archive_health.status(), "rate_per_minute": archive_rate.current_rate_per_minute()}
 
+
+@router.get("/diagnostics")
+async def diagnostics():
+    """What to read after archive.org has slowed this server down or blocked
+    it: the rate in force, the state of the breaker, what was sent and what
+    came back wrong since the process started and over the last day, and the
+    summary of the last scans.
+
+    For whoever runs the instance: answered only where the Settings page is
+    (CONFIG_PANEL_ENABLED), 404 otherwise. It names no domain and no scan."""
+    if not settings.config_panel_enabled:
+        raise HTTPException(status_code=404)
+    from services import cdx
+    day = await archive_events.counts(hours=24)
+    counted = archive_events.totals()
+    return {
+        "uptime_seconds": round(time.monotonic() - _start_time, 1),
+        "rate": {
+            "per_minute": archive_rate.current_rate_per_minute(),
+            "start": settings.archive_rate_per_minute,
+            "min": settings.archive_rate_min,
+            "max": settings.archive_rate_max,
+            "pause_remaining": round(archive_rate.hold_remaining(), 1),
+            "refusals": counted["refusals"],
+            "pauses": counted["pauses"],
+            "paused_seconds": counted["paused_seconds"],
+        },
+        "breaker": archive_health.snapshot(),
+        "requests": counted["requests"],
+        "incidents": {
+            "since_start": counted["incidents"],
+            "last_24h": {f"{endpoint}/{kind}": n for (endpoint, kind), n in sorted(day.items())},
+            "last": archive_events.last_incident(),
+        },
+        "queue": {"active": len(store.active), "waiting": len(store.waiting)},
+        "index_cache": await cdx.cache_stats(),
+        "last_scans": archive_events.recent_scans(),
+        # Common Crawl's lanes, apart from archive.org's figures above.
+        **({"commoncrawl": _commoncrawl_diagnostics()} if settings.commoncrawl_enabled else {}),
+    }
+
+
+def _commoncrawl_diagnostics() -> dict:
+    from services import cc_politeness
+    return cc_politeness.diagnostics()
+
+
+# Longest snapshot list a scan request may carry: the bound declared on
+# JobCreate.selected_snapshots, read from the model so the two cannot drift.
+def _max_selected_snapshots() -> int:
+    from models import JobCreate
+    for meta in JobCreate.model_fields["selected_snapshots"].metadata:
+        bound = getattr(meta, "max_length", None)
+        if isinstance(bound, int):
+            return bound
+    return 0
+
+
+_MAX_SELECTED_SNAPSHOTS = _max_selected_snapshots()
 
 # The banner threshold: this many WAITING scans reads as "high traffic".
 BUSY_WAITING_THRESHOLD = 3
@@ -112,8 +174,28 @@ async def service_status():
             "retention_days": settings.scan_retention_days,
             "config_panel": settings.config_panel_enabled,
             "setup_completed": setup_ok,
+            # What the scope page needs to say the truth about this instance:
+            # the ceiling a scan is trimmed to (0 = none) and the longest
+            # snapshot list a scan request may carry. Read from the settings,
+            # so the page never states a limit the server does not apply.
+            "snapshot_ceiling": max(int(settings.hosted_snapshot_ceiling or 0), 0),
+            "max_selected_snapshots": _MAX_SELECTED_SNAPSHOTS,
+            # The archives a scan may read here: ["wayback"], plus
+            # "commoncrawl" when COMMONCRAWL_ENABLED is set. The scan form
+            # offers the choice only when there is one.
+            "sources": scan_sources.available(),
         },
+        **({"commoncrawl": _commoncrawl_status()} if settings.commoncrawl_enabled else {}),
     }
+
+
+def _commoncrawl_status() -> dict:
+    """ok / slow / paused for Common Crawl, as `archive` is for archive.org."""
+    try:
+        from services import cc_politeness
+        return cc_politeness.status()
+    except Exception:
+        return {"state": "ok", "cooldown_remaining": 0, "message": ""}
 
 
 @router.get("/stats", response_model=StatsResponse)

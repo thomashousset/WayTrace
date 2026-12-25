@@ -1,0 +1,105 @@
+"""What a report remembers: the filter, its own address, and its name.
+
+- Typing a filter makes the rail count the matches of each category, which
+  invites a click on one. That click emptied the filter. It now narrows the
+  search to the category.
+- Category, filter, presence tab and view lived in memory: a reload lost them,
+  a link could not carry them, and Back left the report. They are written in
+  the fragment of the address, after "?", and read back from it.
+- Every report tab was called "WayTrace · OSINT recon…". It is now named after
+  the domain, never after the scan id, which is the key to the scan.
+
+The address is typed by anyone, and a category name ends up inside inline
+handlers, so what is read from it is checked before it is kept.
+"""
+import re
+from pathlib import Path
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+APP = (FRONTEND / "app.js").read_text(encoding="utf-8")
+
+
+def _fn(name: str) -> str:
+    start = APP.index(f"function {name}(")
+    return APP[start:APP.index("\n}\n", start)]
+
+
+def test_opening_a_category_no_longer_empties_the_filter():
+    body = _fn("report2OpenCat")
+    assert "report2State.filter = ''" not in body
+    assert "report2State.filterCat" in body
+
+
+def test_the_filtered_view_can_be_narrowed_and_widened_again():
+    main = _fn("report2RenderMain")
+    assert "report2State.filterCat" in main
+    assert "filter.in" in main and "filter.widen" in main and "filter.clear" in main
+    # An empty filter cannot stay narrowed to a category nobody sees.
+    assert "if (!_r2Query()) report2State.filterCat = null;" in _fn("report2Filter")
+
+
+def test_the_router_ignores_what_follows_the_question_mark():
+    assert ".split('?')[0].split('/')" in _fn("navigate")
+
+
+def test_the_state_is_written_without_navigating():
+    sync = _fn("_r2SyncUrl")
+    assert "'pushState' : 'replaceState'" in sync
+    # Assigning location.hash would fire hashchange and load the scan again.
+    assert "location.hash =" not in sync
+    # A downloaded report has no router under it.
+    assert "IS_EXPORT" in sync
+
+
+def test_only_what_differs_from_a_fresh_report_is_written():
+    q = _fn("_r2UrlQuery")
+    # A report opens on all its findings (it opened on the first category of
+    # the rail, which looked like the whole report): '__all__' is the default.
+    for default in ("s.view === 'activity'", "s.presence !== 'all'", "s.openCat !== '__all__'",
+                    "!s.period", "s.sort.col === 'occ' && s.sort.dir === 'desc'"):
+        assert default.lstrip("!") in q
+
+
+def test_what_is_read_from_the_address_is_checked():
+    read = _fn("_r2ReadUrlState")
+    # Category names: lower-case identifiers only. They are written into
+    # onclick="…('name')" further down, so a quote must never get through.
+    pattern = re.search(r"/\^(\[[^/]+)\$/", read).group(1)
+    assert pattern == "[a-z0-9_]{1,40}"
+    assert "['live', 'gone', 'removed'].includes(" in read
+    assert "=== 'activity' ? 'activity' : 'cats'" in read
+    assert ".slice(0, 200)" in read
+
+
+def test_back_and_forward_inside_a_report_do_not_reload_it():
+    restore = _fn("_r2RestoreFromUrl")
+    assert "r.id !== publicScanUrlId" in restore and "report2Render()" in restore
+    listener = APP[APP.index("window.addEventListener('hashchange'"):]
+    listener = listener[:listener.index("});")]
+    assert listener.index("_r2RestoreFromUrl()") < listener.index("_go(location.hash)")
+
+
+def test_a_freshly_loaded_report_reads_its_address():
+    body = _fn("renderV2InLegacyView")
+    assert "_r2ReadUrlState(r.query)" in body
+    assert body.index("report2State.presence = 'all';") < body.index("_r2ReadUrlState(r.query)") < body.index("renderReport2(info, findings, job)")
+
+
+def test_the_tab_is_named_after_the_domain_and_never_after_the_scan_id():
+    title = _fn("_reportTabTitle")
+    assert "job.domain" in title and "url_id" not in title
+    assert "_reportTabTitle();" in _fn("report2Render")
+
+
+def test_leaving_a_scan_gives_the_tab_its_plain_title_back():
+    nav = _fn("navigate")
+    assert re.search(r"if \(view !== 'scan-public'\) \{[^}]*_defaultTitle\(\);", nav)
+
+
+def test_every_new_label_exists_in_both_languages():
+    en = APP[APP.index("const I18N_EN"):]
+    en = en[:en.index("\n};")]
+    fr = APP[APP.index("const I18N = {"):]
+    fr = fr[:fr.index("\n};")]
+    for key in ("filter.in", "filter.widen", "filter.clear"):
+        assert f"'{key}':" in en and f"'{key}':" in fr, key
