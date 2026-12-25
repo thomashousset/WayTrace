@@ -1,0 +1,25 @@
+{
+ "domain": "carnet-de-cuisson.example",
+ "tld": "net",
+ "path": "/2009/11/kig-ha-farz/",
+ "date": "20091203",
+ "about": "WordPress food blog: author by-line and slug, three commenters, a feed, social links, AdSense.",
+ "expect": {
+  "persons": ["Solenn Kerbiriou", "Mathilde Ferrand"],
+  "usernames": ["solenn"],
+  "emails": ["solenn@carnet-de-cuisson.example"],
+  "social_profiles": ["twitter:solennk", "facebook:carnetdecuisson"],
+  "adsense_ids": ["pub-9941207558214406"],
+  "analytics_trackers": ["UA-9941318-2"]
+ },
+ "either": {
+  "persons": ["Papy Jo"],
+  "analytics_trackers": ["pub-9941207558214406"],
+  "adsense_ids": ["ca-pub-9941207558214406"]
+ },
+ "never": {
+  "persons": ["Kig Ha", "Farz Noir", "Lire La", "Plus Récents"],
+  "phones": ["1259855412"],
+  "emails": ["avatar@2x.png"]
+ }
+}

@@ -59,7 +59,7 @@ SEARCH_ROWS_MAX = 1000
 NO_ONE = -1
 
 _KIND_ORDER = {kind: i for i, kind in enumerate((
-    "secret", "account", "company", "bank", "wallet", "pgp", "database", "email", "phone", "icon", "domain", "bucket",
+    "secret", "account", "company", "bank", "wallet", "pgp", "database", "email", "phone", "icon", "domain", "host", "bucket",
     "cloud", "document", "darknet", "app", "login", "organization", "address", "avatar", "person"))}
 
 
@@ -188,6 +188,15 @@ _READABLE = "j.user_id IS :owner AND j.status = 'completed' AND j.expires_at > :
 _MINE = ("WITH mine AS MATERIALIZED (SELECT x.id AS scan, j.url_id, j.domain, j.created_at, j.completed_at, x.left_out"
          f" {_THEIRS} CROSS JOIN scan_index x ON x.url_id = j.url_id WHERE {_READABLE})")
 
+async def _from_files(conn, args: dict) -> set[int]:
+    """Those of the owner's scans that were read from a file, for the answers
+    to say it: what such a file says is not proved (services/scan_archive.py).
+    Asked once, and not of each value that matches: it is written in meta."""
+    cur = await conn.execute(f"SELECT x.id {_THEIRS} CROSS JOIN scan_index x ON x.url_id = j.url_id"
+                             f" WHERE {_READABLE} AND {db.IMPORTED.replace('meta', 'j.meta')}", args)
+    return {row[0] for row in await cur.fetchall()}
+
+
 # A domain and its subdomain are one site.
 _OTHER_SITE = ("m.domain <> :domain AND substr(m.domain, -length(:domain) - 1) <> '.' || :domain"
                " AND substr(:domain, -length(m.domain) - 1) <> '.' || m.domain")
@@ -198,7 +207,8 @@ async def elsewhere(url_id: str, domain: str, owner_id: int | None) -> dict | No
     too. None while the scan is not indexed, or is not the owner's.
 
     {"values": [{"category", "at", "domains", "scans": [...]}], "domains": [...]}
-    One line per other domain: its latest scan that has the value."""
+    One line per other domain: its latest scan that has the value, one made
+    here before one imported from a file, which is marked ("imported")."""
     conn = await db.get_db()
     try:
         args = {"owner": owner_id, "now": _now(), "domain": (domain or "").lower()}
@@ -206,12 +216,14 @@ async def elsewhere(url_id: str, domain: str, owner_id: int | None) -> dict | No
         own = await cur.fetchone()
         if own is None:
             return None
+        imported = await _from_files(conn, args)
+        files = ",".join(map(str, sorted(imported)))
         # From the values of this scan to the same ones in the index, then to
         # their scan, each step by its key: the order the CROSS JOINs hold the
         # planner to. A column beside MAX() is that of the row it comes from.
         cur = await conn.execute(
             f"{_MINE} SELECT a.category, a.at, j.url_id, j.domain, j.completed_at, b.category, b.at, b.first_seen,"
-            " b.last_seen, b.presence, b.presence_at, MAX(j.created_at)"
+            f" b.last_seen, b.presence, b.presence_at, b.scan, MAX((b.scan NOT IN ({files})) || j.created_at)"
             " FROM scan_values a CROSS JOIN scan_values b ON b.norm = a.norm AND b.kind = a.kind"
             " CROSS JOIN scan_index x ON x.id = b.scan CROSS JOIN jobs j ON j.url_id = x.url_id"
             f" WHERE a.scan = :scan AND b.scan IN (SELECT m.scan FROM mine m WHERE {_OTHER_SITE})"
@@ -221,7 +233,8 @@ async def elsewhere(url_id: str, domain: str, owner_id: int | None) -> dict | No
         async for r in cur:
             values.setdefault((r[0], r[1]), []).append({
                 "url_id": r[2], "domain": r[3], "completed_at": r[4], "category": r[5], "at": r[6],
-                "first_seen": r[7], "last_seen": r[8], "presence": r[9], "presence_at": r[10]})
+                "first_seen": r[7], "last_seen": r[8], "presence": r[9], "presence_at": r[10],
+                "imported": r[11] in imported})
             domains[r[3]] = domains.get(r[3], 0) + 1
         out = []
         for (category, at), scans in values.items():
@@ -248,6 +261,7 @@ async def search(text: str, owner_id: int | None, limit: int = SEARCH_ROWS) -> d
         cur = await conn.execute(f"SELECT COUNT(*) {_THEIRS} LEFT JOIN scan_index x ON x.url_id = j.url_id"
                                  f" WHERE {_READABLE} AND {_UNREAD}", args)
         waiting = (await cur.fetchone())[0]
+        imported = await _from_files(conn, args)
         rows: dict[tuple[int, int], tuple] = {}
 
         async def _take(where: str, more: dict) -> None:
@@ -291,7 +305,7 @@ async def search(text: str, owner_id: int | None, limit: int = SEARCH_ROWS) -> d
                 "value": same[0][6] or norm, "kind": kind, "category": same[0][4], "scans": [{
                     "url_id": r[11], "domain": r[12], "completed_at": r[13], "category": r[4], "at": r[5],
                     "value": r[6] or norm, "first_seen": r[7], "last_seen": r[8], "presence": r[9],
-                    "presence_at": r[10]} for r in same]}))
+                    "presence_at": r[10], "imported": r[0] in imported} for r in same]}))
         values.sort(key=lambda v: v[:3])
         return {"values": [v[3] for v in values], "count": min(len(rows), limit), "truncated": len(rows) > limit,
                 "searched": searched, "waiting": waiting, "cut": cut}

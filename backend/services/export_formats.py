@@ -353,6 +353,8 @@ def scan_record(report: dict, findings: int) -> dict:
         "limits": _limits(meta),
         "duration_seconds": meta.get("scan_duration_seconds"),
         "findings": findings,
+        # True on the sample report, whose data is invented; null on a scan.
+        "demo": meta.get("demo") is True or None,
         # Last, being long: the captures the `pages` of the findings number.
         "pages": report.get("pages"),
     }

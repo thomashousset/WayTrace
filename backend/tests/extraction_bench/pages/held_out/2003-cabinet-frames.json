@@ -1,0 +1,18 @@
+{
+ "domain": "cabinet-lauzerte.example",
+ "tld": "fr",
+ "path": "/accueil.htm",
+ "date": "20030506",
+ "about": "Doctors' surgery built with frames: the only text is in NOFRAMES.",
+ "expect": {
+  "persons": ["Hélène Lauzerte", "Pascal Guermeur"],
+  "phones": ["+33261910133"],
+  "emails": ["secretariat@cabinet-lauzerte.example"],
+  "addresses": ["40 avenue du Maréchal Foch 53000"]
+ },
+ "either": {},
+ "never": {
+  "persons": ["Maréchal Foch", "Médecine Générale"],
+  "phones": ["53000"]
+ }
+}

@@ -190,7 +190,7 @@ GOLDEN = {
     "highlights:jwt_tokens": "375015b75b231cf9",
     "highlights:linked_documents": "9617bb552523157d",  # a telling name (exports/2023.csv) is a lead
     "highlights:mobile_apps": "0730c5559aa471f6",
-    "highlights:organizations": "eecdafe3e2a41e1c",
+    "highlights:organizations": "26f3cc14b6435c9d",
     "highlights:outreach": "02ed8ff405fec145",
     "highlights:payment_processors": "1ae1bfb08d49c383",
     "highlights:persons": "5da107e4eaaeaa86",
@@ -216,10 +216,10 @@ GOLDEN = {
     "meta_info": "f5b460bd7a312f4e",
     "mobile_apps": "7ff9ac7507b8cf2c",
     "order": "84be4548918d0173",
-    "organizations": "d208e0a72593015d",
+    "organizations": "c5a58e6353328fce",  # and the company the legal notice names
     "outgoing_links": "bb52713e464266d5",  # the password of a URL login masked (url_credentials)
     "payment_processors": "2886baec37d9529c",
-    "persons": "0a30972c0f33bd73",
+    "persons": "247dcbc848ef3b97",  # what the JSON-LD of a person gives beside the name (declared)
     "pgp_keys": "e3f976910c97df0f",
     "phones": "8dc0e0bc158b6ed4",
     "rss_feeds": "8e8e8055c816afe3",

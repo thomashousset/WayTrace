@@ -20,6 +20,10 @@ Client (Browser / curl)
 │  │                 comparison, local scans   │
 │  ├── crossscan.py  values shared by scans    │
 │  ├── changes.py    what changed on a page    │
+│  ├── watched.py    what terms are compared   │
+│  │                 with, in the browser      │
+│  ├── scan_archive.py   a scan in one file    │
+│  ├── demo.py       captures of the sample    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
 │  State                                       │
@@ -60,6 +64,13 @@ archive.org (CDX API + Wayback Machine)
    captures per year and hands them over (`selected_snapshots`). The index that
    page read, still in the cache, tells which are the same bytes at the same
    URL, and one of each is asked for (`services/same_content.py`).
+   With `config.site_files`, `services/site_files.py` then gives the place of
+   some of these pages, one in five at most, to scripts, `robots.txt` and
+   sitemaps. The index answer already lists them (it has no MIME filter), so
+   no request finds them, and each is asked for once: no retry, no redirect.
+   The scan sends no more requests than without it
+   (`tests/test_site_files.py` counts them). `extractor/file_reader.py` says
+   which categories are read in each kind of file.
 3. **Download** (`services/scraper.py`): fetch the selected pages from the
    Wayback Machine, as the bytes the site sent (`id_` captures). See
    [Downloading the pages](#downloading-the-pages) below.
@@ -147,6 +158,28 @@ values the other scans have, and the history finds a value in all of them.
   the expired ones. An HTML export carries none of it: it would name the other
   domains to whoever the file is given to.
 
+## The sample report
+
+A finished report of a fictitious site ships with the application, so that
+nobody has to wait for a scan, or to have an account, to see what one gives.
+`services/demo.py` holds all that is particular to it.
+
+- **What it is.** Two real scans of the site of the capture tool
+  (`tools/capture/synthetic.py`), made by `tools/demo/build.py` and written in
+  `backend/demo/report.json.gz` (314 KB). Read through the ordinary routes: a
+  view added to the report works on it.
+- **Where it is read.** In a SQLite base of its own, in memory, made at the first
+  reading (about 0.1 s). `db._base_of` picks it for the two ids of the sample;
+  every other query goes to the database of the instance, which has no row of it.
+  So it is in no history, count, index of values or purge, and cannot be deleted.
+- **Its door.** `demo.ReadOnly`, an ASGI wrapper on the paths of the two ids:
+  it refuses to write, and turns the links to `web.archive.org`, where these
+  captures are not, into paths of the instance (`routers/demo.py`).
+- **Whose.** Nobody's, and the same for everybody: it needs no owner filter.
+
+Run `tools/demo/build.py` again when the extractors or the synthetic site
+change; `--check` says whether it is needed.
+
 ## What changed on a page
 
 The report compares the captures of a page with one another
@@ -185,6 +218,50 @@ and has no table of its own: the texts are those the page search already keeps
   Two texts of 1 MB without a line in common take 0.1 to 0.2 s, where difflib
   is quadratic. 4 000 lines of a text are compared, a reading stops after 6 s
   (12 for the whole scan) and says so, and two run at once, in threads.
+
+## Watched terms
+
+What somebody watches says whom they investigate, so the list never reaches the
+server: it is in the storage of the browser (`wt_terms`), and the comparison is
+made there. The server gives what it is compared with (`routers/watched.py`).
+
+- **In the findings.** `frontend/terms.js` cuts a text into words and looks up
+  each one, so the time follows the text and not the number of terms. Beside the
+  text, the keys of `services/value_keys.py` find a value written another way
+  (a SIRET for a SIREN, the account behind the address of a profile). The keys
+  of a term are worked out in the browser by the same rules, and
+  `tests/test_terms.py` runs both on the same values.
+- **In the texts.** On a button, the browser asks for the texts kept of the
+  pages, 40 at a time, and compares each as it arrives: 24 MB at most before
+  compression, never all in memory at once.
+- **Without freezing the tab.** Both work by slices of 12 ms.
+- **What leaves the browser.** Nothing but a file the reader exports. A term in
+  the search field is left out of the address of the report, an HTML export
+  holds none, and the marks are not printed.
+
+## A scan in one file
+
+`services/scan_archive.py` writes a stored scan as a file and reads one back;
+[ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md) describes it.
+
+- **One stream, not a folder.** JSON Lines in a gzip member: no names, so no path
+  to escape from, and no size announced that would have to be believed. It is
+  read a line at a time, with a bound on what it expands to, on a line, on the
+  number of lines and of each thing, and on the time it takes.
+- **One description of what may be in it**, `services/scan_archive_schema.py`, a
+  closed list of fields with the type and the bounds of each. The writer goes
+  through it too and leaves out what does not fit, counted in the file, so that
+  what is written can be read. A field added to a finding or to `meta` has to be
+  added there: a test runs every category through it.
+- **Stored at once or not at all** (`db.insert_imported_scan`): one transaction,
+  under an id drawn here, and `INSERT` only. The highlights, the totals and the
+  outline are computed from the findings, not read.
+- **Whose it is**: that of `crossscan._asker`, the one place that says who asks.
+- **Never taken for a scan made here**: `meta.imported` marks it, and `db.IMPORTED`
+  keeps it out of the reuse of a recent scan, of the example scan and of the date
+  of the last scan.
+- **The case file** never reaches the server: `frontend/scanarchive.js` adds it
+  behind the file that is saved, and takes it off a file before it is sent.
 
 ## Downloading the pages
 

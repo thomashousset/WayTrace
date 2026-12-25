@@ -1,0 +1,24 @@
+{
+ "domain": "radwerk-eichkamp.example",
+ "tld": "de",
+ "path": "/pages/impressum",
+ "date": "20230511",
+ "about": "German bicycle shop, hosted platform: two managing directors, HRB before the court, product numbers, consent texts.",
+ "expect": {
+  "organizations": ["Radwerk Eichkamp GmbH"],
+  "persons": ["Marlene Dombrowski", "Yusuf Karadeniz"],
+  "company_ids": ["DE:HRB 209914 Charlottenburg"],
+  "phones": ["+493023125044"],
+  "emails": ["werkstatt@radwerk-eichkamp.example"],
+  "addresses": ["Waldschulallee 28 14055"],
+  "social_profiles": ["instagram:radwerk_eichkamp"],
+  "analytics_trackers": ["G-7KQ2MX90PB"]
+ },
+ "either": {
+  "company_ids": ["DE:HRB 209914 Charlottenburg Berlin"]
+ },
+ "never": {
+  "persons": ["Datenschutz Erklärung", "Zum Warenkorb", "City Bike", "Shimano Deore"],
+  "phones": ["4056789012343", "41984412098745"]
+ }
+}

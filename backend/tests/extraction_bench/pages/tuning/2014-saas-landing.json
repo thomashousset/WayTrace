@@ -1,0 +1,25 @@
+{
+ "domain": "ledgerfinch.example",
+ "tld": "io",
+ "path": "/about",
+ "date": "20141021",
+ "about": "Start-up page with JSON-LD, team cards, six trackers, staging host in a script.",
+ "expect": {
+  "persons": ["Imogen Tarrant", "Dev Mukherjee", "Kasper Lindqvist"],
+  "organizations": ["Ledgerfinch Inc."],
+  "addresses": ["548 Tamarind St 94107"],
+  "phones": ["+14155550182"],
+  "emails": ["press@ledgerfinch.example", "jobs@ledgerfinch.example"],
+  "social_profiles": ["twitter:ledgerfinch", "linkedin:ledgerfinch", "twitter:imogent", "github:devmukh"],
+  "analytics_trackers": ["UA-9943316-1", "GTM-W7QX9P"],
+  "subdomains": ["staging-api.ledgerfinch.example", "app.ledgerfinch.example", "blog.ledgerfinch.example"]
+ },
+ "either": {
+  "organizations": ["Ledgerfinch"]
+ },
+ "never": {
+  "persons": ["Learn More", "Our Team", "Chief Technology", "Series A", "Privacy Policy"],
+  "phones": ["1413849600"],
+  "subdomains": ["www.googletagmanager.com"]
+ }
+}

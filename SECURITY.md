@@ -141,6 +141,15 @@ not encrypted. Each goes with the last scan that read it, and
 where `CONFIG_PANEL_ENABLED=0`; anyone who reaches the Settings page of an
 instance that has one can switch it on, like any other setting.
 
+A scan can be opened from a file (`.waytrace`), which is treated as hostile: it is
+read as a stream with a bound on everything that grows, every field is checked
+against a closed description, it is stored under a new id or not at all, and the
+report says that nothing proves its content. The interface also escapes it like
+any archived page. `SCAN_IMPORT_ENABLED=0` turns it off, and it is always off
+where `CONFIG_PANEL_ENABLED=0`. Such a file is not encrypted and holds the
+secrets, the personal data and the page texts of the scan, but not its id
+([docs/ARCHIVE_FORMAT.md](docs/ARCHIVE_FORMAT.md)).
+
 What these checks do not give you: authentication. A scan link is a
 capability, and whoever holds it can read the report and delete it. An exported
 report (HTML, JSON, JSON Lines) contains the id that makes that link: whoever

@@ -183,6 +183,21 @@
       return 'ok';
     }
     var selector = arg, value = '';
+    if (verb === 'archive') {
+      // A file chosen in a field: the latest finished scan as the page saves
+      // it, with a case file of two findings; "=cut" for one cut short.
+      var how = arg.split('=')[1], field = await find(arg.split('=')[0], STEP_BUDGET);
+      if (!field) return 'not found: ' + arg;
+      var scans = (await (await fetch('/api/local-scans')).json()).scans;
+      var id = scans.filter(function (s) { return s.status === 'completed' && s.pages > 100; })[0].url_id;
+      var bytes = new Uint8Array(await (await fetch('/api/s/' + id + '/export.waytrace')).arrayBuffer());
+      bytes = how === 'cut' ? bytes.subarray(0, 5000) : ScanArchive.join(bytes, { v: 1, e: { a1: { s: 'kept', n: 'Same account as the 2012 dump.' }, b2: { s: 'check' } } });
+      var chosen = new DataTransfer();
+      chosen.items.add(new File([bytes], 'waytrace-acme-industries.example.waytrace', { type: 'application/gzip' }));
+      field.files = chosen.files;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'ok';
+    }
     if (verb === 'fill' || verb === 'press') {
       var eq = arg.lastIndexOf('=');
       selector = arg.slice(0, eq); value = arg.slice(eq + 1);

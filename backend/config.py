@@ -14,7 +14,7 @@ ENV_FILES = (_REPO_ROOT / ".env", Path(".env"))
 
 # Single source of truth for the tool version, surfaced in the API (/api/health,
 # OpenAPI) and injected into the frontend footer.
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.2.0"
 
 
 # The most requests WayTrace sends to archive.org in any minute, burst
@@ -119,8 +119,8 @@ class Settings(BaseSettings):
     cleanup_interval_seconds: int = 3600
     # Optional demo scan. When set (EXAMPLE_SCAN_DOMAIN), a completed scan of
     # this domain is persisted with a far-future expiry (never purged by
-    # retention) and /api/example-scan returns its url_id. Empty (the default)
-    # disables the feature.
+    # retention) and /api/example-scan returns its url_id. Empty (the default),
+    # it names the sample report every instance ships (services/demo.py).
     example_scan_domain: str = ""
 
     # Self-host instance personalization (first-run wizard + Settings panel).
@@ -212,6 +212,12 @@ class Settings(BaseSettings):
     page_cache_enabled: bool = False
     # Most disk space they may take, in MB: past it the oldest are deleted.
     page_cache_max_mb: int = 500
+    # Take the scans written in a file by another instance, or by this one
+    # (services/scan_archive.py): from the page that lists the scans, POST
+    # /api/import and the command line. Ignored where the Settings page is
+    # switched off (config_panel_enabled): such an instance is open to
+    # visitors, and a visitor's file is not to be opened there.
+    scan_import_enabled: bool = True
     # Addresses kept in the URL inventory of a scan (services/url_inventory.py),
     # built from the capture index rows the scan already holds: no request is
     # added for it. Past this many, the least telling ones are left out (and

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import helpers  # noqa: E402
 from services.extractor.crypto_extract import _strip_noise_tags  # noqa: E402
-from services.extractor.extract import _PHONE_NOISE_TAGS, _strip_noise_for_phones  # noqa: E402
+from services.extractor.page_text import NOISE_TAGS, without_noise  # noqa: E402
 from tests import extractor_corpus  # noqa: E402
 from tests.test_extractor_linearity import _FAIL_EXPONENT, growth_exponent  # noqa: E402
 
@@ -29,9 +29,13 @@ def _bomb(repeats: int) -> str:
     return "<html><body><p>Tel 01 42 68 53 00</p>" + UNCLOSED * repeats + "</body></html>"
 
 
+def _quiet(html: str) -> str:
+    return without_noise(html).text(separator=" ")
+
+
 def _plain_removal(html: str) -> str:
     tree = HTMLParser(html)
-    for tag in _PHONE_NOISE_TAGS:
+    for tag in NOISE_TAGS:
         for node in tree.css(tag):
             node.decompose()
     return tree.text(separator=" ")
@@ -39,7 +43,7 @@ def _plain_removal(html: str) -> str:
 
 def test_ordinary_pages_lose_the_same_nodes_as_before():
     for name, html in extractor_corpus.build(scale=0.05).items():
-        assert _strip_noise_for_phones(html) == _plain_removal(html), name
+        assert _quiet(html) == _plain_removal(html), name
 
 
 def test_a_tag_with_thousands_of_attributes_is_emptied_not_removed():
@@ -74,18 +78,18 @@ class _Spy:
 
 def test_what_the_callers_read_is_what_full_removal_would_leave():
     html = _bomb(2_000)
-    assert _strip_noise_for_phones(html) == "Tel 01 42 68 53 00"
+    assert _quiet(html) == "Tel 01 42 68 53 00"
     cleaned = _strip_noise_tags(html)
     assert "Tel 01 42 68 53 00" in cleaned
     # A second noise tag nested in the oversized one goes with its content.
     attrs = " ".join(f"a{i}=1" for i in range(helpers._MAX_ATTRIBUTES_TO_REMOVE + 50))
     nested = f"<html><body><p>keep</p><svg {attrs}><svg><text>inner</text></svg><text>gone</text></svg><p>tail</p></body></html>"
-    assert _strip_noise_for_phones(nested) == "keep tail"
+    assert _quiet(nested) == "keep tail"
 
 
 def test_removal_time_is_linear_in_the_size_of_an_unclosed_tag():
     def phones(text):
-        return (_strip_noise_for_phones(text + "></body></html>"),)
+        return (_quiet(text + "></body></html>"),)
 
     def crypto(text):
         return (_strip_noise_tags(text + "></body></html>"),)

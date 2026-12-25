@@ -11,7 +11,10 @@ import re
 
 from selectolax.parser import HTMLParser
 
+from .declared_links import note_person
 from .helpers import jsonld_text, update_entity
+from .names_in_text import person_key
+from .persons_in_text import persons_in_text
 
 
 _PERSON_EXCLUDE = {
@@ -163,15 +166,16 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
             name = jsonld_text(data.get("name"))
             if name and _is_valid_person(name, domain):
                 update_entity(
-                    accum["persons"], name.lower(), month,
+                    accum["persons"], person_key(name), month,
                     {"name": name, "context": "json-ld:Person"},
                 )
+                note_person(accum["persons"][person_key(name)], data)
         author = data.get("author")
         if isinstance(author, str) and author.strip():
             text = _name_before_role(author.strip(), domain)
             if _is_valid_person(text, domain):
                 update_entity(
-                    accum["persons"], text.lower(), month,
+                    accum["persons"], person_key(text), month,
                     {"name": text, "context": "json-ld:author-str"},
                 )
         for v in data.values():
@@ -183,8 +187,10 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
 
 def extract_persons(
     tree: HTMLParser, raw_text: str, month: str, accum: dict,
-    domain: str = "",
+    domain: str = "", ctx=None,
 ) -> None:
+    """``ctx``, the page's ExtractionContext, adds the names its text gives a
+    reason to read (persons_in_text.py)."""
     for selector in ('meta[name="author"]', 'meta[property="article:author"]'):
         for node in tree.css(selector):
             # selectolax maps a valueless attribute (``<meta ... content>``) to
@@ -192,7 +198,7 @@ def extract_persons(
             name = _name_before_role((node.attributes.get("content") or "").strip(), domain)
             if name and _is_valid_person(name, domain):
                 update_entity(
-                    accum["persons"], name.lower(), month,
+                    accum["persons"], person_key(name), month,
                     {"name": name, "context": "meta:author"},
                 )
 
@@ -218,7 +224,7 @@ def extract_persons(
             if not _is_valid_person(text, domain):
                 continue
             update_entity(
-                accum["persons"], text.lower(), month,
+                accum["persons"], person_key(text), month,
                 {"name": text, "context": "html:class"},
             )
 
@@ -233,3 +239,8 @@ def extract_persons(
             _walk_jsonld_authors(data, month, accum, domain=domain)
         except Exception:  # noqa: BLE001 - a third party wrote the block
             continue
+
+    if ctx is not None:
+        for name, reason in persons_in_text(ctx):
+            if _is_valid_person(name, domain):
+                update_entity(accum["persons"], person_key(name), month, {"name": name, "context": f"text:{reason}"})

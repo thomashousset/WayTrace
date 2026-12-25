@@ -26,9 +26,11 @@ from loguru import logger
 from selectolax.parser import HTMLParser
 
 from . import guards, prefilter
+from .declared_links import note_mail_links
 from .helpers import (
     first_group,
     canonicalize_phone_key,
+    email_matches,
     bucket_key,
     is_email_excluded,
     limit_nesting,
@@ -65,11 +67,15 @@ from .hosting_extract import detect_hosting
 from .iframe_extract import extract_iframe_sources
 from .internal_ips_extract import extract_internal_ips
 from .js_urls_extract import extract_js_urls
+from .labelled_phones import labelled_phones
 from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
+from .masked_emails import backwards, masked_emails, unescaped, unmasked
 from .meta_info_extract import extract_meta_info, extract_title
+from .page_text import PageText, page_text, quiet_tree
 from .outgoing_links_extract import extract_outgoing_links
 from .persons_extract import extract_persons
+from .postal_text import extract_postal_text
 from .secret_values import sha8
 from .technologies_extract import extract_technologies
 from .verification_extract import extract_verification_tags
@@ -120,6 +126,8 @@ class ExtractionContext:
     # prefix has been stripped upstream). Lets subdomain mining on CSP /
     # CORS work even when http_headers hasn't been populated yet.
     response_headers: dict | None = None
+    # "script", "robots" or "sitemap" when it is not a page (file_reader.py).
+    file: str | None = None
     # What several categories read of the page, computed once by the first
     # that asks (helpers.page_links, prefilter.lowered): name -> value.
     cache: dict = field(default_factory=dict)
@@ -410,7 +418,7 @@ def _whole_emails(txt: str):
     ever wrote. Such a match is preceded, within the same run, by a word
     character; a genuine one is preceded only by punctuation (`--foo@x.com`).
     """
-    for m in EMAIL_RE.finditer(txt):
+    for m in email_matches(txt):
         start = j = m.start()
         while j > 0 and txt[j - 1] in _LOCAL_PART_CHARS:
             j -= 1
@@ -452,6 +460,19 @@ def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
     return 1 + len(look) - i + address.index("@") <= userinfo_at
 
 
+_SAMPLE_EMAIL_RE = re.compile(r"placeholder\s{0,3}=\s{0,3}(?:\"[^\"@<>]{1,60}@[^\"<>]{3,80}\"|'[^'@<>]{1,60}@[^'<>]{3,80}')", re.IGNORECASE)
+
+
+def _sample_emails(text: str) -> set[str]:
+    """The addresses a page only gives as the example of a form field."""
+    fields = [m.group() for m in _SAMPLE_EMAIL_RE.finditer(text)]
+    found = {m.group().lower() for field in set(fields) for m in email_matches(field)}
+    if not found:
+        return found
+    low, shown = prefilter.lowered(text), "\n".join(fields).lower()
+    return {address for address in list(found)[:50] if low.count(address) == shown.count(address)}
+
+
 def _cat_emails(ctx: ExtractionContext) -> None:
     """Extract emails from raw HTML + three obfuscation variants commonly
     seen on WP/Drupal/Cloudflare pages.
@@ -468,8 +489,13 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     """
     seen: set[str] = set()
 
+    # The sample values of a form ("nom@domaine.fr") are nobody's address.
+    samples = _sample_emails(ctx.raw_text)
+
     def _emit(email: str) -> None:
-        email = email.lower()
+        email = unmasked(email).lower()
+        if email in samples:
+            return
         local = email.split("@", 1)[0]
         if _EMAIL_JSON_ESCAPE_LEAK_RE.match(local):
             return
@@ -479,12 +505,18 @@ def _cat_emails(ctx: ExtractionContext) -> None:
         if not is_email_excluded(email):
             update_entity(ctx.accum["emails"], email, ctx.month, {"value": email})
 
-    # 1 + 2: plain + entity-decoded pass
-    for txt in (ctx.raw_text, _html_unescape.unescape(ctx.raw_text)):
+    # Written backwards, an address can read as another one.
+    turned = backwards(ctx)
+    mirrors = {address[::-1] for address in turned}
+    for address in turned:
+        _emit(address)
+    # 1 + 2: plain + entity-decoded pass (the same text on a page without one)
+    decoded_page = _html_unescape.unescape(ctx.raw_text)
+    for txt in (ctx.raw_text,) if decoded_page == ctx.raw_text else (ctx.raw_text, decoded_page):
         for m in _whole_emails(txt):
-            if _in_url_userinfo(txt, m.start(), m.group()):
+            if m.group().lower() in mirrors or _in_url_userinfo(txt, m.start(), m.group()):
                 continue
-            _emit(m.group())
+            _emit(unescaped(txt, m.start(), m.group()))
     # 3: Cloudflare
     for m in CF_EMAIL_RE.finditer(ctx.raw_text):
         decoded = _decode_cloudflare_email(m.group(1) or m.group(2))
@@ -514,6 +546,12 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     # 5: JS concatenation
     for m in EMAIL_JS_CONCAT_RE.finditer(ctx.raw_text):
         _emit(f"{m.group(1)}@{m.group(2)}")
+    # 6: what a page hides in words, tags, attributes or scripts.
+    for address in masked_emails(ctx, seen, _in_url_userinfo):
+        _emit(address)
+    # The names these addresses spell are looked for in the text.
+    ctx.cache["emails"] = seen
+    note_mail_links(ctx)
 
 
 # Raw regex rejections for the visible-text phone regex. Each pattern
@@ -552,11 +590,6 @@ _PHONE_CONTEXT_KEYWORDS = re.compile(
     re.IGNORECASE,
 )
 _PHONE_CONTEXT_WINDOW = 80
-
-# Tags whose textual content is never visible prose. Stripping them
-# before the phone scan removes the dominant FP families: SVG <path d=…>
-# coords, CSS rgba decimals, JS coordinate literals, parking-page blobs.
-_PHONE_NOISE_TAGS = ("script", "style", "svg", "noscript", "template")
 
 # data-* attributes commonly used to wire phone numbers into JS widgets
 # (click-to-call buttons, masked dial-out, analytics).
@@ -609,6 +642,8 @@ _PHONE_NEVER_RE = (
     # A date: 03 04 2021, 12-05-2021, 2021/05/12, 2023-45-678901 (an order).
     re.compile(r"^\d{2}[\s\-/.]\d{2}[\s\-/.](?:19|20)\d{2}$"),
     re.compile(r"^(?:19|20)\d{2}[\s\-/.]\d{1,2}[\s\-/.]"),
+    # Two years: "mobile first since 2012 2013".
+    re.compile(r"^(?:19|20)\d{2}[\s\-/.](?:19|20)\d{2}$"),
     # No country code starts +0, and a North American area code never starts
     # with 0 or 1: "+10 20 30 40 points" is a score.
     re.compile(r"^\+(?:0|1[\s\-.]?\(?[01])"),
@@ -622,6 +657,8 @@ _BUSINESS_ID_WINDOW = 40
 def _placeholder_phone(digits: str) -> bool:
     """01 23 45 67 89, 06 12 34 56 78, 1234567, 00 00 00 00 00: the numbers
     a template prints. A counting run of seven or a digit eight times."""
+    if digits.startswith(("0102030405", "102030405")):
+        return True
     run = up = 1
     for a, b in zip(digits, digits[1:]):
         run = run + 1 if a == b else 1
@@ -656,27 +693,23 @@ def _is_valid_french_phone(digits_only: str) -> bool:
     return bool(_FR_PHONE_DIGITS_RE.fullmatch(digits_only))
 
 
-def _strip_noise_for_phones(html: str) -> str:
-    """Return visible text with script/style/svg/noscript/template removed.
-
-    A fresh parse is used so we do not mutate the shared ``ctx.tree`` -
-    other extractors still need scripts and SVG content. The cost is one
-    extra parse per page; selectolax is C-based and the overhead is
-    negligible compared to the FP reduction (709 SVG-coord matches were
-    observed on a single 210-page corpus before this filter).
-    """
-    local = HTMLParser(limit_nesting(html))
-    for tag in _PHONE_NOISE_TAGS:
-        remove_nodes(local.css(tag))
-    return local.text(separator=" ")
-
-
 # What a phone written in an attribute or a JSON value may hold besides its
 # digits. Anything else (letters, "_", "h" between two digits) means the value
 # is something else that holds digits: "9h00 - 18h00 lundi", "field_5f3c1a9",
 # "Contactez-nous au 12345678 poste".
 _PHONE_EXTENSION_RE = re.compile(r"(?<!\s)\s*(?:ext\.?|x|poste)\s*\d{1,5}$", re.IGNORECASE)
 _PHONE_FOREIGN_CHAR_RE = re.compile(r"[^\d\s.\-()+/]")
+
+
+def _keep_phone(ctx: ExtractionContext, raw: str, normalized: str, key: str) -> None:
+    ctx.cache.setdefault("phones", {}).setdefault(key[-8:], key)
+    update_entity(
+        ctx.accum["phones"], key, ctx.month,
+        {
+            "raw": raw, "normalized": normalized,
+            "value": phone_display(key, normalized),
+        },
+    )
 
 
 def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
@@ -694,32 +727,23 @@ def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
         return
     if _placeholder_phone(digits_only) or any(p.search(raw) for p in _PHONE_NEVER_RE):
         return
-    key = canonicalize_phone_key(digits_only)
-    update_entity(
-        ctx.accum["phones"], key, ctx.month,
-        {
-            "raw": raw, "normalized": normalized,
-            "value": phone_display(key, normalized),
-        },
-    )
+    _keep_phone(ctx, raw, normalized, canonicalize_phone_key(digits_only))
 
 
 def _cat_phones(ctx: ExtractionContext) -> None:
     # Visible-text scan: strip JS/CSS/SVG so coords/rgba/parking-page
     # blobs never reach the regex. ctx.visible_text comes from the shared
     # tree.text() which walks every text node, including noise tags.
-    text = _strip_noise_for_phones(ctx.html)
+    text = quiet_tree(ctx).text(separator=" ")
+    # What a label introduces is read whole, "(0221) 47 10 02 - 30"; the
+    # generic pattern stops at the dash, on a number that is not one.
+    page = page_text(ctx)
+    labelled = [(raw, re.sub(r"\D", "", normalize_phone(raw))) for raw in labelled_phones(page.text, page.tables)]
+    beginnings = {digits[:n] for _raw, digits in labelled for n in range(max(7, len(digits) - 4), len(digits))}
 
     def _record(raw: str) -> None:
         normalized = normalize_phone(raw)
-        key = canonicalize_phone_key(re.sub(r"[^\d]", "", normalized))
-        update_entity(
-            ctx.accum["phones"], key, ctx.month,
-            {
-                "raw": raw, "normalized": normalized,
-                "value": phone_display(key, normalized),
-            },
-        )
+        _keep_phone(ctx, raw, normalized, canonicalize_phone_key(re.sub(r"[^\d]", "", normalized)))
 
     # French numbers first, in every way they are written; the generic
     # pattern below skips what they already cover.
@@ -757,7 +781,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
         digits_only = re.sub(r"[^\d]", "", normalized)
         if len(digits_only) < 7 or len(digits_only) > 15:
             continue
-        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only):
+        if any(p.search(raw) for p in _PHONE_NEVER_RE) or _placeholder_phone(digits_only) or digits_only in beginnings:
             continue
         if "." in raw:
             # Any string containing a decimal point (prices, floats, CSS,
@@ -787,14 +811,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
         )
         if not has_signal and not _has_phone_context(text, match.start()):
             continue
-        key = canonicalize_phone_key(digits_only)
-        update_entity(
-            ctx.accum["phones"], key, ctx.month,
-            {
-                "raw": raw, "normalized": normalized,
-                "value": phone_display(key, normalized),
-            },
-        )
+        _keep_phone(ctx, raw, normalized, canonicalize_phone_key(digits_only))
 
     # Phones from <a href="tel:..."> always count. the scheme itself is
     # explicit intent.
@@ -826,6 +843,15 @@ def _cat_phones(ctx: ExtractionContext) -> None:
             continue
         for m in _PHONE_JSON_KV_RE.finditer(body):
             _emit_phone(ctx, m.group(2))
+
+    # Numbers behind a label or in a column headed "Phone", in the groupings
+    # the patterns above do not know. One already read keeps its form.
+    for raw, digits in labelled:
+        normalized = normalize_phone(raw)
+        if (digits[-8:] in ctx.cache.get("phones", ()) or _placeholder_phone(digits) or _placeholder_phone(digits[1:])
+                or any(p.search(raw) for p in _PHONE_NEVER_RE)):
+            continue
+        _keep_phone(ctx, raw, normalized, digits)
 
 
 def _record_subdomain(ctx: ExtractionContext, raw_sub: str, source: str) -> None:
@@ -994,7 +1020,7 @@ def _cat_subdomains(ctx: ExtractionContext) -> None:
             continue
         update_entity(
             ctx.accum["subdomains"], canonical, ctx.month,
-            {"value": canonical, "source": "html"},
+            {"value": canonical, "source": ctx.file or "html"},
         )
 
     # 2. DOM attribute hostnames. the cheapest, highest-signal source.
@@ -1166,8 +1192,20 @@ def _host_is_a_path_segment(text: str, start: int) -> bool:
 
 
 def _cat_social_profiles(ctx: ExtractionContext) -> None:
+    _read_social_profiles(ctx, ctx.raw_text)
+    # The links of a JSON block, "https:\/\/www.linkedin.com\/company\/acme".
+    if "\\/\\/" in ctx.raw_text:
+        links = {m.group().replace("\\/", "/") for m in _ESCAPED_URL_RE.finditer(ctx.raw_text)}
+        if links:
+            _read_social_profiles(ctx, "\n".join(sorted(links)))
+
+
+_ESCAPED_URL_RE = re.compile(r"https?:\\/\\/[^\s\"'<>]{4,300}")
+
+
+def _read_social_profiles(ctx: ExtractionContext, text: str) -> None:
     for platform, pattern in SOCIAL_PATTERNS.items():
-        for match in pattern.finditer(ctx.raw_text):
+        for match in pattern.finditer(text):
             handle = _HANDLE_TRAILING_RE.sub("", match.group(1).rstrip("/"))
             if not handle or len(handle) < 2:
                 continue
@@ -1178,9 +1216,9 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
             # The host may begin with "www." or a country label: the match
             # starts at the platform name, so look before that label.
             host_start = match.start()
-            while host_start > 0 and (ctx.raw_text[host_start - 1].isalnum() or ctx.raw_text[host_start - 1] in ".-"):
+            while host_start > 0 and (text[host_start - 1].isalnum() or text[host_start - 1] in ".-"):
                 host_start -= 1
-            if _host_is_a_path_segment(ctx.raw_text, host_start):
+            if _host_is_a_path_segment(text, host_start):
                 continue
             reserved = _SOCIAL_RESERVED_BY_PLATFORM.get(platform)
             if reserved and handle.lower() in reserved:
@@ -1214,7 +1252,7 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
                 segment = seg.group(1).lower() if seg else "in"
                 url = f"https://linkedin.com/{segment}/{handle}"
                 if segment == "pub":
-                    tail = _LINKEDIN_PUB_TAIL_RE.match(ctx.raw_text, match.end())
+                    tail = _LINKEDIN_PUB_TAIL_RE.match(text, match.end())
                     if tail:
                         url += tail.group(0)
             else:
@@ -1226,7 +1264,7 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
 
 
 def _cat_persons(ctx: ExtractionContext) -> None:
-    extract_persons(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
+    extract_persons(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain, ctx=ctx)
 
 
 def _cat_technologies(ctx: ExtractionContext) -> None:
@@ -1506,7 +1544,7 @@ def _cat_api_keys(ctx: ExtractionContext) -> None:
 
 
 _DOC_EXTENSIONS = re.compile(
-    r'\.(?:pdf|doc|docx|xls|xlsx|csv|ppt|pptx|txt|rtf|odt|ods|epub)$',
+    r'\.(?:pdf|doc|docx|xls|xlsx|csv|ppt|pptx|txt|rtf|odt|ods|epub|ps)$',
     re.IGNORECASE,
 )
 
@@ -1846,6 +1884,7 @@ def _cat_cdn_accounts(ctx: ExtractionContext) -> None:
 # Last, once every function the registry names is defined: the registry
 # resolves "extract:_cat_..." against this module while it is being loaded.
 from . import registry as _registry  # noqa: E402
+from . import file_reader  # noqa: E402
 
 # category -> page extractor, in the order they run (registry.dispatch_order).
 CATEGORY_EXTRACTORS: dict[str, Callable[[ExtractionContext], None]] = _registry.extractors()
@@ -1879,13 +1918,15 @@ def extract_page(
     html: str, page_url: str, timestamp: str, domain: str, accum: dict,
     categories: set[str] | None = None,
     response_headers: dict | None = None,
+    file: str | None = None,
 ) -> dict | None:
-    """Extract one page into ``accum``. Returns what the per-page limits cut
+    """Extract one page into ``accum``, or one file of the site when ``file``
+    says which kind (file_reader.py). Returns what the per-page limits cut
     (``guards.PageGuard.report``), None when they cut nothing."""
     with guards.page_guard(len(html)) as guard:
         _extract_page(
             html, page_url, timestamp, domain, accum, categories,
-            response_headers, guard,
+            response_headers, guard, file,
         )
         return guard.report()
 
@@ -1895,9 +1936,14 @@ def _extract_page(
     categories: set[str] | None,
     response_headers: dict | None,
     guard: guards.PageGuard,
+    file: str | None = None,
 ) -> None:
-    html = strip_wayback_artifacts(html)
-    tree = HTMLParser(limit_nesting(html))
+    if file is None:
+        html = strip_wayback_artifacts(html)
+        tree = HTMLParser(limit_nesting(html))
+    else:
+        # Not markup: nothing of it goes through the parser of the pages.
+        tree = HTMLParser("")
     # The DOM extractors read the whole tree; the regexes a bounded text.
     html = guards.regex_text(html)
     ctx = ExtractionContext(
@@ -1909,8 +1955,14 @@ def _extract_page(
         accum=accum,
         html=html,
         page_url=page_url,
-        response_headers=response_headers,
+        response_headers=response_headers if file is None else None,
+        file=file,
     )
+    if file is not None:
+        # Nor does it have a text a reader sees: what is written in words on a
+        # page (page_text.py) is not looked for in the code of a script.
+        ctx.cache.update(quiet_tree=tree, page_text=PageText())
+    readers = CATEGORY_EXTRACTORS if file is None else file_reader.readers(file, CATEGORY_EXTRACTORS)
 
     # Per-category isolation: one extractor's crash must not lose the page.
     # Without this, a NoneType in any single category lets extract_page_safe
@@ -1918,7 +1970,9 @@ def _extract_page(
     # subdomains... all wiped by one stray .strip() on None).
     off = _registry.switched_off()
     for cat in _RUN_ORDER:
-        fn = CATEGORY_EXTRACTORS[cat]
+        fn = readers.get(cat)
+        if fn is None:
+            continue
         if categories is not None and cat not in categories:
             continue
         # The personal-data categories, unless the instance turns them on.
@@ -1940,6 +1994,8 @@ def _extract_page(
                 cat, page_url, type(exc).__name__, exc,
             )
 
+    if file is not None:
+        return
     if categories is None or categories & _JSONLD_STRUCTURED_CATEGORIES:
         if guard.out_of_time():
             guard.skipped += [
@@ -1954,3 +2010,9 @@ def _extract_page(
                 "JSON-LD structured failed on {}: {}: {}",
                 page_url, type(exc).__name__, exc,
             )
+        # After the JSON-LD, whose fields are surer: the text adds what it lacks.
+        try:
+            if categories is None or categories & set(_JSONLD_ONLY_CATEGORIES):
+                extract_postal_text(page_text(ctx), ctx.month, ctx.accum, categories)
+        except Exception as exc:
+            logger.warning("Postal text failed on {}: {}: {}", page_url, type(exc).__name__, exc)

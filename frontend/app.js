@@ -53,6 +53,8 @@ const jsArg = s => escAttr(JSON.stringify(String(s ?? '')));
 // ends ("java\nscript:" is javascript:), so the scheme is read without them.
 function _safeHref(u) {
   const s = String(u ?? '');
+  // A capture of the sample opens on the instance: a file on a disk has none.
+  if (IS_EXPORT && Demo.isCapture(s)) return '';
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(s.replace(/[\u0000-\u0020\u007f]/g, ''));
   return scheme && !/^https?$/i.test(scheme[1]) ? '' : escAttr(s);
 }
@@ -126,6 +128,8 @@ async function checkServiceStatus() {
   _lastArc = arc;
   _lastCc = (d && d.commoncrawl) || null;
   _ccSync();
+  const opener = $('hist-import');
+  if (opener) opener.hidden = !svc.scan_import;
   // First-run gate (self-host only): a fresh instance with the config panel on
   // and setup not yet completed lands the operator in the wizard once. The
   // guard makes this a one-shot so a later manual navigation never bounces.
@@ -548,7 +552,7 @@ function _reportTabTitle() {
   if (!job || !job.domain) return;
   const n = _r2.findings.length;
   const s = report2State;
-  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab')
+  const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab') : s.view === 'cards' ? t('cd.tab')
     : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
   const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
   if (where) parts.push(where);
@@ -760,6 +764,8 @@ const I18N_EN = {
       "Archive.org's snapshot index for this domain did not answer within the time we allow. This is not about the size of the site, that index varies in speed from one hour to the next. Try again a little later.",
     'err.cdx_error':
       "Archive.org refused the snapshot index request. That is temporary on their side, try again in a few minutes.",
+    'err.tls_untrusted':
+      "This machine does not trust the certificate it received for archive.org, so the connection was not opened. Either its root certificates are missing (set SSL_CERT_FILE), or something on the network intercepts the connection.",
     'err.cdx_refused':
       "Archive.org refuses access to the archives of this domain. Trying again will not change that.",
     'err.scan_timeout':
@@ -1115,10 +1121,60 @@ const I18N_EN = {
   'cf.sel_none': "not sorted",
   'cf.said': "{v}: {s}",
   'cf.export': "Add my case file ({n})",
-  'cf.export_d': "The state and the note of each finding, added in this browser.",
+  'cf.export_d': "The state and the note of each finding, added in this browser. What you decided of the cards goes in the HTML report only.",
   'cf.export_err': "The export could not be downloaded.",
   'rp.g.review': "case file",
   // What the other scans have too (crossscan.js).
+  'sf.title': "Files of the site",
+  'sf.box': "Also read the scripts, robots.txt and sitemaps of the site",
+  'sf.help': "API routes, internal hosts and keys are often written there. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.",
+  'sf.off': "Not read",
+  'sf.on': "Read",
+  'sf.counting': "Counting\u2026",
+  'sf.failed': "Read, number not known",
+  'sf.failed_d': "The server did not say how many. The scan will still read some, in place of as many pages.",
+  'sf.zero': "None to read",
+  'sf.val1': "1 file, 1 page fewer",
+  'sf.val': "{n} files, {n} pages fewer",
+  'sf.sum': "Files of the site among these {t}: {n}, which leaves {p} pages.",
+  'sf.unknown': "The index of this domain has not been read: how many files there are is not known before the scan.",
+  'sf.plan': "{k}, out of {c} worth reading. Pages left out to make room: {p}.",
+  'sf.left': "Not read: {l}.",
+  'sf.list': "Files this scan will read",
+  'sf.col.file': "File",
+  'sf.col.date': "Captured",
+  'sf.more': "And {n} more.",
+  'sf.why.none': "The index lists no script, robots.txt or sitemap to read here. All the pages are kept.",
+  'sf.why.few_pages': "Under five pages, none gives up its place: no file is read.",
+  'sf.why.old_index': "The index kept on this server was read before the files were listed with it. It is not asked again for that: no file is read until it is renewed, after six hours.",
+  'sf.why.no_index': "This server holds no index of this domain, and does not ask for one for that: no file is read.",
+  'sf.why.error': "The files could not be chosen: none is read.",
+  'sf.why.commoncrawl': "Files are only read from the Wayback Machine.",
+  'sf.script1': "{n} script",
+  'sf.scripts': "{n} scripts",
+  'sf.robots1': "{n} robots.txt",
+  'sf.robotss': "{n} robots.txt",
+  'sf.sitemap1': "{n} sitemap",
+  'sf.sitemaps': "{n} sitemaps",
+  'sf.left.library1': "{n} known library",
+  'sf.left.librarys': "{n} known libraries",
+  'sf.left.vendor1': "{n} third-party package",
+  'sf.left.vendors': "{n} third-party packages",
+  'sf.left.same_content1': "{n} copy of a content already counted",
+  'sf.left.same_contents': "{n} copies of a content already counted",
+  'sf.kind.page': "page",
+  'sf.kind.script': "script",
+  'sf.kind.robots': "robots.txt",
+  'sf.kind.sitemap': "sitemap",
+  'sf.mark.script': "in a script",
+  'sf.mark.robots': "in robots.txt",
+  'sf.mark.sitemap': "in a sitemap",
+  'sf.mark.files': "in files of the site",
+  'sf.row': "Files of the site",
+  'sf.row_v': "{k} read, in place of {p} pages",
+  'sf.row_none': "none could be",
+  'note.read_in': "Read in",
+  'ph.why.file': "a script or a sitemap: its text is not kept",
   'xs.title': "In your other scans",
   'xs.any': "Any of them",
   'xs.none': "In no other scan",
@@ -1145,6 +1201,116 @@ const I18N_EN = {
   'xs.waiting1': "{n} older scan is still being read and is not searched yet.",
   'xs.cut': "{n} scans have more values than are kept for this search: some may be missing.",
   'xs.cut1': "{n} scan has more values than are kept for this search: some may be missing.",
+  // The watched terms and the saved searches (terms.js, watch.js).
+  'tm.title': "Watched terms",
+  'tm.lead': "Names, e-mails, phone numbers, domains, identifiers. Each report says which of them its findings hold and, when you ask, which are in the text of its pages.",
+  'tm.kept': "The list stays in this browser: it is never sent to the server. Anyone who uses this browser can read it, and it goes when the data of this site is erased.",
+  'tm.in': "Terms to add, one per line",
+  'tm.in_d': "Semicolons and tabs separate terms too. A line that starts with “# ” names the case of the lines after it.",
+  'tm.group': "Case",
+  'tm.group_ph': "optional",
+  'tm.add': "Add",
+  'tm.added': "{n} terms added.",
+  'tm.added1': "{n} term added.",
+  'tm.added_s': "{n} searches added.",
+  'tm.added_s1': "{n} search added.",
+  'tm.had': "{n} were already there.",
+  'tm.had1': "{n} was already there.",
+  'tm.short': "{n} left out: under three letters or digits, a term is found everywhere.",
+  'tm.short1': "{n} left out: under three letters or digits, a term is found everywhere.",
+  'tm.long': "{n} left out: over {m} characters.",
+  'tm.long1': "{n} left out: over {m} characters.",
+  'tm.full': "The list is full: {n} terms and 200 cases at most.",
+  'tm.refused': "This browser refused to keep the change: private window, or no room left. Nothing was changed.",
+  'tm.damaged': "What this browser had stored could not be read, in whole or in part. It stays as it is until you add, change or erase something here.",
+  'tm.list': "The list",
+  'tm.empty': "No term yet.",
+  'tm.nogroup': "No case",
+  'tm.n': "{n} terms",
+  'tm.n1': "{n} term",
+  'tm.on': "Compare with the reports",
+  'tm.rename': "Rename",
+  'tm.rename_ok': "Save the name",
+  'tm.del': "Delete {t}",
+  'tm.del_g': "Delete “{g}” and its {n} terms?",
+  'tm.del_g1': "Delete “{g}” and its term?",
+  'tm.gone': "Deleted: {t}",
+  'tm.term': "Term",
+  'tm.kind': "Compared as",
+  'tm.k.email': "e-mail",
+  'tm.k.domain': "domain",
+  'tm.k.url': "address",
+  'tm.k.number': "number",
+  'tm.k.name': "name",
+  'tm.k.phrase': "phrase",
+  'tm.k.id': "identifier",
+  'tm.k.word': "word",
+  'tm.s': "Saved searches",
+  'tm.s_btn': "Searches",
+  'tm.s_name': "Name",
+  'tm.s_q': "Search",
+  'tm.s_how': "In a report, the Searches menu beside the search field runs them, and keeps the one in the field under a name. The same name again replaces it.",
+  'tm.s_keep_l': "Keep this search under a name",
+  'tm.s_keep': "Keep",
+  'tm.s_none': "Type a search in the field to keep it here under a name.",
+  'tm.s_kept': "Search kept: {s}",
+  'tm.s_full': "200 searches at most: delete one first.",
+  'tm.menu_d': "The list, the saved searches, import and export",
+  'tm.file': "File",
+  'tm.file_d': "The exported file holds the terms, the cases and the searches in clear. Importing adds to what is here: a file exported from this page, or a text with a term per line.",
+  'tm.export': "Export",
+  'tm.import': "Import",
+  'tm.imp_bad': "This is neither a list exported from this page nor a text file under 4 MB.",
+  'tm.clear': "Erase everything",
+  'tm.clear_q': "Erase every term, case and saved search from this browser?",
+  'tm.cleared': "Everything was erased from this browser.",
+  'tm.how': "How terms are compared",
+  'tm.how_h': "<ul><li>Case and accents are ignored, except the accents of a domain or an e-mail.</li><li>A term stands for whole words: “ann” is not found in “annual”.</li><li>A name of two to five words is found in any order, with a comma, a hyphen or a line break between them.</li><li>A phone number is found however it is grouped. The French form 01… and the international form +33 1… are the same; for other countries, add both.</li><li>A domain is found in its subdomains and e-mails, not in a longer domain that starts with it.</li><li>The addresses of the pages are not compared, only the findings and the texts.</li></ul>",
+  'tm.any': "Any of them",
+  'tm.none': "No watched term",
+  'tm.mark': "watched: {t}",
+  'tm.markn': "watched: {t} and {n} more",
+  'tm.mark_in': "watched: {t}, in {w}",
+  'tm.mark_own': "watched term",
+  'tm.where': "Where",
+  'tm.in_value': "in the value",
+  'tm.in_key': "same identifier, written another way",
+  'tm.only': "List the findings that hold {t}",
+  'tm.rail': "{k} of your {n} terms are in the findings.",
+  'tm.rail1': "Your term is in the findings.",
+  'tm.rail0': "None of your {n} terms is in the findings.",
+  'tm.rail01': "Your term is not in the findings.",
+  'tm.nokeys': "Identifiers written another way could not be compared: the server did not answer.",
+  'tm.to_text': "Look in the page texts",
+  'tm.edit': "Edit the list",
+  'tm.make': "Make the list",
+  'tm.follow': "Watch",
+  'tm.follow_d': "Add this value to your watched terms, in this browser",
+  'tm.followed': "Added to your watched terms",
+  'tm.followed_in': "Added to your watched terms, in “{g}”",
+  'tm.t_empty': "Your list of names, e-mails, numbers and domains can be looked for in all these texts at once.",
+  'tm.t_what': "The text kept of the pages is brought from the server to this browser, which looks for the terms in it. The terms are not sent.",
+  'tm.t_go': "Look for my {n} terms",
+  'tm.t_go1': "Look for my term",
+  'tm.t_stop': "Stop",
+  'tm.t_run': "{n} pages read of {m}",
+  'tm.t_failed': "The texts could not all be read. Check that the server is running, then try again.",
+  'tm.t_none_kept': "This scan kept no text of its pages.",
+  'tm.t_found': "{n} terms found.",
+  'tm.t_found1': "{n} term found.",
+  'tm.t_read': "The texts of {n} captures were read.",
+  'tm.t_read1': "The text of {n} capture was read.",
+  'tm.t_cut': "The first {n} places are listed, there are more.",
+  'tm.t_pages': "{n} pages",
+  'tm.t_pages1': "{n} page",
+  'tm.t_all': "Show the {n} terms",
+  'tm.t_all1': "Show the term",
+  'tm.t_not': "{n} terms are not in these texts",
+  'tm.t_not1': "{n} term is not in these texts",
+  'tm.t_open': "Open the latest capture that has it, on web.archive.org",
+  'rp.g.term': "watched term",
+  'qe.term': "a saved copy does not hold your watched terms",
+  'qe.term_name': "no watched term or case has that name",
   'qe.review': "to check, kept, set aside, none or note is expected",
   'kb.review': "To check, keep, set aside: the open finding or the selection",
   'kb.c': "Write a note on the open finding",
@@ -1201,6 +1367,10 @@ const I18N_EN = {
   'note.type': "Type",
   'rp.col.last_s': "Last",
   'rp.col.first_s': "First",
+  'kb.slash': "Focus the search field",
+  'kb.t': "Switch to the timeline",
+  'kb.e': "Open / close Export drawer",
+  'kb.help': "Show this help overlay",
   'kb.j': "Next or previous finding, or change of a page",
   'fd.caps.one': "This scan only kept the first one.",
   'fd.caps': "Captures that show it",
@@ -1274,6 +1444,27 @@ const I18N_EN = {
   'pv.none.internal': "Nothing is offered: it names an account and a server of the target.",
   'pv.none.code': "Nothing is offered: code often quotes a secret.",
   'pv.none.local': "Nothing is offered: it means something in this report only.",
+  // Where a name was read, and the other words the extractor notes.
+  'kw.persons.text:civility': "a title before it (Mr, Mrs, Dr)",
+  'kw.persons.text:role': "a role beside it",
+  'kw.persons.text:table': "a table of people",
+  'kw.persons.text:card': "a team page",
+  'kw.persons.text:comment': "signature of a comment",
+  'kw.persons.text:author': "link to an author's page",
+  'kw.persons.text:data': "the page's data",
+  'kw.persons.text:sender': "sender of a message",
+  'kw.persons.text:mailbox': "spelt by an address of the page",
+  'kw.persons.json-ld:Person': "structured data",
+  'kw.persons.json-ld:author-str': "author in the structured data",
+  'kw.persons.meta:author': "author meta tag",
+  'kw.persons.html:class': "byline",
+  'kw.internal_hosts.suffix': "internal domain",
+  'kw.internal_hosts.url': "link",
+  'kw.internal_hosts.share': "network share",
+  'kw.company_registrations.register': "register",
+  'kw.company_registrations.vat': "VAT",
+  'kw.company_registrations.tax_id': "tax number",
+  'pv.none.host': "Nothing is offered: this name only exists inside the network of the target.",
   'pv.none.private': "Nothing is offered: a private address does not exist outside.",
   'pv.none.comment': "Nothing is offered: this comment may hold an identifier.",
   'pv.none.bank': "Nothing is offered: nothing justifies giving a bank account to anyone.",
@@ -1322,6 +1513,7 @@ const I18N_EN = {
   'ce.src.both': "Sources: the Wayback Machine (web.archive.org) and Common Crawl",
   'ce.read_of': "Captures read: {a} of the {b} usable ones in the index",
   'ce.read_n': "Captures read: {a}",
+  'ce.read_files': "{n} of them are not pages but files of the site: scripts, robots.txt, sitemaps",
   'ce.read_same': "{n} of them were not downloaded: the index gives them the same content as one that was",
   'ce.span': "First capture read: {a}; last: {b}",
   'ce.pick.kept': "This document: {n} finding(s) out of {m}, those kept in the case file",
@@ -1433,7 +1625,7 @@ const I18N_EN = {
   'rp.text.label': "Any word of the archived pages, extracted or not",
   'rp.text.n1': "1 page",
   'rp.text.n': "{n} pages",
-  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>also found in another of your scans, in the scan of that domain</td></tr></tbody></table>",
+  'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contains the word, in the value or in what was noted beside it</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>the exact phrase, one word or the other</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>leaves out, a word or a field</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>regular expression, on the value</td></tr><tr><td><code>cat:email,phone</code></td><td>one of these categories</td></tr><tr><td><code>level:leak</code> <code>state:removed</code></td><td>level, state</td></tr><tr><td><code>host:intranet</code> <code>page:/contact</code></td><td>seen on that host, on that page</td></tr><tr><td><code>before:2012</code> <code>after:2015-06</code></td><td>first seen before, last seen after</td></tr><tr><td><code>in:2012</code> <code>new:2012</code> <code>gone:2016</code></td><td>on record then, first seen then, last seen then</td></tr><tr><td><code>new:2010..2014</code> <code>gone:&gt;2019</code></td><td>from one date to another, after a date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>number of captures</td></tr><tr><td><code>with:\"jane doe\"</code></td><td>on a capture that shows this value too</td></tr><tr><td><code>id:10.12.4.17</code></td><td>carries an identifier other findings carry</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>shape:/docs/report-#.pdf</code></td><td>file extension, host in the value, same value but its numbers</td></tr><tr><td><code>form_action:formmail</code></td><td>that text in a field noted beside the value</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>the whole field, any value in it</td></tr><tr><td><code>review:kept</code> <code>note:client</code></td><td>your case file: check, kept, aside, none; your notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>also found in another of your scans, in the scan of that domain</td></tr><tr class='q-scan'><td><code>term:*</code> <code>term:\"jane doe\"</code></td><td>holds one of your watched terms, that one or one of the case of that name</td></tr></tbody></table>",
   'rp.q.help': "Syntax",
   'rp.q.ph': "a word, cat:email, host:staging, before:2012, -excluded",
   'rp.v.text': "Page text",
@@ -1634,6 +1826,127 @@ const I18N_EN = {
   'hist.error': "The list of scans could not be loaded.",
   'hist.error_p': "The scans themselves are not affected. Check that the server is running, then try again.",
   // URL inventory and comparison of two scans.
+  'cd.colon': ": ",
+  'cd.tab': "Cards",
+  'cd.h': "Cards",
+  'cd.desc': "An identical identifier or the word of a page puts two findings on one card. A resemblance of names never does: it is only shown. A name is one card, even if two people bear it.",
+  'cd.all': "All",
+  'cd.t.person': "People and accounts",
+  'cd.t.org': "Organisations",
+  'cd.t.infra': "Infrastructure",
+  'cd.t.like': "Names to compare",
+  'cd.show': "Show",
+  'cd.k.person': "Person",
+  'cd.k.account': "Account",
+  'cd.k.mail': "E-mail address",
+  'cd.k.login': "Login",
+  'cd.k.org': "Organisation",
+  'cd.k.dom': "Mail domain",
+  'cd.k.company': "Company number",
+  'cd.k.host': "Host",
+  'cd.k.bucket': "Bucket",
+  'cd.k.tag': "Service account",
+  'cd.find': "Find a card",
+  'cd.find_ph': "a name, an address, a login",
+  'cd.none': "This scan found nothing a card can be made of: no person, account, organisation, host or service account.",
+  'cd.none_f': "No card fits these choices.",
+  'cd.none_l': "No two names look alike among these cards.",
+  'cd.c.card': "Card",
+  'cd.c.kind': "Kind",
+  'cd.c.ids': "Also on it",
+  'cd.c.first': "First seen",
+  'cd.c.last': "Last seen",
+  'cd.c.pages': "Pages",
+  'cd.c.captures': "Captures",
+  'cd.c.like': "To compare",
+  'cd.c.like_t': "Cards whose name looks like this one",
+  'cd.sort.ids': "Most findings",
+  'cd.sort.name': "Name",
+  'cd.sort.first': "First seen",
+  'cd.sort.last': "Last seen",
+  'cd.sort.captures': "Most captures",
+  'cd.sort.like': "Most names to compare",
+  'cd.more': "and {n} more",
+  'cd.next': "Show {n} more",
+  'cd.back': "All cards",
+  'cd.gone': "This card is not in this report. It may come from another scan of the site.",
+  'cd.f.seen': "{k}. From {a} to {b}, on {p} page(s) and {c} capture(s).",
+  'cd.f.dated': "{k}. From {a} to {b}.",
+  'cd.f.undated': "{k}. No date is known.",
+  'cd.f.job': "The structured data of a page gives as role: {v}.",
+  'cd.f.homonym': "The pages give this name {n} personal addresses: one person, or several with the same name.",
+  'cd.f.names': "The links to this address give several names: {v}.",
+  'cd.f.wide': "{v} is written in {n} findings of this report: as part of the site itself, it links nothing here.",
+  'cd.f.many': "{n} other cards have the name {v}: too many for a resemblance to mean anything.",
+  'cd.m.h': "On this card",
+  'cd.m.value': "Identifier",
+  'cd.m.why': "Why it is there",
+  'cd.m.act': "Decision",
+  'cd.m.anchor': "The card is made from it",
+  'cd.how.same': "Identical",
+  'cd.how.declared': "Said by a page",
+  'cd.how.reader': "Your decision",
+  'cd.how.name': "Resemblance",
+  'cd.w.acct': "the account {v}, on the same service",
+  'cd.w.page': "the page {v}, on the same service",
+  'cd.w.login': "the login {v}, letter for letter",
+  'cd.w.email': "it has the address {v}",
+  'cd.w.host': "it has the host {v}",
+  'cd.w.tag': "the account {v}",
+  'cd.w.bucket': "the bucket {v}",
+  'cd.w.siren': "the company number {v}",
+  'cd.w.reg': "the company number {v}",
+  'cd.w.vendor': "the same account, on the same service",
+  'cd.w.dom': "a shared mailbox at {v}",
+  'cd.w.gravatar': "this hash is that of {v}",
+  'cd.w.data': "the structured data of a page gives it to {n}",
+  'cd.w.link': "a link to this address has the name {n}",
+  'cd.w.site': "{n} gives {v} as its site, and this is a shared mailbox there",
+  'cd.w.reader': "you put it on this card",
+  'cd.both': "{n} capture(s) in common",
+  'cd.both_none': "no capture in common",
+  'cd.also': "also on: ",
+  'cd.sep': "Take out",
+  'cd.sep_t': "Take {v} out of this card",
+  'cd.l.h': "Names that look alike",
+  'cd.l.d': "Nothing but the name links these cards. The number of captures that show both helps to judge; it proves nothing.",
+  'cd.l.card': "Other card",
+  'cd.l.how': "What looks alike",
+  'cd.l.both': "Captures with both",
+  'cd.l.full': "the same letters: {v}",
+  'cd.l.initial': "an initial and the name: {v}",
+  'cd.l.others': "it could also be {v}",
+  'cd.unite': "Same: put together",
+  'cd.unite_t': "Put {a} and {b} on one card",
+  'cd.not': "Not the same",
+  'cd.not_t': "{a} and {b} are not the same",
+  'cd.r.h': "Linked cards",
+  'cd.r.d': "Linked, and not the same: these stay cards of their own.",
+  'cd.r.how': "Link",
+  'cd.r.org': "the structured data of a page names {v} as the employer",
+  'cd.r.several': "the pages give {v} to several names",
+  'cd.r.mailbox': "the pages give it {v}, which is not a person's own",
+  'cd.r.site': "several organisations give {v} as their site",
+  'cd.r.at': "an address at {v}",
+  'cd.r.other': "{v} is common to both, which bear two names",
+  'cd.a.h': "Kept apart by you",
+  'cd.a.undo': "Undo",
+  'cd.a.undo_t': "Let {v} be on this card again",
+  'cd.p.h': "Pages",
+  'cd.p.d': "The pages that show one of its findings at least. The dates open the captures on web.archive.org.",
+  'cd.p.page': "Page",
+  'cd.p.old': "This scan is from before WayTrace kept the captures of each finding: only one page is known for each.",
+  'cd.u.h': "Put together with another card",
+  'cd.u.l': "Its name or one of its identifiers",
+  'cd.u.none': "No other card has these words.",
+  'cd.where': "Kept in this browser only, in the case file of this domain. Nothing is sent, and a shared link does not carry it.",
+  'cd.said.unite': "{a} and {b} are on one card",
+  'cd.said.apart': "{a} and {b} are kept apart",
+  'cd.said.undo': "Decision undone",
+  'cd.fd': "Its card",
+  'cd.fd_on': "On the cards",
+  'note.named': "Name on its links",
+  'note.declared': "Said by its structured data",
   'ph.added': "{n} line(s) added",
   'ph.added_too': "{n} added",
   'ph.also': "Also show the {n} page(s) where only dates, counters or the order differ",
@@ -1703,6 +2016,27 @@ const I18N_EN = {
   'ph.none.period': "No page changed over these years.",
   'ph.old': "This scan was made before WayTrace kept the lines of a page. Its texts are compared sentence by sentence.",
   'ph.open': "Opens this capture on web.archive.org",
+  // The sample report, the hints of a report.
+  'demo.note': "Sample report. The company, the people, the keys and the captures are invented, and no archive was asked for anything.",
+  'demo.source': "WayTrace sample report",
+  'demo.tag': "[INVENTED DATA]",
+  'demo.out': "The values of this report are invented: a search finds nothing, or somebody else.",
+  'demo.fav.open': "Open the date of this icon in the sample",
+  'demo.fav.notkept': "The sample keeps no copy of this icon",
+  'demo.ph.open': "Opens the text the sample keeps of this capture",
+  'demo.ph.caps.d': "Oldest first, each compared with the one before it. A date opens the text the sample keeps of the capture.",
+  'home.try.say': "A fictitious company, twenty years of invented pages. Nothing to scan, no account.",
+  'hint.states': "What these states mean",
+  'hint.try': "Searches on this report",
+  'hint.q.gone': "leaks that were taken off their page",
+  'hint.q.id': "everything that carries the same identifier",
+  'hint.q.host': "what was seen on {v}",
+  'hint.q.year': "leaks that appeared in {v}",
+  'hint.without': "Without {f}:",
+  'hint.text': "The filter over the findings searches what was extracted. This one reads the whole text of the pages: a name, a project, a sentence, anything no category lists.",
+  'hint.text_n': "{n} page(s) can be searched.",
+  'hint.case': "Sort the findings as you read them, with a note if you wish. It stays in this browser, and the exports can carry it.",
+  'hint.case_keys': "Keys: v, r, x, and c for the note.",
   'ph.others': "and {n} more",
   'ph.partial': "The comparison took too long and was stopped: what is below is incomplete.",
   'ph.passed': "{n} capture(s) in between, not comparable",
@@ -1714,6 +2048,7 @@ const I18N_EN = {
   'ph.rest.once': "{n} page(s) read only once",
   'ph.rest.same': "{n} page(s) with the same text every time",
   'ph.run.challenge': "{n} anti-robot screen(s) in place of the page",
+  'ph.run.file': "{n} capture(s) of a script or a sitemap, whose text is not kept",
   'ph.run.empty': "{n} capture(s) without visible text",
   'ph.run.hide': "Hide",
   'ph.run.limit': "{n} capture(s) whose text was not kept, past the limit of pages",
@@ -1735,6 +2070,50 @@ const I18N_EN = {
   'ph.sr.removed': "Removed:",
   'ph.t.aside': "Not counted as a change",
   'ph.t.first': "First capture read",
+  // A scan kept in one file (scanarchive.js).
+  'arc.name': "WayTrace archive",
+  'arc.name_d': "The whole scan, to keep it or open it in another WayTrace",
+  'arc.save_h': "Save the whole scan",
+  'arc.save_p': "One file with the findings, the captures, the addresses, the text of the pages and the icons. Opened in a WayTrace, this one or another, it gives this report back with every view, and asks archive.org for nothing.",
+  'arc.save_clear': "The file is not encrypted. The secrets and the personal data this scan found are in it as they were read, and so is the text of the pages. Give it only to people who may read them.",
+  'arc.case': "Add my case file ({n})",
+  'arc.case_d': "Your states, your notes and what you decided of the cards on this domain, those of its other scans included. Anyone who has the file can read them. They are added in this browser and not sent to the server.",
+  'arc.saved': "The file is saved.",
+  'arc.saved_case': "The file is saved, with your case file.",
+  'arc.sum': "Its checksum. Given by another way than the file, it lets whoever opens it check that it is the one you saved (it is in the scan details of the imported report):",
+  'arc.import': "Open a file",
+  'arc.open_h': "Open a saved scan",
+  'arc.open_p': "A .waytrace file, saved by this instance or another. It is sent to this server, which checks it and stores it as a new scan, kept as long as the others. Archive.org is asked for nothing.",
+  'arc.open_trust': "Nothing proves what such a file says: whoever wrote it could put anything in it. The report will say that it was imported.",
+  'arc.file': "File",
+  'arc.open': "Open",
+  'arc.take': "Add its case file to mine ({n})",
+  'arc.take_d': "States, notes and decisions about the cards. They stay in this browser and are not sent to the server. Yours are not replaced.",
+  'arc.lost': "This file also carries a case file, which could not be read. The scan can still be opened.",
+  'arc.case_added': "{n} addition(s) to your case file",
+  'arc.checking': "Checking the file…",
+  'arc.unread': "This browser could not read the file.",
+  'arc.failed': "The server did not answer. Nothing was imported.",
+  'arc.at': "In the file: {w}",
+  'arc.imported': "Imported",
+  'arc.imported_l': "imported",
+  'arc.n.from': "Imported on {d} from a file, which says it was written by WayTrace {v} on {e}. Nothing proves what it says, the findings included.",
+  'arc.n.again': "The scan it was written from was itself imported.",
+  'arc.n.left': "{n} value(s) of the scan could not be written in the file.",
+  'arc.n.off': "Left out, because this instance does not collect these personal data: {c}.",
+  'arc.n.sum': "Checksum of the file",
+  'ce.imported': "Read from a file imported on {d}, not from the archive: nothing proves what it says. Checksum of the file: {s}",
+  'api.not_archivable': "This scan cannot be saved as an archive.",
+  'api.import_busy': "Another file is being opened on this server. Try again in a moment.",
+  'api.upload_timeout': "The file took too long to arrive. Nothing was imported.",
+  'api.not_allowed': "Sign in to open a saved scan.",
+  'api.not_an_archive': "This is not a WayTrace archive. The files that open here end in .waytrace; a JSON or HTML export does not.",
+  'api.older_format': "This archive has an old format this version no longer reads.",
+  'api.newer_format': "This archive was written by a newer version of WayTrace. Update this instance to open it.",
+  'api.damaged': "This archive is damaged or cut short. Ask for it again. Nothing was imported.",
+  'api.too_large': "This file is larger than this instance accepts.",
+  'api.unknown_category': "This archive holds a category of findings this version does not know: it was written by another version of WayTrace. Nothing was imported.",
+  'api.invalid': "This archive holds something no scan writes. Nothing was imported.",
   'ph.tab': "Page changes",
   'ph.u': "versions",
   'ph.u_t': "What changed on this page, capture by capture",
@@ -1878,6 +2257,7 @@ const I18N_EN = {
   'cmp.one.disappeared': "Absent",
   'cmp.one.changed': "Changed",
   'cmp.silent': "Show {n} values whose page only one scan read: their absence says nothing.",
+  'cmp.silent_x': "Show {n} values that a difference between two versions of WayTrace may explain, and not the site.",
   'cmp.silent_u': "Show {n} addresses only one index lists: their absence says nothing.",
   'cmp.span': "Period of the pages",
   'cmp.index_last': "Latest capture",
@@ -1885,6 +2265,7 @@ const I18N_EN = {
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
   'cmp.note': "The two scans may not have read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
   'cmp.older.before': "The earlier scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture that scan could not yet see says so. Some values may appear only because the newer version recognises them.",
+  'cmp.extractor': "These two scans were made by two versions of WayTrace that do not recognise the same values. A value only one of them has, on a page both read, may come from that and not from the site: these are folded at the end of each list. A value is called changed only when a capture the earlier scan could not yet see says so.",
   'cmp.older.after': "The later scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture the earlier scan could not yet see says so. Some values may be absent only because the older version does not recognise them.",
   'cmp.appeared': "Appeared",
   'cmp.disappeared': "Absent",
@@ -1911,6 +2292,8 @@ const I18N_EN = {
   'cmp.abs.reread_after_t': "The other scan read that page at a capture as late as this value's last sighting, or later, and did not find it there.",
   'cmp.abs.maybe_not_searched': "perhaps not searched",
   'cmp.abs.maybe_not_searched_t': "The other scan found nothing in this category and did not record whether it searched it, or it did not search another category that also fills this one.",
+  'cmp.abs.other_extractor': "other version of WayTrace",
+  'cmp.abs.other_extractor_t': "The other scan read that page with another version of WayTrace, which may not recognise this value, or no longer take it for one. It is no proof of a change on the site.",
   'cmp.abs.unknown': "cannot tell",
   'cmp.abs.unknown_t': "No source page, or a scan from before the pages read were recorded.",
   'cmp.abs.not_listed': "not listed by the other index",
@@ -2204,6 +2587,7 @@ const I18N = {
     'bytes': 'octets',
     'MB': 'Mo',
     "Keep the pages read from archive.org on this server's disk, so that scanning a domain again does not ask for them twice. They can hold secrets and personal data: each one is deleted with the last scan that read it.": "Garder sur le disque de ce serveur les pages lues chez archive.org, pour qu'un nouveau scan du même domaine ne les redemande pas. Elles peuvent contenir des secrets et des données personnelles : chacune est supprimée avec le dernier scan qui l'a lue.",
+    "Accept scans from a WayTrace archive, a file written by this instance or another. Its findings cannot be verified: the report says it was imported.": "Accepter les scans d'une archive WayTrace, un fichier écrit par cette instance ou une autre. Ses trouvailles ne peuvent pas être vérifiées : le rapport dit qu'il a été importé.",
     'Most disk space the kept pages may take; past it the oldest are deleted.': "Place maximale des pages gardées sur le disque ; au-delà, les plus anciennes sont supprimées.",
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
     'Starting request rate of the adaptive governor.': 'Débit de requêtes de départ du gouverneur adaptatif.',
@@ -2348,7 +2732,7 @@ const I18N = {
     'legal.h5': '5. Données personnelles (RGPD)',
     'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que ce qui était déjà archivé publiquement et n'interroge aucune autre source à ce sujet, mais il réunit, avec leurs dates, des valeurs dispersées sur de nombreuses pages. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan à la personne qui exploite cette instance.",
     'legal.h6': "6. Ce qui est envoyé, ce qui est conservé",
-    'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
+    'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies, ou des fichiers du site (scripts, robots.txt, sitemaps) à leur place si vous le demandez, et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
     'legal.p6b': "Avec chaque scan, sur ce serveur : le domaine, la date, les choix faits, l'adresse IP d'où il a été demandé, les trouvailles, les adresses du site, le texte des pages lues (600 au plus), leurs icônes, et un index des valeurs qui désignent quelqu'un ou quelque chose (e-mails, téléphones, comptes, numéros d'entreprise), qui permet de retrouver celles que plusieurs scans ont en commun ; un secret n'y est que par son empreinte. Supprimés à la date indiquée sur le rapport, ou tout de suite si vous supprimez le scan. Le lien du rapport cesse alors de fonctionner.",
     'legal.p6k': "Ce qui est conservé, et où :",
     'legal.p6index': "Pour chaque domaine consulté, même sans scan, sur ce serveur : la liste de ses captures, 14 jours au plus, pour ne pas interroger deux fois l'Internet Archive. Supprimer le dernier scan d'un domaine la supprime aussi.",
@@ -2371,6 +2755,8 @@ const I18N = {
       "L'index des captures d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
     'err.cdx_error':
       "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+    'err.tls_untrusted':
+      "Cette machine ne reconnaît pas le certificat reçu pour archive.org : la connexion n'a pas été ouverte. Soit ses certificats racines manquent (réglez SSL_CERT_FILE), soit quelque chose sur le réseau intercepte la connexion.",
     'err.cdx_refused':
       "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':
@@ -2415,7 +2801,8 @@ const I18N = {
     'WayTrace · OSINT recon through the Wayback Machine':
       "WayTrace · reconnaissance OSINT via la Wayback Machine",
     'skip.main': 'Aller au contenu principal',
-    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage et votre dossier (les statuts et les notes que vous donnez aux trouvailles, rangés sous le nom du domaine). Rien de tout cela n'est envoyé au serveur.",
+    'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage, votre dossier (les statuts et les notes que vous donnez aux trouvailles, les fiches que vous réunissez ou séparez, rangés sous le nom du domaine), vos termes suivis et vos recherches enregistrées. Pour chercher ces termes, votre navigateur reçoit du serveur le texte des pages et compare lui-même. Rien de tout cela n'est envoyé au serveur, y compris quand vous joignez votre dossier à un fichier que vous enregistrez.",
+    'legal.p6file': "Si vous ouvrez un scan enregistré dans un fichier, ce que contient le fichier est gardé sur ce serveur comme tout autre scan, et supprimé de même. Un fichier que vous enregistrez vous-même reste où vous le mettez : le supprimer vous revient.",
     'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
@@ -2938,10 +3325,60 @@ const I18N = {
     'cf.sel_none': "non triée",
     'cf.said': "{v} : {s}",
     'cf.export': "Y joindre mon dossier ({n})",
-    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur.",
+    'cf.export_d': "Le statut et la note de chaque trouvaille, ajoutés dans ce navigateur. Vos décisions sur les fiches ne vont que dans le rapport HTML.",
     'cf.export_err': "L'export n'a pas pu être téléchargé.",
     'rp.g.review': "dossier",
     // What the other scans have too (crossscan.js).
+    'sf.title': "Fichiers du site",
+    'sf.box': "Lire aussi les scripts, robots.txt et sitemaps du site",
+    'sf.help': "On y trouve souvent des routes d'API, des hôtes internes et des clés. Ces fichiers prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas une requête de plus. La liste vient de l'index déjà lu, sans autre requête.",
+    'sf.off': "Non lus",
+    'sf.on': "Lus",
+    'sf.counting': "Calcul en cours\u2026",
+    'sf.failed': "Lus, nombre inconnu",
+    'sf.failed_d': "Le serveur n'a pas dit combien. Le scan en lira quand même, à la place d'autant de pages.",
+    'sf.zero': "Aucun à lire",
+    'sf.val1': "1 fichier, 1 page de moins",
+    'sf.val': "{n} fichiers, {n} pages de moins",
+    'sf.sum': "Fichiers du site parmi ces {t} : {n}, ce qui laisse {p} pages.",
+    'sf.unknown': "L'index de ce domaine n'a pas été lu : le nombre de fichiers n'est pas connu avant le scan.",
+    'sf.plan': "{k}, sur {c} qui valent d'être lus. Pages laissées de côté pour leur faire place : {p}.",
+    'sf.left': "Non lus : {l}.",
+    'sf.list': "Fichiers que ce scan lira",
+    'sf.col.file': "Fichier",
+    'sf.col.date': "Capturé le",
+    'sf.more': "Et {n} autres.",
+    'sf.why.none': "L'index ne liste ici aucun script, robots.txt ou sitemap à lire. Toutes les pages sont gardées.",
+    'sf.why.few_pages': "À moins de cinq pages, aucune ne cède sa place : aucun fichier n'est lu.",
+    'sf.why.old_index': "L'index gardé sur ce serveur a été lu avant que les fichiers y soient listés. Il n'est pas redemandé pour cela : aucun fichier n'est lu avant son renouvellement, au bout de six heures.",
+    'sf.why.no_index': "Ce serveur n'a pas l'index de ce domaine, et ne le demande pas pour cela : aucun fichier n'est lu.",
+    'sf.why.error': "Les fichiers n'ont pas pu être choisis : aucun n'est lu.",
+    'sf.why.commoncrawl': "Les fichiers ne sont lus que dans la Wayback Machine.",
+    'sf.script1': "{n} script",
+    'sf.scripts': "{n} scripts",
+    'sf.robots1': "{n} robots.txt",
+    'sf.robotss': "{n} robots.txt",
+    'sf.sitemap1': "{n} sitemap",
+    'sf.sitemaps': "{n} sitemaps",
+    'sf.left.library1': "{n} bibliothèque connue",
+    'sf.left.librarys': "{n} bibliothèques connues",
+    'sf.left.vendor1': "{n} paquet de tiers",
+    'sf.left.vendors': "{n} paquets de tiers",
+    'sf.left.same_content1': "{n} copie d'un contenu déjà compté",
+    'sf.left.same_contents': "{n} copies d'un contenu déjà compté",
+    'sf.kind.page': "page",
+    'sf.kind.script': "script",
+    'sf.kind.robots': "robots.txt",
+    'sf.kind.sitemap': "sitemap",
+    'sf.mark.script': "dans un script",
+    'sf.mark.robots': "dans robots.txt",
+    'sf.mark.sitemap': "dans un sitemap",
+    'sf.mark.files': "dans des fichiers du site",
+    'sf.row': "Fichiers du site",
+    'sf.row_v': "{k} lus, à la place de {p} pages",
+    'sf.row_none': "aucun n'a pu être",
+    'note.read_in': "Lue dans",
+    'ph.why.file': "un script ou un sitemap : son texte n'est pas gardé",
     'xs.title': "Dans vos autres scans",
     'xs.any': "N'importe lequel",
     'xs.none': "Dans aucun autre scan",
@@ -2969,6 +3406,116 @@ const I18N = {
     'xs.cut': "{n} scans ont plus de valeurs que cette recherche n'en garde : il peut en manquer.",
     'xs.cut1': "{n} scan a plus de valeurs que cette recherche n'en garde : il peut en manquer.",
     'No scan of a domain with that name.': "Aucun scan d'un domaine de ce nom.",
+    // Les termes suivis et les recherches enregistrées (terms.js, watch.js).
+    'tm.title': "Termes suivis",
+    'tm.lead': "Noms, e-mails, téléphones, domaines, identifiants. Chaque rapport dit lesquels figurent dans ses trouvailles et, à votre demande, dans le texte de ses pages.",
+    'tm.kept': "La liste reste dans ce navigateur : elle n'est jamais envoyée au serveur. Quiconque utilise ce navigateur peut la lire, et elle disparaît si les données de ce site sont effacées.",
+    'tm.in': "Termes à ajouter, un par ligne",
+    'tm.in_d': "Le point-virgule et la tabulation séparent aussi les termes. Une ligne qui commence par « # » suivi d'un espace nomme l'affaire des lignes suivantes.",
+    'tm.group': "Affaire",
+    'tm.group_ph': "facultatif",
+    'tm.add': "Ajouter",
+    'tm.added': "{n} termes ajoutés.",
+    'tm.added1': "{n} terme ajouté.",
+    'tm.added_s': "{n} recherches ajoutées.",
+    'tm.added_s1': "{n} recherche ajoutée.",
+    'tm.had': "{n} y étaient déjà.",
+    'tm.had1': "{n} y était déjà.",
+    'tm.short': "{n} écartés : sous trois lettres ou chiffres, un terme se trouve partout.",
+    'tm.short1': "{n} écarté : sous trois lettres ou chiffres, un terme se trouve partout.",
+    'tm.long': "{n} écartés : plus de {m} caractères.",
+    'tm.long1': "{n} écarté : plus de {m} caractères.",
+    'tm.full': "La liste est pleine : {n} termes et 200 affaires au plus.",
+    'tm.refused': "Ce navigateur a refusé de garder la modification : fenêtre privée, ou plus de place. Rien n'a été modifié.",
+    'tm.damaged': "Ce que ce navigateur avait enregistré n'a pas pu être lu, en tout ou en partie. Rien n'y est touché tant que vous n'ajoutez, ne modifiez ou n'effacez rien ici.",
+    'tm.list': "La liste",
+    'tm.empty': "Aucun terme pour l'instant.",
+    'tm.nogroup': "Sans affaire",
+    'tm.n': "{n} termes",
+    'tm.n1': "{n} terme",
+    'tm.on': "Comparer aux rapports",
+    'tm.rename': "Renommer",
+    'tm.rename_ok': "Garder ce nom",
+    'tm.del': "Supprimer {t}",
+    'tm.del_g': "Supprimer « {g} » et ses {n} termes ?",
+    'tm.del_g1': "Supprimer « {g} » et son terme ?",
+    'tm.gone': "Supprimé : {t}",
+    'tm.term': "Terme",
+    'tm.kind': "Comparé comme",
+    'tm.k.email': "e-mail",
+    'tm.k.domain': "domaine",
+    'tm.k.url': "adresse",
+    'tm.k.number': "numéro",
+    'tm.k.name': "nom",
+    'tm.k.phrase': "expression",
+    'tm.k.id': "identifiant",
+    'tm.k.word': "mot",
+    'tm.s': "Recherches enregistrées",
+    'tm.s_btn': "Recherches",
+    'tm.s_name': "Nom",
+    'tm.s_q': "Recherche",
+    'tm.s_how': "Dans un rapport, le menu Recherches, à côté du champ, les relance et garde sous un nom celle qui est dans le champ. Le même nom la remplace.",
+    'tm.s_keep_l': "Garder cette recherche sous un nom",
+    'tm.s_keep': "Garder",
+    'tm.s_none': "Tapez une recherche dans le champ pour la garder ici sous un nom.",
+    'tm.s_kept': "Recherche gardée : {s}",
+    'tm.s_full': "200 recherches au plus : supprimez-en une d'abord.",
+    'tm.menu_d': "La liste, les recherches enregistrées, l'import et l'export",
+    'tm.file': "Fichier",
+    'tm.file_d': "Le fichier exporté contient en clair les termes, les affaires et les recherches. L'import s'ajoute à ce qui est ici : un fichier exporté de cette page, ou un texte avec un terme par ligne.",
+    'tm.export': "Exporter",
+    'tm.import': "Importer",
+    'tm.imp_bad': "Ce n'est ni une liste exportée de cette page, ni un fichier texte de moins de 4 Mo.",
+    'tm.clear': "Tout effacer",
+    'tm.clear_q': "Effacer de ce navigateur tous les termes, affaires et recherches enregistrées ?",
+    'tm.cleared': "Tout a été effacé de ce navigateur.",
+    'tm.how': "Comment les termes sont comparés",
+    'tm.how_h': "<ul><li>Majuscules et accents ne comptent pas, sauf les accents d'un domaine ou d'un e-mail.</li><li>Un terme désigne des mots entiers : « ann » n'est pas trouvé dans « annuel ».</li><li>Un nom de deux à cinq mots est trouvé dans n'importe quel ordre, avec une virgule, un tiret ou un retour à la ligne entre eux.</li><li>Un numéro de téléphone est trouvé quel que soit son découpage. La forme française 01… et la forme internationale +33 1… sont la même ; pour les autres pays, ajoutez les deux.</li><li>Un domaine est trouvé dans ses sous-domaines et ses e-mails, pas dans un domaine plus long qui commence comme lui.</li><li>Les adresses des pages ne sont pas comparées, seulement les trouvailles et les textes.</li></ul>",
+    'tm.any': "L'un d'eux",
+    'tm.none': "Aucun terme suivi",
+    'tm.mark': "suivi : {t}",
+    'tm.markn': "suivi : {t} et {n} de plus",
+    'tm.mark_in': "suivi : {t}, dans {w}",
+    'tm.mark_own': "terme suivi",
+    'tm.where': "Où",
+    'tm.in_value': "dans la valeur",
+    'tm.in_key': "même identifiant, écrit autrement",
+    'tm.only': "Lister les trouvailles qui contiennent {t}",
+    'tm.rail': "{k} de vos {n} termes sont dans les trouvailles.",
+    'tm.rail1': "Votre terme est dans les trouvailles.",
+    'tm.rail0': "Aucun de vos {n} termes n'est dans les trouvailles.",
+    'tm.rail01': "Votre terme n'est pas dans les trouvailles.",
+    'tm.nokeys': "Les identifiants écrits autrement n'ont pas pu être comparés : le serveur n'a pas répondu.",
+    'tm.to_text': "Chercher dans les pages",
+    'tm.edit': "Modifier la liste",
+    'tm.make': "Dresser la liste",
+    'tm.follow': "Suivre",
+    'tm.follow_d': "Ajouter cette valeur à vos termes suivis, dans ce navigateur",
+    'tm.followed': "Ajouté à vos termes suivis",
+    'tm.followed_in': "Ajouté à vos termes suivis, dans « {g} »",
+    'tm.t_empty': "Votre liste de noms, d'e-mails, de numéros et de domaines peut être cherchée d'un coup dans tous ces textes.",
+    'tm.t_what': "Le texte gardé des pages est apporté du serveur à ce navigateur, qui y cherche les termes. Les termes ne sont pas envoyés.",
+    'tm.t_go': "Chercher mes {n} termes",
+    'tm.t_go1': "Chercher mon terme",
+    'tm.t_stop': "Arrêter",
+    'tm.t_run': "{n} pages lues sur {m}",
+    'tm.t_failed': "Les textes n'ont pas tous pu être lus. Vérifiez que le serveur tourne, puis recommencez.",
+    'tm.t_none_kept': "Ce scan n'a gardé aucun texte de ses pages.",
+    'tm.t_found': "{n} termes trouvés.",
+    'tm.t_found1': "{n} terme trouvé.",
+    'tm.t_read': "Les textes de {n} captures ont été lus.",
+    'tm.t_read1': "Le texte de {n} capture a été lu.",
+    'tm.t_cut': "Les {n} premiers emplacements sont listés, il y en a d'autres.",
+    'tm.t_pages': "{n} pages",
+    'tm.t_pages1': "{n} page",
+    'tm.t_all': "Afficher les {n} termes",
+    'tm.t_all1': "Afficher le terme",
+    'tm.t_not': "{n} termes ne sont pas dans ces textes",
+    'tm.t_not1': "{n} terme n'est pas dans ces textes",
+    'tm.t_open': "Ouvrir la dernière capture qui le contient, sur web.archive.org",
+    'rp.g.term': "terme suivi",
+    'qe.term': "une copie enregistrée ne contient pas vos termes suivis",
+    'qe.term_name': "aucun terme suivi ni aucune affaire de ce nom",
     'qe.review': "verifier, retenue, ecartee, sans ou note est attendu",
     'kb.review': "À vérifier, retenir, écarter : la trouvaille ouverte ou la sélection",
     'kb.c': "Écrire une note sur la trouvaille ouverte",
@@ -3098,6 +3645,26 @@ const I18N = {
     'pv.none.internal': "Rien n'est proposé : elle nomme un compte et un serveur de la cible.",
     'pv.none.code': "Rien n'est proposé : du code cite souvent un secret.",
     'pv.none.local': "Rien n'est proposé : cela n'a de sens que dans ce rapport.",
+    'kw.persons.text:civility': "une civilité devant (M., Mme, Dr)",
+    'kw.persons.text:role': "une fonction à côté",
+    'kw.persons.text:table': "un tableau de personnes",
+    'kw.persons.text:card': "une page d'équipe",
+    'kw.persons.text:comment': "signature d'un commentaire",
+    'kw.persons.text:author': "lien vers une page d'auteur",
+    'kw.persons.text:data': "les données de la page",
+    'kw.persons.text:sender': "expéditeur d'un message",
+    'kw.persons.text:mailbox': "épelé par une adresse de la page",
+    'kw.persons.json-ld:Person': "données structurées",
+    'kw.persons.json-ld:author-str': "auteur dans les données structurées",
+    'kw.persons.meta:author': "balise meta author",
+    'kw.persons.html:class': "signature d'article",
+    'kw.internal_hosts.suffix': "domaine interne",
+    'kw.internal_hosts.url': "lien",
+    'kw.internal_hosts.share': "partage réseau",
+    'kw.company_registrations.register': "registre",
+    'kw.company_registrations.vat': "TVA",
+    'kw.company_registrations.tax_id': "numéro fiscal",
+    'pv.none.host': "Rien n'est proposé : ce nom n'existe qu'à l'intérieur du réseau de la cible.",
     'pv.none.private': "Rien n'est proposé : une adresse privée n'existe pas à l'extérieur.",
     'pv.none.comment': "Rien n'est proposé : ce commentaire contient peut-être un identifiant.",
     'pv.none.bank': "Rien n'est proposé : rien ne justifie de confier un compte bancaire à quelqu'un.",
@@ -3146,6 +3713,7 @@ const I18N = {
     'ce.src.both': "Sources : la Wayback Machine (web.archive.org) et Common Crawl",
     'ce.read_of': "Captures lues : {a} sur les {b} utilisables de l'index",
     'ce.read_n': "Captures lues : {a}",
+    'ce.read_files': "{n} d'entre elles ne sont pas des pages mais des fichiers du site : scripts, robots.txt, sitemaps",
     'ce.read_same': "{n} d'entre elles n'ont pas été téléchargées : l'index leur donne le même contenu qu'à une autre, qui l'a été",
     'ce.span': "Première capture lue : {a} ; dernière : {b}",
     'ce.pick.kept': "Ce document : {n} trouvaille(s) sur {m}, retenues dans le dossier",
@@ -3264,7 +3832,7 @@ const I18N = {
     'rp.text.label': "N'importe quel mot des pages archivées, extrait ou non",
     'rp.text.n1': "1 page",
     'rp.text.n': "{n} pages",
-    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr></tbody></table>",
+    'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr><tr class='q-scan'><td><code>terme:*</code> <code>terme:\"jane doe\"</code></td><td>contient un de vos termes suivis, celui-ci ou un terme de l'affaire de ce nom</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
     'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
     'rp.v.text': "Texte des pages",
@@ -3459,6 +4027,127 @@ const I18N = {
     'hist.error': "La liste des scans n'a pas pu être chargée.",
     'hist.error_p': "Les scans eux-mêmes ne sont pas touchés. Vérifiez que le serveur tourne, puis réessayez.",
     // URL inventory and comparison of two scans.
+    'cd.colon': " : ",
+    'cd.tab': "Fiches",
+    'cd.h': "Fiches",
+    'cd.desc': "Un identifiant identique ou la parole d'une page met deux trouvailles sur une même fiche. Une ressemblance de noms, jamais : elle est seulement montrée. Un nom fait une seule fiche, même porté par deux personnes.",
+    'cd.all': "Toutes",
+    'cd.t.person': "Personnes et comptes",
+    'cd.t.org': "Organisations",
+    'cd.t.infra': "Infrastructure",
+    'cd.t.like': "Noms à comparer",
+    'cd.show': "Afficher",
+    'cd.k.person': "Personne",
+    'cd.k.account': "Compte",
+    'cd.k.mail': "Adresse e-mail",
+    'cd.k.login': "Identifiant",
+    'cd.k.org': "Organisation",
+    'cd.k.dom': "Domaine de messagerie",
+    'cd.k.company': "Numéro d'entreprise",
+    'cd.k.host': "Hôte",
+    'cd.k.bucket': "Bucket",
+    'cd.k.tag': "Compte de service",
+    'cd.find': "Chercher une fiche",
+    'cd.find_ph': "un nom, une adresse, un identifiant",
+    'cd.none': "Ce scan n'a rien trouvé dont faire une fiche : ni personne, ni compte, ni organisation, ni hôte, ni compte de service.",
+    'cd.none_f': "Aucune fiche ne correspond à ces choix.",
+    'cd.none_l': "Aucun nom ne se ressemble parmi ces fiches.",
+    'cd.c.card': "Fiche",
+    'cd.c.kind': "Nature",
+    'cd.c.ids': "Aussi dessus",
+    'cd.c.first': "Vue dès",
+    'cd.c.last': "Vue jusqu'à",
+    'cd.c.pages': "Pages",
+    'cd.c.captures': "Captures",
+    'cd.c.like': "À comparer",
+    'cd.c.like_t': "Fiches dont le nom ressemble à celui-ci",
+    'cd.sort.ids': "Le plus de trouvailles",
+    'cd.sort.name': "Nom",
+    'cd.sort.first': "Première apparition",
+    'cd.sort.last': "Dernière apparition",
+    'cd.sort.captures': "Le plus de captures",
+    'cd.sort.like': "Le plus de noms à comparer",
+    'cd.more': "et {n} autre(s)",
+    'cd.next': "En montrer {n} de plus",
+    'cd.back': "Toutes les fiches",
+    'cd.gone': "Cette fiche n'est pas dans ce rapport. Elle vient peut-être d'un autre scan du site.",
+    'cd.f.seen': "{k}. Du {a} au {b}, sur {p} page(s) et {c} capture(s).",
+    'cd.f.dated': "{k}. De {a} à {b}.",
+    'cd.f.undated': "{k}. Aucune date connue.",
+    'cd.f.job': "Les données structurées d'une page donnent pour fonction : {v}.",
+    'cd.f.homonym': "Les pages donnent à ce nom {n} adresses personnelles : une personne, ou plusieurs du même nom.",
+    'cd.f.names': "Les liens vers cette adresse donnent plusieurs noms : {v}.",
+    'cd.f.wide': "{v} est écrit dans {n} trouvailles de ce rapport : il fait partie du site lui-même, et ne relie rien ici.",
+    'cd.f.many': "{n} autres fiches portent le nom {v} : trop pour qu'une ressemblance dise quelque chose.",
+    'cd.m.h': "Sur cette fiche",
+    'cd.m.value': "Identifiant",
+    'cd.m.why': "Raison",
+    'cd.m.act': "Décision",
+    'cd.m.anchor': "La fiche part de là",
+    'cd.how.same': "Identique",
+    'cd.how.declared': "Dit par une page",
+    'cd.how.reader': "Votre décision",
+    'cd.how.name': "Ressemblance",
+    'cd.w.acct': "le compte {v}, sur le même service",
+    'cd.w.page': "la page {v}, sur le même service",
+    'cd.w.login': "l'identifiant {v}, à la lettre près",
+    'cd.w.email': "elle porte l'adresse {v}",
+    'cd.w.host': "elle porte l'hôte {v}",
+    'cd.w.tag': "le compte {v}",
+    'cd.w.bucket': "le bucket {v}",
+    'cd.w.siren': "le numéro d'entreprise {v}",
+    'cd.w.reg': "le numéro d'entreprise {v}",
+    'cd.w.vendor': "le même compte, sur le même service",
+    'cd.w.dom': "une boîte partagée de {v}",
+    'cd.w.gravatar': "cette empreinte est celle de {v}",
+    'cd.w.data': "les données structurées d'une page la donnent à {n}",
+    'cd.w.link': "un lien vers cette adresse porte le nom {n}",
+    'cd.w.site': "{n} donne {v} comme son site, et c'en est une boîte partagée",
+    'cd.w.reader': "vous l'avez mise sur cette fiche",
+    'cd.both': "{n} capture(s) en commun",
+    'cd.both_none': "aucune capture en commun",
+    'cd.also': "aussi sur : ",
+    'cd.sep': "Retirer",
+    'cd.sep_t': "Retirer {v} de cette fiche",
+    'cd.l.h': "Noms qui se ressemblent",
+    'cd.l.d': "Rien d'autre que le nom ne relie ces fiches. Le nombre de captures qui montrent les deux aide à juger ; il ne prouve rien.",
+    'cd.l.card': "Autre fiche",
+    'cd.l.how': "Ce qui se ressemble",
+    'cd.l.both': "Captures communes",
+    'cd.l.full': "les mêmes lettres : {v}",
+    'cd.l.initial': "une initiale et le nom : {v}",
+    'cd.l.others': "ce pourrait aussi être {v}",
+    'cd.unite': "Même : réunir",
+    'cd.unite_t': "Réunir {a} et {b} sur une fiche",
+    'cd.not': "Pas la même",
+    'cd.not_t': "{a} et {b} ne sont pas la même",
+    'cd.r.h': "Fiches liées",
+    'cd.r.d': "Liées, sans être la même : elles gardent chacune leur fiche.",
+    'cd.r.how': "Lien",
+    'cd.r.org': "les données structurées d'une page donnent {v} pour employeur",
+    'cd.r.several': "les pages donnent {v} à plusieurs noms",
+    'cd.r.mailbox': "les pages lui donnent {v}, qui n'appartient pas à une personne",
+    'cd.r.site': "plusieurs organisations donnent {v} comme leur site",
+    'cd.r.at': "une adresse chez {v}",
+    'cd.r.other': "{v} est commun aux deux, qui portent deux noms",
+    'cd.a.h': "Séparées par vous",
+    'cd.a.undo': "Annuler",
+    'cd.a.undo_t': "Laisser {v} revenir sur cette fiche",
+    'cd.p.h': "Pages",
+    'cd.p.d': "Les pages qui montrent au moins une de ses trouvailles. Les dates ouvrent les captures sur web.archive.org.",
+    'cd.p.page': "Page",
+    'cd.p.old': "Ce scan date d'avant que WayTrace garde les captures de chaque trouvaille : une seule page est connue pour chacune.",
+    'cd.u.h': "Réunir avec une autre fiche",
+    'cd.u.l': "Son nom ou l'un de ses identifiants",
+    'cd.u.none': "Aucune autre fiche n'a ces mots.",
+    'cd.where': "Gardé dans ce navigateur seulement, dans le dossier de ce domaine. Rien n'est envoyé, et un lien partagé ne l'emporte pas.",
+    'cd.said.unite': "{a} et {b} sont sur une même fiche",
+    'cd.said.apart': "{a} et {b} sont séparées",
+    'cd.said.undo': "Décision annulée",
+    'cd.fd': "Sa fiche",
+    'cd.fd_on': "Sur les fiches",
+    'note.named': "Nom sur ses liens",
+    'note.declared': "Dit par ses données structurées",
     'ph.added': "{n} ligne(s) ajoutée(s)",
     'ph.added_too': "{n} ajoutée(s)",
     'ph.also': "Montrer aussi les {n} page(s) où seuls des dates, des compteurs ou l'ordre diffèrent",
@@ -3528,6 +4217,27 @@ const I18N = {
     'ph.none.period': "Aucune page n'a changé sur ces années.",
     'ph.old': "Ce scan date d'avant que WayTrace garde les lignes d'une page. Ses textes sont comparés phrase par phrase.",
     'ph.open': "Ouvre cette capture sur web.archive.org",
+    // Le rapport d'exemple, les indications d'un rapport.
+    'demo.note': "Rapport d'exemple. L'entreprise, les personnes, les clés et les captures sont inventées, et rien n'a été demandé à une archive.",
+    'demo.source': "Rapport d'exemple de WayTrace",
+    'demo.tag': "[DONNÉES INVENTÉES]",
+    'demo.out': "Les valeurs de ce rapport sont inventées : une recherche ne trouve rien, ou quelqu'un d'autre.",
+    'demo.fav.open': "Ouvrir la date de cette icône dans l'exemple",
+    'demo.fav.notkept': "L'exemple ne garde pas de copie de cette icône",
+    'demo.ph.open': "Ouvre le texte que l'exemple garde de cette capture",
+    'demo.ph.caps.d': "De la plus ancienne à la plus récente, chacune comparée à la précédente. Une date ouvre le texte que l'exemple garde de la capture.",
+    'home.try.say': "Une entreprise fictive, vingt ans de pages inventées. Rien à scanner, pas de compte.",
+    'hint.states': "Ce que ces états veulent dire",
+    'hint.try': "Des recherches sur ce rapport",
+    'hint.q.gone': "fuites retirées de leur page",
+    'hint.q.id': "tout ce qui porte le même identifiant",
+    'hint.q.host': "ce qui a été vu sur {v}",
+    'hint.q.year': "fuites apparues en {v}",
+    'hint.without': "Sans {f} :",
+    'hint.text': "Le filtre des trouvailles cherche dans ce qui a été extrait. Celui-ci lit tout le texte des pages : un nom, un projet, une phrase, tout ce qu'aucune catégorie ne liste.",
+    'hint.text_n': "{n} page(s) où chercher.",
+    'hint.case': "Triez les trouvailles au fil de la lecture, avec une note si besoin. Tout reste dans ce navigateur, et les exports peuvent le reprendre.",
+    'hint.case_keys': "Touches : v, r, x, et c pour la note.",
     'ph.others': "et {n} autre(s)",
     'ph.partial': "La comparaison prenait trop de temps et a été arrêtée : ce qui suit est incomplet.",
     'ph.passed': "{n} capture(s) entre les deux, impossible(s) à comparer",
@@ -3539,6 +4249,7 @@ const I18N = {
     'ph.rest.once': "{n} page(s) lue(s) une seule fois",
     'ph.rest.same': "{n} page(s) au texte toujours identique",
     'ph.run.challenge': "{n} écran(s) anti-robot à la place de la page",
+    'ph.run.file': "{n} capture(s) d'un script ou d'un sitemap, au texte non gardé",
     'ph.run.empty': "{n} capture(s) sans texte visible",
     'ph.run.hide': "Masquer",
     'ph.run.limit': "{n} capture(s) au texte non gardé, au-delà de la limite de pages",
@@ -3560,6 +4271,50 @@ const I18N = {
     'ph.sr.removed': "Retirée :",
     'ph.t.aside': "Pas compté comme un changement",
     'ph.t.first': "Première capture lue",
+    // A scan kept in one file (scanarchive.js).
+    'arc.name': "Archive WayTrace",
+    'arc.name_d': "Le scan entier, pour le garder ou l'ouvrir dans un autre WayTrace",
+    'arc.save_h': "Enregistrer le scan entier",
+    'arc.save_p': "Un seul fichier avec les trouvailles, les captures, les adresses, le texte des pages et les icônes. Ouvert dans un WayTrace, celui-ci ou un autre, il redonne ce rapport avec toutes ses vues, sans rien demander à archive.org.",
+    'arc.save_clear': "Le fichier n'est pas chiffré. Les secrets et les données personnelles trouvés par ce scan y sont tels qu'ils ont été lus, et le texte des pages aussi. Ne le donnez qu'à des personnes qui ont le droit de les lire.",
+    'arc.case': "Y joindre mon dossier ({n})",
+    'arc.case_d': "Vos statuts, vos notes et vos décisions sur les fiches de ce domaine, ceux de ses autres scans compris. Toute personne qui a le fichier peut les lire. Ils sont ajoutés dans ce navigateur, pas envoyés au serveur.",
+    'arc.saved': "Le fichier est enregistré.",
+    'arc.saved_case': "Le fichier est enregistré, avec votre dossier.",
+    'arc.sum': "Sa somme de contrôle. Donnée par un autre moyen que le fichier, elle permet à la personne qui l'ouvre de vérifier que c'est bien celui que vous avez enregistré (elle est dans les détails du scan importé) :",
+    'arc.import': "Ouvrir un fichier",
+    'arc.open_h': "Ouvrir un scan enregistré",
+    'arc.open_p': "Un fichier .waytrace, enregistré par cette instance ou une autre. Il est envoyé à ce serveur, qui le vérifie et le range comme un nouveau scan, gardé aussi longtemps que les autres. Rien n'est demandé à archive.org.",
+    'arc.open_trust': "Rien ne prouve ce que dit un tel fichier : la personne qui l'a écrit a pu y mettre n'importe quoi. Le rapport dira qu'il a été importé.",
+    'arc.file': "Fichier",
+    'arc.open': "Ouvrir",
+    'arc.take': "Ajouter son dossier au mien ({n})",
+    'arc.take_d': "Statuts, notes et décisions sur les fiches. Ils restent dans ce navigateur et ne sont pas envoyés au serveur. Les vôtres ne sont pas remplacés.",
+    'arc.lost': "Ce fichier porte aussi un dossier, qui n'a pas pu être lu. Le scan peut quand même être ouvert.",
+    'arc.case_added': "{n} ajout(s) à votre dossier",
+    'arc.checking': "Vérification du fichier…",
+    'arc.unread': "Ce navigateur n'a pas pu lire le fichier.",
+    'arc.failed': "Le serveur n'a pas répondu. Rien n'a été importé.",
+    'arc.at': "Dans le fichier : {w}",
+    'arc.imported': "Importé",
+    'arc.imported_l': "importé",
+    'arc.n.from': "Importé le {d} d'un fichier, qui dit avoir été écrit par WayTrace {v} le {e}. Rien ne prouve ce qu'il dit, trouvailles comprises.",
+    'arc.n.again': "Le scan dont il est tiré était lui-même importé.",
+    'arc.n.left': "{n} valeur(s) du scan n'ont pas pu être écrites dans le fichier.",
+    'arc.n.off': "Laissées de côté, parce que cette instance ne collecte pas ces données personnelles : {c}.",
+    'arc.n.sum': "Somme de contrôle du fichier",
+    'ce.imported': "Lu dans un fichier importé le {d}, et non dans l'archive : rien ne prouve ce qu'il dit. Somme de contrôle du fichier : {s}",
+    'api.not_archivable': "Ce scan ne peut pas être enregistré comme archive.",
+    'api.import_busy': "Un autre fichier est en cours d'ouverture sur ce serveur. Réessayez dans un instant.",
+    'api.upload_timeout': "Le fichier a mis trop de temps à arriver. Rien n'a été importé.",
+    'api.not_allowed': "Connectez-vous pour ouvrir un scan enregistré.",
+    'api.not_an_archive': "Ce n'est pas une archive WayTrace. Les fichiers qui s'ouvrent ici finissent par .waytrace ; un export JSON ou HTML ne s'ouvre pas.",
+    'api.older_format': "Cette archive a un format ancien que cette version ne lit plus.",
+    'api.newer_format': "Cette archive a été écrite par une version plus récente de WayTrace. Mettez cette instance à jour pour l'ouvrir.",
+    'api.damaged': "Cette archive est abîmée ou incomplète. Redemandez-la. Rien n'a été importé.",
+    'api.too_large': "Ce fichier est plus gros que ce que cette instance accepte.",
+    'api.unknown_category': "Cette archive contient une catégorie de trouvailles que cette version ne connaît pas : elle a été écrite par une autre version de WayTrace. Rien n'a été importé.",
+    'api.invalid': "Cette archive contient quelque chose qu'aucun scan n'écrit. Rien n'a été importé.",
     'ph.tab': "Pages modifiées",
     'ph.u': "versions",
     'ph.u_t': "Ce qui a changé sur cette page, capture par capture",
@@ -3703,6 +4458,7 @@ const I18N = {
     'cmp.one.disappeared': "Absente",
     'cmp.one.changed': "Changée",
     'cmp.silent': "Afficher {n} valeurs dont un seul scan a lu la page : leur absence ne dit rien.",
+    'cmp.silent_x': "Afficher {n} valeurs qu'une différence entre deux versions de WayTrace peut expliquer, et non le site.",
     'cmp.silent_u': "Afficher {n} adresses qu'un seul index répertorie : leur absence ne dit rien.",
     'cmp.span': "Période des pages",
     'cmp.index_last': "Dernière capture",
@@ -3710,6 +4466,7 @@ const I18N = {
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
     'cmp.note': "Les deux scans n'ont pas forcément lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
     'cmp.older.before': "Le scan le plus ancien a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que ce scan ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'apparaître que parce que la nouvelle version les reconnaît.",
+    'cmp.extractor': "Ces deux scans ont été faits par deux versions de WayTrace qui ne reconnaissent pas les mêmes valeurs. Une valeur qu'un seul des deux possède, sur une page que les deux ont lue, peut venir de là et non du site : elles sont repliées à la fin de chaque liste. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre.",
     'cmp.older.after': "Le scan le plus récent a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'être absentes que parce que la version antérieure ne les reconnaît pas.",
     'cmp.appeared': "Apparues",
     'cmp.disappeared': "Absentes",
@@ -3736,6 +4493,8 @@ const I18N = {
     'cmp.abs.reread_after_t': "L'autre scan a lu cette page à une capture aussi récente que la dernière où la valeur apparaît, ou plus tard, et ne l'y a pas trouvée.",
     'cmp.abs.maybe_not_searched': "peut-être pas cherchée",
     'cmp.abs.maybe_not_searched_t': "L'autre scan n'a rien trouvé dans cette catégorie et n'a pas enregistré s'il l'a cherchée, ou il n'a pas cherché une autre catégorie qui la remplit aussi.",
+    'cmp.abs.other_extractor': "autre version de WayTrace",
+    'cmp.abs.other_extractor_t': "L'autre scan a lu cette page avec une autre version de WayTrace, qui ne reconnaît peut-être pas cette valeur, ou ne la retient plus. Ce n'est pas la preuve d'un changement du site.",
     'cmp.abs.unknown': "impossible à dire",
     'cmp.abs.unknown_t': "Pas de page source, ou un scan d'avant l'enregistrement des pages lues.",
     'cmp.abs.not_listed': "absente de l'autre index",
@@ -3965,6 +4724,10 @@ const I18N = {
     'hl.context.error_messages.quoted.tip': "Cité dans un article ou une documentation : il concerne le logiciel, pas forcément ce serveur",
     'hl.leak.server_paths.accounts': "{count} chemin(s) serveur avec un nom de compte",
     'hl.leak.server_paths.accounts.tip': "Le nom de compte d'un hébergement ou de la machine d'un développeur : cherchez-le avec le nom d'hôte, dans les fuites et l'historique de code",
+    'hl.leak.internal_hosts': "{count} nom(s) de machine interne",
+    'hl.leak.internal_hosts.tip': "Le nom d'une machine que personne ne joint de l'extérieur : son rôle, et le domaine interne, que des certificats et d'autres fuites peuvent montrer aussi",
+    'hl.pivot.company_registrations': "{count} numéro(s) d'entreprise dans un registre européen",
+    'hl.pivot.company_registrations.tip': "Cherchez l'entreprise dans le registre de son pays : dirigeants, adresse, anciens noms",
     'hl.pivot.server_paths': "{count} chemin(s) serveur",
     'hl.pivot.server_paths.tip': "L'organisation du serveur : son panneau, sa racine web, l'emplacement de ses fichiers",
     'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou une sauvegarde",
@@ -4160,6 +4923,7 @@ function relocalizeActiveView() {
   if (active.id === 'view-themes') { const l = $('themes-display'); if (l) l.innerHTML = Display.form(t); }
   if (active.id === 'view-compare') { if (_cmp.data) _cmpShow(); else if (_cmp.a) loadCompare(_cmp.a, _cmp.b); }
   if (active.id === 'view-config' && _cfgData) _cfgRedraw();
+  if (active.id === 'view-terms') Watch.page();
 }
 
 function toggleLang() { setLang(LANG === 'fr' ? 'en' : 'fr'); }
@@ -4815,7 +5579,7 @@ function navigate(hash) {
   const parts = (hash || '#/').replace('#/', '').split('?')[0].split('/').filter(Boolean);
   // v2 public scan route: #/s/{url_id}
   let view = parts[0] === 's' ? 'scan-public' : (parts[0] || 'home');
-  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare']);
+  const valid = new Set(['home', 'scope', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms']);
   if (!valid.has(view)) view = 'notfound';
   // An address cut before what it was about (a link copied by half): these
   // pages had nothing to draw, and stayed blank or waiting for good.
@@ -4828,7 +5592,7 @@ function navigate(hash) {
   // 'results' stays here (not in `valid`): the public flow reuses view-results,
   // so navigate() must still deactivate it when leaving, even though there is no
   // longer a /#/results route.
-  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'notfound'];
+  const views = ['home', 'scope', 'results', 'history', 'scan-public', 'legal', 'themes', 'config', 'setup', 'changelog', 'compare', 'terms', 'notfound'];
 
   views.forEach(v => {
     const el = $('view-' + v);
@@ -4873,6 +5637,8 @@ function navigate(hash) {
     loadCompare(ids[1], ids[2]);
   } else if (view === 'history') {
     loadHistory();
+  } else if (view === 'terms') {
+    Watch.page();
   } else if (view === 'legal') {
     buildLegalToc();
   } else if (view === 'themes') {
@@ -5293,6 +6059,25 @@ function showVersionMark(version) {
 // User-facing release notes, newest first. `hosted` notes concern the hosted
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
+  { v: '3.2', date: '2026-12', fr: [
+      "Nouvelle vue Fiches : ce que les pages donnent d'une même personne, d'une organisation ou d'une machine est réuni, et chaque ligne dit pourquoi elle y est. Les noms qui se ressemblent sont listés à part, et c'est vous qui tranchez.",
+      "Termes suivis : une liste de noms, d'e-mails, de numéros et de domaines, gardée dans votre navigateur. Chaque rapport marque les trouvailles qui en contiennent un, et peut les chercher dans le texte de ses pages. Une recherche se garde aussi sous un nom.",
+      "Un scan peut aussi lire les scripts, robots.txt et sitemaps du site, à la place de quelques pages et sans une requête de plus.",
+      "Un scan entier s'enregistre dans un fichier .waytrace et s'ouvre dans un autre WayTrace. Le fichier n'est pas chiffré, et un scan importé le dit partout.",
+      "Plus de personnes, d'adresses, de numéros et de comptes sont reconnus, avec moins d'inventions. Deux nouvelles catégories : les noms de machines internes et les numéros d'entreprise européens.",
+      "Face à un scan fait avant la 3.2, une valeur peut paraître nouvelle parce que WayTrace la reconnaît maintenant, et non parce que le site a changé. La comparaison le dit, et replie ces valeurs.",
+      "Un rapport d'exemple s'ouvre depuis l'accueil, sans scan.",
+      "Un rapport explique ses états, propose des recherches tirées de ses propres données, et dit quel filtre vide une liste.",
+    ], en: [
+      "A new view, Cards: what the pages give of one person, one organisation or one machine is put together, and each line says why it is there. Names that look alike are listed apart, and you decide.",
+      "Watched terms: a list of names, e-mails, numbers and domains, kept in your browser. Each report marks the findings that hold one, and can look for them in the text of its pages. A search can be kept under a name too.",
+      "A scan can also read the scripts, robots.txt and sitemaps of the site, in place of a few pages and without one more request.",
+      "A whole scan is saved in a .waytrace file and opens in another WayTrace. The file is not encrypted, and an imported scan says so everywhere.",
+      "More people, addresses, numbers and accounts are recognised, with fewer inventions. Two new categories: internal host names and European company numbers.",
+      "Against a scan made before 3.2, a value can look new because WayTrace now recognises it, and not because the site changed. The comparison says so, and folds these values.",
+      "A sample report opens from the home page, without a scan.",
+      "A report explains its states, offers searches made from its own data, and says which filter leaves a list empty.",
+    ] },
   { v: '3.1', date: '2026-12', fr: [
       "Le rapport s'ouvre sur ses trouvailles : un tableau, une recherche par champs, des regroupements, et depuis chaque valeur celles qui partagent le même identifiant.",
       "Une valeur qu'un autre de vos scans a aussi le dit, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
@@ -5934,6 +6719,7 @@ const CAT_LABELS = {
   error_messages: 'Error messages',
   server_paths: 'Server paths',
   sensitive_paths: 'Sensitive files',
+  internal_hosts: 'Internal host names',
   cms_components: 'CMS components',
   js_libraries: 'JavaScript libraries',
   external_resources: 'Third-party resources',
@@ -5946,6 +6732,7 @@ const CAT_LABELS = {
   gravatar_hashes: 'Gravatar hashes',
   usernames: 'Account names',
   bank_details: 'Bank details',
+  company_registrations: 'Company numbers (Europe)',
   invite_links: 'Invitation links',
   messaging_handles: 'Messaging handles',
   shared_documents: 'Shared documents',
@@ -6016,6 +6803,7 @@ const CAT_META = {
   error_messages: {level: 'LEAK', group: 'sensitive', personal: false},
   server_paths: {level: 'LEAK', group: 'sensitive', personal: false},
   sensitive_paths: {level: 'LEAK', group: 'sensitive', personal: false},
+  internal_hosts: {level: 'LEAK', group: 'sensitive', personal: false},
   cms_components: {level: 'PIVOT', group: 'tech', personal: false},
   js_libraries: {level: 'CONTEXT', group: 'tech', personal: false},
   external_resources: {level: 'PIVOT', group: 'tech', personal: false},
@@ -6028,6 +6816,7 @@ const CAT_META = {
   gravatar_hashes: {level: 'PIVOT', group: 'identity', personal: false},
   usernames: {level: 'PIVOT', group: 'identity', personal: true},
   bank_details: {level: 'PIVOT', group: 'identity', personal: true},
+  company_registrations: {level: 'PIVOT', group: 'identity', personal: false},
   invite_links: {level: 'PIVOT', group: 'content', personal: false},
   messaging_handles: {level: 'PIVOT', group: 'identity', personal: true},
   shared_documents: {level: 'PIVOT', group: 'content', personal: false},
@@ -6055,13 +6844,13 @@ const CAT_I18N_FR = {
   'Tech stack': 'Technologies',
   'Detected CMS, frameworks and libraries, and how the stack changed over time.': 'CMS, frameworks et bibliothèques détectés, et l\'évolution de la stack dans le temps.',
   'Named persons': 'Personnes nommées',
-  'Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts.': 'Personnes nommées dans les signatures, méta et JSON-LD. Pivotez vers LinkedIn, les fuites et les organigrammes.',
+  'People the pages name: bylines, JSON-LD, legal notices, team pages, tables, signatures. Pivot to LinkedIn, breaches and org charts.': 'Personnes que les pages nomment : signatures, JSON-LD, mentions légales, pages d\'équipe, tableaux. Pivotez vers LinkedIn, les fuites et les organigrammes.',
   'Phone numbers': 'Numéros de téléphone',
   'Phone numbers found across the archived pages.': 'Numéros de téléphone trouvés dans les pages archivées.',
   'Organizations': 'Organisations',
-  'Organizations declared in JSON-LD / structured data.': 'Organisations déclarées en JSON-LD / données structurées.',
+  'Organizations declared in JSON-LD, and companies named with their legal form in a legal notice.': 'Organisations déclarées en JSON-LD, et sociétés nommées avec leur forme juridique dans des mentions légales.',
   'Postal addresses': 'Adresses postales',
-  'Postal addresses declared in JSON-LD / structured data.': 'Adresses postales déclarées en JSON-LD / données structurées.',
+  'Postal addresses declared in JSON-LD or written in the page: a street, a postcode, a town.': 'Adresses postales déclarées en JSON-LD ou écrites dans la page : une rue, un code postal, une ville.',
   'Linked documents (PDF, etc.)': 'Documents liés',
   'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.': 'Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.',
   'HTML comments': 'Commentaires HTML',
@@ -6144,6 +6933,8 @@ const CAT_I18N_FR = {
   'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d\'hébergement, la pile, souvent un nom de compte.',
   'Sensitive files': 'Fichiers sensibles',
   'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.': 'Liens du site vers des fichiers que personne ne publie exprès : gestion de versions (/.git/), fichiers d\'environnement (.env), copies de configuration, sauvegardes de base, clés, journaux, pages d\'information, outils d\'administration.',
+  'Internal host names': 'Noms de machines internes',
+  'Names of machines that only exist inside a network (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\server\\share), left in links, errors, comments and configurations: what each machine does, how servers are named, the Active Directory domain.': 'Noms de machines qui n\'existent qu\'à l\'intérieur d\'un réseau (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\serveur\\partage), laissés dans des liens, des erreurs, des commentaires et des configurations : le rôle de chaque machine, la façon de nommer les serveurs, le domaine Active Directory.',
   'CMS components': 'Composants de CMS',
   'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
   'JavaScript libraries': 'Bibliothèques JavaScript',
@@ -6168,10 +6959,12 @@ const CAT_I18N_FR = {
   'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l\'instance active les données personnelles.',
   'Bank details': 'Coordonnées bancaires',
   'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l\'instance active les données personnelles.',
+  'Company numbers (Europe)': 'Numéros d\'entreprise (Europe)',
+  'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.': 'Numéros d\'entreprise des pays européens autres que la France : registres allemands (HRB et son tribunal), CIF espagnol, numéros de TVA, numéros britanniques, IDE suisse. Le registre public donne les dirigeants et l\'adresse.',
   'Invitation links': 'Liens d\'invitation',
   'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.': 'Invitations à un espace de travail, un groupe ou une réunion : Slack, groupes Telegram et WhatsApp privés, Zoom (et si son mot de passe était dans le lien), Teams (avec son locataire), Meet, Webex, Signal, Matrix, groupes Facebook, serveurs Discord.',
   'Messaging handles': 'Identifiants de messagerie',
-  'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l\'instance active les données personnelles.',
+  'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l\'instance active les données personnelles.',
   'Shared documents': 'Documents partagés',
   'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.': 'Documents et espaces partagés par lien : Google Docs, Sheets et Drive, SharePoint et OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, rapports Power BI publics.',
   'Pastes and file drops': 'Partage de texte et de fichiers',
@@ -6200,8 +6993,8 @@ function catLabel(key) {
    falls into "Other" so the picker always covers the full choice set. */
 // BEGIN GENERATED: category groups (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_GROUPS = [
-  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths']},
-  {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'messaging_handles']},
+  {key: 'setup.grp.sensitive', en: 'Sensitive exposure', cats: ['api_keys', 'cloud_buckets', 'jwt_tokens', 'directory_listings', 'hidden_fields', 'internal_ips', 'connection_strings', 'crypto_addresses', 'pgp_keys', 'source_code_leaks', 'url_credentials', 'assigned_secrets', 'error_messages', 'server_paths', 'sensitive_paths', 'internal_hosts']},
+  {key: 'setup.grp.identity', en: 'Identity & pivots', cats: ['emails', 'subdomains', 'endpoints', 'social_profiles', 'persons', 'phones', 'organizations', 'addresses', 'french_business_ids', 'github_repos', 'auth_providers', 'mobile_apps', 'related_domains', 'microsoft365_tenants', 'gravatar_hashes', 'usernames', 'bank_details', 'company_registrations', 'messaging_handles']},
   {key: 'setup.grp.tech', en: 'Tech & infrastructure', cats: ['assets', 'technologies', 'iframe_sources', 'js_urls', 'favicons', 'hosting', 'http_headers', 'captcha_providers', 'status_pages', 'payment_processors', 'cdn_accounts', 'cms_components', 'js_libraries', 'external_resources', 'csp_sources', 'baas_configs', 'cloud_resource_ids']},
   {key: 'setup.grp.analytics', en: 'Analytics & tracking', cats: ['analytics_trackers', 'adsense_ids', 'verification_tags', 'analytics_ids', 'cookie_consent', 'support_chat', 'email_marketing', 'affiliate_ids']},
   {key: 'setup.grp.content', en: 'Content & metadata', cats: ['linked_documents', 'html_comments', 'meta_info', 'html_titles', 'outgoing_links', 'rss_feeds', 'sitemaps_and_robots', 'bug_bounty_programs', 'job_boards', 'invite_links', 'shared_documents', 'paste_and_file_hosting', 'darknet_addresses']},
@@ -6557,11 +7350,13 @@ function _homeScanRow(s) {
   return `<tr role="row" class="home-scan">`
     + `<td role="cell" class="c-dom"><a class="row-link" href="#/s/${encodeURIComponent(s.url_id)}" title="${escAttr(s.domain || '')}">${esc(s.domain || '')}</a></td>`
     + `<td role="cell" class="c-num">${s.findings != null ? nfmt(s.findings) : ''}</td>`
-    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status, s.imported)}</td>`
     + `<td role="cell" class="c-when">${isFinite(ago) && ago >= 0 ? esc(t('home.ago').replace('{a}', _r2Ago(ago))) : ''}</td></tr>`;
 }
 // The state of a scan in a table: a word. Only the one that is running moves.
-function _scanStatusHTML(status) {
+function _scanStatusHTML(status, imported) {
+  // Opened from a file: finished, elsewhere, and nobody here saw it done.
+  if (imported) return esc(t('arc.imported'));
   const key = { running: 'Running', queued: 'In queue', completed: 'rp.complete', failed: 'Failed', cancelled: 'Cancelled' }[status];
   return (status === 'running' ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(key ? t(key) : status || '');
 }
@@ -6575,11 +7370,7 @@ async function renderHomeExtras() {
   _homeExtrasAt = Date.now();
   try {
     const r = await fetch(API + '/api/example-scan');
-    const link = $('home-sample-link');
-    if (r.ok && link) {
-      const d = await r.json();
-      if (d && d.url_id) { link.href = '#/s/' + encodeURIComponent(d.url_id); link.hidden = false; }
-    }
+    if (r.ok || r.status === 404) Demo.link(r.ok ? await r.json() : null);
   } catch (_) {}
   try {
     const r = await fetch(API + '/api/local-scans?limit=5');
@@ -7088,6 +7879,7 @@ async function loadScope(domain) {
   scopeExcludedPaths = new Set();
   scopeExcludeKeywords = [];
   scopeFallback = false;
+  SiteFiles.reset();
   scopeRangeFrom = null; scopeRangeTo = null; scopeDensityIdx = SCOPE_STANDARD;
   scopeMonthFrom = null; scopeMonthTo = null;
   scopeDayFrom = null; scopeDayTo = null;
@@ -8032,11 +8824,12 @@ function updateScopeEstimate() {
   const el = $('scope-estimate');
   if (!el) return;
   _scopeWhat();
-  if (scopeFallback) return;
+  if (scopeFallback) { SiteFiles.sync(null); return; }
   const b = $('scope-launch-btn'), note = $('scope-cap-note');
   const block = (on) => { if (b) { b.disabled = on; b.classList.toggle('is-blocked', on); } };
   const noNote = () => { if (note) { note.hidden = true; note.innerHTML = ''; } };
   if (scopeSource !== 'wayback') {
+    SiteFiles.sync(null);
     const nothing = _scopeCatState && _scopeCatState.set.size === 0 ? t('scope.need_cat') : '';
     el.innerHTML = nothing ? `<p class="sum-line is-warn">${esc(nothing)}</p>` : _scopeOtherSummary();
     block(!!nothing);
@@ -8048,6 +8841,8 @@ function updateScopeEstimate() {
   const picked = _scopeAssembleSelected(), n = picked.asked, same = picked.length - n;
   _scopeDrawYears(picked);
   const nothing = _scopeNothingTicked();
+  // How many of them are files, once the server has counted.
+  SiteFiles.sync(nothing || st.raw[scopeDensityIdx] > _scopeCap ? null : picked);
   if (nothing) {
     // Said where the count would be, next to the button it disables.
     el.innerHTML = `<p class="sum-line is-warn">${esc(nothing)}</p>`;
@@ -8159,6 +8954,7 @@ async function launchScopedScan() {
     // top-level keys, so it MUST go under body.config, not at the top level.
     const cats = _scopeSelectedCategories();
     if (cats) { body.config = body.config || {}; body.config.categories = cats; }
+    SiteFiles.into(body);
 
     const resp = await fetch(API + '/api/scan', {
       method: 'POST',
@@ -8353,6 +9149,7 @@ function _r2ScanDetails(m, explain, fold) {
     + (Object.keys(req).length > 1 ? ' (' + Object.entries(req).map(([k, v]) => k + ' ' + nfmt(v)).join(', ') + ')' : '')]);
   if (m.connections_opened != null) rows.push([t('rp.d.connections'), nfmt(m.connections_opened)]);
   if (m.pages_from_cache != null) rows.push([t('rp.d.kept'), nfmt(m.pages_from_cache)]);
+  if (SiteFiles.row(m)) rows.push(SiteFiles.row(m));
   if (a.rate_avg_per_minute) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
   if (a.refusals) rows.push([t('rp.d.refusals'), nfmt(a.refusals)]);
   if (a.pauses) rows.push([t('rp.d.pauses'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);
@@ -8365,6 +9162,7 @@ function _r2ScanDetails(m, explain, fold) {
   }
   if (m.scan_duration_seconds != null) rows.push([t('rp.d.total'), _r2Dur(m.scan_duration_seconds)]);
   if (m.pages_indexed != null) rows.push([t('rp.d.indexed'), nfmt(m.pages_indexed) + (m.search_partial ? ' ' + t('rp.d.indexed_partial') : '')]);
+  if (ScanArchive.sum(m)) rows.push([t('arc.n.sum'), ScanArchive.sum(m)]);
   // Common Crawl, kept apart from the archive.org figures above.
   rows.push(..._r2CcDetails(m));
   const failed = _r2SourcesFailed(m);
@@ -8378,6 +9176,7 @@ function _r2ScanDetails(m, explain, fold) {
     + `</details>`;
 }
 
+let _r2HeaderJob = null;       // the header is drawn before _r2 holds the report
 function renderResultsHeader(info) {
   $('res-domain').textContent = info.name;
   const st = $('res-status');
@@ -8486,12 +9285,13 @@ function renderResultsHeader(info) {
        unread, cuts, a stale index) stays in view, one quiet line each. */
     const second = _r2SecondFacts(info, paths);
     const short = _r2ShortNote(m);
-    el.innerHTML =
-      `<div class="meta-list rm-line">`
+    el.innerHTML = Demo.note(_r2HeaderJob)
+      + `<div class="meta-list rm-line">`
       + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : found ? t('rp.pages_read').replace('{b}', n(found)) : t('rp.pages_read_n')).replace('{a}', n(scr)))}</span>` : '')
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
       + second
       + `</div>`
+      + ScanArchive.note(m)
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
       + _r2CutNote(m) + _r2StaleNote(m)
@@ -8504,7 +9304,7 @@ function renderResultsHeader(info) {
     if (crawl.total_snapshots) parts.push(crawl.total_snapshots + ' snapshots');
     if (crawl.pages_downloaded) parts.push(crawl.pages_downloaded + ' pages');
     if (info.total_findings) parts.push(info.total_findings + ' findings');
-    el.innerHTML = esc(parts.join('  .  ')) + (info.kept || '');
+    el.innerHTML = esc(parts.join('  .  ')) + (info.kept || '') + ScanArchive.note(m, true);
   }
 }
 
@@ -8539,10 +9339,10 @@ const CAT_DESCRIPTIONS = {
   assets: 'Static asset files (JS, CSS, images) referenced by the site.',
   social_profiles: 'Linked social-media profiles.',
   technologies: 'Detected CMS, frameworks and libraries, and how the stack changed over time.',
-  persons: 'Named individuals from bylines, meta and JSON-LD. Pivot to LinkedIn, breaches and org charts.',
+  persons: 'People the pages name: bylines, JSON-LD, legal notices, team pages, tables, signatures. Pivot to LinkedIn, breaches and org charts.',
   phones: 'Phone numbers found across the archived pages.',
-  organizations: 'Organizations declared in JSON-LD / structured data.',
-  addresses: 'Postal addresses declared in JSON-LD / structured data.',
+  organizations: 'Organizations declared in JSON-LD, and companies named with their legal form in a legal notice.',
+  addresses: 'Postal addresses declared in JSON-LD or written in the page: a street, a postcode, a town.',
   linked_documents: 'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.',
   html_comments: 'HTML comments in source. Often leak tooling, TODOs and internal notes.',
   meta_info: 'Meta tags: description, author, generator, robots and Open Graph.',
@@ -8584,6 +9384,7 @@ const CAT_DESCRIPTIONS = {
   error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
+  internal_hosts: 'Names of machines that only exist inside a network (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\server\\share), left in links, errors, comments and configurations: what each machine does, how servers are named, the Active Directory domain.',
   cms_components: 'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.',
   js_libraries: 'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.',
   external_resources: 'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.',
@@ -8596,8 +9397,9 @@ const CAT_DESCRIPTIONS = {
   gravatar_hashes: 'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.',
   usernames: 'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.',
   bank_details: 'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.',
+  company_registrations: 'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.',
   invite_links: 'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.',
-  messaging_handles: 'Instant-messaging accounts linked from pages: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.',
+  messaging_handles: 'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.',
   shared_documents: 'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.',
   paste_and_file_hosting: 'Pastes and file drops linked from pages: Pastebin, Gist, JSFiddle, CodePen, Mega (whether its key was in the link, never the key), WeTransfer, MediaFire, dl.free.fr, Nextcloud and ownCloud shares.',
   darknet_addresses: 'Onion services (v3 addresses checked), I2P sites, IPFS content ids and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.',
@@ -8612,6 +9414,7 @@ const CAT_VALUE_TERMS = {
   error_messages: ['value'],
   server_paths: ['value'],
   sensitive_paths: ['value'],
+  internal_hosts: ['value'],
   cms_components: ['value'],
   js_libraries: ['value'],
   external_resources: ['value'],
@@ -8624,6 +9427,7 @@ const CAT_VALUE_TERMS = {
   gravatar_hashes: ['value'],
   usernames: ['value'],
   bank_details: ['value'],
+  company_registrations: ['value'],
   invite_links: ['value'],
   messaging_handles: ['value'],
   shared_documents: ['value'],
@@ -8901,7 +9705,16 @@ function _r2Chip(f) {
   return ` <span class="r2-chip">${esc(_r2Short(word, 28))}</span>`;
 }
 // What a sensitive file is, in the words the list of addresses has for it.
-function _r2KindWord(cat, k) { return (cat === 'sensitive_paths' ? _urlSensLabel(k) : String(k)).replace(/_/g, ' '); }
+function _r2KindWord(cat, k) { return (_r2Word(cat, 'kind', k) || String(k)).replace(/_/g, ' '); }
+// The extractor's own word for a noted field, in the reader's language; ''
+// where what is noted was read on a page, or is a name.
+function _r2Word(cat, field, v) {
+  if (field === 'read_in') return SiteFiles.kind(v);
+  if (field !== (cat === 'persons' ? 'context' : 'kind')) return '';
+  if (cat === 'sensitive_paths') return _urlSensLabel(v);
+  const key = `kw.${cat}.${v}`, w = t(key);
+  return w === key ? '' : w;
+}
 
 function _r2Month(s) {                      // "YYYY-MM" -> month index, or null
   if (!s || typeof s !== 'string') return null;
@@ -9023,7 +9836,7 @@ function renderReport2(info, findings, job) {
   const atTier = (c) => byCat.get(c).filter(_r2RowAtGroup).length;
   // Among the leaks, what opens a door comes before what names a file: a list
   // sorted by size put twelve spreadsheets in front of the keys.
-  const FIRST = ['api_keys', 'assigned_secrets', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_ips', 'server_paths'];
+  const FIRST = ['api_keys', 'assigned_secrets', 'connection_strings', 'url_credentials', 'source_code_leaks', 'jwt_tokens', 'pgp_keys', 'error_messages', 'sensitive_paths', 'cloud_buckets', 'directory_listings', 'internal_hosts', 'internal_ips', 'server_paths'];
   const first = (c) => { const k = _r2Tier(c) === 'LEAK' ? FIRST.indexOf(c) : -1; return k < 0 ? FIRST.length : k; };
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
     .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || first(a) - first(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length
@@ -9163,6 +9976,7 @@ function report2KeyActivate(ev) {
 }
 function report2SetView(v) {
   if (v === 'changes') PageHistory.toList();
+  if (v === 'cards') CardView.toList();
   report2State.view = v; report2State.rows = {}; report2Render(); _r2SyncUrl(true);
   // From the selection bar ("follow in the timeline"), gone in that view.
   _r2Refocus(null, document.querySelector('#r2-query .r2-views [aria-selected="true"]'));
@@ -9230,6 +10044,7 @@ function report2QueryFields() {
   // page in English: the table was then empty.
   const help = document.getElementById('r2-qhelp');
   if (help) help.innerHTML = t('rp.q.help_h');
+  Hints.examples();
   const list = [..._r2Known().counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   box.innerHTML = list.length ? `<h3>${esc(t('rp.q.fields'))}</h3><div class="r2-qfs">`
     + list.map(([k, n]) => `<button type="button" onclick="report2StartField(${jsArg(k)})"><code>${esc(k)}</code> ${nfmt(n)}</button>`).join('') + `</div>` : '';
@@ -9266,14 +10081,17 @@ function _r2UrlQuery() {
   if (s.group && s.view === 'cats') p.set('g', s.group);
   if (s.view === 'urls') { p.set('view', 'urls'); _urlsWriteParams(p); }
   if (s.view === 'changes') { p.set('view', 'changes'); PageHistory.write(p); }
+  if (s.view === 'cards') { p.set('view', 'cards'); CardView.write(p); }
   if (s.openCat && s.openCat !== '__all__') p.set('cat', s.openCat);
   if (s.openCat === 'outgoing_links' && s.outByDomain) p.set('out', 'domains');
   if (s.view === 'activity' && s.tlCmp.length) p.set('cmp', s.tlCmp.join(','));
   const on = _r2InForce();
   if (on.tier) p.set('tier', on.tier);
   if (on.pick) p.set('hl', String(on.pick.i));
-  if (_r2Query()) p.set('q', s.filter.trim());
-  if (_r2Query() && s.filterCat) p.set('in', s.filterCat);
+  // A watched term is not written in an address, which gets copied and sent.
+  const q = Query.without(s.filter, 'term').trim();
+  if (q) p.set('q', q);
+  if (q && s.filterCat) p.set('in', s.filterCat);
   if (s.presence !== 'all') p.set('p', s.presence);
   if (s.period) { p.set('from', String(s.period.from)); p.set('to', String(s.period.to)); }
   if (s.sort && !(s.sort.col === 'level' && s.sort.dir === 'asc')) p.set('sort', (s.sort.dir === 'desc' ? '-' : '') + s.sort.col);
@@ -9309,7 +10127,7 @@ function _r2SyncUrl(push) {
   } catch (_) {}
 }
 const _r2SyncUrlSoon = _debounce(() => _r2SyncUrl(false), 300);
-const R2_GROUPS = ['', 'cat', 'id', 'scan', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
+const R2_GROUPS = ['', 'cat', 'id', 'scan', 'term', 'page', 'host', 'new', 'gone', 'state', 'site', 'shape', 'ext', 'review'];
 const R2_SORTS = ['level', 'occ', 'value', 'cat', 'note', 'page', 'state', 'first', 'last', 'src'];
 // Reads the state out of a query. Everything is checked before it is kept:
 // the address is typed by anyone, and a category name ends up in handlers.
@@ -9321,6 +10139,7 @@ function _r2ReadUrlState(query) {
   s.group = _r2GroupOk(p.get('g')) ? p.get('g') : '';
   s.urls = _urlsReadParams(p);
   PageHistory.read(p);
+  CardView.read(p);
   s.openCat = name(p.get('cat'));
   s.outByDomain = s.openCat === 'outgoing_links' && p.get('out') === 'domains';
   s.tlCmp = (p.get('cmp') || '').split(',').map(name).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).slice(0, R2_CMP_MAX);
@@ -9381,6 +10200,7 @@ const _r2Read = {
   notes: (f) => { const x = _caseOf(f); return x && x.n ? _r2Notes(f).concat([['note', x.n, [x.n]]]) : _r2Notes(f); },
   review: (f) => _caseWords(f),
   scans: (f) => Crossscan.domains(f),
+  terms: (f) => Watch.names(f),
   cat: (f) => _r2CatNames(f.category),
   state: (f) => R2_STATE_WORDS[_r2State(f)],
   level: (f) => R2_LEVEL_WORDS[_r2RowTier(f)],
@@ -9410,7 +10230,7 @@ function _r2Known() {
   for (const f of _r2.findings) for (const [k] of _r2Read.notes(f)) noted.set(k, (noted.get(k) || 0) + 1);
   const cats = {};
   for (const c of new Set([...REPORT2_SCOPE, ..._r2.byCat.keys()])) cats[c] = _r2CatNames(c);
-  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(), scans: Crossscan.known(),
+  return (_r2.known = { counts: noted, noted: [...noted.keys()], cats, states: Object.values(R2_STATE_WORDS).flat(), levels: Object.values(R2_LEVEL_WORDS).flat(), reviews: Object.values(CASE_WORDS).flat(), scans: Crossscan.known(), terms: Watch.known(),
     holds: (text) => _r2.findings.some(f => _r2Read.text(f).includes(text)) });
 }
 /* What the search keeps, worked out once per query and read by every count,
@@ -9460,7 +10280,7 @@ function _r2PageAt(n) {
   const all = _r2.captures || (_r2.captures = []);
   if (all[n]) return all[n];
   const r = _r2.job.pages[n - 1];
-  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || `https://web.archive.org/web/${r[0]}/${r[1]}` };
+  return all[n] = { n, ts: String(r[0]), url: String(r[1]), href: r[2] || Demo.web(_r2.job) + r[0] + '/' + r[1] };
 }
 function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).length : (f.occurrences || 1); }
 
@@ -9873,7 +10693,7 @@ Display.onChange(() => {
   _r2MeasureQuery();
 });
 
-const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-changes', 'changes'], ['r2-vbtn-marks', 'marks']];
+const R2_VIEWS = [['r2-vbtn-cats', 'cats'], ['r2-vbtn-cards', 'cards'], ['r2-vbtn-activity', 'activity'], ['r2-vbtn-urls', 'urls'], ['r2-vbtn-text', 'text'], ['r2-vbtn-changes', 'changes'], ['r2-vbtn-marks', 'marks']];
 // The views that need the server: an offline copy has no tab for them (styles.css).
 const R2_ONLINE = ['text', 'changes'];
 function report2Render() {
@@ -9893,9 +10713,10 @@ function report2Render() {
   // filters. An offline copy has no list to filter.
   document.getElementById('report2')?.classList.toggle('is-urls', report2State.view === 'urls');
   document.getElementById('report2')?.classList.toggle('is-norail', report2State.view === 'urls' && (IS_EXPORT || !(_urlsMeta() || {}).available));
-  document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes'].includes(report2State.view));
+  document.getElementById('report2')?.classList.toggle('is-alone', ['text', 'marks', 'changes', 'cards'].includes(report2State.view));
   const ps = document.getElementById('r2-pagesearch');
   if (ps) ps.hidden = report2State.view !== 'text';
+  if (ps && !ps.hidden && !(document.getElementById('pagesearch-input').value || '').trim()) document.getElementById('pagesearch-results').innerHTML = Hints.pageText();
   const nMarks = document.getElementById('r2-nmarks');
   if (nMarks) nMarks.textContent = (_r2.highlights || []).filter(h => h && h.title).length || '';
   const fi = document.getElementById('r2-filter');
@@ -10232,7 +11053,8 @@ function report2RenderRail() {
   rail.innerHTML =
     `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
-    + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}</div>` : '')
+    + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}${Hints.states()}</div>` : '')
+    + Watch.rail(kept)
     + Crossscan.rail(kept)
     + _caseRail(kept)
     + groups
@@ -10679,7 +11501,7 @@ async function _r2LoadComparable(job) {
     if (!scans.length) return;
     const me = encodeURIComponent(job.url_id);
     pop.innerHTML = `<p class="cmp-pop-h">${esc(t('cmp.pick'))}</p>` + scans.map(s => {
-      const facts = [s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
+      const facts = [s.imported ? t('arc.imported_l') : '', s.pages_scraped != null ? nfmt(s.pages_scraped) + ' ' + t('ms.pages') : '',
         s.total_findings != null ? nfmt(s.total_findings) + ' ' + t('ms.findings') : '',
         s.addresses != null ? nfmt(s.addresses) + ' ' + t('urls.addresses') : ''].filter(Boolean).join(' · ');
       return `<a href="#/compare/${me}/${encodeURIComponent(s.url_id)}"><b>${esc(_cmpWhen(s.completed_at || s.created_at))}</b><span>${esc(facts)}</span></a>`;
@@ -10695,7 +11517,7 @@ function _cmpWhen(iso) {
   if (isNaN(d)) return '';
   return d.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'unknown', 'not_listed'];
+const CMP_ABSENCE = ['newer_than_scan', 'not_reread', 'reread_before', 'reread_after', 'maybe_not_searched', 'other_extractor', 'unknown', 'not_listed'];
 function _cmpAbsence(a) {
   const k = CMP_ABSENCE.includes(a) ? a : 'unknown';
   return `<span class="cmp-abs" title="${escAttr(t('cmp.abs.' + k + '_t'))}">${esc(t('cmp.abs.' + k))}</span>`;
@@ -10735,7 +11557,7 @@ function _cmpScans(d) {
   // The names of the columns go with the cells: a phone has no room for heads.
   const td = (key, v, cls) => `<td${cls ? ` class="${cls}"` : ''} data-l="${escAttr(t(key))}">${v}</td>`;
   const row = (s, which, alone) => `<tr><th scope="row">${esc(t('cmp.' + which))}</th>`
-    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>`)
+    + td('cmp.date', `<a href="#/s/${encodeURIComponent(s.url_id)}">${esc(_cmpWhen(s.completed_at || s.created_at) || s.url_id)}</a>${s.imported ? ` (${esc(t('arc.imported_l'))})` : ''}`)
     + td('cmp.pages', s.pages_scraped != null ? nfmt(s.pages_scraped) : '·', 't-num')
     + (known ? td('cmp.addr', nfmt(both + alone), 't-num') + td('cmp.alone', nfmt(alone), 't-num') : '')
     + td('cmp.span', esc(s.date_first_seen ? `${s.date_first_seen} → ${s.date_last_seen || ''}` : '·'), 't-date') + td('cmp.index_last', esc(s.index_last || '·'), 't-date') + `</tr>`;
@@ -10777,7 +11599,8 @@ function cmpExpand(btn) {
 }
 // Absent because the other scan never read the page, or its index never
 // listed the address: that says how the scans differ, not the site.
-const CMP_SILENT = new Set(['not_reread', 'not_listed']);
+// Nor does the absence of what another version of the extraction read there.
+const CMP_SILENT = new Set(['not_reread', 'not_listed', 'other_extractor']);
 function _cmpRows(kind, list, urls, silent) {
   if (!list || !list.length) return '';
   const g = 'g' + (++_cmpGroup), first = silent ? 0 : CMP_FIRST, rest = list.length - first;
@@ -10787,18 +11610,19 @@ function _cmpRows(kind, list, urls, silent) {
       + `<td class="cmp-c-k">${esc(t('cmp.one.' + kind))}</td>`
       + `<td class="cmp-c-d t-date">${kind === 'changed' ? '' : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
       + `<td class="cmp-c-a">${kind === 'changed' ? _cmpChange(x.changes) : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
-    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : list[0].absence === 'other_extractor' ? 'cmp.silent_x' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
 }
 // What appeared, what is absent with the reasons that say something first,
 // what changed, then in one folded line what the scans did not both read.
 function _cmpTable(c, urls) {
   const rank = (x) => CMP_ABSENCE.indexOf(x.absence) === CMP_ABSENCE.indexOf('reread_after') ? 0 : 1;
-  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence));
+  const heard = (l) => (l || []).filter(x => !CMP_SILENT.has(x.absence)), silent = (l) => (l || []).filter(x => CMP_SILENT.has(x.absence) && x.absence !== 'other_extractor'), version = (l) => (l || []).filter(x => x.absence === 'other_extractor');
   return `<table class="dt cmp-dt"><thead><tr><th scope="col">${esc(t(urls ? 'urls.col.addr' : 'rp.col.value'))}</th><th scope="col" class="cmp-c-k">${esc(t('cmp.col.diff'))}</th>`
     + `<th scope="col" class="cmp-c-d">${esc(t('cmp.col.seen'))}</th><th scope="col" class="cmp-c-a">${esc(t('cmp.col.why'))}</th></tr></thead><tbody>`
     + _cmpRows('appeared', heard(c.appeared), urls) + _cmpRows('disappeared', heard(c.disappeared).sort((x, y) => rank(x) - rank(y)), urls)
     + _cmpRows('changed', c.changed, urls)
-    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true) + `</tbody></table>`;
+    + _cmpRows('appeared', silent(c.appeared), urls, true) + _cmpRows('disappeared', silent(c.disappeared), urls, true)
+    + _cmpRows('appeared', version(c.appeared), urls, true) + _cmpRows('disappeared', version(c.disappeared), urls, true) + `</tbody></table>`;
 }
 const CMP_KINDS = ['appeared', 'disappeared', 'changed', 'unchanged'];
 function _cmpTotals(tt) {
@@ -10848,10 +11672,10 @@ function _cmpUrls(u) {
 }
 function _cmpHTML(d) {
   _cmp.data = d;
-  const f = d.findings || {};
+  const f = d.findings || {}, b = d.before || {}, a = d.after || {}, old = b.captures_recorded === false;
   return `<header class="cmp-head"><h1 class="domain">${esc(d.domain || '')}</h1><p>${esc(t('cmp.title'))}</p></header>`
-    + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
-    + (f.dates_compared === false ? `<p class="cmp-note">${esc(t((d.before || {}).captures_recorded === false ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : '')
+    + Demo.compared((d.before || {}).url_id) + _cmpScans(d) + `<p class="cmp-note">${esc(t('cmp.note'))}</p>`
+    + (old !== (a.captures_recorded === false) ? `<p class="cmp-note">${esc(t(old ? 'cmp.older.before' : 'cmp.older.after'))}</p>` : (b.extractor || null) !== (a.extractor || null) ? `<p class="cmp-note">${esc(t('cmp.extractor'))}</p>` : '')
     + `<section class="tl-sec" id="cmp-findings">${_cmpFindings(f)}</section>`
     + _cmpUrls(d.urls);
 }
@@ -10908,8 +11732,9 @@ function report2RenderMain() {
   const fk = _r2FocusKey();
   if (report2State.view === 'activity') { main.innerHTML = report2TimelineHTML(); _r2Fade(main); _r2Refocus(fk); return; }
   if (report2State.view === 'urls') { main.innerHTML = report2UrlsHTML(); _urlsFetch(false); _r2Fade(main); _r2Refocus(fk); return; }
-  if (report2State.view === 'text') { main.innerHTML = ''; return; }
+  if (report2State.view === 'text') { main.innerHTML = ''; Watch.drawTexts(); return; }
   if (report2State.view === 'changes') { PageHistory.render(); return; }
+  if (report2State.view === 'cards') { CardView.render(); return; }
   if (report2State.view === 'marks') { main.innerHTML = report2MarksHTML(); _r2Refocus(fk); return; }
 
   // Whole-scan empty state: nothing was found in any category. Say so plainly
@@ -11106,8 +11931,8 @@ function _r2Head() {
 }
 const _R2_TD = {
   cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
-  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), v = f.category === 'sensitive_paths' ? _r2KindWord(f.category, own) : own, w = _r2Short(v, 160);
-    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
+  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), word = _r2Word(f.category, _r2.noteCol, own), v = (word || own).replace(/_/g, word ? ' ' : '_'), w = _r2Short(v, 160);
+    return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) && !word ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
   page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
   // Where a row is not a line of cells, both dates are written here, as one
@@ -11133,7 +11958,7 @@ function _r2Rows(list, from) {
     const pages = _r2PagesOf(f), href = pages.length ? pages[pages.length - 1].href : (f.metadata && f.metadata.source_url);
     return head + `<tr class="r2-row${(_caseOf(f) || {}).s === 'aside' ? ' is-aside' : ''}${sel ? ' is-selected' : ''}${_r2.openIdx === i ? ' is-open' : ''}" data-i="${i}">`
       + `<td class="c-sel"><input type="checkbox" class="r2-sel" aria-label="${escAttr(t('rp.sel.v').replace('{v}', () => _r2Short(f.value, 60)))}"${sel ? ' checked' : ''} onclick="report2Select(event)"></td>`
-      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${Crossscan.mark(f)}${_caseMark(f)}</td>`
+      + `<td class="c-val"><span class="r2-val-text"${cut && f.value.length > 24 ? ` title="${escAttr(_r2Short(_writtenValue(f), 1000))}"` : ''}>${_r2Mark(_writtenValue(f))}</span>${_r2Chip(f)}${_r2SrcBadges(f)}${_r2WhyHTML(f)}${SiteFiles.mark(f)}${Crossscan.mark(f)}${Watch.mark(f)}${_caseMark(f)}</td>`
       + cells.map(td => td(f)).join('')
       + `<td class="c-copy"><button class="r2-copy" title="${escAttr(t('Copy'))}" onclick="report2Copy(event)" aria-label="${escAttr(t('Copy'))}">${icon('copy', 'ic-sm')}</button>`
       + (_safeHref(href) ? `<a class="r2-copy src-link" href="${_safeHref(href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t('rp.src.last'))}" aria-label="${escAttr(t('rp.src.last'))}">${icon('external', 'ic-sm')}</a>` : '')
@@ -11183,12 +12008,13 @@ function _r2GroupsOf(f, by) {
   if (by === 'new' || by === 'gone') { const y = String((by === 'gone' ? f.last_seen : f.first_seen) || '').slice(0, 4); return y ? [{ key: y, label: y, query: [by, y] }] : none('rp.g.undated'); }
   if (by === 'review') { const s = (_caseOf(f) || {}).s; return s ? [{ key: s, label: t('cf.' + s), query: ['review', s] }] : [{ key: '~', label: t('cf.none'), last: true, query: ['review', 'none'] }]; }
   if (by === 'scan') return Crossscan.groups(f);
+  if (by === 'term') return Watch.groups(f);
   if (by === 'shape') return facet('shape', 'rp.g.nofield');
   if (by === 'ext') return facet('ext', 'rp.g.noext');
   if (by === 'site') return facet('site', 'rp.g.nosite');
   if (by.startsWith('f:')) {
     const name = by.slice(2), own = _r2Notes(f).find(n => n[0] === name);
-    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short(v.replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
+    return own ? [...new Set(own[2])].slice(0, 100).map(v => ({ key: '=' + v, label: _r2Short((_r2Word(f.category, name, v) || v).replace(/\s+/g, ' '), 160), query: v.length <= 200 && !/[\r\n]/.test(v) ? ['m.' + name, v, true] : null })) : none('rp.g.nofield');
   }
   const p = _r2PagesOf(f)[0], addr = _r2Read.pages(f)[0];
   if (!p || !addr) return none('rp.g.nopage');
@@ -11254,7 +12080,7 @@ function _r2GroupOptions(kind) {
   for (const f of rows) for (const [k] of _r2Notes(f)) has.set(k, (has.get(k) || 0) + 1);
   const fields = [...has].filter(([k, n]) => n > 1 && _r2GroupOk('f:' + k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   if (now.startsWith('f:') && !fields.includes(now.slice(2))) fields.unshift(now.slice(2));
-  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__') && (g !== 'scan' || now === g || Crossscan.any())).map(g => opt(g, t('rp.g.' + g))).join('')
+  return opt('', t('rp.g.none')) + R2_GROUPS.filter(g => g && (g !== 'cat' || kind === '__list__') && (g !== 'scan' || now === g || Crossscan.any()) && (g !== 'term' || now === g || Watch.any())).map(g => opt(g, t('rp.g.' + g))).join('')
     + (fields.length ? `<optgroup label="${escAttr(t('rp.g.fields'))}">${fields.map(k => opt('f:' + k, _noteName(k))).join('')}</optgroup>` : '');
 }
 // A term added to the search from anywhere in the report, or taken out when
@@ -11404,7 +12230,7 @@ function _r2EmptyRow() {
   const why = s.presence === 'live' ? t('none still present')
     : s.presence === 'removed' ? t('none removed')
     : s.presence === 'gone' ? t('nothing in this tab') : t('nothing matches the filter');
-  return `<div class="r2-emptystate">${esc(why)} <button type="button" class="btn-link" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button></div>`;
+  return `<div class="r2-emptystate">${esc(why)} <button type="button" class="btn-link" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button>${Hints.loosen()}</div>`;
 }
 
 // The line over a list: what it is, how many, and what can be done with it.
@@ -11431,7 +12257,7 @@ function report2CatBlock(cat, isEmpty) {
   const note = _r2ShownNote(shown, list.length, total.length);
   const filtered = note ? `<span class="r2-filtered">${esc(note)}</span>` : '';
   const head = `${_r2ListHead(catLabel(cat), list.length, filtered, cat)}
-    ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}
+    ${desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : ''}${Hints.state()}
     ${cat === 'outgoing_links' && total.length ? `<div class="wt-tabs r2-outmode" role="group" aria-label="${escAttr(t('out.mode'))}">
       <button class="wt-tab${report2State.outByDomain ? '' : ' on'}" data-fk="outmode:links" aria-pressed="${!report2State.outByDomain}" onclick="report2OutByDomain(false)">${esc(t('out.links'))}</button>
       <button class="wt-tab${report2State.outByDomain ? ' on' : ''}" data-fk="outmode:domains" aria-pressed="${!!report2State.outByDomain}" onclick="report2OutByDomain(true)">${esc(t('out.domains'))}<span class="wt-tabn">${_r2OutDomains(list).length}</span></button>
@@ -11456,7 +12282,7 @@ function report2ListBlock() {
   const title = _r2Query() ? t('rp.matches') : (s.tier ? _tierName(s.tier) : t('rp.all'));
   const desc = _r2Query() || !s.tier ? '' : t('rp.tier.' + s.tier.toLowerCase());
   const head = _r2ListHead(title, rows.length, note ? `<span class="r2-filtered">${esc(note)}</span>` : '', '__list__')
-    + (desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : '');
+    + (desc ? `<p class="r2-ddesc">${esc(desc)}</p>` : '') + Hints.state();
   if (!rows.length) return `<div class="r2-catblock">${head}${_r2EmptyRow()}</div>`;
   return `<div class="r2-catblock">${head}${_r2Table(rows, '__list__', shown, true)}</div>`;
 }
@@ -11791,12 +12617,12 @@ function _r2FavSrc(f) {
    it, as the server asks for it (favicon_hash._wayback_raw_url). */
 function _r2FavArchived(f) {
   const m = f.metadata || {};
-  const page = /^https:\/\/web\.archive\.org\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
+  const page = /^(?:https:\/\/web\.archive\.org|\/s\/demo)\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(m.source_url || '');
   if (!page) return '';
   let icon = '';
   try { icon = new URL(m.url || f.value || '', page[2]).href; } catch (_) { return ''; }
   if (!/^https?:\/\//.test(icon) || /[\s\\]/.test(icon)) return '';
-  return `https://web.archive.org/web/${page[1]}im_/${icon}`;
+  return `${Demo.web(_r2.job)}${page[1]}im_/${icon}`;
 }
 // The tile of a favicon: its kept image, or the placeholder. Either way a
 // link to the archived icon when there is one, opened only by a click.
@@ -11805,7 +12631,7 @@ function _r2FavTile(f, cls) {
   const img = src
     ? `<img class="r2-favimg" src="${escAttr(_r2FavSrc(f))}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="r2-favph" style="display:none">${icon('globe')}</span>`
     : `<span class="r2-favph">${icon('globe')}</span>`;
-  const said = t(src ? 'fav.open' : 'fav.notkept');
+  const said = Demo.say(src ? 'fav.open' : 'fav.notkept');
   return arch
     ? `<a class="r2-favico${cls ? ' ' + cls : ''}" href="${_safeHref(arch)}" target="_blank" rel="noopener noreferrer" title="${escAttr(said)}" aria-label="${escAttr(said)}">${img}</a>`
     : `<span class="r2-favico${cls ? ' ' + cls : ''}"${src ? '' : ` title="${escAttr(t('fav.notkept_nolink'))}"`}>${img}</span>`;
@@ -11942,6 +12768,8 @@ function renderV2InLegacyView(job) {
           <a href="/api/s/${uid}/export.csv" download onclick="report2CaseExport(event, 'csv')"><b>CSV</b><span>${esc(t('export.csv_d'))}</span></a>
           <a href="/api/s/${uid}/export.jsonl" download onclick="report2CaseExport(event, 'jsonl')"><b>JSON Lines</b><span>${esc(t('export.jsonl_d'))}</span></a>
           <span class="wt-menu-sep"></span>
+          ${Demo.on(job) || job.can_publish === false ? '' : `<button type="button" class="wt-menu-b" onclick="ScanArchive.save()"><b>${esc(t('arc.name'))}…</b><span>${esc(t('arc.name_d'))}</span></button>
+          <span class="wt-menu-sep"></span>`}
           ${[['report', t('exp.fmt.report'), t('exp.fmt.report_d')], ['stix', 'STIX 2.1', t('exp.fmt.stix_d')], ['misp', 'MISP', t('exp.fmt.misp_d')]].map(([k, name, d]) => `<button type="button" class="wt-menu-b" onclick="openExportDrawer(${jsArg(k)})"><b>${esc(name)}…</b><span>${esc(d)}</span></button>`).join('')}
           <span class="wt-menu-sep"></span>
           <a id="v2-exp-urlscsv" href="/api/s/${uid}/urls.csv" download hidden><b>${esc(t('urls.exp.csv'))}</b><span>${esc(t('urls.exp.csv_d'))}<span id="v2-exp-urls-filtered" hidden> ${esc(t('urls.exp.filtered'))}</span></span></a>
@@ -11959,6 +12787,7 @@ function renderV2InLegacyView(job) {
   }
 
   // Header (domain + meta), then the new two-view master-detail report.
+  _r2HeaderJob = job;
   renderResultsHeader(info);
   // Reset per-scan report state so a freshly opened scan starts clean: a
   // period, a selection or a highlight of another scan names values this one
@@ -11987,6 +12816,7 @@ function renderV2InLegacyView(job) {
   report2State.favAll = false;
   report2State.urls = _urlsBlank();
   PageHistory.read(new URLSearchParams());
+  CardView.read(new URLSearchParams());
   exportSkipCats = new Set();
   exportPick = null;
   _urls = { key: null, items: [], next: null, total: 0, seq: _urls.seq + 1, timer: null, open: new Set(), error: '' };
@@ -12003,6 +12833,7 @@ function renderV2InLegacyView(job) {
   _caseExportLine();
   if (!IS_EXPORT) _r2LoadComparable(job);
   Crossscan.load(job);
+  Watch.load(job);
 
   // Switch active view
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -12016,10 +12847,12 @@ function renderV2InLegacyView(job) {
 // makes keystroke-by-keystroke search stop thrashing 5000-row filters.
 function _debounce(fn, ms = 150) {
   let t = null;
-  return (...args) => {
+  const later = (...args) => {
     if (t) clearTimeout(t);
     t = setTimeout(() => { t = null; fn.apply(null, args); }, ms);
   };
+  later.cancel = () => { clearTimeout(t); t = null; };
+  return later;
 }
 
 function makeSourceLink(f) {
@@ -12179,7 +13012,7 @@ function _exportInput() {
   }
   const states = Object.fromEntries(Object.entries(R2_PRESENCE).map(([k, v]) => [v, k]));
   return {
-    scan: job, list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
+    scan: job, link: Demo.inFile(job), invented: Demo.on(job), list, pick, total: (allFindings || []).length, aside: left, skipped: [...new Set(rows.map(f => f.category))].filter(c => exportSkipCats.has(c)),
     by: exportFormat === 'misp' ? '' : exportOrg.trim(), tlp: _exportTlp(), notes: !!(document.getElementById('exp-notes') || {}).checked,
     review: _caseOf, value: _wholeValue, label: catLabel, proof: _r2Proof, say: _r2StateSay,
     // Not what only means something in WayTrace (how it was found, its level),
@@ -12307,7 +13140,7 @@ function formatExport(findings, format) {
    for somebody else are built a few milliseconds at a time, and the buttons
    wait meanwhile: a second press would build it twice. */
 async function _exportFile() {
-  const domain = document.getElementById('res-domain').textContent || 'waytrace', fmt = exportFormat;
+  const domain = Demo.fileName(document.getElementById('res-domain').textContent || 'waytrace'), fmt = exportFormat;
   if (!_exportCase()) {
     const data = buildExportData();
     return { parts: [formatExport(data, fmt)], n: data.length, name: `${domain}-findings.${fmt === 'markdown' ? 'md' : fmt}`,
@@ -12356,7 +13189,7 @@ function printExport(ev) {
     sheet.innerHTML = (await CaseExport.build('sheet', x)).parts.join('');
     document.body.classList.add('is-sheet');
     const title = document.title;
-    document.title = `${x.scan.domain || 'waytrace'}-report`;   // the name a browser gives the PDF
+    document.title = `${Demo.fileName(x.scan.domain || 'waytrace')}-report`;   // the name a browser gives the PDF
     window.addEventListener('afterprint', () => { document.body.classList.remove('is-sheet'); sheet.innerHTML = ''; document.title = title; }, { once: true });
     window.print();
   });
@@ -12548,7 +13381,9 @@ function _caseHTML(f) {
     + `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:note" aria-expanded="${open}" onclick="report2CaseNoteOpen()">${esc(t('cf.note'))}</button></div>`
     + (open ? `<textarea class="input fd-case-n" id="fd-case-n" data-i="${Number(i)}" rows="3" maxlength="${CaseFile.NOTE_MAX}" aria-label="${escAttr(t('cf.note_l'))}" oninput="report2CaseNoteSoon(this)" onblur="report2CaseNote(this)" onkeydown="report2CaseNoteKey(event)">${esc((x && x.n) || '')}</textarea>` : '')
     + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(t('cf.refused'))}</p>` : '')
-    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>` : '');
+    // Before the first use, what the buttons do; the keys only where there is a keyboard.
+    + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>`
+      : _caseUsed() ? '' : `<p class="fd-note">${esc(t('hint.case'))}<span class="fd-keys"> ${esc(t('hint.case_keys'))}</span></p>`);
 }
 function _caseDraw() {
   const f = _r2.findings[_r2.openIdx], box = document.getElementById('fd-case');
@@ -12566,7 +13401,7 @@ function _caseChanged(list, writing) {
   _caseExportLine();
   if (report2State.group === 'review' || _r2Query()) { report2Render(); return; }
   for (const f of list || []) document.querySelectorAll(`#r2-main .r2-row[data-i="${Number(_r2.idx.get(f))}"]`).forEach(r => {
-    r.querySelector('.r2-rev:not(.r2-across)')?.remove();
+    r.querySelector('.r2-rev:not(.r2-across, .r2-watch)')?.remove();
     r.querySelector('.c-val')?.insertAdjacentHTML('beforeend', _caseMark(f));
     r.classList.toggle('is-aside', (_caseOf(f) || {}).s === 'aside');
   });
@@ -12636,7 +13471,8 @@ window.addEventListener('storage', (ev) => {
 function _caseExportLine() {
   const box = document.getElementById('v2-exp-case');
   if (!box) return;
-  const n = _caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0;
+  // The decisions of the cards are written in a saved report only.
+  const n = (_caseUsed() ? _r2.findings.reduce((k, f) => k + (_caseOf(f) ? 1 : 0), 0) : 0) + (_r2.case ? _r2.case.links().length : 0);
   box.hidden = !n;
   const label = document.getElementById('v2-exp-case-l');
   if (label) label.textContent = t('cf.export').replace('{n}', nfmt(n));
@@ -12782,21 +13618,23 @@ function _fdBackShown() {
 function _fdOutside(f) {
   if (!_r2.secrets) _r2.secrets = Pivots.secretsOf(_r2.findings);
   const own = _r2PivotCtx().domain, org = (_r2.byCat.get('organizations') || [])[0], at = (_r2Read.pages(f)[0] || '').split('/')[0];
-  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets });
+  const list = Pivots.outside(f, { domain: own, org: org ? org.value : '', page: at ? { host: at } : null, secrets: _r2.secrets })
+    // Of the sample, neither the archive nor the site: there is nothing there.
+    .filter(l => !Demo.here() || !['wayback', 'target'].includes(l.service));
   const none = t('pv.none.' + (Pivots.why(f.category) || 'local'));
   const links = list.filter(l => l.nature !== 'target'), mine = list.filter(l => l.nature === 'target');
   const row = (l) => { const name = l.name && l.service !== 'entra' ? l.name : t('pv.s.' + l.service);
     return `<tr><td><a href="${_safeHref(l.url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a></td><td>${esc(t('pv.l.' + l.learns))}</td></tr>`; };
   const copy = (l) => `<tr><td><button type="button" class="btn-link" data-copy="${escAttr(l.url)}" onclick="report2CopyThis(this)" title="${escAttr(l.url)}">${esc(t('pv.copy'))}</button></td><td>${esc(t('pv.l.target'))}</td></tr>`;
   return `<section><h3>${esc(t('pv.out'))}</h3>`
-    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}</p>` : `<p class="fd-say">${esc(none)}</p>`)
+    + (links.length ? `<p class="fd-note">${esc(t('pv.out.note'))}${Demo.here() ? ' ' + esc(t('demo.out')) : ''}</p>` : `<p class="fd-say">${esc(none)}</p>`)
     + (list.length ? `<table class="fd-out"><thead><tr><th scope="col">${esc(t('pv.out.service'))}</th><th scope="col">${esc(t('pv.out.learns'))}</th></tr></thead><tbody>${links.map(row).join('')}${mine.map(copy).join('')}</tbody></table>` : '')
     + `</section>`;
 }
 
 /* What the extractor noted, by the name it gave it. A value is a filter on
    itself, a list has a line for each of its values. */
-const _r2IsArchive = (u) => /^https:\/\/web\.archive\.org\/web\/\d/.test(String(u || ''));
+const _r2IsArchive = (u) => /^(?:https:\/\/web\.archive\.org|\/s\/demo)\/web\/\d/.test(String(u || ''));
 function _notedBeside(f) {
   const own = String(f.value);
   // A list of several stands for the first of them, kept beside it.
@@ -12808,11 +13646,11 @@ function _notedBeside(f) {
 function _fdNotes(f, line) {
   return _notedBeside(f).map(([k, , parts]) => {
     const some = _fdAll ? parts : parts.slice(0, 12);
-    return line(_noteName(k), some.map(v => _fdNote(k, v)).join('')
+    return line(_noteName(k), some.map(v => _fdNote(k, v, _r2Word(f.category, k, v))).join('')
       + (some.length < parts.length ? `<button type="button" class="btn-link" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(parts.length)))}</button>` : ''));
   }).join('');
 }
-function _fdNote(k, v) {
+function _fdNote(k, v, word) {
   if (v === 'true') return esc(t('note.yes'));
   if (k === 'index_answer') return esc(t(v === 'copy' ? 'note.index.copy' : 'note.index.never'));
   const s = String(v), flat = s.length <= 200 && !/[\r\n]/.test(s), when = /\.(exp|iat|nbf|auth_time)$/.test(k) && /^\d{9,10}$/.test(s) ? new Date(Number(s) * 1000).toISOString().slice(0, 10) : '';
@@ -12820,7 +13658,7 @@ function _fdNote(k, v) {
   // An address is most often the target's own, its site or its console at a
   // provider: opening it writes the reader's visit in its logs.
   const piece = Query.term('m.' + k, s, true);
-  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}"><code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code></button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}">${word ? esc(word) : `<code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code>`}</button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
     + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
 }
 
@@ -12834,7 +13672,7 @@ function renderFindingDrawer(finding) {
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
 
   let out = `<div class="fd-val"><code class="fd-hero-value">${esc(_writtenValue(f))}</code>`
-    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button><div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
+    + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button>${Watch.button(f)}<div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
@@ -12842,6 +13680,7 @@ function renderFindingDrawer(finding) {
     + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
     + line(t('ph.fd.page'), PageHistory.linkOf(f))
+    + line(t('cd.fd'), CardView.linkOf(f))
     + _fdNotes(f, line)
     + line(t('note.copy_url'), _safeHref(m.copy_url) && _r2IsArchive(m.copy_url) ? `<a href="${_safeHref(m.copy_url)}" target="_blank" rel="noopener noreferrer">${esc(m.copy_at || t('rp.src.page'))}</a>` : '')
     + `</dl>` + (_r2SrcDetail(f) || '');
@@ -12855,9 +13694,9 @@ function renderFindingDrawer(finding) {
       + line('Shodan', shodan !== null ? `<code class="fd-hash-v">${esc(String(shodan))}</code>` : '') + `</dl></section>`;
   }
 
-  // The other scans that have it, what links it to others in this one, then
+  // The watched terms it holds, the other scans that have it, what links it to others in this one, then
   // where to look it up, then what stood beside it.
-  out += Crossscan.section(f, _fdAll);
+  out += Watch.section(f, _fdAll) + Crossscan.section(f, _fdAll);
   const groups = _fdGroups(f), ids = groups.filter(g => g.kind === 'id'), rest = groups.filter(g => g.kind !== 'id');
   _r2.fdGroups = ids.concat(rest);
   if (ids.length) out += `<section>${h('pv.id')}${_fdGroupsHTML(ids, 0, true)}</section>`;
@@ -13134,7 +13973,7 @@ function _histRow(s, again, axis) {
     // How much each scan found and read (/api/local-scans, from its meta).
     + `<td role="cell" class="c-num c-values">${num(s.findings == null && s.pages === 0 && s.status === 'completed' ? 0 : s.findings, 'tb.u_values')}</td>`
     + `<td role="cell" class="c-num c-pages">${num(s.pages, 'tb.u_pages')}</td>`
-    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status)}</td>`
+    + `<td role="cell" class="c-status">${_scanStatusHTML(s.status, s.imported)}</td>`
     + `<td role="cell" class="c-when"${dur ? ` title="${escAttr(t('took') + ' ' + dur)}"` : ''}>${esc(day)} <span class="hist-h">${esc(hour)}</span></td>`
     + `<td role="cell" class="c-act">${s.status === 'failed' ? `<a class="btn btn-ghost btn-sm" href="#/scope/${encodeURIComponent(s.domain || '')}">${esc(t('Try again'))}</a>` : ''}`
     + _scanActionsCell(s.url_id, t('Delete scan')) + `</td></tr>`;
@@ -13187,7 +14026,7 @@ async function renderMyScans() {
   if (!_hist.items.length && !q) {
     host.innerHTML = `<div class="hist-empty"><h2 class="sec-h">${esc(t('No scans yet.'))}</h2>`
       + `<p>${esc(t('hist.empty'))}</p>`
-      + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a></div>`;
+      + `<a class="btn btn-primary" href="#/">${esc(t('Run a scan'))}</a> <a class="btn" href="#/s/${Demo.ID}">${esc(t('home.sample.open'))}</a></div>`;
     return;
   }
   // One field: the scans whose domain has that text, then the values that do.
@@ -13278,11 +14117,14 @@ function _pageSearchCoverage(d) {
 // made is dropped, or the pages of the first word stood under the second.
 let _pageSearchSeq = 0;
 async function runPageSearch() {
+  // Asked for now, by Enter: the one the typing had put off would draw the
+  // same list again, under the reader.
+  debouncedPageSearch.cancel();
   const box = document.getElementById('pagesearch-results');
   const q = (document.getElementById('pagesearch-input').value || '').trim();
   const seq = ++_pageSearchSeq, late = () => seq !== _pageSearchSeq;
   if (!box) return;
-  if (!q || !publicScanUrlId) { box.innerHTML = ''; return; }
+  if (!q || !publicScanUrlId) { box.innerHTML = Hints.pageText(); return; }
   box.innerHTML = `<div class="ps-note">${esc(t('Searching…'))}</div>`;
   try {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(publicScanUrlId) + '/search?q=' + encodeURIComponent(q));
@@ -13298,7 +14140,7 @@ async function runPageSearch() {
     const head = `<div class="ps-count">${esc(t(d.results.length === 1 ? 'rp.text.n1' : 'rp.text.n').replace('{n}', nfmt(d.results.length)))}</div>` + cover;
     box.innerHTML = head + d.results.map((res) => {
       const ts = String(res.timestamp || '');
-      const wb = 'https://web.archive.org/web/' + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
+      const wb = Demo.web(_r2.job) + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
       const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
       return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener noreferrer">`
         + `<div class="ps-hit-head"><span class="ps-hit-url" title="${escAttr(res.url || '')}">${esc(_r2OwnPath(String(res.url || '').replace(/^https?:\/\/(www\.)?/i, '')))}</span><span class="ps-hit-date">${esc(date)}</span></div>`

@@ -36,13 +36,11 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 SIZES = {"desktop": (1440, 900), "phone": (390, 844)}
-STATES = ("fresh", "empty", "seeded", "related", "commoncrawl", "starting", "live")
+STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported")
 
 
 # What every journey may meet without a word.
-EXPECTED = (
-    r"HTTP 404: GET /api/example-scan",      # an instance that keeps no sample report says so
-)
+EXPECTED = ()
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +380,16 @@ class Page:
             if time.monotonic() > deadline:
                 raise Broken("no file was saved")
             await asyncio.sleep(0.05)
+
+    async def give_file(self, css: str, path: Path) -> None:
+        """Choose a file in a field: the window of the system is outside of
+        the page, and cannot be driven."""
+        found = await self.tab.firefox.send("browsingContext.locateNodes", {
+            "context": self.tab.context, "locator": {"type": "css", "value": css}})
+        self.need(found.get("nodes"), f"no field {css}")
+        await self.tab.firefox.send("input.setFiles", {
+            "context": self.tab.context, "element": {"sharedId": found["nodes"][0]["sharedId"]}, "files": [str(path)]})
+        await self._done(f"choose {path.name} in {css}")
 
     async def covered(self, within: str = "body") -> None:
         """Every control on screen can be pressed once scrolled to."""

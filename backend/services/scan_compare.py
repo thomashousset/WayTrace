@@ -26,6 +26,10 @@ URL inventory, see services/url_inventory.attach_pages):
                        and does not say whether it searched it (a scan from
                        before that was recorded), or it did not search a
                        category that also fills this one (scan_scope.py).
+* ``other_extractor``  the other scan read that page with another version of the
+                       extraction (extractor/version.py): it may not know the
+                       value, or no longer take it for one. No change of the
+                       site is proved.
 * ``unknown``          nothing to tell it by: the value has no source page, or
                        the other scan has no record of what it read (a scan
                        from before this record existed).
@@ -42,7 +46,9 @@ judged its presence without the index. Set against a later one, a quarter of
 the values of one same archive had "changed". Between two such scans dates,
 counts and presence are not compared (``dates_compared`` is false): a value has
 changed only if a capture the earlier scan could not see says so, by showing
-it still or by no longer showing it.
+it still or by no longer showing it. The same holds between two versions of
+the extraction, one of which may see a value on captures where the other did
+not.
 
 The URL inventories are compared the same way: an address one index lists
 and the other does not was most often outside the other index's window (a
@@ -61,6 +67,7 @@ from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.helpers import canonicalize_phone_key
 from services.extractor.item_values import item_value
 from services.extractor.link_keys import link_key, resolve
+from services.extractor.names_in_text import person_key
 from services.extractor.presence import PAGE_GONE, REMOVED
 
 # Fields of a finding whose change is reported.
@@ -72,7 +79,7 @@ _URL_FIELDS = (("state", lambda e: e[ui.COL["state"]]),
                ("captures", lambda e: e[ui.COL["captures"]]),
                ("last_ok", lambda e: ui._date((e[ui.COL["last_ok"]] or (None,))[0])))
 
-ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "maybe_not_searched", "unknown")
+ABSENCES = ("newer_than_scan", "not_reread", "reread_before", "reread_after", "maybe_not_searched", "other_extractor", "unknown")
 
 
 def _month(value) -> str | None:
@@ -107,8 +114,14 @@ def _by_capture(scan: dict) -> bool:
     return scan.get("pages") is not None or "last_read" in (scan.get("meta") or {})
 
 
+def _extractor(scan: dict) -> int | None:
+    """The version of the extraction; None up to 3.1, which did not say."""
+    version = (scan.get("meta") or {}).get("extractor")
+    return version if isinstance(version, int) and not isinstance(version, bool) else None
+
+
 def _dated_alike(before: dict, after: dict) -> bool:
-    if _by_capture(before) == _by_capture(after):
+    if _by_capture(before) == _by_capture(after) and _extractor(before) == _extractor(after):
         return True
     # One that found nothing (no page to read) has nothing dated otherwise.
     return not all(any((side.get("results") or {}).get(c) for c in ALL_CATEGORIES) for side in (before, after))
@@ -155,6 +168,8 @@ def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: boo
         return "not_reread"
     if not sure:
         return "maybe_not_searched"
+    if _extractor(scan) != _extractor(other):
+        return "other_extractor"
     read = ui._date(mark[1])
     last = day or _month(item.get("last_seen"))
     if read and last and read[:len(last)] >= last:
@@ -184,6 +199,8 @@ def _known_by(category: str, item: dict, value: str, domain: str, judged: bool) 
         # "/robots.txt" was one document on whatever host, up to 3.0.
         where = (item.get("address") if judged else None) or value
         return link_key(resolve(f"http://{domain}/", where) or value).lower()
+    if category == "persons":
+        return person_key(value)
     if category == "phones":
         return canonicalize_phone_key(re.sub(r"[^\d]", "", value)) or value
     if category == "html_comments":
@@ -361,8 +378,12 @@ def _side(scan: dict) -> dict:
         "reads_recorded": bool(inv) and inv.get("pages") is not None,
         # Whether it kept the captures it read, by which it dates and counts.
         "captures_recorded": _by_capture(scan),
+        # The version of the extraction, None up to 3.1.
+        "extractor": _extractor(scan),
         # Whether it recorded which categories it searched.
         "categories_recorded": isinstance(meta.get("categories_searched"), list),
+        # Read from a file: what it says is not proved (scan_archive.py).
+        "imported": bool(meta.get("imported")),
     }
 
 

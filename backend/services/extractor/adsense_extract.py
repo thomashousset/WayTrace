@@ -13,7 +13,7 @@ Analytics & trackers category, so they are not duplicated here.
 """
 from __future__ import annotations
 
-from .patterns import ADMOB_RE, ADSENSE_PUB_RE, ADSENSE_SLOT_RE
+from .patterns import ADMOB_RE, ADSENSE_OLD_CLIENT_RE, ADSENSE_PUB_RE, ADSENSE_SLOT_RE
 
 
 def extract_adsense_ids(html: str) -> list[dict]:
@@ -38,6 +38,10 @@ def extract_adsense_ids(html: str) -> list[dict]:
         _add("admob", match.group(0))
     for match in ADSENSE_PUB_RE.finditer(html):
         _add("adsense_publisher", match.group(0))
+    # Before 2009 or so the same account was written without "ca-": the two
+    # are one publisher, under the form every later page has.
+    for match in ADSENSE_OLD_CLIENT_RE.finditer(html):
+        _add("adsense_publisher", f"ca-{match.group(1)}")
     for match in ADSENSE_SLOT_RE.finditer(html):
         _add("ad_slot", match.group(1))
 

@@ -46,7 +46,7 @@ def F(types, required=True, enum=None):
 
 TRUNCATION_REASONS = ("scrape_budget", "incomplete", "extract_budget")
 FAILURE_CODES = ("archive_paused", "cdx_refused", "cdx_timeout", "cdx_error", "cdx_malformed",
-                 "scan_timeout", "restart_loop", "unexpected",
+                 "tls_untrusted", "scan_timeout", "restart_loop", "unexpected",
                  # A scan of Common Crawl alone (routers/scan._CC_FAILURES).
                  "commoncrawl_paused", "commoncrawl_blocked", "commoncrawl_unreachable",
                  "commoncrawl_disabled")
@@ -79,6 +79,8 @@ META = {
     "pages_indexed": F((INT, NULL)),
     "search_partial": F(BOOL),
     "text_lines": F(BOOL),
+    "extractor": F(INT),
+    "demo": F(BOOL, required=False),
     "requests_sent": F((INT, NULL)),
     "connections_opened": F((INT, NULL)),
     "pages_redated": F(INT),
@@ -101,6 +103,10 @@ META = {
     "urls": F(OBJ),
     # Only where pages are kept on disk (services/page_cache.py).
     "pages_from_cache": F(INT, required=False),
+    # Only on a scan asked to read them (services/site_files.py).
+    "site_files": F(OBJ, required=False),
+    # Only on a scan read from a file (services/scan_archive.py).
+    "imported": F(OBJ, required=False),
     # Only on a scan that read Common Crawl (services/sources.py).
     "source": F(STR, required=False, enum={"commoncrawl", "both"}),
     "sources": F(LIST, required=False),
@@ -133,7 +139,7 @@ META_COMMONCRAWL = {
 # The meta of a completed scan whose index held no usable page.
 META_EMPTY_KEYS = {"domain", "total_snapshots_found", "snapshots_analyzed", "pages_scraped", "pages_failed",
                    "pages_deduped", "pages_attempted", "truncated", "truncation_reason", "date_first_seen",
-                   "date_last_seen", "categories_searched", "scan_duration_seconds", "timings", "archive", "urls"}
+                   "date_last_seen", "extractor", "categories_searched", "scan_duration_seconds", "timings", "archive", "urls"}
 
 META_EXTRACTION = {
     "pages_truncated": F(INT),
@@ -186,6 +192,8 @@ FINDING = {
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
     "pages": F(STR, required=False),
+    # Only when a file of the site showed it (services/site_files.py).
+    "read_in": F(LIST, required=False),
     # Only on a scan that read Common Crawl: what each archive saw.
     "sources": F(OBJ, required=False),
 }
@@ -226,6 +234,7 @@ JSONL_SCAN = {
     "limits": F(LIST),
     "duration_seconds": F((NUM, NULL)),
     "findings": F(INT),
+    "demo": F((BOOL, NULL)),
     "pages": F((LIST, NULL)),
 }
 

@@ -1,0 +1,26 @@
+{
+ "domain": "voilerie-tremazan.example",
+ "tld": "com",
+ "path": "/informations-legales",
+ "date": "20101018",
+ "about": "French Magento shop: head office and warehouse, premium number, SIREN with dots, IBAN for transfers.",
+ "expect": {
+  "organizations": ["Voilerie Trémazan SA"],
+  "french_business_ids": ["siren:299495556", "tva:FR27299495556"],
+  "phones": ["+33261910120", "+33820000142"],
+  "emails": ["sav@voilerie-tremazan.example", "compta@voilerie-tremazan.example"],
+  "persons": ["Gwénaël Tréguier"],
+  "bank_details": ["FR7699999004170003187456264"],
+  "addresses": ["9 quai de la Douane 29200"],
+  "analytics_trackers": ["UA-9945523-1"],
+  "linked_documents": ["CGV-2010.pdf"]
+ },
+ "either": {
+  "addresses": ["Kerlaran 29810"]
+ },
+ "never": {
+  "persons": ["Service Après", "Conditions Générales", "Port Moulin"],
+  "phones": ["99999 00417", "31874562"],
+  "french_business_ids": ["siret:99999004170003"]
+ }
+}

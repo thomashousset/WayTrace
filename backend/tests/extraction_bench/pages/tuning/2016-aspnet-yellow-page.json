@@ -1,0 +1,23 @@
+{
+ "domain": "extranet.gavelmoor.example",
+ "tld": "com",
+ "path": "/Orders/List.aspx",
+ "date": "20160203",
+ "about": ".NET yellow error page: stack trace, developer's machine account, SQL server name, UNC share.",
+ "expect": {
+  "server_paths": ["C:\\Users\\nhargreaves\\Source\\Extranet\\Orders\\List.aspx.cs", "\\\\GMFILE02\\deploy$"],
+  "internal_hosts": ["GMSQL01.corp.gavelmoor.local", "GMFILE02"],
+  "internal_ips": ["10.40.7.18"]
+ },
+ "either": {
+  "subdomains": ["extranet.gavelmoor.example"],
+  "usernames": ["nhargreaves", "svc_extranet"],
+  "internal_hosts": ["GMSQL01"],
+  "server_paths": ["C:\\Users\\nhargreaves\\Source\\Extranet\\Data\\Repo.cs"]
+ },
+ "never": {
+  "internal_ips": ["4.6.1055.0", "4.0.30319"],
+  "phones": ["4.0.30319"],
+  "persons": ["Server Error", "Stack Trace"]
+ }
+}

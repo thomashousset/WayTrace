@@ -1,0 +1,24 @@
+{
+ "domain": "lists.kestrel-os.example",
+ "tld": "org",
+ "path": "/pipermail/kestrel-dev/2006-March/004417.html",
+ "date": "20060322",
+ "about": "Mailman archive: the sender written 'x at y', quoted text, a signature.",
+ "expect": {
+  "emails": ["dana.whitlow@kestrel-os.example", "ptk@marlin-embedded.example"],
+  "persons": ["Dana Whitlow", "Petr Koudelka"],
+  "phones": ["+441632960121"],
+  "internal_ips": ["192.168.14.7"]
+ },
+ "either": {
+  "emails": ["kestrel-dev@lists.kestrel-os.example"],
+  "subdomains": ["lists.kestrel-os.example"],
+  "organizations": ["Marlin Embedded Ltd"],
+  "internal_hosts": ["buildbox"]
+ },
+ "never": {
+  "emails": ["look@the.example"],
+  "phones": ["20060322104412"],
+  "persons": ["Next Message", "Previous Message"]
+ }
+}

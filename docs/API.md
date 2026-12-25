@@ -51,7 +51,7 @@ are paused, or `"archive_busy_local"` while another WayTrace process of this
 machine (a command-line scan) has its turn with archive.org, both with
 `retry_after` in seconds; `502` when the index could not be read, with
 `detail.error` one of `cdx_refused` (archive.org does not serve this domain),
-`cdx_malformed`, `cdx_timeout`, `cdx_error`, `unexpected`, and a sentence in
+`cdx_malformed`, `cdx_timeout`, `cdx_error`, `tls_untrusted`, `unexpected`, and a sentence in
 `detail.message`.
 
 **Another archive.** With `COMMONCRAWL_ENABLED` set (`/api/service-status`
@@ -95,6 +95,33 @@ address runs at a time; a second one waits for it. With the switch off, a
 `error: "commoncrawl_disabled"`. `selected_snapshots` is refused with another
 source (`422`, `error: "selection_unsupported"`).
 
+### POST /api/scan/files
+
+Which scripts, `robots.txt` and sitemaps a scan would read with
+`config.site_files`, and what it takes from its pages. The body is the one of
+`POST /api/scan`, `selected_snapshots` included; nothing is queued. Read from
+the capture index this server already holds: archive.org is asked nothing.
+
+```json
+{
+  "domain": "example.com", "requests": 625, "pages": 613, "files": 12,
+  "by_kind": { "script": 7, "robots": 3, "sitemap": 2 },
+  "pages_left_out": 12, "candidates": 12,
+  "left_out": { "same_content": 383, "library": 1 },
+  "reason": null,
+  "chosen": [ { "timestamp": "20181103101500", "url": "https://www.example.com/assets/config.js", "kind": "script" } ],
+  "listed": 12
+}
+```
+
+`requests` is the number of captures the scan asks for, the same with the option
+as without. `candidates` counts the contents worth reading, `left_out` those
+that are not, by reason (`same_content`, `library`, `vendor`), and `chosen`
+lists 200 files at most. When none is read, `reason` says why: `none` (nothing
+to read in the index), `few_pages` (under five pages), `old_index` (the index
+kept here was read before the files were listed in it; it is not asked again),
+`no_index`, `commoncrawl`. `422` when `config.site_files` is not set.
+
 ### POST /api/scan
 
 Submit a full scan. Returns immediately with a job id and the public `url_id`
@@ -111,7 +138,8 @@ of the future report; the scan itself runs through the queue.
     "date_to": "2026-01",
     "exclude_keywords": ["blog"],
     "categories": ["emails", "subdomains"],
-    "source": "wayback"
+    "source": "wayback",
+    "site_files": false
   }
 }
 ```
@@ -126,6 +154,9 @@ Dates are `YYYY-MM`. `source` is the archive read:
 `"wayback"` (the default), and, only when `COMMONCRAWL_ENABLED` is set,
 `"commoncrawl"` or `"both"` (one report from the two archives; see
 [ARCHITECTURE.md](ARCHITECTURE.md#common-crawl-a-second-archive-off-by-default)).
+`site_files` (false by default) also reads scripts, `robots.txt` and sitemaps, in
+the place of one page in five at most and never on top of them; a recent scan
+kept is then not handed back in place of a new one.
 Two more fields sit beside `config`:
 
 - `force` (boolean): scan again even though a recent scan of the domain
@@ -247,6 +278,8 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/export.json` | `tool`, `domain`, `url_id`, `exported_at`, `completed_at`, `meta`, `pages` and `results` as JSON. A failed scan has `meta.error`, and `{}` for `results`. |
 | `GET /api/s/{url_id}/export.jsonl` | JSON Lines (`application/x-ndjson`): a `scan` record, then one `finding` record per line, with the same keys for every category. The format of `python -m waytrace scan --format jsonl`; fields in [SCHEMA.md](SCHEMA.md). |
 | `GET /api/s/{url_id}/export.csv` | Findings as CSV: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source`, `captures`, `presence`, `presence_at`, `proof`: the first capture that shows the value, the last one, and how many do; then `presence`, `presence_at` and `proof`, whether it is still there, the day that settles it and the address of the capture that proves it (empty where nothing is said, and for a scan saved before they were kept, `presence` aside). A value starting with `=`, `+`, `-`, `@`, their full-width forms, a tab or a carriage return is prefixed with an apostrophe so a spreadsheet reads it as text rather than as a formula. That includes international phone numbers and `@handles`. Strip one leading character to get the archived value back, or use `export.json`, which is untouched. |
+| `GET /api/s/{url_id}/export.waytrace` | The whole scan as a WayTrace archive (gzip), to keep it or import it elsewhere: findings, captures, addresses, text of the pages, icons, in clear. `X-WayTrace-Checksum` has its checksum. `409` with `error: "not_archivable"` for a scan that did not complete. See [ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md). |
+| `POST /api/import` | Store the scan of such a file, sent as the body of the request (50 MB at most), under a new id: `{ "url_id", "domain", "case_ignored" }`, the last one `true` when the file also had a case file, which the server does not read. `422` with an `error` code when it is refused, `404` where the import is off. See [ARCHIVE_FORMAT.md](ARCHIVE_FORMAT.md#what-is-refused). |
 | `GET /api/s/{url_id}/urls` | The scan's URL inventory, a page at a time, filtered and sorted. See [URL inventory](#url-inventory). |
 | `GET /api/s/{url_id}/urls.csv` | The same addresses as CSV, every one the filters keep, formulas neutralised as in `export.csv`. |
 | `GET /api/s/{url_id}/urls.txt` | One archived URL per line, for another tool. |
@@ -255,29 +288,46 @@ capability needed. Answers under `/api/s/` are sent with
 | `GET /api/s/{url_id}/changes/diff?address=...&from=...&to=...` | Two captures of a page, line by line. |
 | `GET /api/s/{url_id}/compare?with={url_id}` | What appeared, disappeared and changed between two scans of the domain. See [Comparing two scans](#comparing-two-scans). |
 | `GET /api/s/{url_id}/comparable` | The other scans of the domain this one can be compared with. |
+| `GET /api/s/{url_id}/keys` | The normal form of the findings, for the terms a reader watches. See [Watched terms](#watched-terms). |
+| `GET /api/s/{url_id}/texts` | The text kept of the pages, 40 at a time. See [Watched terms](#watched-terms). |
 | `GET /api/s/{url_id}/elsewhere` | The findings of this scan that the scans of other domains have too. See [Across scans](#across-scans). |
 | `GET /api/s/{url_id}/favicons/{n}` | A favicon the scan downloaded to hash it, kept so the report shows it from this instance rather than from web.archive.org. `n` is the finding's `image` (see [SCHEMA.md](SCHEMA.md)). The body is the icon as archived, sent as `image/png`, `image/gif`, `image/jpeg`, `image/webp` or `image/x-icon`, the type told by its first bytes, with `X-Content-Type-Options: nosniff`. `404` for a number the scan did not keep. |
 | `DELETE /api/s/{url_id}` | Stop the scan if it is queued or running, and permanently delete it, URL inventory, kept favicons, list of captures and index of values included. |
 | `POST /api/search` | The scans that have a value. See [Across scans](#across-scans). |
 | `GET /api/local-scans` | The scans this instance has run and still keeps, newest first, a page at a time. See below. |
-| `GET /api/example-scan` | `url_id` and `domain` of the demo scan named by `EXAMPLE_SCAN_DOMAIN`; `404` when none is configured or it has not been run. |
+| `GET /api/example-scan` | `url_id` and `domain` of the report the home page offers to whoever has not run a scan, and `invented`: `true` for [the sample report](#the-sample-report), `false` for the latest scan of the domain named by `EXAMPLE_SCAN_DOMAIN`. |
+
+### The sample report
+
+Every instance ships a finished report of a site that does not exist,
+`acme-industries.example`, under the id `demo`, and an earlier scan of it,
+`demo-2022`, to compare it with. Every route under `/api/s/{url_id}` answers for
+them as for a scan, without an account. The company, the people, the keys and
+the captures are invented: `meta.demo` is `true`, and the name of a downloaded
+file starts with `waytrace-sample-invented-data-`.
+
+- They are read-only: any method but `GET` answers `403`, code `sample_report`.
+- They are in no list, count, search across scans or purge.
+- The links to captures, on `web.archive.org` for a scan, are paths of the
+  instance here (`/s/demo/web/{timestamp}/{url}`): a page that says the capture
+  is invented and shows the text the sample keeps of it.
 
 The investigation report (Markdown), the STIX 2.1 bundle and the MISP event have
 no endpoint: the page builds them in the browser, because they carry the notes
 of the reader, which are never sent
 ([what the browser exports](SCHEMA.md#what-the-browser-exports)).
 
-The exports, the search, the inventory, the changes, the favicons and the comparison answer `404` for
+The exports, the search, the inventory, the changes, the keys, the texts, the favicons and the comparison answer `404` for
 an unknown scan and `410` for an expired one. They read the saved scan: one
 that is still queued or running has no findings saved yet, and comes out
-empty (the inventory and the changes answer `available: false`).
+empty (the inventory, the changes, the keys and the texts answer `available: false`).
 
 `GET /api/local-scans` takes `limit` (50 by default, 100 at most), `before`
 and `q`. It answers `scans` (`url_id`, `domain`, `status`, `is_published`,
 `created_at`, `completed_at`, `findings`, the number of findings, `pages`,
 the pages read, `first` and `last`, the months of the earliest and latest
-page selected, and `strata`, the outline of the site
-([`meta.strata`](SCHEMA.md#meta)), all `null` while a scan has not finished
+page selected, `imported`, whether it was read from a file, and `strata`, the
+outline of the site ([`meta.strata`](SCHEMA.md#meta)), all `null` but `imported` while a scan has not finished
 and `strata` for the scans made before 3.1; newest first) and `next_before`:
 pass it as
 `before` to get the following page; it is `null` on the last one (a page
@@ -624,6 +674,7 @@ it, from the record of the pages each scan read:
 | `reread_before` | It read that page, at older captures only. |
 | `reread_after` | It read that page at a capture as late as the value's last sighting, or later, and did not find it there. |
 | `maybe_not_searched` | It read that page, but may not have looked for this value: it has nothing in the category and does not say whether it searched it (`categories_recorded` is `false`), or it did not search another category that also fills this one. |
+| `other_extractor` | It read that page with another version of the extraction, which may not know this value, or no longer take it for one. No change of the site is proved. |
 | `unknown` | Nothing to tell it by: no source page, or a scan from before this record existed. |
 
 A category one of the two scans did not search (its launch or its instance
@@ -642,15 +693,16 @@ those its version had. What these do not tell is said by `maybe_not_searched`.
   "before": { "url_id": "...", "created_at": "...", "completed_at": "...", "pages_scraped": 240,
               "snapshots_analyzed": 240, "date_first_seen": "2004-03", "date_last_seen": "2024-12",
               "index_last": "2024-12", "reads_recorded": true, "captures_recorded": true,
-              "categories_recorded": true },
+              "extractor": 2, "categories_recorded": true },
   "after": { "...": "the same" },
   "coverage": { "known": true, "read_by_both": 180, "read_only_before": 60, "read_only_after": 90 },
   "findings": {
     "totals": { "appeared": 12, "disappeared": 7, "changed": 30, "unchanged": 400,
                 "absence": { "appeared": { "newer_than_scan": 5, "not_reread": 6, "reread_before": 0,
-                                           "reread_after": 1, "maybe_not_searched": 0, "unknown": 0 },
+                                           "reread_after": 1, "maybe_not_searched": 0,
+                                           "other_extractor": 0, "unknown": 0 },
                              "disappeared": { "not_reread": 6, "reread_before": 0, "reread_after": 1,
-                                              "maybe_not_searched": 0, "unknown": 0 } } },
+                                              "maybe_not_searched": 0, "other_extractor": 0, "unknown": 0 } } },
     "compared": 68,
     "dates_compared": true,
     "not_searched": { "before": ["usernames", "bank_details", "messaging_handles"],
@@ -707,6 +759,11 @@ another way. Set against a scan made since, `findings.dates_compared` is
 `last_seen`, or by a `presence` of `removed` or `page_gone` dated after the
 last capture of that scan's index.
 
+The same holds between two scans made by two versions of the extraction
+(`extractor`, `null` up to 3.1): one may see a value on captures where the other
+did not. A value that only one of them has, on a page both read, is then
+`other_extractor` and never `reread_after`.
+
 Refused: the same scan twice (`422`, `error: "same_scan"`), two domains
 (`422`, `"different_domains"`), a scan not completed (`409`,
 `"not_completed"`, with its `url_id`), an unknown `category` (`422`). `404`
@@ -751,7 +808,7 @@ one domain do not count, nor do a domain and its own subdomain.
           "url_id": "x0Jm4fJq1cVbYt7uQeWnR2sK", "domain": "meridian-outillage.example",
           "completed_at": "2026-12-20T06:02:44Z", "category": "emails", "at": 1,
           "first_seen": "2009-03", "last_seen": "2016-02",
-          "presence": "present", "presence_at": "2016-02-12"
+          "presence": "present", "presence_at": "2016-02-12", "imported": false
         }
       ]
     }
@@ -765,7 +822,7 @@ one domain do not count, nor do a domain and its own subdomain.
 | `available` | `false` while the scan is not indexed: it has just ended, it was saved by an earlier version and waits its turn, or it is not one of the asker's. `values` and `domains` are then empty. |
 | `values[].category`, `values[].at` | The finding, by its category and its place in `results[category]`, from 0. A value is not repeated here: two findings may be written the same, and a secret is not written at all. |
 | `values[].domains` | How many other domains have it. `scans` lists 50 of them at most, the earliest seen first. |
-| `values[].scans[]` | One entry per other domain, its latest scan that has the value: the finding there (`category`, `at`), over which period and in what state. `presence` has the values of the [JSON Lines field](SCHEMA.md#a-finding-line) of that name. |
+| `values[].scans[]` | One entry per other domain, its latest scan that has the value, one made here before one read from a file (`imported`): the finding there (`category`, `at`), over which period and in what state. `presence` has the values of the [JSON Lines field](SCHEMA.md#a-finding-line) of that name. |
 | `domains` | Every other domain, with how many findings it shares, the most first. |
 
 `/s/{url_id}?at={category}.{at}`, after the `#`, opens a report on that finding.
@@ -800,6 +857,48 @@ Both show the scans of whoever asks and no others: on this build, which has no
 accounts, those of the instance. For a scan owned by an account, `elsewhere`
 answers anybody else as if the scan were not indexed.
 
+## Watched terms
+
+The list of names, e-mails, numbers and domains a reader follows stays in the
+browser, and is compared there (`frontend/terms.js`). These two routes give what
+it is compared with. Neither takes a term, and both have the access of the
+report: the `url_id`. They answer `404` for an unknown scan, `410` for an
+expired one, and `available: false` with `reason: "not_completed"` for one that
+has not ended.
+
+### GET /api/s/{url_id}/keys
+
+The normal form of the findings that name somebody or something, by the rules of
+[the values compared between scans](SCHEMA.md#values-compared-between-scans).
+Each key is the category of the finding, its place in `results[category]`, the
+kind of the key and its normal form. Fingerprints and hashes are left out.
+
+```json
+{
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "available": true,
+  "keys": [["emails", 32, "email", "p.lefebvre@acme-industries.example"], ["phones", 0, "phone", "33199001234"]]
+}
+```
+
+### GET /api/s/{url_id}/texts
+
+The text kept of the pages, the one `/search` looks in, its passwords masked, 40 pages
+at a time. `after` is the number of pages already read (0 by default); `next` is
+the `after` of the following answer, `null` at the end. `total` counts the pages
+whose text is kept; `partial`, `pages_indexed` and `pages_scraped` are those of
+`/search`. `reason` is `"no_text"` when the scan kept none.
+
+```json
+{
+  "url_id": "sTXhNdQ-fVq4xyuzDA31UEdD",
+  "available": true, "reason": null,
+  "total": 132, "next": 40,
+  "pages": [{ "timestamp": "20120922234842", "url": "http://acme-industries.example/contact", "text": "Contact us..." }],
+  "pages_indexed": 132, "pages_scraped": 132, "partial": false
+}
+```
+
 ## Status
 
 | Method and path | Description |
@@ -825,6 +924,7 @@ answers anybody else as if the scan were not indexed.
 | `snapshot_ceiling` | The ceiling a scan is trimmed to (`HOSTED_SNAPSHOT_CEILING`); `0` means none. |
 | `max_selected_snapshots` | The longest `selected_snapshots` list a scan request may carry (5000). |
 | `sources` | The archives a scan may read here: `["wayback"]`, or `["wayback", "commoncrawl"]` when `COMMONCRAWL_ENABLED` is set. The scan form offers a choice only in the second case. |
+| `scan_import`, `scan_import_max_bytes` | Whether this instance imports scans from a file (`SCAN_IMPORT_ENABLED`, with the Settings page on), and the largest it takes. |
 | `page_cache` | `true` when this instance keeps pages on disk (`PAGE_CACHE_ENABLED`, with the Settings page on): a scan may then take less time than its number of pages says. Absent otherwise. |
 
 `/api/diagnostics`:
@@ -872,7 +972,8 @@ the environment.
   `DELETE`: `PUT /api/config` fails its preflight request, so an interface
   served elsewhere cannot save a setting.
 - **`413`, `Request body too large.`**: the body is longer than
-  `MAX_REQUEST_BODY_BYTES` (2 MB by default).
+  `MAX_REQUEST_BODY_BYTES` (2 MB by default). `POST /api/import` has its own
+  limit, 50 MB.
 
 ## Errors
 

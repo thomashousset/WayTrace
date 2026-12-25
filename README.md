@@ -4,7 +4,7 @@
 
 WayTrace reads the pages the Wayback Machine kept of a domain and lists what
 they exposed: emails, accounts, subdomains, keys, internal addresses, files,
-71 categories in all. Each value comes with the first and the last time it was
+73 categories in all. Each value comes with the first and the last time it was
 seen, the captures that show it, and what became of it.
 
 It needs no API key, and it sends nothing to the domain you look at. The pages
@@ -20,6 +20,9 @@ come from archive.org, and from Common Crawl if you turn it on.
 <sub>A report on a site that does not exist, `acme-industries.example`, read
 from a simulated archive: every value in it is made up. The pictures of this
 page are taken offline by [`tools/capture`](tools/capture).</sub>
+
+To see a report before scanning anything, open the sample one from the home
+page: a fictitious site, invented data, every view and every export.
 
 ## What a finding looks like
 
@@ -91,6 +94,13 @@ what the archive holds, year by year, and lets you choose the depth, the
 period, the subdomains, the pages to leave out and the categories. No page is
 downloaded before you launch the scan.
 
+A scan reads HTML pages. On that page, "Files of the site" (off by default)
+also has it read the scripts, `robots.txt` and sitemaps the archive kept, where
+API routes and internal hosts are often written. They take the place of pages,
+one in five at most, so archive.org gets no more requests; known libraries and
+third-party packages are left out. In the report, `read_in:script` lists the
+values a script gave. On the command line: `--site-files`.
+
 | Depth | Captures read |
 |---|---|
 | Quick | 12 a year at most, evenly spread |
@@ -121,7 +131,11 @@ curl localhost:8000/api/s/<url_id>
 
 Reports export as JSON, JSON Lines, CSV, or a single HTML file that opens
 offline with no server under it; the addresses of the site export as CSV or
-text. The page also makes a report of the findings you kept, with their dates,
+text. The whole scan can be saved in one `.waytrace` file, to keep it after it
+expires or to open it in another WayTrace with every view and without a request
+to archive.org ("My scans", "Open a file"): the file is not encrypted, and
+nothing proves what a file you are given says
+([docs/ARCHIVE_FORMAT.md](docs/ARCHIVE_FORMAT.md)). The page also makes a report of the findings you kept, with their dates,
 their captures and your notes (Markdown, or on paper), and the same as a STIX
 2.1 bundle or a MISP event; these are built in your browser. Full endpoint
 reference: [docs/API.md](docs/API.md).
@@ -163,6 +177,10 @@ python -m waytrace changes <url_id> --page example.com/team
 
 # Which of the scans have this address, account, phone or company number
 python -m waytrace search jane.doe@example.com
+
+# A saved scan in one file, then opened somewhere else
+python -m waytrace export <url_id> -o example.waytrace
+python -m waytrace import example.waytrace
 ```
 
 With Docker: `docker compose run --rm -T waytrace python -m waytrace scan
@@ -206,18 +224,18 @@ has the rest.
 
 ## What it extracts
 
-71 categories. Everything carries `first_seen`, `last_seen` and `occurrences`,
+73 categories. Everything carries `first_seen`, `last_seen` and `occurrences`,
 the number of captures that show it.
 
 | | |
 |---|---|
 | **Identity** (11) | `emails` `persons` `phones` `addresses` `organizations` `social_profiles` `github_repos` `usernames` `bank_details` `messaging_handles` `gravatar_hashes` |
 | **Infrastructure** (12) | `subdomains` `endpoints` `internal_ips` `hosting` `http_headers` `connection_strings` `directory_listings` `cdn_accounts` `cloud_resource_ids` `external_resources` `csp_sources` `related_domains` |
-| **Leaks** (6) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` |
+| **Leaks** (7) | `source_code_leaks` `url_credentials` `assigned_secrets` `error_messages` `server_paths` `sensitive_paths` `internal_hosts` |
 | **Secrets** (7) | `api_keys` `jwt_tokens` `cloud_buckets` `crypto_addresses` `pgp_keys` `verification_tags` `adsense_ids` |
 | **Stack and SaaS** (12) | `technologies` `js_urls` `payment_processors` `support_chat` `email_marketing` `mobile_apps` `captcha_providers` `auth_providers` `cms_components` `js_libraries` `baas_configs` `microsoft365_tenants` |
 | **Tracking** (5) | `analytics_trackers` `analytics_ids` `cookie_consent` `rss_feeds` `affiliate_ids` |
-| **Org signals** (4) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` |
+| **Org signals** (5) | `bug_bounty_programs` `job_boards` `status_pages` `french_business_ids` `company_registrations` |
 | **Channels and shares** (4) | `invite_links` `shared_documents` `paste_and_file_hosting` `darknet_addresses` |
 | **Content** (10) | `html_titles` `html_comments` `meta_info` `hidden_fields` `assets` `linked_documents` `outgoing_links` `iframe_sources` `favicons` `sitemaps_and_robots` |
 
@@ -272,10 +290,25 @@ gives the domain, the period and the state there, and opens that report on it;
 in every scan. What is compared, and what is not, is in
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
 
+The page Watched terms, reached from My scans, holds the names, e-mails, phone
+numbers, domains and identifiers you follow, by case. Each report marks the
+findings that hold one and says which; `term:*` lists them, and a button of the
+view Page text looks for all of them in the text of the archived pages. The list
+stays in your browser, which does the comparing: no term is sent to the server.
+Searches can be kept there under a name too, and run again on any report.
+
 The view Page changes compares the captures of each page that were read, from
 one to the next: the lines removed and added, between which dates, and the
 findings that went with them. A date, a counter or a line that only moved is
 shown and not counted.
+
+The view Cards gathers what designates the same person or account, the same
+organisation or the same piece of infrastructure (an advertising account, a
+bucket, a host), with its dates, its pages and its captures. Each finding on a
+card says why it is there: the same identifier, or the word of a page (the
+structured data of a person, the text of a mail link). Two names that look
+alike are only shown side by side: you put them together or not, and that stays
+in your case file.
 
 ## How it works
 
@@ -287,7 +320,7 @@ shown and not counted.
 3. scraper.py     fetch the chosen pages whole, on reused connections,
                   concurrency-capped, under an AIMD governor that slows down
                   and pauses every request when archive.org asks it to
-4. extractor/     71 categories, regular expressions and selectolax DOM parsing
+4. extractor/     73 categories, regular expressions and selectolax DOM parsing
 5. presence.py    what became of each value, from the pages read and the index
 ```
 
@@ -327,7 +360,8 @@ with this instance's address and User-Agent.
 - **To your instance**: the domain, as soon as you press Scan, before any scan
   is launched; then the choices of the scan.
 - **To archive.org**: the domain, to list its captures, then the pages chosen
-  and 16 icons at most. archive.org sees the address of the machine WayTrace
+  (or scripts, robots.txt and sitemaps in the place of some, if you ask for
+  it) and 16 icons at most. archive.org sees the address of the machine WayTrace
   runs on and a User-Agent: the version of WayTrace, `OPERATOR_CONTACT` or the
   address of this project, and an identifier of the instance that never
   changes. Common Crawl sees the same when a scan reads it.
@@ -346,8 +380,12 @@ with this instance's address and User-Agent.
   archived pages themselves, whole and unencrypted, with whatever secrets and
   personal data they hold, so that a new scan does not ask archive.org for them
   again. They go with the last scan that read them.
+- **Imported from a file**: what the file holds is kept like a scan made here,
+  and goes the same way. A file you save is yours to delete.
 - **In the browser**: the theme, the language, how you like a report laid out,
-  and your case file. None of it is sent.
+  your case file, your watched terms and your saved searches. None of it is sent;
+  the page can add the case file to a `.waytrace` file it saves, in your browser,
+  if you tick the box.
 
 Unless you move it, all of it is in the folder of the database (`/data` in
 Docker). A link followed from a report is a visit of yours: to web.archive.org,
@@ -368,6 +406,7 @@ The settings are in `.env`. The ones worth knowing:
 | `HOSTED_SNAPSHOT_CEILING` | `3000` | Per-scan snapshot ceiling. `0` disables it: a large domain is then read in full, for hours |
 | `SCAN_TIMEOUT_SECONDS` | `3600` | Longest a scan may run |
 | `SCAN_RETENTION_DAYS` | `14` | How long a finished scan is kept |
+| `SCAN_IMPORT_ENABLED` | `1` | Open scans saved in a `.waytrace` file. Always off with `CONFIG_PANEL_ENABLED=0` |
 | `ALLOWED_HOSTS` | empty | Host names the instance answers to, besides localhost and IP addresses. `*.example.org` covers subdomains, `*` switches the check off |
 | `TRUST_PROXY_HEADERS` | `0` | `1` when a reverse proxy you control sets `X-Real-IP` or `X-Forwarded-For`. At `0` those headers are ignored |
 | `CORS_ORIGINS` | empty | Other origins allowed to call the API from a browser |
