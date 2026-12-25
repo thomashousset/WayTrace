@@ -89,7 +89,7 @@ async def test_a_running_scan_reports_its_partial_counts_through_the_api(fresh_a
         assert r.status_code == 200, r.text
         url_id = r.json()["url_id"]
         try:
-            body = await _poll(client, url_id, lambda b: b.get("live_counts"))
+            body = await _poll(client, url_id, lambda b: b.get("live_counts") and b.get("live_preview"))
             # Still running, nothing final yet, and the counts of the first
             # batch are there.
             assert body["status"] == "running"
