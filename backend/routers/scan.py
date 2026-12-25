@@ -162,6 +162,12 @@ _FAILURE_SIGNATURES: tuple[tuple[str, str, str], ...] = (
     ("archive_paused", "refused the connection",
      "Scanning is paused so this server does not get blocked by archive.org. "
      "Try again in a few minutes."),
+    # Not archive.org's doing: the root certificates of this machine, or an
+    # interception on its network.
+    ("tls_untrusted", "certificate not trusted",
+     "This machine does not trust the certificate it received for archive.org, "
+     "so the connection was not opened. Either its root certificates are missing "
+     "(set SSL_CERT_FILE), or something on the network intercepts the connection."),
     # A 403 on the index: the Wayback Machine does not serve this domain.
     ("cdx_refused", "refuses the capture index",
      "Archive.org refuses access to the archives of this domain. Trying again "

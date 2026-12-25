@@ -46,7 +46,7 @@ def F(types, required=True, enum=None):
 
 TRUNCATION_REASONS = ("scrape_budget", "incomplete", "extract_budget")
 FAILURE_CODES = ("archive_paused", "cdx_refused", "cdx_timeout", "cdx_error", "cdx_malformed",
-                 "scan_timeout", "restart_loop", "unexpected",
+                 "tls_untrusted", "scan_timeout", "restart_loop", "unexpected",
                  # A scan of Common Crawl alone (routers/scan._CC_FAILURES).
                  "commoncrawl_paused", "commoncrawl_blocked", "commoncrawl_unreachable",
                  "commoncrawl_disabled")

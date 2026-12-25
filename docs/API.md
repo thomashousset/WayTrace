@@ -51,7 +51,7 @@ are paused, or `"archive_busy_local"` while another WayTrace process of this
 machine (a command-line scan) has its turn with archive.org, both with
 `retry_after` in seconds; `502` when the index could not be read, with
 `detail.error` one of `cdx_refused` (archive.org does not serve this domain),
-`cdx_malformed`, `cdx_timeout`, `cdx_error`, `unexpected`, and a sentence in
+`cdx_malformed`, `cdx_timeout`, `cdx_error`, `tls_untrusted`, `unexpected`, and a sentence in
 `detail.message`.
 
 **Another archive.** With `COMMONCRAWL_ENABLED` set (`/api/service-status`

@@ -779,6 +779,7 @@ scan is deleted.
 | `cdx_timeout` | The capture index did not answer within the time WayTrace allows. |
 | `cdx_error` | archive.org answered the index request with an error. |
 | `cdx_malformed` | The index answer could not be read. |
+| `tls_untrusted` | This machine does not trust the certificate received for archive.org: root certificates missing, or a connection intercepted. |
 | `scan_timeout` | The scan passed `SCAN_TIMEOUT_SECONDS`. |
 | `restart_loop` | The scan was started several times without ever finishing, and given up. |
 | `commoncrawl_paused` | A scan of Common Crawl alone: Common Crawl asked this machine to slow down and its requests were paused. |
@@ -863,7 +864,7 @@ the standard is not known from here.
 | `2` | Invalid input: domain, date, category, option, file, or an output path that cannot be written (checked before the scan starts). |
 | `3` | The report was written and covers part of the selection (`truncated`, or pages blocked or abandoned). |
 | `4` | archive.org does not serve this domain (`cdx_refused`). |
-| `5` | archive.org is unavailable (`archive_paused`, `cdx_timeout`, `cdx_error`, `cdx_malformed`), refused this machine recently, or refused every page of the scan. |
+| `5` | archive.org is unavailable (`archive_paused`, `cdx_timeout`, `cdx_error`, `cdx_malformed`) or its certificate is not trusted (`tls_untrusted`), refused this machine recently, or refused every page of the scan. |
 | `130` | Interrupted by Ctrl-C (`143` for SIGTERM). With `--keep-partial`, the report of what was read is written first. |
 
 ## Inconsistencies in schema 1
