@@ -11,8 +11,7 @@ would have been run in July 2022, when the archive held nothing later, and one
 in July 2025. What a run leaves of its own (durations, the day it was made) is
 written over, so that the file only changes when what is found does.
 
-Run it again when the extractors or synthetic.py change. The steps of the guide
-quote this report, and tests/test_demo_report.py holds them to it.
+Run it again when the extractors or synthetic.py change.
 """
 from __future__ import annotations
 
