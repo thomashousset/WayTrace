@@ -16,6 +16,7 @@ import pytest
 from models import JobCreate, ScanConfig
 from routers import scan as scan_module
 from routers.site_files import files_of_scan
+from config import settings
 from services import cdx, site_files
 from tests.fake_archive import FakeResponse
 from tests.fake_secrets import token
@@ -65,7 +66,10 @@ def _archive_at_random(rng: random.Random) -> list[dict]:
 
 
 @pytest.mark.parametrize("seed", range(12))
-def test_no_more_requests_than_an_ordinary_scan(scan, seed):  # noqa: F811
+def test_no_more_requests_than_an_ordinary_scan(scan, seed, monkeypatch):  # noqa: F811
+    # Two whole scans are compared: one that the time limit cuts short asks for
+    # less. The refusals of these archives are waited for on a simulated clock.
+    monkeypatch.setattr(settings, "scan_timeout_seconds", 10**7)
     rng = random.Random(f"site-files-{seed}")
     caps = _archive_at_random(rng)
     html = [c for c in caps if c["mimetype"] == "text/html"]
