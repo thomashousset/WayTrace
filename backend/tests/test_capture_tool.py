@@ -22,6 +22,7 @@ top-level domain (RFC 2606) and 192.0.2.0/24 is the documentation range
 import socket
 import sys
 from pathlib import Path
+from string import Formatter
 
 import pytest
 
@@ -123,6 +124,27 @@ def test_each_screen_has_a_number_of_its_own(tool):
     import capture
     numbers = [s.name.split("-", 1)[0] for s in capture.SCREENS]
     assert sorted(numbers) == sorted(set(numbers))
+
+
+def test_browsing_by_hand_lists_every_screen_once_all_the_scans_exist(tool, monkeypatch, capsys):
+    import capture
+    import offline
+
+    class Server:
+        base_url = "http://127.0.0.1:1"
+        ids: dict = {}
+
+        def advance(self, state):
+            assert state == offline.STATES[-1], "a later state holds scans the list names"
+            self.ids = {name: name for screen in capture.SCREENS
+                        for _, name, _, _ in Formatter().parse(screen.route) if name}
+
+    def stop(_seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(capture.time, "sleep", stop)
+    assert capture._serve(Server(), "en") == 0
+    assert "155-report-imported" in capsys.readouterr().out
 
 
 def test_every_fake_secret_is_visibly_one(tool):
