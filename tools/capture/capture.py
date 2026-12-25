@@ -925,7 +925,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _serve(server, lang: str) -> int:
-    server.advance("live")
+    import offline
+    server.advance(offline.STATES[-1])    # every scan the addresses below name exists by then
     print(f"WayTrace, seeded and offline, at {server.base_url}  (Ctrl+C to stop)")
     for screen in SCREENS:
         if screen.state in ("fresh", "empty"):
