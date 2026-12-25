@@ -2016,7 +2016,7 @@ const I18N_EN = {
   'ph.none.period': "No page changed over these years.",
   'ph.old': "This scan was made before WayTrace kept the lines of a page. Its texts are compared sentence by sentence.",
   'ph.open': "Opens this capture on web.archive.org",
-  // The sample report, the hints of a report, the guide.
+  // The sample report, the hints of a report.
   'demo.note': "Sample report. The company, the people, the keys and the captures are invented, and no archive was asked for anything.",
   'demo.source': "WayTrace sample report",
   'demo.tag': "[INVENTED DATA]",
@@ -4217,7 +4217,7 @@ const I18N = {
     'ph.none.period': "Aucune page n'a changé sur ces années.",
     'ph.old': "Ce scan date d'avant que WayTrace garde les lignes d'une page. Ses textes sont comparés phrase par phrase.",
     'ph.open': "Ouvre cette capture sur web.archive.org",
-    // Le rapport d'exemple, les indications d'un rapport, le guide.
+    // Le rapport d'exemple, les indications d'un rapport.
     'demo.note': "Rapport d'exemple. L'entreprise, les personnes, les clés et les captures sont inventées, et rien n'a été demandé à une archive.",
     'demo.source': "Rapport d'exemple de WayTrace",
     'demo.tag': "[DONNÉES INVENTÉES]",
