@@ -196,24 +196,7 @@ async def test_a_stale_list_is_announced_as_stale(client, monkeypatch):
     assert int(r.headers["x-index-age"]) == pytest.approx(86400, abs=5)
 
 
-# --- both query shapes are kept, each under its own name -----------------------
-
-@pytest.mark.asyncio
-async def test_the_fallback_answer_is_kept_and_does_not_replace_the_usual_one(monkeypatch):
-    monkeypatch.setattr(settings, "archive_retry_count", 0)       # one request per query
-    seen = _answers(monkeypatch, asyncio.TimeoutError(), [_HEADER, *_rows(2)])
-
-    first = await scan_mod._fetch_index("ex.com")
-    assert [p["collapse"] for p in seen] == ["timestamp:6", "urlkey"]
-    assert first["total_found"] == 2
-    # Asked again: the usual query is not sent again so soon after it failed,
-    # and the fallback answer comes from the disk. It used to cost the same
-    # requests every time when the preflight asked.
-    again = await scan_mod._fetch_index("ex.com")
-    assert len(seen) == 2 and again["total_found"] == 2
-    assert cdx._cache_path("ex.com", "urlkey").exists()
-    assert not cdx._cache_path("ex.com").exists()
-
+# --- an empty index is kept too -------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_a_domain_with_nothing_archived_is_not_asked_about_twice(monkeypatch):

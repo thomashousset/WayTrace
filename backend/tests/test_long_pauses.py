@@ -144,7 +144,7 @@ def _asked_for_a_pause(monkeypatch, tmp_path, script):
 def test_the_scope_page_answers_at_once_when_a_long_pause_is_asked_for(monkeypatch, tmp_path):
     archive, took, exc = _asked_for_a_pause(
         monkeypatch, tmp_path, lambda loop: scan_mod._fetch_index("ex.com"))
-    # The answer to the one request sent, and no fallback query after it.
+    # The answer to the one request sent, and none after it.
     assert took < 5 and len(archive.sent) == 1
     assert scan_mod.classify_failure(exc)[0] == "archive_paused"
 
@@ -177,7 +177,7 @@ def test_a_pause_that_begins_during_the_wait_does_not_hold_the_scope_page(monkey
             for task in pages:
                 task.cancel()
     archive, took, exc = _asked_for_a_pause(monkeypatch, tmp_path, script)
-    assert took <= 90 and archive.sent == []
+    assert took <= scan_mod._INDEX_DEADLINE_SECONDS + 1 and archive.sent == []
     assert scan_mod.classify_failure(exc)[0] == "archive_paused"
 
 

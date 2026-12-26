@@ -52,7 +52,10 @@ machine (a command-line scan) has its turn with archive.org, both with
 `retry_after` in seconds; `502` when the index could not be read, with
 `detail.error` one of `cdx_refused` (archive.org does not serve this domain),
 `cdx_malformed`, `cdx_timeout`, `cdx_error`, `tls_untrusted`, `unexpected`, and a sentence in
-`detail.message`.
+`detail.message`. A failed index is not asked again for a minute or two, and
+`detail.retry_after` says for how many seconds: until then the same answer
+comes back at once. A call can take up to two minutes, archive.org's index
+being slow or busy at times.
 
 **Another archive.** With `COMMONCRAWL_ENABLED` set (`/api/service-status`
 lists `"commoncrawl"` in `service.sources`), `config.source` chooses what the

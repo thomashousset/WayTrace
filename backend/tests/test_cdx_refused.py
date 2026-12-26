@@ -186,23 +186,6 @@ async def test_the_scan_does_not_fall_back_after_a_refusal(monkeypatch):
     assert calls == ["timestamp:6"]
 
 
-@pytest.mark.asyncio
-async def test_the_fallback_still_runs_after_a_timeout(monkeypatch):
-    from routers import scan as scan_mod
-    calls = []
-
-    async def _slow_then_ok(domain, **kw):
-        calls.append(kw.get("collapse"))
-        if kw.get("collapse") == "timestamp:6":
-            raise RuntimeError("CDX API unreachable after 3 attempts: TimeoutError")
-        return {"snapshots": [], "total_found": 0}
-
-    monkeypatch.setattr(scan_mod, "fetch_cdx_snapshots", _slow_then_ok)
-    result = await scan_mod._fetch_index("ex.com")
-    assert result["total_found"] == 0
-    assert calls == ["timestamp:6", "urlkey"]
-
-
 @pytest_asyncio.fixture
 async def client(monkeypatch):
     from main import app
