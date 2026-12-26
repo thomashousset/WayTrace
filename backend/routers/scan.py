@@ -31,8 +31,8 @@ from models import (
     SubdomainGroup,
     snapshot_url_problem,
 )
-from services.cdx import CDX_DILUTION_FACTOR, CdxBlocked, CdxRefused, cached_index, fetch_cdx_snapshots
-from services.cdx import cached_inventory
+from services.cdx import CDX_DILUTION_FACTOR, CdxRefused, cached_index, fetch_cdx_snapshots
+from services.cdx import cached_inventory, seconds_before_asking_again
 from services import archive_events, archive_health, archive_lock, archive_rate, known_captures, url_inventory
 from services import same_content as by_content
 from services import sources as scan_sources
@@ -646,30 +646,38 @@ def _index_retries(most: int) -> int:
     """Retries of one index query: ARCHIVE_RETRY_COUNT, and never more than
     `most`, which is what the query's deadline has room for.
 
-    The setting used to be read nowhere on this path: both queries below
-    carried their own number, so 0 still retried twice. It now lowers the
-    count (0 asks once and gives up) and cannot raise it: a higher value sends
-    exactly what the defaults send."""
+    The setting lowers the count (0 asks once and gives up) and cannot raise
+    it: a higher value sends exactly what the defaults send."""
     return max(0, min(most, settings.archive_retry_count))
+
+
+# What one look at the capture index may take. Measured on the service over
+# five weeks (1 236 answers read live): half came within 25 s, one in five
+# after 45 s, one in ten after 74 s. A request used to be cut at 45 s, so the
+# slowest ones were thrown away just before they answered. The reverse proxy
+# of the service gives up at 120 s: the whole stays under it.
+_INDEX_DEADLINE_SECONDS = 105
+_INDEX_REQUEST_SECONDS = 90
 
 
 async def _fetch_index(domain: str) -> dict:
     """The capture index for a domain, as the preflight and the scan read it.
 
-    collapse=timestamp:6 keeps path diversity (one capture per URL+month).
-    The killer was an over-large limit: at server_limit=15000 even a mega
-    domain (lemonde.fr ~ tens of millions of captures) answers in ~15-25s
-    AND stays diverse (thousands of distinct paths). limit=20000 tipped it
-    over the deadline. Fallback to collapse=urlkey (one per URL) if the
-    month-collapse ever stalls; both keep diversity. A refusal (CdxRefused)
-    is archive.org's answer about the domain, so it skips the fallback.
+    One query, asked again when archive.org turns it away. Its front door holds
+    a request for five seconds, then answers 503 "Temporarily Offline" when it
+    has no room, whatever the question: the same query answers in full a few
+    seconds later. So a 503 is worth a new try, and a slow answer is worth
+    waiting for. Four requests at most, 5, 10 and 20 s apart, and never with
+    less than half its time left (cdx._MIN_ATTEMPT_SHARE).
 
-    What a failure costs is bounded: one request per query when the index
-    does not answer (a retry is only sent with at least half its time, see
-    cdx._MIN_ATTEMPT_SHARE), 90 s at most, and the failure is then remembered
-    for a few minutes, so asking again sends nothing. Measured on an index
-    that never answers: 2 requests and 75 s, where it was 3 requests, one of
-    them with 4.9 s to answer, and 100 s.
+    collapse=timestamp:6 keeps path diversity (one capture per URL+month) and
+    server_limit bounds what archive.org reads. Asking for less does not make
+    it faster: on the same evening 5 000 rows took 43 s and 37 500 took 12 s.
+    There used to be a second query (collapse=urlkey) after this one, given
+    30 s: 4 answers out of 123 came from it, for up to two more requests.
+
+    The failure is then remembered for a minute or two, so asking again at
+    once sends nothing (cdx._UNANSWERED_SECONDS).
     """
     try:
         # use_cache: a recent CDX result (preflight or scan, < 6h) is reused
@@ -678,46 +686,23 @@ async def _fetch_index(domain: str) -> dict:
         return await fetch_cdx_snapshots(
             domain, max_snapshots=15_000,
             server_limit=int(15_000 * CDX_DILUTION_FACTOR),
-            deadline_seconds=55, request_timeout=45, retries=_index_retries(2),
+            deadline_seconds=_INDEX_DEADLINE_SECONDS,
+            request_timeout=_INDEX_REQUEST_SECONDS, retries=_index_retries(3),
             collapse="timestamp:6", use_cache=True,
         )
     except CdxRefused:
         raise
-    except CdxBlocked:
-        # archive.org refused the connection: no fallback query, which would
-        # be refused too and confirm the block. An earlier answer costs
-        # nothing.
+    except RuntimeError:
+        # No answer, or archive.org cannot be asked right now. An index read
+        # earlier for this domain is still exact, it only lacks the latest
+        # captures: better than nothing, and it costs no request. Marked
+        # `stale` when past its six hours.
         held = await cached_index(domain)
         if held is None:
             raise
+        logger.info("Index of {} served from an earlier answer ({}s old)",
+                    domain, int(time.time() - (held.get("cached_at") or 0)))
         return held
-    except RuntimeError:
-        try:
-            # Cached under its own name (cdx._cache_path): it used to share
-            # the file of the query above when the scan asked, and not to be
-            # kept at all when the preflight did, after three requests.
-            answer = await fetch_cdx_snapshots(
-                domain, max_snapshots=12_000,
-                server_limit=int(12_000 * CDX_DILUTION_FACTOR),
-                deadline_seconds=35, request_timeout=30, retries=_index_retries(1),
-                collapse="urlkey", use_cache=True,
-            )
-            # One capture per address: said, since it cannot tell what came
-            # after a capture (known_captures.of_scan).
-            return {**answer, "collapse": "urlkey"}
-        except CdxRefused:
-            raise
-        except RuntimeError:
-            # Neither query got an answer, or archive.org cannot be asked
-            # right now. An index read earlier for this domain is still
-            # exact, it only lacks the latest captures: better than nothing,
-            # and it costs no request. Marked `stale` when past its six hours.
-            held = await cached_index(domain)
-            if held is None:
-                raise
-            logger.info("Index of {} served from an earlier answer ({}s old)",
-                        domain, int(time.time() - (held.get("cached_at") or 0)))
-            return held
 
 
 def _inventory_cap() -> int:
@@ -1957,7 +1942,13 @@ async def scan_preflight(body: JobCreate, request: Request, response: Response =
         if code == "archive_paused":
             # Nothing was sent. Same answer as before for a paused archive.
             raise HTTPException(status_code=503, detail=_paused_detail(message))
-        raise HTTPException(status_code=502, detail={"error": code, "message": message})
+        detail = {"error": code, "message": message}
+        wait = seconds_before_asking_again(body.domain)
+        if wait:
+            # Until then the same answer comes back at once, with nothing sent:
+            # the page says when a new try is worth it.
+            detail["retry_after"] = wait
+        raise HTTPException(status_code=502, detail=detail)
 
     # How old the list is, for a page that wants to say so: 0 when it was
     # just read from archive.org, and "stale" when it is an earlier answer

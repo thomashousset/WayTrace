@@ -283,6 +283,39 @@ async def test_refused_request_is_logged_without_its_value(client):
 
 
 @pytest.mark.anyio
+async def test_a_refused_request_does_not_choose_the_length_of_its_log_line(client):
+    """The name of a field nobody asked for was written whole: 2 MB a line."""
+    from loguru import logger
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO")
+    try:
+        resp = await client.post("/api/scan/preflight", json={"domain": "acme.fr", "k" * 1_000_000: 1})
+        await client.post("/api/" + "x" * 50_000, headers={"Origin": "https://elsewhere.example"})
+    finally:
+        logger.remove(sink)
+    assert resp.status_code == 422
+    assert len([l for l in lines if "422 on" in l or "cross-origin" in l]) == 2
+    assert max(map(len, lines)) < 2000
+
+
+@pytest.mark.anyio
+async def test_a_refused_domain_does_not_stay_in_memory(client):
+    """The refusal and what it refused held each other: 2 MB a request, and
+    several hundred MB before the garbage collector got there."""
+    import gc
+    from fastapi.exceptions import RequestValidationError
+    gc.collect()
+    gc.disable()
+    try:
+        resp = await client.post("/api/scan/preflight", json={"domain": "a" * 1000})
+        held = [o for o in gc.get_objects() if isinstance(o, RequestValidationError)]
+    finally:
+        gc.enable()
+    assert resp.status_code == 422 and "Domain too long" in resp.json()["detail"][0]["msg"]
+    assert not held
+
+
+@pytest.mark.anyio
 async def test_scan_rejects_ip(client):
     resp = await client.post("/api/scan", json={"domain": "192.168.1.1"})
     assert resp.status_code == 422

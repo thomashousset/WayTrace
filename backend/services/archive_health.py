@@ -68,10 +68,10 @@ _SLOW_FAIL_THRESHOLD = 2  # this many recent failures also reads as "slow"
 # again", paused every scan of the instance for three minutes. They are now
 # counted apart and pause the index alone, and the pages of a healthy scan go
 # on. Same threshold and same pause, over a longer window: an attempt is now
-# only sent with time to succeed (cdx._MIN_ATTEMPT_SHARE), so expiries come 30
-# to 45 s apart, and one person going through slow domains one after the
-# other would never have had five of them inside two minutes.
-_INDEX_FAIL_WINDOW = 300
+# only sent with time to succeed (cdx._MIN_ATTEMPT_SHARE), so expiries come 90 s
+# apart, and one person going through slow domains one after the other would
+# never have had five of them inside two minutes.
+_INDEX_FAIL_WINDOW = 600
 _index_fails: list[float] = []
 _index_open_until: float = 0.0
 _index_timeouts_total: int = 0   # since the process started, for diagnosis

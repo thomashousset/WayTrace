@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.2.1
+
+The capture index is read where it used to fail.
+
+- Nothing has to change in `.env`, and there is no database migration.
+- More than one look at a domain in four ended in an error. archive.org holds a
+  request for five seconds, then answers `503` when it has no room, whatever is
+  asked; and one good answer in five came after the 45 s a request was given.
+  The index is now asked once, with 90 s to answer, and again up to three times
+  after a `503`: four requests at most, where it was five. The second query, in
+  another shape, is gone: it gave 4 answers out of 123.
+- A connection to the index that is not made is given up after 15 s, and a pause
+  archive.org asks for is said as such.
+- After a failure, the scope page says when trying again is worth it: until
+  then the server answers at once with the same failure, and sends nothing.
+- A request refused as invalid no longer stays in memory.
+
 ## v3.2.0
 
 A report now gathers what it knows of one person, one company or one machine,

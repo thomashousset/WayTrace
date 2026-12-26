@@ -149,9 +149,13 @@ app = FastAPI(
 # reads the scan. Paths are logged without it.
 _TOKEN_SEGMENT_RE = re.compile(r"(/(?:s|jobs)/)[^/]+")
 
+# How much of a refused request one log line keeps. The path and the names of
+# the fields are whatever was sent, up to 2 MB, and no limit has counted them.
+_LOGGED_MAX = 300
+
 
 def _loggable_path(path: str) -> str:
-    return _TOKEN_SEGMENT_RE.sub(r"\1[id]", path)
+    return _TOKEN_SEGMENT_RE.sub(r"\1[id]", path)[:_LOGGED_MAX]
 
 
 def _scope_header(scope, name: bytes) -> str:
@@ -457,7 +461,12 @@ async def _log_refused_request(request: Request, exc: RequestValidationError):
     # scan four times and the log showed nothing. The path and the refused
     # fields are logged, never the submitted values.
     fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) or "body" for e in exc.errors()})
-    logger.info(f"[api] 422 on {request.method} {_loggable_path(request.url.path)}: {', '.join(fields)}")
+    logger.info(f"[api] 422 on {request.method} {_loggable_path(request.url.path)}: {', '.join(fields)[:_LOGGED_MAX]}")
+    # The exception of one of our own validators, which the answer shows as an
+    # empty object: writing it out leaves a loop of references that holds the
+    # request, up to 2 MB, until the garbage collector gets there.
+    for e in exc.errors():
+        (e.get("ctx") or {}).pop("error", None)
     return await request_validation_exception_handler(request, exc)
 
 
