@@ -66,7 +66,7 @@ def test_phone_extraction_dedup_national_and_e164():
 
 def test_persons_jsonld_organization_name_not_emitted():
     """An Article whose author is an Organization must not leak the org
-    name into persons (ecole.example v2 emitted "Exempla" as a person)."""
+    name into persons (an older version emitted the organisation as a person)."""
     html = """<html><head>
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"Article",
@@ -108,14 +108,14 @@ def test_persons_jsonld_bare_string_author_emitted():
 def test_subdomain_www_strip_dedup():
     """www.x.example.com and x.example.com should not double-emit."""
     html = """<html><body>
-    <a href="https://www.cafe-cyber.ecole.example/">a</a>
-    <a href="https://cafe-cyber.ecole.example/">b</a>
+    <a href="https://www.cafe.ecole.example/">a</a>
+    <a href="https://cafe.ecole.example/">b</a>
     </body></html>"""
     pages = [{"html": html, "url": "https://ecole.example/", "timestamp": "20240101120000"}]
     results = extract_all(pages, "ecole.example")
     subs = [s["value"] for s in results["subdomains"]]
-    assert "cafe-cyber.ecole.example" in subs
-    assert "www.cafe-cyber.ecole.example" not in subs
+    assert "cafe.ecole.example" in subs
+    assert "www.cafe.ecole.example" not in subs
 
 
 def test_subdomain_www_apex_skipped():
