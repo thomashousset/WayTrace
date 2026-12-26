@@ -26,6 +26,9 @@ def _node():
 
 
 NODE = _node()
+# A skipped test passes. Where these have to run, a missing Node is an error.
+if not NODE and (os.environ.get("CI") or os.environ.get("WT_REQUIRE_NODE")):
+    raise RuntimeError("Node is required here and was not found: set WT_NODE to its binary")
 needs_node = pytest.mark.skipif(not NODE, reason="no node binary (set WT_NODE to run the page's own code)")
 
 

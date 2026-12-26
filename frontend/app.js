@@ -2491,6 +2491,7 @@ const I18N = {
     'The speed of that index varies through the day, so the usual fix is simply to try again a little later.':
       "La vitesse de cet index varie au fil de la journée, donc le remède habituel est simplement de réessayer un peu plus tard.",
     'Try reading the index again': "Réessayer de lire l'index",
+    'Try again in {n} s': 'Réessayer dans {n} s',
     'or launch the scan anyway, below': 'ou lancer quand même le scan, ci-dessous',
     'Archive.org refuses access to this domain': "Archive.org refuse l'accès à ce domaine",
     'Its archives cannot be read, so there is nothing to scan. Trying again will not change that.':
@@ -7953,7 +7954,7 @@ async function loadScope(domain) {
       if (code === 'cdx_refused') { showScopeEmpty(true); return; }
       // An index failure is exactly what the fallback text explains, so its
       // own sentence would only repeat it.
-      showFallbackScopeUI(domain, /^cdx_/.test(code) ? '' : _apiErrorText(d.detail));
+      showFallbackScopeUI(domain, /^cdx_/.test(code) ? '' : _apiErrorText(d.detail), Number(d.detail && d.detail.retry_after) || 0);
       return;
     }
     const data = await resp.json();
@@ -8076,14 +8077,31 @@ function showScopeEmpty(refused) {
   el.hidden = false;
 }
 
-function showFallbackScopeUI(domain, detailMsg) {
+// The server does not ask archive.org again for a minute or two after a
+// failure, and answers at once with the same one: a click meanwhile looked
+// like an index that fails every time.
+function _retryCountdown(btn, seconds) {
+  if (!(seconds > 0)) return;
+  const label = btn.textContent, until = Date.now() + seconds * 1000;
+  btn.disabled = true;
+  const tick = () => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (left > 0) { btn.textContent = t('Try again in {n} s').replace('{n}', left); return; }
+    clearInterval(timer);
+    btn.disabled = false;
+    btn.textContent = label;
+  };
+  const timer = setInterval(() => { if (btn.isConnected) tick(); else clearInterval(timer); }, 1000);
+  tick();
+}
+function showFallbackScopeUI(domain, detailMsg, waitSeconds) {
   // The preflight could not read the index for this domain.
   //
   // This used to be presented as a soft fallback: hide the pickers, say the
   // scan would "pick its own depth from the live archive", leave the launch
   // button looking like the normal next step. It is not. The preflight sends
-  // the SAME CDX query as the scan, with the same 55 s and 35 s deadlines
-  // (routers/scan.py, the preflight and scan call sites are identical), so a
+  // the SAME CDX query as the scan, with the same deadline
+  // (_fetch_index in routers/scan.py serves both), so a
   // scan launched right after a failed preflight repeats the request that just
   // failed and, two minutes later, fails too. That is where most failures
   // came from, and the person had no way to know.
@@ -8124,7 +8142,10 @@ function showFallbackScopeUI(domain, detailMsg) {
     // One main action on the page, and here it is the retry.
     $('scope-launch-btn').classList.remove('btn-primary');
     const retry = $('scope-retry-preflight');
-    if (retry) retry.addEventListener('click', () => { actions.hidden = true; loadScope(domain); });
+    if (retry) {
+      retry.addEventListener('click', () => { actions.hidden = true; loadScope(domain); });
+      _retryCountdown(retry, waitSeconds);
+    }
   }
   _applyScopePrefill();
   renderScopeChips();
@@ -8955,7 +8976,7 @@ async function launchScopedScan() {
     if (cats) { body.config = body.config || {}; body.config.categories = cats; }
     SiteFiles.into(body);
 
-    const resp = await fetch(API + '/api/scan', {
+    let resp = await fetch(API + '/api/scan', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(body),
@@ -12249,7 +12270,7 @@ function _r2ListHead(title, n, note, kind) {
 function report2CatBlock(cat, isEmpty) {
   const total = _r2.byCat.get(cat) || [];
   const list = _r2CatList(cat);
-  const desc = CAT_DESCRIPTIONS[cat] ? t(CAT_DESCRIPTIONS[cat]) : '';
+  let desc = CAT_DESCRIPTIONS[cat] ? t(CAT_DESCRIPTIONS[cat]) : '';
   // Grouped by site, outgoing links are a short list and are not cut.
   const byDomain = cat === 'outgoing_links' && report2State.outByDomain;
   const shown = byDomain ? list.length : _r2RowsDrawn(cat, list.length);

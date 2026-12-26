@@ -398,7 +398,7 @@ async def cached_index(domain: str) -> dict | None:
 # asked again at once: "Try reading the index again" used to send the same
 # heavy requests a second time, a few seconds after they had failed. Kept in
 # memory and not on disk, since it names domains.
-_UNANSWERED_SECONDS = {"timeout": 300.0, "error": 120.0, "refused": 3600.0, "blocked": 120.0}
+_UNANSWERED_SECONDS = {"timeout": 120.0, "error": 60.0, "refused": 3600.0, "blocked": 120.0}
 _UNANSWERED_MAX = 512
 # (domain, collapse) -> (time.monotonic() until which it is not asked, kind, reason)
 _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
@@ -419,6 +419,16 @@ def _remember_unanswered(domain: str, collapse: str | None, kind: str, reason: s
         if len(_unanswered) >= _UNANSWERED_MAX:
             _unanswered.clear()
     _unanswered[(domain, collapse)] = (now + _UNANSWERED_SECONDS[kind], kind, reason)
+
+
+def seconds_before_asking_again(domain: str, collapse: str | None = "timestamp:6") -> int | None:
+    """How long a failed index is not asked again, None when it may be now.
+    The whole pause and not what is left of it: on a service with accounts the
+    remainder would say when somebody else looked at this domain."""
+    entry = _unanswered.get((domain, collapse))
+    if entry is None or entry[0] <= time.monotonic():
+        return None
+    return int(_UNANSWERED_SECONDS[entry[1]])
 
 
 def _raise_if_unanswered(domain: str, collapse: str | None) -> None:
@@ -645,6 +655,8 @@ def _salvage_partial_cdx_json(raw: bytes, exc: json.JSONDecodeError, domain: str
 # preflight had 4.9 s where the first had 45, a full index walk on archive.org
 # for a request that could not succeed.
 _MIN_ATTEMPT_SHARE = 0.5
+# A slow answer is worth waiting for, a connection that is not made is not.
+_CONNECT_SECONDS = 15
 
 
 def _is_own_timeout(exc: BaseException, connected: bool | None) -> bool:
@@ -805,6 +817,7 @@ async def _fetch_cdx_live(
     timeout = aiohttp.ClientTimeout(total=request_timeout)
     last_error: Exception | None = None
     last_was_own_timeout = False
+    asked_to_wait = 0.0      # a pause archive.org asked for that outlasts this call
     all_snapshots: list[dict] = []
     deadline = time.monotonic() + deadline_seconds
     if retries is None:
@@ -877,7 +890,7 @@ async def _fetch_cdx_live(
                     archive_events.note_request("cdx")
                     async with session.get(
                         CDX_URL, params=params, allow_redirects=False,
-                        timeout=aiohttp.ClientTimeout(total=attempt_timeout),
+                        timeout=aiohttp.ClientTimeout(total=attempt_timeout, sock_connect=_CONNECT_SECONDS),
                         trace_request_ctx=_reached,
                     ) as resp:
                         if resp.status == 429:
@@ -996,6 +1009,7 @@ async def _fetch_cdx_live(
                 # few global permits until the pause is over.
                 delay = max(5 * (2 ** attempt), _throttle_wait)
                 if attempt >= retries or deadline - (time.monotonic() + delay) < least_attempt:
+                    asked_to_wait = _throttle_wait
                     # No retry will be sent after it: do not wait for one. The
                     # wait used to be slept anyway, 10 s past the deadline in
                     # the measured case, before the failure was reported.
@@ -1017,6 +1031,7 @@ async def _fetch_cdx_live(
                     break
                 wait = _throttle_wait
                 if attempt >= retries or deadline - (time.monotonic() + wait) < least_attempt:
+                    asked_to_wait = wait
                     # The pause holds for every request either way
                     # (_slow_everything_down); this call has no retry to wait
                     # for.
@@ -1105,6 +1120,13 @@ async def _fetch_cdx_live(
             if use_cache:
                 await _save_cache(domain, result, collapse)
             return result
+
+    if asked_to_wait:
+        # Not an index that failed: they asked to wait, and the pause itself
+        # holds back the next call.
+        raise RuntimeError(
+            f"archive.org asked for a pause; cooling down for {math.ceil(asked_to_wait)}s "
+            "before more requests")
 
     # Name the exception type, not just its text: a bare TimeoutError stringifies
     # to nothing, which is exactly what made these failures unreadable. The type

@@ -50,9 +50,11 @@ archive.org (CDX API + Wayback Machine)
 
 1. **CDX query** (`services/cdx.py`): ask the archive.org CDX API for the
    captures of the domain. The query carries no server-side filter: it is
-   bounded by `limit`, collapsed to one capture per URL and month (one per
-   URL in the fallback query sent when that one fails), paginated via
-   resumeKey, and its answer is cached on disk for six hours. The rows
+   bounded by `limit`, collapsed to one capture per URL and month, paginated
+   via resumeKey, and its answer is cached on disk for six hours. archive.org
+   turns a request away with a `503` after five seconds when it is busy, and
+   may take a minute to answer: the query is sent four times at most, within
+   105 s, and a slow answer is waited for up to 90 s. The rows
    that are not a `text/html` capture answered `200` are dropped on our side
    (`filters.is_usable_capture`), after every row, those included, has been
    counted into the URL inventory (see [URL inventory](#url-inventory)).
@@ -306,7 +308,7 @@ made there. The server gives what it is compared with (`routers/watched.py`).
   open the breaker), the pages left are marked `blocked` and the scan ends
   with what it has. The capture index stops at the first refused connection
   too, the rate halved and the refusal counted towards the block: no retry,
-  no fallback query, and an index kept from earlier is served if there is
+  and an index kept from earlier is served if there is
   one. Its resume pages stop as soon as the breaker opens. When it cuts the connection on nearly every request (ten
   cuts or more, and ten for each page downloaded), the scan stops asking and
   the pages left are marked `abandoned`.
