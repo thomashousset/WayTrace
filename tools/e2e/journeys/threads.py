@@ -88,7 +88,7 @@ async def watched_terms_from_the_list_to_a_report(p):
     await p.click(".history-acts a[href='#/terms']")
     await p.see("#view-terms.active #tm-in")
     await p.click("#tm-in")
-    await p.write("Pierre Lefebvre")
+    await p.write("p.lefebvre@acme-industries.example")
     await p.press("Enter", keeps_place=False)
     await p.write("10.12.4.17")
     await p.click(".tm-form button[type=submit]")
