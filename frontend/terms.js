@@ -34,39 +34,51 @@ const Terms = (() => {
   // "+33 (0)1 …": the zero is the one dialled inside the country. The server
   // keeps it: such a finding is found by its text.
   const TRUNK = /((?:\+|\b00)\d{1,3}[\s.\-]{0,2})\(0\)/g;
+  // A national number keeps its zero, as on the server; "+33 0 4 78…" loses
+  // the one written after the code.
   function phone(raw) {
     let d = String(raw).replace(TRUNK, '$1').replace(/\D/g, '');
     if (d.length > 10 && d.startsWith('00')) d = d.slice(2);
-    if (d.length === 13 && d.startsWith('0033')) return d.slice(2);
-    return d.length === 10 && /^0[1-79]/.test(d) ? '33' + d.slice(1) : d;
+    return /^330[1-9]\d{8}$/.test(d) ? '33' + d.slice(3) : d;
   }
+  // The same number read as a French one, written the way France dials it.
+  const french = (d) => (d.length === 10 && /^0[1-79]/.test(d) ? '33' + d.slice(1) : d);
   const NUMBER = /^[\d\s().+\-/]+$/;
   const numeric = (raw) => NUMBER.test(raw) && raw.replace(/\D/g, '').length >= 6;
   const LEGAL = /(?:^|\s)(?:s\.?a\.?s\.?u?|s\.?a\.?r\.?l|s\.?a|e\.?u\.?r\.?l|s\.?c\.?i|s\.?n\.?c|ltd|limited|llc|inc|corp|gmbh|ag|bv|b\.v|nv|spa|srl|plc|co)\.?(?=\s|$)/g;
+  // The networks whose address may start with a language (fr.linkedin.com).
+  const NETWORK = /(?:^|\.)(twitter|x|linkedin|facebook|instagram|github|youtube|tiktok|pinterest|snapchat)\.com$/;
   // The keys a term may have among those of the findings: [kind, norm].
   function keys(text) {
     const raw = String(text).trim().slice(0, 500), norm = fold(raw), out = [], digits = raw.replace(/\D/g, '');
     if (numeric(raw)) {
       out.push(['phone', phone(raw)]);
+      if (french(phone(raw)) !== phone(raw)) out.push(['phone', french(phone(raw))]);
       if (digits.length === 9 || digits.length === 14) out.push(['company', digits.slice(0, 9)]);
     }
     const vat = /^fr\s?[a-z0-9]{2}\s?((?:\d\s?){9})$/.exec(norm);
     if (vat) out.push(['company', vat[1].replace(/\D/g, '')]);
     const ua = /^(ua-\d+)-\d+$/.exec(norm);
     if (ua) out.push(['account', ua[1]]);
+    const pub = /^(?:ca-)?(pub-\d{8,})$/.exec(norm);
+    if (pub) out.push(['account', pub[1]]);
+    if (!numeric(raw) && (digits.length === 9 || digits.length === 14) && /\br\.?c\.?s\b|\bsiren\b|\bsiret\b/.test(norm)) out.push(['company', digits.slice(0, 9)]);
     const hexa = norm.replace(/ /g, '').replace(/^0x/, '');
     if (/^[0-9a-f]{16,40}$/.test(hexa)) out.push(['pgp', hexa.slice(-16)]);
     if (raw.includes('://') || /^[a-z0-9.\-]{1,253}\.[a-z]{2,24}\//.test(norm)) {
-      const path = address(raw).split(/[/?#]/).filter(Boolean);
+      const path = address(raw).split(/[?#]/)[0].split('/').filter(Boolean);
       if (path.length > 1) {
-        const first = path[0].split('.')[0], site = first === 'x' ? 'twitter' : first;
+        const known = NETWORK.exec(path[0]), first = known ? known[1] : path[0].split('.')[0], site = first === 'x' ? 'twitter' : first;
         for (const ident of [path.slice(1).join('/'), path[path.length - 1].replace(/^@+/, '')]) out.push(['account', site + ':' + ident]);
+        if (path[0] === 'github.com') out.push(['account', 'github:' + path[1]]);
       }
     } else if (/^[a-z]{2}\d{2}[a-z0-9 ]{11,40}$/.test(norm)) out.push(['bank', norm.replace(/ /g, '')]);
     else if (/ /.test(norm) && !numeric(raw)) {
       const words = norm.replace(/[^\p{L}\p{N}@.+\-]+/gu, ' ').split(' ').map(w => w.replace(/^[.-]+|[.-]+$/g, '')).filter(Boolean).join(' ');
       const org = words.replace(LEGAL, ' ').split(' ').filter(Boolean).join(' ');
       if (org) out.push(['organization', org]);
+      const street = /^(.*?\d.*?) (\d{5})(?: |$)/.exec(words);
+      if (street) out.push(['address', street[1] + ' ' + street[2]]);
     }
     return out;
   }
@@ -167,7 +179,7 @@ const Terms = (() => {
         terms.push({ text, kind: what, groups: [g.name] });
         for (const [k, norm] of keys(text)) put(byKey, k + '\u0001' + norm, i);
         if (what === 'number') {
-          for (const d of new Set([text.replace(/\D/g, ''), phone(text)])) { put(nums, d, i); most = Math.max(most, d.length); }
+          for (const d of new Set([text.replace(/\D/g, ''), phone(text), french(phone(text))])) { put(nums, d, i); most = Math.max(most, d.length); }
         } else if (what === 'email') sequence(i, text, 'strict');
         else if (what === 'domain' || what === 'url') {
           const a = address(text);
@@ -222,7 +234,7 @@ const Terms = (() => {
         d += tok.words[z];
         if (d.length > most + 3) return;
         if (d.length < 6) continue;
-        const own = nums.get(d), other = phone(d), more = other !== d ? nums.get(other) : null;
+        const own = nums.get(d), other = french(phone(d)), more = other !== d ? nums.get(other) : null;
         for (const i of own || []) found(i, start, tok.to[z]);
         for (const i of more || []) if (!own || !own.includes(i)) found(i, start, tok.to[z]);
       }

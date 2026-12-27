@@ -66,6 +66,22 @@ def test_scan_config_rejects_garbage_date():
         ScanConfig(date_from="Jan 2020")
 
 
+@pytest.mark.parametrize("month", ["2013-13", "2013-00", "2013-99"])
+def test_scan_config_rejects_a_month_that_does_not_exist(month):
+    # Accepted, it moved the period by up to a year without a word.
+    with pytest.raises(ValidationError):
+        ScanConfig(date_from=month)
+    with pytest.raises(ValidationError):
+        ScanConfig(date_to=month)
+
+
+def test_scan_config_rejects_a_range_that_ends_before_it_starts():
+    # Accepted, it kept no capture and the scan ended complete and empty.
+    with pytest.raises(ValidationError, match="ends before it starts"):
+        ScanConfig(date_from="2021-01", date_to="2019-01")
+    assert ScanConfig(date_from="2021-01", date_to="2021-01").date_to == "2021-01"
+
+
 def test_scan_config_cap_negative_rejected():
     with pytest.raises(ValidationError):
         ScanConfig(cap=-1)

@@ -61,6 +61,21 @@ def test_prose_and_code_make_no_address(html):
     assert values("emails", f"<p>{html}</p>") == []
 
 
+# "contact" also starts an English sentence ("contact at our office"), but
+# not before a word that only names the sign, nor before DOT in capitals.
+@pytest.mark.parametrize("html", [
+    "contact arobase atelier-roux point fr",
+    "contact arobase atelier-roux.fr",
+    "contact AT atelier-roux DOT fr",
+])
+def test_contact_written_out_is_a_mailbox(html):
+    assert values("emails", f"<p>{html}</p>") == ["contact@atelier-roux.fr"]
+
+
+def test_contact_at_in_a_sentence_is_still_none():
+    assert values("emails", "<p>contact at atelier-roux dot fr</p>") == []
+
+
 def test_a_real_address_that_is_also_a_sample_is_kept():
     assert values("emails", f'<input placeholder="{A}"><p>{A}</p>') == [A]
 

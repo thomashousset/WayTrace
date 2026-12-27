@@ -120,6 +120,14 @@ def is_hard_block() -> bool:
         return _tripped_hard and time.time() < _open_until
 
 
+def block_unproven() -> bool:
+    """True from a hard block until archive.org answers cleanly again
+    (record_success): during its pause, and after it, while nobody knows yet
+    whether this server is still refused."""
+    with _lock:
+        return _tripped_hard
+
+
 def record_failure() -> None:
     """Log a soft failure (timeout / 429 / 5xx). Trips after _FAIL_THRESHOLD.
 

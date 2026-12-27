@@ -26,6 +26,7 @@ its placeholder.
 from __future__ import annotations
 
 import base64
+import html as _html
 import json
 import re
 from pathlib import Path
@@ -72,6 +73,17 @@ _REMOTE_LINK_RE = re.compile(
 _PRELOAD_LINK_RE = re.compile(
     r"""[ \t]*<link\b[^>]*\brel\s*=\s*['"]?(?:preload|modulepreload|prefetch)\b[^>]*>\n?""",
     re.IGNORECASE)
+# What the page says of WayTrace and not of the report: its author, what it
+# tells search engines and link previews, its icons and its manifest, which a
+# file on a disk has nothing next to. The report is the investigator's.
+_ABOUT_THE_SITE_RE = re.compile(
+    r"""[ \t]*(?:<meta\b[^>]*\b(?:name\s*=\s*['"]?(?:author|description|twitter:[\w:.-]*)|property\s*=\s*['"]?og:[\w:.-]*)\b[^>]*>"""
+    r"""|<link\b[^>]*\brel\s*=\s*['"]?(?:icon|shortcut icon|apple-touch-icon|manifest|author|canonical)\b[^>]*>"""
+    r"""|<script\b[^>]*\btype\s*=\s*['"]?application/ld\+json\b[^>]*>.*?</script\s*>)\n?""",
+    re.IGNORECASE | re.DOTALL)
+_TITLE_RE = re.compile(r"<title\b[^>]*>.*?</title\s*>", re.IGNORECASE | re.DOTALL)
+# The notes of its head, which speak of the site and of who runs it.
+_HEAD_NOTE_RE = re.compile(r"^[ \t]*<!--.*?-->[ \t]*\n?", re.MULTILINE | re.DOTALL)
 _FONT_FACE_RE = re.compile(r"@font-face\s*\{[^}]*\}", re.IGNORECASE)
 _NON_DATA_URL_RE = re.compile(r"""url\(\s*['"]?(?!data:)""", re.IGNORECASE)
 
@@ -151,7 +163,12 @@ def build_standalone_html(job: dict, *, frontend_path: Path | None = None,
         job = {**job, "favicon_images": images}
 
     # Before anything is inlined, so only the page's own markup is searched.
-    html = _PRELOAD_LINK_RE.sub("", _REMOTE_LINK_RE.sub("", html))
+    html = _ABOUT_THE_SITE_RE.sub("", _PRELOAD_LINK_RE.sub("", _REMOTE_LINK_RE.sub("", html)))
+    # Named after the domain it is about, as the file is.
+    html = _TITLE_RE.sub(lambda _m: f"<title>{_html.escape(str(job.get('domain') or 'WayTrace'))}</title>", html, count=1)
+    head, end, body = html.partition("</head>")
+    if end:
+        html = _HEAD_NOTE_RE.sub("", head) + end + body
 
     css = _read_sibling(path, "styles.css")
     if css is not None and _CSS_LINK in html:

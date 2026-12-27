@@ -163,6 +163,12 @@ def test_ignores_keyid_without_context():
     assert not any(it["kind"] == "keyid" for it in items)
 
 
+def test_ignores_a_windows_error_code_near_key_words():
+    for code in ("0x80070005", "0xC0000005", "0x800706BA", "0x0000007B", "0x8024402C"):
+        items = _run(f"<p>Error {code} while reading the public key</p>")
+        assert not any(it["kind"] == "keyid" for it in items), code
+
+
 def test_ignores_sha1_like_hash_near_git_context():
     # 40-hex that is really a git commit id; hash context must suppress it.
     html = "<p>git commit 1a2b3c4d5e6f70891a2b3c4d5e6f70891a2b3c4d merged</p>"

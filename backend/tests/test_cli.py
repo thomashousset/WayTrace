@@ -152,7 +152,7 @@ def test_exit_status_when_archive_org_refuses_or_does_not_answer(archive, domain
     (["scan", "not a domain"], "Invalid domain"),
     (["scan", "192.0.2.1"], "IP addresses"),
     (["scan", ACME, "--from", "2020/01"], "YYYY-MM"),
-    (["scan", ACME, "--from", "2021-01", "--to", "2020-01"], "ends before it starts"),
+    (["scan", ACME, "--from", "2021-01", "--to", "2020-01"], "error: the date range ends before it starts"),
     (["scan", ACME, "--category", "emails", "--category", "nope"], "unknown categories: nope"),
     (["scan", ACME, "--include-subdomain", "shop.elsewhere.example"], "not acme-industries.example"),
     (["scan", ACME, "-o", "/nonexistent-dir/report.jsonl"], "does not exist"),
@@ -165,6 +165,33 @@ def test_invalid_input_exits_2_before_anything_is_asked(archive, argv, words):
     assert words in err
     assert out == b"" and calls["index"] == 0
     assert not (tmp / "waytrace.db").exists() or not _rows(tmp / "waytrace.db", "SELECT * FROM jobs")
+
+
+def test_a_scan_that_would_search_no_category_is_refused(archive, monkeypatch):
+    """The whole scan ran and said "0 findings", where nothing was looked for."""
+    _, calls, tmp = archive
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", False)
+    code, out, err = run("scan", ACME, "--cap", "20", "--category", "usernames")
+    assert code == 2, err
+    assert "usernames (switched off on this instance" in err and "PERSONAL_DATA_CATEGORIES=1" in err
+    # A name in DEFAULT_CATEGORIES that is no category.
+    monkeypatch.setattr(settings, "default_categories", ["email"])
+    code, out2, err = run("scan", ACME, "--cap", "20")
+    assert code == 2, err
+    assert "email (in DEFAULT_CATEGORIES, not a category" in err
+    assert out == out2 == b"" and calls["index"] == 0
+    assert not (tmp / "waytrace.db").exists() or not _rows(tmp / "waytrace.db", "SELECT * FROM jobs")
+
+
+def test_the_categories_left_out_are_named(archive, monkeypatch):
+    from config import settings
+    monkeypatch.setattr(settings, "personal_data_categories", False)
+    code, out, err = run("scan", ACME, "--cap", "20", "--category", "emails", "--category", "usernames",
+                         "-f", "json")
+    assert code == 0, err
+    assert "warning: not searched: usernames (switched off" in err
+    assert json.loads(out)["meta"]["categories_searched"] == ["emails"]
 
 
 def test_a_usage_error_exits_2(archive):
@@ -190,6 +217,32 @@ def test_a_partial_scan_is_written_and_exits_3(archive, monkeypatch):
     assert head["truncated"] is True and head["truncation_reason"] == "scrape_budget"
     assert head["limits"][0] == "scrape_budget" and head["coverage"] == 0.5
     assert "Partial report" in err
+
+
+def test_a_scan_cut_short_by_refusals_says_how_many_pages_were_read(archive, monkeypatch):
+    """The refused pages count as attempted, asked for or not: the line said
+    40 of 40 selected pages were downloaded for six read."""
+    _, _, tmp = archive
+    from routers import scan
+    whole = scan.scrape_snapshots
+
+    async def refused(snapshots, job_id, on_page=None, stats=None, deadline=None):
+        read = await whole(snapshots[:6], job_id, on_page=on_page, stats=stats)
+        return read + [{"timestamp": s["timestamp"], "url": s["url"], "html": None, "error": "blocked"}
+                       for s in snapshots[6:]]
+    monkeypatch.setattr(scan, "scrape_snapshots", refused)
+    code, out, err = run("scan", ACME, "--cap", "40", "-o", tmp / "partial.jsonl")
+    assert code == 3, err
+    head = _lines((tmp / "partial.jsonl").read_bytes())[0]
+    read = head["pages_scraped"]
+    assert 0 < read <= 6 and head["pages_attempted"] == 40
+    assert f"Partial report: {read} of 40 selected pages were read" in err
+
+
+def test_a_network_that_reaches_nothing_exits_5():
+    import waytrace
+    failure = waytrace._failure_from_meta({"error": "network_unreachable"})
+    assert isinstance(failure, waytrace.ArchiveUnavailable) and failure.exit_code == 5
 
 
 @pytest.mark.parametrize("kind,said", [
@@ -553,6 +606,18 @@ def test_preflight_of_a_refused_domain_exits_4(archive):
     assert code == 4 and out == b"" and "refuses access" in err
 
 
+def test_preflight_names_each_kind_of_file_of_the_site(archive):
+    code, out, err = run("preflight", ACME, "--site-files")
+    [line] = [x for x in out.decode().splitlines() if x.lstrip().startswith("files of the site")]
+    assert code == 0, err
+    assert "security.txt 2" in line and "ads.txt 2" in line and "scripts" in line
+    import waytrace
+    said = waytrace._files_line({"files": 0, "by_kind": {}, "candidates": 0, "reason": "none",
+                                 "unlisted": ["security", "ads"]})
+    assert said == ("none: the index lists no file of the site to read; the index kept here was read before "
+                    "security.txt, ads.txt were listed with it")
+
+
 # --- export ------------------------------------------------------------------
 
 def test_export_converts_a_file_and_a_stored_scan_like_the_api(archive, monkeypatch):
@@ -578,7 +643,7 @@ def test_export_converts_a_file_and_a_stored_scan_like_the_api(archive, monkeypa
         api = client.get(f"/api/s/{report['url_id']}/export.{fmt}")
         assert api.status_code == 200
         if fmt == "csv":
-            assert mine == api.content
+            assert "\ufeff".encode() + mine == api.content
         else:
             a, b = json.loads(mine), api.json()
             a.pop("exported_at"), b.pop("exported_at")
@@ -588,6 +653,46 @@ def test_export_converts_a_file_and_a_stored_scan_like_the_api(archive, monkeypa
     code, out, _ = run("export", "-", "--format", "csv", stdin=(tmp / "acme.json").read_bytes(),
                        monkeypatch=monkeypatch)
     assert code == 0 and out.startswith(b"category,value")
+
+
+def test_export_writes_into_a_named_pipe_and_through_a_link(archive):
+    """-o replaced a named pipe with a file, whose reader got nothing, and a
+    symbolic link with a file, leaving the one it points to as it was."""
+    import os
+    import threading
+    _, _, tmp = archive
+    (tmp / "r.json").write_text('{"domain": "acme-industries.example", "results": {}, "meta": {}}')
+    pipe = tmp / "pipe"
+    os.mkfifo(pipe)
+    got = {}
+
+    def read():
+        with open(pipe, "rb") as handle:
+            got["data"] = handle.read()
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    code, _, err = run("export", tmp / "r.json", "-f", "json", "-o", pipe)
+    reader.join(10)
+    assert code == 0, err
+    assert pipe.is_fifo() and json.loads(got["data"])["domain"] == ACME
+    real, link = tmp / "real.json", tmp / "link.json"
+    real.write_text("old")
+    link.symlink_to(real)
+    code, _, err = run("export", tmp / "r.json", "-o", link)
+    assert code == 0, err
+    assert link.is_symlink() and json.loads(real.read_text())["domain"] == ACME
+    assert not list(tmp.glob(".*.part"))
+
+    # /dev/stdout led to the file of >>, which was replaced: what it held
+    # was lost, and its mode with it.
+    (tmp / "stdout").write_text("previous line\n")
+    (tmp / "stdout").chmod(0o644)
+    proc = child(tmp, "export", tmp / "r.json", "-f", "json", "-o", "/dev/stdout", append=True)
+    assert proc.wait(60) == 0, proc.stderr.read()
+    proc.stderr.close()
+    kept, report = (tmp / "stdout").read_text().split("\n", 1)
+    assert kept == "previous line" and json.loads(report)["domain"] == ACME
+    assert (tmp / "stdout").stat().st_mode & 0o777 == 0o644
 
 
 def test_export_reads_a_scan_whose_id_starts_with_a_dash(archive, monkeypatch):
@@ -650,6 +755,46 @@ def test_categories_and_version():
     assert code == 0 and json.loads(out)["schema_version"] == 1
     code, out, _ = run("version")
     assert out.decode().startswith("WayTrace ")
+
+
+def test_ctrl_c_outside_a_scan_is_said_in_a_line(archive, monkeypatch):
+    """A preflight interrupted while it waited for the index printed two
+    chained tracebacks."""
+    import waytrace
+
+    async def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(waytrace, "list_scans", interrupted)
+    code, out, err = run("list")
+    assert (code, out, err) == (130, b"", "Interrupted.\n")
+
+
+def test_a_database_that_cannot_be_read_is_said_with_its_path(archive):
+    _, _, tmp = archive
+    (tmp / "waytrace.db").write_bytes(b"not a database. " * 64)
+    code, out, err = run("list")
+    assert code == 1 and out == b""
+    assert "file is not a database" in err and f"(database: {tmp / 'waytrace.db'})" in err
+    assert "Traceback" not in err
+    code, _, err = run("list", "-v")
+    assert code == 1 and "Traceback" in err
+
+
+def test_an_output_that_cannot_be_written_is_said_in_a_line(archive):
+    import io
+
+    import waytrace
+    _, _, tmp = archive
+    (tmp / "r.json").write_text('{"domain": "acme-industries.example", "results": {}, "meta": {}}')
+
+    class Full(io.BytesIO):
+        def write(self, data):
+            raise OSError(28, "No space left on device")
+    err = io.StringIO()
+    code = waytrace.main(["export", str(tmp / "r.json"), "-f", "json"], stdout=Full(), stderr=err,
+                         setup_logging=False)
+    assert code == 1 and "No space left on device" in err.getvalue()
+    assert "database" not in err.getvalue() and "Traceback" not in err.getvalue()
 
 
 def test_no_command_prints_the_help(archive):
@@ -800,5 +945,16 @@ def test_the_help_counts_the_categories_of_the_registry():
     count = len(registry.names())
     assert f"{count}\ncategories" in parser.description
     sub = next(a for a in parser._actions if a.dest == "command")
-    assert any(a.dest == "categories" and a.help.startswith(f"the {count} categories")
+    assert any(a.dest == "categories" and a.help.startswith(f"list the {count} categories")
                for a in sub._choices_actions)
+
+
+def test_the_help_of_every_command_fits_in_80_columns(monkeypatch):
+    """The descriptions were printed whole: lines of up to 348 characters."""
+    import waytrace
+    monkeypatch.setenv("COLUMNS", "80")
+    parser = waytrace._parser()
+    sub = next(a for a in parser._actions if a.dest == "command")
+    for name, command in [("", parser), *sub.choices.items()]:
+        longest = max(command.format_help().splitlines(), key=len)
+        assert len(longest) <= 80, (name, longest)

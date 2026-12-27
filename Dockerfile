@@ -16,9 +16,9 @@ RUN mkdir -p /data/cdx-cache /data/logs /app/backend/data \
  && chown -R appuser:appuser /data /app/backend/data
 USER appuser
 
-# Build identity. Passed by deploy/scripts/deploy-prod.sh so /api/health can
-# name the exact commit and build time this image came from. Declared after the
-# COPY steps so changing them never invalidates the dependency layer cache.
+# Build identity, so /api/health can name the exact commit and build time of
+# this image. Declared after the COPY steps so changing them never invalidates
+# the dependency layer cache.
 ARG WAYTRACE_COMMIT=""
 ARG WAYTRACE_BUILT_AT=""
 ENV WAYTRACE_COMMIT=${WAYTRACE_COMMIT}

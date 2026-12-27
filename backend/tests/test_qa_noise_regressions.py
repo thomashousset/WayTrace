@@ -148,11 +148,13 @@ def test_browser_ua_generator_not_shredded_into_bogus_tech():
 
 
 def test_real_generator_still_detected():
-    techs = {(t["technology"], t["version"]) for t in _run(
-        '<meta name="generator" content="WordPress 6.4; WP Rocket 3.17">'
-    )["technologies"]}
-    assert ("WordPress", "6.4") in techs
-    assert ("WP Rocket", "3.17") in techs
+    found = _run('<meta name="generator" content="WordPress 6.4; WP Rocket 3.17">')
+    techs = {(t["technology"], t["version"]) for t in found["technologies"]}
+    assert ("WordPress", None) in techs
+    assert ("WP Rocket", None) in techs
+    # Their versions are dated where each has its own period.
+    assert {c["value"] for c in found["cms_components"]} >= {"wordpress core wordpress 6.4",
+                                                            "wordpress plugin wp-rocket 3.17"}
 
 
 def test_relative_bareword_link_not_recorded_as_endpoint():

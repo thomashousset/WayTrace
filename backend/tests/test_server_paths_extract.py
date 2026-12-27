@@ -41,3 +41,40 @@ def test_the_account_and_the_panel_are_read_from_the_path():
 ])
 def test_a_url_path_or_prose_is_not_a_server_path(html):
     assert values("server_paths", html) == []
+
+
+@pytest.mark.parametrize("html,expected", [
+    (r"<p>Fatal error: x in C:\xampp\htdocs\shop\index.php on line 12</p>"
+     r"<p>Warning: y in C:\xampp\htdocs\shop\index.php on line 44</p>", [r"C:\xampp\htdocs\shop\index.php"]),
+    (r"#0 C:\xampp\htdocs\shop\db.php(5): PDO->__construct()", [r"C:\xampp\htdocs\shop\db.php"]),
+    (r"in C:\wamp64\www\acme\x.php on line <i>3</i>", [r"C:\wamp64\www\acme\x.php"]),
+    (r"<p>Ouvrez C:\Windows\System32\drivers\etc et relancez le service avec les droits administrateur</p>",
+     [r"C:\Windows\System32\drivers\etc"]),
+    ("<p>Le script est dans /Users/marie/dev/test.py et se lance ainsi</p>", ["/Users/marie/dev/test.py"]),
+    # a space is part of a document's name
+    (r"<p>C:\Users\pmartin\Documents\Compte rendu de la reunion du 12 mars.doc</p>",
+     [r"C:\Users\pmartin\Documents\Compte rendu de la reunion du 12 mars.doc"]),
+    (r"<p>C:\Users\pmartin\Bureau\Liste des clients a relancer 2009.xls</p>",
+     [r"C:\Users\pmartin\Bureau\Liste des clients a relancer 2009.xls"]),
+    ("<p>clone file:///srv/depot/a.git&quot; done</p>", ["file:///srv/depot/a.git"]),
+    ("<p>&lt;a href=&#39;file:///C:/Users/pmartin/x.htm&#39;&gt;</p>", ["file:///C:/Users/pmartin/x.htm"]),
+])
+def test_a_path_ends_with_its_file(html, expected):
+    assert values("server_paths", html) == expected
+
+
+@pytest.mark.parametrize("path", ["/home/pi/scripts/run.py", "/home/ubuntu/app/main.py", "/home/vagrant/www/a.php",
+                                  "/home/monsite/public_html/index.php"])
+def test_the_account_of_a_machine_image_or_a_tutorial_names_no_one(path):
+    item, = found("server_paths", f"<p>in {path} on line 3</p>")
+    assert "os_user" not in item
+
+
+def test_a_plausible_account_still_names_one():
+    item, = found("server_paths", "<p>in /home/john/public_html/shop/a.php on line 3</p>")
+    assert item["os_user"] == "john"
+
+
+def test_a_file_uri_stops_at_a_backtick():
+    assert values("server_paths", "<script>const f=`file:///srv/depot/a.git`,p={x:`Zk8!vQ2pLr7xW`}</script>") == [
+        "file:///srv/depot/a.git"]

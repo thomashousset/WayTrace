@@ -40,15 +40,12 @@ def test_favicons_are_named_by_url() -> None:
 
 
 def test_social_profiles_are_named_by_url() -> None:
-    """This highlight files under "outreach", a grouping and not a category.
-
-    item_value resolves by extractor category, so a display grouping has to
-    say which category its items really come from or it names nothing.
-    """
     results = {"social_profiles": [
         {"url": "https://twitter.com/example", "platform": "twitter", **_SEEN},
     ]}
-    assert _values_for(results, "outreach") == ["https://twitter.com/example"]
+    assert _values_for(results, "social_profiles") == ["https://twitter.com/example"]
+    # They had a second line, under "outreach", at the level never put forward.
+    assert "outreach" not in {h["category"] for h in compute_highlights(results, "example.com")}
 
 
 def test_analytics_trackers_are_named_by_id() -> None:
@@ -72,10 +69,10 @@ def test_jwt_tokens_are_named_by_token() -> None:
 
 def test_crypto_addresses_are_named_by_address() -> None:
     results = {"crypto_addresses": [
-        {"address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "type": "bitcoin", **_SEEN},
+        {"address": "1AcmeFakeWalletAddressForTests7Xy", "type": "bitcoin", **_SEEN},
     ]}
     assert _values_for(results, "crypto_addresses") == [
-        "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
+        "1AcmeFakeWalletAddressForTests7Xy"
     ]
 
 

@@ -34,3 +34,17 @@ def test_other_services(html, expected):
 ])
 def test_service_pages_and_generic_paths_are_nothing(html):
     assert values("paste_and_file_hosting", html) == []
+
+
+@pytest.mark.parametrize("html,expected", [
+    # An embedded pen and the same pen linked: one value, its id kept.
+    ('<iframe src="//codepen.io/chriscoyier/embed/preview/gfdDu?height=300"></iframe>'
+     '<a href="https://codepen.io/chriscoyier/pen/gfdDu">p</a>', ["codepen:chriscoyier/pen/gfdDu"]),
+    # An anonymous fiddle embedded: its id, not "embedded".
+    ('<iframe src="//jsfiddle.net/a1b2c3d4/embedded/result,js/"></iframe>', ["jsfiddle:a1b2c3d4"]),
+    ('<iframe src="//jsfiddle.net/jdoe/abc123de/embedded/"></iframe>', ["jsfiddle:jdoe/abc123de"]),
+    # Pages of Pastebin with eight letters.
+    ('<a href="https://pastebin.com/trending">t</a><a href="https://pastebin.com/settings">s</a>', []),
+])
+def test_an_embedded_pen_or_fiddle_and_the_pages_of_pastebin(html, expected):
+    assert values("paste_and_file_hosting", html) == expected

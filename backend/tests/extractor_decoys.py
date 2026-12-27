@@ -11,6 +11,10 @@ Each decoy:
     forbid   {category: "*"} for "this category stays empty", or
              {category: [values]} for "none of these values"
     no_leak  categories that must raise no leak-level highlight
+    personal False to read the page with the personal-data categories off,
+             optional (they are on otherwise)
+    file     the kind of file of the site it is read as (site_files.KINDS),
+             optional: a page otherwise
     why      what the decoy is
     ref      the audit finding (audit/06, EXT-nn) or a short tag
 
@@ -219,6 +223,11 @@ DECOYS: list[dict] = [
              "<script>var a=window.app.local,b='user.settings.local',r=new RegExp('\\\\bword\\\\b');</script>"
              "<p>_ipp._tcp.local org.freedesktop.DBus.Local</p>",
      "forbid": {"internal_hosts": "*"}, "why": "a mistyped link, a template, properties and services", "ref": "bench"},
+    {"html": '<script type="text/javascript">\n<!--\nxtnv = document;\nxtsd = "http://logc5";\nxtsite = "123456";\nxtn2 = "";\n'
+             'xtpage = "";\n//-->\n</script><script type="text/javascript" src="/xtcore.js"></script>'
+             '<noscript><img width="1" height="1" alt="" src="http://logc5.xiti.com/hit.xiti?s=123456&s2=&p=&di=&"></noscript>'
+             "<script>xtsd = (document.location.protocol == 'https:') ? 'https://logs1279' : 'http://logc5'; xtsite = '512345';</script>",
+     "forbid": {"internal_hosts": "*"}, "no_leak": ["internal_hosts"], "why": "the collector a Xiti tag names", "ref": "early-trackers"},
     {"html": "<p>USt-IdNr.: DE994120587. NIF 12345678Z. CIF B99412075. P. IVA 99941205893. Company number to be announced. HRB 12.</p>",
      "forbid": {"company_registrations": "*"}, "why": "wrong check digits, the identity number of a person", "ref": "bench"},
     {"html": "<h2>Nos Tarifs</h2><p>Directeur : voir page Contact</p><h3>Service Client</h3><p>Responsable</p>"
@@ -254,4 +263,115 @@ DECOYS: list[dict] = [
              '<a href="/tag/backup/">t</a><a href="/presse/kit-presse.zip">k</a>',
      "no_leak": ["linked_documents", "endpoints", "assets", "sensitive_paths"],
      "why": "a brochure, a guide, a label of the blog, a press kit", "ref": "file names"},
+
+    # ---- the counters and widgets of before 2015 ------------------------------
+    {"html": '<pre>&lt;script src="//s7.addthis.com/js/300/addthis_widget.js#pubid=ra-xxxxxxxxxxxxxxxx"&gt;&lt;/script&gt;</pre>'
+             "<pre>var addthis_config = {pubid: 'ra-xxxxxxxx'};</pre>",
+     "forbid": {"analytics_trackers": "*", "analytics_ids": "*"}, "why": "an AddThis install guide", "ref": "early-trackers"},
+    {"html": "<p>Our audience is measured by Chartbeat.</p><script>var _sf_async_config = { domain: 'acme.example', useCanonical: true };"
+             " _sf_async_config.sections = 'news';</script>",
+     "forbid": {"analytics_trackers": "*", "analytics_ids": "*"}, "why": "Chartbeat named, its uid never written", "ref": "early-trackers"},
+    {"html": "<script>var disqus_shortname = 'example'; // required: replace example with your forum shortname\n"
+             "s.src = 'https://EXAMPLE.disqus.com/embed.js';</script><script>_qacct=\"p-XXXXXXXXXXXXX\";</script>",
+     "forbid": {"analytics_trackers": "*", "analytics_ids": "*"}, "why": "Disqus and Quantcast snippets left unfilled",
+     "ref": "early-trackers"},
+    {"html": '<pre>&lt;script type="text/javascript"&gt;var addthis_pub="YOUR-ACCOUNT-ID";&lt;/script&gt;</pre>'
+             "<pre>var addthis_pub = 'your-username';\nvar disqus_shortname = 'yourshortname';\n"
+             "dsq.src = '//shortname.disqus.com/embed.js';</pre>",
+     "forbid": {"analytics_trackers": "*", "analytics_ids": "*"}, "why": "AddThis and Disqus guides, the names left to fill in",
+     "ref": "early-trackers"},
+    {"html": "<pre>Authorization: Basic YWxhZGRpbjpvcGVuc2VzYW1l\nAuthorization: Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW</pre>"
+             "<pre>kind: Secret\ndata:\n  username: YWRtaW4=\n  password: MWYyZDFlMmU2N2Rm</pre>"
+             "<pre>stringData:\n  password: 1f2d1e2e67df</pre>",
+     "forbid": {"assigned_secrets": "*"}, "no_leak": ["assigned_secrets"],
+     "why": "the examples of HTTP Basic's tutorials, of the OAuth 2.0 RFC and of Kubernetes' manual", "ref": "published examples"},
+    {"html": '<script>var e={"principalId":"AIDA' + token(16, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", "decoy-aida") + '"};'
+             'var twilioAccountSid="AC' + token(32, HEX, "decoy-twilio-sid") + '";</script>',
+     "no_leak": ["api_keys"], "why": "the id of an IAM user and a Twilio account SID", "ref": "ids, no secret"},
+    {"html": "<pre>POST /token?grant_type=client_credentials&client_id=s6BhdRkqt3&client_secret=7Fjfp0ZBr1KtDRbnfVdmIw</pre>",
+     "forbid": {"url_credentials": "*"}, "no_leak": ["url_credentials"],
+     "why": "the client of the OAuth 2.0 RFC", "ref": "published examples"},
+    {"html": "<pre>DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlm"
+             + "EtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/" + "K1SZFPTOtr/KBHBeksoGMGw==;"
+             "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;</pre>",
+     "forbid": {"assigned_secrets": "*"}, "no_leak": ["assigned_secrets"],
+     "why": "the key of the Azure Storage emulator, the same everywhere", "ref": "published examples"},
+
+    # ---- social profiles: Google+, Viadeo, Xing, Flickr, code hosts, Bluesky ----
+    {"html": '<a href="https://plus.google.com/share?url=https://www.acme-industries.example/">g</a>'
+             '<a href="https://plus.google.com/+AcmeIndustries">n</a>'
+             '<a href="https://plus.google.com/communities/112345678901234567890">c</a>'
+             '<a href="https://plus.google.com/11234567890123456789">20</a>'
+             '<a href="https://plus.google.com/1123456789012345678901">22</a>',
+     "forbid": {"social_profiles": "*"}, "why": "a Google+ share button, a +Name page, a community, 20 or 22 digits",
+     "ref": "networks"},
+    {"html": '<a href="https://www.viadeo.com/shareit/share/?url=https://www.acme-industries.example/">v</a>'
+             '<a href="https://www.xing.com/spi/shares/new?url=https://www.acme-industries.example/">x</a>'
+             '<a href="https://www.xing.com/app/user?op=share&amp;url=https://www.acme-industries.example/">u</a>',
+     "forbid": {"social_profiles": "*"}, "why": "share buttons of Viadeo and Xing", "ref": "networks"},
+    {"html": '<a href="https://fr.viadeo.com/fr/profile/jean.dupont">v</a><a href="https://www.xing.com/profile/Jean_Dupont">x</a>',
+     "forbid": {"social_profiles": "*"}, "why": "the page of a person on Viadeo and Xing", "ref": "networks"},
+    {"html": '<a href="https://www.flickr.com/groups/12345678@N00/">g</a><a href="https://www.flickr.com/explore">e</a>'
+             '<p>Photo <a href="https://www.flickr.com/photos/87654321@N05/5432109876">J. Martin</a>, CC BY 2.0</p>',
+     "forbid": {"social_profiles": "*"}, "why": "pages of Flickr, and the author of a photo credited", "ref": "networks"},
+    {"html": '<p>"<a href="https://www.flickr.com/photos/87654321@N05/5432109876">Sunset</a>" by '
+             '<a href="https://www.flickr.com/photos/87654321@N05">J. Martin</a> is licensed under '
+             '<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.</p>',
+     "forbid": {"social_profiles": "*"}, "why": "the account of the author of a photo, by its licence", "ref": "networks"},
+    {"html": '<a href="https://gitlab.com/explore">e</a><a href="https://gitlab.com/users/sign_in">s</a>'
+             '<a href="https://gitlab.com/gitlab-org/gitlab">o</a><a href="https://docs.gitlab.com/ee/user/">d</a>'
+             '<a href="https://about.gitlab.com/pricing/">p</a><a href="https://bitbucket.org/account/signin/">b</a>'
+             '<a href="https://bitbucket.org/product">r</a><a href="https://gitlab.com/pages/hugo">h</a>'
+             '<a href="https://gitlab.com/gitlab-examples/ci">x</a><a href="https://bitbucket.org/tutorials/markdowndemo">t</a>'
+             '<a href="https://bitbucket.org/features">f</a><a href="https://bitbucket.org/plans">l</a>',
+     "forbid": {"social_profiles": "*"}, "why": "pages of GitLab and Bitbucket, and their own groups", "ref": "networks"},
+    {"html": '<a href="https://hub.docker.com/_/nginx">n</a><a href="https://hub.docker.com/r/library/nginx">l</a>'
+             '<a href="https://hub.docker.com/r/docker/compose">c</a><a href="https://www.npmjs.com/org/npm">o</a>'
+             '<a href="https://www.npmjs.com/org/create">n</a>'
+             '<a href="https://www.npmjs.com/package/react">p</a><a href="https://bsky.app/search?q=acme">s</a>',
+     "forbid": {"social_profiles": "*"}, "why": "official images, the accounts of Docker and npm, a package, a search", "ref": "networks"},
+    {"html": '<a href="https://photos.plus.google.com/112345678901234567890">g</a>'
+             '<a href="https://support.google.com/maps/contrib/112345678901234567890">m</a>'
+             '<a href="https://help.viadeo.com/company/acme-industries">v</a>'
+             '<a href="https://privacy.xing.com/companies/acmeindustriesgmbh">x</a>'
+             '<a href="https://api.flickr.com/photos/12345678@N02">f</a>'
+             '<a href="https://api.bitbucket.org/2.0/repositories/acmeindustries">b</a>'
+             '<a href="https://docs.npmjs.com/org/acmeindustries">n</a><a href="https://status.npmjs.org/~incidents">s</a>'
+             '<a href="https://status.hub.docker.com/u/acmeindustries">d</a>'
+             '<a href="https://docs.bsky.app/profile/acme.bsky.social">y</a>',
+     "forbid": {"social_profiles": "*"}, "why": "the other hosts of a network: its API, help, status", "ref": "networks"},
+    {"html": "<script>/*! slider v2.1 | https://gitlab.com/libauthor/slider */ var s = 1;"
+             " // https://www.npmjs.com/~libauthor\n</script><script>/* https://bitbucket.org/libauthor/carousel */</script>",
+     "forbid": {"social_profiles": "*"}, "why": "the author of a library named in a script", "ref": "networks"},
+    {"html": '<a href="https://www.google.com/maps/contrib/112345678901234567890/reviews">avis</a>', "personal": False,
+     "forbid": {"social_profiles": "*"}, "why": "a reviewer on Google Maps, with personal data off", "ref": "networks"},
+
+    # ---- emails: a security.txt and an ads.txt give only their contacts --
+    # (at the end: tests/test_extractor_golden.py holds the first ones)
+    {"html": "# Pour le reste : jean.martin@example.fr\nContact: mailto:security@example.com\nContact: tel:+33-1-00-00-00-00\n"
+             "Contact: https://www.example.fr/securite\n" + _D + "BEGIN PGP SIGNATURE" + _D + "\nComment: dev@example.fr\n",
+     "file": "security", "forbid": {"emails": "*"},
+     "why": "a security.txt: a comment, a template, a phone, a form and its signature give no mailbox", "ref": "security.txt"},
+    {"html": "# ads@example.fr\nCONTACT=https://www.example.fr/publicite\nexample-ssp.example, ops@example.fr, DIRECT\n",
+     "file": "ads", "forbid": {"emails": "*"}, "why": "an ads.txt: a comment, a form, a record", "ref": "ads.txt"},
+    {"html": "Contact: mailto:security@example.com\nContact: https://example.com/security-contact.html\n"
+             "Encryption: https://example.com/pgp-key.txt\nEncryption: dns:5d2d37ab76d47d36._openpgpkey.example.com?type=OPENPGPKEY\n"
+             "Acknowledgments: https://example.com/hall-of-fame.html\nPolicy: https://example.com/security-policy.html\n"
+             "Hiring: https://example.com/jobs.html\nCanonical: https://www.example.com/.well-known/security.txt\n",
+     "file": "security", "forbid": {c: "*" for c in ("emails", "related_domains", "pgp_keys", "bug_bounty_programs", "job_boards")},
+     "why": "a security.txt that kept the examples of RFC 9116", "ref": "security.txt"},
+    {"html": "OWNERDOMAIN=example.com\nMANAGERDOMAIN=www.example.net\n", "file": "ads", "forbid": {"related_domains": "*"},
+     "why": "an ads.txt that kept the domains of its template", "ref": "ads.txt"},
+
+    # ---- adsense_ids: an ads.txt is not the site's account ------------------
+    {"html": "<p>Ajoutez à votre ads.txt la ligne :</p><pre>google.com, pub-" + token(16, "0123456789", "decoy-ads")
+             + ", DIRECT, f08c47fec0942fa0</pre>", "forbid": {"adsense_ids": "*"},
+     "why": "an ads.txt record quoted by a help page", "ref": "ads.txt"},
+    {"html": "google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0\ngoogle.com, pub-9999999999999999, RESELLER\n"
+             "# google.com, pub-" + token(16, "0123456789", "decoy-comment") + ", DIRECT\n",
+     "file": "ads", "forbid": {"adsense_ids": "*"}, "why": "accounts of a template, and one in a comment", "ref": "ads.txt"},
+    {"html": "\n".join(f"google.com, pub-{token(16, '0123456789', i)}, RESELLER, f08c47fec0942fa0" for i in range(40))
+             + "\n" + "\n".join(f"ssp-{i}.example, {1000 + i}, DIRECT" for i in range(200)),
+     "file": "ads", "no_highlight": ["adsense_ids"],
+     "why": "the ads.txt of a network: its accounts are no lead to the site", "ref": "ads.txt"},
 ]

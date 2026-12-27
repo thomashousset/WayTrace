@@ -118,7 +118,7 @@ async def met(address: str, *, endpoint: str, status: int, headers,
     a block of this server (archive_health.record_refused_answer)."""
     rate = archive_rate.current_rate_per_minute()
     blocked = archive_health.record_refused_answer(address)
-    archive_rate.hold(max(_PAUSE_SECONDS, asked or 0.0))
+    archive_rate.hold(max(_PAUSE_SECONDS, asked or 0.0), "asked" if asked else "own")
     if blocked:
         archive_rate.report_refusal()
         logger.warning(

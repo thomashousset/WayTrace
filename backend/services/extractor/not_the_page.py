@@ -1,11 +1,13 @@
 """Pages that were read and say nothing of what the site publishes.
 
 An archived page can be the screen of an anti-robot service, the message of a
-site that was down that day, or the empty shell a JavaScript application
-fills in the browser. All three answer 200 and are read without an error, and
-each used to count as proof that a value had been taken off the page: one
-Cloudflare screen, and every value of the page was "removed". What such a page
-holds is still extracted; it only proves no absence (finalize.process_page).
+site that was down that day, the empty shell a JavaScript application fills
+in the browser, or nothing at all: an empty body, a blank page, a redirection
+written in a meta tag or a script. All of them answer 200 and are read
+without an error, and each used to count as proof that a value had been taken
+off the page: one Cloudflare screen, and every value of the page was
+"removed". What such a page holds is still extracted; it only proves no
+absence (finalize.process_page).
 
 A page is only set aside on a mark that no ordinary page carries, or on a
 common one ("maintenance", an empty ``<div id="root">``) when it has next to
@@ -19,7 +21,7 @@ from selectolax.parser import HTMLParser
 
 from .helpers import limit_nesting, remove_nodes
 
-CHALLENGE, OUTAGE, SHELL = "challenge", "outage", "shell"
+CHALLENGE, OUTAGE, SHELL, EMPTY = "challenge", "outage", "shell", "empty"
 
 # Marks of the screen itself. Cloudflare also adds /cdn-cgi/ scripts to
 # ordinary pages: not one of these.
@@ -40,13 +42,14 @@ _OUTAGE_TEXT = re.compile(
     r"|(?:site|page|service|server|serveur)\b.{0,30}\b(?:unavailable|indisponible)"
     r"|50[234] (?:bad gateway|service|gateway time)|bandwidth limit exceeded"
     r"|account (?:has been )?suspended|we.ll be (?:right )?back|bient[ôo]t de retour"
+    r"|(?:fatal|parse) error\W{1,5}(?:uncaught|call to|syntax error|allowed memory)"
     r"|^\W*maintenance\W*$", re.I | re.M)
 # One of these is in every text above: the page is not parsed without.
 _TEXT_HINTS = (
     "moment...", "attention required", "your browser before", "javascript and cookies", "are human", "a human",
     "a robot", "un robot", "humain", "interruption", "request unsuccessful", "database", "mysql", "de données",
     "de donnees", "maintenance", "unavailable", "indisponible", "gateway", "bandwidth limit", "suspended",
-    "ll be back", "ll be right back", "de retour",
+    "ll be back", "ll be right back", "de retour", "fatal error", "parse error",
 )
 _CONTAINER_HINTS = tuple(
     f"id={quote}{name}{quote or end}" for name in ("root", "app", "__next", "__nuxt", "___gatsby", "svelte")
@@ -59,6 +62,12 @@ _LITTLE_TEXT = 700
 _SHELL_TEXT = 200
 # A message is a short document. A shell can carry a large script.
 _MESSAGE_MAX_CHARS = 60_000
+# A page that shows nothing: short, no text, and nothing a page is made of
+# besides text (a link, an image, a frame, a form, a drawing, an element a
+# script would fill).
+_EMPTY_MAX_CHARS = 5_000
+_EMPTY_FORBIDS = ("<a", "<img", "<frame", "<iframe", "<object", "<embed", "<form", "<svg", "<canvas",
+                  "<video", "id=")
 
 
 def _visible_text(html: str) -> str:
@@ -88,11 +97,13 @@ def said_not_the_page(text: str, title: str = "") -> str | None:
 
 
 def not_the_page(html: str) -> str | None:
-    """CHALLENGE, OUTAGE or SHELL when this capture is not the page of the
-    site, None when it is, or when nothing says otherwise."""
+    """CHALLENGE, OUTAGE, SHELL or EMPTY when this capture is not the page of
+    the site, None when it is, or when nothing says otherwise."""
     low = (html or "").lower()
     if any(mark in low for mark in _CHALLENGE_MARKS):
         return CHALLENGE
+    if len(low) <= _EMPTY_MAX_CHARS and not any(tag in low for tag in _EMPTY_FORBIDS) and not _visible_text(html):
+        return EMPTY
     container = any(hint in low for hint in _CONTAINER_HINTS)
     if not container and (len(low) > _MESSAGE_MAX_CHARS or not any(hint in low for hint in _TEXT_HINTS)):
         return None

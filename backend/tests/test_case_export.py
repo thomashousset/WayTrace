@@ -127,6 +127,23 @@ def test_the_report_says_what_was_read_what_was_not_and_the_limits():
 
 
 @needs_node
+def test_a_count_of_one_is_written_without_a_verb_to_agree():
+    # "1 d'entre elles n'ont pas été téléchargées": a count before a verb
+    # cannot agree with it. The count now comes after the words.
+    job = copy.deepcopy(JOB)
+    job["meta"]["site_files"] = {"read": {"script": 1}}
+    fr = built(job, "report", lang="fr")["report"].replace("\u00a0", " ")
+    en = built(job, "report")["report"]
+    assert "- Non téléchargées, l'index leur donnant le contenu d'une autre capture lue : 1" in fr
+    # A number of files, not of captures: theirs are among the others.
+    assert "- Parmi elles, les captures de 1 fichier du site lu en plus des pages : scripts, robots.txt, sitemaps" in fr and "d'entre elles" not in fr
+    assert "- Not downloaded, the index giving them the content of one that was read: 1" in en
+    assert "- Among them, the captures of 1 file of the site read besides the pages: scripts, robots.txt, sitemaps" in en and "of them" not in en
+    for calque in ("in all\n", "Noted with it", "Read on ", "says neither", "What became of it"):
+        assert calque not in en, calque
+
+
+@needs_node
 def test_a_month_is_not_a_date():
     """A report from before captures were listed dates one capture, and gives
     months for the rest: that is what is written."""
@@ -135,11 +152,103 @@ def test_a_month_is_not_a_date():
     assert text.count("dated capture, 2004-03-07") == 1 and "last capture" not in text.split("## Limits")[0].replace("last capture of", "")
 
 
+WITHOUT, WITH = "https://web.archive.org/web/20040307041509/http://www.a.example/", "https://web.archive.org/web/20250627204726/https://www.a.example/"
+
+
+@needs_node
+@pytest.mark.parametrize("lang,said", [
+    ("en", f"in one capture\n- Appeared between [2004-03-07]({WITHOUT}) (capture without it) and [2025-06-27]({WITH}) (capture with it)\n- "),
+    ("fr", f"dans une capture\n- Apparue entre le [2004-03-07]({WITHOUT}) (capture sans) et le [2025-06-27]({WITH}) (capture avec)\n- ")])
+def test_the_report_says_between_which_two_captures_a_value_appeared(lang, said):
+    job = copy.deepcopy(JOB)
+    job["results"]["emails"][1] = _i("old@a.example", "5", appeared="proved", appeared_after=1)
+    files = built(job, "report", "sheet", lang=lang)
+    assert said in files["report"].replace("\u00a0", " ")
+    assert f'<a href="{WITHOUT}">2004-03-07</a>' in files["sheet"] and f'<a href="{WITH}">2025-06-27</a>' in files["sheet"]
+    assert files["report"].count("(capture with it)" if lang == "en" else "(capture avec)") == 1
+
+
+@needs_node
+@pytest.mark.parametrize("more", [{}, {"appeared": "proved"}, {"appeared_after": 1}, {"appeared": "proved", "appeared_after": 5},
+                                  {"appeared": "proved", "appeared_after": 9}, {"appeared": "proved", "appeared_after": "1"}])
+def test_no_window_without_a_capture_before_it(more):
+    job = copy.deepcopy(JOB)
+    job["results"]["emails"][1] = _i("old@a.example", "5", **more)
+    assert "Appeared between" not in built(job, "report")["report"]
+
+
+@needs_node
+def test_what_was_not_read_has_its_title_in_stix_and_misp():
+    out = built(JOB, "stix", "misp")
+    grouping = next(o for o in json.loads(out["stix"])["objects"] if o["type"] == "grouping")["description"]
+    comment = next(a for a in json.loads(out["misp"])["Event"]["Attribute"] if a["type"] == "comment")["value"]
+    for text in (grouping, comment):
+        assert "\nWhat was not read\nIn all, 4 usable captures of the index\n" in text, text
+
+
+@needs_node
+def test_the_marking_is_on_every_printed_page():
+    """TLP 2.0 asks for it at the head and the foot of each page, which a
+    table repeats on every page it runs over."""
+    out = run_node(f"""const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / 'app.js'))}, {{}});
+      page.win.__job = {json.dumps(JOB)}; page.run('renderV2InLegacyView(__job)'); page.win.print = () => {{}}; const out = {{}};
+      (async () => {{ for (const tlp of ['amber', '']) {{ page.win.__t = tlp; page.run("exportFormat = 'report'; exportTlp = __t");
+          await page.run('printExport()'); out[tlp || 'none'] = page.el('print-sheet').innerHTML; }}
+        page.done(out); }})();""")
+    head = out["amber"].split("<tbody>")[0]
+    assert head.startswith('<table class="sheet-mark"><thead><tr><th>TLP:AMBER</th></tr></thead><tfoot><tr><th>TLP:AMBER</th></tr></tfoot>')
+    assert "<h1>" in out["amber"] and "sheet-mark" not in out["none"] and out["none"].startswith("<h1>")
+
+
+@needs_node
+def test_a_printed_page_carries_no_address_of_the_report():
+    """A browser prints the address of the page at the head of each sheet,
+    and keeps its links: either opens the whole scan to whoever has the paper."""
+    out = run_node(f"""const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / 'app.js'))}, {{ hash: '#/s/abc123?cat=emails' }});
+      page.win.__job = {json.dumps(JOB)}; page.run('renderV2InLegacyView(__job)');
+      const went = [], link = {{ h: '#/s/abc123?view=changes', getAttribute() {{ return this.h; }}, setAttribute(k, v) {{ this.h = v; }} }};
+      page.win.history.replaceState = (s, t, u) => went.push(u); page.win.location.href = 'http://localhost/#/s/abc123?cat=emails';
+      page.win.document.querySelectorAll = (sel) => (sel.includes('#/s/') ? [link] : []);
+      page.run('_printHide()'); const during = [went.slice(), link.h]; page.run('_printShow()');
+      page.done({{ during, after: [went, link.h] }});""")
+    assert out["during"] == [["/"], "#"]
+    assert out["after"] == [["/", "http://localhost/#/s/abc123?cat=emails"], "#/s/abc123?view=changes"]
+
+
+@needs_node
+def test_the_captures_of_files_are_not_counted_against_the_index():
+    """The index total counts pages: the captures of scripts and sitemaps read
+    beside them are said apart, and without their number nothing is compared."""
+    files = {**JOB, "meta": {**JOB["meta"], "site_files": {"files": 2, "read": {"script": 1, "sitemap": 1}, "captures": 3}}}
+    text = built(files, "report", "stix")
+    assert "- Captures read: 2 of 9 usable in the index" in text["report"] and "- In all, 7 usable captures of the index" in text["report"]
+    assert "- Besides them, 3 captures of files of the site: scripts, robots.txt, sitemaps" in text["report"]
+    assert "Captures read: 2 of 9" in text["stix"]
+    # One capture is one, verb and all.
+    assert "- 1 capture was not downloaded: the index gives it the same content as one that was\n" in text["report"]
+    assert "- 1 capture n'a pas été téléchargée" in built(files, "report", lang="fr")["report"]
+    before = {**files, "meta": {**files["meta"], "site_files": {"files": 2, "read": {"script": 1, "sitemap": 1}}}}
+    text = built(before, "report")["report"]
+    assert "- Captures read: 5\n" in text and "usable captures of the index" not in text and " of 9 usable" not in text
+    # Two files, not two captures: how many captures they took is not known.
+    assert "- Among them, the captures of 2 files of the site read besides the pages: scripts, robots.txt, sitemaps\n" in text
+    assert "les captures de 2 fichiers du site lus en plus des pages" in built(before, "report", lang="fr")["report"]
+
+
+@needs_node
+def test_a_scan_before_3_1_counted_occurrences_not_captures():
+    """Up to 3.0, a scan counted every time a value was seen: the report does
+    not call that number captures."""
+    older = {**OLD, "meta": {k: v for k, v in OLD["meta"].items() if k != "last_read"}}
+    text = built(older, "report")["report"]
+    assert text.count("- First seen in 2004-03, last seen in 2009-01\n") == 2 and "in 7 captures" not in text
+
+
 @needs_node
 def test_the_kept_findings_go_with_their_note_and_who_signs():
     setup = KEEP + "page.run(\"exportOrg = ' Example CERT '\");"
     text = built(JOB, "report", setup=setup)["report"]
-    assert "- Author: Example CERT\n" in text and "This document: 1 finding out of 11, those kept in the case file" in text
+    assert "- Author: Example CERT\n" in text and "This document: the findings kept in the case file, 1 of 11" in text
     assert "> Note:  \n> Same address as the 2012 dump.  \n> Call her.\n" in text and "old@a.example" not in text
     # The note goes when it is asked for, and only then.
     assert "Call her" not in built(JOB, "report", setup=setup, notes=False)["report"]
@@ -159,7 +268,7 @@ def test_what_was_noted_beside_a_value_goes_with_it():
                       "favicons": [{**_i("http://www.a.example/f.ico"), "url": "http://www.a.example/f.ico", "md5": "a" * 32, "sha256": "b" * 64, "shodan": -12}],
                       "directory_listings": [{**_i("/backup/"), "path": "/backup/", "entries": [f"f{n}.zip" for n in range(8)]}], "highlights": []}
     text = built(job, "report")["report"]
-    for line in ("- Noted with it: Type `AWS key`; Nature `secret`", "- Noted with it: Kind `env_file`; Host `a.example`", f"MD5 `{'a' * 32}`; SHA-256 `{'b' * 64}`; Shodan `-12`",
+    for line in ("- Recorded with it: Type `AWS key`; Nature `secret`", "- Recorded with it: Kind `env_file`; Host `a.example`", f"MD5 `{'a' * 32}`; SHA-256 `{'b' * 64}`; Shodan `-12`",
                  "`f0.zip`, `f1.zip`, `f2.zip`, `f3.zip`, `f4.zip` (+3)"):
         assert line in text, line
 
@@ -167,7 +276,7 @@ def test_what_was_noted_beside_a_value_goes_with_it():
 @needs_node
 def test_what_is_left_out_is_said():
     out = built(JOB, "report", setup=KEEP + "page.run(\"exportPick = 'all'; exportSkipCats.add('subdomains')\");")["report"]
-    assert "old@a.example" not in out and "- Left out: 1 finding set aside in the case file" in out
+    assert "old@a.example" not in out and "- Findings set aside in the case file, left out: 1" in out
     assert "- Categories left out: Subdomains" in out and "### Subdomains" not in out
     assert "- Case file: kept" in out
 
@@ -249,3 +358,89 @@ def turns_of(*formats):
 def test_a_long_report_gives_the_tab_back_every_few_values():
     for name, (turns, most) in turns_of("report", "sheet").items():
         assert turns >= 100 and most <= 5, (name, turns, most)
+
+
+# --- the proof of a value, copied ----------------------------------------------------------
+
+def cited(job, lang="en", pick="_r2.findings"):
+    """The proofs CaseExport.cite writes for *pick*, as lists of lines, and the
+    whole text, its French spaces made plain."""
+    from config import APP_VERSION
+    script = f"""const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / 'app.js'))}, {{}});
+      page.run("LANG = '{lang}'; WT_VERSION = '{APP_VERSION}'"); page.win.__job = {json.dumps(job)}; page.run('renderV2InLegacyView(__job)');
+      page.win.__l = page.run({json.dumps(pick)});
+      page.done(page.run('CaseExport.cite(__l, Object.assign(_exportInput(), {{ list: __l }}))'));"""
+    text = run_node(script).replace("\u00a0", " ")
+    assert text.endswith("\n") and not text.endswith("\n\n")
+    return [b.split("\n") for b in text[:-1].split("\n\n")], text
+
+
+def _of(blocks, value):
+    return next(b for b in blocks if b[0] == value)
+
+
+@needs_node
+def test_a_proof_says_what_when_what_became_of_it_and_where_to_see_it():
+    from config import APP_VERSION
+    blocks, _ = cited(JOB)
+    jane = _of(blocks, "jane@a.example")
+    assert jane[:-1] == ["jane@a.example", "Category: Emails", "Domain scanned: a.example",
+                         "First seen on 2004-03-07 04:15:09 UTC, last seen on 2025-06-27 20:47:26 UTC, in 4 captures",
+                         "Removed. Last seen in 2025-06, missing on 2025-06-27.",
+                         "First capture: https://web.archive.org/web/20040307041509/http://www.a.example/",
+                         "Last capture: https://web.archive.org/web/20250627204726/https://www.a.example/"]
+    assert re.fullmatch(rf"Recorded by WayTrace {re.escape(APP_VERSION)} on \d{{4}}-\d\d-\d\d, from the scan of 2026-12-20 05:18:01 UTC", jane[-1])
+    # The capture that settles the state, apart from the one that shows the value.
+    assert _of(blocks, "staging.a.example")[4:7] == ["Page gone. Last seen in 2021-06. Its page has answered 404, 410 or a redirect since 2022-01-01.",
+                                                "Only capture: https://web.archive.org/web/20210623222224/https://staging.a.example/",
+                                                "Proof of the state: https://web.archive.org/web/20220101000000/https://staging.a.example/"]
+    # An address of an archive written as a link reads it: what the page left raw is encoded.
+    assert "Only capture: https://web.archive.org/web/20120922234842/http://www.a.example/debug.php?a%5B%5D=1&b=(x)" in _of(blocks, "/.env")
+    assert len(blocks) == sum(len(v) for k, v in JOB["results"].items() if k != "highlights")
+
+
+@needs_node
+def test_a_proof_of_a_scan_from_before_the_list_of_captures_gives_months():
+    blocks, _ = cited(OLD, "fr")
+    one, other = _of(blocks, "a@a.example"), _of(blocks, "b@a.example")
+    assert one[3:] == ["Vue la première fois en 2004-03, la dernière en 2009-01, dans 7 captures", "Dans la dernière capture de sa page listée en réponse 200.",
+                                         "Capture datée : https://web.archive.org/web/20040307041509/http://www.a.example/", one[-1]]
+    assert not any("https://" in line for line in other)
+    assert other[-1].startswith("Relevé par WayTrace ") and other[-1].endswith(", scan du 2026-12-20 05:18:01 UTC")
+
+
+@needs_node
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_a_proof_says_what_the_report_says(lang):
+    blocks, text = cited(JOB, lang)
+    report = built(JOB, "report", lang=lang)["report"].replace("\u00a0", " ")
+    for lines in blocks:
+        # The dates, the state: the same sentences, word for word.
+        for line in lines[3:5]:
+            assert "- " + line + "\n" in report, line
+    assert "undefined" not in text and "null" not in text and not re.search(r"\bcp\.|\bce\.|\(s\)|\{\w\}", text)
+
+
+@needs_node
+def test_a_value_of_several_lines_or_a_formula_is_written_as_it_is():
+    job = copy.deepcopy(JOB)
+    job["results"] = {"html_comments": [_i("x", "2", comment="first line\nsecond line"), _i("x", "3", comment="=cmd|' /C calc'!A0"),
+                                        _i("x", "4", comment="right\u202eto left " + "y" * 300)], "highlights": []}
+    blocks, text = cited(job, "fr")
+    assert "first line\nsecond line\nCatégorie : Commentaires HTML\n" in text
+    assert _of(blocks, "=cmd|' /C calc'!A0")[1:3] == ["Catégorie : Commentaires HTML", "Domaine scanné : a.example"]
+    # Whole, and what would turn the line round is shown, as in the report.
+    long = next(b[0] for b in blocks if b[0].startswith("right"))
+    assert long == "right[U+202E]to left " + "y" * 300 and "…" not in text
+
+
+@needs_node
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_a_proof_of_the_sample_says_it_is_invented(lang):
+    job = json.loads(json.dumps(JOB).replace(ARCHIVES[0], "/s/demo/web/"))
+    job["meta"]["demo"] = True
+    _, text = cited(job, lang)
+    assert text.split("\n")[:2] == ["[INVENTED DATA]" if lang == "en" else "[DONNÉES INVENTÉES]", ""]
+    assert text.count("[INVENTED DATA]" if lang == "en" else "[DONNÉES INVENTÉES]") == 1
+    # Its captures open on this instance, which keeps their text: no archive has them.
+    assert "/s/demo/web/20040307041509/http://www.a.example/" in text and "web.archive.org" not in text

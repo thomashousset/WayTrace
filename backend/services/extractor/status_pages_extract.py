@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from .helpers import update_entity
+from .helpers import first_group, is_cited, update_account
 from .patterns import STATUS_PAGE_PATTERNS
 
 
@@ -23,27 +23,28 @@ _PIVOT_TEMPLATES = {
 }
 
 # Subdomains that conventionally host a status / uptime page on a
-# vendor's own domain.
-_CUSTOM_HOSTNAME_PREFIXES = ("status.", "health.", "incidents.", "uptime.")
+# vendor's own domain. health. is as often a site about health.
+_CUSTOM_HOSTNAME_PREFIXES = ("status.", "incidents.", "uptime.")
 _CUSTOM_DOMAIN_RE = re.compile(
-    r"\bhttps?://((?:status|health|incidents|uptime)\.[a-z0-9][a-z0-9.\-]+\.[a-z]{2,})\b",
+    r"\bhttps?://((?:status|incidents|uptime)\.[a-z0-9][a-z0-9.\-]+\.[a-z]{2,})\b",
     re.IGNORECASE,
 )
 
 
-def extract_status_pages(raw_text: str, month: str, accum: dict) -> None:
+def extract_status_pages(raw_text: str, month: str, accum: dict, domain: str | None = "") -> None:
     """Populate ``accum['status_pages']`` with discovered status pages."""
     for provider, pattern in STATUS_PAGE_PATTERNS.items():
         for match in pattern.finditer(raw_text):
-            slug = match.group(1).lower()
+            slug = first_group(match).lower()
             if not slug or len(slug) < 2:
                 continue
             # Skip the providers' own subdomains.
-            if slug in ("www", "blog", "docs", "help", "status"):
+            # cdn.statuspage.io serves the widget of every customer.
+            if slug in ("www", "blog", "docs", "help", "status", "cdn"):
                 continue
             key = f"{provider}:{slug}"
             pivot = _PIVOT_TEMPLATES.get(provider, "").format(slug=slug)
-            update_entity(
+            update_account(
                 accum["status_pages"],
                 key,
                 month,
@@ -52,17 +53,19 @@ def extract_status_pages(raw_text: str, month: str, accum: dict) -> None:
                     "slug": slug,
                     "pivot_url": pivot,
                 },
+                is_cited(raw_text, match.start(), slug, domain),
             )
 
-    # Custom-domain status pages: status.<apex>, health.<apex>, etc.
+    # Custom-domain status pages: status.<apex>, uptime.<apex>, etc.
     for match in _CUSTOM_DOMAIN_RE.finditer(raw_text):
         host = match.group(1).lower().rstrip(".")
-        if "." not in host:
+        # The widget every customer of Better Stack loads.
+        if "." not in host or host == "uptime.betterstack.com":
             continue
         if not any(host.startswith(p) for p in _CUSTOM_HOSTNAME_PREFIXES):
             continue
         key = f"custom-domain:{host}"
-        update_entity(
+        update_account(
             accum["status_pages"],
             key,
             month,
@@ -71,4 +74,5 @@ def extract_status_pages(raw_text: str, month: str, accum: dict) -> None:
                 "slug": host,
                 "pivot_url": f"https://{host}/",
             },
+            is_cited(raw_text, match.start(), host, domain),
         )

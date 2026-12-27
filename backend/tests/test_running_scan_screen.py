@@ -9,6 +9,7 @@
 - When the scan ended in a background tab, nothing said so: the title went
   back to the generic one and the toast lasted two seconds.
 """
+import json
 import re
 from pathlib import Path
 
@@ -91,3 +92,43 @@ def test_every_new_label_exists_in_both_languages():
 
 def test_the_stop_controls_are_styled():
     assert ".pub-run-stop" in CSS and ".pub-stop-q" in CSS
+
+
+# The page's own code, under Node.
+from tests.node_page import needs_node, page  # noqa: E402
+
+
+def _job(url_id: str, step: str, **extra) -> dict:
+    return {"url_id": url_id, "domain": url_id + ".example", "status": "running", "step": step, **extra}
+
+
+@needs_node
+def test_a_scan_opened_after_another_starts_from_its_own_figure():
+    out = page(f"""
+page.win.__a = {json.dumps(_job("a", "Scraping page 320/400"))};
+page.win.__b = {json.dumps(_job("b", "Scraping page 3/400"))};
+page.run("renderPublicScan(__a); navigate('#/s/b'); renderPublicScan(__b)");
+out.pct = page.run('_runStats.pct');
+""")
+    assert out["pct"] == 1
+
+
+@needs_node
+def test_captures_asked_for_again_do_not_leave_the_bar_at_its_end():
+    out = page(f"""
+page.win.__a = {json.dumps(_job("a", "Scraping page 59/59"))};
+page.win.__b = {json.dumps(_job("a", "Scraping page 1/12"))};
+page.run("renderPublicScan(__a); renderPublicScan(__b)");
+out.pct = page.run('_runStats.pct');
+""")
+    assert out["pct"] == 8
+
+
+@needs_node
+def test_the_time_in_the_queue_is_not_time_the_scan_has_run():
+    # Asked for 41 minutes ago, 40 of them in the queue.
+    out = page("""
+page.win.__j = {created_at: new Date(Date.now() - 41 * 60000).toISOString(), timings: {queued_seconds: 2400}};
+out.meta = page.run('_runMetaHTML(__j)');
+""")
+    assert out["meta"].startswith("Running for 1 min,"), out["meta"]

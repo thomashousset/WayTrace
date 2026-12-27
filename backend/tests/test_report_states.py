@@ -25,7 +25,7 @@ for (const v of ['here', 'out', 'lost', 'later', 'maybe', 'silent', 'old', 'foot
 @needs_node
 def test_each_state_says_its_dates_and_leads_to_its_proof():
     out = page(SAY, DATED)
-    assert out["here"][:2] == ["live", "Still there on 2025-06-01, the last known capture of its page."]
+    assert out["here"][:2] == ["live", "Still there on 2025-06-01, the last capture of its page listed with a 200 answer."]
     assert out["out"] == ["removed", "Last seen in 2006-01, missing on 2015-01-01.",
                           "https://web.archive.org/web/20150101000000/http://www.a.example/"]
     assert out["lost"][0] == "page_gone" and out["lost"][2].endswith("/20130201000000/http://www.a.example/debug.php")
@@ -37,8 +37,46 @@ def test_each_state_says_its_dates_and_leads_to_its_proof():
 @needs_node
 def test_a_page_nobody_captured_since_is_not_still_there():
     out = page(SAY, DATED)
-    assert out["old"][:2] == ["quiet", "There on 2004-03-07, the last known capture of its page. Not captured since."]
-    assert out["footer"][1] == "Last seen in 2006-01, missing on 2015-01-01. 2 older pages still showed it when last captured."
+    assert out["old"][:2] == ["quiet", "There on 2004-03-07, the last capture of its page listed with a 200 answer."]
+    assert out["footer"][1] == "Last seen in 2006-01, missing on 2015-01-01. 2 older pages still showed it in their last capture listed with a 200 answer."
+
+
+@needs_node
+def test_a_state_says_no_more_than_the_index_lists():
+    # The index lists one capture per page and per month: a 200 can hide
+    # behind a redirection of the same month, and a capture listed later
+    # with another answer is no proof that nobody looked since.
+    for lang in ("en", "fr"):
+        out = page(SAY + "\nout.tips = page.run(\"['live_t', 'quiet_t', 'page_gone_t', 'say.page_gone'].map(k => t('pres.' + k))\");"
+                   "\nout.ph = page.run(\"[t('ph.f.last'), t('ph.f.redirect'), t('urls.st.redirect')]\");", DATED, lang=lang)
+        said = " ".join([out["old"][1], out["here"][1], out["footer"][1], *out["tips"], *out["ph"]]).lower()
+        for wrong in ("last known", "not captured since", "nobody", "has not answered", "elsewhere", "away",
+                      "connue", "recapturée", "ne répond plus", "ailleurs", "l'archive l'a vue"):
+            assert wrong not in said, (lang, wrong)
+        assert ("404 or 410" if lang == "en" else "404 ou 410") in out["tips"][2]
+        assert "redirect" not in out["tips"][2]
+
+
+@needs_node
+def test_an_older_report_keeps_the_redirect_in_a_page_gone():
+    # Up to extractor 2, a redirect from its own address also made a page
+    # gone, and the state is stored with the report: reopened, one made then
+    # must not read as a 404 or a 410 the index never gave.
+    said = "\nout.said = [page.run(`_r2StateSay(${at('lost')})`), page.run('t(R2_STATE.page_gone.tip)')];"
+
+    def lost(extractor, lang):
+        job = copy.deepcopy(DATED)
+        if extractor:
+            job["meta"]["extractor"] = extractor
+        return page(SAY + said, job, lang=lang)["said"]
+
+    for extractor in (None, 2):
+        assert lost(extractor, "en") == ["Last seen in 2012-09. Its page has answered 404, 410 or a redirect since 2013-02-01.",
+                                         "Its page has answered 404, 410 or a redirect since."]
+        assert "ou redirige" in lost(extractor, "fr")[0] and "redirection" in lost(extractor, "fr")[1]
+    assert lost(3, "en") == ["Last seen in 2012-09. Its page has answered 404 or 410 since 2013-02-01.",
+                             "Its page has answered 404 or 410 since."]
+    assert "redirig" not in " ".join(lost(3, "fr")) and "redirection" not in " ".join(lost(3, "fr"))
 
 
 @needs_node

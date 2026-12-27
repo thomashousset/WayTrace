@@ -133,6 +133,10 @@ async def test_the_address_of_a_capture_is_escaped(client):
 # --- it is nobody's ----------------------------------------------------------
 
 async def test_it_is_in_nothing_that_is_the_readers(client):
+    # The date of the last scan is kept a minute: a test of the minute before
+    # left its own there.
+    from routers import health
+    health._last_scan_cache.update({"value": None, "ts": 0.0})
     before = (await client.get("/api/service-status")).json()["service"]
     for i in demo.IDS:
         assert (await client.get("/api/s/" + i)).status_code == 200
@@ -277,7 +281,7 @@ def test_the_sample_shows_what_this_version_reads(job):
     """Values read in a script, a robots.txt and a sitemap, a name a page gives
     with its address, a machine of the internal network."""
     found = [i for c, items in job["results"].items() if c != "highlights" for i in items]
-    assert {k for i in found for k in i.get("read_in", ())} == {"page", "script", "robots", "sitemap"}
+    assert {k for i in found for k in i.get("read_in", ())} == {"page", "script", "robots", "sitemap", "security", "ads"}
     assert any(p.get("declared", {}).get("email") for p in job["results"]["persons"]) and job["results"]["internal_hosts"]
     assert any(e.get("named") for e in job["results"]["emails"])
     from services.extractor.version import EXTRACTOR

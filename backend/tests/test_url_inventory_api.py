@@ -156,7 +156,8 @@ async def test_the_csv_export_neutralises_formulas(client):
     r = await client.get("/api/s/scanA/urls.csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"] and ".urls.csv" in r.headers["content-disposition"]
-    rows = list(csv.DictReader(io.StringIO(r.text)))
+    assert r.content.startswith("\ufeff".encode())
+    rows = list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
     assert len(rows) == 8
     by_address = {row["address"].lstrip("'"): row for row in rows}
     assert by_address[f"{D}/odd"]["mimetypes"].startswith("'=")

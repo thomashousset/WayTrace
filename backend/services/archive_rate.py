@@ -154,6 +154,9 @@ _controller = _AdaptiveRate()
 
 # No token is handed out before this time.monotonic() instant. See hold().
 _hold_until: float = 0.0
+# Who asked for the pause that ends then: "asked", archive.org (a Retry-After
+# or a 429), or "own", this server after answers it did not like.
+_hold_reason: str = "own"
 
 # Since the process started, for diagnosis: how many times the rate was cut,
 # how many pauses were decided and how many seconds they added up to.
@@ -355,8 +358,11 @@ def report_refusal() -> None:
     _controller.report_refusal()
 
 
-def hold(seconds: float) -> None:
-    """Hand out no token for the next `seconds`, to any caller.
+def hold(seconds: float, reason: str = "own") -> None:
+    """Hand out no token for the next `seconds`, to any caller. `reason`:
+    "asked" when archive.org asked for the pause (a Retry-After, a 429),
+    "own" when this server decided it; the one of the longest pause is kept
+    (hold_reason).
 
     The scraper used to keep its pauses to itself, and each page looked at the
     pause once, before queueing for a slot: after a 429 with Retry-After: 20
@@ -369,7 +375,7 @@ def hold(seconds: float) -> None:
     six requests leave together at the end of it, towards a server that had
     just asked us to slow down; now the first one leaves one interval after
     the hold. A hold is only ever lengthened, never shortened."""
-    global _hold_until
+    global _hold_until, _hold_reason
     now = time.monotonic()
     until = now + max(0.0, seconds)
     if until > _hold_until:
@@ -378,6 +384,7 @@ def hold(seconds: float) -> None:
         _counts["pauses"] += 1
         _counts["paused_seconds"] += until - max(_hold_until, now)
         _hold_until = until
+        _hold_reason = reason
     if _bucket is not None:
         _bucket._tokens = 0.0
 
@@ -385,6 +392,12 @@ def hold(seconds: float) -> None:
 def hold_remaining() -> float:
     """Seconds left before a token can be handed out again, 0 when no hold."""
     return max(0.0, _hold_until - time.monotonic())
+
+
+def hold_reason() -> str | None:
+    """Who asked for the pause in progress ("asked" or "own", see hold()),
+    None when there is none."""
+    return _hold_reason if hold_remaining() > 0 else None
 
 
 def current_rate_per_minute() -> float:
@@ -445,7 +458,9 @@ def resume(rate_per_minute: float | None = None, hold_seconds: float = 0.0) -> b
     if rate_per_minute is not None:
         changed = _controller.resume(rate_per_minute / 60.0)
     if hold_seconds > hold_remaining():
-        hold(hold_seconds)
+        # The log keeps only the pauses archive.org asked for (a 429, a 503
+        # with Retry-After: archive_events.implied_state).
+        hold(hold_seconds, "asked")
         changed = True
     return changed
 
@@ -454,10 +469,11 @@ def reset() -> None:
     """Forget everything and start again from the configured values: rate,
     bucket, and a pause in progress with them. For tests. A settings change
     goes through reconfigure()."""
-    global _bucket, _hold_until, _index_turns
+    global _bucket, _hold_until, _hold_reason, _index_turns
     _bucket = None
     _index_turns = None
     _index_sent.clear()
     _hold_until = 0.0
+    _hold_reason = "own"
     _counts.update({"refusals": 0, "pauses": 0, "paused_seconds": 0.0})
     _controller.reset()

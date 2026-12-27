@@ -50,14 +50,23 @@ class PageText:
     tables: list[list[list[str]]] = field(default_factory=list)
 
 
+def frameless(html: str, tree: HTMLParser | None = None) -> HTMLParser:
+    """The tree of ``html`` (``tree``, when it is parsed already), a page of
+    frames read without its <frameset> and <noframes> tags: the parser takes
+    the content of <noframes> for text, and what the page says to a reader,
+    with its links and its forms, is there. The <frame>s themselves are in
+    ``tree`` only."""
+    if tree is None:
+        tree = HTMLParser(limit_nesting(html))
+    if tree.body is None or tree.body.tag == "frameset":
+        tree = HTMLParser(limit_nesting(_FRAMES_RE.sub("", html)))
+    return tree
+
+
 def without_noise(html: str) -> HTMLParser:
     """The page without its NOISE_TAGS: a parse of its own, so the shared
     ``ctx.tree`` keeps the scripts other categories read."""
-    tree = HTMLParser(limit_nesting(html))
-    if tree.body is None or tree.body.tag == "frameset":
-        # A page of frames: what it says to a reader is in its <noframes>,
-        # which the parser takes for text.
-        tree = HTMLParser(limit_nesting(_FRAMES_RE.sub("", html)))
+    tree = frameless(html)
     for tag in NOISE_TAGS:
         remove_nodes(tree.css(tag))
     return tree

@@ -102,7 +102,8 @@ URLS = [{"address": "acme.example/a", "url": "https://acme.example/a", "kind": "
          "first_capture_url": "javascript:pwn('PWN14')", "last_capture_url": "data:text/html,PWN15",
          "last_ok_capture_url": " java\nscript:pwn('PWN16')",
          "gone": {"date": "2021-01-01", "status": H, "capture_url": "vbscript:pwn('PWN17')"}}]
-SCAN = {"url_id": "u1');pwn('PWN18", "domain": "acme.example", "status": "completed", "created_at": "2026-12-01T10:00:00",
+# The domain too: a harmless one would not show an esc() left out of a row.
+SCAN = {"url_id": "u1');pwn('PWN18", "domain": "acme.example<img src=x onerror=pwn(19)><pwn-x>", "status": "completed", "created_at": "2026-12-01T10:00:00",
         "completed_at": "2026-12-01T10:05:00", "findings": NUM, "pages": NUM}
 
 
@@ -144,6 +145,9 @@ class _Reader(HTMLParser):
     handle_startendtag = handle_starttag
 
 
+_LIVE_ROWS = ""
+
+
 @needs_node
 def test_hostile_server_fields_never_leave_their_strings():
     body = """
@@ -156,10 +160,14 @@ R("report2SetView('activity')"); R('report2FavAll(); report2FeedAll(true)');
 R("report2SetView('cats'); report2State.expandedPage = __T.r2.findings[0].metadata.source_page_id; report2RenderMain()");
 R('__T.r2.findings.forEach(f => renderFindingDrawer(f))');
 R("report2SetView('urls'); __T.urls.key = 'k'; __T.urls.items = __urls; __T.urls.open = new Set([__urls[0].address]); _urlsDrawList()");
-R("document.getElementById('h').innerHTML = _myScansRow(__scan)");
+// The rows a scan is listed in: the history, a scan again under its domain,
+// a failed one, the home page.
+R("document.getElementById('h').innerHTML = _histRow(__scan, false, null) + _histRow(__scan, true, null)"
+  + " + _histRow({ ...__scan, status: 'failed' }, false, null) + _homeScanRow(__scan)");
+%s
 for (const c of Object.keys(page.win.__job.results)) R(`report2OpenCat(${JSON.stringify(c)})`);
 page.done(({ errors, html: page.sinks.map(s => s.html) }));
-""" % (json.dumps(JOB), json.dumps(URLS), json.dumps(SCAN))
+""" % (json.dumps(JOB), json.dumps(URLS), json.dumps(SCAN), _LIVE_ROWS)
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
               + body)
     run = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)

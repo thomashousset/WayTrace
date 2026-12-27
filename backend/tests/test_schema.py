@@ -46,7 +46,7 @@ def F(types, required=True, enum=None):
 
 TRUNCATION_REASONS = ("scrape_budget", "incomplete", "extract_budget")
 FAILURE_CODES = ("archive_paused", "cdx_refused", "cdx_timeout", "cdx_error", "cdx_malformed",
-                 "tls_untrusted", "scan_timeout", "restart_loop", "unexpected",
+                 "tls_untrusted", "network_unreachable", "scan_timeout", "restart_loop", "unexpected",
                  # A scan of Common Crawl alone (routers/scan._CC_FAILURES).
                  "commoncrawl_paused", "commoncrawl_blocked", "commoncrawl_unreachable",
                  "commoncrawl_disabled")
@@ -105,6 +105,11 @@ META = {
     "pages_from_cache": F(INT, required=False),
     # Only on a scan asked to read them (services/site_files.py).
     "site_files": F(OBJ, required=False),
+    # Absent from the scans saved before they were recorded.
+    "pages_missing": F(INT, required=False),
+    "pages_unreachable": F(INT, required=False),
+    # Only when the index was read in part.
+    "index_partial": F(STR, required=False, enum={"interrupted", "limit"}),
     # Only on a scan read from a file (services/scan_archive.py).
     "imported": F(OBJ, required=False),
     # Only on a scan that read Common Crawl (services/sources.py).
@@ -189,6 +194,7 @@ FINDING = {
     "unread": F(INT, required=False),
     "quiet_pages": F(INT, required=False),
     "appeared": F(STR, required=False, enum={"proved"}),
+    "appeared_after": F(INT, required=False),
     "source_url": F(STR, required=False),
     "source_page_id": F(INT, required=False),
     "pages": F(STR, required=False),
@@ -260,6 +266,8 @@ JSONL_FINDING = {
     "last_source_url": F((STR, NULL)),
     "sources": F((OBJ, NULL)),
     "attrs": F(OBJ),
+    "absent_before_at": F((STR, NULL)),
+    "absent_before_url": F((STR, NULL)),
 }
 
 MONTH = re.compile(r"^[0-9]{4}-[0-9]{2}$")

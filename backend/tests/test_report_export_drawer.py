@@ -58,6 +58,22 @@ def test_a_report_takes_the_kept_findings_and_a_list_what_is_listed():
 
 
 @needs_node
+def test_a_list_exported_says_the_state_the_proof_the_tag_and_the_level():
+    """Filtered on what was removed and exported, the CSV said nowhere that it
+    was, and left the level empty for what the report calls Background."""
+    import csv
+    import io
+    job = {**JOB, "results": {**JOB["results"], "meta_info": [{"property": "og:url", "content": "https://a.example/", "first_seen": "2010-01",
+                                                                "last_seen": "2012-06", "occurrences": 1, "proof": "https://web.archive.org/web/20130101000000/https://a.example/"}]}}
+    out = page("""out = ['csv', 'json'].map(k => { page.win.__k = k; return page.run('formatExport(_r2.findings, __k)'); });""", job)
+    rows = {r["value"]: r for r in csv.DictReader(io.StringIO(out[0].lstrip("\ufeff")))}
+    assert [rows["b@a.example"][k] for k in ("presence", "presence_at")] == ["removed", "2013-01-01"]
+    meta = rows["https://a.example/"]
+    assert (meta["property"], meta["proof"], meta["severity"]) == ("og:url", "https://web.archive.org/web/20130101000000/https://a.example/", "BACKGROUND")
+    assert next(f for f in json.loads(out[1]) if f["category"] == "meta_info")["severity"] == "BACKGROUND"
+
+
+@needs_node
 def test_the_ways_in_are_on_the_page_not_only_under_a_key():
     """The drawer opened with "e" and nothing else: out of reach of a phone."""
     out = page("""out.menu = page.win.document.querySelector('#view-results .results-actions').innerHTML;
@@ -76,5 +92,5 @@ def test_every_name_of_the_page_can_be_translated():
     for tag in re.findall(r"<[a-z]+\b[^>]*>", INDEX):
         if re.search(r'\saria-label="[^"]+"', tag) and "data-i18n-aria" not in tag:
             left.append(re.search(r'aria-label="([^"]+)"', tag).group(1))
-    # Written by the page itself (applyThemeLabel), and the same word in both.
-    assert left == ["Switch to light", "Palettes"]
+    # Written by the page itself (applyThemeLabel).
+    assert left == ["Switch to light"]

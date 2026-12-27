@@ -28,6 +28,15 @@ def test_the_lines_of_a_block_of_code_are_its_own_and_those_of_the_source_are_no
     assert _lines("<pre>one\ntwo\r\n  three</pre><p>four\n five</p>") == ["one", "two", "three", "four five"]
 
 
+def test_a_page_of_frames_is_read_as_its_noframes_not_as_markup():
+    body = ('<H1>Menuiserie Lefèvre</H1><P>Votre navigateur ne gère pas les cadres. Écrivez à '
+            '<A HREF="mailto:gerard@menuiserie.example">Gérard</A>.</P>')
+    framed = (f'<HTML><HEAD><TITLE>M</TITLE></HEAD><FRAMESET COLS="200,*"><FRAME SRC="/menu.html">'
+              f'<NOFRAMES><BODY BGCOLOR="#FFFFFF">{body}</BODY></NOFRAMES></FRAMESET></HTML>')
+    assert _lines(framed) == _lines(f"<html><body>{body}</body></html>") == [
+        "Menuiserie Lefèvre", "Votre navigateur ne gère pas les cadres. Écrivez à Gérard ."]
+
+
 def test_the_words_are_those_the_search_had():
     """Only the kind of space between two pieces changed."""
     html = "<div>a <i>b</i><script>no</script><p>c<br>d<style>no</style></p><noscript>no</noscript></div>e"

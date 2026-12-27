@@ -49,7 +49,11 @@ from services.extractor.captures import pack_table, table_json
 from services.extractor.highlights import compute_highlights
 from services.ids import generate_url_id
 
-FORMAT = 1
+# The format written, and the oldest one read. 2: the note of a file, fields
+# of findings and of meta that 1 does not have. 3: a finding may name the
+# capture before its value appeared (appeared_after), a field 2 does not have.
+FORMAT = 3
+OLDEST_FORMAT = 1
 RECORD = "waytrace-archive"
 EXTENSION = "waytrace"
 MEDIA_TYPE = "application/gzip"
@@ -413,7 +417,8 @@ def _header(line: bytes) -> Archive:
     version = head.get("format")
     if not isinstance(version, int) or isinstance(version, bool):
         raise Refused("not_an_archive")
-    if version != FORMAT:
+    # Each format only adds to the one before it.
+    if not OLDEST_FORMAT <= version <= FORMAT:
         raise Refused("newer_format" if version > FORMAT else "older_format", f"format {version}" if abs(version) < 10 ** 6 else None)
     if set(head) != _FIELDS[RECORD] | {"record"}:
         raise Refused("invalid", "header")

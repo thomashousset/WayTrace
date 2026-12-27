@@ -34,6 +34,13 @@ def test_the_json_ld_of_a_person_gives_its_address_accounts_and_employer():
     assert "+33465712020" in {p["value"] for p in found["phones"]}
 
 
+def test_the_phone_of_a_person_is_written_as_the_phones_of_the_site():
+    page = {"html": _ld(name="Rainer Kranz", telephone="0711 555010"), "url": "https://acme.de/", "timestamp": "20220601120000"}
+    found = extract_all([page], "acme.de")
+    assert _person(found, "Rainer Kranz")["declared"] == {"phone": ["0711555010"]}
+    assert [p["value"] for p in found["phones"]] == ["0711555010"]
+
+
 def test_a_name_beside_an_address_says_nothing():
     found = _run('<p><span class="author">Pierre Lefebvre</span> <a href="mailto:p.lefebvre@acme.example">p.lefebvre@acme.example</a></p>')
     assert "declared" not in _person(found)

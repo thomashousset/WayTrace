@@ -37,7 +37,9 @@ import signal
 import sqlite3
 import sys
 import tempfile
+import textwrap
 import time
+import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterator
@@ -96,7 +98,8 @@ class ScanInterrupted(WayTraceError):
 
 # Failure codes of the server (routers/scan.py classify_failure) by kind.
 _REFUSED_CODES = {"cdx_refused"}
-_UNAVAILABLE_CODES = {"archive_paused", "cdx_timeout", "cdx_error", "cdx_malformed", "tls_untrusted"}
+_UNAVAILABLE_CODES = {"archive_paused", "cdx_timeout", "cdx_error", "cdx_malformed", "tls_untrusted",
+                      "network_unreachable"}
 
 _PAGE_STEP_RE = re.compile(r"^Scraping page ([0-9]+)/([0-9]+)")
 
@@ -131,9 +134,9 @@ def _scan_request(domain: str, *, depth=None, cap=None, date_from=None, date_to=
     except ValidationError as exc:
         first = exc.errors()[0]
         where = ".".join(str(p) for p in first.get("loc", ()) if p != "config")
-        raise InvalidInput(f"{where}: {first.get('msg', 'invalid value')}".replace("Value error, ", "")) from None
-    if job.config and job.config.date_from and job.config.date_to and job.config.date_from > job.config.date_to:
-        raise InvalidInput("the date range ends before it starts")
+        # A check of the options together (the date range) names no field.
+        said = first.get("msg", "invalid value").replace("Value error, ", "")
+        raise InvalidInput(f"{where}: {said}" if where else said) from None
     hosts = _host_filter(job.domain, include_subdomains or (), exclude_subdomains or ())
     return job.domain, job.config, hosts
 
@@ -201,15 +204,6 @@ async def _one_at_a_time():
 def _database_path() -> Path:
     from config import settings
     return Path(settings.database_url).expanduser()
-
-
-def _lock_paths() -> list[Path]:
-    """The files the server locks too (services/archive_lock.py): beside the
-    database, so that two containers sharing the /data volume take turns, and
-    in the temporary directory, so that two commands run by the same user with
-    different databases do too."""
-    from services.archive_lock import lock_paths
-    return lock_paths()
 
 
 @contextlib.asynccontextmanager
@@ -406,6 +400,37 @@ async def _apply_saved_settings() -> None:
     await runtime_config.load_overrides()
 
 
+def _check_categories(config, emit) -> None:
+    """Refuse a scan that would search no category, before anything is asked
+    of archive.org, and say which of those asked for are left out. The scan
+    drops them without a word (services/scan_scope.py): a category that is
+    switched off on this instance, or a name in DEFAULT_CATEGORIES that is
+    none. The report then said "0 findings" where nothing had been looked for."""
+    from routers.scan import resolve_categories
+    from services.extractor import registry
+    from services.scan_scope import categories_searched
+    asked = resolve_categories(config)
+    if asked is None:
+        return
+    run = categories_searched(asked)
+    left = [name for name in asked if name not in run]
+    if not left:
+        return
+    unknown = [name for name in left if name not in registry.names()]
+    off = [name for name in left if name not in unknown]
+    why = []
+    if off:
+        why.append(f"{', '.join(off)} (switched off on this instance"
+                   + ("; PERSONAL_DATA_CATEGORIES=1 turns on the personal-data ones"
+                      if set(off) & registry.personal() else "") + ")")
+    if unknown:
+        why.append(f"{', '.join(unknown)} (in DEFAULT_CATEGORIES, not a category: "
+                   "python -m waytrace categories lists them)")
+    if not run:
+        raise InvalidInput("no category would be searched: " + ", ".join(why))
+    emit({"event": "categories_left_out", "reasons": why})
+
+
 def _fresh_store_lock() -> None:
     # The job store's lock is created at import. An asyncio lock that once had
     # to wait belongs to the loop it waited on, and a second asyncio.run in
@@ -579,8 +604,9 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
     every host below name); with either, the pages are chosen from the
     capture index here, by the server's own selection, and handed to the scan.
 
-    site_files: read the scripts, robots.txt and sitemaps of the site too, in
-    place of as many pages: the number of requests does not change.
+    site_files: read the scripts, robots.txt, sitemaps, security.txt and ads.txt
+    of the site too, in place of as many pages: the number of requests does not
+    change.
 
     force: scan again even though a recent scan of the domain is saved (by
     default that one is returned, as the server does). save: False writes
@@ -602,6 +628,7 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
         async with _archive_turn(emit):
             async with _database(save):
                 await _apply_saved_settings()
+                _check_categories(config, emit)
                 _fresh_store_lock()
                 from routers.scan import _apply_hosted_ceiling
                 if save and not force and hosts is None and not site_files:
@@ -1039,6 +1066,15 @@ def _format_for(output: str | None, fmt: str | None, formats: tuple[str, ...] = 
     return suffix if suffix in formats else "jsonl"
 
 
+# /dev/stdout, /dev/fd/N, /proc/self/fd/N: a descriptor the shell opened.
+_DESCRIPTOR_RE = re.compile(r"/dev/(stdout|stderr|fd/[0-9]+)|/proc/[^/]+/fd/[0-9]+")
+
+
+def _written_in_place(path: Path) -> bool:
+    """A named pipe, a device or a descriptor is written into, not replaced."""
+    return path.exists() and (not path.is_file() or bool(_DESCRIPTOR_RE.fullmatch(str(path))))
+
+
 def _check_output(output: str) -> None:
     """Refuse an output path that cannot be written before the scan starts,
     not after it has sent its requests."""
@@ -1047,7 +1083,13 @@ def _check_output(output: str) -> None:
     path = Path(output)
     if path.is_dir():
         raise InvalidInput(f"{output} is a directory")
-    folder = path.parent if str(path.parent) else Path(".")
+    if _written_in_place(path):
+        # A named pipe, a device or a descriptor is written into: nothing is made beside it.
+        if not os.access(path, os.W_OK):
+            raise InvalidInput(f"cannot write {output}: permission denied")
+        return
+    # Through a symbolic link, the file is written where the link points.
+    folder = path.resolve().parent
     if not folder.is_dir():
         raise InvalidInput(f"cannot write {output}: {folder} does not exist")
     if not os.access(folder, os.W_OK) or (path.exists() and not os.access(path, os.W_OK)):
@@ -1070,9 +1112,22 @@ def write(report: dict, fmt: str, output: str, stdout=None) -> None:
 
 @contextlib.contextmanager
 def _whole_file(output: str):
-    """A file that takes its name once it is written to its end."""
+    """A file that takes its name once it is written to its end.
+
+    What is not a regular file (a named pipe, /dev/stdout) is written into
+    as it is: moved into place, the file replaced the pipe and its reader
+    got nothing. A file behind /dev/stdout is the one of > or >>, added to:
+    replaced, or opened anew to be written over, it lost what >> kept. A
+    symbolic link is followed, and the file it points to is the one
+    replaced, not the link."""
     path = Path(output)
-    fd, partial = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent or ".")
+    if _written_in_place(path):
+        with path.open("ab" if path.is_file() else "wb") as handle:
+            yield handle
+        return
+    # Resolved only now: /dev/stdout resolved first names a file that is not there.
+    path = path.resolve()
+    fd, partial = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as handle:
             yield handle
@@ -1142,6 +1197,8 @@ class Progress:
                       "archive.org and their requests add up: run the command in its container "
                       "(docker compose run --rm -T waytrace python -m waytrace ...), or stop the server "
                       "while the command runs.")
+        elif kind == "categories_left_out":
+            self.warn("not searched: " + ", ".join(event["reasons"]))
         elif kind == "scans_in_flight":
             self.warn(f"the database records {event['count']} scan(s) queued or running. If a WayTrace "
                       "server is running them right now, its requests to archive.org and this "
@@ -1195,7 +1252,7 @@ class Progress:
                  f"{requests} requests to archive.org"]
         files = sum(((meta.get("site_files") or {}).get("read") or {}).values())
         if files:
-            parts.insert(1, f"{files} of them scripts, robots.txt or sitemaps")
+            parts.insert(1, f"{files} of them files of the site")
         if meta.get("pages_from_cache"):
             parts.append(f"{meta['pages_from_cache']} pages from this machine's disk")
         if archive.get("pauses"):
@@ -1265,7 +1322,8 @@ examples:
   python -m waytrace scan example.com --category emails --category subdomains \\
       --format csv -o example.csv
   python -m waytrace scan example.com --no-save --keep-partial \\
-      | jq -r 'select(.record == "finding") | [.category, .value, .last_seen] | @tsv'
+      | jq -r 'select(.record == "finding")
+               | [.category, .value, .last_seen] | @tsv'
 
 Progress goes to stderr, the report to stdout or the -o file. By default a
 scan of the same domain completed within SCAN_RETENTION_DAYS is returned
@@ -1282,6 +1340,13 @@ second index query for the same domain, and, without the domain, archive.org's
 refusals and requests to slow down, which hold back the next command and the
 server.
 """
+
+
+def _fold(*paragraphs: str) -> str:
+    """Paragraphs of help folded at 79 columns. The raw formatter keeps the
+    examples as they are written, and printed a long description whole on
+    one line."""
+    return "\n\n".join(textwrap.fill(p, 79) for p in paragraphs)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -1322,8 +1387,8 @@ def _parser() -> argparse.ArgumentParser:
     group.add_argument("--exclude-keyword", action="append", metavar="TEXT", dest="exclude_keywords",
                        help="skip capture URLs containing TEXT, e.g. blog (repeatable)")
     group.add_argument("--site-files", action="store_true",
-                       help="also read the scripts, robots.txt and sitemaps of the site. They take the place of "
-                            "pages, one in five at most: no request is added")
+                       help="also read the scripts, robots.txt, sitemaps, security.txt and ads.txt of the site. "
+                            "They take the place of pages, one in five at most: no request is added")
 
     p = argparse.ArgumentParser(
         prog="python -m waytrace", description=_DESCRIPTION.format(count=count), epilog=_EPILOG,
@@ -1351,48 +1416,53 @@ def _parser() -> argparse.ArgumentParser:
                    help="on Ctrl-C, stop the download and write what was found")
 
     pf = sub.add_parser("preflight", parents=[common, reporting, selection], formatter_class=formatter,
-                        help="what the archive holds for a domain, from its index only",
-                        description="Read the capture index of a domain (nothing else is downloaded) and "
-                                    "say what it holds: captures, period, subdomains, and how many pages "
-                                    "a scan with these options would download, for about how long.",
+                        help="read what the archive holds for a domain, from its index only",
+                        description=_fold("Read the capture index of a domain (nothing else is downloaded) "
+                                          "and say what it holds: captures, period, subdomains, and how "
+                                          "many pages a scan with these options would download, for about "
+                                          "how long."),
                         epilog="examples:\n  python -m waytrace preflight example.com\n"
-                               "  python -m waytrace preflight example.com --depth full --format json "
-                               "| jq '.scan.pages'\n\nThe index is cached for six hours: the scan that "
-                               "follows reads it from there.")
+                               "  python -m waytrace preflight example.com --depth full --format json \\\n"
+                               "      | jq '.scan.pages'\n\n"
+                               + _fold("The index is cached for six hours: the scan that follows reads it "
+                                       "from there."))
     pf.add_argument("domain")
     pf.add_argument("--format", choices=("text", "json"), default="text")
 
     e = sub.add_parser("export", parents=[common], formatter_class=formatter,
                        help="convert a saved report to another format",
-                       description="Convert a report to another format: a JSON report (this command's "
-                                   "or the API's export.json), or a scan of the database by its id.",
+                       description=_fold("Convert a report to another format: a JSON report (this "
+                                         "command's or the API's export.json), or a scan of the database "
+                                         "by its id."),
                        epilog="examples:\n  python -m waytrace export example.json --format jsonl\n"
                               "  python -m waytrace export a1b2c3d4e5f6a7b8c9d0e1f2 -o report.html\n"
                               "  python -m waytrace export a1b2c3d4e5f6a7b8c9d0e1f2 -o example.waytrace\n"
                               "  python -m waytrace export -o report.html -- -1b2c3d4e5f6a7b8c9d0e1f2\n"
-                              "  curl -s localhost:8000/api/s/<url_id>/export.json "
-                              "| python -m waytrace export - --format csv\n\n"
-                              "JSON Lines is written, not read: convert from the JSON report.\n"
-                              "A .waytrace file is the scan whole, for `import`: it takes a scan id, and it holds\n"
-                              "secrets and personal data as they were read.")
+                              "  curl -s localhost:8000/api/s/<url_id>/export.json \\\n"
+                              "      | python -m waytrace export - --format csv\n\n"
+                              + _fold("JSON Lines can be written but not read: convert from the JSON report.",
+                                      "A .waytrace file holds the whole scan, for `import`. It is written "
+                                      "from a scan id, and it holds the secrets and personal data as they "
+                                      "were read."))
     e.add_argument("source", help="a JSON file, - for stdin, or a scan id (url_id)")
     e.add_argument("-o", "--output", default="-", metavar="FILE", help="- for stdout (the default)")
     e.add_argument("-f", "--format", choices=(*FORMATS, ARCHIVE),
                    help="json, jsonl, csv, html or waytrace (default: from the file name, else jsonl)")
 
     im = sub.add_parser("import", parents=[common, reporting], formatter_class=formatter,
-                        help="open a scan written in a file by another instance",
-                        description="Store the scan of a WayTrace archive (.waytrace) in the database, under a new "
-                                    "id, which is printed. Nothing is asked of archive.org. The file is checked "
-                                    "from end to end and refused whole if anything in it is not what a scan "
-                                    "writes; that does not prove what it says, and the report is marked as "
-                                    "imported. It is then kept as long as any other scan.",
+                        help="import a scan written to a file by another instance",
+                        description=_fold("Store the scan of a WayTrace archive (.waytrace) in the database, "
+                                          "under a new id, which is printed. Nothing is asked of archive.org. "
+                                          "The file is checked from end to end and refused whole if anything "
+                                          "in it is not what a scan writes. That does not verify its content, "
+                                          "and the report is marked as imported. It is then kept as long as "
+                                          "any other scan."),
                         epilog="examples:\n  python -m waytrace import example.waytrace\n"
                                "  python -m waytrace changes $(python -m waytrace import -q example.waytrace)")
     im.add_argument("source", metavar="FILE", help="a .waytrace file; - reads it from stdin")
 
     ls = sub.add_parser("list", parents=[common], formatter_class=formatter,
-                        help="the scans saved in the database",
+                        help="list the scans saved in the database",
                         description="The scans the database (DATABASE_URL) keeps, newest first.",
                         epilog="examples:\n  python -m waytrace list\n"
                                "  python -m waytrace list --domain example --format json | jq -r '.[].url_id'")
@@ -1401,33 +1471,34 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--format", choices=("text", "json"), default="text")
 
     se = sub.add_parser("search", parents=[common, reporting], formatter_class=formatter,
-                        help="the saved scans that have a value",
-                        description="The scans of the database that have a value, and when it was there: an "
-                                    "e-mail address, a phone number, an account, an analytics or company "
-                                    "number, a name, or a part of one. Only the values that name somebody or "
-                                    "something are searched, not the paths, the titles or the libraries of a "
-                                    "site. A secret is found by its fingerprint: give the whole of it.",
+                        help="find the saved scans that have a value",
+                        description=_fold("List the scans of the database that have a value, and when it was "
+                                          "there: an e-mail address, a phone number, an account, an analytics "
+                                          "or company number, a name, or a part of one. Only the values that "
+                                          "name somebody or something are searched, not the paths, the titles "
+                                          "or the libraries of a site. A secret is found by its fingerprint: "
+                                          "give the whole of it."),
                         epilog="examples:\n  python -m waytrace search jane.doe@example.com\n"
                                "  python -m waytrace search '01 99 00 12 34'\n"
-                               "  python -m waytrace search UA-3812345-1 --format json "
-                               "| jq -r '.values[].scans[].domain' | sort -u\n"
-                               "  python -m waytrace search - < key.txt        a secret, kept out of the "
-                               "shell's history\n\nNothing is sent anywhere: the database is all it reads.")
+                               "  python -m waytrace search UA-3812345-1 --format json \\\n"
+                               "      | jq -r '.values[].scans[].domain' | sort -u\n"
+                               "  python -m waytrace search - < key.txt    a secret, out of the shell's history\n\n"
+                               + _fold("Nothing is sent anywhere: the database is all it reads."))
     se.add_argument("value", help="what to look for, 3 characters at least; - reads it from stdin")
     se.add_argument("--limit", type=int, default=200, help="lines at most (default: 200, 1000 at most)")
     se.add_argument("--format", choices=("text", "json"), default="text")
     ch = sub.add_parser("changes", parents=[common], formatter_class=formatter,
-                        help="what changed on the pages of a saved scan",
-                        description="The pages whose text changed between two captures the scan read, those that "
-                                    "changed most first; with --page, the captures of one page; with --from and "
-                                    "--to as well, two of them line by line. Read from the database: nothing is "
-                                    "asked of archive.org.",
+                        help="show what changed on the pages of a saved scan",
+                        description=_fold("List the pages whose text changed between two captures the scan "
+                                          "read, those that changed most first; with --page, the captures of "
+                                          "one page; with --from and --to as well, two of them line by line. "
+                                          "Read from the database: nothing is asked of archive.org."),
                         epilog="examples:\n  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2\n"
                                "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team\n"
                                "  python -m waytrace changes a1b2c3d4e5f6a7b8c9d0e1f2 --page example.com/team \\\n"
                                "      --from 20120304101112 --to 20130109080706\n\n"
-                               "A line that only moved, or whose date or counter alone differs, is not counted. "
-                               "In a comparison it is marked ~ instead of - or +.")
+                               + _fold("A line that only moved, or whose date or counter alone differs, is "
+                                       "not counted. In a comparison it is marked ~ instead of - or +."))
     ch.add_argument("source", metavar="url_id", help="a scan id, as `list` gives it")
     ch.add_argument("--page", metavar="ADDRESS", help="the captures of this page")
     ch.add_argument("--from", dest="first", metavar="CAPTURE", help="the id of a capture, as --page lists them")
@@ -1436,15 +1507,15 @@ def _parser() -> argparse.ArgumentParser:
     ch.add_argument("--format", choices=("text", "json"), default="text")
 
     c = sub.add_parser("categories", formatter_class=formatter,
-                       help=f"the {count} categories, with their level and description",
-                       description="The extraction categories. The level is the highest one the report "
-                                   "can give a finding of the category: LEAK, PIVOT, CONTEXT, or "
-                                   "BACKGROUND for a category that is never highlighted.",
-                       epilog="example:\n  python -m waytrace categories --format json "
-                              "| jq -r '.[] | select(.level == \"LEAK\") | .category'")
+                       help=f"list the {count} categories, with their level and description",
+                       description=_fold("The extraction categories. The level is the highest one the "
+                                         "report can give a finding of the category: LEAK, PIVOT, CONTEXT, "
+                                         "or BACKGROUND for a category that is never highlighted."),
+                       epilog="example:\n  python -m waytrace categories --format json \\\n"
+                              "      | jq -r '.[] | select(.level == \"LEAK\") | .category'")
     c.add_argument("--format", choices=("text", "json"), default="text")
 
-    v = sub.add_parser("version", help="the version of WayTrace and of the report schema")
+    v = sub.add_parser("version", help="show the version of WayTrace and of the report schema")
     v.add_argument("--format", choices=("text", "json"), default="text")
     return p
 
@@ -1470,6 +1541,11 @@ def main(argv: list[str] | None = None, stdout=None, stderr=None, *, setup_loggi
         with contextlib.suppress(Exception):
             sys.stdout = open(os.devnull, "w")
         return EXIT_OK
+    except KeyboardInterrupt:
+        # Ctrl-C in a command other than scan, which handles its own signals:
+        # a stop asked for, not a crash to show a traceback of.
+        stderr.write("Interrupted.\n")
+        return EXIT_INTERRUPTED
 
 
 def _id_after_dashes(argv: list[str]) -> list[str]:
@@ -1548,6 +1624,22 @@ async def _main(args, out, stderr) -> int:
         if exc.detail and getattr(args, "verbose", 0):
             progress.say(f"detail: {exc.detail}", always=True)
         return exc.exit_code
+    except BrokenPipeError:
+        raise
+    except (sqlite3.Error, OSError) as exc:
+        # A database that cannot be opened or written, a full disk, a folder
+        # that cannot be created: said in a line, the traceback with -v. An
+        # OSError names its own file; an SQLite error does not.
+        where = f" (database: {_database_path()})" if isinstance(exc, sqlite3.Error) else ""
+        progress.say(f"error: {exc}{where}", always=True)
+        if getattr(args, "verbose", 0):
+            progress.say("".join(traceback.format_exception(exc)).rstrip(), always=True)
+        if isinstance(exc, OSError) and out is getattr(sys.stdout, "buffer", None):
+            # What could not be written stays in the buffer, and the
+            # interpreter would fail again flushing it on the way out.
+            with contextlib.suppress(Exception):
+                sys.stdout = open(os.devnull, "w")
+        return EXIT_FAILED
     return EXIT_USAGE
 
 
@@ -1609,8 +1701,10 @@ async def _cmd_scan(args, out, progress: Progress) -> int:
         progress.say("archive.org refused the pages of this scan: the report is nearly empty.", always=True)
         return EXIT_UNAVAILABLE
     if outcome == "partial":
-        progress.say(f"Partial report: {meta.get('pages_attempted', 0)} of {meta.get('snapshots_analyzed', 0)} "
-                     f"selected pages were downloaded ({meta.get('truncation_reason') or 'refused or abandoned pages'}).",
+        # pages_attempted counts the refused and abandoned pages too, asked
+        # for or not: it said 60 of 60 for six pages read.
+        progress.say(f"Partial report: {meta.get('pages_scraped', 0)} of {meta.get('snapshots_analyzed', 0)} "
+                     f"selected pages were read ({meta.get('truncation_reason') or 'refused or abandoned pages'}).",
                      always=True)
         return EXIT_PARTIAL
     return EXIT_OK
@@ -1657,20 +1751,25 @@ async def _cmd_preflight(args, out, progress: Progress) -> int:
 
 
 _NO_FILES = {
-    "none": "none: the index lists no script, robots.txt or sitemap of its own",
+    "none": "none: the index lists no file of the site to read",
     "few_pages": "none: under five pages, none gives its place",
     "old_index": "not known: the index kept here was read before they were listed; it is read again after six hours",
     "no_index": "not known: no index is kept here",
 }
 
 
+_FILE_KINDS = {"script": "scripts", "robots": "robots.txt", "sitemap": "sitemaps", "security": "security.txt",
+               "ads": "ads.txt"}
+
+
 def _files_line(files: dict) -> str:
-    if not files["files"]:
-        return _NO_FILES.get(files["reason"], "none")
-    kinds = {"script": "scripts", "robots": "robots.txt", "sitemap": "sitemaps"}
-    return (f"{files['files']:,} in place of as many pages ("
-            + ", ".join(f"{kinds[k]} {n:,}" for k, n in files["by_kind"].items())
-            + f"), of {files['candidates']:,} worth reading")
+    line = (f"{files['files']:,} in place of as many pages ("
+            + ", ".join(f"{_FILE_KINDS.get(k, k)} {n:,}" for k, n in files["by_kind"].items())
+            + f"), of {files['candidates']:,} worth reading") if files["files"] else _NO_FILES.get(files["reason"], "none")
+    if files.get("unlisted"):
+        line += ("; the index kept here was read before " + ", ".join(_FILE_KINDS.get(k, k) for k in files["unlisted"])
+                 + " were listed with it")
+    return line
 
 
 def _ago(seconds: int) -> str:
@@ -1702,7 +1801,7 @@ async def _cmd_list(args, out) -> int:
     if any(r.get("truncated") for r in rows):
         lines.append("* partial: the scan covers part of its selection")
     if any(r.get("imported") for r in rows):
-        lines.append("+ imported from a file: nothing proves what it says")
+        lines.append("+ imported from a file: its content is not verified")
     _emit_text(out, "\n".join(lines) + "\n")
     return EXIT_OK
 
@@ -1774,7 +1873,7 @@ async def _cmd_import(args, out, progress: Progress) -> int:
     url_id, found = await import_archive(args.source)
     progress.say(f"Imported the scan of {found.domain} made on {found.completed_at[:10]}, from a file that says it was "
                  f"written by WayTrace {found.written_by} on {found.exported_at[:10]}.")
-    progress.say("Nothing proves what it says: whoever wrote the file could write anything in it.")
+    progress.say("Its content is not verified: whoever wrote the file could have put anything in it.")
     progress.say(f"checksum  {found.sha256}")
     if found.left_out:
         progress.say(f"{found.left_out} values of the scan could not be written in the file.")
@@ -1847,7 +1946,7 @@ def _changed_lines(found: dict, limit: int) -> list[str]:
         lines.append(f"... and {len(pages) - limit} more (--limit)")
     lines.append(f"{counts['same']} pages always the same, {counts['set_aside']} where only dates, counters or the order "
                  f"differ, {counts['once']} read once. Lines many pages carry (a menu, a footer) are not in the figures.")
-    return lines + (["Stopped for taking too long: this list is incomplete."] if found["partial"] else [])
+    return lines + (["Stopped at its time limit: this list is incomplete."] if found["partial"] else [])
 
 
 def _capture_lines(found: dict) -> list[str]:

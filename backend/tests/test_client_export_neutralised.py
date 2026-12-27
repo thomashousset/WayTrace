@@ -67,7 +67,8 @@ def test_the_drawer_neutralises_exactly_the_cells_the_server_does():
 
 def test_the_csv_cells_go_through_that_rule_and_no_other():
     branch = _csv_branch()
-    assert "if (_CSV_FORMULA_LEAD.test(v)) v = \"'\" + v;" in branch
+    assert "v = _neutralCell(v);" in branch
+    assert "if (_CSV_FORMULA_LEAD.test(v)) v = \"'\" + v;" in _fn("_neutralCell")
     # The copy of the rule that used to live in the loop.
     assert "/^[=+" not in branch
     # Every column goes through the same cell function.

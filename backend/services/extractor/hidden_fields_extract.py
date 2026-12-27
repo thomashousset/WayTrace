@@ -10,6 +10,9 @@ from .secret_values import sha8
 
 _MAX_VALUE = 500
 
+# Compared in capitals: ASP.NET writes __RequestVerificationToken. The
+# tokens a framework draws for each answer are among them (Rails, WordPress,
+# Laravel, Django, Drupal): one line a capture, none to recoup.
 NOISE_NAMES: frozenset[str] = frozenset({
     "__VIEWSTATE",
     "__EVENTVALIDATION",
@@ -18,8 +21,13 @@ NOISE_NAMES: frozenset[str] = frozenset({
     "__PREVIOUSPAGE",
     "__EVENTARGUMENT",
     "__EVENTTARGET",
-    "utf8",
+    "UTF8",
     "__REQUESTDIGEST",
+    "AUTHENTICITY_TOKEN",
+    "_WPNONCE",
+    "_TOKEN",
+    "CSRFMIDDLEWARETOKEN",
+    "FORM_BUILD_ID",
 })
 
 
@@ -56,7 +64,7 @@ def extract_hidden_fields(html: str, tree: HTMLParser | None = None) -> list[dic
         if not name:
             continue
 
-        if name in NOISE_NAMES:
+        if name.upper() in NOISE_NAMES:
             continue
 
         value = (attrs.get("value") or "").strip()

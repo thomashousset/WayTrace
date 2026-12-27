@@ -25,9 +25,18 @@ def test_other_clouds_and_a_tunnel():
 
 
 def test_an_account_number_and_a_tunnel_are_leaks():
-    results = scan("<p>arn:aws:iam::123456789012:role/x https://acme-staging.herokuapp.com/ https://abcd.loca.lt/</p>")
+    results = scan("<p>arn:aws:iam::210987654321:role/x https://acme-staging.herokuapp.com/ https://abcd.loca.lt/</p>")
     keys = {(h["key"], h["severity"]) for h in compute_highlights(results, "example.fr")}
     assert ("leak.cloud_resource_ids", "LEAK") in keys and ("pivot.cloud_resource_ids", "PIVOT") in keys
+    results = scan("<p>arn:aws:iam::210987654321:role/x</p>")
+    assert "leak.cloud_resource_ids" in {h["key"] for h in compute_highlights(results, "example.fr")}
+
+
+def test_the_account_numbers_of_the_documentation_are_no_leak():
+    results = scan("<p>arn:aws:iam::123456789012:role/x arn:aws:iam::111122223333:role/x "
+                   "000000000000.dkr.ecr.us-east-1.amazonaws.com/x http://sqs.us-east-1.amazonaws.com/444455556666/q</p>")
+    assert len(results["cloud_resource_ids"]) == 4
+    assert "leak.cloud_resource_ids" not in {h["key"] for h in compute_highlights(results, "example.fr")}
 
 
 @pytest.mark.parametrize("html", [

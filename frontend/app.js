@@ -20,13 +20,6 @@ let sortDir = 'desc';
 let findingsPage = 0;
 let activeCategory = null;
 
-// History state
-let historyData = [];
-
-// Compare selection (set of domain IDs picked for side-by-side comparison)
-let histSortCol = 'updated_at';
-let histSortDir = 'desc';
-
 
 /* ===== HELPERS ===== */
 const $ = id => document.getElementById(id);
@@ -59,11 +52,14 @@ function _safeHref(u) {
   return scheme && !/^https?$/i.test(scheme[1]) ? '' : escAttr(s);
 }
 
+// Long enough to be read: a long message went in two seconds, and the timer
+// of a previous one cut the next one short.
 function showToast(msg) {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2000);
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), Math.max(2000, String(msg).length * 60));
 }
 
 // Global safety net: an uncaught JS error or rejected promise used to leave a
@@ -110,7 +106,7 @@ async function checkServiceStatus() {
     // True network error: the server is unreachable, not just busy.
     _statusNetFailStreak += 1;
     if (_statusNetFailStreak >= 3) {
-      _showStatusBanner('maintenance', t('Maintenance in progress. WayTrace will be back shortly.'));
+      _showStatusBanner('maintenance', t('The server does not answer. Check your connection; this page tries again every minute.'));
     }
     return;
   }
@@ -144,7 +140,7 @@ async function checkServiceStatus() {
       t('Maintenance in progress. Scanning may be unavailable for a short while.'));
   } else if (svc.state === 'busy') {
     _showStatusBanner('busy',
-      t('WayTrace is a victim of its own success right now. New scans are queued and start as soon as a slot frees up.'));
+      t('{n} scans are waiting. A new scan starts in its turn.').replace('{n}', nfmt(svc.waiting)));
   } else if (svc.notice) {
     // Admin-set informational banner: the service is fully available, this
     // only sets expectations (e.g. slower scans under high traffic).
@@ -163,10 +159,10 @@ function _showStatusBanner(kind, msg) {
 }
 
 // _archiveStatusMessage was removed with the archive.org banner. The breaker
-// still answers at the point of action: POST /api/scan returns 503 with
-// archive_health's own message when it is open, and a failed scan carries a
-// cause and a sentence of its own. Nothing needs a standing diagnostic on a
-// third party's health.
+// still answers at the point of action: a scan asked for while it is open
+// waits in the queue and its page says until when (job.held), and a failed
+// scan carries a cause and a sentence of its own. Nothing needs a standing
+// diagnostic on a third party's health.
 
 // Show the clean 404 view for unknown routes (and for routes a viewer cannot
 // access, without revealing whether they exist).
@@ -175,11 +171,19 @@ function showNotFound() {
   const nf = $('view-notfound'); if (nf) nf.classList.add('active');
 }
 
+// What a request that failed says. A network failure, or an answer cut short,
+// comes in the browser's own words, English and different in each browser: it
+// is said in the page's. A refusal of the server keeps its sentence.
+function _netErrorText(e) {
+  return e instanceof TypeError || e instanceof SyntaxError || !(e && e.message) ? t('Network error. Try again.') : e.message;
+}
+
 function showError(elId, msg) {
   const el = $(elId);
   el.textContent = msg;
   el.classList.add('visible');
-  setTimeout(() => el.classList.remove('visible'), 8000);
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('visible'), 8000);
 }
 
 
@@ -409,14 +413,19 @@ function _accentVars(ac, mode, grounds) {
 function _themeFace(mode, bg, ac, x) {
   const v = mode === 'dark' ? _darkRamp(bg) : _lightRamp(bg);
   const grounds = [v['--bg'], v['--surface'], v['--surface2']];
+  const accent = _accentVars(ac, mode, grounds);
   const d = THEME_DEFAULT[mode];
   const own = Object.assign({'--text': d['--text'], '--text-dim': d['--text-dim'],
     '--text-faint': d['--text-faint'], '--text-bright': d['--text']}, x || {});
-  for (const k in own) v[k] = k.indexOf('--text') === 0 ? _legible(own[k], grounds, 4.5) : own[k];
+  // The secondary text is read on the third surface too, and on the tint of
+  // the accent: the dates of a line ticked or open, the labels of the
+  // filters in force. Two themes put it under 4.5:1 there.
+  const dim = grounds.concat(v['--surface3'], accent['--accent-soft']);
+  for (const k in own) v[k] = k.indexOf('--text') === 0 ? _legible(own[k], k === '--text-dim' ? dim : grounds, 4.5) : own[k];
   v['--tier-background'] = v['--state-absent'] = v['--text-faint'];
   v['--tier-background-soft'] = v['--surface3'];
   v['--state-removed'] = v['--text'];
-  return Object.assign(v, _accentVars(ac, mode, grounds));
+  return Object.assign(v, accent);
 }
 
 // -> {dark: {...}, light: {...}} or null when the pref is empty/unknown.
@@ -529,8 +538,16 @@ function setThemePref(pref, opts) {
 function _defaultTitle() {
   try {
     const d = (typeof window.__WT_DEFAULTS__ === 'object' && window.__WT_DEFAULTS__) || null;
-    document.title = (d && (d.name || '').trim()) ? d.name.trim()
-      : t('WayTrace · OSINT recon through the Wayback Machine');
+    const name = (d && (d.name || '').trim()) || '';
+    // A page names itself before the instance: eight pages had the one title,
+    // in the tabs and in the browser's history. The home page keeps the line.
+    const view = document.querySelector('.view.active');
+    let page = '';
+    if (view && view.id === 'view-scope') {
+      try { page = _scanHost(decodeURIComponent((location.hash.split('?')[0].split('/')[2]) || '')); } catch (_) {}
+    } else if (view && view.id !== 'view-home') page = (view.querySelector('h1')?.textContent || '').trim();
+    document.title = page ? page + ' · ' + (name || 'WayTrace')
+      : name || t('WayTrace · OSINT recon through the Wayback Machine');
   } catch (_) {}
 }
 
@@ -553,6 +570,7 @@ function _reportTabTitle() {
   const n = _r2.findings.length;
   const s = report2State;
   const where = s.view === 'activity' ? t('Timeline') : s.view === 'urls' ? t('urls.tab') : s.view === 'changes' ? t('ph.tab') : s.view === 'cards' ? t('cd.tab')
+    : s.view === 'text' ? t('rp.v.text') : s.view === 'marks' ? t('rp.highlights')
     : (s.openCat && s.openCat !== '__all__' ? catLabel(s.openCat) : '');
   const parts = [(_scanEndedUnseen ? '✓ ' : '') + job.domain, nfmt(n) + ' ' + t(n === 1 ? 'finding' : 'findings')];
   if (where) parts.push(where);
@@ -759,13 +777,15 @@ const I18N_EN = {
     'err.archive_paused':
       "Scanning is paused so this server does not get blocked by archive.org. Try again in a few minutes.",
     'err.cdx_malformed':
-      "Archive.org returned a snapshot index for this domain that we could not read.",
+      "Archive.org returned a capture index for this domain that could not be read.",
     'err.cdx_timeout':
-      "Archive.org's snapshot index for this domain did not answer within the time we allow. This is not about the size of the site, that index varies in speed from one hour to the next. Try again a little later.",
+      "The capture index of archive.org did not answer in time for this domain. Try again later: the speed of that index varies from one hour to the next, whatever the size of the site.",
     'err.cdx_error':
-      "Archive.org refused the snapshot index request. That is temporary on their side, try again in a few minutes.",
+      "Archive.org refused the capture index request. That is temporary on their side: try again in a few minutes.",
     'err.tls_untrusted':
       "This machine does not trust the certificate it received for archive.org, so the connection was not opened. Either its root certificates are missing (set SSL_CERT_FILE), or something on the network intercepts the connection.",
+    'err.network_unreachable':
+      "archive.org could not be reached: its name was not resolved, or there is no network. Check the network connection and the DNS of the machine WayTrace runs on.",
     'err.cdx_refused':
       "Archive.org refuses access to the archives of this domain. Trying again will not change that.",
     'err.scan_timeout':
@@ -775,17 +795,14 @@ const I18N_EN = {
     'err.restart_loop':
       "The scan was interrupted by a server restart several times in a row, so it was not started again. Run it again.",
     'legal.contents': 'Contents',
-    'mode.dark': 'Dark',
-    'mode.light': 'Light',
     'ms.all': 'All',
     'ms.completed': 'Completed',
     'ms.failed': 'Failed',
     'ms.failed.word': 'failed',
     'ms.findings': 'findings',
     'ms.pages': 'pages',
-    'ms.shared': 'Shared',
   // 2.4 quality-of-life pass.
-  'pres.live_t': "In the last known capture of its page.",
+  'pres.live_t': "In the last capture of its page listed with a 200 answer.",
   'pres.gone_t': "Nothing this scan knows settles what became of it.",
   'pres.removed_t': "Its page was read again later without it.",
   'feed.more': 'Show the {n} earlier events',
@@ -806,14 +823,13 @@ const I18N_EN = {
   'star.ask': 'Enjoying WayTrace? <a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener noreferrer">★ Star it on GitHub</a>',
   'home.hint_touch': 'Tap <b>Scan</b> to choose subdomains, dates and density before launching.',
   'ver.current': "installed",
-  'ver.all': 'Full changelog',
-  'ver.more_n': '{n} more changes',
+  'ver.all': 'All changes',
+  'ver.more_n': '{n} more change(s)',
   'ver.new_in': 'New in v{v}',
   'wait.p': 'Your scan will start by itself when the countdown ends, with every choice on this page. Keep this tab open.',
   'wait.full_h': 'Every scan slot is taken right now.',
-  'wait.paused_h': 'archive.org asked us to slow down.',
-  'ms.empty': 'Every scan you run lands here, private to your account, with its report, its exports and a link you can hand to a colleague.',
-  'fab.bug_d': 'Something broken or wrong in a report',
+  'wait.paused_h': 'Requests to archive.org are paused for now.',
+  'fab.bug_d': 'A fault, or a wrong result in a report',
   'fab.idea_d': 'Something missing from your investigations',
   'fab.tst_d': 'Tell us what WayTrace helped you find',
   'fab.feedback': 'Feedback',
@@ -847,7 +863,6 @@ const I18N_EN = {
   'more.shown': '{n} of {m} displayed',
   'more.next': 'Show {n} more',
   'more.all': 'Show all ({n})',
-  'more.cooc': 'Show the {n} other values',
   'more.fav': 'Show the {n} other favicons',
   'fav.open': 'Open the archived icon on web.archive.org',
   'fav.notkept': 'This scan kept no copy of this icon. Open it on web.archive.org',
@@ -883,9 +898,8 @@ const I18N_EN = {
   'rp.shown': "{n} of {m} findings",
   'rp.remove_filter': "Remove the filter {f}",
   'rp.tok.cat': "Category",
-  'rp.tok.tier': "Tier",
+  'rp.tok.tier': "Level",
   'rp.tok.pick': "Highlight",
-  'rp.tok.text': "Text",
   'rp.tok.state': "State",
   'rp.tok.period': "Period",
   'rp.clear_all': "Clear the filters",
@@ -895,41 +909,18 @@ const I18N_EN = {
   'rp.period.from': "From",
   'rp.period.to': "To",
   'rp.period.reset': "Whole span",
-  'rp.summary': "Summary",
-  'rp.summary.hide': "Hide the summary",
-  'rp.summary.show': "Show the summary",
-  'rp.coverage': "Coverage",
   'rp.pages_read': "{a} of {b} archived pages read",
   'rp.pages_read_n': "{a} pages read",
   'rp.pages_read_sel': "{a} of {b} chosen pages read",
   'rp.partial.h': "Partial scan: {a} of the {b} chosen pages read.",
   'rp.partial.slow': "archive.org slowed down ({p} min of pauses out of {m}), and a scan stops after {m} min.",
   'rp.partial.time': "A scan stops after {m} min.",
-  'rp.partial.more': "The other {c} were not read. \"Scan more\" starts a new scan: a shorter period gives it fewer pages to read.",
-  'rp.cov.aria': "Values on record per year:",
-  'rp.cov.caption': "values on record per year",
-  'rp.cov.undated': "No value of this scan carries a date.",
-  'rp.cov.one_year': "Every value of this scan was seen in {y}.",
+  'rp.partial.more': "Pages not read: {c}. \"Scan again\" starts a new scan: a shorter period gives it fewer pages to read.",
   'rp.highlights': "Highlights",
   'rp.highlights.none': "Nothing in this scan matched a highlight rule.",
-  'rp.hl.tip': "To go further:",
-  'rp.hl.show': "Show these values in {c}",
-  'rp.hl.open': "Open {c}",
-  'rp.hl.more': "Show {n} more",
   'rp.chip.test': "test key",
   'rp.chip.developer': "developer",
-  'rp.hl.title': "{c}: {n} values",
-  'rp.hl.title1': "{c}: 1 value",
-  'rp.hl.public': "(public by design)",
-  'rp.hl.outreach': "Social profiles and outgoing links",
-  'rp.presence': "Presence",
-  'rp.pres.removed': "every page that carried it was archived again without it",
-  'rp.pres.live': "seen at the last capture of the scan",
-  'rp.pres.gone': "not seen again, no proof either way",
   'rp.rail.at': "{k} of the {n} rows are at {l}",
-  'rp.rail.removed': "{n} removed",
-  'rp.rail.cat1': "{c} category",
-  'rp.rail.cats': "{c} categories",
   'rp.all': "All findings",
   'rp.matches': "Matches",
   'rp.tier.leak': "What the owner did not mean to publish: keys, credentials, internal addresses.",
@@ -944,21 +935,16 @@ const I18N_EN = {
   'rp.col.first': "First seen",
   'rp.col.last': "Last seen",
   'rp.col.actions': "Actions",
-  'rp.col.src': "Source",
   'rp.col.occ': "Captures",
   'rp.col.value': "Value",
   'rp.sel.all': "Select every row of this list",
-  'rp.sel.one': "Select this value",
   'rp.sel.v': 'Select: {v}',
   'rp.sel.n1': "value selected",
   'rp.sel.n': "values selected",
   'rp.sel.follow': "Follow in the timeline",
   'rp.sel.clear': "Clear the selection",
-  'rp.src.open': "Open the archived page where it was first seen",
   'rp.src.page': "archive",
   'rp.detail.open': "Details",
-  'rp.fd.capture': "First capture",
-  'rp.fd.source': "The capture where this value was first read.",
   'rp.fd.open': "Open the archived page",
   'rp.tl.empty': "Nothing to place in time",
   'rp.tl.empty_p': "None of the values listed carries a date.",
@@ -974,7 +960,6 @@ const I18N_EN = {
   'rp.tl.both': "All events",
   'rp.tl.event': "Event",
   'rp.tl.date': "Date",
-  'rp.tl.proof': "Capture",
   'rp.tl.last_capture': "last capture that shows it",
   'rp.tl.gone_capture': "first capture read without it",
   'rp.tl.no_event': "No event of this kind in these years.",
@@ -1003,25 +988,27 @@ const I18N_EN = {
   'note.comment': "Comment",
   'note.form_actions': "Form destinations",
   'note.contexts': "Contexts",
-  'rp.cut.icons': "{n} icon(s) without a hash: only the 16 newest are asked for",
+  'rp.cut.icons': "{n} icon(s) without a hash: only the 16 most recent are downloaded",
   'rp.cut.variants': "{n} further context(s) not listed",
   'rp.cut.shortened': "{n} long text(s) cut",
   'fd.proof': "See the capture that shows it",
   'pres.say.gone': "Nothing this scan knows settles what became of it.",
   'pres.say.unread_missing': "Last seen in {l}, missing on {d}, when its page was last read. {n} later capture(s) not read.",
   'pres.say.unread': "On its page on {d}, when it was last read. {n} later capture(s) not read.",
-  'pres.say.page_gone': "Last seen in {l}. Its page has not answered since {d}.",
+  'pres.say.page_gone': "Last seen in {l}. Its page has answered 404 or 410 since {d}.",
+  'pres.say.page_gone_old': "Last seen in {l}. Its page has answered 404, 410 or a redirect since {d}.",
   'pres.say.removed': "Last seen in {l}, missing on {d}.",
-  'pres.say.live': "Still there on {d}, the last known capture of its page.",
+  'pres.say.live': "Still there on {d}, the last capture of its page listed with a 200 answer.",
   'pres.unread_t': "Later captures of its page exist, this scan did not read them.",
-  'pres.page_gone_t': "Its page has answered 404 or a redirection since.",
+  'pres.page_gone_t': "Its page has answered 404 or 410 since.",
+  'pres.page_gone_old_t': "Its page has answered 404, 410 or a redirect since.",
   'rp.st.unread': "Not read again",
   'rp.st.page_gone': "Page gone",
   'rp.st.quiet': "Not captured since",
   'themes.reports': "How a report is laid out",
-  'pres.quiet_t': "In the last known capture of its page, which nobody captured for long.",
-  'pres.say.quiet': "There on {d}, the last known capture of its page. Not captured since.",
-  'pres.say.quiet_pages': "{q} older page(s) still showed it when last captured.",
+  'pres.quiet_t': "In the last capture of its page listed with a 200 answer; that capture is old, or a redirection was listed after it.",
+  'pres.say.quiet': "There on {d}, the last capture of its page listed with a 200 answer.",
+  'pres.say.quiet_pages': "{q} older page(s) still showed it in their last capture listed with a 200 answer.",
   'note.form_action': "Form destination",
   'note.property': "Property",
   'note.name': "Name",
@@ -1126,8 +1113,8 @@ const I18N_EN = {
   'rp.g.review': "case file",
   // What the other scans have too (crossscan.js).
   'sf.title': "Files of the site",
-  'sf.box': "Also read the scripts, robots.txt and sitemaps of the site",
-  'sf.help': "API routes, internal hosts and keys are often written there. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.",
+  'sf.box': "Also read the scripts, robots.txt, sitemaps, security.txt and ads.txt of the site",
+  'sf.help': "API routes, internal hosts and keys are often written there, a security contact and advertising accounts too. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.",
   'sf.off': "Not read",
   'sf.on': "Read",
   'sf.counting': "Counting\u2026",
@@ -1136,7 +1123,7 @@ const I18N_EN = {
   'sf.zero': "None to read",
   'sf.val1': "1 file, 1 page fewer",
   'sf.val': "{n} files, {n} pages fewer",
-  'sf.sum': "Files of the site among these {t}: {n}, which leaves {p} pages.",
+  'sf.sum': "Files of the site: {n} of these {t}; pages: {p}.",
   'sf.unknown': "The index of this domain has not been read: how many files there are is not known before the scan.",
   'sf.plan': "{k}, out of {c} worth reading. Pages left out to make room: {p}.",
   'sf.left': "Not read: {l}.",
@@ -1144,7 +1131,7 @@ const I18N_EN = {
   'sf.col.file': "File",
   'sf.col.date': "Captured",
   'sf.more': "And {n} more.",
-  'sf.why.none': "The index lists no script, robots.txt or sitemap to read here. All the pages are kept.",
+  'sf.why.none': "The index lists no file of the site to read here. All the pages are kept.",
   'sf.why.few_pages': "Under five pages, none gives up its place: no file is read.",
   'sf.why.old_index': "The index kept on this server was read before the files were listed with it. It is not asked again for that: no file is read until it is renewed, after six hours.",
   'sf.why.no_index': "This server holds no index of this domain, and does not ask for one for that: no file is read.",
@@ -1186,7 +1173,7 @@ const I18N_EN = {
   'xs.common_h': "Values in common",
   'xs.more': "And {n} more domains.",
   'rp.g.scan': "other scan that has it",
-  'qe.scan': "a saved copy does not know your other scans",
+  'qe.scan': "a saved copy cannot see your other scans",
   'qe.scan_name': "no other scan with that name has a value in common with this one",
   'xs.field': "A domain, or a value found in any scan",
   'xs.field_ph': "e-mail, phone, account, identifier, domain…",
@@ -1195,7 +1182,7 @@ const I18N_EN = {
   'xs.failed': "The values could not be searched. Check that the server is running, then type again.",
   'xs.nothing': "No value has \u201c{q}\u201d in {n} scans.",
   'xs.nothing1': "No value has \u201c{q}\u201d in {n} scan.",
-  'xs.what': "What is searched names somebody or something: e-mails, phone numbers, people, companies, accounts, identifiers, icons. A secret is found by its fingerprint, when it is pasted whole. Paths, titles and libraries are not searched.",
+  'xs.what': "Searched: what names someone or something, such as e-mails, phone numbers, people, companies, accounts, identifiers and icons. A secret is found by its fingerprint, when pasted whole. Paths, titles and libraries are not searched.",
   'xs.truncated': "The first {n} lines. Type more of the value to see the others.",
   'xs.waiting': "{n} older scans are still being read and are not searched yet.",
   'xs.waiting1': "{n} older scan is still being read and is not searched yet.",
@@ -1203,8 +1190,8 @@ const I18N_EN = {
   'xs.cut1': "{n} scan has more values than are kept for this search: some may be missing.",
   // The watched terms and the saved searches (terms.js, watch.js).
   'tm.title': "Watched terms",
-  'tm.lead': "Names, e-mails, phone numbers, domains, identifiers. Each report says which of them its findings hold and, when you ask, which are in the text of its pages.",
-  'tm.kept': "The list stays in this browser: it is never sent to the server. Anyone who uses this browser can read it, and it goes when the data of this site is erased.",
+  'tm.lead': "Names, e-mails, phone numbers, domains, identifiers. Each report shows which of them its findings contain and, on request, which appear in the text of its pages.",
+  'tm.kept': "The list is stored in this browser and never sent to the server. Anyone who uses this browser can read it; clearing the site data deletes it.",
   'tm.in': "Terms to add, one per line",
   'tm.in_d': "Semicolons and tabs separate terms too. A line that starts with “# ” names the case of the lines after it.",
   'tm.group': "Case",
@@ -1378,7 +1365,7 @@ const I18N_EN = {
   'fd.near.t': "on {k} of the {n} captures of this value",
   'fd.near': "Seen with it",
   'pv.id': "Same identifier",
-  'pv.other': "Also in common",
+  'pv.other': "Other things in common",
   'pv.out': "Look elsewhere",
   'pv.out.note': "Opened by a click only. Each service also sees your IP address.",
   'pv.out.service': "Service",
@@ -1401,7 +1388,7 @@ const I18N_EN = {
   'pv.g.page': "Same page",
   'pv.g.pages': "On its pages",
   'pv.g.host': "Seen on this host",
-  'pv.g.month': "First seen then",
+  'pv.g.month': "First seen the same month",
   'pv.g.field': "Same {n}",
   'pv.g.shape': "Same but the numbers",
   'pv.g.folder': "Same folder",
@@ -1425,7 +1412,7 @@ const I18N_EN = {
   'pv.l.company': "the company looked up",
   'pv.l.company_state': "the company looked up; a service of the French State",
   'pv.l.name': "the name searched",
-  'pv.l.name_account': "the name searched, and who you are",
+  'pv.l.name_account': "the name and the organisation or domain searched, and who you are",
   'pv.l.place': "the place searched",
   'pv.l.profile': "your visit, and your account if you are signed in",
   'pv.l.handle': "the account name searched",
@@ -1439,11 +1426,11 @@ const I18N_EN = {
   'pv.s.profile': "Public profile",
   'pv.s.store': "App store",
   'pv.s.entra': "Microsoft, public settings",
-  'pv.none.secret': "Nothing is offered: looking up a secret would hand it over.",
-  'pv.none.token': "Nothing is offered: an online decoder would keep the token. Its claims are read above.",
-  'pv.none.internal': "Nothing is offered: it names an account and a server of the target.",
-  'pv.none.code': "Nothing is offered: code often quotes a secret.",
-  'pv.none.local': "Nothing is offered: it means something in this report only.",
+  'pv.none.secret': "No external lookup: a secret looked up elsewhere is handed over.",
+  'pv.none.token': "No external lookup: an online decoder would keep the token. Its claims are read above.",
+  'pv.none.internal': "No external lookup: it names an account and a server of the target.",
+  'pv.none.code': "No external lookup: code often quotes a secret.",
+  'pv.none.local': "No external lookup: it means something in this report only.",
   // Where a name was read, and the other words the extractor notes.
   'kw.persons.text:civility': "a title before it (Mr, Mrs, Dr)",
   'kw.persons.text:role': "a role beside it",
@@ -1464,14 +1451,14 @@ const I18N_EN = {
   'kw.company_registrations.register': "register",
   'kw.company_registrations.vat': "VAT",
   'kw.company_registrations.tax_id': "tax number",
-  'pv.none.host': "Nothing is offered: this name only exists inside the network of the target.",
-  'pv.none.private': "Nothing is offered: a private address does not exist outside.",
-  'pv.none.comment': "Nothing is offered: this comment may hold an identifier.",
-  'pv.none.bank': "Nothing is offered: nothing justifies giving a bank account to anyone.",
-  'pv.none.console': "Its console belongs to the target: opening it would be a visit.",
-  'pv.none.invite': "Opening the invitation is knocking at the door.",
-  'pv.none.document': "Nothing is offered: the owner of an open document sees its readers.",
-  'pv.none.ordinary': "Nothing is offered: too common to say anything.",
+  'pv.none.host': "No external lookup: this name only exists inside the network of the target.",
+  'pv.none.private': "No external lookup: a private address does not exist outside.",
+  'pv.none.comment': "No external lookup: this comment may hold an identifier.",
+  'pv.none.bank': "No external lookup: a bank account is not given to a third party.",
+  'pv.none.console': "No external lookup: its console belongs to the target, and opening it would be a visit.",
+  'pv.none.invite': "No external lookup: opening the invitation would make you known to its group.",
+  'pv.none.document': "No external lookup: the owner of a shared document may see who opens it.",
+  'pv.none.ordinary': "No external lookup: too common to tell anything.",
   'fd.next': "Next",
   'fd.prev': "Previous",
   'exp.fmt.report': "Report",
@@ -1483,10 +1470,10 @@ const I18N_EN = {
   'exp.what': "Findings",
   'exp.pick.kept': "Kept in the case file",
   'exp.pick.ticked': "Selected in the table",
-  'exp.pick.listed': "What the report lists with its filters",
+  'exp.pick.listed': "Listed with the current filters",
   'exp.pick.all': "All",
-  'exp.opts': "What is written with them",
-  'exp.no_aside': "Leave out the {n} set aside",
+  'exp.opts': "Also in the document",
+  'exp.no_aside': "Leave out {n} finding(s) set aside",
   'exp.notes': "Add my notes ({n})",
   'exp.tlp': "Marking",
   'exp.tlp.none': "None",
@@ -1498,6 +1485,7 @@ const I18N_EN = {
   'exp.busy': "Preparing…",
   'exp.failed': "The file could not be made.",
   'exp.print_max': "{n} findings are too many to print, {m} at most. Download the file instead.",
+  'Downloaded {n} findings': "Downloaded {n} finding(s)",
   'ce.title': "Investigation report:",
   'ce.mark': "Marking: {m}",
   'ce.by': "Author:",
@@ -1511,25 +1499,25 @@ const I18N_EN = {
   'ce.src.wayback': "Source: the Wayback Machine (web.archive.org)",
   'ce.src.commoncrawl': "Source: Common Crawl",
   'ce.src.both': "Sources: the Wayback Machine (web.archive.org) and Common Crawl",
-  'ce.read_of': "Captures read: {a} of the {b} usable ones in the index",
+  'ce.read_of': "Captures read: {a} of {b} usable in the index",
   'ce.read_n': "Captures read: {a}",
-  'ce.read_files': "{n} of them are not pages but files of the site: scripts, robots.txt, sitemaps",
-  'ce.read_same': "{n} of them were not downloaded: the index gives them the same content as one that was",
+  'ce.read_files': "Among them, the captures of {n} file(s) of the site read besides the pages: scripts, robots.txt, sitemaps",
+  'ce.read_same': "Not downloaded, the index giving them the content of one that was read: {n}",
   'ce.span': "First capture read: {a}; last: {b}",
-  'ce.pick.kept': "This document: {n} finding(s) out of {m}, those kept in the case file",
-  'ce.pick.ticked': "This document: {n} finding(s) out of {m}, those selected in the report",
-  'ce.pick.listed': "This document: {n} finding(s) out of {m}, those the report listed with its search and its filters",
+  'ce.pick.kept': "This document: the findings kept in the case file, {n} of {m}",
+  'ce.pick.ticked': "This document: the findings selected in the report, {n} of {m}",
+  'ce.pick.listed': "This document: the findings listed by the search and filters of the report, {n} of {m}",
   'ce.pick.all': "This document: {n} finding(s) out of {m}",
-  'ce.aside': "Left out: {n} finding(s) set aside in the case file",
+  'ce.aside': "Findings set aside in the case file, left out: {n}",
   'ce.skipped': "Categories left out: {c}",
-  'ce.un.index': "{n} of the usable captures of the index, in all",
-  'ce.un.gaps': "{n} capture(s) chosen for the scan, which the archive did not give",
+  'ce.un.index': "In all, {n} usable capture(s) of the index",
+  'ce.un.gaps': "{n} capture(s) chosen for the scan that the archive did not serve",
   'ce.un.blocked': "{n} capture(s) refused by archive.org",
-  'ce.un.abandoned': "{n} capture(s) not asked for, archive.org having cut the connection",
-  'ce.un.time': "{n} capture(s) chosen, which the scan had no time to ask for",
-  'ce.un.extract': "{n} page(s) downloaded, then left for lack of time",
-  'ce.un.shown': "{n} capture(s) showing an anti-robot screen, an outage or an empty application instead of the page",
-  'ce.un.narrow': "The index of this domain is far larger than the part of it that could be read: this is a narrow sample",
+  'ce.un.abandoned': "{n} capture(s) not requested after archive.org cut the connection",
+  'ce.un.time': "{n} capture(s) chosen that the scan had no time to request",
+  'ce.un.extract': "{n} page(s) downloaded but not analysed for lack of time",
+  'ce.un.shown': "{n} capture(s) showing a bot-check screen, an outage or an empty application instead of the page",
+  'ce.un.narrow': "The index of this domain is far larger than what could be read: this is a narrow sample",
   'ce.un.cats': "Categories this scan did not look for: {c}",
   'ce.nothing': "No finding.",
   'ce.undated': "No date.",
@@ -1537,11 +1525,11 @@ const I18N_EN = {
   'ce.seen': "First seen on {a}, last seen on {b}, in {n} captures",
   'ce.seen_m': "First seen in {a}, last seen in {b}, in {n} capture(s)",
   'ce.seen_m1': "Seen in {a}, in {n} capture(s)",
-  'ce.unknown': "What became of it is not established",
-  'ce.on': "Read on",
-  'ce.on_last': ", and last on",
+  'ce.unknown': "Nothing establishes what became of it",
+  'ce.on': "Found at",
+  'ce.on_last': ", last at",
   'ce.caps': "Proof:",
-  'ce.noted': "Noted with it:",
+  'ce.noted': "Recorded with it:",
   'ce.c.first': "first capture",
   'ce.c.last': "last capture",
   'ce.c.dated': "dated capture",
@@ -1552,22 +1540,22 @@ const I18N_EN = {
   'ce.c.unread': "last reading of its page",
   'ce.case': "Case file: {s}",
   'ce.note': "Note:",
-  'ce.limit1': "An archive is not the site. It holds what was captured on certain days: what was published in between, or on a page nobody captured, is not here.",
-  'ce.limit2': "The dates of first and last sight are those of captures this scan read, not those of publication or removal.",
-  'ce.limit3': "Removed means that the pages where the value was read have been read again later without it. It may be on another page, or elsewhere.",
-  'ce.limit4': "Values are picked out of the pages by automatic rules. One can be wrong, be an example, or belong to someone else: open the capture before relying on it.",
-  'ce.limit5': "That a value was on a page says neither that it was in use, nor that it still is. Nothing was asked of the site, and nothing was tried.",
-  'ce.limit6': "Four asterisks stand for a password the scan masked. Other keys are written as they were found: protect this document accordingly.",
-  'ce.limit7': "The links open the archive, which can withdraw a capture at any time: keep a copy of those you rely on.",
+  'ce.limit1': "An archive is not the site. It holds what was captured on certain days: what was published in between, or on a page never captured, is not in it.",
+  'ce.limit2': "The dates of first and last sighting are those of captures this scan read, not those of publication or removal.",
+  'ce.limit3': "Removed means that the pages where the value was read were read again later without it. It may still be on another page, or elsewhere.",
+  'ce.limit4': "Values are picked out of the pages by automatic rules. One may be wrong, an example, or someone else's: open the capture before relying on it.",
+  'ce.limit5': "The presence of a value on a page does not show that it was in use, or that it is still valid. This scan sent no request to the site and tested no credential.",
+  'ce.limit6': "Four asterisks stand for a password the scan masked. Other keys are written as found: protect this document accordingly.",
+  'ce.limit7': "The links open the archive, which may withdraw a capture at any time: keep a copy of those you rely on.",
   'ce.what': "Values read in archived pages. That a value is here does not make it an indicator of compromise.",
   'ce.stix.name': "{d}: findings in archived pages, scan of {s}",
-  'ce.stix.rel': "The pages of {d} give this domain as their own ({r}).",
+  'ce.stix.rel': "The pages of {d} name this domain as their own ({r}).",
   'ce.misp.info': "{d}: findings in archived pages, scan of {s}",
   'ce.misp.site': "Domain scanned.",
   'st.lane': "Leaks, by the month they first appear",
   'st.leaks': "{n} leaks first seen in {m}",
   'st.leak1': "1 leak first seen in {m}",
-  'st.peak': "{n} in {m}",
+  'st.peak': "at most {n}, in {m}",
   'st.era': "{n}: from {a} to {b}",
   'st.era_f': "Show only what was on record then",
   'st.how': "One layer per year of appearance. Click a year, or drag over several, to filter.",
@@ -1641,14 +1629,13 @@ const I18N_EN = {
   'st.tip.alive': "{n} values on record",
   'st.tip.up': "{n} new in {y}",
   'st.tip.layer': "Layer of {y}: {a} left of {b}",
-  'rp.found_in': "{n} findings in {c} of {t} categories",
   'rp.complete': "Completed",
   'rp.partial': "Partial",
   'rp.cut.lead': "What the extraction had to cut:",
-  'rp.cut.download': "{n} pages arrived incomplete",
+  'rp.cut.download': "{n} page(s) arrived incomplete",
   'rp.cut.truncated': "{n} pages read only in part, over the size limit",
   'rp.cut.partial': "{n} pages stopped before every category was read",
-  'rp.cut.dropped': "{n} values left out by the per-page ceiling",
+  'rp.cut.dropped': "{n} value(s) left out by the per-page ceiling",
   'rp.cut.note': "A value last seen on such a page is not proof that it was removed.",
   'rp.stale': "Archive.org's capture index did not answer, so this scan read a copy of it kept {a} ago. Captures made since then are not in this report.",
   'rp.stale_noage': "Archive.org's capture index did not answer, so this scan read a kept copy of it. Captures made since then are not in this report.",
@@ -1665,7 +1652,7 @@ const I18N_EN = {
   'rp.d.rate': "Average rate",
   'rp.d.per_min': "{n} requests a minute",
   'rp.d.refusals': "Refusals",
-  'rp.d.pauses': "Pauses asked by archive.org",
+  'rp.d.pauses': "Requests paused",
   'rp.d.pauses_v': "{n}, {s} in all",
   'rp.d.incidents': "Incidents",
   'rp.d.queued': "Waiting in the queue",
@@ -1677,7 +1664,6 @@ const I18N_EN = {
   'rp.d.total': "Duration of the scan",
   'rp.d.indexed': "Pages searchable",
   'rp.d.indexed_partial': "(spread over the period, not all)",
-  'rp.d.note': "Counted for this scan alone when it ran alone; with several scans at once, each one's figures include the others'.",
   // The scope page: depths, the lines of what will be analysed, the summary.
   'scope.fb.or': "or launch the scan anyway",
   'scope.cats.title': "Categories",
@@ -1686,7 +1672,7 @@ const I18N_EN = {
   'scope.depth.full': "Full",
   'scope.depth.quick_d': "At most 12 captures a year, evenly spread. Enough to see the shape of the site.",
   'scope.depth.standard_d': "At most 50 captures a year, evenly spread. A value can still come and go between two of them.",
-  'scope.depth.full_d': "Every capture the index lists, one per page and per month. The only depth that leaves none unread.",
+  'scope.depth.full_d': "Every page in the index, at most one capture per page per month.",
   'scope.depth.reco': "recommended",
   'scope.depth.over': "Above the ceiling of {cap} pages",
   'scope.set.left': "Pages left out",
@@ -1754,28 +1740,19 @@ const I18N_EN = {
   'run.f.choose': "{n} pages, {a} to {b}",
   'run.first': "Waiting for the first pages.",
   'run.st.title': "The site so far, year by year",
-  'run.st.wait': "The site is drawn here, one layer per year, as soon as the first pages are read.",
+  'run.st.wait': "The site appears here, one layer per year, once the first pages are read.",
   'run.st.note': "One layer per year, from the pages read so far. It thickens as the scan goes on.",
   'run.st.aria': "Drawing under way: {n} values read so far, on pages from {a} to {b}.",
-  'run.close': "You can close this tab: the scan goes on on the server, and this address brings you back to it.",
+  'run.close': "You can close this tab: the scan continues on the server, and this address brings you back to it.",
   'run.live.label': "Findings so far",
   'run.live.h': "{n} values found so far, in {c} categories",
   'run.live.h1': "{n} values found so far, in one category",
-  'run.arc.h': "archive.org asked for a pause",
+  'run.arc.h': "Requests to archive.org paused",
   'run.arc.p': "The scan waits about {d}, then goes on by itself. Nothing read so far is lost.",
   'run.arc.p0': "The scan waits, then goes on by itself. Nothing read so far is lost.",
   // Short lines while archive.org answers (patienceStart): what is going on
   // and why it takes time. Facts only, nothing to act on.
-  'wait.list': "archive.org is listing the captures of this domain.",
   'wait.long': "A large domain can take a minute or two to list.",
-  'wait.only': "Only web archives are asked: the domain itself never sees a request.",
-  'wait.slow': "WayTrace asks slowly on purpose, so that archive.org keeps answering.",
-  'wait.next': "Next, you choose the periods and the parts of the site to read.",
-  'wait.1996': "The Wayback Machine has been archiving the web since 1996.",
-  'wait.removed': "The pages a site later removed are often the most telling.",
-  'wait.pace': "Pages are read a few at a time, at the pace archive.org allows.",
-  'wait.dates': "Each finding keeps its dates: the first and the last time it was seen.",
-  'wait.live': "Findings appear here as soon as the first pages are read.",
   'run.q.cancel': "Cancel this scan",
   'run.q.no': "Keep waiting",
   'run.q.pos': "Position in the queue",
@@ -1818,7 +1795,8 @@ const I18N_EN = {
   'tb.u_values': "values",
   'tb.u_pages': "pages",
   'home.sample.open': "Open the sample report",
-  'home.scans.h': "Your scans",
+  'home.scans.h': "My scans",
+  'home.scans.all': "Show all",
   'home.ago': "{a} ago",
   // My scans: older scans, a failure to load.
   'hist.older': "Show older scans",
@@ -1829,7 +1807,7 @@ const I18N_EN = {
   'cd.colon': ": ",
   'cd.tab': "Cards",
   'cd.h': "Cards",
-  'cd.desc': "An identical identifier or the word of a page puts two findings on one card. A resemblance of names never does: it is only shown. A name is one card, even if two people bear it.",
+  'cd.desc': "Two findings go on one card when they share an identifier, or when a page states that they belong together. Names that look alike never do: they are only listed. One name makes one card, even if two people share it.",
   'cd.all': "All",
   'cd.t.person': "People and accounts",
   'cd.t.org': "Organisations",
@@ -1882,7 +1860,7 @@ const I18N_EN = {
   'cd.m.value': "Identifier",
   'cd.m.why': "Why it is there",
   'cd.m.act': "Decision",
-  'cd.m.anchor': "The card is made from it",
+  'cd.m.anchor': "Starting point of the card",
   'cd.how.same': "Identical",
   'cd.how.declared': "Said by a page",
   'cd.how.reader': "Your decision",
@@ -1916,12 +1894,12 @@ const I18N_EN = {
   'cd.l.full': "the same letters: {v}",
   'cd.l.initial': "an initial and the name: {v}",
   'cd.l.others': "it could also be {v}",
-  'cd.unite': "Same: put together",
-  'cd.unite_t': "Put {a} and {b} on one card",
-  'cd.not': "Not the same",
-  'cd.not_t': "{a} and {b} are not the same",
+  'cd.unite': "Merge",
+  'cd.unite_t': "Merge {a} and {b} into one card",
+  'cd.not': "Keep separate",
+  'cd.not_t': "Keep {a} and {b} on separate cards",
   'cd.r.h': "Linked cards",
-  'cd.r.d': "Linked, and not the same: these stay cards of their own.",
+  'cd.r.d': "Linked, but distinct: each keeps its own card.",
   'cd.r.how': "Link",
   'cd.r.org': "the structured data of a page names {v} as the employer",
   'cd.r.several': "the pages give {v} to several names",
@@ -1933,10 +1911,10 @@ const I18N_EN = {
   'cd.a.undo': "Undo",
   'cd.a.undo_t': "Let {v} be on this card again",
   'cd.p.h': "Pages",
-  'cd.p.d': "The pages that show one of its findings at least. The dates open the captures on web.archive.org.",
+  'cd.p.d': "The pages that show at least one of its findings. The dates open the captures on web.archive.org.",
   'cd.p.page': "Page",
   'cd.p.old': "This scan is from before WayTrace kept the captures of each finding: only one page is known for each.",
-  'cd.u.h': "Put together with another card",
+  'cd.u.h': "Merge with another card",
   'cd.u.l': "Its name or one of its identifiers",
   'cd.u.none': "No other card has these words.",
   'cd.where': "Kept in this browser only, in the case file of this domain. Nothing is sent, and a shared link does not carry it.",
@@ -1949,7 +1927,7 @@ const I18N_EN = {
   'note.declared': "Said by its structured data",
   'ph.added': "{n} line(s) added",
   'ph.added_too': "{n} added",
-  'ph.also': "Also show the {n} page(s) where only dates, counters or the order differ",
+  'ph.also': "Also show {n} page(s) where only dates, counters or the order differ",
   'ph.aside.counters': "{n} line(s) with another count",
   'ph.aside.dates': "{n} line(s) with another date",
   'ph.aside.elsewhere': "{n} line(s) that moved",
@@ -1992,11 +1970,11 @@ const I18N_EN = {
   'ph.desc': "The text of each page, compared from one capture this scan read to the next. A line is not counted when it only moved, or when only its date or its counter differs: the comparison still shows it, and says why.",
   'ph.err': "The comparison could not be read. Reload the page to try again.",
   'ph.f.gone': "The address has answered {s} since {d}.",
-  'ph.f.last': "The archive last saw it on {d}.",
+  'ph.f.last': "Last capture listed with a 200 answer: {d}.",
   'ph.f.of': "This scan read {n} of the {m} captures the archive lists for this page.",
   'ph.f.read': "This scan read {n} capture(s) of this page.",
-  'ph.f.redirect': "The address has redirected elsewhere since {d}.",
-  'ph.fd.change': "What changed when it went",
+  'ph.f.redirect': "The address has answered with a redirection since {d}.",
+  'ph.fd.change': "What changed when it was removed",
   'ph.fd.history': "What changed on it, capture by capture",
   'ph.fd.page': "Its page",
   'ph.h': "Pages whose text changed",
@@ -2047,7 +2025,7 @@ const I18N_EN = {
   'ph.rest.not_compared': "{n} not compared for lack of time",
   'ph.rest.once': "{n} page(s) read only once",
   'ph.rest.same': "{n} page(s) with the same text every time",
-  'ph.run.challenge': "{n} anti-robot screen(s) in place of the page",
+  'ph.run.challenge': "{n} bot-check screen(s) in place of the page",
   'ph.run.file': "{n} capture(s) of a script or a sitemap, whose text is not kept",
   'ph.run.empty': "{n} capture(s) without visible text",
   'ph.run.hide': "Hide",
@@ -2080,11 +2058,11 @@ const I18N_EN = {
   'arc.case_d': "Your states, your notes and what you decided of the cards on this domain, those of its other scans included. Anyone who has the file can read them. They are added in this browser and not sent to the server.",
   'arc.saved': "The file is saved.",
   'arc.saved_case': "The file is saved, with your case file.",
-  'arc.sum': "Its checksum. Given by another way than the file, it lets whoever opens it check that it is the one you saved (it is in the scan details of the imported report):",
+  'arc.sum': "SHA-256 checksum, to pass on by another channel. It also appears in the details of the imported scan:",
   'arc.import': "Open a file",
   'arc.open_h': "Open a saved scan",
   'arc.open_p': "A .waytrace file, saved by this instance or another. It is sent to this server, which checks it and stores it as a new scan, kept as long as the others. Archive.org is asked for nothing.",
-  'arc.open_trust': "Nothing proves what such a file says: whoever wrote it could put anything in it. The report will say that it was imported.",
+  'arc.open_trust': "Nothing proves the content of such a file: its author could have put anything in it. The report will show that it was imported.",
   'arc.file': "File",
   'arc.open': "Open",
   'arc.take': "Add its case file to mine ({n})",
@@ -2097,7 +2075,7 @@ const I18N_EN = {
   'arc.at': "In the file: {w}",
   'arc.imported': "Imported",
   'arc.imported_l': "imported",
-  'arc.n.from': "Imported on {d} from a file, which says it was written by WayTrace {v} on {e}. Nothing proves what it says, the findings included.",
+  'arc.n.from': "Imported on {d} from a file that says it was written by WayTrace {v} on {e}. Nothing proves its content, findings included.",
   'arc.n.again': "The scan it was written from was itself imported.",
   'arc.n.left': "{n} value(s) of the scan could not be written in the file.",
   'arc.n.off': "Left out, because this instance does not collect these personal data: {c}.",
@@ -2113,18 +2091,18 @@ const I18N_EN = {
   'api.damaged': "This archive is damaged or cut short. Ask for it again. Nothing was imported.",
   'api.too_large': "This file is larger than this instance accepts.",
   'api.unknown_category': "This archive holds a category of findings this version does not know: it was written by another version of WayTrace. Nothing was imported.",
-  'api.invalid': "This archive holds something no scan writes. Nothing was imported.",
+  'api.invalid': "This archive contains data that no scan produces. Nothing was imported.",
   'ph.tab': "Page changes",
   'ph.u': "versions",
   'ph.u_t': "What changed on this page, capture by capture",
   'ph.v.before': "seen before",
-  'ph.v.came': "Findings that came",
+  'ph.v.came': "Findings that appeared",
   'ph.v.gone': "Findings the page no longer shows",
   'ph.v.later': "seen again later",
   'ph.v.none': "No finding came or went with this change.",
   'ph.v.unknown': "This scan did not record which captures show each finding.",
   'ph.values': "{a} gone, {b} new",
-  'ph.why.challenge': "an anti-robot screen, not the page",
+  'ph.why.challenge': "a bot-check screen, not the page",
   'ph.why.empty': "no visible text",
   'ph.why.limit': "text not kept, past the limit of pages",
   'ph.why.not_recorded': "text not kept",
@@ -2165,7 +2143,7 @@ const I18N_EN = {
   'urls.sens_t': "The name of the path matches this rule; nothing was downloaded for it. A sensitive name served as a page is most often an error page.",
   'urls.st.removed': "Removed",
   'urls.st.removed_t': "Answered 200, then captured again answering 404 or 410.",
-  'urls.st.redirect': "Redirected away",
+  'urls.st.redirect': "Redirected",
   'urls.st.redirect_t': "Answered 200, then captured again redirecting from this very address.",
   'urls.st.live': "Answers",
   'urls.st.live_t': "Last answered 200 within the twelve months that end with the latest capture of the domain.",
@@ -2227,7 +2205,7 @@ const I18N_EN = {
   'urls.err.filter': "The server refused these filters.",
   'urls.none': "No URL inventory for this scan",
   'urls.none.disabled': "This instance keeps no inventory (URL_INVENTORY_MAX is 0).",
-  'urls.none.no_index': "This scan was handed its captures and the server holds no index of the domain, so none was asked for.",
+  'urls.none.no_index': "Scan run on a list of captures; the server no longer holds an index of the domain.",
   'urls.none.old_index': "The cached index dates from before inventories. A new scan of the domain builds one.",
   'urls.none.error': "The inventory could not be built for this scan.",
   'urls.none.not_completed': "The inventory comes with the finished scan.",
@@ -2252,7 +2230,7 @@ const I18N_EN = {
   'cmp.sort': "Sort by: {k}",
   'cmp.col.diff': "Difference",
   'cmp.col.seen': "Seen",
-  'cmp.col.why': "What can be said",
+  'cmp.col.why': "What is known",
   'cmp.one.appeared': "Appeared",
   'cmp.one.disappeared': "Absent",
   'cmp.one.changed': "Changed",
@@ -2263,7 +2241,7 @@ const I18N_EN = {
   'cmp.index_last': "Latest capture",
   'cmp.noreads': "This scan dates from before the pages each scan read were recorded: absences cannot be told apart.",
   'cmp.cov.unknown': "Which pages each scan read is not known for these two scans.",
-  'cmp.note': "The two scans may not have read the same pages, and the later one may see captures made since. A value one of them lacks is never called deleted: its line says what can be told.",
+  'cmp.note': "The two scans may not have read the same pages, and the later one may see captures made since. A value missing from one of them is never called deleted: its line says what is known of it.",
   'cmp.older.before': "The earlier scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture that scan could not yet see says so. Some values may appear only because the newer version recognises them.",
   'cmp.extractor': "These two scans were made by two versions of WayTrace that do not recognise the same values. A value only one of them has, on a page both read, may come from that and not from the site: these are folded at the end of each list. A value is called changed only when a capture the earlier scan could not yet see says so.",
   'cmp.older.after': "The later scan was made with an older version of WayTrace, which dated and counted values differently. A value is called changed only when a capture the earlier scan could not yet see says so. Some values may be absent only because the older version does not recognise them.",
@@ -2280,7 +2258,7 @@ const I18N_EN = {
   'cmp.ns.after': "By the later scan",
   'cmp.ns.both': "By either scan",
   'cmp.truncated': "This list is cut at the limit.",
-  'cmp.others': "Show the {n} others",
+  'cmp.others': "Show {n} more",
   'cmp.all': "Show up to 1,000",
   'cmp.abs.newer_than_scan': "newer than the earlier scan",
   'cmp.abs.newer_than_scan_t': "First seen after the latest capture the earlier scan could see: it could not have found it.",
@@ -2368,7 +2346,129 @@ const I18N_EN = {
   'legal.p7cc': "When this instance offers Common Crawl, a scan can also read the pages its public crawls stored: WayTrace reads Common Crawl's index and the stored records, and still sends no request to the site being analysed. Common Crawl then sees the domain and the address of this server. That data is subject to <a href=\"https://commoncrawl.org/terms-of-use\" target=\"_blank\" rel=\"noopener\">Common Crawl's terms of use</a>.",
   // Words of highlight titles written from their params.
   'hl.ch.appeared': "appeared",
-  'hl.ch.removed': "removed",
+  'hl.ch.removed_between': "{t} removed between {month} and {by}",
+  'hl.ch.seen_until': "{t} seen until {month}",
+  // The report on screen.
+  'rp.cat.unsearched': "This scan did not search this category.",
+  'rp.cat.none_read': "Nothing found in this category on the pages read.",
+  'rp.cat.none': "Nothing found in this category.",
+  'rp.empty.cats': "WayTrace searched {c} categories across {n} archived page(s) and found nothing to extract.",
+  'rp.empty.cat1': "WayTrace searched one category across {n} archived page(s) and found nothing to extract.",
+  'rp.empty.any': "WayTrace found nothing to extract across {n} archived page(s).",
+  'rp.empty_cats': "empty categories",
+  'rp.empty_cat1': "empty category",
+  'rp.empty_cat1_s': "empty category (searched)",
+  'rp.unread.blocked': "{n} of the {m} chosen pages were not read: archive.org was refusing requests.",
+  'rp.unread.blocked1': "{n} of the {m} chosen pages was not read: archive.org was refusing requests.",
+  'rp.unread.cut': "{n} of the {m} chosen pages were not read: archive.org kept cutting the connection.",
+  'rp.unread.cut1': "{n} of the {m} chosen pages was not read: archive.org kept cutting the connection.",
+  'rp.index_partial': "The index of this domain was read only in part: addresses and subdomains may be missing.",
+  // A first capture read is not an appearance: "Appeared" only where it is proved.
+  'rp.tl.firsts': "First seen",
+  'pres.say.live_elsewhere': "Still on one of its pages on {d}, the last capture of that page listed with a 200 answer.",
+  'rp.col.occs': "Occurrences",
+  'rp.index_only': "seen in the index",
+  'rp.index_only.say': "Seen in the capture index only: no page read shows it, and nothing says what became of it.",
+  'pres.say.unread_elsewhere': "Seen elsewhere until {l}, missing from one of its pages on {d}, when that page was last read. {n} later capture(s) not read.",
+  // Exports, the case file, the cards and the links out of the report.
+  'pv.l.name_state': "the name searched; a service of the French State",
+  'pv.l.place_state': "the place searched; a service of the French State",
+  'ce.seen_mo': "First seen in {a}, last seen in {b}",
+  'ce.seen_m1o': "Seen in {a}",
+  'cf.lost': "{n} decision(s) on values this scan does not have",
+  'cf.full': "Not kept: this browser keeps at most {e} decisions and {l} links between cards for a domain.",
+  'cf.damaged': "What this browser had stored for this domain could not be read. A copy of it is set aside before anything new is written.",
+  'ce.read_files_c': "Besides them, {n} capture(s) of files of the site: scripts, robots.txt, sitemaps",
+  'ce.read_same_n': "{n} capture(s) were not downloaded: the index gives them the same content as one that was",
+  'ce.read_same_n1': "{n} capture was not downloaded: the index gives it the same content as one that was",
+  // The way to a first report: home, scope, a running scan, the history.
+  'scan.older_reading': "Already scanned, with an earlier version of WayTrace. Scan more reads it again with this one.",
+  'poll.missed': "The server does not answer. This page tries again every 3 seconds.",
+  // 3.3, lot 1: between which two captures a value appeared.
+  'fd.first.absent': "missing on {d}",
+  'fd.first.page': "first reading of this page",
+  'ce.appeared': "Appeared between {a} (capture without it) and {b} (capture with it)",
+  // Lot 2: the proof, the table and whole values, copied.
+  'cp.proof': "Copy proof",
+  'cp.proof.short': "Proof",
+  'cp.proofs': "Copy proofs",
+  'cp.proofs.short': "Proofs",
+  'cp.proof.ok': "Proof copied",
+  'cp.proofs.ok': "{n} proofs copied",
+  'cp.cat': "Category:",
+  'cp.c.first': "First capture:",
+  'cp.c.last': "Last capture:",
+  'cp.c.only': "Only capture:",
+  'cp.c.dated': "Dated capture:",
+  'cp.c.state': "Proof of the state:",
+  'cp.by': "Recorded by {v} on {d}",
+  'cp.by_scan': "Recorded by {v} on {d}, from the scan of {s}",
+  'cp.table': "Copy table",
+  'cp.table.ok': "Table copied: {n} row(s)",
+  'cp.col.capture': "Last capture",
+  // Lot 3 (3.3): the owner an identifier names, and the other scan in time.
+  'pv.k.gcp_project': "Google project",
+  'pv.k.sentry_org': "Sentry organisation",
+  'pv.k.slack_team': "Slack workspace",
+  'pv.k.telegram_bot': "Telegram bot",
+  'xs.rel.both': "at the same time: {a} to {b}",
+  'xs.rel.month': "the same month: {a}",
+  'xs.rel.after': "here until {a}",
+  'xs.rel.before': "here from {a}",
+  // Lot 4: the watched terms looked for in the reader's scans (watch.js).
+  'tm.mine.go': "Look in my scans",
+  'tm.mine.go_d': "Compares the terms of this case with the e-mails, phone numbers, people, companies, accounts and identifiers of your latest scans. These values are brought to this browser; the terms are not sent.",
+  'tm.mine.n': "{n} in your scans",
+  'tm.mine.n1': "{n} in your scans",
+  'tm.mine.none': "Not among the values compared",
+  'tm.mine.of': "Compared with the e-mails, phone numbers, people, companies, accounts and identifiers of your {n} scans.",
+  'tm.mine.of1': "Compared with the e-mails, phone numbers, people, companies, accounts and identifiers of your scan.",
+  'tm.mine.cut': "Compared with the e-mails, phone numbers, people, companies, accounts and identifiers of your {n} latest scans, not of the older ones.",
+  'tm.mine.empty': "You have no scan to compare with.",
+  'tm.mine.failed': "Your scans could not be read. Check that the server is running, then try again.",
+  // 3.3, lot 5: the log by capture, page gone counted under its own name.
+  'tl.ev.first': "First reading",
+  'tl.ev.n': "Values",
+  'tl.ev.cats': "Categories",
+  // Lot 6 (3.3): the search of the text of the pages, by address.
+  'rp.text.a1': "1 address",
+  'rp.text.a': "{n} addresses",
+  // Lot 10: the details of a scan count its own requests; the pauses are the server's.
+  'rp.d.refusals_server': "Refusals met by the server during this scan",
+  'rp.d.pauses_server': "Pauses of all the server's requests during this scan",
+  // Lot 11: a scan kept in the queue while archive.org is paused.
+  'run.held.h': "Waiting for archive.org",
+  'run.held.at': "Resumes at {t} at the earliest ({why})",
+  'run.held.alone': "This scan will start on its own.",
+  'run.held.asked': "pause asked for by archive.org",
+  'run.held.own': "pause decided by WayTrace after failures",
+  'run.held.block': "archive.org refuses this server's connections",
+  // Lot 7 (3.3): security.txt and ads.txt among the files of the site.
+  'sf.security1': "{n} security.txt",
+  'sf.securitys': "{n} security.txt",
+  'sf.ads1': "{n} ads.txt",
+  'sf.adss': "{n} ads.txt",
+  'sf.kind.security': "security.txt",
+  'sf.kind.ads': "ads.txt",
+  'sf.mark.security': "in security.txt",
+  'sf.mark.ads': "in ads.txt",
+  'sf.unlisted': "The index kept on this server was read before {k} were listed with it. It is not asked again for that: none is read until it is renewed, after six hours.",
+  'kw.sitemaps_and_robots.security': "security.txt",
+  'kw.sitemaps_and_robots.ads': "ads.txt",
+  'kw.pgp_keys.url': "address of the key",
+  'kw.pgp_keys.fingerprint': "fingerprint",
+  'kw.pgp_keys.keyserver': "keyserver",
+  'note.relationship': "Relationship",
+  'note.expires': "Expires",
+  'note.sellers': "Sellers",
+  'note.cited': "Cited",
+  // Lot 12: the rail during a filter, the order of the table.
+  'rp.rail.unmatched': "{n} without a match",
+  'rp.rail.empty1': "empty category (searched)",
+  'rp.sort.level': "Tier, then captures",
+  'rp.sort.level_cat': "Tier, then category",
+  // The order of a list read from ?sort=src, which no column shows.
+  'rp.col.src': "Source",
 };
 
 const I18N = {
@@ -2378,10 +2478,9 @@ const I18N = {
     'Not seen in {m}': 'Pas vu en {m}',
     'Removed': 'Retiré',
     'removed': 'retiré',
-    'none removed': 'rien de retiré',
-    'nothing in this tab': 'rien dans cet onglet',
-    'Show fewer events': 'Afficher moins d\'événements',
-    'pres.live_t': "Dans la dernière capture connue de sa page.",
+    'No value removed.': 'Aucune valeur retirée.',
+    'Nothing in this tab.': 'Rien dans cet onglet.',
+    'pres.live_t': "Dans la dernière capture de sa page listée en réponse 200.",
     'pres.gone_t': "Rien dans ce scan n'établit ce qu'elle est devenue.",
     'pres.removed_t': "Sa page a été relue plus tard sans elle.",
     'feed.more': 'Afficher les {n} événements plus anciens',
@@ -2405,16 +2504,15 @@ const I18N = {
     'ver.page_sub': "Les changements de chaque version, de la plus récente à la plus ancienne.",
     'ver.page_h': "Nouveautés",
     'ver.pop': 'Nouveautés',
-    'ver.more_n': '{n} autres nouveautés',
+    'ver.more_n': '{n} autre(s) nouveauté(s)',
     'ver.badge': 'Nouveautés',
     'ver.current': "installée",
     'ver.all': 'Toutes les nouveautés',
     'ver.new_in': 'Nouveautés de la v{v}',
     'wait.p': 'Votre scan démarrera tout seul à la fin du compte à rebours, avec tous les choix de cette page. Gardez cet onglet ouvert.',
     'wait.full_h': "Toutes les places de scan sont prises pour l'instant.",
-    'wait.paused_h': 'archive.org nous demande de ralentir.',
-    'ms.empty': 'Chaque scan que vous lancez arrive ici, privé à votre compte, avec son rapport, ses exports et un lien à transmettre à un collègue.',
-    'fab.bug_d': 'Quelque chose de cassé ou de faux dans un rapport',
+    'wait.paused_h': "Les requêtes à archive.org sont en pause pour l'instant.",
+    'fab.bug_d': 'Un défaut, ou un résultat faux dans un rapport',
     'fab.idea_d': 'Ce qui manque à vos enquêtes',
     'fab.tst_d': 'Racontez ce que WayTrace vous a aidé à trouver',
     'fab.feedback': 'Votre avis',
@@ -2452,24 +2550,23 @@ const I18N = {
     'adm.no_features': "aucune idée pour l'instant",
     'adm.load_failed': "Chargement impossible.",
     'adm.confirm_delete_feature': "Supprimer cette idée ?",
-    'nav.history': 'Historique',
+    'nav.history': 'Mes scans',
     'nav.settings': 'Réglages',
     // --- 404, export drawer, scope intro (added i18n pass) ---
     'notfound.title': 'Page introuvable',
     'notfound.sub': "Cette page n'existe pas ou a été déplacée.",
     'exp.format': 'Format',
     'Markdown': 'Markdown', 'JSON': 'JSON', 'CSV': 'CSV', 'pages': 'pages',
-    'Timeline &amp; density': 'Chronologie et densité',
     // --- messages d'échec de scan, rédigés côté serveur (routers/scan.py) ---
     // La clé est la phrase anglaise exacte que renvoie classify_failure. Si
     // elle change là-bas sans être changée ici, t() renvoie l'anglais, ce qui
     // dégrade sans casser.
     "Archive.org's snapshot index for this domain did not answer within the time we allow. This is not about the size of the site, that index varies in speed from one hour to the next. Try again a little later.":
-      "L'index des captures d'archive.org pour ce domaine n'a pas répondu dans le temps que nous lui accordons. Ce n'est pas une question de taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
+      "L'index des captures d'archive.org n'a pas répondu à temps pour ce domaine. Réessayez plus tard : la vitesse de cet index varie d'une heure à l'autre, quelle que soit la taille du site.",
     'Archive.org refused the snapshot index request. That is temporary on their side, try again in a few minutes.':
-      "Archive.org a refusé la requête d'index. C'est passager de leur côté, réessayez dans quelques minutes.",
+      "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté : réessayez dans quelques minutes.",
     'Archive.org returned a snapshot index for this domain that we could not read.':
-      "Archive.org a renvoyé pour ce domaine un index que nous n'arrivons pas à lire.",
+      "Archive.org a renvoyé pour ce domaine un index des captures illisible.",
     'Scanning is paused so this server does not get blocked by archive.org. Try again in a few minutes.':
       'Nos requêtes vers archive.org sont en pause pour éviter un blocage de notre serveur. Réessayez dans quelques minutes.',
     'The scan failed for a reason we have not identified yet. The details are recorded on our side.':
@@ -2485,34 +2582,28 @@ const I18N = {
     'Back to homepage': "Retour à l'accueil",
     // --- préflight qui n'a pas pu lire l'index ---
     'We could not read the archive index for this domain.':
-      "Nous n'avons pas pu lire l'index d'archive.org pour ce domaine.",
-    'A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.':
-      'Un scan lancé maintenant enverrait exactement la même requête, et échouerait très probablement de la même façon au bout de deux minutes.',
-    'The speed of that index varies through the day, so the usual fix is simply to try again a little later.':
-      "La vitesse de cet index varie au fil de la journée, donc le remède habituel est simplement de réessayer un peu plus tard.",
+      "L'index d'archive.org n'a pas pu être lu pour ce domaine.",
+    'Try again later: the speed of that index varies through the day. A scan started now would most likely fail the same way.':
+      "Réessayez plus tard : la vitesse de cet index varie au fil de la journée. Un scan lancé maintenant échouerait très probablement de la même façon.",
     'Try reading the index again': "Réessayer de lire l'index",
     'Try again in {n} s': 'Réessayer dans {n} s',
-    'or launch the scan anyway, below': 'ou lancer quand même le scan, ci-dessous',
     'Archive.org refuses access to this domain': "Archive.org refuse l'accès à ce domaine",
     'Its archives cannot be read, so there is nothing to scan. Trying again will not change that.':
       "Ses archives ne sont pas consultables, il n'y a donc rien à analyser. Réessayer n'y changera rien.",
     // --- toasts / confirms / errors that were hardcoded in JS ---
     'Copy failed': 'Échec de la copie',
     'Copy failed. URL: ': 'Échec de la copie. URL : ',
-    'Copied': 'Copié',
-    'Press Ctrl/Cmd-C to copy': 'Appuyez sur Ctrl/Cmd-C pour copier',
     'Scan deleted': 'Scan supprimé',
     'Deleted': 'Supprimé',
     'Secret copied': 'Secret copié',
     'URI copied': 'URI copiée',
     'Type a domain first.': "Saisissez d'abord un domaine.",
     'Error: ': 'Erreur : ',
-    'Failed: ': 'Échec : ',
     'Network error: ': 'Erreur réseau : ',
     'No screenshot': 'Aucune capture',
     'Cancel this scan?': 'Annuler ce scan ?',
     'Delete this scan permanently?': 'Supprimer définitivement ce scan ?',
-    'themes.title': 'Apparence',
+    'themes.title': 'Thèmes',
     'themes.sub': "Chaque thème a une version sombre et une version claire ; le bouton soleil ou lune de la barre passe de l'une à l'autre. Votre choix reste dans ce navigateur.",
     'themes.custom': 'Palette personnalisée',
     'themes.customsub': "Un fond et un accent pour chaque version ; les surfaces, les bordures et les surlignages en sont tirés.",
@@ -2565,14 +2656,12 @@ const I18N = {
     'Could not save your settings.': "Impossible d'enregistrer vos réglages.",
     // Per-scan category control (advanced scan step)
     'scope.cats.title': 'Catégories',
-    'all {m} categories': 'les {m} catégories',
-    '{n} of {m} categories': '{n} catégories sur {m}',
     // Config panel: instance group title + tunable descriptions
     'Instance & identity': 'Instance et identité',
-    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l'en-tête et le titre de la page. Vide = WayTrace simple.",
-    'Optional email or URL sent to archive.org in the User-Agent so they can reach you, and published in /.well-known/security.txt. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre, et publié dans /.well-known/security.txt. Vide = URL du projet.",
-    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n'a pas de choix enregistré. Vide = thème sombre par défaut.",
-    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d'extraction exécutées par défaut. Vide = toutes ; un sous-ensemble fait de cette instance un scanner ciblé.",
+    'Display name for this instance, shown in the header and page title. Empty uses plain WayTrace.': "Nom affiché de cette instance, dans l'en-tête et le titre de la page. Vide : WayTrace.",
+    'Optional email or URL sent to archive.org in the User-Agent so they can reach you, and published in /.well-known/security.txt. Empty uses the project URL.': "E-mail ou URL facultatif envoyé à archive.org dans le User-Agent pour qu'ils puissent vous joindre, et publié dans /.well-known/security.txt. Vide : l'URL du projet.",
+    'Theme applied on first visit when the browser has no saved choice. Empty uses the default dark theme.': "Thème appliqué à la première visite quand le navigateur n'a pas de choix enregistré. Vide : le thème sombre par défaut.",
+    'Extraction categories run by default. Empty runs all of them; a subset makes this instance a focused scanner.': "Catégories d'extraction exécutées par défaut. Vide : toutes ; une partie seulement fait de cette instance un scanner ciblé.",
     'Save': 'Enregistrer',
     'Some changed settings need a restart to take effect.': 'Certains réglages modifiés nécessitent un redémarrage pour prendre effet.',
     'Restart now': 'Redémarrer maintenant',
@@ -2591,34 +2680,31 @@ const I18N = {
     "Accept scans from a WayTrace archive, a file written by this instance or another. Its findings cannot be verified: the report says it was imported.": "Accepter les scans d'une archive WayTrace, un fichier écrit par cette instance ou une autre. Ses trouvailles ne peuvent pas être vérifiées : le rapport dit qu'il a été importé.",
     'Most disk space the kept pages may take; past it the oldest are deleted.': "Place maximale des pages gardées sur le disque ; au-delà, les plus anciennes sont supprimées.",
     'Real risk that archive.org blocks your IP.': "Risque réel qu'archive.org bloque votre IP.",
-    'Starting request rate of the adaptive governor.': 'Débit de requêtes de départ du gouverneur adaptatif.',
-    'Floor the adaptive rate never drops below.': 'Plancher sous lequel le débit adaptatif ne descend jamais.',
-    'Ceiling the adaptive rate may probe up to.': 'Plafond que le débit adaptatif peut atteindre.',
-    'Additive rate increase after a clean interval.': 'Hausse du débit après un intervalle sans erreur.',
-    'Seconds of clean responses before a rate bump.': 'Secondes de réponses saines avant une hausse de débit.',
-    'Multiplier applied to the rate on a refusal.': 'Multiplicateur appliqué au débit après un refus.',
-    'Token-bucket burst allowance.': 'Tolérance de rafale du seau à jetons.',
+    'Requests per minute to archive.org at the start; WayTrace then adjusts the rate to the answers.': 'Requêtes par minute vers archive.org au départ ; WayTrace ajuste ensuite le débit selon les réponses.',
+    'Lowest rate WayTrace may slow down to.': 'Débit le plus bas auquel WayTrace peut ralentir.',
+    'Highest rate WayTrace may speed up to.': 'Débit le plus haut auquel WayTrace peut accélérer.',
+    'Rate added after a period without refusal.': 'Débit ajouté après une période sans refus.',
+    'Time without refusal before the rate goes up.': 'Durée sans refus avant une hausse du débit.',
+    'Factor the rate is multiplied by after a refusal.': 'Facteur appliqué au débit après un refus.',
+    'Requests that may leave at once, before the rate applies.': "Requêtes qui peuvent partir d'un coup, avant que le débit s'applique.",
     'Simultaneous archive.org connections, all scans combined.': 'Connexions archive.org simultanées, tous scans confondus.',
     'Parallel downloads within a single scan.': "Téléchargements parallèles au sein d'un même scan.",
-    'Low bound of the per-request jitter delay.': 'Borne basse du délai aléatoire entre requêtes.',
-    'High bound of the per-request jitter delay.': 'Borne haute du délai aléatoire entre requêtes.',
+    'Shortest random wait between two requests.': 'Attente aléatoire la plus courte entre deux requêtes.',
+    'Longest random wait between two requests.': 'Attente aléatoire la plus longue entre deux requêtes.',
     'Timeout of a single archive.org request.': "Délai maximal d'une requête archive.org.",
-    'Retries on a failed CDX index request.': "Nouvelles tentatives après un échec d'index CDX.",
+    'Retries after a failed request to the capture index.': "Nouvelles tentatives après l'échec d'une requête à l'index des captures.",
     'Retries on a failed page download.': 'Nouvelles tentatives après un échec de téléchargement.',
     'First pause after archive.org refuses connections.': 'Première pause quand archive.org refuse les connexions.',
-    'Ceiling of the escalating refusal pause.': "Plafond de la pause qui s'allonge à chaque refus.",
-    'Quiet gap that resets the refusal escalation.': "Accalmie qui remet l'escalade des refus à zéro.",
-    'Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.': 'Nombre maximal de pages par scan. 0 retire le plafond et scanne le domaine en entier.',
+    'Longest pause after refusals; the pause grows with each one.': "Pause la plus longue après des refus ; elle s'allonge à chaque refus.",
+    'Time without refusal after which the pause is back to its first length.': 'Durée sans refus après laquelle la pause revient à sa première durée.',
+    'Most captures a scan reads. 0 removes the cap and scans the domain in full.': 'Nombre maximal de captures lues par scan. 0 retire le plafond et scanne le domaine en entier.',
     'Scans running at the same time; the rest wait in queue.': "Scans exécutés en même temps ; les autres patientent en file.",
     'Hard cap on running plus waiting scans.': 'Plafond dur des scans en cours et en attente.',
-    'Hard wall-clock limit of a single scan.': "Durée maximale d'un scan.",
-    'Download-phase budget; past it the scan analyzes what it already has. 0 disables the budget.': "Budget de la phase de téléchargement; au-delà, le scan analyse ce qu'il a déjà. 0 désactive le budget.",
+    'Longest time a scan may run.': "Durée maximale d'un scan.",
+    'Longest time for downloading; past it the scan analyses what it already has. 0 removes the limit.': "Durée maximale du téléchargement ; au-delà, le scan analyse ce qu'il a déjà. 0 retire la limite.",
     'How long finished scans are kept and reused. 0 keeps them forever.': 'Durée de conservation et de réutilisation des scans terminés. 0 les conserve indéfiniment.',
     'Pause between expired-scan cleanup passes.': 'Pause entre deux passes de nettoyage des scans expirés.',
-    'Serve the interactive Swagger docs at /docs.': 'Servir la documentation interactive Swagger sur /docs.',
     'Verbosity of the server logs.': 'Verbosité des journaux du serveur.',
-    'Comma-separated origins allowed to call the API.': "Origines autorisées à appeler l'API, séparées par des virgules.",
-    'Largest accepted request body.': "Taille maximale d'un corps de requête accepté.",
     'nav.scan': 'Analyser',
     'Operational': 'Opérationnel',
     'Maintenance': 'Maintenance',
@@ -2632,86 +2718,53 @@ const I18N = {
     '{n} min ago': 'il y a {n} min',
     '{n}h ago': 'il y a {n} h',
     '{n}d ago': 'il y a {n} j',
-    'nav.themes': 'Th\u00e8mes',
-    'nav.source': 'Code source',
     'home.foot.legal': 'Mentions l\u00e9gales',
     'home.foot.source': 'Code source',
     'home.foot.themes': 'Th\u00e8mes',
-    'home.tagline': "Internet <span class=\"dotmark\">n'oublie jamais.</span>",
     'home.sub': "Outil d'OSINT pour chercheurs et professionnels. Révélez ce qu'un domaine a exposé au fil du temps (e-mails, sous-domaines, technos, fuites) depuis les archives de la <a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Wayback Machine</a>.",
     'home.scan': 'Analyser',
-    'home.adv.summary': 'Pré-filtres (optionnel)',
-    'home.adv.exclude': 'Exclure les URL contenant',
-    'home.adv.daterange': 'Plage de dates',
-    'home.adv.hint': "Les sous-domaines et la profondeur se choisissent à l'étape suivante, une fois archive.org interrogé pour ce domaine.",
     'home.hint': 'Appuyez sur <kbd>Entrée</kbd> pour choisir les sous-domaines, les dates et la densité avant de lancer.',
     'Pages analysed from': 'Pages analysées depuis',
-    'Querying archive.org': 'Interrogation archive.org',
-    'Selecting snapshots': 'Sélection des captures',
-    'Fetching pages': 'Récupération des pages',
     'Extracting & cross-referencing': 'Extraction & recoupement',
     'Extracting & cross-referencing…': 'Extraction & recoupement…',
     'findings so far': 'trouvailles jusqu\'ici',
     // Report 2.0
-    'Categories': 'Catégories',
-    'Activity': 'Activité',
     'Found': 'Trouvées',
     'Show all': 'Tout afficher',
     'empty categories (searched)': 'catégories vides (cherchées)',
     'Views': 'Vues',
     'tick': 'coche',
-    'Pivots from ticked categories': 'Pivots des catégories cochées',
-    'Search pivots…': 'Chercher un pivot…',
-    'No pivot matches.': 'Aucun pivot correspondant.',
-    'Tick a category above to pick pivots from its values.': 'Cochez une catégorie ci-dessus pour choisir des pivots parmi ses valeurs.',
-    'email, subdomain, tech…': 'email, sous-domaine, techno…',
-    'any word in the archived HTML…': "n'importe quel mot du HTML archivé…",
     'Loading your scans…': 'Chargement de vos scans…',
     'public': 'public',
     'No findings': 'Aucune trouvaille',
     'Filter by presence': 'Filtrer par présence',
     'All': 'Tout',
-    'none still present': 'rien n\'est encore présent',
-    'nothing matches the filter': 'rien ne correspond au filtre',
-    'Other findings on the same archived page': 'Autres trouvailles sur la même page archivée',
-    'Seen together on the same archived page': 'Vus ensemble sur la même page archivée',
-    'view page': 'voir la page',
+    'No value still there.': 'Aucune valeur encore là.',
+    'Nothing matches the filter.': 'Rien ne correspond au filtre.',
     'WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.': 'WayTrace a cherché dans les {c} catégories sur {n} pages archivées et n\'a rien trouvé à extraire.',
     'value': 'valeur',
     'seen': 'vu de → à',
     'source': 'source',
-    'shown': 'affichés',
+    'shown': "à l'écran",
     'Copy column': 'Copier la colonne',
     'values': 'valeurs',
-    'Searched across every snapshot, found nothing in this category.': 'Cherché sur toutes les captures, rien trouvé dans cette catégorie.',
+    'Searched across every capture, found nothing in this category.': 'Cherché sur toutes les captures, rien trouvé dans cette catégorie.',
     'Showing first': 'Affiche les',
-    'of': 'sur',
-    'Activity of': 'Activité de',
-    'when each value was visible': 'quand chaque valeur était visible',
-    'Composed activity': 'Activité composée',
     'categories': 'catégories',
     'pivots': 'pivots',
-    'untick to remove a lane': 'décoche pour retirer un couloir',
-    'category': 'catégorie',
-    'pivot': 'pivot',
     'appeared': 'apparu',
     'disappeared': 'disparu',
     'last capture': 'dernière capture',
     'Favicon over time': 'Favicon dans le temps',
-    'Tick categories or pivots on the left to build a timeline.': 'Cochez des catégories ou des pivots à gauche pour construire une frise.',
     'Copy': 'Copier',
     'Retry': 'Réessayer',
     'Scan complete': 'Scan terminé',
-    'Filter extracted results': 'Filtrer les trouvailles',
-    'Search the archived pages': 'Chercher dans les pages archivées',
     'Copied': 'Copié',
-    'home.ethic': "Conçu pour les chercheurs en sécurité, les équipes, les journalistes et les professionnels curieux. Utilisez ce que vous trouvez de façon responsable : signalez les risques aux personnes qui possèdent les données, jamais contre elles.",
-    'home.historybtn': 'Historique des scans',
     // Legal page
     'scope.terms': "En lan\u00e7ant un scan, vous acceptez les <a href=\"#/legal\">conditions d'utilisation</a>, y compris ce qui est conserv\u00e9 au sujet du scan.",
     'legal.title': "Mentions légales et conditions d'utilisation",
     'legal.updated': "Mise à jour : décembre 2026",
-    'legal.note': "WayTrace est un outil de recherche en sources ouvertes (OSINT). Il lit uniquement des pages déjà archivées publiquement par l'<a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Internet Archive</a> et n'envoie aucune requête au site analysé. En utilisant WayTrace, vous acceptez les présentes conditions ainsi que les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>. Cette page ne constitue pas un conseil juridique.",
+    'legal.note': "WayTrace est un outil de recherche en sources ouvertes (OSINT). Il lit uniquement des pages déjà archivées publiquement par l'<a href=\"https://web.archive.org\" target=\"_blank\" rel=\"noopener\">Internet Archive</a> et n'envoie aucune requête au site analysé. En utilisant WayTrace, vous acceptez les présentes conditions ainsi que les <a href=\"https://archive.org/about/terms.php\" target=\"_blank\" rel=\"noopener\">conditions d'utilisation de l'Internet Archive</a>.",
     'legal.h1': '1. Le service',
     'legal.p1': "WayTrace reconstitue l'historique public d'un domaine à partir des captures conservées par archive.org et en extrait des informations (technologies, adresses, liens, identifiants) avec leurs dates d'apparition. WayTrace est un projet indépendant, sans lien avec l'Internet Archive.",
     'legal.h2': '2. Usages autorisés',
@@ -2731,33 +2784,33 @@ const I18N = {
     'legal.h4': "4. Responsabilité de l'utilisateur",
     'legal.p4': "Vous choisissez les domaines analysés et l'usage que vous faites des résultats, sous votre seule responsabilité. Vous devez respecter le droit applicable, y compris celui du pays concerné par vos recherches. Si les résultats contiennent des données personnelles, vous êtes responsable de leur traitement ultérieur.",
     'legal.h5': '5. Données personnelles (RGPD)',
-    'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que ce qui était déjà archivé publiquement et n'interroge aucune autre source à ce sujet, mais il réunit, avec leurs dates, des valeurs dispersées sur de nombreuses pages. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne concernée peut demander la suppression d'un scan à la personne qui exploite cette instance.",
+    'legal.p5': "Les pages archivées peuvent contenir des données personnelles, comme des noms ou des adresses e-mail. WayTrace ne traite que ce qui était déjà archivé publiquement et n'interroge aucune autre source à ce sujet, mais il réunit, avec leurs dates, des valeurs dispersées sur de nombreuses pages. Ce traitement repose sur l'intérêt légitime (recherche en sécurité et transparence du web). Toute personne dont les données figurent dans un scan peut en demander la suppression à la personne qui exploite cette instance.",
     'legal.h6': "6. Ce qui est envoyé, ce qui est conservé",
     'legal.p6': "Le domaine que vous tapez est envoyé à ce serveur dès que vous cliquez sur Analyser, avant même qu'un scan soit lancé ; les choix du scan aussi. Le serveur demande à l'Internet Archive la liste des captures de ce domaine, puis les pages choisies, ou des fichiers du site (scripts, robots.txt, sitemaps) à leur place si vous le demandez, et quelques icônes. L'Internet Archive voit le domaine, l'adresse de ce serveur et une signature qui nomme WayTrace et cette instance. Elle ne voit votre propre adresse que si WayTrace tourne sur votre connexion, ou quand vous ouvrez vous-même une page archivée.",
-    'legal.p6b': "Avec chaque scan, sur ce serveur : le domaine, la date, les choix faits, l'adresse IP d'où il a été demandé, les trouvailles, les adresses du site, le texte des pages lues (600 au plus), leurs icônes, et un index des valeurs qui désignent quelqu'un ou quelque chose (e-mails, téléphones, comptes, numéros d'entreprise), qui permet de retrouver celles que plusieurs scans ont en commun ; un secret n'y est que par son empreinte. Supprimés à la date indiquée sur le rapport, ou tout de suite si vous supprimez le scan. Le lien du rapport cesse alors de fonctionner.",
+    'legal.p6b': "Avec chaque scan, sur ce serveur : le domaine, la date, les choix faits, l'adresse IP d'où il a été demandé, les trouvailles, les adresses du site, le texte des pages lues (600 au plus), leurs icônes, et un index des valeurs qui désignent quelqu'un ou quelque chose (e-mails, téléphones, comptes, numéros d'entreprise), qui sert à retrouver ce que plusieurs scans ont en commun ; un secret n'y figure que par son empreinte. Supprimés à la date d'expiration indiquée sur le rapport, ou tout de suite si vous supprimez le scan. Le lien du rapport cesse alors de fonctionner.",
     'legal.p6k': "Ce qui est conservé, et où :",
     'legal.p6index': "Pour chaque domaine consulté, même sans scan, sur ce serveur : la liste de ses captures, 14 jours au plus, pour ne pas interroger deux fois l'Internet Archive. Supprimer le dernier scan d'un domaine la supprime aussi.",
     'legal.p6log': "Le journal de ce serveur, qui nomme les domaines consultés : aussi longtemps que les scans. Supprimer un scan n'en retire pas les lignes. Les refus et les erreurs de l'Internet Archive sont gardés 90 jours, sans le domaine une fois les scans de cette période supprimés.",
     'legal.p6pages': "Seulement si la personne qui exploite cette instance l'a activé, sur ce serveur : les pages archivées elles-mêmes, entières, pour qu'un nouveau scan ne les redemande pas à l'Internet Archive. Elles disparaissent avec le dernier scan qui les a lues.",
     'legal.p6keep': "La personne qui exploite cette instance décide de la durée de conservation des scans : 14 jours, sauf changement. Ils peuvent être gardés sans limite, et le journal l'est alors aussi.",
-    // Ces libelles servent aussi a la version auto-hebergee: ils doivent rester
-    // hors des blocs serveur, sinon build_public.py les emporte et l interface
-    // locale repasse en anglais.
+    // These labels serve the self-hosted version too: kept outside the server
+    // blocks, or its interface goes back to English.
     'menu.myscans': 'Mes scans',
     'Cancelled': 'Annul\u00e9',
-    'No reason was recorded for this one.': "Aucune cause n'a \u00e9t\u00e9 enregistr\u00e9e pour celui-ci.",
     // Why a scan failed. The backend records a short code; the sentence
     // belongs here, with the rest of the user-facing copy.
     'err.archive_paused':
       "Les scans sont en pause pour que ce serveur ne se fasse pas bloquer par archive.org. Réessayez dans quelques minutes.",
     'err.cdx_malformed':
-      "Archive.org a renvoyé pour ce domaine un index de captures que nous n'avons pas su lire.",
+      "Archive.org a renvoyé pour ce domaine un index des captures illisible.",
     'err.cdx_timeout':
-      "L'index des captures d'archive.org n'a pas répondu pour ce domaine dans le délai que nous nous accordons. Cela ne tient pas à la taille du site, la vitesse de cet index varie d'une heure à l'autre. Réessayez un peu plus tard.",
+      "L'index des captures d'archive.org n'a pas répondu à temps pour ce domaine. Réessayez plus tard : la vitesse de cet index varie d'une heure à l'autre, quelle que soit la taille du site.",
     'err.cdx_error':
-      "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté, réessayez dans quelques minutes.",
+      "Archive.org a refusé la requête vers l'index des captures. C'est temporaire de leur côté : réessayez dans quelques minutes.",
     'err.tls_untrusted':
       "Cette machine ne reconnaît pas le certificat reçu pour archive.org : la connexion n'a pas été ouverte. Soit ses certificats racines manquent (réglez SSL_CERT_FILE), soit quelque chose sur le réseau intercepte la connexion.",
+    'err.network_unreachable':
+      "archive.org n'a pas pu être joint : son nom n'a pas été résolu, ou il n'y a pas de réseau. Vérifiez la connexion réseau et le DNS de la machine où tourne WayTrace.",
     'err.cdx_refused':
       "Archive.org refuse l'accès aux archives de ce domaine. Réessayer n'y changera rien.",
     'err.scan_timeout':
@@ -2778,21 +2831,14 @@ const I18N = {
     'kb.esc': 'Fermer tout tiroir ou calque ouvert',
     'kb.help': 'Afficher cette aide',
     'kb.foot': "Les raccourcis sont ignor\u00e9s pendant la saisie dans un champ.",
-    'every finding in this report': 'toutes les trouvailles du rapport',
-    'findings were live then': "trouvailles du rapport étaient présentes à cette date",
     'Mode': 'Mode',
-    'mode.dark': 'Sombre',
-    'mode.light': 'Clair',
     'Language': 'Langue',
-    'All palettes': 'Toutes les palettes',
     'snapshot': 'capture',
     'selected': 's\u00e9lectionn\u00e9s',
     'Download': 'T\u00e9l\u00e9charger',
     'Report a bug': 'Signaler un bug',
     // Balisage statique : sans data-i18n, rien ne les voyait.
     'Cancel': 'Annuler',
-    'Tell us what went wrong. The more precise, the more fixable.':
-      "Dites-nous ce qui n'a pas marché. Plus c'est précis, plus c'est réparable.",
     'Attach screenshot':
       "Joindre une capture",
     'Send report':
@@ -2804,7 +2850,6 @@ const I18N = {
     'skip.main': 'Aller au contenu principal',
     'legal.p6browser': "Dans votre navigateur : le thème, la langue, vos choix d'affichage, votre dossier (les statuts et les notes que vous donnez aux trouvailles, les fiches que vous réunissez ou séparez, rangés sous le nom du domaine), vos termes suivis et vos recherches enregistrées. Pour chercher ces termes, votre navigateur reçoit du serveur le texte des pages et compare lui-même. Rien de tout cela n'est envoyé au serveur, y compris quand vous joignez votre dossier à un fichier que vous enregistrez.",
     'legal.p6file': "Si vous ouvrez un scan enregistré dans un fichier, ce que contient le fichier est gardé sur ce serveur comme tout autre scan, et supprimé de même. Un fichier que vous enregistrez vous-même reste où vous le mettez : le supprimer vous revient.",
-    'Appearance and language': 'Apparence et langue',
     'cfg.default': '(par défaut)',
     'cfg.warn': "Agressif pour archive.org.",
     'cfg.nolimit': "Sans limite",
@@ -2844,15 +2889,13 @@ const I18N = {
       "Ce serveur a été lancé avec --reload ou --workers et ne peut pas redémarrer de lui-même. Arrêtez-le là où il a été lancé, puis relancez-le.",
     'api.unexpected':
       "La requête n'a pas abouti. Réessayez dans un instant.",
-    'finding': 'trouvaille',
     'category': 'catégorie',
     'scan of': 'scan du',
-    'Downloaded {n} findings': '{n} trouvailles téléchargées',
+    'Downloaded {n} findings': '{n} trouvaille(s) téléchargée(s)',
     'This scan was taken on {d} and nothing in this file updates.':
       'Ce scan date du {d}, rien dans ce fichier ne se met à jour.',
     'Nothing in this file updates.': 'Rien dans ce fichier ne se met à jour.',
     'you@email.com': 'vous@email.com',
-    'What happened? What did you expect?': "Que s'est-il pass\u00e9 ? \u00c0 quoi vous attendiez-vous ?",
     'Scan not found': 'Scan introuvable',
     'The URL is incorrect or the scan has already expired.':
       "L'adresse est incorrecte, ou le scan a déjà expiré.",
@@ -2867,11 +2910,9 @@ const I18N = {
     'kept': 'conserv\u00e9s',
     'ms.failed.word': 'en \u00e9chec',
     'next to expire': 'prochain \u00e0 expirer',
-    'All time': 'Toute la p\u00e9riode',
-    'Point in time': 'Instant',
     'notfound.note': "Vous cherchiez un rapport ? Les rapports sont conserv\u00e9s un temps limit\u00e9 puis supprim\u00e9s avec tout ce qu'ils contenaient, un ancien lien cesse donc de fonctionner.",
     'too many for one scan': 'trop pour un seul scan',
-    'Fit it for me': 'Ajuster pour moi',
+    'Choose a depth that fits': 'Choisir une profondeur qui tient',
     'expired': 'expir\u00e9',
     'in {n} min': 'dans {n} min',
     'in {n}h': 'dans {n} h',
@@ -2904,10 +2945,7 @@ const I18N = {
     'filter subdomains…': 'filtrer les sous-domaines…',
     'All / none': 'Tout / rien',
     'Pages': 'Pages',
-    'most-archived paths. untick to skip a noisy section': 'pages les plus archivées. décochez pour ignorer une section bruyante',
     'filter pages…': 'filtrer les pages…',
-    'Timeline & density': 'Chronologie et densité',
-    'Pick exact months': 'Choisir des mois précis',
     'Pick exact dates': 'Choisir des dates précises',
     'all archived days': 'tous les jours archivés',
     'Done': 'Terminé',
@@ -2917,24 +2955,18 @@ const I18N = {
     'January': 'Janvier', 'February': 'Février', 'March': 'Mars', 'April': 'Avril',
     'May': 'Mai', 'June': 'Juin', 'July': 'Juillet', 'August': 'Août',
     'September': 'Septembre', 'October': 'Octobre', 'November': 'Novembre', 'December': 'Décembre',
-    'all dates': 'toutes les dates', 'snapshots': 'captures', 'est.': 'est.', 'density': 'densité',
-    'good coverage': 'bonne couverture',
-    'thin coverage, raise density or range': 'couverture faible, augmentez la densité ou la plage',
-    'sampled to fit the cap': 'échantillonné pour tenir dans le plafond',
-    'More density = more snapshots = longer scan.': 'Plus de densité = plus de captures = scan plus long.',
+    'snapshots': 'captures', 'est.': 'est.',
     // --- History rows + results meta ---
     'No scans yet.': 'Aucun scan pour le moment.',
     'Run a scan': 'Lancer un scan',
-    'Public': 'Public', 'Private': 'Privé',
+    'Public': 'Public',
     'completed': 'terminé', 'running': 'en cours', 'failed': 'échec',
     'cancelled': 'annulé', 'pending': 'en attente',
-    'findings': 'trouvailles', 'snapshots analysed': 'captures analysées', 'pages scraped': 'pages récupérées',
-    'distinct': 'distincts', 'archived': 'archivés', 'of': 'sur',
-    'Download HTML': 'Télécharger HTML', 'Copy link': 'Copier le lien',
-    'Scan more': 'Scanner plus',
+    'distinct': 'distincts',
+    'Download HTML': 'Télécharger HTML',
+    'Scan again': 'Relancer un scan',
     'In queue': 'En file d\'attente',
     'Starting shortly…': 'Démarrage imminent…',
-    'Cancel my spot': 'Annuler ma place',
     'Scanning': 'Analyse en cours',
     'Preparing scan…': 'Préparation du scan…',
     // Progress steps, written by the backend and shown verbatim on the one
@@ -2953,20 +2985,18 @@ const I18N = {
     'Private': 'Privé',
     'archived': 'archivés',
     'density': 'densité',
-    'expires': 'expire',
     'more': 'de plus',
     'of': 'sur',
     'pages scraped': 'pages récupérées',
     'snapshots analysed': 'captures analysées',
-    'snapshot analysed': 'capture analysée',
-    'That address rejected our previous emails, so we cannot send a sign-in link to it. Write to us and we will sort it out.':
-      "Cette adresse a rejeté nos messages précédents, nous ne pouvons plus lui envoyer de lien de connexion. Écrivez nous et on règle ça.",
+    'That address rejected our previous emails, so no sign-in link can be sent to it. Write to us to have it restored.':
+      "Cette adresse a rejeté nos messages précédents : aucun lien de connexion ne peut plus lui être envoyé. Écrivez-nous pour la rétablir.",
     'Maintenance in progress. Scanning may be unavailable for a short while.': 'Maintenance en cours. Le scan peut être indisponible quelques instants.',
-    'Maintenance in progress. WayTrace will be back shortly.': 'Maintenance en cours. WayTrace revient très vite.',
-    'WayTrace is a victim of its own success right now. New scans are queued and start as soon as a slot frees up.': "WayTrace est victime de son succès en ce moment. Les nouveaux scans sont mis en file et démarrent dès qu'une place se libère.",
+    'The server does not answer. Check your connection; this page tries again every minute.': "Le serveur ne répond pas. Vérifiez votre connexion ; la page réessaie chaque minute.",
+    '{n} scans are waiting. A new scan starts in its turn.': '{n} scans en attente. Un nouveau scan démarre à son tour.',
     'This domain is being scanned right now. Attaching you to the live scan.': 'Ce domaine est déjà en cours de scan. Vous rejoignez le scan en direct.',
-    'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan more for a fresh scan.': "Déjà scanné récemment. Les scans sont conservés {n} jours, les résultats s'ouvrent donc instantanément. Utilisez « Scanner plus » pour un scan frais.",
-    'Already scanned: this is the report kept. Use Scan more for a fresh scan.': "Déjà scanné : voici le rapport conservé. Utilisez « Scanner plus » pour un nouveau scan.",
+    'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan again for a fresh scan.': "Déjà scanné récemment. Les scans sont conservés {n} jours, les résultats s'ouvrent donc instantanément. Utilisez « Relancer un scan » pour un nouveau scan.",
+    'Already scanned: this is the report kept. Use Scan again for a fresh scan.': "Déjà scanné : voici le rapport conservé. Utilisez « Relancer un scan » pour un nouveau scan.",
     'You already have a scan in flight. Find it in My scans.': 'Vous avez déjà un scan en cours. Retrouvez-le dans Mes scans.',
     'Running': 'En cours',
 
@@ -2974,35 +3004,22 @@ const I18N = {
     'starts in about {eta}': 'démarre dans environ {eta}',
     'Cancel scan': 'Annuler le scan',
     'Search': 'Rechercher',
-    'Search a word in the archived page content…': 'Rechercher un mot dans le contenu des pages archivées…',
     'Searching…': 'Recherche…',
     'Search failed.': 'La recherche a échoué.',
     'No pages matched.': 'Aucune page ne correspond.',
     'Search covers {n} of the {m} pages fetched, spread over the whole period.': 'La recherche porte sur {n} des {m} pages téléchargées, réparties sur toute la période.',
     'Search covers only part of the pages of this scan.': 'La recherche ne porte que sur une partie des pages de ce scan.',
     'pivot': 'pivot',
-    'Search this favicon on Shodan': 'Chercher ce favicon sur Shodan',
-    'Leaks & secrets': 'Fuites et secrets',
-    'Pivots': 'Pivots',
-    'Context': 'Contexte',
-    'Other signals': 'Autres signaux',
-    'All & searched': 'Tout et recherché',
-    'categories searched, nothing found (greyed above)': 'catégories recherchées, sans résultat (grisées ci-dessus)',
-    'Loading…': 'Chargement…',
     'Scan this domain again, with other choices': "Scanner de nouveau ce domaine, avec d'autres choix",
     'Something went wrong. Please try again.': 'Une erreur est survenue. Réessayez.',
-    'Filter the table to': 'Filtrer la table sur',
     'expires': 'expire',
     'Copied ✓': 'Copié ✓',
     'Density': 'Densité',
-    'Exclude URLs': 'Exclure des URL',
-    'drop noisy paths by keyword (e.g. a whole blog)': 'écartez les chemins bruyants par mot-clé (ex. tout un blog)',
     'type a word, press Enter, e.g. blog': 'tapez un mot, Entrée, ex. blog',
     'Add': 'Ajouter',
     'Launch scan': 'Lancer le scan',
     'Asking archive.org what it kept of this domain…': 'Archive.org cherche ce qu\'il a gardé de ce domaine…',
     'Delete scan': 'Supprimer le scan',
-    'Delete this scan permanently? This cannot be undone.': 'Supprimer définitivement ce scan ? Cette action est irréversible.',
     'Delete?': 'Supprimer ?', 'Delete': 'Supprimer', 'Keep': 'Conserver', 'took': 'a pris',
     // --- Scope dynamic (density labels/hints) ---
     'Light': 'Léger', 'Fast': 'Rapide', 'Balanced': 'Équilibré', 'Dense': 'Dense', 'Deep': 'Profond', 'Max': 'Max',
@@ -3021,33 +3038,20 @@ const I18N = {
     'Leak': 'Fuite', 'Context': 'Contexte', 'Background': 'Arrière-plan',
     'My scans': 'Mes scans',
     'New scan': 'Nouveau scan',
-    'Analyzed': 'Analysé',
-    'Collecting': 'En cours',
     'Failed': 'Échec',
     // --- Empty-state banner + fallback (dynamic) ---
-    'No Wayback Machine data for this domain.': "Aucune donnée Wayback Machine pour ce domaine.",
-    'No findings extracted.': 'Aucune trouvaille.',
-    'The Internet Archive has no archived HTML snapshots for this domain, so there is nothing to analyse. This is not an error: the domain may be too new, never crawled, or excluded from archive.org.': "L'Internet Archive n'a aucune page HTML archivée pour ce domaine : il n'y a donc rien à analyser. Ce n'est pas une erreur : le domaine peut être trop récent, jamais exploré, ou exclu d'archive.org.",
-    'Archived pages were analysed but no signals matched any category. Try a wider date range or a denser snapshot selection.': "Des pages archivées ont été analysées mais aucun signal ne correspond à une catégorie. Essayez une plage de dates plus large ou une sélection plus dense.",
-    'Could not enumerate subdomains': "Impossible d'énumérer les sous-domaines",
     'No archived pages for this domain': "Aucune page archivée pour ce domaine",
     // --- Category labels (English value used as key) ---
     // --- Findings count + generic description ---
     'finding': 'trouvaille', 'findings': 'trouvailles',
-    'Every signal extracted across the archived history. Pick a category above to see what each pivot is and focus the table.': "Tous les signaux extraits de l'historique archivé. Choisissez une catégorie ci-dessus pour voir ce qu'est chaque pivot et filtrer la table.",
     // --- Category descriptions ---
     // --- Finding drawer + tab empty states ---
-    'Source page': 'Page source',
-    'Co-occurring on same page': 'Co-occurrence sur la même page',
     'No other findings share this source page.': "Aucune autre trouvaille ne partage cette page source.",
     'No source page recorded for this finding (mined from the archive index, or an older scan).': "Aucune page source enregistrée pour cette trouvaille (tirée de l'index d'archive, ou ancien scan).",
     'Hashes': 'Empreintes',
-    'No subdomains found in the archive.': "Aucun sous-domaine trouvé dans l'archive.",
-    'No pivots to graph yet': 'Aucun pivot à représenter pour le moment',
     'more.shown': '{n} sur {m} affichées',
     'more.next': 'Afficher {n} de plus',
     'more.all': 'Tout afficher ({n})',
-    'more.cooc': 'Afficher les {n} autres valeurs',
     'more.fav': 'Afficher les {n} autres favicons',
     'fav.open': "Ouvrir l'icône archivée sur web.archive.org",
     'fav.notkept': "Ce scan n'a pas gardé de copie de cette icône. L'ouvrir sur web.archive.org",
@@ -3087,7 +3091,6 @@ const I18N = {
     'rp.tok.cat': "Catégorie",
     'rp.tok.tier': "Niveau",
     'rp.tok.pick': "Fait saillant",
-    'rp.tok.text': "Texte",
     'rp.tok.state': "État",
     'rp.tok.period': "Période",
     'rp.clear_all': "Retirer les filtres",
@@ -3097,41 +3100,18 @@ const I18N = {
     'rp.period.from': "De",
     'rp.period.to': "À",
     'rp.period.reset': "Toute la période",
-    'rp.summary': "Synthèse",
-    'rp.summary.hide': "Masquer la synthèse",
-    'rp.summary.show': "Afficher la synthèse",
-    'rp.coverage': "Couverture",
     'rp.pages_read': "{a} pages lues sur {b} archivées",
     'rp.pages_read_n': "{a} pages lues",
     'rp.pages_read_sel': "{a} pages lues sur {b} choisies",
     'rp.partial.h': "Scan partiel : {a} pages lues sur les {b} choisies.",
     'rp.partial.slow': "archive.org a ralenti ({p} min de pause sur {m}), et un scan s'arrête au bout de {m} min.",
     'rp.partial.time': "Un scan s'arrête au bout de {m} min.",
-    'rp.partial.more': "Les {c} autres n'ont pas été lues. « Scanner plus » lance un nouveau scan : une période plus courte lui donne moins de pages à lire.",
-    'rp.cov.aria': "Valeurs relevées par année :",
-    'rp.cov.caption': "valeurs relevées par année",
-    'rp.cov.undated': "Aucune valeur de ce scan n'est datée.",
-    'rp.cov.one_year': "Toutes les valeurs de ce scan ont été vues en {y}.",
+    'rp.partial.more': "Pages non lues : {c}. « Relancer un scan » lance un nouveau scan : une période plus courte lui donne moins de pages à lire.",
     'rp.highlights': "Faits saillants",
     'rp.highlights.none': "Rien dans ce scan ne correspond à une règle de fait saillant.",
-    'rp.hl.tip': "Pour aller plus loin :",
-    'rp.hl.show': "Afficher ces valeurs dans {c}",
-    'rp.hl.open': "Ouvrir {c}",
-    'rp.hl.more': "Afficher {n} de plus",
     'rp.chip.test': "clé de test",
     'rp.chip.developer': "éditeur",
-    'rp.hl.title': "{c} : {n} valeurs",
-    'rp.hl.title1': "{c} : 1 valeur",
-    'rp.hl.public': "(publiques par conception)",
-    'rp.hl.outreach': "Profils sociaux et liens sortants",
-    'rp.presence': "Présence",
-    'rp.pres.removed': "chaque page qui la portait a été réarchivée sans elle",
-    'rp.pres.live': "vue à la dernière capture du scan",
-    'rp.pres.gone': "pas revue, sans preuve dans un sens ni dans l'autre",
     'rp.rail.at': "{k} des {n} lignes sont au niveau {l}",
-    'rp.rail.removed': "{n} retirées",
-    'rp.rail.cat1': "{c} catégorie",
-    'rp.rail.cats': "{c} catégories",
     'rp.all': "Toutes les trouvailles",
     'rp.matches': "Correspondances",
     'rp.tier.leak': "Ce que le propriétaire n'a pas voulu publier : clés, identifiants, adresses internes.",
@@ -3146,11 +3126,9 @@ const I18N = {
     'rp.col.first': "Première vue",
     'rp.col.last': "Dernière vue",
     'rp.col.actions': "Actions",
-    'rp.col.src': "Source",
     'rp.col.occ': "Captures",
     'rp.col.value': "Valeur",
     'rp.sel.all': "Sélectionner toutes les lignes de cette liste",
-    'rp.sel.one': "Sélectionner cette valeur",
     'rp.sel.v': 'Sélectionner : {v}',
     'Switch to light': 'Passer au thème clair',
     'Switch to dark': 'Passer au thème sombre',
@@ -3159,11 +3137,8 @@ const I18N = {
     'rp.sel.n': "valeurs sélectionnées",
     'rp.sel.follow': "Suivre dans la chronologie",
     'rp.sel.clear': "Tout désélectionner",
-    'rp.src.open': "Ouvrir la page archivée où elle a été vue la première fois",
     'rp.src.page': "archive",
     'rp.detail.open': "Détails",
-    'rp.fd.capture': "Première capture",
-    'rp.fd.source': "La capture où cette valeur a été lue pour la première fois.",
     'rp.fd.open': "Ouvrir la page archivée",
     'rp.tl.empty': "Rien à placer dans le temps",
     'rp.tl.empty_p': "Aucune des valeurs listées n'est datée.",
@@ -3179,7 +3154,6 @@ const I18N = {
     'rp.tl.both': "Tous les événements",
     'rp.tl.event': "Événement",
     'rp.tl.date': "Date",
-    'rp.tl.proof': "Capture",
     'rp.tl.last_capture': "dernière capture qui la montre",
     'rp.tl.gone_capture': "première capture lue sans elle",
     'rp.tl.no_event': "Aucun événement de ce genre sur ces années.",
@@ -3215,18 +3189,20 @@ const I18N = {
     'pres.say.gone': "Rien dans ce scan n'établit ce qu'elle est devenue.",
     'pres.say.unread_missing': "Vue pour la dernière fois en {l}, absente le {d}, à la dernière lecture de sa page. {n} capture(s) plus récente(s) non lue(s).",
     'pres.say.unread': "Sur sa page le {d}, à la dernière lecture. {n} capture(s) plus récente(s) non lue(s).",
-    'pres.say.page_gone': "Vue pour la dernière fois en {l}. Sa page ne répond plus depuis le {d}.",
+    'pres.say.page_gone': "Vue pour la dernière fois en {l}. Sa page répond 404 ou 410 depuis le {d}.",
+    'pres.say.page_gone_old': "Vue pour la dernière fois en {l}. Sa page répond 404 ou 410, ou redirige, depuis le {d}.",
     'pres.say.removed': "Vue pour la dernière fois en {l}, absente le {d}.",
-    'pres.say.live': "Encore là le {d}, dernière capture connue de sa page.",
+    'pres.say.live': "Encore là le {d}, dernière capture de sa page listée en réponse 200.",
     'pres.unread_t': "Des captures plus récentes de sa page existent, ce scan ne les a pas lues.",
-    'pres.page_gone_t': "Sa page répond depuis par une erreur 404 ou une redirection.",
+    'pres.page_gone_t': "Sa page répond depuis par une erreur 404 ou 410.",
+    'pres.page_gone_old_t': "Sa page répond depuis par une erreur 404 ou 410, ou par une redirection.",
     'rp.st.unread': "Non relue",
     'rp.st.page_gone': "Page disparue",
     'rp.st.quiet': "Pas recapturée",
     'themes.reports': "Affichage des rapports",
-    'pres.quiet_t': "Dans la dernière capture connue de sa page, qui n'a pas été recapturée depuis longtemps.",
-    'pres.say.quiet': "Là le {d}, dernière capture connue de sa page, qui n'a pas été recapturée depuis.",
-    'pres.say.quiet_pages': "Encore visible sur {q} page(s) plus ancienne(s), jamais recapturée(s) depuis.",
+    'pres.quiet_t': "Dans la dernière capture de sa page listée en réponse 200 ; cette capture est ancienne, ou une redirection a été listée après elle.",
+    'pres.say.quiet': "Là le {d}, dernière capture de sa page listée en réponse 200.",
+    'pres.say.quiet_pages': "Encore visible sur {q} page(s) plus ancienne(s), à leur dernière capture listée en réponse 200.",
     'note.form_action': "Destination du formulaire",
     'note.property': "Propriété",
     'note.name': "Nom",
@@ -3331,8 +3307,8 @@ const I18N = {
     'rp.g.review': "dossier",
     // What the other scans have too (crossscan.js).
     'sf.title': "Fichiers du site",
-    'sf.box': "Lire aussi les scripts, robots.txt et sitemaps du site",
-    'sf.help': "On y trouve souvent des routes d'API, des hôtes internes et des clés. Ces fichiers prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas une requête de plus. La liste vient de l'index déjà lu, sans autre requête.",
+    'sf.box': "Lire aussi les scripts, robots.txt, sitemaps, security.txt et ads.txt du site",
+    'sf.help': "On y trouve souvent des routes d'API, des hôtes internes et des clés, un contact sécurité et des comptes publicitaires aussi. Ces fichiers prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas une requête de plus. La liste vient de l'index déjà lu, sans autre requête.",
     'sf.off': "Non lus",
     'sf.on': "Lus",
     'sf.counting': "Calcul en cours\u2026",
@@ -3341,7 +3317,7 @@ const I18N = {
     'sf.zero': "Aucun à lire",
     'sf.val1': "1 fichier, 1 page de moins",
     'sf.val': "{n} fichiers, {n} pages de moins",
-    'sf.sum': "Fichiers du site parmi ces {t} : {n}, ce qui laisse {p} pages.",
+    'sf.sum': "Fichiers du site : {n} sur ces {t} ; pages : {p}.",
     'sf.unknown': "L'index de ce domaine n'a pas été lu : le nombre de fichiers n'est pas connu avant le scan.",
     'sf.plan': "{k}, sur {c} qui valent d'être lus. Pages laissées de côté pour leur faire place : {p}.",
     'sf.left': "Non lus : {l}.",
@@ -3349,7 +3325,7 @@ const I18N = {
     'sf.col.file': "Fichier",
     'sf.col.date': "Capturé le",
     'sf.more': "Et {n} autres.",
-    'sf.why.none': "L'index ne liste ici aucun script, robots.txt ou sitemap à lire. Toutes les pages sont gardées.",
+    'sf.why.none': "L'index ne liste ici aucun fichier du site à lire. Toutes les pages sont gardées.",
     'sf.why.few_pages': "À moins de cinq pages, aucune ne cède sa place : aucun fichier n'est lu.",
     'sf.why.old_index': "L'index gardé sur ce serveur a été lu avant que les fichiers y soient listés. Il n'est pas redemandé pour cela : aucun fichier n'est lu avant son renouvellement, au bout de six heures.",
     'sf.why.no_index': "Ce serveur n'a pas l'index de ce domaine, et ne le demande pas pour cela : aucun fichier n'est lu.",
@@ -3400,7 +3376,7 @@ const I18N = {
     'xs.failed': "Les valeurs n'ont pas pu être cherchées. Vérifiez que le serveur tourne, puis retapez.",
     'xs.nothing': "Aucune valeur ne contient « {q} » dans {n} scans.",
     'xs.nothing1': "Aucune valeur ne contient « {q} » dans {n} scan.",
-    'xs.what': "Ce qui est cherché désigne quelqu'un ou quelque chose : e-mails, téléphones, personnes, entreprises, comptes, identifiants, icônes. Un secret se retrouve par son empreinte, quand il est collé en entier. Les chemins, les titres et les bibliothèques ne sont pas cherchés.",
+    'xs.what': "Sont cherchés : ce qui désigne quelqu'un ou quelque chose, comme les e-mails, téléphones, personnes, entreprises, comptes, identifiants et icônes. Un secret se retrouve par son empreinte, quand il est collé en entier. Les chemins, les titres et les bibliothèques ne sont pas cherchés.",
     'xs.truncated': "Les {n} premières lignes. Précisez la valeur pour voir les autres.",
     'xs.waiting': "{n} scans plus anciens sont encore en cours de lecture et ne sont pas cherchés.",
     'xs.waiting1': "{n} scan plus ancien est encore en cours de lecture et n'est pas cherché.",
@@ -3410,7 +3386,7 @@ const I18N = {
     // Les termes suivis et les recherches enregistrées (terms.js, watch.js).
     'tm.title': "Termes suivis",
     'tm.lead': "Noms, e-mails, téléphones, domaines, identifiants. Chaque rapport dit lesquels figurent dans ses trouvailles et, à votre demande, dans le texte de ses pages.",
-    'tm.kept': "La liste reste dans ce navigateur : elle n'est jamais envoyée au serveur. Quiconque utilise ce navigateur peut la lire, et elle disparaît si les données de ce site sont effacées.",
+    'tm.kept': "Liste enregistrée dans ce navigateur, jamais envoyée au serveur. Toute personne qui utilise ce navigateur peut la lire ; effacer les données du site la supprime.",
     'tm.in': "Termes à ajouter, un par ligne",
     'tm.in_d': "Le point-virgule et la tabulation séparent aussi les termes. Une ligne qui commence par « # » suivi d'un espace nomme l'affaire des lignes suivantes.",
     'tm.group': "Affaire",
@@ -3627,12 +3603,12 @@ const I18N = {
     'pv.l.company': "l'entreprise consultée",
     'pv.l.company_state': "l'entreprise consultée ; un service de l'État",
     'pv.l.name': "le nom cherché",
-    'pv.l.name_account': "le nom cherché et votre identité",
+    'pv.l.name_account': "le nom et l'organisation ou le domaine cherchés, et votre identité",
     'pv.l.place': "le lieu cherché",
     'pv.l.profile': "votre visite, et votre compte si vous êtes connecté",
     'pv.l.handle': "le nom de compte cherché",
     'pv.l.wallet': "le portefeuille consulté",
-    'pv.l.bucket': "le seau cherché",
+    'pv.l.bucket': "le bucket cherché",
     'pv.l.package': "le paquet consulté",
     'pv.l.product': "le produit cherché",
     'pv.l.visit': "votre visite",
@@ -3641,11 +3617,11 @@ const I18N = {
     'pv.s.profile': "Profil public",
     'pv.s.store': "Magasin d'applications",
     'pv.s.entra': "Microsoft, configuration publique",
-    'pv.none.secret': "Rien n'est proposé : chercher un secret ailleurs, c'est le donner.",
-    'pv.none.token': "Rien n'est proposé : un décodeur en ligne garderait le jeton. Ses revendications sont lues plus haut.",
-    'pv.none.internal': "Rien n'est proposé : elle nomme un compte et un serveur de la cible.",
-    'pv.none.code': "Rien n'est proposé : du code cite souvent un secret.",
-    'pv.none.local': "Rien n'est proposé : cela n'a de sens que dans ce rapport.",
+    'pv.none.secret': "Aucun service proposé : chercher un secret ailleurs le transmet.",
+    'pv.none.token': "Aucun service proposé : un décodeur en ligne garderait le jeton. Ses revendications sont lues plus haut.",
+    'pv.none.internal': "Aucun service proposé : elle nomme un compte et un serveur de la cible.",
+    'pv.none.code': "Aucun service proposé : du code cite souvent un secret.",
+    'pv.none.local': "Aucun service proposé : cela n'a de sens que dans ce rapport.",
     'kw.persons.text:civility': "une civilité devant (M., Mme, Dr)",
     'kw.persons.text:role': "une fonction à côté",
     'kw.persons.text:table': "un tableau de personnes",
@@ -3665,14 +3641,14 @@ const I18N = {
     'kw.company_registrations.register': "registre",
     'kw.company_registrations.vat': "TVA",
     'kw.company_registrations.tax_id': "numéro fiscal",
-    'pv.none.host': "Rien n'est proposé : ce nom n'existe qu'à l'intérieur du réseau de la cible.",
-    'pv.none.private': "Rien n'est proposé : une adresse privée n'existe pas à l'extérieur.",
-    'pv.none.comment': "Rien n'est proposé : ce commentaire contient peut-être un identifiant.",
-    'pv.none.bank': "Rien n'est proposé : rien ne justifie de confier un compte bancaire à quelqu'un.",
-    'pv.none.console': "Sa console appartient à la cible : l'ouvrir serait une visite.",
-    'pv.none.invite': "Ouvrir l'invitation, c'est se présenter à la porte.",
-    'pv.none.document': "Rien n'est proposé : le propriétaire d'un document ouvert voit ses lecteurs.",
-    'pv.none.ordinary': "Rien n'est proposé : trop courant pour apprendre quelque chose.",
+    'pv.none.host': "Aucun service proposé : ce nom n'existe qu'à l'intérieur du réseau de la cible.",
+    'pv.none.private': "Aucun service proposé : une adresse privée n'existe pas à l'extérieur.",
+    'pv.none.comment': "Aucun service proposé : ce commentaire contient peut-être un identifiant.",
+    'pv.none.bank': "Aucun service proposé : un compte bancaire ne se confie pas à un tiers.",
+    'pv.none.console': "Aucun service proposé : sa console appartient à la cible, l'ouvrir serait une visite.",
+    'pv.none.invite': "Aucun service proposé : ouvrir l'invitation vous ferait connaître de son groupe.",
+    'pv.none.document': "Aucun service proposé : le propriétaire d'un document partagé peut voir qui l'ouvre.",
+    'pv.none.ordinary': "Aucun service proposé : valeur trop courante pour apprendre quelque chose.",
     'fd.next': "Suivante",
     'fd.prev': "Précédente",
     'exp.fmt.report': "Rapport",
@@ -3684,10 +3660,10 @@ const I18N = {
     'exp.what': "Trouvailles",
     'exp.pick.kept': "Retenues dans le dossier",
     'exp.pick.ticked': "Sélectionnées dans le tableau",
-    'exp.pick.listed': "Ce que le rapport liste avec ses filtres",
+    'exp.pick.listed': "Listées avec les filtres en cours",
     'exp.pick.all': "Toutes",
-    'exp.opts': "Ce qui est écrit avec elles",
-    'exp.no_aside': "Laisser de côté les {n} écartées",
+    'exp.opts': "Aussi dans le document",
+    'exp.no_aside': "Laisser de côté {n} trouvaille(s) écartée(s)",
     'exp.notes': "Joindre mes notes ({n})",
     'exp.tlp': "Marquage",
     'exp.tlp.none': "Aucun",
@@ -3714,21 +3690,21 @@ const I18N = {
     'ce.src.both': "Sources : la Wayback Machine (web.archive.org) et Common Crawl",
     'ce.read_of': "Captures lues : {a} sur les {b} utilisables de l'index",
     'ce.read_n': "Captures lues : {a}",
-    'ce.read_files': "{n} d'entre elles ne sont pas des pages mais des fichiers du site : scripts, robots.txt, sitemaps",
-    'ce.read_same': "{n} d'entre elles n'ont pas été téléchargées : l'index leur donne le même contenu qu'à une autre, qui l'a été",
+    'ce.read_files': "Parmi elles, les captures de {n} fichier(s) du site lu(s) en plus des pages : scripts, robots.txt, sitemaps",
+    'ce.read_same': "Non téléchargées, l'index leur donnant le contenu d'une autre capture lue : {n}",
     'ce.span': "Première capture lue : {a} ; dernière : {b}",
-    'ce.pick.kept': "Ce document : {n} trouvaille(s) sur {m}, retenues dans le dossier",
-    'ce.pick.ticked': "Ce document : {n} trouvaille(s) sur {m}, sélectionnées dans le rapport",
-    'ce.pick.listed': "Ce document : {n} trouvaille(s) sur {m}, ce que le rapport listait avec sa recherche et ses filtres",
+    'ce.pick.kept': "Ce document : les trouvailles retenues dans le dossier, {n} sur {m}",
+    'ce.pick.ticked': "Ce document : les trouvailles sélectionnées dans le rapport, {n} sur {m}",
+    'ce.pick.listed': "Ce document : les trouvailles listées par la recherche et les filtres du rapport, {n} sur {m}",
     'ce.pick.all': "Ce document : {n} trouvaille(s) sur {m}",
-    'ce.aside': "Laissées de côté : {n} trouvaille(s) écartée(s) dans le dossier",
+    'ce.aside': "Trouvailles écartées dans le dossier, laissées de côté : {n}",
     'ce.skipped': "Catégories laissées de côté : {c}",
     'ce.un.index': "{n} des captures utilisables de l'index, en tout",
     'ce.un.gaps': "{n} capture(s) choisie(s) pour le scan, que l'archive n'a pas donnée(s)",
     'ce.un.blocked': "{n} capture(s) refusée(s) par archive.org",
     'ce.un.abandoned': "{n} capture(s) non demandée(s), archive.org ayant coupé la connexion",
     'ce.un.time': "{n} capture(s) choisie(s), que le scan n'a pas eu le temps de demander",
-    'ce.un.extract': "{n} page(s) téléchargée(s), puis laissée(s) faute de temps",
+    'ce.un.extract': "{n} page(s) téléchargée(s), mais non analysée(s) faute de temps",
     'ce.un.shown': "{n} capture(s) montrant un écran anti-robot, une panne ou une application vide au lieu de la page",
     'ce.un.narrow': "L'index de ce domaine est bien plus grand que la partie qui a pu en être lue : ceci est un échantillon étroit",
     'ce.un.cats': "Catégories que ce scan n'a pas cherchées : {c}",
@@ -3742,7 +3718,7 @@ const I18N = {
     'ce.on': "Lue sur",
     'ce.on_last': ", et la dernière fois sur",
     'ce.caps': "Preuves :",
-    'ce.noted': "Noté avec elle :",
+    'ce.noted': "Relevé avec elle :",
     'ce.c.first': "première capture",
     'ce.c.last': "dernière capture",
     'ce.c.dated': "capture datée",
@@ -3757,7 +3733,7 @@ const I18N = {
     'ce.limit2': "Les dates de première et de dernière vue sont celles de captures lues par ce scan, pas celles de la publication ou du retrait.",
     'ce.limit3': "Retirée veut dire que les pages où la valeur a été lue ont été relues plus tard sans elle. Elle peut se trouver sur une autre page, ou ailleurs.",
     'ce.limit4': "Les valeurs sont repérées dans les pages par des règles automatiques. Il peut y en avoir une fausse, un exemple, ou celle d'un tiers : ouvrez la capture avant de vous appuyer dessus.",
-    'ce.limit5': "Qu'une valeur ait été sur une page ne dit ni qu'elle servait, ni qu'elle sert encore. Rien n'a été demandé au site, et rien n'a été essayé.",
+    'ce.limit5': "Qu'une valeur ait figuré sur une page ne montre ni qu'elle servait, ni qu'elle est encore valable. Ce scan n'a envoyé aucune requête au site et n'a essayé aucun identifiant.",
     'ce.limit6': "Quatre astérisques remplacent un mot de passe que le scan a masqué. Les autres clés sont écrites telles qu'elles ont été trouvées : protégez ce document en conséquence.",
     'ce.limit7': "Les liens ouvrent l'archive, qui peut retirer une capture à tout moment : gardez une copie de celles sur lesquelles vous vous appuyez.",
     'ce.what': "Valeurs lues dans des pages archivées. Qu'une valeur figure ici n'en fait pas un indicateur de compromission.",
@@ -3775,7 +3751,7 @@ const I18N = {
     'st.lane': "Fuites, au mois où elles apparaissent",
     'st.leaks': "{n} fuites vues pour la première fois en {m}",
     'st.leak1': "1 fuite vue pour la première fois en {m}",
-    'st.peak': "{n} en {m}",
+    'st.peak': "au plus {n}, en {m}",
     'st.era': "{n} : de {a} à {b}",
     'st.era_f': "N'afficher que ce qui était relevé alors",
     'st.how': "Une couche par année d'apparition. Cliquez une année, ou glissez sur plusieurs, pour filtrer.",
@@ -3799,7 +3775,7 @@ const I18N = {
     'rp.q.hint': "Des mots et des champs. Le bouton Syntaxe les liste.",
     'filter.late': "Cette recherche est trop longue : elle s'est arrêtée après {n} trouvailles sur {m}. Précisez-la.",
     'filter.pages': "Chercher dans le texte des pages",
-    'rp.hl.others': "et {n} autres",
+    'rp.hl.others': "et {n} de plus",
     'rp.hl.values': "Valeurs",
     'rp.hl.next': "Vérification suivante",
     'rp.src.last': "Ouvrir la dernière capture qui la montre",
@@ -3835,7 +3811,7 @@ const I18N = {
     'rp.text.n': "{n} pages",
     'rp.q.help_h': "<table><tbody><tr><td><code>staging</code></td><td>contient le mot, dans la valeur ou dans ce qui a été noté à côté</td></tr><tr><td><code>\"jane doe\"</code> <code>jdoe|jsmith</code></td><td>l'expression exacte, un mot ou l'autre</td></tr><tr><td><code>-gmail</code> <code>-cat:assets</code></td><td>exclut un mot ou un champ</td></tr><tr><td><code>/\\.(sql|bak)(\\.gz)?$/</code></td><td>expression régulière, sur la valeur</td></tr><tr><td><code>cat:email,telephone</code></td><td>une de ces catégories</td></tr><tr><td><code>niveau:fuite</code> <code>etat:retiree</code></td><td>niveau, état</td></tr><tr><td><code>hote:intranet</code> <code>page:/contact</code></td><td>vue sur cet hôte, sur cette page</td></tr><tr><td><code>avant:2012</code> <code>apres:2015-06</code></td><td>première vue avant, dernière vue après</td></tr><tr><td><code>en:2012</code> <code>nouveau:2012</code> <code>fin:2016</code></td><td>relevée, apparue, vue pour la dernière fois à cette date</td></tr><tr><td><code>nouveau:2010..2014</code> <code>fin:&gt;2019</code></td><td>d'une date à une autre, après une date</td></tr><tr><td><code>captures:&gt;10</code> <code>captures:2..5</code></td><td>nombre de captures</td></tr><tr><td><code>avec:\"jane doe\"</code></td><td>sur une capture qui montre aussi cette valeur</td></tr><tr><td><code>id:10.12.4.17</code></td><td>porte un identifiant que d'autres trouvailles portent</td></tr><tr><td><code>ext:sql</code> <code>site:cdn.example</code> <code>forme:/docs/rapport-#.pdf</code></td><td>extension, hôte dans la valeur, même valeur aux chiffres près</td></tr><tr><td><code>form_action:formmail</code></td><td>ce texte dans un champ noté à côté de la valeur</td></tr><tr><td><code>property:=generator</code> <code>version:*</code></td><td>le champ entier, n'importe quelle valeur</td></tr><tr><td><code>dossier:retenue</code> <code>note:client</code></td><td>votre dossier : verifier, retenue, ecartee, sans ; vos notes</td></tr><tr class='q-scan'><td><code>scan:*</code> <code>scan:acme.example</code></td><td>trouvée aussi dans un autre de vos scans, dans le scan de ce domaine</td></tr><tr class='q-scan'><td><code>terme:*</code> <code>terme:\"jane doe\"</code></td><td>contient un de vos termes suivis, celui-ci ou un terme de l'affaire de ce nom</td></tr></tbody></table>",
     'rp.q.help': "Syntaxe",
-    'rp.q.ph': "un mot, cat:email, hote:staging, avant:2012, -exclu",
+    'rp.q.ph': "un mot, cat:email, avant:2012",
     'rp.v.text': "Texte des pages",
     'rp.st.removed': "Retirée",
     'lvl.background': "Décor",
@@ -3848,14 +3824,13 @@ const I18N = {
     'st.tip.alive': "{n} valeurs relevées",
     'st.tip.up': "{n} nouvelles en {y}",
     'st.tip.layer': "Couche {y} : il en reste {a} sur {b}",
-    'rp.found_in': "{n} trouvailles dans {c} catégories sur {t}",
     'rp.complete': "Terminé",
     'rp.partial': "Partiel",
     'rp.cut.lead': "Ce que l'extraction a dû couper :",
-    'rp.cut.download': "{n} pages arrivées incomplètes",
+    'rp.cut.download': "{n} page(s) arrivée(s) incomplète(s)",
     'rp.cut.truncated': "{n} pages lues en partie, au-delà de la taille maximale",
     'rp.cut.partial': "{n} pages interrompues avant la fin des catégories",
-    'rp.cut.dropped': "{n} valeurs écartées par le plafond par page",
+    'rp.cut.dropped': "{n} valeur(s) écartée(s) par le plafond par page",
     'rp.cut.note': "Une valeur vue pour la dernière fois sur une telle page n'est pas une preuve de retrait.",
     'rp.stale': "L'index des captures d'archive.org n'a pas répondu : ce scan en a lu une copie conservée il y a {a}. Les captures faites depuis ne figurent pas dans ce rapport.",
     'rp.stale_noage': "L'index des captures d'archive.org n'a pas répondu : ce scan en a lu une copie conservée. Les captures faites depuis ne figurent pas dans ce rapport.",
@@ -3872,7 +3847,7 @@ const I18N = {
     'rp.d.rate': "Débit moyen",
     'rp.d.per_min': "{n} requêtes par minute",
     'rp.d.refusals': "Refus",
-    'rp.d.pauses': "Pauses demandées par archive.org",
+    'rp.d.pauses': "Requêtes mises en pause",
     'rp.d.pauses_v': "{n}, {s} au total",
     'rp.d.incidents': "Incidents",
     'rp.d.queued': "Attente dans la file",
@@ -3884,7 +3859,6 @@ const I18N = {
     'rp.d.total': "Durée du scan",
     'rp.d.indexed': "Pages consultables",
     'rp.d.indexed_partial': "(réparties sur la période, pas toutes)",
-    'rp.d.note': "Comptés pour ce seul scan quand il tournait seul ; avec plusieurs scans à la fois, les chiffres de chacun incluent ceux des autres.",
     // The scope page: depths, the lines of what will be analysed, the summary.
     'scope.fb.or': "ou lancez quand même le scan",
     'scope.depth.quick': "Rapide",
@@ -3892,7 +3866,7 @@ const I18N = {
     'scope.depth.full': "Complet",
     'scope.depth.quick_d': "Au plus 12 captures par an, réparties régulièrement. Assez pour voir la forme du site.",
     'scope.depth.standard_d': "Au plus 50 captures par an, réparties régulièrement. Une valeur peut encore passer entre deux d'entre elles.",
-    'scope.depth.full_d': "Toutes les captures de l'index, une par page et par mois. La seule profondeur qui n'en laisse aucune de côté.",
+    'scope.depth.full_d': "Toutes les pages de l'index, au plus une capture par page et par mois.",
     'scope.depth.reco': "conseillée",
     'scope.depth.over': "Au-delà du plafond de {cap} pages",
     'scope.set.left': "Pages écartées",
@@ -3915,7 +3889,7 @@ const I18N = {
     'scope.tip.all': "{n} archivées",
     'scope.tip.part': "{n} lues par ce scan",
     'scope.col.time': "Durée estimée",
-    'scope.col.what': "Ce que ça donne",
+    'scope.col.what': "Ce que vous obtenez",
     'scope.col.sub': "Sous-domaine",
     'scope.col.path': "Chemin",
     'scope.col.share': "Part",
@@ -3960,26 +3934,17 @@ const I18N = {
     'run.f.choose': "{n} pages, {a} à {b}",
     'run.first': "En attente des premières pages.",
     'run.st.title': "Le site jusqu'ici, année par année",
-    'run.st.wait': "Le site se dessine ici, une couche par année, dès que les premières pages sont lues.",
+    'run.st.wait': "Le site s'affiche ici, une couche par année, dès les premières pages lues.",
     'run.st.note': "Une couche par année, d'après les pages déjà lues. Elle s'épaissit à mesure que le scan avance.",
     'run.st.aria': "Dessin en cours : {n} valeurs lues jusqu'ici. Période : {a} à {b}.",
     'run.close': "Vous pouvez fermer cet onglet : le scan continue sur le serveur, et cette adresse vous y ramène.",
     'run.live.label': "Trouvailles jusqu'ici",
     'run.live.h': "{n} valeurs trouvées jusqu'ici, dans {c} catégories",
     'run.live.h1': "{n} valeurs trouvées jusqu'ici, dans une catégorie",
-    'run.arc.h': "archive.org a demandé une pause",
+    'run.arc.h': "Requêtes à archive.org en pause",
     'run.arc.p': "Le scan attend environ {d}, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
     'run.arc.p0': "Le scan attend, puis reprend tout seul. Rien de ce qui a été lu n'est perdu.",
-    'wait.list': "archive.org dresse la liste des captures de ce domaine.",
     'wait.long': "Un grand domaine peut demander une minute ou deux.",
-    'wait.only': "Seules des archives du Web sont interrogées : le domaine lui-même ne reçoit aucune requête.",
-    'wait.slow': "WayTrace interroge lentement, exprès, pour qu'archive.org continue de répondre.",
-    'wait.next': "Ensuite, vous choisissez les périodes et les parties du site à lire.",
-    'wait.1996': "La Wayback Machine archive le Web depuis 1996.",
-    'wait.removed': "Les pages qu'un site a retirées sont souvent les plus parlantes.",
-    'wait.pace': "Les pages sont lues quelques-unes à la fois, au rythme qu'accepte archive.org.",
-    'wait.dates': "Chaque trouvaille garde ses dates : la première et la dernière fois qu'elle a été vue.",
-    'wait.live': "Les trouvailles s'affichent ici dès les premières pages lues.",
     'run.q.cancel': "Annuler ce scan",
     'run.q.no': "Continuer d'attendre",
     'run.q.pos': "Position dans la file",
@@ -4020,7 +3985,8 @@ const I18N = {
     'tb.u_values': "valeurs",
     'tb.u_pages': "pages",
     'home.sample.open': "Ouvrir le rapport d'exemple",
-    'home.scans.h': "Vos scans",
+    'home.scans.h': "Mes scans",
+    'home.scans.all': "Tout afficher",
     'home.ago': "il y a {a}",
     // My scans: older scans, a failure to load.
     'hist.older': "Afficher les scans plus anciens",
@@ -4031,7 +3997,7 @@ const I18N = {
     'cd.colon': " : ",
     'cd.tab': "Fiches",
     'cd.h': "Fiches",
-    'cd.desc': "Un identifiant identique ou la parole d'une page met deux trouvailles sur une même fiche. Une ressemblance de noms, jamais : elle est seulement montrée. Un nom fait une seule fiche, même porté par deux personnes.",
+    'cd.desc': "Deux trouvailles vont sur une même fiche quand elles ont un identifiant commun, ou quand une page dit qu'elles vont ensemble. Des noms qui se ressemblent, jamais : ils sont seulement montrés. Un nom fait une seule fiche, même porté par deux personnes.",
     'cd.all': "Toutes",
     'cd.t.person': "Personnes et comptes",
     'cd.t.org': "Organisations",
@@ -4084,7 +4050,7 @@ const I18N = {
     'cd.m.value': "Identifiant",
     'cd.m.why': "Raison",
     'cd.m.act': "Décision",
-    'cd.m.anchor': "La fiche part de là",
+    'cd.m.anchor': "Point de départ de la fiche",
     'cd.how.same': "Identique",
     'cd.how.declared': "Dit par une page",
     'cd.how.reader': "Votre décision",
@@ -4118,12 +4084,12 @@ const I18N = {
     'cd.l.full': "les mêmes lettres : {v}",
     'cd.l.initial': "une initiale et le nom : {v}",
     'cd.l.others': "ce pourrait aussi être {v}",
-    'cd.unite': "Même : réunir",
+    'cd.unite': "Réunir",
     'cd.unite_t': "Réunir {a} et {b} sur une fiche",
-    'cd.not': "Pas la même",
-    'cd.not_t': "{a} et {b} ne sont pas la même",
+    'cd.not': "Séparer",
+    'cd.not_t': "Garder {a} et {b} sur des fiches séparées",
     'cd.r.h': "Fiches liées",
-    'cd.r.d': "Liées, sans être la même : elles gardent chacune leur fiche.",
+    'cd.r.d': "Liées, mais distinctes : chacune garde sa fiche.",
     'cd.r.how': "Lien",
     'cd.r.org': "les données structurées d'une page donnent {v} pour employeur",
     'cd.r.several': "les pages donnent {v} à plusieurs noms",
@@ -4151,7 +4117,7 @@ const I18N = {
     'note.declared': "Dit par ses données structurées",
     'ph.added': "{n} ligne(s) ajoutée(s)",
     'ph.added_too': "{n} ajoutée(s)",
-    'ph.also': "Montrer aussi les {n} page(s) où seuls des dates, des compteurs ou l'ordre diffèrent",
+    'ph.also': "Montrer aussi {n} page(s) où seuls des dates, des compteurs ou l'ordre diffèrent",
     'ph.aside.counters': "{n} ligne(s) au compteur différent",
     'ph.aside.dates': "{n} ligne(s) à la date différente",
     'ph.aside.elsewhere': "{n} ligne(s) déplacée(s)",
@@ -4194,11 +4160,11 @@ const I18N = {
     'ph.desc': "Le texte de chaque page, comparé d'une capture lue par ce scan à la suivante. Une ligne n'est pas comptée si elle a seulement changé de place, ou si seuls sa date ou son compteur diffèrent : la comparaison la montre quand même, et dit pourquoi.",
     'ph.err': "La comparaison n'a pas pu être lue. Rechargez la page pour réessayer.",
     'ph.f.gone': "L'adresse répond {s} depuis le {d}.",
-    'ph.f.last': "L'archive l'a vue pour la dernière fois le {d}.",
+    'ph.f.last': "Dernière capture listée en réponse 200 : le {d}.",
     'ph.f.of': "Ce scan a lu {n} des {m} captures que l'archive liste pour cette page.",
     'ph.f.read': "Ce scan a lu {n} capture(s) de cette page.",
-    'ph.f.redirect': "L'adresse redirige ailleurs depuis le {d}.",
-    'ph.fd.change': "Ce qui a changé quand elle est partie",
+    'ph.f.redirect': "L'adresse répond par une redirection depuis le {d}.",
+    'ph.fd.change': "Ce qui a changé quand elle a été retirée",
     'ph.fd.history': "Ce qui y a changé, capture par capture",
     'ph.fd.page': "Sa page",
     'ph.h': "Pages dont le texte a changé",
@@ -4282,11 +4248,11 @@ const I18N = {
     'arc.case_d': "Vos statuts, vos notes et vos décisions sur les fiches de ce domaine, ceux de ses autres scans compris. Toute personne qui a le fichier peut les lire. Ils sont ajoutés dans ce navigateur, pas envoyés au serveur.",
     'arc.saved': "Le fichier est enregistré.",
     'arc.saved_case': "Le fichier est enregistré, avec votre dossier.",
-    'arc.sum': "Sa somme de contrôle. Donnée par un autre moyen que le fichier, elle permet à la personne qui l'ouvre de vérifier que c'est bien celui que vous avez enregistré (elle est dans les détails du scan importé) :",
+    'arc.sum': "Somme de contrôle SHA-256, à transmettre par un autre canal. Elle figure aussi dans les détails du scan importé :",
     'arc.import': "Ouvrir un fichier",
     'arc.open_h': "Ouvrir un scan enregistré",
     'arc.open_p': "Un fichier .waytrace, enregistré par cette instance ou une autre. Il est envoyé à ce serveur, qui le vérifie et le range comme un nouveau scan, gardé aussi longtemps que les autres. Rien n'est demandé à archive.org.",
-    'arc.open_trust': "Rien ne prouve ce que dit un tel fichier : la personne qui l'a écrit a pu y mettre n'importe quoi. Le rapport dira qu'il a été importé.",
+    'arc.open_trust': "Rien ne prouve le contenu d'un tel fichier : son auteur a pu y mettre n'importe quoi. Le rapport indiquera qu'il a été importé.",
     'arc.file': "Fichier",
     'arc.open': "Ouvrir",
     'arc.take': "Ajouter son dossier au mien ({n})",
@@ -4299,9 +4265,9 @@ const I18N = {
     'arc.at': "Dans le fichier : {w}",
     'arc.imported': "Importé",
     'arc.imported_l': "importé",
-    'arc.n.from': "Importé le {d} d'un fichier, qui dit avoir été écrit par WayTrace {v} le {e}. Rien ne prouve ce qu'il dit, trouvailles comprises.",
+    'arc.n.from': "Importé le {d} d'un fichier qui dit avoir été écrit par WayTrace {v} le {e}. Rien ne prouve son contenu, trouvailles comprises.",
     'arc.n.again': "Le scan dont il est tiré était lui-même importé.",
-    'arc.n.left': "{n} valeur(s) du scan n'ont pas pu être écrites dans le fichier.",
+    'arc.n.left': "Valeurs du scan qui n'ont pas pu être écrites dans le fichier : {n}.",
     'arc.n.off': "Laissées de côté, parce que cette instance ne collecte pas ces données personnelles : {c}.",
     'arc.n.sum': "Somme de contrôle du fichier",
     'ce.imported': "Lu dans un fichier importé le {d}, et non dans l'archive : rien ne prouve ce qu'il dit. Somme de contrôle du fichier : {s}",
@@ -4315,7 +4281,7 @@ const I18N = {
     'api.damaged': "Cette archive est abîmée ou incomplète. Redemandez-la. Rien n'a été importé.",
     'api.too_large': "Ce fichier est plus gros que ce que cette instance accepte.",
     'api.unknown_category': "Cette archive contient une catégorie de trouvailles que cette version ne connaît pas : elle a été écrite par une autre version de WayTrace. Rien n'a été importé.",
-    'api.invalid': "Cette archive contient quelque chose qu'aucun scan n'écrit. Rien n'a été importé.",
+    'api.invalid': "Cette archive contient des données qu'aucun scan ne produit. Rien n'a été importé.",
     'ph.tab': "Pages modifiées",
     'ph.u': "versions",
     'ph.u_t': "Ce qui a changé sur cette page, capture par capture",
@@ -4429,7 +4395,7 @@ const I18N = {
     'urls.err.filter': "Le serveur a refusé ces filtres.",
     'urls.none': "Pas d'inventaire d'URL pour ce scan",
     'urls.none.disabled': "Cette instance ne garde aucun inventaire (URL_INVENTORY_MAX vaut 0).",
-    'urls.none.no_index': "Ce scan a reçu ses captures et le serveur ne garde aucun index du domaine : aucun n'a été demandé.",
+    'urls.none.no_index': "Scan lancé sur une liste de captures ; le serveur n'a plus d'index du domaine.",
     'urls.none.old_index': "L'index en cache date d'avant les inventaires. Un nouveau scan du domaine en construit un.",
     'urls.none.error': "L'inventaire n'a pas pu être construit pour ce scan.",
     'urls.none.not_completed': "L'inventaire arrive avec le scan terminé.",
@@ -4454,7 +4420,7 @@ const I18N = {
     'cmp.sort': "Trier par : {k}",
     'cmp.col.diff': "Différence",
     'cmp.col.seen': "Vue",
-    'cmp.col.why': "Ce qu'on peut en dire",
+    'cmp.col.why': "Ce qui est connu",
     'cmp.one.appeared': "Apparue",
     'cmp.one.disappeared': "Absente",
     'cmp.one.changed': "Changée",
@@ -4465,7 +4431,7 @@ const I18N = {
     'cmp.index_last': "Dernière capture",
     'cmp.noreads': "Ce scan date d'avant l'enregistrement des pages lues : les absences ne peuvent pas être distinguées.",
     'cmp.cov.unknown': "On ne sait pas quelles pages chaque scan a lues, pour ces deux scans.",
-    'cmp.note': "Les deux scans n'ont pas forcément lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qu'on peut en savoir.",
+    'cmp.note': "Les deux scans n'ont pas forcément lu les mêmes pages, et le plus récent peut voir des captures faites depuis. Une valeur absente de l'un n'est jamais dite supprimée : sa ligne dit ce qui en est connu.",
     'cmp.older.before': "Le scan le plus ancien a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que ce scan ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'apparaître que parce que la nouvelle version les reconnaît.",
     'cmp.extractor': "Ces deux scans ont été faits par deux versions de WayTrace qui ne reconnaissent pas les mêmes valeurs. Une valeur qu'un seul des deux possède, sur une page que les deux ont lue, peut venir de là et non du site : elles sont repliées à la fin de chaque liste. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre.",
     'cmp.older.after': "Le scan le plus récent a été fait avec une version antérieure de WayTrace, qui datait et comptait les valeurs autrement. Une valeur n'est dite changée que si une capture que le scan le plus ancien ne pouvait pas encore voir le montre. Certaines valeurs peuvent n'être absentes que parce que la version antérieure ne les reconnaît pas.",
@@ -4482,7 +4448,7 @@ const I18N = {
     'cmp.ns.after': "Par le scan le plus récent",
     'cmp.ns.both': "Par aucun des deux",
     'cmp.truncated': "Cette liste est coupée à la limite.",
-    'cmp.others': "Afficher les {n} autres",
+    'cmp.others': "En afficher {n} de plus",
     'cmp.all': "Afficher jusqu'à 1 000",
     'cmp.abs.newer_than_scan': "postérieure à l'autre scan",
     'cmp.abs.newer_than_scan_t': "Vue pour la première fois après la dernière capture que l'autre scan pouvait voir : il ne pouvait pas la trouver.",
@@ -4582,17 +4548,18 @@ const I18N = {
     "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.": "Proposer Common Crawl comme seconde archive qu'un scan peut lire, seule ou avec la Wayback Machine. Désactivé, rien n'est jamais demandé à Common Crawl.",
     // Highlights, by the key of their rule: title templates and tips.
     'hl.ch.appeared': "apparu",
-    'hl.ch.removed': "retiré",
+    'hl.ch.removed_between': "{t} retiré entre {month} et {by}",
+    'hl.ch.seen_until': "{t} vu jusqu'en {month}",
     'hl.leak.api_keys.secret': "{count} clé(s) d'API secrète(s) ({types})",
-    'hl.leak.api_keys.secret.tip': "Vérifiez si la clé est encore active ; changez-la si elle est à vous",
+    'hl.leak.api_keys.secret.tip': "Relevez la période d'exposition et le service qu'elle ouvre ; l'essai est réservé à son propriétaire ou à un audit autorisé. Changez-la si elle est à vous",
     'hl.pivot.api_keys.public': "{count} clé(s) d'API publique(s) ({types})",
     'hl.pivot.api_keys.public.tip': "Les identifiants de SDK frontend et de clients OAuth regroupent les sites d'un même compte",
     'hl.pivot.api_keys.test': "{count} clé(s) d'API de test ({types})",
     'hl.pivot.api_keys.test.tip': "Une clé de test ne lit que les données de test du compte ; le compte auquel elle appartient est la piste",
     'hl.leak.cloud_buckets.sensitive': "{count} fichier(s) cloud sensible(s) ou lien(s) signé(s)",
-    'hl.leak.cloud_buckets.sensitive.tip': "Vérifiez si l'objet est encore servi ; une URL signée donne accès jusqu'à son expiration",
+    'hl.leak.cloud_buckets.sensitive.tip': "Lisez la copie archivée si l'archive en garde une ; une URL signée donnait accès à quiconque l'avait, jusqu'à son expiration",
     'hl.pivot.cloud_buckets.referenced': "{count} espace(s) de stockage cloud",
-    'hl.pivot.cloud_buckets.referenced.tip': "Vérifiez les droits du bucket (aws s3 ls, gsutil ls)",
+    'hl.pivot.cloud_buckets.referenced.tip': "Son nom et les objets que les pages lient disent ce qu'il contient ; ses droits ne se vérifient que dans un audit autorisé",
     'hl.leak.connection_strings.credentials': "{count} chaîne(s) de connexion avec mot de passe ({types})",
     'hl.leak.connection_strings.credentials.tip': "Les identifiants étaient dans le HTML archivé : considérez-les compromis, changez-les",
     'hl.pivot.connection_strings.local': "{count} chaîne(s) de connexion au serveur lui-même (localhost), avec mot de passe",
@@ -4602,53 +4569,53 @@ const I18N = {
     'hl.leak.assigned_secrets': "{count} mot(s) de passe ou secret(s) lisible(s) dans les pages",
     'hl.leak.assigned_secrets.tip': "Lisez la valeur dans la copie archivée : considérez qu'elle a été vue, changez-la partout où elle sert encore",
     'hl.leak.directory_listings': "{count} dossier(s) dont le contenu était listé",
-    'hl.leak.directory_listings.tip': "Vérifiez si les fichiers listés sont encore accessibles",
+    'hl.leak.directory_listings.tip': "La liste nomme les fichiers du dossier à cette date : cherchez leurs copies archivées",
     'hl.leak.jwt_tokens.sensitive_claims': "{count} jeton(s) JWT contenant des données sensibles",
-    'hl.leak.jwt_tokens.sensitive_claims.tip': "Décodez les revendications ; si l'algorithme « none » ou le passage RS256→HS256 est accepté, testez des signatures forgées",
+    'hl.leak.jwt_tokens.sensitive_claims.tip': "Décodez les revendications : utilisateur, rôle, émetteur, expiration. S'en servir est réservé à son propriétaire ou à un audit autorisé",
     'hl.leak.internal_ips': "{count} adresse(s) IP interne(s)",
-    'hl.leak.internal_ips.tip': "169.254.169.254 = indice de SSRF vers l'IMDS d'AWS ; les IP RFC1918 dessinent le réseau interne",
+    'hl.leak.internal_ips.tip': "Des adresses privées écrites dans les pages : elles esquissent le réseau interne à cette date",
     'hl.pivot.subdomains': "{count} sous-domaine(s)",
-    'hl.pivot.subdomains.tip': "Pivotez via crt.sh, Shodan, force brute DNS. Ce qu'archive.org liste n'est pas la surface actuelle",
+    'hl.pivot.subdomains.tip': "Cherchez-les dans les journaux de certificats (crt.sh) et sur Shodan ; ce que l'archive liste n'est pas ce qui répond aujourd'hui",
     'hl.pivot.emails.named': "{count} adresse(s) nominative(s) @{domain}",
     'hl.pivot.emails.named.tip': "Recoupez avec HIBP, LinkedIn, les commits GitHub. Le schéma de nommage du personnel permet de deviner les collègues",
     'hl.pivot.emails.personal': "{count} adresse(s) e-mail personnelle(s)",
-    'hl.pivot.emails.personal.tip': "Une adresse personnelle publiée par le site : souvent celle de son auteur ou de son propriétaire",
+    'hl.pivot.emails.personal.tip': "Une adresse personnelle publiée par le site : celle de son auteur, ou d'un visiteur (livre d'or, forum, commentaire). Vérifiez sur la capture",
     'hl.leak.endpoints.sensitive_paths': "{count} fichier(s) sensible(s) lié(s)",
-    'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun, et s'il est encore servi",
+    'hl.leak.endpoints.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun",
     'hl.leak.assets.sensitive_paths': "{count} fichier(s) sensible(s) lié(s)",
-    'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun, et s'il est encore servi",
+    'hl.leak.assets.sensitive_paths.tip': "Configuration, dumps et sauvegardes : vérifiez si l'archive garde une copie de chacun",
     'hl.pivot.endpoints.telling_names': "{count} chemin(s) au nom évocateur, à vérifier",
     'hl.pivot.endpoints.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
     'hl.pivot.assets.telling_names': "{count} archive(s) au nom évocateur, à vérifier",
     'hl.pivot.assets.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
     'hl.pivot.endpoints.routes': "{count} page(s) d'administration, d'API ou de connexion",
-    'hl.pivot.endpoints.routes.tip': "Testez chaque chemin en ligne : d'anciens chemins de préproduction survivent souvent aux déploiements",
+    'hl.pivot.endpoints.routes.tip': "Cherchez-les dans l'onglet URL : il donne les réponses archivées de ceux que l'index répertorie",
     'hl.pivot.analytics_trackers': "{count} identifiant(s) de mesure d'audience ({types})",
-    'hl.pivot.analytics_trackers.tip': "Même identifiant sur plusieurs domaines ⇒ même opérateur. PublicWWW ou BuiltWith pour pivoter",
+    'hl.pivot.analytics_trackers.tip': "Le même identifiant sur deux sites est un même compte, sauf identifiant posé par l'hébergeur ou l'outil de création sur tous ses sites ; PublicWWW et BuiltWith trouvent les autres",
     'hl.pivot.persons': "{count} personne(s) nommée(s)",
     'hl.pivot.persons.tip': "À passer dans LinkedIn ou Intelligence X ; confirmez le rôle avec les captures",
     'hl.pivot.technologies.changes': "{count} changement(s) de technologie ({changes})",
-    'hl.pivot.technologies.changes.tip': "Trouvez la fenêtre de migration ; cherchez les CVE de l'ancienne version encore en ligne ailleurs",
+    'hl.pivot.technologies.changes.tip': "Datez la migration avec les captures ; cherchez l'ancienne version dans les avis de sécurité publiés",
     'hl.pivot.jwt_tokens': "{count} jeton(s) JWT ({algs})",
     'hl.pivot.jwt_tokens.tip': "Décodez les revendications pour des indices d'utilisateur ou de rôle ; archive.org garde souvent des jetons de débogage",
     'hl.pivot.favicons.changes': "{count} changement(s) d'icône du site",
-    'hl.pivot.favicons.changes.tip': "Hachez le favicon avec mmh3 → Shodan http.favicon.hash: et Censys services.http.response.favicons.hash",
+    'hl.pivot.favicons.changes.tip': "Son empreinte Shodan, si elle a été calculée, est dans le détail de l'icône : cherchez-la sur Shodan (http.favicon.hash) et Censys",
     'hl.pivot.crypto_addresses': "{count} adresse(s) de cryptomonnaie ({types})",
     'hl.pivot.crypto_addresses.tip': "Suivez-la dans un explorateur de blockchain ; même adresse sur plusieurs domaines ⇒ même opérateur",
     'hl.pivot.verification_tags': "{count} code(s) de vérification de domaine ({services})",
     'hl.pivot.verification_tags.tip': "Certains services (google-site-verification) remontent au compte du déclarant",
     'hl.pivot.adsense_ids.publishers': "{count} identifiant(s) AdSense",
-    'hl.pivot.adsense_ids.publishers.tip': "Les identifiants pub regroupent les sites d'un même opérateur (spyonweb, publicwww)",
+    'hl.pivot.adsense_ids.publishers.tip': "Un identifiant d'éditeur regroupe les sites d'un même compte (spyonweb, publicwww), sauf identifiant posé par l'hébergeur ou l'outil de création sur tous ses sites",
     'hl.pivot.hidden_fields': "{count} champ(s) caché(s) de formulaire",
     'hl.pivot.hidden_fields.tip': "Cherchez les jetons CSRF, les états de workflow, les identifiants internes",
     'hl.pivot.js_urls.routes': "{count} adresse(s) sensible(s) dans le JavaScript",
     'hl.pivot.js_urls.routes.tip': "archive.org garde des bundles non minifiés : cherchez-y des routes et la forme de l'API",
     'hl.pivot.github_repos': "{count} dépôt(s) GitHub",
-    'hl.pivot.github_repos.tip': "Parcourez les commits et les contributeurs. Même propriétaire sur plusieurs domaines ⇒ même opérateur",
+    'hl.pivot.github_repos.tip': "Parcourez les commits et les contributeurs. Le même propriétaire sur deux sites est une piste : regardez à qui les pages attribuent le dépôt",
     'hl.leak.pgp_keys.private': "{count} clé(s) PGP privée(s) publiée(s)",
     'hl.leak.pgp_keys.private.tip': "La clé doit être considérée compromise : révoquez-la. Les messages et fichiers chiffrés pour elle peuvent être lus",
-    'hl.pivot.pgp_keys': "{count} clé(s) PGP ({kinds})",
-    'hl.pivot.pgp_keys.tip': "Cherchez l'empreinte sur keys.openpgp.org ou keybase pour la relier à des identités",
+    'hl.pivot.pgp_keys': "{count} référence(s) PGP ({kinds})",
+    'hl.pivot.pgp_keys.tip': "Cherchez l'empreinte sur keys.openpgp.org ou Keybase : elle peut nommer son propriétaire",
     'hl.pivot.support_chat': "{count} identifiant(s) de chat ou de support",
     'hl.pivot.support_chat.tip': "Même app_id Intercom, id Crisp ou sous-domaine Zendesk sur plusieurs sites ⇒ même opérateur",
     'hl.pivot.email_marketing': "{count} identifiant(s) d'outil d'e-mailing",
@@ -4659,12 +4626,14 @@ const I18N = {
     'hl.pivot.cdn_accounts.tip': "Un cloud Cloudinary, un espace Contentful, une app Algolia sont propres à un compte ⇒ même opérateur",
     'hl.pivot.mobile_apps': "{count} application(s) mobile(s)",
     'hl.pivot.mobile_apps.tip': "La fiche App Store ou Play donne l'éditeur, les avis et l'historique des versions",
-    'hl.pivot.sitemaps_and_robots.disclosures': "{count} fichier(s) de contact pour la sécurité ({kinds})",
-    'hl.pivot.sitemaps_and_robots.disclosures.tip': "À lire directement : security.txt → contact des chercheurs ; ads.txt → pistes des régies",
+    'hl.pivot.sitemaps_and_robots.disclosures': "{count} fichier(s) security.txt ou ads.txt ({kinds})",
+    'hl.pivot.sitemaps_and_robots.disclosures.tip': "security.txt donne le contact pour signaler une faille ; ads.txt les régies autorisées à vendre les espaces du site",
     'hl.pivot.phones': "{count} numéro(s) de téléphone",
-    'hl.pivot.phones.tip': "Cherchez le numéro en annuaire inversé ; le même numéro sur deux sites les relie à un même propriétaire",
+    'hl.pivot.phones.tip': "Cherchez le numéro en annuaire inversé ; le même numéro sur deux sites est une piste : regardez à qui les pages l'attribuent",
     'hl.pivot.french_business_ids': "{count} identifiant(s) d'entreprise (SIREN, SIRET, TVA, RCS)",
     'hl.pivot.french_business_ids.tip': "Cherchez l'entreprise dans le registre national (annuaire-entreprises.data.gouv.fr) : dirigeants, adresse, historique",
+    'hl.pivot.external_resources.parking': "Domaine en vente ou parqué, de {from} à {to}",
+    'hl.pivot.external_resources.parking.tip': "Les pages qui chargent le script d'un service de parking sont celles du vendeur : leurs identifiants, scripts et liens ne sont pas ceux du site",
     'hl.pivot.organizations': "{count} organisation(s) déclarée(s)",
     'hl.pivot.organizations.tip': "Ce que le site déclare lui-même de qui l'exploite et d'où",
     'hl.pivot.addresses': "{count} adresse(s) postale(s)",
@@ -4678,13 +4647,13 @@ const I18N = {
     'hl.pivot.captcha_providers.sitekeys': "{count} clé(s) de captcha",
     'hl.pivot.captcha_providers.sitekeys.tip': "Une clé de site est propre à un compte : la même clé sur un autre site, le même propriétaire",
     'hl.pivot.social_profiles': "{count} profil(s) social(aux)",
-    'hl.pivot.social_profiles.tip': "Les comptes que le site présente comme les siens ; leur historique et leurs abonnés sont des pistes",
+    'hl.pivot.social_profiles.tip': "Les comptes vers lesquels le site renvoie ; le même sur deux sites est une piste : regardez à qui les pages l'attribuent",
     'hl.leak.html_comments.credentials': "{count} commentaire(s) HTML avec des identifiants de connexion",
-    'hl.leak.html_comments.credentials.tip': "Laissé dans le source de la page : considérez l'identifiant vu, vérifiez s'il fonctionne encore",
+    'hl.leak.html_comments.credentials.tip': "Laissé dans le source de la page : considérez l'identifiant vu, et changez-le s'il est à vous",
     'hl.pivot.html_comments.notes': "{count} commentaire(s) laissé(s) par les développeurs",
     'hl.pivot.html_comments.notes.tip': "Les notes de développeur nomment des environnements, des chemins et des comptes que la page ne montre pas",
     'hl.leak.linked_documents.sensitive': "{count} document(s) sensible(s)",
-    'hl.leak.linked_documents.sensitive.tip': "Listes de mots de passe, exports de clients, fichiers confidentiels : vérifiez la copie archivée et s'ils sont encore servis",
+    'hl.leak.linked_documents.sensitive.tip': "Listes de mots de passe, exports de clients, fichiers confidentiels : lisez la copie archivée",
     'hl.pivot.linked_documents.telling_names': "{count} document(s) au nom évocateur, à vérifier",
     'hl.pivot.linked_documents.telling_names.tip': "Seul le nom le dit : ouvrez la copie archivée pour savoir ce que c'est",
     'hl.context.emails.generic': "{count} adresse(s) générique(s) @{domain}",
@@ -4701,8 +4670,8 @@ const I18N = {
     'hl.context.html_titles.tip': "Les titres datent les changements de nom et de vocation du site",
     'hl.context.internal_ips.loopback': "{count} adresse(s) locale(s) (127.0.0.1, localhost)",
     'hl.context.internal_ips.loopback.tip': "Le plus souvent un tutoriel ou une URL de développement restée dans la page ; le port et le chemin disent lequel",
-    'hl.context.internal_ips.defaults': "{count} adresse(s) par défaut d'une box, d'une machine virtuelle ou de Docker",
-    'hl.context.internal_ips.defaults.tip': "La même sur des millions de réseaux : la page explique comment joindre un appareil, elle ne décrit pas le réseau du propriétaire",
+    'hl.context.internal_ips.defaults': "{count} adresse(s) par défaut ou donnée(s) en exemple",
+    'hl.context.internal_ips.defaults.tip': "Réglages d'usine et exemples : la page explique un réseau, elle ne décrit pas celui du propriétaire",
     'hl.context.hosting': "Hébergement : {providers}",
     'hl.context.hosting.tip': "Identifie le fournisseur d'infrastructure ; oriente la suite",
     'hl.context.cookie_consent': "Bandeau cookies : {platforms}",
@@ -4711,16 +4680,17 @@ const I18N = {
     'hl.context.rss_feeds.tip': "Les flux donnent le rythme de publication et les auteurs ; recoupez avec les personnes",
     'hl.context.sitemaps_and_robots': "{count} fichier(s) sitemap, robots.txt ou humans.txt ({kinds})",
     'hl.context.sitemaps_and_robots.tip': "Les sitemaps énumèrent la structure du site ; humans.txt expose parfois l'équipe",
+    // Older scans only: the rule is gone, their reports keep the line.
     'hl.background.outreach': "Sur le web : {profiles} profil(s) social(aux), {links} lien(s) externe(s)",
     'hl.background.outreach.tip': "Utile pour confirmer un profil et dater des contenus",
     'hl.leak.source_code_leaks': "{count} extrait(s) de code serveur visible(s)",
-    'hl.leak.source_code_leaks.tip': "Le serveur a envoyé son code au lieu de l'exécuter : lisez la copie archivée pour les identifiants, chemins et sources de données, et vérifiez s'ils fonctionnent encore",
+    'hl.leak.source_code_leaks.tip': "Le serveur a envoyé son code au lieu de l'exécuter : la copie archivée montre ses identifiants, ses chemins et ses sources de données",
     'hl.pivot.source_code_leaks.includes': "{count} inclusion(s) serveur non exécutée(s)",
     'hl.pivot.source_code_leaks.includes.tip': "Chacune nomme un fichier du serveur ; son chemin montre l'organisation du site",
-    'hl.leak.url_credentials': "{count} identifiant(s) écrit(s) dans une adresse web",
-    'hl.leak.url_credentials.tip': "Quiconque a lu la page pouvait se connecter : vérifiez si l'accès ouvre encore l'hôte, et changez-le",
+    'hl.leak.url_credentials': "{count} mot(s) de passe ou jeton(s) écrit(s) dans une adresse web",
+    'hl.leak.url_credentials.tip': "Quiconque a lu la page pouvait se connecter : relevez l'hôte et la période, et changez l'accès s'il est à vous",
     'hl.leak.error_messages': "{count} message(s) d'erreur affiché(s) par le site",
-    'hl.leak.error_messages.tip': "Le message nomme des fichiers, des comptes et des versions du serveur à cette date : vérifiez lesquels sont encore utilisés",
+    'hl.leak.error_messages.tip': "Le message nomme des fichiers, des comptes et des versions du serveur à cette date",
     'hl.context.error_messages.quoted': "{count} message(s) d'erreur cité(s) dans une page",
     'hl.context.error_messages.quoted.tip': "Cité dans un article ou une documentation : il concerne le logiciel, pas forcément ce serveur",
     'hl.leak.server_paths.accounts': "{count} chemin(s) serveur avec un nom de compte",
@@ -4732,27 +4702,31 @@ const I18N = {
     'hl.pivot.server_paths': "{count} chemin(s) serveur",
     'hl.pivot.server_paths.tip': "L'organisation du serveur : son panneau, sa racine web, l'emplacement de ses fichiers",
     'hl.leak.sensitive_paths': "{count} lien(s) vers un fichier secret ou une sauvegarde",
-    'hl.leak.sensitive_paths.tip': "Vérifiez si l'archive garde une copie du fichier lui-même, et s'il est encore servi",
+    'hl.leak.sensitive_paths.tip': "Vérifiez si l'archive garde une copie du fichier lui-même",
     'hl.pivot.sensitive_paths': "{count} lien(s) vers un journal, un fichier oublié ou une page d'administration",
-    'hl.pivot.sensitive_paths.tip': "Journaux, restes d'éditeur, phpinfo et outils d'admin décrivent le serveur ; vérifiez lesquels répondent encore",
+    'hl.pivot.sensitive_paths.tip': "Journaux, restes d'éditeur, phpinfo et outils d'admin décrivent le serveur aux dates des captures",
     'hl.context.sensitive_paths': "{count} lien(s) vers un fichier de version",
     'hl.context.sensitive_paths.tip': "Les manifestes de dépendances et les changelogs donnent des versions ; datez-les avec les captures",
-    'hl.pivot.cms_components': "{count} module(s) de CMS avec leur version",
+    'hl.pivot.cms_components': "{count} version(s) de modules de CMS",
     'hl.pivot.cms_components.tip': "Cherchez chaque version dans le changelog de l'éditeur et dans les avis de sécurité publiés : les dates disent combien de temps elle a été exposée",
-    'hl.context.js_libraries': "{count} bibliothèque(s) JavaScript avec leur version",
+    'hl.context.cms_components': "{count} module(s) de CMS sans version",
+    'hl.context.cms_components.tip': "Les extensions et thèmes du site : les dates disent quand chacun est arrivé et parti",
+    'hl.context.js_libraries': "{count} version(s) de bibliothèques JavaScript",
     'hl.context.js_libraries.tip': "Les dates de chaque version datent les refontes du site ; cherchez les anciennes dans les avis de sécurité publiés",
-    'hl.pivot.external_resources.scripts': "{count} site(s) tiers qui fournissent des scripts",
+    'hl.pivot.external_resources.scripts': "{count} site(s) tiers d'où viennent des scripts",
     'hl.pivot.external_resources.scripts.tip': "Un script s'exécute avec les droits de la page : vérifiez que chaque hôte appartient toujours au fournisseur (un domaine expiré peut être racheté), et quand chacun est arrivé et parti",
-    'hl.context.external_resources': "{count} site(s) tiers qui fournissent images, styles ou médias",
+    'hl.context.external_resources': "{count} site(s) tiers d'où viennent images, styles ou médias",
     'hl.context.external_resources.tip': "Les fournisseurs dont le site dépendait : polices, images, lecteurs",
     'hl.pivot.csp_sources': "{count} site(s) autorisé(s) par la politique de sécurité (CSP)",
     'hl.pivot.csp_sources.tip': "La politique nomme des API, des sites intégrés, des fournisseurs de paiement et de connexion qu'aucune page ne montre ; un point de rapport nomme un compte",
     'hl.context.csp_sources': "{count} règle(s) générale(s) de la politique de sécurité (CSP)",
     'hl.context.csp_sources.tip': "« unsafe-inline » et les jokers disent à quel point la politique était stricte",
-    'hl.pivot.related_domains': "{count} autre(s) domaine(s) du même propriétaire",
+    'hl.pivot.related_domains': "{count} autre(s) domaine(s) que le site déclare comme sien(s)",
     'hl.pivot.related_domains.tip': "Ses autres noms, ses sites par pays, la marque vers laquelle il a migré : analysez-les aussi",
     'hl.context.related_domains.redirects': "{count} domaine(s) de redirection",
     'hl.context.related_domains.redirects.tip': "Une redirection dans un script peut être conditionnelle (bouton de partage, campagne) : confirmez avec les captures",
+    'hl.context.related_domains.cited': "{count} domaine(s) cité(s) ou autorisé(s) par le site",
+    'hl.context.related_domains.cited.tip': "Cité, pas revendiqué : annuaire, fédération ou fournisseur autorisé par le site, parfois un site frère. Confirmez avec les captures",
     'hl.pivot.microsoft365_tenants': "{count} compte(s) Microsoft 365",
     'hl.pivot.microsoft365_tenants.tip': "Le nom et l'id du locataire ouvrent le Microsoft 365 de l'organisation : domaine de connexion, SharePoint, Teams",
     'hl.pivot.baas_configs': "{count} projet(s) Firebase, Supabase ou équivalent",
@@ -4783,6 +4757,131 @@ const I18N = {
     'hl.pivot.darknet_addresses.declared.tip': "Le site déclare ce service caché comme le sien : même opérateur, autre public",
     'hl.pivot.darknet_addresses': "{count} adresse(s) .onion ou identifiant(s) de contenu",
     'hl.pivot.darknet_addresses.tip': "Les liens onion et I2P, les ids IPFS et les empreintes magnet survivent à la page : cherchez-les",
+    // Lot 3 (3.3): the owner an identifier names, and the other scan in time.
+    'pv.k.gcp_project': "Projet Google",
+    'pv.k.sentry_org': "Organisation Sentry",
+    'pv.k.slack_team': "Espace Slack",
+    'pv.k.telegram_bot': "Bot Telegram",
+    'xs.rel.both': "en même temps : {a} à {b}",
+    'xs.rel.month': "le même mois : {a}",
+    'xs.rel.after': "ici jusqu'en {a}",
+    'xs.rel.before': "ici à partir de {a}",
+    // The report on screen.
+    'rp.cat.unsearched': "Ce scan n'a pas cherché cette catégorie.",
+    'rp.cat.none_read': "Rien trouvé dans cette catégorie sur les pages lues.",
+    'rp.cat.none': "Rien trouvé dans cette catégorie.",
+    'rp.empty.cats': "WayTrace a cherché dans {c} catégories sur {n} page(s) archivée(s) et n'a rien trouvé à extraire.",
+    'rp.empty.cat1': "WayTrace a cherché dans une catégorie sur {n} page(s) archivée(s) et n'a rien trouvé à extraire.",
+    'rp.empty.any': "WayTrace n'a rien trouvé à extraire sur {n} page(s) archivée(s).",
+    'rp.empty_cats': "catégories vides",
+    'rp.empty_cat1': "catégorie vide",
+    'rp.empty_cat1_s': "catégorie vide (cherchée)",
+    'rp.unread.blocked': "{n} des {m} pages choisies n'ont pas été lues : archive.org refusait les requêtes.",
+    'rp.unread.blocked1': "{n} des {m} pages choisies n'a pas été lue : archive.org refusait les requêtes.",
+    'rp.unread.cut': "{n} des {m} pages choisies n'ont pas été lues : archive.org coupait la connexion.",
+    'rp.unread.cut1': "{n} des {m} pages choisies n'a pas été lue : archive.org coupait la connexion.",
+    'rp.index_partial': "L'index de ce domaine n'a été lu qu'en partie : des adresses et des sous-domaines peuvent manquer.",
+    'rp.tl.firsts': "Premières vues",
+    'pres.say.live_elsewhere': "Encore sur l'une de ses pages le {d}, dernière capture de celle-ci listée en réponse 200.",
+    'rp.col.occs': "Occurrences",
+    'rp.index_only': "vu dans l'index",
+    'rp.index_only.say': "Vu seulement dans l'index des captures : aucune page lue ne le montre, et rien ne dit ce qu'il est devenu.",
+    'pres.say.unread_elsewhere': "Vue ailleurs jusqu'en {l}, absente de l'une de ses pages le {d}, à la dernière lecture de celle-ci. {n} capture(s) plus récente(s) non lue(s).",
+    // Exports, the case file, the cards and the links out of the report.
+    'pv.l.name_state': "le nom cherché ; un service de l'État",
+    'pv.l.place_state': "le lieu cherché ; un service de l'État",
+    'ce.seen_mo': "Vue la première fois en {a}, la dernière en {b}",
+    'ce.seen_m1o': "Vue en {a}",
+    'cf.lost': "{n} décision(s) sur des valeurs que ce scan n'a pas",
+    'cf.full': "Non gardé : ce navigateur garde au plus {e} décisions et {l} liens entre fiches par domaine.",
+    'cf.damaged': "Ce que ce navigateur avait enregistré pour ce domaine n'a pas pu être lu. Une copie en est mise de côté avant que rien de neuf n'y soit écrit.",
+    'ce.read_files_c': "En plus, {n} capture(s) de fichiers du site : scripts, robots.txt, sitemaps",
+    'ce.read_same_n': "{n} capture(s) n'ont pas été téléchargées : l'index leur donne le même contenu qu'à une autre, qui l'a été",
+    'ce.read_same_n1': "{n} capture n'a pas été téléchargée : l'index lui donne le même contenu qu'à une autre, qui l'a été",
+    // The way to a first report: home, scope, a running scan, the history.
+    'scan.older_reading': "Déjà scanné, avec une version antérieure de WayTrace. « Scanner plus » le relit avec celle-ci.",
+    'poll.missed': "Le serveur ne répond pas. Cette page réessaie toutes les 3 secondes.",
+    // Said by every build when a request fails (_netErrorText).
+    'Network error. Try again.': 'Erreur réseau. Réessayez.',
+    // 3.3, lot 1: between which two captures a value appeared.
+    'fd.first.absent': "absente le {d}",
+    'fd.first.page': "première lecture de cette page",
+    'ce.appeared': "Apparue entre le {a} (capture sans) et le {b} (capture avec)",
+    // Lot 2: the proof, the table and whole values, copied.
+    'cp.proof': "Copier la preuve",
+    'cp.proof.short': "Preuve",
+    'cp.proofs': "Copier les preuves",
+    'cp.proofs.short': "Preuves",
+    'cp.proof.ok': "Preuve copiée",
+    'cp.proofs.ok': "{n} preuves copiées",
+    'cp.cat': "Catégorie :",
+    'cp.c.first': "Première capture :",
+    'cp.c.last': "Dernière capture :",
+    'cp.c.only': "Seule capture :",
+    'cp.c.dated': "Capture datée :",
+    'cp.c.state': "Preuve de l'état :",
+    'cp.by': "Relevé par {v} le {d}",
+    'cp.by_scan': "Relevé par {v} le {d}, scan du {s}",
+    'cp.table': "Copier le tableau",
+    'cp.table.ok': "Tableau copié : {n} ligne(s)",
+    'cp.col.capture': "Dernière capture",
+    // Lot 4: the watched terms looked for in the reader's scans (watch.js).
+    'tm.mine.go': "Chercher dans mes scans",
+    'tm.mine.go_d': "Compare les termes de cette affaire aux e-mails, téléphones, personnes, sociétés, comptes et identifiants de vos derniers scans. Ces valeurs sont apportées dans ce navigateur ; les termes ne sont pas envoyés.",
+    'tm.mine.n': "{n} dans vos scans",
+    'tm.mine.n1': "{n} dans vos scans",
+    'tm.mine.none': "Absent des valeurs comparées",
+    'tm.mine.of': "Comparé aux e-mails, téléphones, personnes, sociétés, comptes et identifiants de vos {n} scans.",
+    'tm.mine.of1': "Comparé aux e-mails, téléphones, personnes, sociétés, comptes et identifiants de votre scan.",
+    'tm.mine.cut': "Comparé aux e-mails, téléphones, personnes, sociétés, comptes et identifiants de vos {n} derniers scans, pas à ceux des plus anciens.",
+    'tm.mine.empty': "Vous n'avez aucun scan à comparer.",
+    'tm.mine.failed': "Vos scans n'ont pas pu être lus. Vérifiez que le serveur tourne, puis recommencez.",
+    // 3.3, lot 5: the log by capture, page gone counted under its own name.
+    'tl.ev.first': "Première lecture",
+    'tl.ev.n': "Valeurs",
+    'tl.ev.cats': "Catégories",
+    // Lot 6 (3.3): the search of the text of the pages, by address.
+    'rp.text.a1': "1 adresse",
+    'rp.text.a': "{n} adresses",
+    // Lot 10: the details of a scan count its own requests; the pauses are the server's.
+    'rp.d.refusals_server': "Refus reçus par le serveur pendant ce scan",
+    'rp.d.pauses_server': "Pauses de toutes les requêtes du serveur pendant ce scan",
+    // Lot 11: a scan kept in the queue while archive.org is paused.
+    'run.held.h': "En attente d'archive.org",
+    'run.held.at': "Reprise vers {t} au plus tôt ({why})",
+    'run.held.alone': "Ce scan partira seul.",
+    'run.held.asked': "pause demandée par archive.org",
+    'run.held.own': "pause décidée par WayTrace après des échecs",
+    'run.held.block': "archive.org refuse les connexions de ce serveur",
+    // Lot 7 (3.3): security.txt and ads.txt among the files of the site.
+    'sf.security1': "{n} security.txt",
+    'sf.securitys': "{n} security.txt",
+    'sf.ads1': "{n} ads.txt",
+    'sf.adss': "{n} ads.txt",
+    'sf.kind.security': "security.txt",
+    'sf.kind.ads': "ads.txt",
+    'sf.mark.security': "dans security.txt",
+    'sf.mark.ads': "dans ads.txt",
+    'sf.unlisted': "L'index gardé sur ce serveur a été lu avant que {k} y soient listés. Il n'est pas redemandé pour cela : aucun n'est lu avant son renouvellement, au bout de six heures.",
+    'kw.sitemaps_and_robots.security': "security.txt",
+    'kw.sitemaps_and_robots.ads': "ads.txt",
+    'kw.pgp_keys.url': "adresse de la clé",
+    'kw.pgp_keys.fingerprint': "empreinte",
+    'kw.pgp_keys.keyserver': "serveur de clés",
+    'note.relationship': "Relation",
+    'note.expires': "Expire le",
+    'note.sellers': "Vendeurs",
+    'note.cited': "Citée",
+    'hl.pivot.sitemaps_and_robots.security': "security.txt : contact {contacts}",
+    'hl.pivot.sitemaps_and_robots.security.tip': "Ce que le site donnait pour signaler une faille à ces dates ; la clé et les autres adresses du fichier sont dans leurs catégories",
+    'hl.pivot.sitemaps_and_robots.ads': "ads.txt : {count} vendeur(s) autorisé(s)",
+    'hl.pivot.sitemaps_and_robots.ads.tip': "Un compte AdSense n'est celui du site que si ses pages le montrent aussi ; les autres peuvent être ceux de sa régie",
+    // Lot 12: the rail during a filter, the order of the table.
+    'rp.rail.unmatched': "{n} sans correspondance",
+    'rp.rail.empty1': "catégorie vide (cherchée)",
+    'rp.sort.level': "Niveau, puis captures",
+    'rp.sort.level_cat': "Niveau, puis catégorie",
+    'rp.col.src': "Source",
   },
 };
 
@@ -4815,9 +4914,11 @@ function applyI18n() {
   _i18nApplyAttr('data-i18n-ph', 'placeholder');
   _i18nApplyAttr('data-i18n-title', 'title');
   _i18nApplyAttr('data-i18n-aria', 'aria-label');
+  // A waiting line (patienceStart): data-i18n would take its English from the
+  // text it held first, French on a page opened in French.
+  document.querySelectorAll('[data-wait]').forEach(el => { el.textContent = t(el.dataset.wait); });
   // The contents rail copies the heading text, so it has to be rebuilt after a
   // language switch or it keeps the previous language.
-  if (document.getElementById('view-legal')?.classList.contains('active')) buildLegalToc();
   if (document.getElementById('view-changelog')?.classList.contains('active')) renderChangelogPage();
   // The status line under the home page is written by renderHomeStatus, not by
   // a data-i18n attribute, so it kept the previous language until the next poll.
@@ -4835,6 +4936,7 @@ function setLang(l) {
   try { localStorage.setItem('wt_lang', LANG); } catch (_) {}
   document.documentElement.lang = LANG;
   applyI18n();
+  document.documentElement.classList.remove('i18n-wait');   // see the <head> of index.html
   // The language lived behind a palette icon, so changing it meant guessing
   // that a paintbrush also held languages. The code shows on the button now,
   // which costs no extra control in a bar that was deliberately thinned out.
@@ -4892,8 +4994,9 @@ function relocalizeActiveView() {
   // while it is queued, running, cancelled or failed. Both are renderPublicScan.
   if (active.id === 'view-scan-public' && !_lastScanPayload) {
     // Nothing behind this view but the "no such scan" copy, which is built in
-    // JS like the rest and so kept the language it first rendered in.
-    (_noScanShown || renderPublicScanNotFound)();
+    // JS like the rest and so kept the language it first rendered in. Or
+    // nothing yet: a scan still loading is not one that does not exist.
+    if (_noScanShown) _noScanShown();
     return;
   }
   if ((active.id === 'view-results' || active.id === 'view-scan-public')
@@ -5214,11 +5317,14 @@ function _cfgWriteControl(row, spec) {
   const el = _cfgControlEl(row, spec);
   if (!el) return;
   if (spec.type === 'multichoice') {
-    const choices = spec.choices || [];
+    // The boxes shown, as _cfgDraw seeds them: the categories no box shows
+    // (merged, personal) counted too, and the line read "73 of 69".
+    const choices = el._catChoices || spec.choices || [];
     const sel = el._catSelected;
     if (!sel) return;
+    const kept = (Array.isArray(spec.value) ? spec.value : []).filter(c => choices.includes(c));
     sel.clear();
-    ((Array.isArray(spec.value) && spec.value.length) ? spec.value : choices).forEach(c => sel.add(c));
+    (kept.length ? kept : choices).forEach(c => sel.add(c));
     _catPickerSync(el);
   } else if (spec.type === 'bool') {
     el.checked = !!spec.value;
@@ -5503,37 +5609,6 @@ async function setupSkip() {
   await _setupCompleteAndGoHome();
 }
 
-/* The contents rail is generated from the headings, never hand-written, so a
-   new section or a language switch cannot leave it stale. */
-function buildLegalToc() {
-  const toc = document.getElementById('legal-toc');
-  const text = document.querySelector('#view-legal .legal-text');
-  if (!toc || !text) return;
-  const heads = [...text.querySelectorAll('h2')];
-  heads.forEach((h, i) => { h.id = h.id || 'legal-s' + i; });
-  toc.innerHTML = '<div class="legal-toc-head">' + t('legal.contents') + '</div>'
-    + heads.map(h => `<a href="#${h.id}" onclick="event.preventDefault();`
-      + `document.getElementById(${jsArg(h.id)}).scrollIntoView({behavior:'smooth',block:'start'})">`
-      + `${esc(h.textContent.trim())}</a>`).join('');
-  _legalTocSpy(heads);
-}
-
-let _legalSpy = null;
-function _legalTocSpy(heads) {
-  if (_legalSpy) _legalSpy.disconnect();
-  const links = [...document.querySelectorAll('#legal-toc a')];
-  if (!links.length) return;
-  _legalSpy = new IntersectionObserver(entries => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      const i = heads.indexOf(e.target);
-      if (i < 0) continue;
-      links.forEach((l, j) => l.classList.toggle('on', j === i));
-    }
-  }, { rootMargin: '0px 0px -72% 0px', threshold: 0 });
-  heads.forEach(h => _legalSpy.observe(h));
-}
-
 /* ===== ROUTER ===== */
 // The field a domain is typed in. On the home page that is the one in the
 // middle of the page: the bar's own is hidden there, and focus used to go to
@@ -5623,13 +5698,21 @@ function navigate(hash) {
     // home and opens at the same time, and this focus landed after the
     // dialog's, so the first letters of an email went into the search box
     // behind it.
-    if (!document.querySelector('.auth-overlay:not([hidden]), [role="dialog"][aria-modal="true"]:not([hidden]) .auth-card')) focusDomainField();
+    // Every dialog registers itself here, whatever its markup.
+    if (!_dialogStack.length) focusDomainField();
     checkServiceStatus();   // refresh the status strip on every return home
     renderHomeExtras();
   } else if (view === 'scan-public' && parts[1]) {
     const newUrlId = ids[1];
+    if (newUrlId !== publicScanUrlId) pageSearchReset();
     publicScanUrlId = newUrlId;
     publicScanLastStatus = null;
+    // The figures of the scan left: its percentage, never allowed to go
+    // down, was shown over a scan that had just begun.
+    _runStats = null;
+    // Nor is the scan left, or its absence, what a change of language
+    // draws again while this one loads.
+    _noScanShown = null; _lastScanPayload = null; _pollMissed = 0;
     showScanSkeleton();
     pollPublicScan();
   } else if (view === 'scope' && parts[1]) {
@@ -5640,8 +5723,6 @@ function navigate(hash) {
     loadHistory();
   } else if (view === 'terms') {
     Watch.page();
-  } else if (view === 'legal') {
-    buildLegalToc();
   } else if (view === 'themes') {
     renderThemesPage();
   } else if (view === 'changelog') {
@@ -5808,7 +5889,7 @@ function startAdvancedScan() {
   // and density are all set on the next (scope) step, which keeps its own
   // defaults.
   _pendingScopePrefill = null;
-  _forceRescan = false;   // a fresh homepage scan honours the guardrail
+  _forceRescan = '';   // a fresh homepage scan honours the guardrail
   location.hash = '#/scope/' + encodeURIComponent(raw);
 }
 
@@ -5856,11 +5937,12 @@ async function pollPublicScan() {
       // A long scan keeps running server-side; if we stop polling here the
       // view freezes on the last % forever even though the scan completes.
       // Keep polling so the page advances to results on its own.
-      publicScanPollTimer = setTimeout(pollPublicScan, 3000);
+      _pollAgain();
       return;
     }
     const job = await resp.json();
     if (stale()) return;
+    _pollMissed = 0;
     renderPublicScan(job);
     const next = (job.status === 'queued') ? 2000 : (job.status === 'running' ? 1000 : null);
     if (next) {
@@ -5871,8 +5953,17 @@ async function pollPublicScan() {
     if (stale()) return;
     // Network blip (lost wifi, sleep/resume, archive.org-driven backend stall).
     // Do not kill the loop: a finished scan would otherwise never show up.
-    publicScanPollTimer = setTimeout(pollPublicScan, 3000);
+    _pollAgain();
   }
+}
+// Three answers missed in a row, before any came: the page said nothing over
+// its grey blocks. It says what is going on, and keeps trying.
+let _pollMissed = 0;
+function _pollAgain() {
+  _pollMissed += 1;
+  const meta = $('public-scan-meta');
+  if (_pollMissed >= 3 && publicScanLastStatus === null && meta) meta.textContent = t('poll.missed');
+  publicScanPollTimer = setTimeout(pollPublicScan, 3000);
 }
 
 // Placeholder shown the instant a scan link opens, so a deep-link never flashes
@@ -5880,7 +5971,8 @@ async function pollPublicScan() {
 // render on the first response.
 function showScanSkeleton() {
   const dom = $('public-scan-domain'); if (dom) dom.innerHTML = '<span class="skel skel-title"></span>';
-  const meta = $('public-scan-meta'); if (meta) meta.innerHTML = '<span class="skel skel-line"></span>';
+  // Announced until the first answer: what it may say then is _pollAgain's.
+  const meta = $('public-scan-meta'); if (meta) { meta.innerHTML = '<span class="skel skel-line"></span>'; meta.setAttribute('role', 'status'); }
   const actions = $('public-scan-actions'); if (actions) actions.style.display = 'none';
   const body = $('public-scan-body');
   if (body) {
@@ -6059,28 +6151,47 @@ function showVersionMark(version) {
 // User-facing release notes, newest first. `hosted` notes concern the hosted
 // service only (accounts, testimonials) and are cut from the self-hosted build.
 const CHANGELOG_NOTES = [
+  { v: '3.3', date: '2026-12', fr: [
+      "Une valeur dont l'apparition est prouvée dit entre quelles captures elle est arrivée : la dernière lecture de sa page sans elle, la première avec elle, chacune avec son lien.",
+      "« Copier la preuve » donne une trouvaille entière, avec ses dates, son état et ses captures ; « Copier le tableau » donne les lignes affichées, prêtes pour un tableur.",
+      "Des identifiants calculés sans rien demander à personne (projet OAuth, organisation Sentry, espace Slack, bot Telegram) rejoignent « Même identifiant » et la recherche entre scans.",
+      "Les termes suivis se cherchent dans tous vos scans, sans que la liste quitte votre navigateur.",
+      "La chronologie regroupe ce qui part ou arrive avec une même capture, pages disparues comprises.",
+      "La recherche dans le texte des pages donne le compte exact, et chaque adresse avec ses dates.",
+      "Lus en plus : security.txt, ads.txt et app-ads.txt de l'archive, neuf réseaux disparus ou récents, et la mesure d'audience d'avant 2015 (Xiti, StatCounter, Chartbeat, Quantcast, AddThis, Disqus).",
+      "Environ deux cents résultats corrigés après une revue complète de l'outil : téléphones, numéros d'entreprise, versions, hébergeurs, comptes seulement cités, fausses « Retirée ».",
+    ], en: [
+      "A value whose appearance is proved says between which captures it came: the last reading of its page without it, the first with it, each with its link.",
+      "“Copy the proof” gives a finding whole, with its dates, its state and its captures; “Copy the table” gives the rows on screen, ready for a spreadsheet.",
+      "Identifiers worked out without asking anyone (an OAuth project, a Sentry organisation, a Slack workspace, a Telegram bot) join “Same identifier” and the search across scans.",
+      "Watched terms can be looked for in every scan you kept, without the list leaving your browser.",
+      "The timeline groups what left or came with the same capture, pages gone included.",
+      "A search in the text of the pages gives the exact count, and each address with its dates.",
+      "Also read: security.txt, ads.txt and app-ads.txt from the archive, nine networks gone or recent, and audience tools from before 2015 (Xiti, StatCounter, Chartbeat, Quantcast, AddThis, Disqus).",
+      "Some two hundred results corrected after a review of the whole tool: phone numbers, company numbers, versions, hosts, accounts only cited, false “Removed”.",
+    ] },
   { v: '3.2', date: '2026-12', fr: [
-      "Nouvelle vue Fiches : ce que les pages donnent d'une même personne, d'une organisation ou d'une machine est réuni, et chaque ligne dit pourquoi elle y est. Les noms qui se ressemblent sont listés à part, et c'est vous qui tranchez.",
+      "Nouvelle vue Fiches : les trouvailles qui concernent une même personne, organisation ou machine sont réunies sur une fiche, et chaque ligne dit pourquoi elle y est. Les noms qui se ressemblent sont listés à part : vous décidez de les réunir ou non.",
       "Termes suivis : une liste de noms, d'e-mails, de numéros et de domaines, gardée dans votre navigateur. Chaque rapport marque les trouvailles qui en contiennent un, et peut les chercher dans le texte de ses pages. Une recherche se garde aussi sous un nom.",
       "Un scan peut aussi lire les scripts, robots.txt et sitemaps du site, à la place de quelques pages et sans une requête de plus.",
-      "Un scan entier s'enregistre dans un fichier .waytrace et s'ouvre dans un autre WayTrace. Le fichier n'est pas chiffré, et un scan importé le dit partout.",
-      "Plus de personnes, d'adresses, de numéros et de comptes sont reconnus, avec moins d'inventions. Deux nouvelles catégories : les noms de machines internes et les numéros d'entreprise européens.",
+      "Un scan entier s'enregistre dans un fichier .waytrace et s'ouvre dans un autre WayTrace. Le fichier n'est pas chiffré ; un scan importé est signalé comme tel dans tout le rapport.",
+      "Plus de personnes, d'adresses, de numéros et de comptes sont reconnus, avec moins de faux positifs. Deux nouvelles catégories : les noms de machines internes et les numéros d'entreprise européens.",
       "Face à un scan fait avant la 3.2, une valeur peut paraître nouvelle parce que WayTrace la reconnaît maintenant, et non parce que le site a changé. La comparaison le dit, et replie ces valeurs.",
       "Un rapport d'exemple s'ouvre depuis l'accueil, sans scan.",
-      "Un rapport explique ses états, propose des recherches tirées de ses propres données, et dit quel filtre vide une liste.",
+      "Un rapport explique ses états, propose des recherches tirées de ses propres données et, quand une liste est vide, indique le filtre en cause.",
     ], en: [
-      "A new view, Cards: what the pages give of one person, one organisation or one machine is put together, and each line says why it is there. Names that look alike are listed apart, and you decide.",
+      "A new view, Cards: the findings about one person, organisation or machine are gathered on one card, and each line says why it is there. Names that look alike are listed apart: you decide whether to merge them.",
       "Watched terms: a list of names, e-mails, numbers and domains, kept in your browser. Each report marks the findings that hold one, and can look for them in the text of its pages. A search can be kept under a name too.",
       "A scan can also read the scripts, robots.txt and sitemaps of the site, in place of a few pages and without one more request.",
-      "A whole scan is saved in a .waytrace file and opens in another WayTrace. The file is not encrypted, and an imported scan says so everywhere.",
-      "More people, addresses, numbers and accounts are recognised, with fewer inventions. Two new categories: internal host names and European company numbers.",
+      "A whole scan is saved in a .waytrace file and opens in another WayTrace. The file is not encrypted; an imported scan is marked as such throughout the report.",
+      "More people, addresses, numbers and accounts are recognised, with fewer false positives. Two new categories: internal host names and European company numbers.",
       "Against a scan made before 3.2, a value can look new because WayTrace now recognises it, and not because the site changed. The comparison says so, and folds these values.",
       "A sample report opens from the home page, without a scan.",
-      "A report explains its states, offers searches made from its own data, and says which filter leaves a list empty.",
+      "A report explains its states, offers searches made from its own data, and names the filter that leaves a list empty.",
     ] },
   { v: '3.1', date: '2026-12', fr: [
       "Le rapport s'ouvre sur ses trouvailles : un tableau, une recherche par champs, des regroupements, et depuis chaque valeur celles qui partagent le même identifiant.",
-      "Une valeur qu'un autre de vos scans a aussi le dit, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
+      "Une valeur présente aussi dans un autre de vos scans est signalée, avec un lien vers l'autre rapport ; Mes scans cherche une valeur dans tous les scans.",
       "Le site se dessine année par année ; cliquer une année filtre tout le rapport.",
       "Chaque valeur dit ce qu'elle est devenue, avec le jour et la capture qui le montrent. «\u00a0Encore là\u00a0» n'est dit que d'une page capturée récemment\u00a0; les autres sont «\u00a0Pas recapturée\u00a0», «\u00a0Page disparue\u00a0», «\u00a0Non relue\u00a0» ou «\u00a0Retirée\u00a0».",
       "Nouvelle vue Pages modifiées : ce qui a été retiré ou ajouté sur une page d'une capture à la suivante, avec les dates et les trouvailles parties en même temps.",
@@ -6088,13 +6199,13 @@ const CHANGELOG_NOTES = [
       "Les trouvailles retenues sortent en rapport Markdown ou imprimé, avec leurs captures et vos notes, ou en fichier STIX 2.1 ou MISP.",
       "Menu Affichage : tableau, liste, valeurs seules, colonnes, taille du texte. Nouveau thème par défaut ; l'ancien s'appelle Ambre.",
       "Moins de requêtes vers archive.org : une page identique n'est téléchargée qu'une fois, et un scan s'arrête quand l'accès est refusé.",
-      "Une page qui bloque la lecture ne fait plus perdre le scan, et un scan qui atteint sa limite de durée garde ce qu'il a lu.",
+      "Une page qui bloque la lecture ne fait plus échouer le scan, et un scan qui atteint sa limite de durée garde ce qu'il a lu.",
       "Nouvelle catégorie : les mots de passe et secrets écrits à côté de leur nom. Les fichiers sensibles que l'archive garde sans qu'aucune page y mène sont listés aussi.",
       "Face à un scan plus ancien, les jetons JWT et certains liens paraissent nouveaux sans l'être : ils sont écrits ou reconnus autrement.",
       "Les mentions légales disent ce qui est envoyé, à qui, ce qui est conservé et combien de temps. Elles disaient à tort que le domaine saisi n'était jamais envoyé au serveur.",
     ], en: [
       "The report opens on its findings: a table, a search by fields, groups, and from each value the ones that share the same identifier.",
-      "A value that another of your scans has too says so, with a link to the other report; My scans looks a value up in every scan.",
+      "A value that another of your scans also holds is marked, with a link to the other report; My scans looks a value up in every scan.",
       "The site is drawn year by year; clicking a year filters the whole report.",
       "Each value says what became of it, with the day and the capture that show it. \u201cStill there\u201d is said only of a page captured lately; the others are \u201cNot captured since\u201d, \u201cPage gone\u201d, \u201cNot read again\u201d or \u201cRemoved\u201d.",
       "A new view, Page changes: what was removed from a page or added to it from one capture to the next, with the dates and the findings that went at the same time.",
@@ -6102,7 +6213,7 @@ const CHANGELOG_NOTES = [
       "The findings you kept go out as a report, in Markdown or on paper, with their captures and your notes, or as a STIX 2.1 or MISP file.",
       "A Display menu: table, list, values only, columns, size of the text. A new default theme; the former one is called Ambre.",
       "Fewer requests to archive.org: an identical page is downloaded once, and a scan stops when access is refused.",
-      "A page that blocks the reading no longer loses the scan, and a scan that reaches its time limit keeps what it has read.",
+      "A page that blocks the reading no longer makes the scan fail, and a scan that reaches its time limit keeps what it has read.",
       "A new category: passwords and secrets written next to their name. Sensitive files the archive holds and no page leads to are listed too.",
       "Against an older scan, JWT tokens and some links look new without being so: they are written or recognised another way.",
       "The legal page says what is sent, to whom, what is kept and for how long. It wrongly said that the domain typed was never sent to the server.",
@@ -6203,7 +6314,7 @@ function _renderVerPop(short) {
   const notes = _verNotes(cur), more = notes.length - CL_SHOWN;
   pop.innerHTML = `<p class="hv-k">${esc(t('ver.new_in').replace('{v}', cur.v))}</p>`
     + `<ul>${notes.slice(0, CL_SHOWN).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
-    + `<a class="hv-all" href="#/changelog">${esc(more > 0 ? t('ver.more_n').replace('{n}', more) : t('ver.all'))} <span aria-hidden="true">→</span></a>`;
+    + `<a class="hv-all" href="#/changelog">${esc(more > 0 ? _plural(t('ver.more_n').replace('{n}', more)) : t('ver.all'))} <span aria-hidden="true">→</span></a>`;
 }
 
 // A mouse over the badge opens it. A finger is not one: its press comes with a
@@ -6254,9 +6365,11 @@ function renderChangelogPage() {
 // of a minute or two does not look like a frozen page. Decorative: the
 // element is aria-hidden, the step itself is announced once. It stops on its
 // own once `whileFn` says the wait is over or the element left the page.
+// One line that informs: the others came in turn and said nothing of the
+// wait, two of them anecdotes.
 const PATIENCE_LINES = {
-  scope: ['wait.long', 'wait.only', 'wait.slow', 'wait.next', 'wait.removed', 'wait.1996', 'wait.list'],
-  run: ['wait.pace', 'wait.dates', 'wait.live', 'wait.only', 'wait.slow', 'wait.removed'],
+  scope: ['wait.long'],
+  run: ['wait.long'],
 };
 const PATIENCE_MS = 6000;
 const _patienceTimers = new WeakMap();
@@ -6268,13 +6381,17 @@ function patienceStart(el, set, whileFn) {
   let i = 0;
   const show = () => {
     if (!el.isConnected || (whileFn && !whileFn())) { patienceStop(el); return; }
-    el.textContent = t(keys[i++ % keys.length]);
+    // Its key stays on it: drawn once, it is applyI18n that puts it in
+    // another language.
+    el.dataset.wait = keys[i++ % keys.length];
+    el.textContent = t(el.dataset.wait);
     // Restart the fade-in on each new line.
     el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
   };
   el.hidden = false;
   show();
-  _patienceTimers.set(el, setInterval(show, PATIENCE_MS));
+  // A single line stays: drawn again, it faded in again every few seconds.
+  _patienceTimers.set(el, keys.length > 1 ? setInterval(show, PATIENCE_MS) : 0);
 }
 function patienceStop(el) {
   if (!el) return;
@@ -6282,6 +6399,7 @@ function patienceStop(el) {
   _patienceTimers.delete(el);
   el.hidden = true;
   el.textContent = '';
+  delete el.dataset.wait;
 }
 
 /* Whether the "archive.org asked for a pause" callout shows. A pause of a
@@ -6401,11 +6519,24 @@ function _livePreviewHTML(pv, c, seen, first) {
 function _runMetaHTML(job) {
   const at = job.created_at ? new Date(/Z$|[+-]\d\d:?\d\d$/.test(job.created_at) ? job.created_at : job.created_at + 'Z') : null;
   if (!at || isNaN(at)) return esc(t('Running'));
+  // created_at is when the scan was asked for: the time in the queue is not
+  // time it has run.
+  at.setTime(at.getTime() + 1000 * (Number((job.timings || {}).queued_seconds) || 0));
   const mins = Math.max(1, Math.round((Date.now() - at.getTime()) / 60000));
   const d = mins < 60 ? t('rp.ago.min').replace('{n}', mins)
     : t('est.h').replace('{h}', Math.floor(mins / 60)).replace('{m}', String(mins % 60).padStart(2, '0'));
   return esc(t('run.meta').replace('{d}', d)
     .replace('{t}', at.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })));
+}
+
+// A scan kept in the queue by a pause of archive.org (job.held, worked out by
+// the server at each answer): the time it may start at the earliest, and who
+// asked for the pause.
+function _heldText(held) {
+  const at = new Date(Date.now() + (Number(held.seconds) || 0) * 1000)
+    .toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const why = held.by === 'block' || held.by === 'asked' ? held.by : 'own';
+  return t('run.held.at').replace('{t}', at).replace('{why}', t('run.held.' + why));
 }
 
 /* classify_failure writes three or four careful sentences per failure and
@@ -6428,6 +6559,7 @@ function renderPublicScan(job) {
   _lastScanPayload = job;      // so a language switch can rebuild this view
   $('public-scan-domain').textContent = job.domain || '';
   const meta = $('public-scan-meta');
+  meta.removeAttribute('role');   // its running figures are not to be read out every minute
   const status = job.status;
   const prevStatus = publicScanLastStatus;   // to detect the running -> completed moment
   publicScanLastStatus = status;
@@ -6443,7 +6575,8 @@ function renderPublicScan(job) {
   if (status === 'queued') {
     actions.style.display = 'none';
     const pos = Math.max(job.position || 1, 1);
-    const eta = job.eta_seconds || 0;
+    // The pause that holds the queue first, then the scans ahead.
+    const eta = (job.eta_seconds || 0) + (job.held ? Number(job.held.seconds) || 0 : 0);
     const total = Math.max(job.total_in_queue || pos, pos);
     meta.textContent = t('In queue');
     // Built once, like the running page below: this answer comes every two
@@ -6456,6 +6589,7 @@ function renderPublicScan(job) {
         <dl class="pub-facts">
           <div><dt>${esc(t('run.q.pos'))}</dt><dd class="pub-state-num"></dd></div>
           <div><dt>${esc(t('run.q.wait'))}</dt><dd class="pub-state-eta"></dd></div>
+          <div class="pub-held" hidden><dt>${esc(t('run.held.h'))}</dt><dd class="pub-held-say"></dd></div>
         </dl>
         <div class="pub-run-stop">${_stopScanHTML(false)}</div>
         <p class="pub-run-note">${esc(t('run.close'))}</p>
@@ -6468,6 +6602,11 @@ function renderPublicScan(job) {
     }
     queue.querySelector('.pub-state-num').textContent = t('run.q.of').replace('{p}', nfmt(pos)).replace('{n}', nfmt(total));
     queue.querySelector('.pub-state-eta').textContent = eta ? formatEta(eta) : t('Starting shortly…');
+    // archive.org is left alone for now: the scan waits for it here, and
+    // starts by itself once the pause is over.
+    const held = queue.querySelector('.pub-held');
+    held.hidden = !job.held;
+    queue.querySelector('.pub-held-say').textContent = job.held ? _heldText(job.held) + '. ' + t('run.held.alone') : '';
   } else if (status === 'running') {
     actions.style.display = 'none';
     // Percentage from REAL work: pages scraped X/N (the scrape phase is nearly
@@ -6497,6 +6636,9 @@ function renderPublicScan(job) {
         // for the pages left is that of those asked of archive.org.
         const asked = done - (Number(job.pages_from_cache) || 0);
         if (!_runStats) _runStats = { pct: 0, rate: 0, lastDone: asked, lastTime: now };
+        // Captures asked for again come with a total of their own: the bar
+        // stayed at 100% over "1 of 12".
+        if (_runStats.total !== total) { _runStats.total = total; _runStats.pct = 0; }
         p = Math.min(100, Math.max(_runStats.pct, p));     // never regress
         _runStats.pct = p;
         // Observed page rate (EMA) -> honest ETA.
@@ -6508,7 +6650,7 @@ function renderPublicScan(job) {
         }
         const remaining = Math.max(0, total - done);
         stepTxt = t('run.count').replace('{done}', nfmt(done)).replace('{total}', nfmt(total));
-        pctTxt = p + '%';
+        pctTxt = p + (LANG === 'fr' ? '\u00a0%' : '%');
         etaTxt = (_runStats.rate > 0 && remaining > 0)
           ? _fmtEtaSecs(Math.round(remaining / _runStats.rate)) : t('estimating…');
         if (_runStats.rate > 0 && remaining > 0) etaTxt += ' · ' + t('run.rate').replace('{n}', nfmt(Math.max(1, Math.round(_runStats.rate * 60))));
@@ -6728,7 +6870,7 @@ const CAT_LABELS = {
   microsoft365_tenants: 'Microsoft 365 tenants',
   baas_configs: 'Backend-as-a-service projects',
   cloud_resource_ids: 'Cloud resources',
-  affiliate_ids: 'Affiliate ids',
+  affiliate_ids: 'Affiliate IDs',
   gravatar_hashes: 'Gravatar hashes',
   usernames: 'Account names',
   bank_details: 'Bank details',
@@ -6826,109 +6968,109 @@ const CAT_META = {
 // French names and descriptions of the categories, added to the dictionary.
 const CAT_I18N_FR = {
   'Emails': 'E-mails',
-  'Email addresses found in pages. Named mailboxes (jane.doe@) beat generic info@/contact@; pivot on breaches and social.': 'Adresses e-mail trouvées dans les pages. Les boîtes nominatives (jean.dupont@) valent mieux que info@/contact@ ; pivotez sur les fuites et les réseaux sociaux.',
+  'E-mail addresses found in the pages. A personal mailbox (jane.doe@) tells more than a generic one (info@, contact@).': 'Adresses e-mail trouvées dans les pages. Une boîte nominative (jean.dupont@) en dit plus qu\'une boîte générique (info@, contact@).',
   'Subdomains': 'Sous-domaines',
-  'Subdomains seen in links, scripts and content. Expands attack surface and reveals internal/infra naming.': 'Sous-domaines vus dans les liens, scripts et contenus. Élargit la surface d\'attaque et révèle le nommage interne / infra.',
+  'Subdomains seen in links, scripts and content: the extent of the site, and how its machines are named.': 'Sous-domaines vus dans les liens, les scripts et le contenu : l\'étendue du site, et la façon dont ses machines sont nommées.',
   'API keys': 'Clés API',
-  'Exposed API keys and secret tokens (AWS, Stripe, Google, GitHub, Slack, OpenAI...). High-value leaks.': 'Clés API et jetons secrets exposés (AWS, Stripe, Google, GitHub, Slack, OpenAI...). Fuites à forte valeur.',
+  'API keys and secret tokens written in the pages (AWS, Stripe, Google, GitHub, Slack, OpenAI…).': 'Clés d\'API et jetons secrets écrits dans les pages (AWS, Stripe, Google, GitHub, Slack, OpenAI…).',
   'Cloud buckets': 'Stockage cloud',
-  'Cloud storage buckets (S3, GCS, Azure, DO Spaces). May expose files and reveal infra ownership.': 'Buckets de stockage cloud (S3, GCS, Azure, DO Spaces). Peuvent exposer des fichiers et révéler le propriétaire de l\'infra.',
+  'Cloud storage buckets (S3, GCS, Azure, DigitalOcean Spaces): they may expose files, and name the owner of the infrastructure.': 'Espaces de stockage cloud (S3, GCS, Azure, DigitalOcean Spaces) : ils peuvent exposer des fichiers, et nommer le propriétaire de l\'infrastructure.',
   'Analytics & trackers': 'Mesure d\'audience et traceurs',
-  'Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). The same ID across sites means the same operator.': 'ID analytics, pub et mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) et pixels publicitaires (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). Un même ID sur plusieurs sites = même opérateur.',
+  'Analytics, advertising and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment…) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity…). The same ID on several domains points to the same operator.': 'ID d\'analyse d\'audience, de publicité et de mesure (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment…) et pixels publicitaires (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity…). Un même ID sur plusieurs domaines désigne le même opérateur.',
   'Endpoints': 'Routes et API',
-  'URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes.': 'Chemins et endpoints (/api, /admin, /login...). Cartographie la surface de l\'app et les routes sensibles.',
+  'Paths of the site (/api, /admin, /login…): the extent of the application, and its sensitive routes.': 'Chemins du site (/api, /admin, /login…) : l\'étendue de l\'application, et ses routes sensibles.',
   'Asset files': 'Fichiers du site',
-  'Static asset files (JS, CSS, images) referenced by the site.': 'Fichiers assets statiques (JS, CSS, images) référencés par le site.',
+  'Static files (JS, CSS, images) the site refers to.': 'Fichiers statiques (JS, CSS, images) cités par le site.',
   'Social profiles': 'Profils sociaux',
   'Linked social-media profiles.': 'Profils de réseaux sociaux liés.',
   'Tech stack': 'Technologies',
-  'Detected CMS, frameworks and libraries, and how the stack changed over time.': 'CMS, frameworks et bibliothèques détectés, et l\'évolution de la stack dans le temps.',
+  'CMS, frameworks and libraries detected, and how they changed over time.': 'CMS, frameworks et bibliothèques détectés, et leur évolution dans le temps.',
   'Named persons': 'Personnes nommées',
-  'People the pages name: bylines, JSON-LD, legal notices, team pages, tables, signatures. Pivot to LinkedIn, breaches and org charts.': 'Personnes que les pages nomment : signatures, JSON-LD, mentions légales, pages d\'équipe, tableaux. Pivotez vers LinkedIn, les fuites et les organigrammes.',
+  'People named in the pages: bylines, JSON-LD, legal notices, team pages, tables, signatures.': 'Personnes nommées dans les pages : signatures, JSON-LD, mentions légales, pages d\'équipe, tableaux.',
   'Phone numbers': 'Numéros de téléphone',
   'Phone numbers found across the archived pages.': 'Numéros de téléphone trouvés dans les pages archivées.',
   'Organizations': 'Organisations',
-  'Organizations declared in JSON-LD, and companies named with their legal form in a legal notice.': 'Organisations déclarées en JSON-LD, et sociétés nommées avec leur forme juridique dans des mentions légales.',
+  'Organisations declared in JSON-LD, and companies named with their legal form in a legal notice.': 'Organisations déclarées en JSON-LD, et sociétés nommées avec leur forme juridique dans des mentions légales.',
   'Postal addresses': 'Adresses postales',
   'Postal addresses declared in JSON-LD or written in the page: a street, a postcode, a town.': 'Adresses postales déclarées en JSON-LD ou écrites dans la page : une rue, un code postal, une ville.',
   'Linked documents (PDF, etc.)': 'Documents liés',
-  'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.': 'Documents liés (PDF, DOCX, XLSX...), portant souvent des métadonnées et des infos internes.',
+  'Linked documents (PDF, DOCX, XLSX…), often carrying metadata and internal information.': 'Documents liés (PDF, DOCX, XLSX…), portant souvent des métadonnées et des informations internes.',
   'HTML comments': 'Commentaires HTML',
   'HTML comments in source. Often leak tooling, TODOs and internal notes.': 'Commentaires HTML dans le source. Révèlent souvent l\'outillage, des TODO et des notes internes.',
   'Meta tags': 'Balises meta',
   'Meta tags: description, author, generator, robots and Open Graph.': 'Méta-tags : description, auteur, generator, robots et Open Graph.',
   'HTML titles': 'Titres HTML',
-  'HTML <title> text over time: how the page title changed across snapshots (rebrands, owners, focus shifts).': 'Texte du <title> HTML dans le temps : évolution du titre de page entre snapshots (rebrandings, propriétaires, changements de cap).',
+  'Text of the HTML <title> over time: how the title of the pages changed from one capture to the next (a new name, owner or activity).': 'Texte de la balise HTML <title> dans le temps : l\'évolution du titre des pages d\'une capture à l\'autre (un nouveau nom, propriétaire ou domaine d\'activité).',
   'JWT tokens': 'Jetons JWT',
-  'JSON Web Tokens in cookies, storage or markup. Decode for user, role and issuer hints.': 'Jetons JWT dans les cookies, le stockage ou le code. Décodez-les pour des indices sur l\'utilisateur, le rôle et l\'émetteur.',
+  'JSON Web Tokens in cookies, storage or markup. Their claims often name the user, the role and the issuer.': 'Jetons JWT dans les cookies, le stockage ou le code. Leurs revendications nomment souvent l\'utilisateur, le rôle et l\'émetteur.',
   'Directory listings': 'Dossiers listés',
   'Open directory listings (auto-index pages) that enumerate files served on the host.': 'Listings de répertoires ouverts (pages d\'auto-index) qui énumèrent les fichiers servis par l\'hôte.',
   'Hidden form fields': 'Champs de formulaire cachés',
   'Hidden form inputs (CSRF tokens, workflow state, internal IDs) left in markup.': 'Champs de formulaire cachés (jetons CSRF, état de workflow, ID internes) laissés dans le code.',
   'Internal IPs': 'IP internes',
-  'Private/internal IPs (RFC1918, link-local, CGNAT) leaked in markup. Hints at internal topology.': 'IP privées / internes (RFC1918, link-local, CGNAT) laissées dans le code. Indices sur la topologie interne.',
+  'Private IP addresses (RFC 1918, link-local, CGNAT) left in the code: hints of the internal network.': 'Adresses IP privées (RFC 1918, link-local, CGNAT) laissées dans le code : des indices sur le réseau interne.',
   'Ad IDs': 'ID publicitaires',
-  'AdSense publisher IDs. Cluster sites sharing one ad account (publicwww, spyonweb).': 'ID éditeur AdSense. Regroupez les sites partageant un même compte pub (publicwww, spyonweb).',
+  'AdSense publisher IDs. The same ID on several domains points to the same operator.': 'ID d\'éditeur AdSense. Un même ID sur plusieurs domaines désigne le même opérateur.',
   'Verification tags': 'Balises de vérification',
-  'Domain-verification tokens (Google, Microsoft, Facebook...). Tie the domain to registrant accounts.': 'Jetons de vérification de domaine (Google, Microsoft, Facebook...). Relient le domaine aux comptes du déclarant.',
+  'Domain verification tokens (Google, Microsoft, Facebook…). They tie the domain to the accounts that verified it.': 'Jetons de vérification de domaine (Google, Microsoft, Facebook…). Ils relient le domaine aux comptes qui l\'ont vérifié.',
   'Iframe sources': 'Contenus intégrés (iframe)',
   'Embedded iframe sources: third-party widgets and embedded apps.': 'Sources d\'iframe intégrées : widgets tiers et applications embarquées.',
   'JavaScript URLs': 'URL JavaScript',
-  'URLs referenced inside JavaScript (API bases, internal/staging/debug paths).': 'URL référencées dans le JavaScript (bases d\'API, chemins internes/staging/debug).',
+  'URLs written in JavaScript (API bases, internal, staging and debug paths).': 'URL écrites dans le JavaScript (bases d\'API, chemins internes, de préproduction et de débogage).',
   'Connection strings': 'Chaînes de connexion',
-  'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).': 'Chaînes de connexion avec identifiants intégrés (mysql://, postgres://, mongodb://, redis://, ADO.NET...).',
+  'Connection strings with credentials in them (mysql://, postgres://, mongodb://, redis://, ADO.NET…).': 'Chaînes de connexion contenant des identifiants (mysql://, postgres://, mongodb://, redis://, ADO.NET…).',
   'Crypto wallets': 'Portefeuilles crypto',
-  'Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators.': 'Adresses de portefeuilles crypto (BTC, ETH, XMR, LTC...). Traçables on-chain ; la réutilisation d\'adresse relie les opérateurs.',
+  'Crypto wallet addresses (BTC, ETH, XMR, LTC…). On most chains (not Monero) their transactions are public, and the same address on several domains points to the same operator.': 'Adresses de portefeuilles crypto (BTC, ETH, XMR, LTC…). Sur la plupart des chaînes (pas Monero), leurs transactions sont publiques, et une même adresse sur plusieurs domaines désigne le même opérateur.',
   'Favicons': 'Icônes du site',
-  'Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys.': 'URL et hash de favicons. Pivotez sur des favicons identiques entre hôtes via Shodan/Censys.',
+  'Addresses and hashes of the icons: the same icon on other hosts can be searched with Shodan or Censys.': 'Adresses et empreintes des icônes : la même icône sur d\'autres hôtes se cherche avec Shodan ou Censys.',
   'Outgoing links': 'Liens sortants',
-  'External domains linked from the site. Useful for relationship mapping.': 'Domaines externes liés depuis le site. Utile pour cartographier les relations.',
+  'External domains the site links to: its relations.': 'Domaines externes vers lesquels le site renvoie : ses relations.',
   'Hosting providers': 'Hébergeurs',
-  'Hosting, CDN and infra providers inferred from headers and assets.': 'Hébergeur, CDN et fournisseurs d\'infra déduits des en-têtes et des assets.',
+  'Hosting, CDN and infrastructure providers, inferred from the headers and the static files.': 'Hébergeur, CDN et fournisseurs d\'infrastructure, déduits des en-têtes et des fichiers statiques.',
   'HTTP headers': 'En-têtes HTTP',
-  'Original HTTP response headers preserved by Wayback (Server, X-Powered-By, CSP, Set-Cookie names...).': 'En-têtes de réponse HTTP d\'origine conservés par Wayback (Server, X-Powered-By, CSP, noms Set-Cookie...).',
+  'Original HTTP response headers kept by the Wayback Machine (Server, X-Powered-By, CSP, names of Set-Cookie…).': 'En-têtes de réponse HTTP d\'origine conservés par la Wayback Machine (Server, X-Powered-By, CSP, noms des Set-Cookie…).',
   'French business IDs': 'Identifiants d\'entreprise (FR)',
-  'French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity.': 'Identifiants d\'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Relient le site à une entité légale.',
+  'French business IDs (SIREN, SIRET, VAT, RCS, RNCP). They tie the site to a legal entity.': 'Identifiants d\'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Ils relient le site à une entité juridique.',
   'Analytics IDs': 'Identifiants d\'audience',
-  'Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation.': 'ID de mesure (GA4, UA, Hotjar, Matomo, Segment...) pour corréler les opérateurs entre sites.',
+  'Measurement IDs (GA4, UA, Hotjar, Matomo, Segment…). The same ID on several domains points to the same operator.': 'ID de mesure (GA4, UA, Hotjar, Matomo, Segment…). Un même ID sur plusieurs domaines désigne le même opérateur.',
   'Cookie consent': 'Bandeau cookies',
-  'Consent platform (Cookiebot, OneTrust...) account IDs that cluster sites run by one operator.': 'ID de compte des plateformes de consentement (Cookiebot, OneTrust...) qui regroupent les sites d\'un même opérateur.',
+  'Account IDs of consent platforms (Cookiebot, OneTrust…). The same ID on several domains points to the same operator.': 'ID de compte des plateformes de consentement (Cookiebot, OneTrust…). Un même ID sur plusieurs domaines désigne le même opérateur.',
   'RSS feeds': 'Flux RSS',
-  'RSS/Atom feeds. Publication cadence and author cross-reference.': 'Flux RSS/Atom. Cadence de publication et recoupement d\'auteurs.',
+  'RSS and Atom feeds: the pace of publication, and the authors.': 'Flux RSS et Atom : le rythme de publication, et les auteurs.',
   'GitHub repositories': 'Dépôts GitHub',
-  'Referenced GitHub repos and users. Pivot to commits, contributors and the owning org.': 'Dépôts et utilisateurs GitHub référencés. Pivotez vers les commits, contributeurs et l\'organisation propriétaire.',
+  'GitHub repositories and users referenced in the pages.': 'Dépôts et utilisateurs GitHub cités dans les pages.',
   'Sitemaps & robots': 'Sitemap et robots.txt',
-  'sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths.': 'Fichiers sitemap.xml, robots.txt et .well-known. Structure du site et chemins autrement cachés.',
+  'sitemap.xml, robots.txt and .well-known files: the structure of the site, and paths no link shows.': 'Fichiers sitemap.xml, robots.txt et .well-known : la structure du site, et des chemins qu\'aucun lien ne montre.',
   'PGP keys': 'Clés PGP',
-  'PGP public keys, fingerprints, key IDs and keybase handles. Look them up on keyservers.': 'Clés publiques PGP, empreintes, key IDs et pseudos keybase. Recherchez-les sur les serveurs de clés.',
+  'PGP public keys, fingerprints, key IDs and Keybase names.': 'Clés publiques PGP, empreintes, ID de clé et noms Keybase.',
   'Bug bounty programs': 'Signalement de failles',
-  'Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts.': 'Références bug-bounty et divulgation (HackerOne, Bugcrowd, security.txt). Contacts sécurité.',
+  'Bug bounty and disclosure programs (HackerOne, Bugcrowd, security.txt): the security contacts of the site.': 'Programmes de bug bounty et de divulgation (HackerOne, Bugcrowd, security.txt) : les contacts sécurité du site.',
   'Captcha providers': 'Fournisseurs de captcha',
   'CAPTCHA providers and site keys (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha).': 'Fournisseurs de CAPTCHA et clés de site (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha).',
   'Status pages': 'Pages de statut',
-  'Hosted status pages (statuspage.io, instatus...). Reveal infra and incident history.': 'Pages de statut hébergées (statuspage.io, instatus...). Révèlent l\'infra et l\'historique des incidents.',
+  'Hosted status pages (statuspage.io, instatus…): the infrastructure, and the history of incidents.': 'Pages de statut hébergées (statuspage.io, instatus…) : l\'infrastructure, et l\'historique des incidents.',
   'Job boards': 'Sites d\'emploi',
-  'ATS and career boards (Greenhouse, Lever, Ashby...) carrying the company slug.': 'ATS et sites carrière (Greenhouse, Lever, Ashby...) portant le slug de l\'entreprise.',
+  'Recruitment platforms (Greenhouse, Lever, Ashby…), with the name the company has in their addresses.': 'Plateformes de recrutement (Greenhouse, Lever, Ashby…), avec le nom de l\'entreprise dans leurs adresses.',
   'Auth providers': 'Fournisseurs d\'authentification',
-  'Identity providers (Auth0, Okta, Cognito, Keycloak...) and their tenant slugs.': 'Fournisseurs d\'identité (Auth0, Okta, Cognito, Keycloak...) et leurs slugs de tenant.',
+  'Identity providers (Auth0, Okta, Cognito, Keycloak…), with the name of the customer account in their addresses.': 'Fournisseurs d\'identité (Auth0, Okta, Cognito, Keycloak…), avec le nom du compte client dans leurs adresses.',
   'Chat & support widgets': 'Chat et support',
-  'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.': 'Widgets de chat et d\'assistance et leur identifiant de locataire (Intercom, Crisp, Tawk.to, Drift, Zendesk...). L\'identifiant regroupe les sites d\'un même exploitant.',
+  'Live chat and helpdesk widgets (Intercom, Crisp, Tawk.to, Drift, Zendesk…) and their account ID. The same ID on several domains points to the same operator.': 'Widgets de chat et d\'assistance (Intercom, Crisp, Tawk.to, Drift, Zendesk…) et leur ID de compte. Un même ID sur plusieurs domaines désigne le même opérateur.',
   'Marketing & CRM': 'Marketing et CRM',
-  'Marketing-automation / CRM embeds and their account id (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot on the shared account.': 'Intégrations de marketing automatisé et de CRM et leur identifiant de compte (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot sur le compte partagé.',
+  'Marketing automation and CRM embeds (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot…) and their account ID. The same ID on several domains points to the same account.': 'Intégrations de marketing automatisé et de CRM (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot…) et leur ID de compte. Un même ID sur plusieurs domaines désigne le même compte.',
   'Payment & commerce': 'Paiement et commerce',
-  'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.': 'Solutions de paiement et identifiants marchands (boutique Shopify, bouton PayPal, vendeur Paddle, Gumroad, Snipcart...). Le même identifiant ailleurs désigne le même vendeur.',
+  'Payment solutions and merchant IDs (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart…). The same ID elsewhere points to the same seller.': 'Solutions de paiement et ID marchands (boutique Shopify, bouton PayPal, vendeur Paddle, Gumroad, Snipcart…). Le même ID ailleurs désigne le même vendeur.',
   'Mobile apps': 'Applications mobiles',
-  'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).': 'Applications iOS et Android liées par les bannières d\'application, les balises App Links et les liens vers les magasins. Pivot vers la fiche de l\'application (éditeur, avis, versions).',
+  'iOS and Android apps linked by app banners, App Links tags and store links.': 'Applications iOS et Android liées par les bannières d\'application, les balises App Links et les liens vers les magasins.',
   'Media & content CDNs': 'Hébergement de médias',
-  'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.': 'Identifiants de comptes SaaS de médias, de contenu et de recherche dans les URL de ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix...). Pivot propre au compte de l\'exploitant.',
+  'Account IDs of media, content and search services in the addresses of resources (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix…). The same ID on several domains points to the same operator.': 'ID de comptes de services de médias, de contenu et de recherche dans les adresses des ressources (cloud Cloudinary, espace Contentful, projet Sanity, application Algolia, imgix…). Un même ID sur plusieurs domaines désigne le même opérateur.',
   'Unprocessed server code': 'Code serveur non exécuté',
   'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.': 'Code serveur que la page archivée affiche au lieu de l\'exécuter (PHP, ASP, JSP, ColdFusion, inclusions côté serveur) : identifiants de base, chemins d\'inclusion, sources de données. Les mots de passe affectés dans le code sont masqués.',
   'Credentials in URLs': 'Identifiants dans une URL',
   'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.': 'Identifiants écrits dans des URL (https://utilisateur:motdepasse@hôte) et secrets passés en paramètre (access_token=, api_key=, client_secret=). Le mot de passe est masqué ici et dans toutes les autres catégories ; son empreinte montre quand le même revient.',
   'Passwords and secrets': 'Mots de passe et secrets',
-  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans un fichier de configuration ou les variables qu\'imprime une page de débogage (DB_PASSWORD), dans une phrase (Mot de passe : ...), dans une trace d\'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
+  'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: …), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.': 'Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, JWT_SECRET), dans un fichier de configuration ou les variables qu\'imprime une page de débogage (DB_PASSWORD), dans une phrase (Mot de passe : …), dans une trace d\'erreur, dans un en-tête Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.',
   'Error messages': 'Messages d\'erreur',
-  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.': 'Pages d\'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
+  'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat…): file paths, database users and hosts, software versions.': 'Pages d\'erreur et traces de pile archivées telles que le serveur les affichait (PHP, moteurs SQL, Java, .NET, Python, Rails, Node, Tomcat…) : chemins de fichiers, utilisateurs et hôtes de base de données, versions des logiciels.',
   'Server paths': 'Chemins serveur',
   'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.': 'Chemins absolus du système de fichiers laissés dans les pages (/home/<compte>/public_html, /var/www, C:\\inetpub, /Users/<nom>, \\\\serveur\\partage, file:///) : le panneau d\'hébergement, la pile, souvent un nom de compte.',
   'Sensitive files': 'Fichiers sensibles',
@@ -6938,48 +7080,52 @@ const CAT_I18N_FR = {
   'CMS components': 'Composants de CMS',
   'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.': 'Extensions, thèmes et modules du CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) avec leur version : chaque version a sa propre période en ligne, la fenêtre pendant laquelle elle était exposée.',
   'JavaScript libraries': 'Bibliothèques JavaScript',
-  'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.': 'Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : chaque montée de version avec sa date.',
+  'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.': 'Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : chaque montée de version avec sa date.',
   'Third-party resources': 'Ressources tierces',
   'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.': 'Autres hôtes dont les pages chargent scripts, feuilles de style, images et médias : la chaîne d\'approvisionnement du site au fil du temps, avec ou sans empreinte d\'intégrité, en http simple ou non.',
   'Content security policy': 'Politique de sécurité du contenu',
-  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l\'exploitant faisait confiance, datés.',
+  'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action…), and its report endpoint: the third parties the operator trusted, dated.': 'Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels l\'opérateur faisait confiance, datés.',
   'Related domains': 'Domaines liés',
   'Other domains the site states are its own, with the kind of statement: canonical, hreflang, meta refresh and redirects, frames, JSON-LD organisations, allowed origins, cookie domains.': 'Autres domaines que le site déclare comme siens, avec la nature de la déclaration : canonical, hreflang, meta refresh et redirections, cadres, organisations JSON-LD, origines autorisées, domaines des cookies.',
   'Microsoft 365 tenants': 'Comptes Microsoft 365',
-  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l\'identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
+  'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant ID (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.': 'Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l\'identifiant de locataire (URL de connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.',
   'Backend-as-a-service projects': 'Projets Firebase, Supabase et équivalents',
-  'The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is the same owner.': 'Le projet que nomme une configuration de backend en service (projet, application et expéditeur Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même projet ailleurs désigne le même exploitant.',
+  'The project a backend-as-a-service config names (Firebase project, app and sender IDs, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere points to the same operator.': 'Le projet que nomme une configuration de backend en service (projet, application et expéditeur Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même projet ailleurs désigne le même opérateur.',
   'Cloud resources': 'Ressources cloud',
   'Identifiers of cloud resources (API Gateway, CloudFront, AWS account numbers, Azure apps, GCP projects, Heroku apps, Cloudflare workers) and developers\' tunnels (ngrok, localtunnel) left in pages.': 'Identifiants de ressources cloud (API Gateway, CloudFront, numéros de compte AWS, applications Azure, projets GCP, applications Heroku, workers Cloudflare) et tunnels de développeurs (ngrok, localtunnel) laissés dans les pages.',
-  'Affiliate ids': 'Identifiants d\'affiliation',
-  'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.': 'Identifiants d\'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs désigne le même bénéficiaire.',
+  'Affiliate IDs': 'Identifiants d\'affiliation',
+  'Affiliate IDs in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…): who earns the commission. The same ID on another domain points to the same beneficiary.': 'ID d\'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même ID sur un autre domaine désigne le même bénéficiaire.',
   'Gravatar hashes': 'Avatars Gravatar',
   'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.': 'Empreintes d\'avatars (Gravatar, Libravatar) et, quand l\'une est l\'empreinte d\'une adresse extraite par le scan, cette adresse : une correspondance exacte calculée hors ligne, jamais une supposition.',
   'Account names': 'Identifiants de comptes',
-  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivé sauf si l\'instance active les données personnelles.',
+  'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless this instance collects personal data.': 'Identifiants de connexion des comptes du site : identifiants d\'auteur WordPress, répertoires personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). Désactivée, sauf si cette instance collecte les données personnelles.',
   'Bank details': 'Coordonnées bancaires',
-  'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si l\'instance active les données personnelles.',
+  'Bank account numbers published on pages: IBANs with a valid check digit, BICs written after BIC or SWIFT. The same account on two domains points to the same beneficiary. Off unless this instance collects personal data.': 'Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé de contrôle est valide, BIC écrits après BIC ou SWIFT. Le même compte sur deux domaines désigne le même bénéficiaire. Désactivée, sauf si cette instance collecte les données personnelles.',
   'Company numbers (Europe)': 'Numéros d\'entreprise (Europe)',
   'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.': 'Numéros d\'entreprise des pays européens autres que la France : registres allemands (HRB et son tribunal), CIF espagnol, numéros de TVA, numéros britanniques, IDE suisse. Le registre public donne les dirigeants et l\'adresse.',
   'Invitation links': 'Liens d\'invitation',
   'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.': 'Invitations à un espace de travail, un groupe ou une réunion : Slack, groupes Telegram et WhatsApp privés, Zoom (et si son mot de passe était dans le lien), Teams (avec son locataire), Meet, Webex, Signal, Matrix, groupes Facebook, serveurs Discord.',
   'Messaging handles': 'Identifiants de messagerie',
-  'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.': 'Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si l\'instance active les données personnelles.',
+  'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless this instance collects personal data.': 'Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivée, sauf si cette instance collecte les données personnelles.',
   'Shared documents': 'Documents partagés',
   'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.': 'Documents et espaces partagés par lien : Google Docs, Sheets et Drive, SharePoint et OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, rapports Power BI publics.',
   'Pastes and file drops': 'Partage de texte et de fichiers',
   'Pastes and file drops linked from pages: Pastebin, Gist, JSFiddle, CodePen, Mega (whether its key was in the link, never the key), WeTransfer, MediaFire, dl.free.fr, Nextcloud and ownCloud shares.': 'Collages de texte et dépôts de fichiers liés depuis les pages : Pastebin, Gist, JSFiddle, CodePen, Mega (si sa clé était dans le lien, jamais la clé), WeTransfer, MediaFire, dl.free.fr, partages Nextcloud et ownCloud.',
   'Darknet addresses': 'Adresses .onion',
-  'Onion services (v3 addresses checked), I2P sites, IPFS content ids and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.': 'Services onion (adresses v3 vérifiées), sites I2P, identifiants de contenu IPFS et liens magnet ; un en-tête ou une balise Onion-Location est la déclaration, par le site, de son service caché.',
+  'Onion services (v3 addresses checked), I2P sites, IPFS content IDs and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.': 'Services onion (adresses v3 vérifiées), sites I2P, identifiants de contenu IPFS et liens magnet ; un en-tête ou une balise Onion-Location est la déclaration, par le site, de son service caché.',
   'JSON-LD structured data': 'Données structurées JSON-LD',
   'Run the categories that collect personal data (local account names, messaging handles, bank details). Off by default: a scan then leaves them empty.': 'Exécuter les catégories qui collectent des données personnelles (identifiants de comptes locaux, identifiants de messagerie, coordonnées bancaires). Désactivé par défaut : un scan les laisse alors vides.',
 };
 Object.assign(I18N.fr, CAT_I18N_FR);
 // END GENERATED: category labels
-/* In French the marks : ; ? ! and the inside of « » take a space where no line
-   may break: on a narrow screen a line would start with the mark. Set here
-   once, so that the strings above stay plain to write. */
-function _frSpaces(text) { return String(text).replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0'); }
+/* In French the marks : ; ? ! % and the inside of « » take a space where no
+   line may break: on a narrow screen a line would start with the mark. So do
+   the groups of a number (1 000) and a size (50 Mo). Set here once, so that
+   the strings above stay plain to write. */
+function _frSpaces(text) {
+  return String(text).replace(/ (?=[:;?!»%])/g, '\u00a0').replace(/« /g, '«\u00a0')
+    .replace(/(\d) (?=\d{3}(?!\d)|[kKMG]?o\b)/g, '$1\u00a0');
+}
 for (const k of Object.keys(I18N.fr)) if (typeof I18N.fr[k] === 'string') I18N.fr[k] = _frSpaces(I18N.fr[k]);
 
 function catLabel(key) {
@@ -7091,22 +7237,10 @@ function _catPickerRefresh(container) {
 
 
 
-// Categories where displaying many items adds little (technical noise that's
-// better browsed via the export). For these, cap at a smaller default.
-const VERBOSE_CATS = new Set(['endpoints', 'js_urls', 'assets', 'outgoing_links', 'meta_info', 'html_titles', 'html_comments']);
 // Categories folded into another at scan time. Hidden from the category grid so
 // they don't show up as duplicate/empty tiles. analytics_ids -> analytics_trackers.
 const MERGED_AWAY_CATS = new Set(['analytics_ids']);
 
-
-function flashMsg(msg) {
-  const el = document.getElementById('pub-flash');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 1400);
-}
 
 let _noScanShown = null;       // which of the two is on screen, for a language switch
 function renderPublicScanNotFound() {
@@ -7365,13 +7499,15 @@ async function renderHomeExtras() {
   Scenes.home($('home-strata'));
   const rows = $('home-sample-rows');
   if (rows) { rows.innerHTML = _homeSampleHTML(); _homeRotateStart(); }
-  // Once a minute at most: home is reached often, the answers change slowly.
-  if (Date.now() - _homeExtrasAt < 60000) return;
-  _homeExtrasAt = Date.now();
-  try {
-    const r = await fetch(API + '/api/example-scan');
-    if (r.ok || r.status === 404) Demo.link(r.ok ? await r.json() : null);
-  } catch (_) {}
+  // The sample once a minute at most: home is reached often, and it changes
+  // slowly. One's own scans do not wait: one just launched, ended or deleted
+  // is what one comes for, and the list kept a deleted one for a minute.
+  if (Date.now() - _homeExtrasAt >= 60000) {
+    _homeExtrasAt = Date.now();
+    fetch(API + '/api/example-scan')
+      .then(async r => { if (r.ok || r.status === 404) Demo.link(r.ok ? await r.json() : null); })
+      .catch(() => {});
+  }
   try {
     const r = await fetch(API + '/api/local-scans?limit=5');
     const box = $('home-scans'), list = $('home-scan-list');
@@ -7438,16 +7574,6 @@ function formatEta(seconds) {
   return Math.round(seconds / 3600) + 'h';
 }
 
-// Precise local timestamp "YYYY-MM-DD HH:MM:SS" from a stored (naive UTC) ISO.
-function fmtScanStamp(iso) {
-  if (!iso) return '';
-  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
-  if (isNaN(d.getTime())) return '';
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} `
-    + `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-
 // Wall-clock a scan took, from its start and completion ISO timestamps.
 function fmtScanDuration(startIso, endIso) {
   if (!startIso || !endIso) return '';
@@ -7502,12 +7628,15 @@ function _motionOk() {
 function _go(hash) {
   // A tab in the background has nothing to animate, and the browser skips
   // the transition there by rejecting it: change the page without one.
-  if (!document.startViewTransition || document.hidden) { navigate(hash); return; }
+  // A new page opens at its top: the scroll of the previous one used to be
+  // kept, and on a phone the footer links opened the next page halfway down.
+  if (!document.startViewTransition || document.hidden) { navigate(hash); window.scrollTo({ top: 0, behavior: 'instant' }); return; }
   // Reduced motion keeps the cross-fade and drops the travel: fading is not
   // motion, and an abrupt swap is not an accommodation.
   document.documentElement.classList.toggle('vt-calm', !_motionOk());
   const vt = document.startViewTransition(async () => {
     navigate(hash);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     // Budgeted: past this the old page would sit frozen, which is worse than
     // losing the effect, so it gives up and lets the plain fade happen.
     if (/^#\/s\//.test(hash)) await _waitForEl('#res-domain', el => el.textContent.trim(), 700);
@@ -7539,16 +7668,6 @@ window.addEventListener('hashchange', () => {
   _go(location.hash);
 });
 
-/* The pair that travels. Only one element on the page may carry a given
-   view-transition-name at a time, so the outgoing one is tagged just before the
-   route changes and untagged once the transition owns it. */
-function markTravelling(el, name) {
-  if (!_motionOk()) return;   // nothing should travel across the screen
-  document.querySelectorAll('[style*="view-transition-name"]').forEach(n => {
-    n.style.viewTransitionName = '';
-  });
-  if (el) el.style.viewTransitionName = name;
-}
 window.addEventListener('DOMContentLoaded', () => {
   // Standalone HTML hydration: when this page is opened from a downloaded
   // export file, window.__WAYTRACE_PRELOAD__ is set by the injected script
@@ -7570,42 +7689,15 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!location.hash && /^\/s\/[A-Za-z0-9_-]+\/?$/.test(location.pathname)) {
     const cleaned = location.pathname.replace(/\/$/, '');
     history.replaceState(null, '', '/#' + cleaned + location.search);
+  } else if (!location.hash && location.pathname !== '/') {
+    // Any other address: the server answered it with this page and a 404.
+    history.replaceState(null, '', '/#/notfound');
   }
   initLang();
   applyInstanceDefaults();
   navigate(location.hash || '#/');
   checkServiceStatus();
   setInterval(checkServiceStatus, 60000);
-  // Event delegation for the findings table. one listener handles row
-  // open + row copy-button, survives every re-render without inline
-  // handlers so untrusted finding values never reach an HTML attribute
-  // context. Pattern: row-copy-btn clicks open the copy helper and stop
-  // propagation; any other click on a row reads data-finding-id and
-  // opens the drawer.
-  const tbody = document.getElementById('res-tbody');
-  if (tbody) {
-    tbody.addEventListener('click', (ev) => {
-      const btn = ev.target.closest('.row-copy-btn');
-      if (btn) {
-        ev.stopPropagation();
-        const v = btn.getAttribute('data-copy-value') || '';
-        copyFindingValue(v, btn);
-        return;
-      }
-      const row = ev.target.closest('tr[data-finding-id]');
-      if (!row) return;
-      const id = Number(row.getAttribute('data-finding-id'));
-      if (!Number.isNaN(id)) openFindingDrawer(id);
-    });
-    tbody.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      const row = ev.target.closest('tr[data-finding-id]');
-      if (!row) return;
-      ev.preventDefault();
-      const id = Number(row.getAttribute('data-finding-id'));
-      if (!Number.isNaN(id)) openFindingDrawer(id);
-    });
-  }
 });
 
 /* ===== SCAN ===== */
@@ -7879,6 +7971,9 @@ async function loadScope(domain) {
   scopeExcludedPaths = new Set();
   scopeExcludeKeywords = [];
   scopeFallback = false;
+  // The filters of the lists too: those of the domain before emptied them
+  // here, without a word.
+  ['scope-sub-filter', 'scope-path-filter'].forEach(id => { if ($(id)) $(id).value = ''; });
   SiteFiles.reset();
   scopeRangeFrom = null; scopeRangeTo = null; scopeDensityIdx = SCOPE_STANDARD;
   scopeMonthFrom = null; scopeMonthTo = null;
@@ -7993,7 +8088,7 @@ async function loadScope(domain) {
     _renderScopeSource();
     _scopeSourceMode();
   } catch (e) {
-    if (scopeDomain === domain) showFallbackScopeUI(domain, e.message);
+    if (scopeDomain === domain) showFallbackScopeUI(domain, _netErrorText(e));
   }
 }
 
@@ -8089,10 +8184,24 @@ function _retryCountdown(btn, seconds) {
     if (left > 0) { btn.textContent = t('Try again in {n} s').replace('{n}', left); return; }
     clearInterval(timer);
     btn.disabled = false;
-    btn.textContent = label;
+    btn.textContent = btn.dataset?.label || label;
   };
   const timer = setInterval(() => { if (btn.isConnected) tick(); else clearInterval(timer); }, 1000);
   tick();
+}
+// The words of the fallback page, written again on a change of language:
+// they stayed in the first one in the middle of a page in the other.
+let _scopeFallbackWhy = null;   // [the server's sentence, our own ration's wait]
+function _scopeFallbackText() {
+  const [detailMsg, rateWait] = _scopeFallbackWhy || ['', 0];
+  let html = '<h2 class="sc-lead">' + esc(t('We could not read the archive index for this domain.')) + '</h2><p>'
+    + esc(t('Try again later: the speed of that index varies through the day. A scan started now would most likely fail the same way.')) + '</p>'
+    + (detailMsg ? '<p>' + esc(String(detailMsg)) + '</p>' : '');
+  $('scope-sub').innerHTML = html;
+  const retry = $('scope-retry-preflight'), hint = $('scope-fallback-actions')?.querySelector('.scope-fb-hint');
+  // A countdown on the button writes its own words, then these.
+  if (retry) { retry.dataset.label = t('Try reading the index again'); if (!retry.disabled) retry.textContent = retry.dataset.label; }
+  if (hint) hint.textContent = t('scope.fb.or');
 }
 function showFallbackScopeUI(domain, detailMsg, waitSeconds) {
   // The preflight could not read the index for this domain.
@@ -8124,11 +8233,8 @@ function showFallbackScopeUI(domain, detailMsg, waitSeconds) {
   if ($('scope-depth')) $('scope-depth').style.display = 'none';
   if ($('scope-set-period')) $('scope-set-period').style.display = 'none';
   { const o = $('scope-output'); if (o) o.classList.add('is-fallback'); }
-  $('scope-sub').innerHTML =
-    '<h2 class="sc-lead">' + esc(t('We could not read the archive index for this domain.')) + '</h2><p>'
-    + esc(t('A scan started now would send the very same request, and would most likely fail the same way after a couple of minutes.'))
-    + ' ' + esc(t('The speed of that index varies through the day, so the usual fix is simply to try again a little later.')) + '</p>'
-    + (detailMsg ? '<p>' + esc(String(detailMsg)) + '</p>' : '');
+  _scopeFallbackWhy = [detailMsg, 0];
+  _scopeFallbackText();
 
   // Retry first, launch anyway second. The retry replays the preflight, which
   // is one request, against a scan that costs thousands and holds the queue.
@@ -8313,6 +8419,7 @@ function renderScopePresets() {
 function _scopeSnaps() {
   // Flatten preflight path_groups into {ts, url, host, year}. The preflight
   // already shipped every snapshot, so the whole picker is client-side.
+  // The score of its page goes with each: the server's, for what it may say.
   const out = [];
   for (const pg of _scopePathGroups) {
     for (const s of (pg.snapshots || [])) {
@@ -8320,7 +8427,7 @@ function _scopeSnaps() {
       try { host = new URL(s.url).hostname; } catch (_) { host = ''; }
       const year = parseInt((s.timestamp || '').slice(0, 4), 10);
       const month = (s.timestamp || '').slice(0, 4) + '-' + (s.timestamp || '').slice(4, 6);
-      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path, content: s.content });
+      if (host && year) out.push({ ts: s.timestamp, url: s.url, host, year, month, path: pg.path, score: Number(pg.score) || 0, content: s.content });
     }
   }
   return out;
@@ -8345,6 +8452,60 @@ function _scopeEvenlySpaced(items, n) {
   }
   return out;
 }
+/* The captures chosen by date alone (*ref*), each changed for one of its year
+   in scope (*all*) that lies nearer to it than to the ones chosen before and
+   after it: the page read least so far, in the same month if one is, then
+   the best scored, then the capture nearest its date. By date alone, the home
+   page, archived the most, took most of them, and the legal notice was
+   observed never read. As many captures, over the same months, and no more
+   requests: the copies of a content are asked for once (_scopeAsked), so a
+   capture of a content the date alone did not ask for is taken only while
+   the whole asks for no more contents than it did. The first and the last
+   capture of the scope come in when they cost nothing, as with the server's
+   _with_both_ends. Returned in date order. */
+function _scopeSpread(ref, all) {
+  if (!ref.length) return [];
+  const key = (s) => (s.content != null ? s.content : s);   // no content: a request of its own
+  const byTs = (a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.url < b.url ? -1 : a.url > b.url ? 1 : 0);
+  const less = (a, b) => { for (let x = 0; x < a.length; x++) if (a[x] !== b[x]) return a[x] < b[x]; return false; };
+  const years = {};
+  for (const s of all) (years[s.year] = years[s.year] || { all: [], ref: [] }).all.push(s);
+  for (const s of ref) years[s.year].ref.push(s);
+  // The contents the date alone has still to ask for, and how many times.
+  const left = new Map();
+  for (const s of ref) left.set(key(s), (left.get(key(s)) || 0) + 1);
+  const room = left.size, seen = new Set(), taken = new Map(), out = [];
+  let held = room;                 // the contents of seen and left together, never over room
+  let first = all[0], last = all[0];
+  for (const s of all) { if (byTs(s, first) < 0) first = s; if (byTs(s, last) > 0) last = s; }
+  const ends = new Set([first, last]);
+  for (const y of Object.keys(years).sort()) {
+    const items = years[y].all.sort(byTs), r = years[y].ref.sort(byTs);
+    const at = new Map(items.map((s, j) => [s, j])), idx = r.map(s => at.get(s));
+    for (let i = 0; i < r.length; i++) {
+      const c0 = key(r[i]);
+      left.set(c0, left.get(c0) - 1);
+      if (!left.get(c0)) { left.delete(c0); if (!seen.has(c0)) held--; }
+      // r[i] itself always is: its content is in left, or counted no more.
+      const free = (s) => seen.has(key(s)) || left.has(key(s)) || held < room;
+      const rank = (j) => [ends.has(items[j]) ? 0 : 1, taken.get(items[j].path) || 0, items[j].month === r[i].month ? 0 : 1,
+        -items[j].score, Math.abs(j - idx[i])];
+      const lo = i ? ((idx[i - 1] + idx[i]) >> 1) + 1 : 0;
+      const hi = i < r.length - 1 ? ((idx[i] + idx[i + 1]) >> 1) + 1 : items.length;
+      let best = idx[i], br = rank(best);
+      for (let j = lo; j < hi; j++) {
+        if (!free(items[j])) continue;
+        const jr = rank(j);
+        if (less(jr, br)) { best = j; br = jr; }
+      }
+      const s = items[best], c = key(s);
+      if (!seen.has(c)) { seen.add(c); if (!left.has(c)) held++; }
+      taken.set(s.path, (taken.get(s.path) || 0) + 1);
+      out.push(s);
+    }
+  }
+  return out;
+}
 
 // Snapshots passing the host / range / keyword filters, before density + cap.
 function _scopeInScope() {
@@ -8362,9 +8523,10 @@ function _scopeInScope() {
   });
 }
 
-// Year-proportional + floor selection, mirroring services/filters.py
-// _allocate_budget_by_year so the client preview matches the server. Items
-// carry {ts, year, url}; returns a subset of at most `cap`.
+// Year-proportional + floor selection, the shares of services/filters.py
+// _allocate_budget_by_year. Inside a year the date decides, and _scopeSpread
+// then changes pages: the choice is not the server's, what the page shows is
+// what it sends. Items carry {ts, year, url}; returns a subset of at most `cap`.
 function _scopeProportionalByYear(items, cap, floor) {
   if (items.length <= cap) return items.slice();
   const byYear = {};
@@ -8489,7 +8651,7 @@ function _scopeAssembleSelected(idx = scopeDensityIdx, inScope = _scopeInScope()
       picked = _scopeProportionalByYear(picked, _scopeCap, SCOPE_YEAR_FLOOR);
     }
   }
-  picked.sort((a, b) => a.ts.localeCompare(b.ts));
+  picked = _scopeSpread(picked, inScope);
   const out = picked.map(s => ({ timestamp: s.ts, url: s.url }));
   out.asked = _scopeAsked(picked);
   return out;
@@ -8606,8 +8768,10 @@ function scalToggle() {
 }
 function scalClose() {
   const pop = $('scal-pop');
+  const inside = pop && pop.contains(document.activeElement);
   if (pop) pop.hidden = true;
   if ($('scal-field')) $('scal-field').setAttribute('aria-expanded', 'false');
+  if (inside) $('scal-field')?.focus();   // not to the top of the page
 }
 function scalNudgeMonth(delta) {
   scalViewM += delta;
@@ -8829,7 +8993,8 @@ function _scopeLaunchLabel() {
 // every list is drawn from the state.
 function _scopeRelabel() {
   const c = $('scope-depth-rows'); if (c) c.innerHTML = '';
-  if (_scopeHeadArgs && !scopeFallback) _scopeHead(_scopeHeadArgs[0], _scopeHeadArgs[1]);
+  if (scopeFallback) _scopeFallbackText();
+  else if (_scopeHeadArgs) _scopeHead(_scopeHeadArgs[0], _scopeHeadArgs[1]);
   renderScopeSubList();
   renderScopePaths();
   renderScopePresets();
@@ -8844,6 +9009,9 @@ function updateScopeEstimate() {
   const el = $('scope-estimate');
   if (!el) return;
   _scopeWhat();
+  // On a phone, under the depths it speaks of: the bar keeps to one line.
+  const thin = $('scope-thin');
+  if (thin) thin.hidden = true;
   if (scopeFallback) { SiteFiles.sync(null); return; }
   const b = $('scope-launch-btn'), note = $('scope-cap-note');
   const block = (on) => { if (b) { b.disabled = on; b.classList.toggle('is-blocked', on); } };
@@ -8888,6 +9056,7 @@ function updateScopeEstimate() {
   // On a phone it is read under the depths: the bar keeps to one line there.
   const sameTxt = same ? t(same === 1 ? 'scope.same1' : 'scope.same').replace('{n}', nfmt(same)) : '';
   if ($('scope-same')) { $('scope-same').textContent = sameTxt; $('scope-same').hidden = !same || over; }
+  if (thin) thin.hidden = over || n >= 25;
   el.innerHTML = over
     ? `<p class="sum-line is-warn"><span class="scope-est-n">${esc(t('scope.sum.over').replace('{n}', nfmt(raw)))}</span></p>`
     : `<p class="sum-line"><span class="scope-est-n">${esc(t(n === 1 ? 'scope.sum.read1' : 'scope.sum.read').replace('{n}', nfmt(n)))}</span>, <span class="scope-est-t">${esc(_scopeEta(n))}</span>.`
@@ -8905,7 +9074,7 @@ function updateScopeEstimate() {
   if (!note) return;
   const repo = '<a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener noreferrer">github.com/thomashousset/WayTrace</a>';
   const best = _scopeDepthName(_scopeFitIdx(st.raw));
-  const fitBtn = ` <button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">${esc(t('Fit it for me'))}</button>`;
+  const fitBtn = ` <button type="button" class="btn btn-sm scope-fit-btn" onclick="_applyBestDensity()">${esc(t('Choose a depth that fits'))}</button>`;
   // Somebody running their own instance was told to "run WayTrace locally".
   // They are told what their instance does and where to change it instead.
   const own = !!_lastSvc && (_lastSvc.hosted === false || !!_lastSvc.config_panel);
@@ -8955,7 +9124,9 @@ async function launchScopedScan() {
     const selected = (scopeFallback || other) ? [] : _scopeAssembleSelected();
     const body = { domain: scopeDomain };
     // "Scan more" (or an explicit re-scan) bypasses the already-scanned guardrail.
-    if (_forceRescan) { body.force = true; _forceRescan = false; }
+    // Kept until an answer is read: the relaunch after an archive.org pause
+    // went without it, and opened the old report.
+    if (_forceRescan && _forceRescan === scopeDomain) body.force = true;
     if (selected.length > 0) {
       body.selected_snapshots = selected;
     } else {
@@ -8992,10 +9163,12 @@ async function launchScopedScan() {
     }
     if (resp.status === 503) {
       const d = await resp.json().catch(() => ({}));
-      // archive.org asked us to slow down. Half of the scan requests in
-      // production met this refusal and got a red line telling them to come
-      // back later. Wait for them instead, visibly, and launch on our own
-      // when the pause ends, as long as they stay on this page.
+      // Every slot is taken, or archive.org is paused for a look at the
+      // domain asked for before the launch, or for the launch itself where
+      // _PAUSED_SCANS_WAIT_IN_QUEUE (routers/scan.py) is off; by default a
+      // scan asked for during a pause waits in the queue instead. Wait,
+      // visibly, and launch on our own when it ends, as long as they stay
+      // on this page.
       if (d.detail && (d.detail.error === 'archive_paused' || d.detail.error === 'service_full')) {
         const wait = Math.max(15, Math.min(1800, Number(d.detail.retry_after || d.detail.eta_seconds) || 60));
         scopeWaitStart(wait, d.detail.error);
@@ -9008,17 +9181,21 @@ async function launchScopedScan() {
       throw new Error(_apiErrorText(err.detail, t('Scan failed')));
     }
     const data = await resp.json();
+    _forceRescan = '';
     // Guardrail: the server returned an existing scan for this domain instead
     // of re-scanning it. Tell the user why they landed on results.
     if (data.reused && data.live) {
       showToast(t('This domain is being scanned right now. Attaching you to the live scan.'));
+    } else if (data.reused && data.older_reading) {
+      // Read by an earlier version: what was fixed since is still in it.
+      showToast(t('scan.older_reading'));
     } else if (data.reused) {
-      showToast(t(data.retention_days > 0 ? 'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan more for a fresh scan.'
-        : 'Already scanned: this is the report kept. Use Scan more for a fresh scan.').replace('{n}', data.retention_days));
+      showToast(t(data.retention_days > 0 ? 'Already scanned recently. Scans are kept {n} days, so the results open instantly. Use Scan again for a fresh scan.'
+        : 'Already scanned: this is the report kept. Use Scan again for a fresh scan.').replace('{n}', data.retention_days));
     }
     location.hash = '#/s/' + encodeURIComponent(data.url_id);
   } catch (e) {
-    showError('error-scope', e.message);
+    showError('error-scope', _netErrorText(e));
   } finally {
     // Guarantee the button is usable again on every exit path (success
     // navigates away, errors stay on the scope view for a retry), but for a
@@ -9115,7 +9292,7 @@ function _r2Dur(sec) {
 function _r2CutNote(m) {
   const x = (m && m.extraction) || {};
   const parts = [];
-  const add = (v, key) => { if (v) parts.push(t(key).replace('{n}', nfmt(v))); };
+  const add = (v, key) => { if (v) parts.push(_plural(t(key).replace('{n}', nfmt(v)))); };
   add(m.pages_truncated, 'rp.cut.download');
   add(x.pages_truncated, 'rp.cut.truncated');
   add(x.pages_partial, 'rp.cut.partial');
@@ -9139,6 +9316,10 @@ function _r2StaleNote(m) {
   const age = m.index_age_seconds;
   return `<div class="rm-explain rm-stale">${esc(age ? t('rp.stale').replace('{a}', _r2Ago(age)) : t('rp.stale_noage'))}</div>`;
 }
+// The categories of a report and how many findings each has, from its header.
+function _r2SummaryCats(info) {
+  return new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }]));
+}
 /* The facts of the header that come second: how many addresses, how many
    categories, when, until when. A phone keeps in view what the report stands
    on, the pages read and the years they cover, and leaves these to the scan
@@ -9149,9 +9330,9 @@ function _r2SecondFacts(info, paths) {
   // The categories of THIS report: the header is drawn before renderReport2
   // replaces _r2, which then still held the previous report (66 of 68 after
   // a report without personal data, or too many the other way round).
-  const scope = _r2ScopeCats(new Map(Object.entries(info.findings_summary || {}).map(([c, k]) => [c, { length: k }])));
+  const scope = _r2ScopeCats(_r2SummaryCats(info), info);
   return (paths !== null ? `<span class="rm-2">${esc(nfmt(paths))} ${esc(t(paths === 1 ? 'distinct address' : 'distinct addresses'))}</span>` : '')
-    + `<span class="rm-2">${esc(t('rp.cats_of').replace('{c}', nfmt(cats)).replace('{t}', nfmt(scope.length)))}</span>`
+    + `<span class="rm-2">${esc(_plural(t('rp.cats_of').replace('{c}', nfmt(cats)).replace('{t}', nfmt(scope.length))))}</span>`
     + (day ? `<span class="rm-2">${esc(t('rp.scanned').replace('{d}', day))}</span>` : '')
     + (info.kept || '');
 }
@@ -9160,7 +9341,9 @@ function _r2SecondFacts(info, paths) {
 // or a block, and to nobody reading the findings.
 // `fold` is what the header says beside it on a wide screen and leaves to
 // these details on a phone.
-function _r2ScanDetails(m, explain, fold) {
+// `left`, the categories a limited scan did not look for; `short`, what the
+// findings show less of than there was (_r2ShortNote).
+function _r2ScanDetails(m, explain, fold, left, short) {
   const a = (m && m.archive) || {}, tm = (m && m.timings) || {};
   const rows = [];
   const req = a.requests || {};
@@ -9171,10 +9354,12 @@ function _r2ScanDetails(m, explain, fold) {
   if (m.pages_from_cache != null) rows.push([t('rp.d.kept'), nfmt(m.pages_from_cache)]);
   if (SiteFiles.row(m)) rows.push(SiteFiles.row(m));
   if (a.rate_avg_per_minute) rows.push([t('rp.d.rate'), t('rp.d.per_min').replace('{n}', a.rate_avg_per_minute)]);
-  if (a.refusals) rows.push([t('rp.d.refusals'), nfmt(a.refusals)]);
-  if (a.pauses) rows.push([t('rp.d.pauses'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);
   const inc = Object.entries(a.incidents || {});
   if (inc.length) rows.push([t('rp.d.incidents'), inc.map(([k, v]) => k + ' ' + nfmt(v)).join(', ')]);
+  // The requests and incidents above are the scan's own; a cut of the rate
+  // and a pause hold every request of the server, whoever's answer asked.
+  if (a.refusals) rows.push([t('rp.d.refusals_server'), nfmt(a.refusals)]);
+  if (a.pauses) rows.push([t('rp.d.pauses_server'), t('rp.d.pauses_v').replace('{n}', nfmt(a.pauses)).replace('{s}', _r2Dur(a.paused_seconds))]);
   for (const [k, label] of [['queued_seconds', 'rp.d.queued'], ['index_seconds', 'rp.d.index'],
     ['download_seconds', 'rp.d.download'], ['extraction_seconds', 'rp.d.extraction'],
     ['finalize_seconds', 'rp.d.finalize'], ['search_index_seconds', 'rp.d.search']]) {
@@ -9189,11 +9374,31 @@ function _r2ScanDetails(m, explain, fold) {
   return `<details class="r2-scandetails"><summary>${esc(t('rp.details'))}</summary>`
     + (fold ? `<div class="rm-fold">${fold}</div>` : '')
     + `<div class="rm-explain">${explain}</div>`
+    + (short ? `<p class="rm-explain">${short}</p>` : '')
     + (failed ? `<p class="rm-explain">${esc(failed)}</p>` : '')
+    + (left && left.length ? `<p class="rm-explain">${esc(t('ce.un.cats').replace('{c}', () => left.map(catLabel).join(', ')))}</p>` : '')
     + (m.commoncrawl && m.commoncrawl.searchable === false ? `<p class="rm-explain">${esc(t('cc.search'))}</p>` : '')
     + (rows.length ? `<dl class="r2-facts">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '')
-    + (total ? `<p class="meta">${esc(t('rp.d.note'))}</p>` : '')
     + `</details>`;
+}
+
+// A scan that did not read its whole selection: cut by its time limit, or
+// stopped by archive.org refusing its requests or cutting the connection.
+// The pages it never asked for count among those attempted, so `truncated`
+// alone called it complete.
+function _scanPartial(m) { return !!(m && (m.truncated || m.pages_blocked || m.pages_abandoned)); }
+// The pages of the selection left unread because of archive.org, in view:
+// one quiet line each, the report then lacks what they held.
+function _r2UnreadNote(m) {
+  const all = Number(m.snapshots_analyzed) || 0;
+  return [['pages_blocked', 'rp.unread.blocked'], ['pages_abandoned', 'rp.unread.cut']].map(([k, key]) => {
+    const v = Number(m[k]) || 0;
+    return v ? `<div class="rm-explain rm-unread">${esc(t(v === 1 ? key + '1' : key).replace('{n}', nfmt(v)).replace('{m}', nfmt(Math.max(all, v))))}</div>` : '';
+  }).join('');
+}
+// The capture index of this domain was read only in part (meta.index_partial).
+function _r2IndexNote(m) {
+  return m && m.index_partial ? `<div class="rm-explain rm-stale">${esc(t('rp.index_partial'))}</div>` : '';
 }
 
 let _r2HeaderJob = null;       // the header is drawn before _r2 holds the report
@@ -9201,7 +9406,7 @@ function renderResultsHeader(info) {
   $('res-domain').textContent = info.name;
   const st = $('res-status');
   if (st) {
-    const part = !!(info.scanMeta && info.scanMeta.truncated);
+    const part = _scanPartial(info.scanMeta);
     // A finished scan is the normal case and says nothing; a partial one does.
     st.className = 'results-domain-tag';
     st.textContent = part ? t('rp.partial') : '';
@@ -9229,18 +9434,23 @@ function renderResultsHeader(info) {
     // Pages the scan stopped asking for because archive.org cut the
     // connection on nearly every request: not archive gaps either.
     const abandoned = m.pages_abandoned || 0;
-    const gaps = Math.max(0, failed - blocked - abandoned);
+    // Of the rest, only those archive.org answered it does not have
+    // (meta.pages_missing) are archive gaps. An error, a timeout or an
+    // unreadable answer says nothing of the archive: that capture may well
+    // open in the Wayback Machine. A report without the field has none.
+    const gaps = Math.max(0, Math.min(Number(m.pages_missing) || 0, failed - blocked - abandoned));
+    const unfetched = Math.max(0, failed - blocked - abandoned - gaps);
     const range = (m.date_first_seen && m.date_last_seen)
       ? `${m.date_first_seen} → ${m.date_last_seen}` : '';
     // Calm, non-redundant sentence: the headline counts already live in the
-    // stat row above. "Not available from the archive" is what a failed fetch
-    // actually means (a capture archive.org can no longer serve), not a tool
-    // error, so it should not read like one.
+    // stat row above. "Not available from the archive" is said of a capture
+    // archive.org can no longer serve, a failed download is said as such.
     const explain = (LANG === 'fr')
       ? `Sur ${found ? `<b>${n(found)}</b> capture${found > 1 ? 's' : ''} archivée${found > 1 ? 's' : ''}` : 'les captures archivées'}, `
         + (scr == null ? 'les pages ont été récupérées et analysées'
                        : `<b>${n(scr)}</b> page${scr > 1 ? 's' : ''} ${scr > 1 ? 'ont' : 'a'} été récupérée${scr > 1 ? 's' : ''} et analysée${scr > 1 ? 's' : ''}`)
         + (gaps ? `, <b>${n(gaps)}</b> n'${gaps > 1 ? 'étaient plus disponibles' : 'était plus disponible'} côté archive (lacune${gaps > 1 ? 's' : ''} d'archive)` : '')
+        + (unfetched ? `, <b>${n(unfetched)}</b> page${unfetched > 1 ? 's' : ''} n'${unfetched > 1 ? 'ont' : 'a'} pas pu être téléchargée${unfetched > 1 ? 's' : ''} (erreur ou délai)` : '')
         + (dedup ? `, <b>${n(dedup)}</b> doublon${dedup > 1 ? 's' : ''} ignoré${dedup > 1 ? 's' : ''}` : '')
         + (blocked ? `, <b>${n(blocked)}</b> page${blocked > 1 ? 's' : ''} non récupérée${blocked > 1 ? 's' : ''} (archive.org limitait le débit)` : '')
         + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} abandonnée${abandoned > 1 ? 's' : ''} (archive.org coupait la connexion)` : '')
@@ -9249,6 +9459,7 @@ function renderResultsHeader(info) {
         + (scr == null ? 'the pages were retrieved and analysed'
                        : `<b>${n(scr)}</b> page${scr > 1 ? 's' : ''} ${scr > 1 ? 'were' : 'was'} retrieved and analysed`)
         + (gaps ? `, <b>${n(gaps)}</b> ${gaps > 1 ? 'were' : 'was'} no longer available from the archive (archive gap${gaps > 1 ? 's' : ''})` : '')
+        + (unfetched ? `, <b>${n(unfetched)}</b> page${unfetched > 1 ? 's' : ''} could not be downloaded (error or timeout)` : '')
         + (dedup ? `, <b>${n(dedup)}</b> duplicate${dedup > 1 ? 's' : ''} skipped` : '')
         + (blocked ? `, <b>${n(blocked)}</b> page${blocked > 1 ? 's' : ''} archive.org rate-limited this run` : '')
         + (abandoned ? `, <b>${n(abandoned)}</b> page${abandoned > 1 ? 's' : ''} skipped (archive.org kept dropping the connection)` : '')
@@ -9304,19 +9515,26 @@ function renderResultsHeader(info) {
        must know before trusting the report (a partial selection, pages left
        unread, cuts, a stale index) stays in view, one quiet line each. */
     const second = _r2SecondFacts(info, paths);
+    // What a finding shows less of than there was, in the scan details only:
+    // nothing found is missing, and it took a line of the header.
     const short = _r2ShortNote(m);
+    // The categories a limited scan did not look for.
+    const has = _r2SummaryCats(info), scope = new Set(_r2ScopeCats(has, info));
+    const left = _r2AllCats(has).filter(c => !scope.has(c));
+    // Of the pages chosen, as soon as some of them were not read.
+    const ofChosen = partial || (_scanPartial(m) && ana > 0);
     el.innerHTML = Demo.note(_r2HeaderJob)
       + `<div class="meta-list rm-line">`
-      + (scr != null ? `<span>${esc((partial ? t('rp.pages_read_sel').replace('{b}', n(ana)) : found ? t('rp.pages_read').replace('{b}', n(found)) : t('rp.pages_read_n')).replace('{a}', n(scr)))}</span>` : '')
+      + (scr != null ? `<span>${esc((ofChosen ? t('rp.pages_read_sel').replace('{b}', n(ana)) : found ? t('rp.pages_read').replace('{b}', n(found)) : t('rp.pages_read_n')).replace('{a}', n(scr)))}</span>` : '')
       + (range ? `<span class="rm-range">${esc(m.date_first_seen === m.date_last_seen ? _monthName(m.date_first_seen) : t('rp.span').replace('{a}', _monthName(m.date_first_seen)).replace('{b}', _monthName(m.date_last_seen)))}</span>` : '')
       + second
       + `</div>`
       + ScanArchive.note(m)
       + (coverage ? `<div class="rm-explain">${coverage}</div>` : '')
       + (unreadNote ? `<div class="rm-explain">${unreadNote}</div>` : '')
-      + _r2CutNote(m) + _r2StaleNote(m)
-      + (short ? `<div class="rm-explain rm-2">${short}</div>` : '')
-      + _r2ScanDetails(m, explain, second + (short ? `<span>${short}</span>` : ''));
+      + _r2UnreadNote(m)
+      + _r2CutNote(m) + _r2StaleNote(m) + _r2IndexNote(m)
+      + _r2ScanDetails(m, explain, second, left, short);
 
   } else {
     const crawl = info.crawl || {};
@@ -9335,12 +9553,6 @@ const OSINT_VALUE_LEGACY = {
   MEDIUM: 'CONTEXT',
   LOW: 'BACKGROUND',
 };
-const OSINT_VALUE_LABELS = {
-  LEAK: 'Leak',
-  PIVOT: 'Pivot',
-  CONTEXT: 'Context',
-  BACKGROUND: 'Background',
-};
 function osintValue(f) {
   const raw = (f && f.severity) || '';
   return OSINT_VALUE_LEGACY[raw] || raw;
@@ -9350,79 +9562,79 @@ function osintValue(f) {
 // pivot it offers. Shown in the description banner under the category grid.
 // BEGIN GENERATED: category descriptions (python -m services.extractor --write, from backend/; edit the registry, not this block)
 const CAT_DESCRIPTIONS = {
-  emails: 'Email addresses found in pages. Named mailboxes (jane.doe@) beat generic info@/contact@; pivot on breaches and social.',
-  subdomains: 'Subdomains seen in links, scripts and content. Expands attack surface and reveals internal/infra naming.',
-  api_keys: 'Exposed API keys and secret tokens (AWS, Stripe, Google, GitHub, Slack, OpenAI...). High-value leaks.',
-  cloud_buckets: 'Cloud storage buckets (S3, GCS, Azure, DO Spaces). May expose files and reveal infra ownership.',
-  analytics_trackers: 'Analytics, ads and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment...) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity...). The same ID across sites means the same operator.',
-  endpoints: 'URL paths and endpoints (/api, /admin, /login...). Maps the app surface and sensitive routes.',
-  assets: 'Static asset files (JS, CSS, images) referenced by the site.',
+  emails: 'E-mail addresses found in the pages. A personal mailbox (jane.doe@) tells more than a generic one (info@, contact@).',
+  subdomains: 'Subdomains seen in links, scripts and content: the extent of the site, and how its machines are named.',
+  api_keys: 'API keys and secret tokens written in the pages (AWS, Stripe, Google, GitHub, Slack, OpenAI…).',
+  cloud_buckets: 'Cloud storage buckets (S3, GCS, Azure, DigitalOcean Spaces): they may expose files, and name the owner of the infrastructure.',
+  analytics_trackers: 'Analytics, advertising and measurement IDs (GA4, UA, GTM, Meta Pixel, Hotjar, Matomo, Segment…) and advertising pixels (TikTok, LinkedIn, Pinterest, Bing, Snap, Criteo, Clarity…). The same ID on several domains points to the same operator.',
+  endpoints: 'Paths of the site (/api, /admin, /login…): the extent of the application, and its sensitive routes.',
+  assets: 'Static files (JS, CSS, images) the site refers to.',
   social_profiles: 'Linked social-media profiles.',
-  technologies: 'Detected CMS, frameworks and libraries, and how the stack changed over time.',
-  persons: 'People the pages name: bylines, JSON-LD, legal notices, team pages, tables, signatures. Pivot to LinkedIn, breaches and org charts.',
+  technologies: 'CMS, frameworks and libraries detected, and how they changed over time.',
+  persons: 'People named in the pages: bylines, JSON-LD, legal notices, team pages, tables, signatures.',
   phones: 'Phone numbers found across the archived pages.',
-  organizations: 'Organizations declared in JSON-LD, and companies named with their legal form in a legal notice.',
+  organizations: 'Organisations declared in JSON-LD, and companies named with their legal form in a legal notice.',
   addresses: 'Postal addresses declared in JSON-LD or written in the page: a street, a postcode, a town.',
-  linked_documents: 'Linked documents (PDF, DOCX, XLSX...), often carrying metadata and internal info.',
+  linked_documents: 'Linked documents (PDF, DOCX, XLSX…), often carrying metadata and internal information.',
   html_comments: 'HTML comments in source. Often leak tooling, TODOs and internal notes.',
   meta_info: 'Meta tags: description, author, generator, robots and Open Graph.',
-  html_titles: 'HTML <title> text over time: how the page title changed across snapshots (rebrands, owners, focus shifts).',
-  jwt_tokens: 'JSON Web Tokens in cookies, storage or markup. Decode for user, role and issuer hints.',
+  html_titles: 'Text of the HTML <title> over time: how the title of the pages changed from one capture to the next (a new name, owner or activity).',
+  jwt_tokens: 'JSON Web Tokens in cookies, storage or markup. Their claims often name the user, the role and the issuer.',
   directory_listings: 'Open directory listings (auto-index pages) that enumerate files served on the host.',
   hidden_fields: 'Hidden form inputs (CSRF tokens, workflow state, internal IDs) left in markup.',
-  internal_ips: 'Private/internal IPs (RFC1918, link-local, CGNAT) leaked in markup. Hints at internal topology.',
-  adsense_ids: 'AdSense publisher IDs. Cluster sites sharing one ad account (publicwww, spyonweb).',
-  verification_tags: 'Domain-verification tokens (Google, Microsoft, Facebook...). Tie the domain to registrant accounts.',
+  internal_ips: 'Private IP addresses (RFC 1918, link-local, CGNAT) left in the code: hints of the internal network.',
+  adsense_ids: 'AdSense publisher IDs. The same ID on several domains points to the same operator.',
+  verification_tags: 'Domain verification tokens (Google, Microsoft, Facebook…). They tie the domain to the accounts that verified it.',
   iframe_sources: 'Embedded iframe sources: third-party widgets and embedded apps.',
-  js_urls: 'URLs referenced inside JavaScript (API bases, internal/staging/debug paths).',
-  connection_strings: 'Connection strings with embedded credentials (mysql://, postgres://, mongodb://, redis://, ADO.NET...).',
-  crypto_addresses: 'Crypto wallet addresses (BTC, ETH, XMR, LTC...). Trace on-chain; address reuse links operators.',
-  favicons: 'Favicon URLs and hashes. Pivot identical favicons across hosts via Shodan/Censys.',
-  outgoing_links: 'External domains linked from the site. Useful for relationship mapping.',
-  hosting: 'Hosting, CDN and infra providers inferred from headers and assets.',
-  http_headers: 'Original HTTP response headers preserved by Wayback (Server, X-Powered-By, CSP, Set-Cookie names...).',
-  french_business_ids: 'French business IDs (SIREN, SIRET, TVA, RCS, RNCP). Link the site to a legal entity.',
-  analytics_ids: 'Measurement IDs (GA4, UA, Hotjar, Matomo, Segment...) for cross-site operator correlation.',
-  cookie_consent: 'Consent platform (Cookiebot, OneTrust...) account IDs that cluster sites run by one operator.',
-  rss_feeds: 'RSS/Atom feeds. Publication cadence and author cross-reference.',
-  github_repos: 'Referenced GitHub repos and users. Pivot to commits, contributors and the owning org.',
-  sitemaps_and_robots: 'sitemap.xml, robots.txt and .well-known files. Site structure and otherwise-hidden paths.',
-  pgp_keys: 'PGP public keys, fingerprints, key IDs and keybase handles. Look them up on keyservers.',
-  bug_bounty_programs: 'Bug-bounty and disclosure references (HackerOne, Bugcrowd, security.txt). Security contacts.',
+  js_urls: 'URLs written in JavaScript (API bases, internal, staging and debug paths).',
+  connection_strings: 'Connection strings with credentials in them (mysql://, postgres://, mongodb://, redis://, ADO.NET…).',
+  crypto_addresses: 'Crypto wallet addresses (BTC, ETH, XMR, LTC…). On most chains (not Monero) their transactions are public, and the same address on several domains points to the same operator.',
+  favicons: 'Addresses and hashes of the icons: the same icon on other hosts can be searched with Shodan or Censys.',
+  outgoing_links: 'External domains the site links to: its relations.',
+  hosting: 'Hosting, CDN and infrastructure providers, inferred from the headers and the static files.',
+  http_headers: 'Original HTTP response headers kept by the Wayback Machine (Server, X-Powered-By, CSP, names of Set-Cookie…).',
+  french_business_ids: 'French business IDs (SIREN, SIRET, VAT, RCS, RNCP). They tie the site to a legal entity.',
+  analytics_ids: 'Measurement IDs (GA4, UA, Hotjar, Matomo, Segment…). The same ID on several domains points to the same operator.',
+  cookie_consent: 'Account IDs of consent platforms (Cookiebot, OneTrust…). The same ID on several domains points to the same operator.',
+  rss_feeds: 'RSS and Atom feeds: the pace of publication, and the authors.',
+  github_repos: 'GitHub repositories and users referenced in the pages.',
+  sitemaps_and_robots: 'sitemap.xml, robots.txt and .well-known files: the structure of the site, and paths no link shows.',
+  pgp_keys: 'PGP public keys, fingerprints, key IDs and Keybase names.',
+  bug_bounty_programs: 'Bug bounty and disclosure programs (HackerOne, Bugcrowd, security.txt): the security contacts of the site.',
   captcha_providers: 'CAPTCHA providers and site keys (reCAPTCHA, hCaptcha, Turnstile, Arkose/FunCaptcha, GeeTest, AWS WAF, Friendly Captcha).',
-  status_pages: 'Hosted status pages (statuspage.io, instatus...). Reveal infra and incident history.',
-  job_boards: 'ATS and career boards (Greenhouse, Lever, Ashby...) carrying the company slug.',
-  auth_providers: 'Identity providers (Auth0, Okta, Cognito, Keycloak...) and their tenant slugs.',
-  support_chat: 'Live-chat / helpdesk widgets and their tenant id (Intercom, Crisp, Tawk.to, Drift, Zendesk...). The id clusters sites run by one operator.',
-  email_marketing: 'Marketing-automation / CRM embeds and their account id (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot...). Pivot on the shared account.',
-  payment_processors: 'Checkout stacks and merchant ids (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart...). Same id elsewhere means the same seller.',
-  mobile_apps: 'Linked iOS / Android apps from app-banner and App Links meta tags and store links. Pivot to the app listing (developer, reviews, versions).',
-  cdn_accounts: 'Media/content/search SaaS account ids in asset URLs (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix...). Account-scoped operator pivot.',
+  status_pages: 'Hosted status pages (statuspage.io, instatus…): the infrastructure, and the history of incidents.',
+  job_boards: 'Recruitment platforms (Greenhouse, Lever, Ashby…), with the name the company has in their addresses.',
+  auth_providers: 'Identity providers (Auth0, Okta, Cognito, Keycloak…), with the name of the customer account in their addresses.',
+  support_chat: 'Live chat and helpdesk widgets (Intercom, Crisp, Tawk.to, Drift, Zendesk…) and their account ID. The same ID on several domains points to the same operator.',
+  email_marketing: 'Marketing automation and CRM embeds (Mailchimp, HubSpot, Marketo, Klaviyo, Pardot…) and their account ID. The same ID on several domains points to the same account.',
+  payment_processors: 'Payment solutions and merchant IDs (Shopify store, PayPal button, Paddle vendor, Gumroad, Snipcart…). The same ID elsewhere points to the same seller.',
+  mobile_apps: 'iOS and Android apps linked by app banners, App Links tags and store links.',
+  cdn_accounts: 'Account IDs of media, content and search services in the addresses of resources (Cloudinary cloud, Contentful space, Sanity project, Algolia app, imgix…). The same ID on several domains points to the same operator.',
   source_code_leaks: 'Server code the archived page shows instead of running it (PHP, ASP, JSP, ColdFusion, server-side includes): database credentials, include paths, data sources. Passwords assigned in the code are masked.',
   url_credentials: 'Logins written in URLs (https://user:password@host) and secrets passed as URL parameters (access_token=, api_key=, client_secret=). The password is masked here and in every other category; its fingerprint tells when the same one comes back.',
-  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
-  error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat...): file paths, database users and hosts, software versions.',
+  assigned_secrets: 'Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: …), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same one comes back.',
+  error_messages: 'Error pages and stack traces archived as the server showed them (PHP, SQL engines, Java, .NET, Python, Rails, Node, Tomcat…): file paths, database users and hosts, software versions.',
   server_paths: 'Absolute filesystem paths left in pages (/home/<account>/public_html, /var/www, C:\\inetpub, /Users/<name>, \\\\server\\share, file:///): the hosting panel, the stack, often an account name.',
   sensitive_paths: 'Links of the site to files nobody publishes on purpose: version control (/.git/), environment files (.env), configuration backups, database dumps, keys, logs, info pages, admin tools.',
   internal_hosts: 'Names of machines that only exist inside a network (srv-files01, sql01.corp.acme.local, http://print02:631/, \\\\server\\share), left in links, errors, comments and configurations: what each machine does, how servers are named, the Active Directory domain.',
   cms_components: 'Plugins, themes and modules of the CMS (WordPress, Joomla, Drupal, TYPO3, Magento, SPIP) with their version: each version has its own period online, the window in which it was exposed.',
-  js_libraries: 'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.',
+  js_libraries: 'JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), from CDN paths, file names, version parameters, banners and ng-version: every upgrade with its date.',
   external_resources: 'Other hosts the pages load scripts, styles, images and media from: the site\'s supply chain over time, whether a script came with an integrity hash, whether it was loaded over plain http.',
-  csp_sources: 'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, dated.',
+  csp_sources: 'Each source the content security policy allowed, by directive (script-src, connect-src, frame-ancestors, form-action…), and its report endpoint: the third parties the operator trusted, dated.',
   related_domains: 'Other domains the site states are its own, with the kind of statement: canonical, hreflang, meta refresh and redirects, frames, JSON-LD organisations, allowed origins, cookie domains.',
-  microsoft365_tenants: 'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.',
-  baas_configs: 'The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is the same owner.',
+  microsoft365_tenants: 'Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant ID (sign-in URLs, Teams invitations, public Power BI reports), SharePoint, B2C and Bookings names.',
+  baas_configs: 'The project a backend-as-a-service config names (Firebase project, app and sender IDs, Supabase reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere points to the same operator.',
   cloud_resource_ids: 'Identifiers of cloud resources (API Gateway, CloudFront, AWS account numbers, Azure apps, GCP projects, Heroku apps, Cloudflare workers) and developers\' tunnels (ngrok, localtunnel) left in pages.',
-  affiliate_ids: 'Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.',
+  affiliate_ids: 'Affiliate IDs in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, Skimlinks…): who earns the commission. The same ID on another domain points to the same beneficiary.',
   gravatar_hashes: 'Avatar hashes (Gravatar, Libravatar) and, when one is the hash of an address the scan extracted, that address: an exact match computed offline, never a guess.',
-  usernames: 'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.',
-  bank_details: 'Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.',
+  usernames: 'Login names of the site\'s own accounts: WordPress author slugs, ~user home directories, member paths, version-control keywords ($Id$, $Author$). Off unless this instance collects personal data.',
+  bank_details: 'Bank account numbers published on pages: IBANs with a valid check digit, BICs written after BIC or SWIFT. The same account on two domains points to the same beneficiary. Off unless this instance collects personal data.',
   company_registrations: 'Company numbers of European countries other than France: German registers (HRB and its court), Spanish CIF, VAT numbers, UK company numbers, Swiss UID. The public register gives the directors and the address.',
   invite_links: 'Invitations to a workspace, a group or a meeting: Slack, private Telegram and WhatsApp groups, Zoom (and whether its password was in the link), Teams (with its tenant), Meet, Webex, Signal, Matrix, Facebook groups, Discord servers.',
-  messaging_handles: 'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on personal data.',
+  messaging_handles: 'Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless this instance collects personal data.',
   shared_documents: 'Documents and workspaces shared by link: Google Docs, Sheets and Drive, SharePoint and OneDrive, Dropbox, Box, Notion, Trello, Airtable, Miro, Figma, Loom, public Power BI reports.',
   paste_and_file_hosting: 'Pastes and file drops linked from pages: Pastebin, Gist, JSFiddle, CodePen, Mega (whether its key was in the link, never the key), WeTransfer, MediaFire, dl.free.fr, Nextcloud and ownCloud shares.',
-  darknet_addresses: 'Onion services (v3 addresses checked), I2P sites, IPFS content ids and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.',
+  darknet_addresses: 'Onion services (v3 addresses checked), I2P sites, IPFS content IDs and magnet links; an Onion-Location header or meta tag is the site\'s own statement of its hidden service.',
 };
 // Where _v2ItemValue reads the value of a finding of the categories it has
 // no case for: the first term that gives something, a field or a template
@@ -9465,7 +9677,8 @@ function _v2ItemValue(cat, it) {
   if (it == null || typeof it !== 'object') return '';
   const v = it.value;
   switch (cat) {
-    case 'endpoints':              return it.path || v || '';
+    // A route linked on another host than the site's is that host's.
+    case 'endpoints':              return it.host && it.path ? it.host + it.path : (it.path || v || '');
     case 'assets':                 return it.path || v || '';
     case 'analytics_trackers':     return it.id || v || '';
     case 'analytics_ids':          {
@@ -9480,7 +9693,9 @@ function _v2ItemValue(cat, it) {
     case 'jwt_tokens':             return it.token || v || '';
     case 'directory_listings':     return it.path || it.url || v || '';
     case 'organizations':          return it.name || v || '';
-    case 'linked_documents':       return it.url || v || '';
+    // The address of the document, its host with it: the same /robots.txt
+    // of ten hosts is ten documents.
+    case 'linked_documents':       return it.address || it.url || v || '';
     case 'html_comments':          return (it.comment || '').slice(0, 200);
     case 'meta_info':              return (it.content || '').slice(0, 200);
     case 'html_titles':            return (it.content || '').slice(0, 200);
@@ -9505,7 +9720,8 @@ function _v2ItemValue(cat, it) {
     }
     case 'status_pages':           return it.pivot_url || it.slug || v || '';
     case 'job_boards':             return it.pivot_url || ((it.platform || '') + '/' + (it.slug || ''));
-    case 'auth_providers':         return it.pivot_url || ((it.platform || '') + '/' + (it.tenant || ''));
+    // The account the page names, not a console address made from it.
+    case 'auth_providers':         return it.platform ? it.platform + (it.tenant ? '/' + it.tenant : '') : (v || '');
     case 'cookie_consent':         {
       const plat = it.platform || ''; const acct = it.account_id || '';
       if (plat && acct) return plat + ':' + acct;
@@ -9556,6 +9772,13 @@ function _writtenValue(f) {
   return field && String((f.metadata || {})[field] || '').length > length && !v.endsWith('…') ? v + '…' : v;
 }
 
+// The value these categories had before, which the highlights of a report
+// saved then still name: its rows keep their level, and the highlight its rows.
+function _v2ValueBefore(cat, it) {
+  const v = cat === 'endpoints' ? it.path : cat === 'linked_documents' ? it.url : cat === 'auth_providers' ? it.pivot_url : null;
+  return v && v !== _v2ItemValue(cat, it) ? String(v) : null;
+}
+
 /* ===== v2 → legacy view-results adapter ===== */
 function v2BuildLegacyFindings(job) {
   const results = job.results || {};
@@ -9593,8 +9816,8 @@ function v2BuildLegacyFindings(job) {
       if (it == null) continue;
       const isStr = typeof it === 'string';
       const value = isStr ? it : _v2ItemValue(cat, it);
-      const key = cat + '::' + value;
-      const sev = sevByCatValue.get(key) || sevByCategory.get(cat) || null;
+      const key = cat + '::' + value, was = isStr ? null : _v2ValueBefore(cat, it);
+      const sev = sevByCatValue.get(key) || (was != null && sevByCatValue.get(cat + '::' + was)) || sevByCategory.get(cat) || null;
       const f = {
         id: synthId++,  // synthesised so row click handlers can look it up
         category: cat,
@@ -9625,6 +9848,8 @@ function v2BuildLegacyDomainInfo(job, findings) {
     total_findings: findings.length,
     findings_summary: summary,
     scanMeta: meta,
+    // The categories its results hold a list for (_r2Searched).
+    known: job.results ? Object.keys(job.results).filter(c => c !== 'highlights') : null,
     crawl: {
       status: 'done',
       total_snapshots: meta.snapshots_analyzed || 0,
@@ -9641,10 +9866,12 @@ function v2BuildLegacyDomainInfo(job, findings) {
 // preflight is instant and the enumeration is not redone from zero.
 // Deliberate re-scan: bypass the "already scanned" guardrail so a denser/fresh
 // scan actually runs even though a scan of this domain already exists.
-let _forceRescan = false;
+// The domain it was asked for, in the form loadScope gives scopeDomain: a
+// scan of another domain is not forced.
+let _forceRescan = '';
 function scanMore(domain) {
   if (!domain) return;
-  _forceRescan = true;
+  _forceRescan = _scanHost(domain);
   location.hash = '#/scope/' + encodeURIComponent(domain);
 }
 
@@ -9662,10 +9889,24 @@ const REPORT2_SCOPE = Object.keys(CAT_DESCRIPTIONS); // the canonical category l
 // analytics_ids is always empty once merged into analytics_trackers, and a
 // category that collects personal data only counts when this report has
 // findings in it (the instance runs them only with PERSONAL_DATA_CATEGORIES).
-function _r2ScopeCats(byCat) {
+function _r2AllCats(byCat) {
   const has = byCat || (_r2 && _r2.byCat) || new Map();
   return REPORT2_SCOPE.filter(c => !MERGED_AWAY_CATS.has(c)
     && !(CAT_META[c] && CAT_META[c].personal && !(has.get(c) || []).length));
+}
+// Those this scan searched (meta.categories_searched); a scan saved before it
+// was recorded, those its results hold a list for. A category with findings
+// was searched, and all of them are when nothing says. An empty one that was
+// not searched is no proof that the site had none.
+function _r2Searched(info) {
+  const i = info || (_r2 && _r2.info) || {}, m = i.scanMeta || {};
+  return Array.isArray(m.categories_searched) ? m.categories_searched : (Array.isArray(i.known) ? i.known : null);
+}
+function _r2ScopeCats(byCat, info) {
+  const all = _r2AllCats(byCat), known = _r2Searched(info);
+  if (!known) return all;
+  const has = byCat || (_r2 && _r2.byCat) || new Map(), on = new Set(known);
+  return all.filter(c => on.has(c) || (has.get(c) || []).length);
 }
 // The categories that collect personal data stay out of every picker while
 // the instance does not run them.
@@ -9690,6 +9931,7 @@ let report2State = {
   filterCat: null,     // while the filter holds text: the one category it is restricted to, or null for all
   filterTier: null,    // the same, for the one tier chosen since
   showEmpty: false,    // rail: reveal the empty categories
+  showUnmatched: false, // rail: during a filter, reveal the categories without a match
   presence: 'all',     // 'all', or a key of R2_STATE
   period: null,        // {from, to} in years, or null for the whole span
   sort: { col: 'level', dir: 'asc' },
@@ -9706,6 +9948,13 @@ let report2State = {
 };
 let _r2 = { findings: [], info: null, byCat: new Map(), found: [], empty: [], job: null, lo: 0, hi: 0 };
 
+// A scan saved before the captures of a value were recorded (no table of
+// pages, no meta.last_read) counted its occurrences on the pages read, up to
+// several times the pages: its column says what it counted.
+function _r2OccWord() {
+  const job = _r2.job, m = (job && job.meta) || {};
+  return t(job && !Array.isArray(job.pages) && !m.last_read ? 'rp.col.occs' : 'rp.col.occ');
+}
 function _r2Chip(f) {
   const m = f.metadata, col = _r2.noteCol;
   if (!m || typeof m !== 'object') return '';
@@ -9798,7 +10047,7 @@ function _r2DomainRows(list) {
     + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
     + `<th scope="col" class="c-first">${esc(t('rp.col.first_s'))}</th>`
     + `<th scope="col" class="c-last">${esc(t('rp.col.last_s'))}</th>`
-    + `<th scope="col" class="c-occ t-right">${esc(t('rp.col.occ'))}</th>`
+    + `<th scope="col" class="c-occ t-right">${esc(_r2OccWord())}</th>`
     + `<th scope="col" class="c-links">${esc(t('out.links'))}</th>`
     + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th>`
     + `</tr></thead>`;
@@ -9861,7 +10110,7 @@ function renderReport2(info, findings, job) {
   const found = [...byCat.keys()].filter(c => byCat.get(c).length && !MERGED_AWAY_CATS.has(c))
     .sort((a, b) => _r2TierRank(a) - _r2TierRank(b) || first(a) - first(b) || atTier(b) - atTier(a) || byCat.get(b).length - byCat.get(a).length
       || REPORT2_SCOPE.indexOf(a) - REPORT2_SCOPE.indexOf(b));
-  const empty = _r2ScopeCats(byCat).filter(c => !byCat.has(c) || !byCat.get(c).length);
+  const empty = _r2ScopeCats(byCat, info).filter(c => !byCat.has(c) || !byCat.get(c).length);
   // Co-occurrence: group findings by the archived page that introduced them, so a
   // row can reveal what else was seen on the same page (source_page_id).
   const byPage = new Map();
@@ -10041,6 +10290,7 @@ function report2OpenTier(tier) {
   _r2SyncUrl(true);
 }
 function report2ToggleEmpty() { report2State.showEmpty = !report2State.showEmpty; report2RenderRail(); }
+function report2ToggleUnmatched() { report2State.showUnmatched = !report2State.showUnmatched; report2RenderRail(); }
 function report2Filter(v) {
   report2State.filter = v || '';
   if (!_r2Query()) report2State.filterCat = null;
@@ -10056,6 +10306,11 @@ function report2Filter(v) {
 }
 // The strata follow the search too, once the typing pauses.
 const _r2StrataSoon = _debounce(() => report2RenderStrata(), 200);
+// Typed in the field: the state at once, the report drawn again once the
+// typing pauses, not at every letter. Drawn from the state then, not from
+// the letter typed: a clear or a term added meanwhile is not undone.
+const _r2FilterLater = _debounce(() => report2Filter(report2State.filter), 120);
+function report2FilterSoon(v) { report2State.filter = v || ''; _r2FilterLater(); }
 // The fields noted in this report, under the syntax: a click starts one.
 function report2QueryFields() {
   const box = document.getElementById('r2-qfields');
@@ -10133,9 +10388,14 @@ function _r2FromTop() {
   const by = main.getBoundingClientRect().top - over.getBoundingClientRect().bottom;
   if (by < -1) window.scrollTo({ top: window.scrollY + by, behavior: 'instant' });
 }
+// The sheet or the detail over the page on a phone (_r2LayerOpened): the step
+// back that takes its entry out of the history, and what waits for it.
+const _r2Layer = { back: false, after: null };
 // push: a new entry (category, view, tab), so Back returns to the previous
 // one. Otherwise the current entry is rewritten (typing in the filter).
 function _r2SyncUrl(push) {
+  // The step back over a layer just closed comes first (_r2LayerClosed).
+  if (_r2Layer.back) { _r2Layer.after = () => _r2SyncUrl(push); return; }
   if (push) _r2FromTop();
   if (IS_EXPORT || !_r2.job || !publicScanUrlId || _r2.job.url_id !== publicScanUrlId) return;
   const here = _scanRoute(location.hash);
@@ -10191,7 +10451,9 @@ function _r2RestoreFromUrl() {
   if (!_r2CatOk(report2State.openCat)) report2State.openCat = '__all__';
   _r2PickFromUrl();
   report2Render();
-  Crossscan.openAt();
+  // The inventory's filters came back with the address: its exports too.
+  _urlsExportLinks();
+  _r2OpenAt();
   return true;
 }
 function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
@@ -10199,7 +10461,7 @@ function _r2Query() { return (report2State.filter || '').trim().toLowerCase(); }
    its category by key and by both names, to its state and level by the words
    of both languages, and to a plain word by its value and by whatever the
    extractor noted beside it: a role, a version, the context of a name. */
-const _QUIET_FIELDS = new Set(['quiet_pages', 'first_seen', 'last_seen', 'occurrences', 'source_url', 'source_page_id', 'pages', 'proof', 'presence', 'presence_at', 'unread', 'appeared', 'sources']);
+const _QUIET_FIELDS = new Set(['quiet_pages', 'first_seen', 'last_seen', 'occurrences', 'source_url', 'source_page_id', 'pages', 'proof', 'presence', 'presence_at', 'unread', 'appeared', 'appeared_after', 'sources']);
 const R2_STATE_WORDS = { removed: ['removed', 'retiree', 'retire'], quiet: ['quiet', 'not-captured-since', 'pas-recapturee', 'ancienne'],
   live: ['present', 'live', 'there', 'la', 'presente', 'encore-la'], page_gone: ['page_gone', 'page-gone', 'page-disparue', 'disparue'],
   unread: ['unread', 'not-read-again', 'non-relue'], gone: ['gone', 'undetermined', 'unknown', 'indetermine', 'sans-preuve', 'no-proof'] };
@@ -10233,9 +10495,10 @@ const _r2Read = {
   facet: (f, name) => (name === 'id'
     ? _r2Links().of[_r2.idx.get(f)].map(g => Pivots.named(g.key)).concat(f.metadata && f.metadata.id ? [String(f.metadata.id)] : [])
     : Pivots.facet(f, name)),
-  sharing: (words) => {
-    const on = new Set();
-    for (const f of _r2.findings) if (words.some(w => Query.fold(f.value).includes(w))) for (const p of _r2PagesOf(f)) on.add(p.n);
+  // "with:=v" is seen beside the value v, not beside every value holding it.
+  sharing: (words, whole, re) => {
+    const on = new Set(), is = re ? (v) => re.test(v) : (v) => { const s = Query.fold(v); return words.some(w => (whole ? s === w : s.includes(w))); };
+    for (const f of _r2.findings) if (is(f.value)) for (const p of _r2PagesOf(f)) on.add(p.n);
     return on;
   },
 };
@@ -10317,17 +10580,20 @@ function _r2Captures(f) { return f.metadata && f.metadata.pages ? _r2PagesOf(f).
    told by date, as it was: live when it reaches the last month of the scan. */
 const R2_PRESENCE = { present: 'live', quiet: 'quiet', removed: 'removed', page_gone: 'page_gone', unread: 'unread' };
 function _r2IsRemoved(f) { return !!(f.metadata && f.metadata.presence === 'removed'); }
+// A value the capture index lists and no page read shows (index_only, a
+// subdomain): nothing is known of it but that.
+const _r2IndexOnly = (f) => !!(f.metadata && f.metadata.index_only === true);
 function _r2State(f) {
+  if (_r2IndexOnly(f)) return 'gone';
   const said = f.metadata && f.metadata.presence;
   if (said && R2_PRESENCE[said]) return R2_PRESENCE[said];
   if (_r2.dated) return 'gone';
   const b = _r2Month(f.last_seen);
   return b != null && b >= _r2.globalHi ? 'live' : 'gone';
 }
-function _r2IsLive(f) { return _r2State(f) === 'live'; }
-// The month a value was found missing: that of the proof, not of its last
-// sight, which can be years before.
-function _r2GoneMonth(f) { return _r2IsRemoved(f) ? _r2Month((f.metadata && f.metadata.presence_at) || f.last_seen) : null; }
+// The month a value left, read again without it or its page gone: that of
+// the proof, not of its last sight, which can be years before.
+function _r2LeftMonth(f) { return _r2IsRemoved(f) || _r2State(f) === 'page_gone' ? _r2Month((f.metadata && f.metadata.presence_at) || f.last_seen) : null; }
 // The capture that settles the state, as a link: one of those read, or an
 // address of the archive this scan did not read.
 function _r2Proof(f) {
@@ -10337,12 +10603,19 @@ function _r2Proof(f) {
 }
 // The state in a sentence, with its dates.
 function _r2StateSay(f) {
+  if (_r2IndexOnly(f)) return t('rp.index_only.say');
   const m = f.metadata || {}, st = _r2State(f), at = m.presence_at || '';
   if (!at) return t(R2_STATE[st].tip);
   // Read again without the value, but not to the end of what the archive
   // holds: missing then, and nothing is proved of since.
-  const seen = _r2PagesOf(f).reduce((k, p) => (p.ts > k ? p.ts : k), '');
-  const key = st === 'unread' && seen && at.replace(/-/g, '') > seen.slice(0, 8) ? 'unread_missing' : st;
+  const seen = _r2PagesOf(f).reduce((k, p) => (p.ts > k ? p.ts : k), ''), on = at.replace(/-/g, ''), last = seen.slice(0, 8);
+  let key = st;
+  // The capture of the proof shows the value when its number is among the
+  // value's pages; without one, a reading later than every sighting does not.
+  // A value on several pages can be seen on another after that date.
+  if (st === 'unread' && !(typeof m.proof === 'number' ? _r2PagesOf(f).some(p => p.n === m.proof) : !(seen && on > last))) key = seen && on < last ? 'unread_elsewhere' : 'unread_missing';
+  else if (st === 'live' && seen && last > on) key = 'live_elsewhere';
+  else if (st === 'page_gone' && _r2GoneOld()) key = 'page_gone_old';
   const say = t('pres.say.' + key) + (m.quiet_pages ? ' ' + t('pres.say.quiet_pages').replace('{q}', nfmt(m.quiet_pages)) : '');
   return _plural(say.replace('{l}', f.last_seen || '').replace('{d}', at).replace('{n}', nfmt(m.unread || 0)));
 }
@@ -10350,6 +10623,10 @@ function _r2ApplyPresence(list) {
   const p = report2State.presence;
   return p === 'all' ? list : list.filter(f => _r2State(f) === p);
 }
+// Up to extractor 2 (extractor/version.py), a redirect from its own address
+// also made a page gone: a report made then, reopened or imported, says so.
+const R2_GONE_BY_ERROR_SINCE = 3;
+function _r2GoneOld() { return !(((_r2.info && _r2.info.scanMeta) || {}).extractor >= R2_GONE_BY_ERROR_SINCE); }
 // A level by its word in the reader's language; the key stays LEAK, PIVOT...
 function _tierName(tier) { return t('lvl.' + String(tier).toLowerCase()); }
 // Every state a value can be in, in the order of the rail: its shape, its word,
@@ -10359,7 +10636,7 @@ const R2_STATE = {
   live: { cls: 'present', label: 'rp.st.live', tip: 'pres.live_t', rank: 4 },
   quiet: { cls: 'quiet', label: 'rp.st.quiet', tip: 'pres.quiet_t', rank: 2 },
   removed: { cls: 'removed', label: 'rp.st.removed', tip: 'pres.removed_t', rank: 0 },
-  page_gone: { cls: 'pagegone', label: 'rp.st.page_gone', tip: 'pres.page_gone_t', rank: 1 },
+  page_gone: { cls: 'pagegone', label: 'rp.st.page_gone', get tip() { return _r2GoneOld() ? 'pres.page_gone_old_t' : 'pres.page_gone_t'; }, rank: 1 },
   unread: { cls: 'unread', label: 'rp.st.unread', tip: 'pres.unread_t', rank: 3 },
   gone: { cls: 'undet', label: 'rp.st.gone', tip: 'pres.gone_t', rank: 5 },
 };
@@ -10447,7 +10724,7 @@ function _r2CatRows(cat) {
   const ok = _r2Query() ? _r2Matcher() : null;
   const on = _r2InForce().pick, pick = on && on.cat === cat ? on.values : null;
   return all.filter(f => _r2InPeriod(f)
-    && (!pick || pick.has(f.value))
+    && (!pick || pick.has(f.value) || (f.metadata && typeof f.metadata === 'object' && pick.has(_v2ValueBefore(cat, f.metadata))))
     && (!ok || ok(f)));
 }
 // The categories the current view lists, and their rows in order.
@@ -10521,10 +10798,7 @@ function report2Sort(col) {
 /* ---- Common Crawl in a report ----
    A scan that read Common Crawl says, value by value, which archive saw it
    (finding.sources): a small W or CC beside the value, the detail by archive
-   in the panel. Its provenance link is then an index lookup, not a replay:
-   Common Crawl has no page to open, it answers with the record's place. */
-const CC_RECORD_RE = /^https:\/\/index\.commoncrawl\.org\//;
-function _r2IsCcRecord(u) { return CC_RECORD_RE.test(String(u || '')); }
+   in the panel. */
 function _r2CcScan(m) {
   m = m || (_r2.info && _r2.info.scanMeta) || {};
   return (Array.isArray(m.sources) && m.sources.includes('commoncrawl')) || m.source === 'commoncrawl' || m.source === 'both';
@@ -10608,17 +10882,24 @@ function _r2Announce(text) {
   live.textContent = _r2Quiet ? '' : text;
 }
 // An open menu (<details class="wt-menu">) closes on Escape, on an outside
-// click and once one of its items is chosen.
+// click and once one of its items is chosen. The focus that was in it goes
+// back to its button: it went with the item, to the top of the page.
 function wtMenuDismiss(ev) {
   document.querySelectorAll('details.wt-menu[open]').forEach(d => {
     if (ev.type === 'keydown' ? ev.key === 'Escape' : (!d.contains(ev.target) || ev.target.closest('.wt-menu-pop :is(a, .wt-menu-b)'))) {
+      const inside = d.contains(document.activeElement);
       d.open = false;
-      if (ev.type === 'keydown') d.querySelector('summary')?.focus();
+      if (ev.type === 'keydown' || inside) d.querySelector('summary')?.focus();
     }
   });
 }
 document.addEventListener('click', wtMenuDismiss);
 document.addEventListener('keydown', wtMenuDismiss);
+// And when the keyboard leaves it: open, it covered the list Tab went on in.
+// A choice that draws the menu again gives the focus back inside it.
+document.addEventListener('focusin', (e) => {
+  document.querySelectorAll('details.wt-menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
 
 function report2SetPresence(v) { report2State.presence = v === report2State.presence ? 'all' : v; report2State.rows = {}; report2Render(); _r2SyncUrl(true); }
 
@@ -10811,7 +11092,7 @@ function _r2Refocus(key, fallback) {
 // and the head of the table stick just under it.
 function _r2MeasureQuery() {
   const q = document.getElementById('r2-query'), r = document.getElementById('report2');
-  if (q && r && q.offsetHeight) r.style.setProperty('--q-h', q.offsetHeight + 'px');
+  if (q && r && q.offsetHeight) document.documentElement.style.setProperty('--q-h', q.offsetHeight + 'px');
   _r2ViewsEdge(true);
 }
 /* On a phone the views run past the edge of the screen: the side that holds
@@ -10883,7 +11164,9 @@ function report2RenderStrata() {
   if (!m) { box.innerHTML = ''; return; }
   const by = new Map();
   for (const f of rows) if (_r2RowTier(f) === 'LEAK') { const a = _r2Month(f.first_seen); if (a != null) by.set(a, (by.get(a) || 0) + 1); }
-  const lane = [...by].sort((x, y) => x[0] - y[0]).map(([mi, n]) => ({ m: mi, n,
+  // A mark lists by a search, which a highlight open does not narrow: under
+  // one, it would count rows it does not list. No marks then.
+  const lane = _r2InForce().pick ? null : [...by].sort((x, y) => x[0] - y[0]).map(([mi, n]) => ({ m: mi, n,
     title: t(n === 1 ? 'st.leak1' : 'st.leaks').replace('{n}', nfmt(n)).replace('{m}', _monthName(firstMonthStr(mi))) }));
   // What the site ran on, when it changed: named under the drawing, each name
   // a filter on its years. A history without a cut says nothing.
@@ -10901,12 +11184,16 @@ function report2RenderStrata() {
     });
   const pick = (y0, y1) => { const q = report2State.period; if (q && q.from === y0 && q.to === y1) report2SetPeriod(); else report2SetPeriod(y0, y1); };
   Strata.bind(box, m, { tip: _strataTip,
-    onMark: (mi) => { const s = report2State;
-      if (_r2Query()) s.filterTier = 'LEAK'; else { s.tier = 'LEAK'; s.openCat = '__all__'; }
-      s.filterCat = null; s.pick = null; s.view = 'cats';
-      report2SetPeriod(Math.floor(mi / 12), Math.floor(mi / 12)); },
+    onMark: _r2LeakMark,
     // The same years again lift the choice.
     onEra: (k) => { const e = eras[k]; if (e) pick(e.y0, e.y1); }, onPick: pick });
+}
+// A mark under the strata pressed: the leaks first seen that month, among
+// the rows it counted. The year of the mark kept every leak on record then.
+function _r2LeakMark(mi) {
+  _r2KeepOpen();
+  report2State.period = null; report2State.view = 'cats';
+  report2AddQuery('level:leak new:' + firstMonthStr(mi));
 }
 // The parts of the history of the site (eras.js), worked out once.
 function _r2Eras() {
@@ -10915,11 +11202,12 @@ function _r2Eras() {
 // Values on record per year: how many of the report's values were seen at
 // some point of each year. The archive's own captures per year are not in a
 // report (an addition to the server, A5 in the audit), so this is what the
-// card can honestly draw: a year without a single value is hatched.
+// card can honestly draw: a year without a single value is hatched. A value
+// whose page is gone is counted apart from one read again without it.
 function _r2YearCounts(rows) {
   const lo = Math.floor(_r2.globalLo / 12), hi = Math.floor(_r2.globalHi / 12);
   const n = Math.max(1, hi - lo + 1);
-  const alive = new Array(n).fill(0), up = new Array(n).fill(0), down = new Array(n).fill(0);
+  const alive = new Array(n).fill(0), up = new Array(n).fill(0), down = new Array(n).fill(0), gone = new Array(n).fill(0);
   for (const f of rows) {
     const a = _r2Month(f.first_seen);
     if (a == null) continue;
@@ -10927,10 +11215,10 @@ function _r2YearCounts(rows) {
     const ya = Math.floor(a / 12) - lo, yb = Math.floor((b == null ? a : b) / 12) - lo;
     for (let y = Math.max(0, ya); y <= Math.min(n - 1, yb); y++) alive[y] += 1;
     if (ya >= 0 && ya < n) up[ya] += 1;
-    const gone = _r2GoneMonth(f), yd = gone == null ? -1 : Math.floor(gone / 12) - lo;
-    if (yd >= 0 && yd < n) down[yd] += 1;
+    const left = _r2LeftMonth(f), yd = left == null ? -1 : Math.floor(left / 12) - lo;
+    if (yd >= 0 && yd < n) (_r2IsRemoved(f) ? down : gone)[yd] += 1;
   }
-  return { lo, hi, n, alive, up, down };
+  return { lo, hi, n, alive, up, down, gone };
 }
 /* A scan cut short by its download time: how many of the chosen pages it
    read, why it stopped, and what reads the rest, in plain words. The
@@ -10959,7 +11247,13 @@ function _partialScanText(m) {
    scan from before keys, keeps the server's English. The detail is a few
    values, shown as they are. */
 function _r2HlChange(c) {
-  return `${c.technology || ''} ${t(c.change === 'removed' ? 'hl.ch.removed' : 'hl.ch.appeared')} ${c.month || ''}`.trim();
+  // A technology removed was last seen in `month`, and its page read without
+  // it in `by`: "removed 2015-06" said it went the month it was last there.
+  if (c.change === 'removed') {
+    return t(c.by ? 'hl.ch.removed_between' : 'hl.ch.seen_until').replace('{t}', c.technology || '')
+      .replace('{month}', c.month || '').replace('{by}', c.by || '').trim();
+  }
+  return `${c.technology || ''} ${t('hl.ch.appeared')} ${c.month || ''}`.trim();
 }
 function _r2HlFill(tpl, params) {
   return tpl.replace(/\{(\w+)\}/g, (m, name) => {
@@ -11006,16 +11300,24 @@ function report2MarksHTML() {
     const say = esc(_r2HlText(h, 'title'));
     return `<tr><td class="c-lvl">${_r2TierTag(tier)}</td>`
       + `<td class="mk-t">${cat && _r2.byCat.has(cat) ? `<button type="button" class="mk-go" data-fk="hl:${Number(i)}" onclick="report2Pick(${Number(i)})">${say}</button>` : say}</td>`
-      + `<td class="mk-v">${vals.length ? vals.slice(0, 3).map(v => `<code>${esc(_r2Short(v, 70))}</code>`).join('') + (vals.length > 3 ? `<span class="mk-n">${esc(t('rp.hl.others').replace('{n}', nfmt(vals.length - 3)))}</span>` : '') : esc(h.detail || '')}</td>`
+      + `<td class="mk-v">${vals.length ? vals.slice(0, 3).map(v => `<code>${esc(_r2Short(v, 70))}</code>`).join('') + (vals.length > 3 ? `<span class="mk-n">${esc(_plural(t('rp.hl.others').replace('{n}', nfmt(vals.length - 3))))}</span>` : '') : esc(h.detail || '')}</td>`
       + `<td class="mk-d">${esc(_r2HlText(h, 'tip'))}</td></tr>`;
   };
   return `<div class="dt-wrap"><table class="dt mk"><thead><tr><th scope="col">${esc(t('rp.tok.tier'))}</th><th scope="col">${esc(t('rp.tok.pick'))}</th><th scope="col">${esc(t('rp.hl.values'))}</th><th scope="col">${esc(t('rp.hl.next'))}</th></tr></thead><tbody>${hs.map(row).join('')}</tbody></table></div>`;
 }
 
+// "12 empty categories": "searched" only where the scan recorded what it searched.
+function _r2EmptyCatsText() {
+  const n = _r2.empty.length, searched = Array.isArray(((_r2.info || {}).scanMeta || {}).categories_searched);
+  return _plural(n + ' ' + t(searched ? (n === 1 ? 'rp.empty_cat1_s' : 'empty categories (searched)') : (n === 1 ? 'rp.empty_cat1' : 'rp.empty_cats')));
+}
+
 /* ---- The rail, grouped by tier ----
    One line per category with findings, under the heading of its tier; the
    heading opens every category of the tier. Counts follow the filters in
-   force, so the rail says where the matches are. */
+   force, so the rail says where the matches are: during a filter, the
+   categories without a match leave their tier for one folded line at the
+   end, and a tier left with none keeps its heading at 0. */
 function report2RenderRail() {
   const rail = document.getElementById('r2-rail');
   if (!rail) return;
@@ -11029,6 +11331,8 @@ function report2RenderRail() {
   // The rows of a category at its group's level, beside its total when only
   // part of them reach it ("3 / 471").
   const atLevel = (c) => kept.get(c).filter(_r2RowAtGroup).length;
+  // The category the search is narrowed to stays in its place, even at 0.
+  const off = new Set(filtering ? _r2.found.filter(c => !count(c) && force.cat !== c) : []);
   const link = (c) => {
     const n = count(c);
     const k = atLevel(c);
@@ -11068,17 +11372,22 @@ function report2RenderRail() {
       + `<div class="r2-rgh${on ? ' on' : ''}" role="button" tabindex="0" data-fk="tier:${tier}" aria-pressed="${on}" onclick="report2OpenTier(${jsArg(tier)})" onkeydown="report2KeyActivate(event)">`
       + `<span class="shape" aria-hidden="true"></span><span class="r2-rgw">${esc(_tierName(tier))}</span>`
       + `<span class="r2-rgn">${nfmt(n)}</span></div>`
-      + cats.map(link).join('') + `</div>`;
+      + cats.filter(c => !off.has(c)).map(link).join('') + `</div>`;
   }).join('');
+  // Words that hold on one line of the rail, the last it shows at 1440x900:
+  // among the categories, the number is theirs.
+  const unmatched = off.size ? `<div role="button" tabindex="0" data-fk="rail-unmatched" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showUnmatched}" onclick="report2ToggleUnmatched()">${icon(s.showUnmatched ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${esc(t('rp.rail.unmatched').replace('{n}', nfmt(off.size)))}</div>`
+    + (s.showUnmatched ? `<div class="r2-emptylist">${[...off].map(link).join('')}</div>` : '') : '';
   rail.innerHTML =
-    `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('Categories'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
+    `<div class="r2-sheet-h"><h2 id="r2-sheet-title">${esc(t('rp.filters'))}</h2><button type="button" class="btn btn-ghost btn-icon" data-fk="sheet-close" onclick="report2Sheet(false)" aria-label="${escAttr(t('rp.close'))}">${icon('x')}</button></div>`
     + `<div role="button" tabindex="0" data-fk="rail-all" onkeydown="report2KeyActivate(event)" class="r2-rall${allOn ? ' on' : ''}" onclick="report2OpenCat('__all__', true)"><span class="r2-rname">${esc(t('rp.all'))}</span><span class="r2-c">${nfmt(total)}</span></div>`
     + (_r2.states.size ? `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('Filter by presence'))}"><div class="r2-rgt">${esc(t('rp.col.state'))}</div>${Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(state).join('')}${Hints.states()}</div>` : '')
     + Watch.rail(kept)
     + Crossscan.rail(kept)
     + _caseRail(kept)
     + groups
-    + (_r2.empty.length && !_r2NothingRead() ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${_r2.empty.length} ${t('empty categories (searched)')}</div>` : '')
+    + unmatched
+    + (_r2.empty.length && !_r2NothingRead() ? `<div role="button" tabindex="0" data-fk="rail-empty" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${!!s.showEmpty}" onclick="report2ToggleEmpty()">${icon(s.showEmpty ? 'chevron-down' : 'chevron-right', 'ic-sm')} ${esc(_r2EmptyCatsText())}</div>` : '')
     + (s.showEmpty ? `<div class="r2-emptylist">${_r2.empty.map(emptyLink).join('')}</div>` : '');
   // The button that opens the rail as a sheet on a phone names where one is.
   const btn = document.getElementById('r2-catbtn');
@@ -11086,7 +11395,9 @@ function report2RenderRail() {
     const where = force.cat ? catLabel(force.cat) : (force.tier ? _tierName(force.tier) : t('rp.filters'));
     btn.innerHTML = `${icon('table', 'ic-sm')}<span>${esc(where)}</span><span class="r2-c">${nfmt(_r2List().rows.length)}</span>${icon('chevron-down', 'ic-sm')}`;
   }
-  _r2Refocus(fk);
+  // A line that went into the fold leaves the focus on the fold.
+  const folded = /^cat:/.test(fk || '') && off.has(fk.slice(4).replace(/:domains$/, ''));
+  _r2Refocus(fk, folded ? '[data-fk="rail-unmatched"]' : null);
 }
 // The case file in the rail, once there is one: each line is a term of the
 // search, added or taken back.
@@ -11098,9 +11409,15 @@ function _caseRail(kept) {
   const line = (piece, label, k) => { const on = has.includes(piece);
     return `<button type="button" class="r2-rlink${on ? ' on' : ''}${k ? '' : ' scrub-empty'}" data-fk="case-r:${piece.replace(/[^a-z]/g, '-')}" aria-pressed="${on}" onclick="report2AddQuery(${jsArg(piece)})"><span class="r2-rname">${esc(t(label))}</span><span class="r2-c">${nfmt(k)}</span></button>`; };
   const w = LANG === 'fr' ? { f: 'dossier:', check: 'verifier', kept: 'retenue', aside: 'ecartee' } : { f: 'review:', check: 'check', kept: 'kept', aside: 'aside' };
+  // What was decided of values this scan does not have: another writing of
+  // them, or a scan that read other pages. Said, never put on another value.
+  // Not in a saved report: its reader is not the one who decided.
+  const lost = _r2.case.readOnly ? [] : _r2.caseLost || (_r2.caseLost = _r2.case.lost(_r2.findings));
+  const said = (x) => [x.s ? t('cf.' + x.s) : '', String(x.t || '').slice(0, 10), x.n ? _r2Short(x.n, 200) : ''].filter(Boolean).join(' · ');
   return `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('cf.title'))}"><div class="r2-rgt" title="${escAttr(t('cf.where'))}">${esc(t('cf.title'))}</div>`
     + CaseFile.STATES.map(s => line(w.f + w[s], 'cf.' + s, n[s])).join('') + (n.note ? line(w.f + 'note', 'cf.noted', n.note) : '')
-    + (n.aside ? line('-' + w.f + w.aside, 'cf.but_aside', n.all - n.aside) : '') + `</div>`;
+    + (n.aside ? line('-' + w.f + w.aside, 'cf.but_aside', n.all - n.aside) : '')
+    + (lost.length ? `<details class="r2-lost"><summary>${esc(_plural(t('cf.lost').replace('{n}', nfmt(lost.length))))}</summary><ul>${lost.slice(0, 100).map(x => `<li>${esc(said(x))}</li>`).join('')}</ul></details>` : '') + `</div>`;
 }
 /* On a phone the rail is a sheet over the page, opened from the query bar.
    A dialog while it is open: Escape closes it, Tab stays inside it (the page
@@ -11117,6 +11434,7 @@ function report2Sheet(open) {
     rail.setAttribute('aria-modal', 'true');
     rail.setAttribute('aria-labelledby', 'r2-sheet-title');
     wtDialogOpened(rail, () => report2Sheet(false), '.r2-rlink.on, .r2-rall.on');
+    _r2LayerOpened();
   } else if (!open && was) {
     rail.removeAttribute('role');
     rail.removeAttribute('aria-modal');
@@ -11124,9 +11442,46 @@ function report2Sheet(open) {
     wtDialogClosed(rail);
     // Opened another way than from its button (a shortcut): the button.
     if (_r2FocusLost()) _r2Focus(document.getElementById('r2-catbtn'));
+    _r2LayerClosed();
   }
 }
 function _r2SheetOpen() { return !!document.getElementById('r2-rail')?.classList.contains('is-open'); }
+
+/* On a phone the sheet of the rail and the detail of a value cover the
+   report: Back closes them before it leaves it, a second Back goes back.
+   Opening one adds an entry of the same address to the history, which a
+   close of another kind (its button, Escape, a choice) takes back. What the
+   report pushes meanwhile waits for that step back, or the step would undo
+   it. */
+const _r2FdCovers = () => !!document.getElementById('finding-drawer')?.classList.contains('open') && !_fdDocked();
+function _r2LayerOpened() {
+  // A phone only: a wider window keeps the report in view beside or under them.
+  if (IS_EXPORT || _r2Layer.off || !window.matchMedia('(max-width: 639px)').matches) return;
+  // Opened again before the step back over the last one: after it.
+  if (_r2Layer.back) { const a = _r2Layer.after; _r2Layer.after = () => { if (a) a(); if (_r2SheetOpen() || _r2FdCovers()) _r2LayerOpened(); }; return; }
+  if (history.state && history.state.wtOver) return;
+  try { history.pushState({ wtOver: 1 }, '', location.href); } catch (_) {}
+}
+// Also the entry of a layer that is no longer there: reached by Back from
+// another address, by Forward, or kept by a reload. Nothing to close there,
+// or the next Back would close nothing: one step back.
+function _r2LayerClosed() {
+  if (_r2Layer.back || !(history.state && history.state.wtOver) || _r2SheetOpen() || _r2FdCovers()) return;
+  _r2Layer.back = true;
+  history.back();
+}
+window.addEventListener('popstate', () => {
+  if (_r2Layer.back) { const after = _r2Layer.after; _r2Layer.back = false; _r2Layer.after = null; if (after) after(); return; }
+  if (history.state && history.state.wtOver) { _r2LayerClosed(); return; }
+  if (_r2SheetOpen()) report2Sheet(false);
+  if (_r2FdCovers()) closeFindingDrawer();
+});
+// A report opened on one of its values (?at=) is that address itself, not
+// a layer over it: Back leaves it.
+function _r2OpenAt() {
+  _r2Layer.off = true;
+  try { Crossscan.openAt(); } finally { _r2Layer.off = false; }
+}
 
 /* ---- URL inventory: the addresses the capture index lists ----
    Read from the scan's meta.urls (counts, years) and from GET /urls (the
@@ -11198,8 +11553,9 @@ function _urlsExportLinks() {
     a.hidden = !ok;
     if (ok) a.href = `/api/s/${uid}/${file}` + (qs ? '?' + qs : '');
   });
+  // An order is not a filter: the file holds every address all the same.
   const filt = document.getElementById('v2-exp-urls-filtered');
-  if (filt) filt.hidden = !ok || !qs;
+  if (filt) filt.hidden = !ok || !qs.replace(/(^|&)sort=[^&]*/, '');
 }
 
 function _urlDay(d) { return d ? String(d).slice(0, 10) : '…'; }
@@ -11448,7 +11804,11 @@ async function _urlsFetch(more) {
     const r = await fetch(API + '/api/s/' + encodeURIComponent(_r2.job.url_id) + '/urls?' + params.toString());
     if (seq !== _urls.seq) return;
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { _urls.error = t(r.status === 422 ? 'urls.err.filter' : 'urls.err'); _urls.key = key; _urlsDrawList(); return; }
+    // A refusal of the next page leaves the addresses loaded and their
+    // button. Of the first, it is not kept as the answer to those filters:
+    // asked again, they are fetched again. A filter the server rejects is.
+    if (!r.ok && more) { showToast(t('urls.err')); _urlsDrawList(); return; }
+    if (!r.ok) { _urls.error = t(r.status === 422 ? 'urls.err.filter' : 'urls.err'); _urls.key = r.status === 422 ? key : ''; _urlsDrawList(); return; }
     _urls.key = key;
     _urls.items = more ? _urls.items.concat(d.items || []) : (d.items || []);
     _urls.next = d.next_cursor || null;
@@ -11456,7 +11816,8 @@ async function _urlsFetch(more) {
     _urls.error = '';
   } catch (_) {
     if (seq !== _urls.seq) return;
-    _urls.error = t('urls.err'); _urls.key = key;
+    if (more) showToast(t('urls.err'));
+    else { _urls.error = t('urls.err'); _urls.key = ''; }
   }
   _urlsDrawList();
 }
@@ -11590,7 +11951,7 @@ function _cmpScans(d) {
 }
 // A value, which opens the report that holds it with the search set on it.
 function _cmpVal(v, uid, urls) {
-  const s = String(v == null ? '' : v), shown = `<code class="cmp-v">${esc(s.slice(0, 300))}</code>`;
+  const s = String(v == null ? '' : v), shown = `<code class="cmp-v">${esc(CaseExport.visible(s.slice(0, 300)))}</code>`;
   if (!uid || !s || s.length > 200 || s.includes('"')) return shown;
   const q = urls ? 'view=urls&uq=' + encodeURIComponent(s) : 'q=' + encodeURIComponent('"' + s + '"');
   return `<a href="#/s/${encodeURIComponent(uid)}?${q}">${shown}</a>`;
@@ -11630,7 +11991,7 @@ function _cmpRows(kind, list, urls, silent) {
       + `<td class="cmp-c-k">${esc(t('cmp.one.' + kind))}</td>`
       + `<td class="cmp-c-d t-date">${kind === 'changed' ? '' : esc((x.first_seen || '…') + ' → ' + (x.last_seen || '…'))}</td>`
       + `<td class="cmp-c-a">${kind === 'changed' ? _cmpChange(x.changes) : (x.absence ? _cmpAbsence(x.absence) : '')}</td></tr>`).join('')
-    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(t(silent ? (urls ? 'cmp.silent_u' : list[0].absence === 'other_extractor' ? 'cmp.silent_x' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest)))}</button></td></tr>` : '');
+    + (rest > 0 ? `<tr class="cmp-morerow"><td colspan="4"><button type="button" class="btn-link" data-g="${g}" onclick="cmpExpand(this)">${esc(_plural(t(silent ? (urls ? 'cmp.silent_u' : list[0].absence === 'other_extractor' ? 'cmp.silent_x' : 'cmp.silent') : 'cmp.others').replace('{n}', nfmt(rest))))}</button></td></tr>` : '');
 }
 // What appeared, what is absent with the reasons that say something first,
 // what changed, then in one folded line what the scans did not both read.
@@ -11685,8 +12046,10 @@ function _cmpUrls(u) {
   const tr = Object.entries(u.transitions || {}).sort((x, y) => (y[0] === 'live->removed') - (x[0] === 'live->removed') || y[1] - x[1]);
   const trs = !tr.length ? '' : `<table class="dt cmp-trs"><thead><tr><th scope="col">${esc(t('cmp.before'))}</th><th scope="col">${esc(t('cmp.after'))}</th><th scope="col" class="t-right">${esc(t('urls.h'))}</th></tr></thead><tbody>`
     + tr.map(([k, n]) => { const [from, to] = k.split('->'); return `<tr><td>${esc(t('urls.s.' + from))}</td><td>${esc(t('urls.s.' + to))}</td><td class="t-num">${nfmt(n)}</td></tr>`; }).join('') + `</tbody></table>`;
+  // Nothing that changed: no table of four headings and no line.
+  const moved = ['appeared', 'disappeared', 'changed'].some(k => (u.totals || {})[k]);
   return `<section class="tl-sec" id="cmp-urls"><div class="cmp-line is-head"><h2 class="r2-name" tabindex="-1">${esc(t('urls.h'))}</h2>${_cmpTotals(u.totals)}</div>`
-    + trs + `<div class="cmp-in">${_cmpTable(u, true)}</div>`
+    + trs + (moved ? `<div class="cmp-in">${_cmpTable(u, true)}</div>` : '')
     + (u.truncated ? `<p class="cmp-note">${esc(t('cmp.truncated'))} <button type="button" class="btn-link" onclick="compareAll('urls', this)">${esc(t('cmp.all'))}</button></p>` : '')
     + `</section>`;
 }
@@ -11763,12 +12126,15 @@ function report2RenderMain() {
     const m = (_r2.info && _r2.info.scanMeta) || {};
     // The pages read, not those chosen: a scan that got none searched nothing.
     const read = m.pages_scraped != null ? m.pages_scraped : m.snapshots_analyzed || 0;
-    const partial = !!(m.truncated || m.pages_unextracted);
+    const partial = _scanPartial(m) || !!m.pages_unextracted;
+    // How many categories, only where the scan recorded those it searched.
+    const c = Array.isArray(m.categories_searched) ? _r2ScopeCats().length : null;
+    const said = c == null ? 'rp.empty.any' : c === 1 ? 'rp.empty.cat1' : 'rp.empty.cats';
     main.innerHTML =
       `<div class="r2-noresults">
         ${icon('search', 'ic-lg')}
         <div class="r2-noresults-title">${t('No findings')}</div>
-        <div class="r2-noresults-sub">${esc(_r2NothingRead() ? t('rp.empty.nopage') : t('WayTrace searched all {c} categories across {n} archived pages and found nothing to extract.').replace('{c}', () => nfmt(_r2ScopeCats().length)).replace('{n}', () => nfmt(Number(read) || 0)))}</div>
+        <div class="r2-noresults-sub">${esc(_r2NothingRead() ? t('rp.empty.nopage') : _plural(t(said).replace('{c}', () => nfmt(c)).replace('{n}', () => nfmt(Number(read) || 0))))}</div>
         ${partial ? `<div class="r2-noresults-sub">${esc(t('rp.empty.partial'))}</div>` : ''}
       </div>`;
     _r2Fade(main);
@@ -11940,7 +12306,7 @@ function _r2Head() {
     last: () => _r2Th('last', t('rp.col.last_s'), 'c-last', t('rp.col.last')),
     trace: () => `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`,
     state: () => _r2Th('state', t('rp.col.state'), 'c-state'),
-    occ: () => _r2Th('occ', t('rp.col.occ'), 'c-occ t-right'),
+    occ: () => _r2Th('occ', _r2OccWord(), 'c-occ t-right'),
   };
   return `<thead><tr>`
     + `<th scope="col" class="c-sel"><input type="checkbox" class="r2-selall" aria-label="${escAttr(t('rp.sel.all'))}" onclick="report2SelectAll(event)"></th>`
@@ -11953,7 +12319,9 @@ const _R2_TD = {
   cat: (f) => `<td class="c-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}" title="${escAttr(catLabel(f.category) + ', ' + _tierName(_r2RowTier(f)))}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`,
   note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), word = _r2Word(f.category, _r2.noteCol, own), v = (word || own).replace(/_/g, word ? ' ' : '_'), w = _r2Short(v, 160);
     return `<td class="c-note"${w.length > 40 ? ` title="${escAttr(_r2Short(v, 600))}"` : ''}>${_R2_NOTE_CODE.has(_r2.noteCol) && !word ? `<code>${esc(w)}</code>` : esc(_r2.noteCol === 'type' ? w.replace(/_/g, ' ') : w)}</td>`; },
-  page: (f) => { const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
+  // In place of a page, where no page read shows the value.
+  page: (f) => { if (_r2IndexOnly(f)) return `<td class="c-page">${esc(t('rp.index_only'))}</td>`;
+    const u = _r2Read.pages(f)[0] || ''; return `<td class="c-page"${u ? ` title="${escAttr(_r2Short(u, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(u), 160))}</td>`; },
   first: (f) => `<td class="c-first t-date">${esc(f.first_seen || '·')}</td>`,
   // Where a row is not a line of cells, both dates are written here, as one
   // piece that no line cuts in two (styles.css); a value seen once has one.
@@ -11986,9 +12354,11 @@ function _r2Rows(list, from) {
       + `</tr>`;
   }).join('');
 }
-// The value, with the words of the search marked in it.
+// The value, with the words of the search marked in it. A control or a mark
+// that turns the direction of the line is written as its code: the page can
+// hold one to show another value than it has (CaseExport.visible).
 function _r2Mark(value) {
-  if (!_r2Query()) return esc(String(value == null ? '' : value));
+  if (!_r2Query()) return esc(CaseExport.visible(String(value == null ? '' : value)));
   _r2Matcher();
   return _r2MarkIn(value, _r2Q.words);
 }
@@ -12006,7 +12376,7 @@ function _r2Around(text, word, n) {
   return (from ? '…' : '') + s.slice(from, from + n) + (from + n < s.length ? '…' : '');
 }
 function _r2MarkIn(value, words) {
-  const v = String(value == null ? '' : value), low = Query.fold(v), hits = [];
+  const v = CaseExport.visible(String(value == null ? '' : value)), low = Query.fold(v), hits = [];
   for (const w of words) { const n = Query.fold(w), k = n ? low.indexOf(n) : -1; if (k >= 0) hits.push([k, k + n.length]); }
   if (!hits.length || low.length !== v.length) return esc(v);
   hits.sort((a, b) => a[0] - b[0]);
@@ -12064,6 +12434,13 @@ function _r2Grouped(rows) {
   } else {
     const at = new Map();
     for (const f of rows) for (const g of _r2GroupsOf(f, by)) { if (!at.has(g.key)) at.set(g.key, { g, list: [] }); at.get(g.key).list.push(f); }
+    // A value stands under the first page that showed it, and the filter of
+    // a page lists every value seen there: the heading says of how many.
+    if (by === 'page' || by === 'host') {
+      const seen = new Map();
+      for (const f of rows) for (const k of (by === 'page' ? _r2Read.pages(f) : _r2Read.hosts(f))) seen.set(k, (seen.get(k) || 0) + 1);
+      for (const o of at.values()) if (!o.g.last && seen.has(o.g.key)) o.g.of = seen.get(o.g.key);
+    }
     // Years run forward; everything else starts with the group that holds
     // most. What has nothing to be gathered by comes last.
     order = [...at.values()].sort((a, b) => (a.g.last ? 1 : 0) - (b.g.last ? 1 : 0)
@@ -12076,16 +12453,22 @@ function _r2GroupRow(g) {
   const n = g.of && g.of !== g.n ? t('rp.g.n_of').replace('{n}', nfmt(g.n)).replace('{m}', nfmt(g.of)) : t(g.n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(g.n));
   return `<tr class="r2-grow"><th scope="rowgroup" colspan="${_r2Cols()}"><span class="r2-gl">${g.code ? `<code>${esc(g.label)}</code>` : esc(g.label)}</span>`
     + (g.note ? `<span class="r2-gn">${esc(g.note)}</span>` : '') + `<span class="r2-gn">${esc(n)}</span>`
-    + (g.query ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(Query.term(g.query[0], g.query[1], g.query[2]))})">${esc(t('rp.g.only'))}</button>` : '')
+    + (g.query && !_r2InForce().pick ? `<button type="button" class="btn-link" onclick="report2OnlyGroup(${jsArg(Query.term(g.query[0], g.query[1], g.query[2]))})">${esc(t('rp.g.only'))}</button>` : '')
     + (_safeHref(g.href) ? `<a class="btn-link" href="${_safeHref(g.href)}" target="_blank" rel="noopener noreferrer">${esc(t('rp.fd.open'))}</a>` : '')
     + `</th></tr>`;
 }
-/* The sort as a choice, shown where the head of the table is not: the list,
-   the values alone, a narrow window. */
+/* The sort as a choice, beside the head of the table and where it is not:
+   the list, the values alone, a narrow window. The order by level is the one
+   no column shows, and says what comes next within a level: the captures in
+   one category, the categories in the order of the rail in a list of
+   several (_r2List), each by its captures. The order in force is always one
+   of the choices, even where its column is not (a list sorted by category,
+   then one category opened from it; ?sort=src), so the choice says it and
+   the order by level is one change away. */
 function _r2SortBy(kind) {
   const s = report2State.sort, note = kind !== '__list__' && _r2NoteCol(kind);
-  const names = [['level', t('rp.tok.tier')], ['occ', t('rp.col.occ')], ['value', t('rp.col.value')], ...(kind === '__list__' ? [['cat', t('rp.col.cat')]] : []), ...(note ? [['note', _noteName(note)]] : []),
-    ['first', t('rp.col.first')], ['last', t('rp.col.last')], ['state', t('rp.col.state')], ['page', t('rp.col.page')]];
+  const names = [['level', t(kind === '__list__' ? 'rp.sort.level_cat' : 'rp.sort.level')], ['occ', _r2OccWord()], ['value', t('rp.col.value')], ...(kind === '__list__' || s.col === 'cat' ? [['cat', t('rp.col.cat')]] : []), ...(note || s.col === 'note' ? [['note', note ? _noteName(note) : t('rp.g.fields')]] : []),
+    ['first', t('rp.col.first')], ['last', t('rp.col.last')], ['state', t('rp.col.state')], ['page', t('rp.col.page')], ...(s.col === 'src' ? [['src', t('rp.col.src')]] : [])];
   const way = t(s.dir === 'asc' ? 'rp.sort.asc' : 'rp.sort.desc');
   return `<span class="r2-sortby"><label>${esc(t('rp.sort'))} <select class="input input-sm" id="r2-sort" data-fk="sortby" onchange="report2Sort(this.value)">${names.map(([k, w]) => `<option value="${k}"${s.col === k ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`
     + `<button type="button" class="btn btn-ghost btn-icon btn-sm${s.dir === 'desc' ? ' is-desc' : ''}" data-fk="sortway" onclick="report2Sort(${jsArg(s.col)})" title="${escAttr(way)}" aria-label="${escAttr(way)}">${icon('arrow-up', 'ic-sm')}</button></span>`;
@@ -12106,6 +12489,16 @@ function _r2GroupOptions(kind) {
 // A term added to the search from anywhere in the report, or taken out when
 // it is already in it.
 function report2AddTerm(field, value, only) { report2AddQuery(Query.term(field, value), only); }
+// Words in the search put aside the category or the level open: what is to
+// narrow the rows of that list keeps it, as what was chosen during a search.
+function _r2KeepOpen() {
+  if (_r2Query()) return;
+  const s = report2State, on = _r2InForce();
+  s.filterCat = on.cat; s.filterTier = on.tier;
+}
+// "Only these" under the heading of a group: the rows of that group, in the
+// list it stands in.
+function report2OnlyGroup(piece) { _r2KeepOpen(); report2AddQuery(piece); }
 // only: alone on the whole report, instead of on top of the filters in force.
 function report2AddQuery(piece, only) {
   const s = report2State;
@@ -12128,6 +12521,9 @@ function _r2Table(list, kind, shown, multi) {
   _r2.noteCol = multi ? '' : _r2NoteCol(kind);
   _r2.cols = _r2ColsShown(!!multi);
   list = _r2.shownList = _r2Grouped(list);
+  // A value stands under each group it has: the rows to draw are counted
+  // on the list grouped, or a short list was cut in the middle of a group.
+  if (_r2.groupAt) shown = _r2RowsDrawn(kind, list.length);
   return `<div class="dt-wrap"><table class="dt findings${multi ? '' : ' is-onecat'}${_r2.cols.includes('note') ? ' has-note' : ''}">${_r2Head()}<tbody>`
     + _r2Rows(list.slice(0, shown))
     + _r2MoreRow(kind, shown, list.length, multi)
@@ -12139,7 +12535,7 @@ function _r2MoreRow(kind, shown, total, multi) {
 }
 
 // A value shortened for a name or a label, its cut marked.
-function _r2Short(v, n) { const s = String(v ?? ''); return s.length <= n ? s : s.slice(0, n - 1) + '…'; }
+function _r2Short(v, n) { const s = CaseExport.visible(String(v ?? '')); return s.length <= n ? s : s.slice(0, n - 1) + '…'; }
 // A value shortened for a narrow place always says it was: an ellipsis, and the
 // whole value on hover. A key cut silently at 42 characters looked complete.
 function _r2Cut(v, n, cls) {
@@ -12241,15 +12637,18 @@ function report2ShowMore(btn) {
 // is cut, otherwise how many match when a filter or a tab narrows it.
 function _r2ShownNote(shown, listed, total) {
   if (shown < listed) return _r2MoreText(shown, listed);
-  return listed !== total ? `${listed} ${t('shown')}` : '';
+  // Of how many: the count beside the name already says how many are listed.
+  return listed !== total ? _r2MoreText(listed, total) : '';
 }
 
 // Why a list is empty, and the one thing to do about it.
 function _r2EmptyRow() {
   const s = report2State;
-  const why = s.presence === 'live' ? t('none still present')
-    : s.presence === 'removed' ? t('none removed')
-    : s.presence === 'gone' ? t('nothing in this tab') : t('nothing matches the filter');
+  // The state is to blame only when nothing else narrows the list: with
+  // words or years, it is what they match that is missing.
+  const only = !_r2Query() && !s.period;
+  const why = only && s.presence === 'live' ? t('No value still there.')
+    : only && s.presence === 'removed' ? t('No value removed.') : t('Nothing matches the filter.');
   return `<div class="r2-emptystate">${esc(why)} <button type="button" class="btn-link" onclick="report2ClearAll()">${esc(t('rp.clear_all'))}</button>${Hints.loosen()}</div>`;
 }
 
@@ -12264,6 +12663,7 @@ function _r2ListHead(title, n, note, kind) {
     + _r2GroupOptions(kind)
     + `</select></label>`)
     + `<span role="button" tabindex="0" onkeydown="report2KeyActivate(event)" class="btn btn-ghost btn-sm r2-copycol" onclick="report2CopyCol(${jsArg(kind)}, event)">${icon('copy', 'ic-sm')} ${t('Copy column')}</span>`
+    + (sites ? '' : `<button type="button" class="btn btn-ghost btn-sm r2-copytable" onclick="report2CopyTable(${jsArg(kind)})">${icon('copy', 'ic-sm')} ${esc(t('cp.table'))}</button>`)
     + `<button class="btn btn-ghost btn-sm r2-kbhint" type="button" onclick="showKbHelp()">${esc(t('kb.hint'))}</button></span></div>`
     + (report2State.group === 'id' && !sites ? `<p class="r2-ddesc">${esc(t('rp.g.id_d'))}</p>` : '');
 }
@@ -12284,7 +12684,9 @@ function report2CatBlock(cat, isEmpty) {
     </div>` : ''}`;
 
   if (isEmpty) {
-    return `<div class="r2-catblock">${head}<div class="r2-emptystate">${t('Searched across every snapshot, found nothing in this category.')}</div></div>`;
+    // Said of the pages read, and only of a category this scan looked for.
+    const said = !_r2.empty.includes(cat) ? 'rp.cat.unsearched' : Array.isArray(((_r2.info || {}).scanMeta || {}).categories_searched) ? 'rp.cat.none_read' : 'rp.cat.none';
+    return `<div class="r2-catblock">${head}<div class="r2-emptystate">${esc(t(said))}</div></div>`;
   }
   // The category has findings, but none match the presence, period or text filter.
   if (!list.length) return `<div class="r2-catblock">${head}${_r2EmptyRow()}</div>`;
@@ -12359,6 +12761,8 @@ function report2RenderSelbar() {
   if (!n) { bar.innerHTML = ''; return; }
   bar.innerHTML = `<span class="selbar-n"><b>${nfmt(n)}</b> ${esc(t(n === 1 ? 'rp.sel.n1' : 'rp.sel.n'))}</span>`
     + `<button type="button" class="btn btn-sm" onclick="report2CopySelection(event)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button>`
+    + `<button type="button" class="btn btn-sm selbar-cite" onclick="report2CopyProof('sel')" aria-label="${esc(t('cp.proofs'))}"><span>${esc(t('cp.proofs'))}</span><span class="selbar-cite-short">${esc(t('cp.proofs.short'))}</span></button>`
+    + `<button type="button" class="btn btn-sm r2-copytable" onclick="report2CopyTable('sel')">${esc(t('cp.table'))}</button>`
     + `<button type="button" class="btn btn-sm selbar-fmt" onclick="report2ExportSelection('csv')">${icon('download', 'ic-sm')} CSV</button>`
     + `<button type="button" class="btn btn-sm selbar-fmt" onclick="report2ExportSelection('json')">${icon('download', 'ic-sm')} JSON</button>`
     + `<button type="button" class="btn btn-sm" onclick="report2ExportTicked()">${icon('download', 'ic-sm')} ${esc(t('Export'))}…</button>`
@@ -12368,7 +12772,7 @@ function report2RenderSelbar() {
 }
 function report2CopySelection(ev) {
   const list = _r2Selected();
-  copyText(list.map(_writtenValue).join('\n'), null).then(ok => {
+  copyText(list.map(_copiedValue).join('\n'), null).then(ok => {
     showToast(ok ? t('Copied') + ' ' + list.length + ' ' + t('values') : t('Copy failed'));
   }).catch(() => {});
 }
@@ -12385,7 +12789,7 @@ function report2ExportSelection(format) {
   a.download = `${(_r2.job && _r2.job.domain) || 'waytrace'}-selection.${format}`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast(t('Downloaded {n} findings').replace('{n}', list.length));
+  showToast(_plural(t('Downloaded {n} findings').replace('{n}', list.length)));
 }
 
 /* ---- Detail of a finding ----
@@ -12396,6 +12800,9 @@ function report2Open(ev) {
   if (!row) return;
   ev.stopPropagation();
   report2OpenRow(row);
+  // Opened from the keyboard, a docked detail takes the focus: it is at the
+  // end of the page, hundreds of Tab presses away. Escape gives it back.
+  if (ev.detail === 0 && _fdDocked()) document.querySelector('#finding-drawer .tl-close-btn')?.focus();
 }
 function report2OpenRow(row) {
   const i = parseInt(row.dataset.i, 10);
@@ -12433,7 +12840,6 @@ function _r2TlCats(rows) {
     .sort((a, b) => _r2TierRank(a[0]) - _r2TierRank(b[0]) || b[1].length - a[1].length)
     .map(([cat, list]) => ({ cat, list }));
 }
-let _r2Tl = null;        // the years of the timeline being drawn
 // A category's line: how many of its values were on record each year, each
 // line on its own scale (its count says its size). The box ticks it into the
 // comparison above the others, what 2.x called composing the activity: the
@@ -12463,20 +12869,38 @@ function report2TlYear(ev, cat) {
 }
 // A category pressed in the timeline: its findings. With words in the search
 // it is narrowed to that category, never widened from it.
+// The line counted the rows of the level or the highlight open: the list
+// keeps them. A level is said of the rows only where they carry one; an old
+// scan's category is all at the level of the registry.
 function report2TlOpen(cat) {
+  const { tier, pick } = _r2InForce();
   report2State.view = 'cats';
   report2State.filterCat = null;
   report2OpenCat(cat, true);
+  // One step in the history: the entry of the category is rewritten with it.
+  if (pick && pick.cat === cat) {
+    report2State.pick = pick;
+    report2Render(); _r2SyncUrl(false);
+  } else if (tier && (_r2TierBy[cat] || {}).fromRows) {
+    const level = Query.term('level', tier.toLowerCase());
+    if (Query.has(report2State.filter, level)) return;
+    _r2KeepOpen();
+    report2State.filter = Query.toggle(report2State.filter, level);
+    report2State.rows = {};
+    report2Render(); _r2SyncUrl(false);
+  }
 }
-// One of the first two lines: how many values appeared, or were proved gone,
-// each year. A bar narrows the log to that year.
+// One of the first lines: how many values were first seen, read again
+// without them, or lost with their page, each year. A bar narrows the log to
+// that year.
+const R2_TL_MOVES = { up: ['rp.tl.firsts', 'glyph-up'], down: ['rp.tl.down', 'glyph-removed'], gone: ['rp.st.page_gone', 'glyph-pagegone'] };
 function _r2TlMoves(kind, counts, yc) {
   const max = Math.max(1, ...counts), total = counts.reduce((a, c) => a + c, 0);
-  const name = t(kind === 'up' ? 'rp.tl.up' : 'rp.tl.down');
+  const name = t(R2_TL_MOVES[kind][0]);
   const picked = report2State.log || {};
   const bars = counts.map((c, i) => c
     ? `<button type="button" class="tl-bar is-${kind}${picked.kind === kind && Number(picked.year) === yc.lo + i ? ' is-on' : ''}" tabindex="-1" style="${_r2TlAt(i, yc.n)};--f:${Strata.hue(i, yc.n)}" title="${escAttr(`${name}, ${yc.lo + i}: ${nfmt(c)}`)}" onclick="report2TlLog(${jsArg(kind)}, ${Number(yc.lo + i)}, true)"><i style="height:${Math.max(6, Math.round(c / max * 100))}%"></i></button>` : '').join('');
-  return `<tr class="tl-moves"><td class="c-sel"></td><td class="tl-name">${kind === 'down' ? '<span class="glyph glyph-removed" aria-hidden="true"></span>' : '<span class="glyph glyph-up" aria-hidden="true"></span>'}${esc(name)}</td>`
+  return `<tr class="tl-moves"><td class="c-sel"></td><td class="tl-name"><span class="glyph ${R2_TL_MOVES[kind][1]}" aria-hidden="true"></span>${esc(name)}</td>`
     + `<td class="t-num tl-n">${nfmt(total)}</td><td class="tl-track"><span class="tl-bars" role="group" aria-label="${escAttr(name + ', ' + counts.map((c, i) => `${yc.lo + i}: ${c}`).join(', '))}">${bars}</span></td></tr>`;
 }
 // The ticked categories, side by side, in the order they were ticked.
@@ -12521,7 +12945,7 @@ function report2TimelineHTML() {
     + `<p class="r2-ddesc">${esc(t('rp.tl.cmp_hint'))}</p>`
     + `<table class="dt tl-dt"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.tl.cmp'))}</span></th><th scope="col" class="tl-name">${esc(t('rp.col.cat'))}</th>`
     + `<th scope="col" class="t-right tl-n">${esc(t('rp.table'))}</th><th scope="col" class="tl-track">${_r2TlAxis(yc.lo, yc.hi)}<span class="sr-only">${esc(t('rp.tl.bycat'))}</span></th></tr></thead>`
-    + `<tbody>${_r2TlMoves('up', yc.up, yc)}${_r2TlMoves('down', yc.down, yc)}</tbody>`
+    + `<tbody>${_r2TlMoves('up', yc.up, yc)}${_r2TlMoves('down', yc.down, yc)}${yc.gone.some(Boolean) ? _r2TlMoves('gone', yc.gone, yc) : ''}</tbody>`
     + _r2TlCompareHTML(cats)
     + `<tbody class="r2-tlsec-bycat"><tr class="r2-grow"><th scope="rowgroup" colspan="4"><span class="r2-gl">${esc(t('rp.tl.bycat'))}</span></th></tr>`
     + cats.slice(0, nLanes).map(_r2TlLane).join('') + _r2LanesMore(nLanes, cats.length) + `</tbody></table>`
@@ -12537,63 +12961,138 @@ function _r2LanesMore(shown, total) {
 function _r2TlFollowed() {
   const followed = _r2Selected().filter(f => _r2Month(f.first_seen) != null);
   if (!followed.length) return `<p class="tl-hint">${esc(t('rp.tl.follow_hint'))}</p>`;
-  // The cells of its own heads below, whatever the table of the findings shows:
-  // drawn with those of the last one, a type stood under "Category".
+  return `<section class="tl-sec r2-follow"><div class="r2-dhead"><h2 class="r2-name">${esc(t('rp.tl.followed'))}</h2><span class="r2-cnt">${nfmt(followed.length)}</span></div>`
+    + _r2TlTable(followed) + `</section>`;
+}
+// Values on the lines of the findings table, under heads of their own: the
+// cells of those heads, whatever the table of the findings shows. Drawn with
+// those of the last one, a type stood under "Category".
+function _r2TlTable(list) {
   const was = [_r2.cols, _r2.noteCol, _r2.groupAt];
   _r2.cols = ['cat', 'first', 'last', 'trace', 'state', 'occ']; _r2.noteCol = ''; _r2.groupAt = null;
   let body = '';
-  try { body = _r2Rows(followed); } finally { [_r2.cols, _r2.noteCol, _r2.groupAt] = was; }
+  try { body = _r2Rows(list); } finally { [_r2.cols, _r2.noteCol, _r2.groupAt] = was; }
   const th = (cls, key) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
-  return `<section class="tl-sec r2-follow"><div class="r2-dhead"><h2 class="r2-name">${esc(t('rp.tl.followed'))}</h2><span class="r2-cnt">${nfmt(followed.length)}</span></div>`
-    + `<div class="dt-wrap"><table class="dt findings"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.sel.all'))}</span></th>${th('c-val', 'rp.col.value')}${th('c-cat', 'rp.col.cat')}`
+  return `<div class="dt-wrap"><table class="dt findings"><thead><tr><th scope="col" class="c-sel"><span class="sr-only">${esc(t('rp.sel.all'))}</span></th>${th('c-val', 'rp.col.value')}${th('c-cat', 'rp.col.cat')}`
     + th('c-first', 'rp.col.first_s') + th('c-last', 'rp.col.last_s') + `<th scope="col" class="c-trace">${_r2Axis()}<span class="sr-only">${esc(t('rp.col.trace'))}</span></th>`
-    + th('c-state', 'rp.col.state') + th('c-occ t-right', 'rp.col.occ') + `<th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+    + th('c-state', 'rp.col.state') + `<th scope="col" class="c-occ t-right">${esc(_r2OccWord())}</th><th scope="col" class="c-copy"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
-/* The log: what appeared and what was proved gone, the latest first. An
-   event of appearance leads to the first capture that shows the value, one
-   of removal is dated by its proof and leads to it: the capture of the page
-   without the value. A report from before the proofs only knows the last
-   capture that shows it. */
+/* The events of the log, each the values that left or came with one capture.
+   A departure gathers the values that the same capture showed last and the
+   same capture proved missing: read again without them, or their page gone.
+   The order of the states (SCHEMA.md) already keeps a value still shown on
+   another page from leaving. An arrival gathers the values a page showed
+   first on a capture, after a reading of it without them (appeared: proved).
+   Without that proof a first view is only the first reading of its page,
+   which tells nothing of the site: those of one capture make a line of their
+   own. A capture is told by its address. A value whose captures or proof the
+   report does not hold is an event alone. The latest first, a departure
+   before an arrival of the same day. */
+function _r2TlEvents(rows) {
+  const by = new Map();
+  const put = (key, kind, f, o) => {
+    let e = by.get(key);
+    if (!e) by.set(key, e = { id: kind + '-' + CaseFile.fingerprint('tl', key), kind, list: [], ...o });
+    e.list.push(f);
+  };
+  for (const f of rows) {
+    const m = f.metadata || {}, pages = _r2PagesOf(f), i = _r2.idx.get(f), first = pages[0];
+    const k = m.appeared === 'proved' ? 'up' : 'first';
+    put(first && first.href ? `${k}|${first.href}` : `${k}|#${i}`, k, f, { mi: _r2Month(f.first_seen), day: first ? _r2TlDay(first.ts) : '', at: first, page: first });
+    const mi = _r2LeftMonth(f);
+    if (mi == null) continue;
+    const kind = _r2IsRemoved(f) ? 'down' : 'gone', last = typeof m.pages === 'string' ? pages[pages.length - 1] : null, proof = _r2ProofAt(f);
+    put(last && last.href && proof ? `${kind}|${last.href}|${proof.href}` : `${kind}|#${i}`, kind, f, { mi, day: String(m.presence_at || ''), from: last, at: proof, page: proof || last });
+  }
+  const late = { down: 0, gone: 0, up: 1, first: 1 };
+  return [...by.values()].sort((x, y) => y.mi - x.mi || (x.day < y.day) - (x.day > y.day) || late[x.kind] - late[y.kind]);
+}
+// The capture that settles the state, as one of the captures: read by the
+// scan, or an address of the archive. null for anything else.
+function _r2ProofAt(f) {
+  const p = f.metadata && f.metadata.proof, table = _r2.job && _r2.job.pages;
+  if (typeof p === 'number') return Array.isArray(table) && table[p - 1] ? _r2PageAt(p) : null;
+  const w = typeof p === 'string' ? /\/web\/(\d{8,14})[a-z_]*\/(https?:\/\/.+)$/.exec(p) : null;
+  return w ? { n: 0, ts: w[1], url: w[2], href: p } : null;
+}
+function _r2TlDay(ts) { return String(ts || '').replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3'); }
+// A page by its address as written, without its scheme, "www." or port: a
+// path or a parameter may tell case and accents apart. The host alone is
+// lowered, to be told from the domain.
+function _r2TlAddr(p) {
+  return String(p.url).replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+):\d+/, '$1').replace(/^[^/?#]+/, h => h.toLowerCase());
+}
+// What the log lists of each kind: "first seen" holds both kinds of arrival.
+const R2_TL_KINDS = { up: ['up', 'first'], down: ['down'], gone: ['gone'] };
+// The word of an event, for several values and for one.
+const R2_TL_WORD = { up: ['rp.tl.up', 'rp.tl.up1'], first: ['tl.ev.first', 'tl.ev.first'], down: ['rp.tl.down', 'rp.st.removed'], gone: ['rp.st.page_gone', 'rp.st.page_gone'] };
+/* The log: one line an event, its values under it once opened, on the lines
+   of the findings table. A line says when (a departure from the last capture
+   that showed its values to the one that proved them gone), what, on which
+   page, how many and of which categories; each date opens its capture. A
+   report from before the proofs only knows the month a value was last seen. */
 function _r2TlLog(dated, yc) {
   const pick = report2State.log || (report2State.log = { kind: '', year: '' });
-  const ev = [];
-  for (const f of dated) {
-    ev.push({ mi: _r2Month(f.first_seen), kind: 'up', f });
-    if (_r2GoneMonth(f) != null) ev.push({ mi: _r2GoneMonth(f), kind: 'down', f });
-  }
-  const list = ev.filter(e => (!pick.kind || e.kind === pick.kind) && (!pick.year || Math.floor(e.mi / 12) === Number(pick.year)));
-  list.sort((x, y) => y.mi - x.mi || (x.kind === y.kind ? 0 : x.kind === 'down' ? -1 : 1));
+  const open = pick.open || [];
+  const list = _r2TlEvents(dated).filter(e => (!R2_TL_KINDS[pick.kind] || R2_TL_KINDS[pick.kind].includes(e.kind)) && (!pick.year || Math.floor(e.mi / 12) === Number(pick.year)));
   const cap = report2State.feedAll ? list.length : R2_LOG;
-  const day = (p) => p.ts.replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3');
+  const at = (p, title) => p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(title))}">${esc(_r2TlDay(p.ts) || t('rp.src.page'))}</a>` : '';
+  const when = (e) => {
+    if (e.kind === 'up' || e.kind === 'first') return at(e.at, 'rp.tl.first_capture') || esc(e.list[0].first_seen);
+    const proof = at(e.at, e.kind === 'gone' ? 'ce.c.page_gone' : 'rp.tl.gone_capture');
+    const from = e.from && !(e.at && e.from.ts === e.at.ts) ? at(e.from, 'rp.tl.last_capture') : '';
+    if (!from || !proof) return proof || from || esc(firstMonthStr(e.mi));
+    // A page gone settles the state even when another page showed the value
+    // later: that last sight is written after the proof, not left out.
+    return e.from.ts < e.at.ts ? `${from} → ${proof}` : `${proof}<span class="tl-later">${esc(t('rp.col.last'))} ${from}</span>`;
+  };
+  // Its categories in words, the largest first; a value alone is written out.
+  const cats = (e) => {
+    if (e.list.length === 1) return `${esc(catLabel(e.list[0].category))}<span class="tl-one">${_r2Mark(_r2Short(_writtenValue(e.list[0]), 160))}</span>`;
+    const by = new Map();
+    for (const f of e.list) by.set(f.category, (by.get(f.category) || 0) + 1);
+    return [...by].sort((a, b) => b[1] - a[1] || _r2TierRank(a[0]) - _r2TierRank(b[0])).map(([c, n]) => `${esc(catLabel(c))}\u00a0${nfmt(n)}`).join(', ');
+  };
   const line = (e) => {
-    const f = e.f, up = e.kind === 'up', pages = _r2PagesOf(f), proof = up ? '' : _r2Proof(f), last = pages[pages.length - 1];
-    const p = up ? pages[0] : proof ? { href: proof, ts: String(f.metadata.presence_at || '').replace(/-/g, '') } : last;
-    return `<tr class="r2-row r2-ev ${e.kind}" data-i="${_r2.idx.get(f)}"><td class="t-date tl-when">${esc(up ? f.first_seen : firstMonthStr(e.mi))}</td>`
-      + `<td class="tl-what">${esc(t(up ? 'rp.tl.up1' : 'rp.st.removed'))}</td>`
-      + `<td class="c-val"><span class="r2-val-text">${_r2Mark(_writtenValue(f))}</span></td>`
-      + `<td class="tl-cat"><span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span><span class="lvl-w">${esc(catLabel(f.category))}</span></span></td>`
-      + `<td class="t-date tl-proof">${p && _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(up ? 'rp.tl.first_capture' : proof ? 'rp.tl.gone_capture' : 'rp.tl.last_capture'))}">${esc(day(p) || t('rp.src.page'))}</a>` : ''}</td>`
-      + `<td class="tl-open"><button type="button" class="r2-open" onclick="report2Open(event)" aria-label="${escAttr(t('rp.detail.open'))}">${icon('chevron-right', 'ic-sm')}</button></td></tr>`;
+    const n = e.list.length, on = open.includes(e.id), addr = e.page ? _r2TlAddr(e.page) : '';
+    return `<tr class="r2-ev tl-evrow is-${e.kind}${on ? ' is-unfolded' : ''}"><td class="t-date tl-when">${when(e)}</td>`
+      + `<td class="tl-what">${esc(t(R2_TL_WORD[e.kind][n === 1 ? 1 : 0]))}</td>`
+      + `<td class="tl-page"${addr ? ` title="${escAttr(_r2Short(addr, 600))}"` : ''}>${esc(_r2Short(_r2OwnPath(addr), 160))}</td>`
+      + `<td class="tl-n"><button type="button" class="tl-evbtn" data-fk="tlev:${e.id}" aria-expanded="${on}"${on ? ` aria-controls="tlv-${e.id}"` : ''}`
+      + ` aria-label="${escAttr(t(n === 1 ? 'rp.g.n1' : 'rp.g.n').replace('{n}', nfmt(n)))}" onclick="report2TlEvent(${jsArg(e.id)})">${icon('chevron-right', 'ic-sm')}${nfmt(n)}</button></td>`
+      + `<td class="tl-cats">${cats(e)}</td></tr>`
+      + (on ? `<tr class="tl-evvals" id="tlv-${e.id}"><td colspan="5">${_r2TlTable(e.list)}</td></tr>` : '');
   };
   const opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
   let years = opt('', pick.year, t('scope.years.all'));
   for (let y = yc.hi; y >= yc.lo; y--) years += opt(y, pick.year, y);
   return `<section class="tl-sec r2-feed" id="tl-log"><div class="r2-dhead"><h2 class="r2-name" tabindex="-1">${esc(t('rp.tl.log'))}</h2><span class="r2-cnt">${nfmt(list.length)}</span>`
     + `<span class="r2-dtools"><label class="r2-groupby"><span class="sr-only">${esc(t('rp.tl.event'))}</span><select class="input input-sm" data-fk="tllog:kind" onchange="report2TlLog(this.value, null)">`
-    + opt('', pick.kind, t('rp.tl.both')) + opt('up', pick.kind, t('rp.tl.up')) + opt('down', pick.kind, t('rp.tl.down')) + `</select></label>`
+    + opt('', pick.kind, t('rp.tl.both')) + Object.keys(R2_TL_KINDS).map(k => opt(k, pick.kind, t(R2_TL_MOVES[k][0]))).join('') + `</select></label>`
     + `<label class="r2-groupby"><span class="sr-only">${esc(t('rp.period'))}</span><select class="input input-sm" data-fk="tllog:year" onchange="report2TlLog(null, this.value)">${years}</select></label></span></div>`
-    + (list.length ? `<table class="dt tl-log"><thead><tr><th scope="col" class="tl-when">${esc(t('rp.tl.date'))}</th><th scope="col" class="tl-what">${esc(t('rp.tl.event'))}</th><th scope="col">${esc(t('rp.col.value'))}</th>`
-      + `<th scope="col" class="tl-cat">${esc(t('rp.col.cat'))}</th><th scope="col" class="tl-proof">${esc(t('rp.tl.proof'))}</th><th scope="col" class="tl-open"><span class="sr-only">${esc(t('rp.col.actions'))}</span></th></tr></thead><tbody>`
+    + (list.length ? `<table class="dt tl-ev"><thead><tr><th scope="col" class="tl-when">${esc(t('rp.tl.date'))}</th><th scope="col" class="tl-what">${esc(t('rp.tl.event'))}</th>`
+      + `<th scope="col" class="tl-page">${esc(t('rp.col.page'))}</th><th scope="col" class="tl-n">${esc(t('tl.ev.n'))}</th><th scope="col" class="tl-cats">${esc(t('tl.ev.cats'))}</th></tr></thead><tbody>`
       + list.slice(0, cap).map(line).join('') + `</tbody></table>` : `<p class="tl-hint">${esc(t(pick.kind === 'down' && !pick.year ? 'rp.tl.no_removal' : 'rp.tl.no_event'))}</p>`)
     + (list.length > cap ? `<button type="button" class="btn r2-feedmore" onclick="report2FeedAll(true)">${esc(t('feed.more').replace('{n}', nfmt(list.length - cap)))}</button>` : '')
     + `</section>`;
 }
+// An event opened or closed: its values under it. The focus stays on its
+// button, drawn again.
+function report2TlEvent(id) {
+  if (!/^[a-z]+-[a-z0-9]+$/.test(String(id))) return;
+  const p = report2State.log || (report2State.log = { kind: '', year: '' }), open = p.open || [];
+  p.open = open.includes(id) ? open.filter(x => x !== id) : open.concat(id);
+  const y = window.scrollY;
+  report2RenderMain();
+  window.scrollTo(0, y);
+  _r2Refocus('tlev:' + id);
+}
 // The events of the log, by kind and by year: from its two lists, or from a
-// bar of the first two lines, pressed again to take them all back.
+// bar of the first lines, pressed again to take them all back.
 function report2TlLog(kind, year, bar) {
   const p = report2State.log || (report2State.log = { kind: '', year: '' });
   const same = bar && p.kind === kind && Number(p.year) === Number(year);
-  if (kind !== null) p.kind = same ? '' : ['up', 'down'].includes(kind) ? kind : '';
+  if (kind !== null) p.kind = same ? '' : Object.keys(R2_TL_KINDS).includes(kind) ? kind : '';
   if (year !== null) p.year = same ? '' : (Number(year) || '');
   report2State.feedAll = false;
   const y = window.scrollY;
@@ -12658,8 +13157,9 @@ function _r2FavTile(f, cls) {
 }
 /* Favicon evolution gallery: each favicon, oldest first, with a tile in its
    place when the scan kept no image of it. Nothing is asked of another host. */
+// The favicons the filters leave, as every other line of the view.
 function report2Favicons() {
-  const favs = (_r2.byCat.get('favicons') || []).slice()
+  const favs = _r2List().rows.filter(f => f.category === 'favicons')
     .sort((a, b) => String(a.first_seen || '').localeCompare(String(b.first_seen || '')));
   if (!favs.length) return '';
   const cells = favs.slice(0, report2State.favAll ? favs.length : 6).map(f => {
@@ -12679,14 +13179,24 @@ function report2FavAll() {
   _r2Refocus(null, document.querySelectorAll('#r2-main .r2-favstrip .r2-favico')[6]);
 }
 
+// What a copy of a value gives: the whole of it, not the beginning a row
+// shows, and of a hidden field its value without its name; unless that value
+// is masked (hidden_fields_extract.py), and the name is all there is.
+function _copiedValue(f) {
+  const m = f.metadata || {};
+  return f.category === 'hidden_fields' && m.value != null && !m.secret_sha8 ? String(m.value) : _wholeValue(f);
+}
 function report2Copy(ev) {
   ev.stopPropagation();
   const btn = ev.currentTarget;
-  // Read the value from the row's text cell so nothing has to be escaped into an
-  // inline onclick attribute (a value with a quote used to break the button).
+  // The value of the row's finding, whole and as the archive has it: not the
+  // text on screen, which writes a hidden character as its code. The finding
+  // is found by its place in the report: nothing is escaped into an inline
+  // onclick attribute (a value with a quote broke the button). A line of a
+  // linked site has no finding: it copies its host.
   const row = btn.closest('.r2-row');
-  const cell = row && row.querySelector('.r2-val-text');
-  const val = cell ? cell.textContent : '';
+  const f = row && row.dataset.i != null ? _r2.findings[Number(row.dataset.i)] : null;
+  const val = f ? _copiedValue(f) : (row && row.dataset.host) || '';
   copyText(val, null).then((ok) => {
     if (!ok) { showToast(t('Copy failed')); return; }
     showToast(t('Copied') + ' ✓');
@@ -12702,7 +13212,7 @@ function report2Copy(ev) {
 }
 function report2CopyCol(cat, ev) {
   // Copy exactly what's shown: honour the presence, period and text filters.
-  let values = (cat === '__list__' ? _r2List().rows : _r2CatList(cat)).map(_writtenValue);
+  let values = (cat === '__list__' ? _r2List().rows : _r2CatList(cat)).map(_copiedValue);
   if (cat === 'outgoing_links' && report2State.outByDomain) values = _r2OutDomains(_r2CatList(cat)).map(g => g.host);
   const list = values;
   const btn = ev && ev.currentTarget;
@@ -12717,11 +13227,62 @@ function report2CopyCol(cat, ev) {
       }
     }).catch(() => {});
 }
+// The proof of the open value, or of the ticked ones, as plain text (CaseExport.cite).
+function report2CopyProof(which) {
+  const list = which === 'sel' ? _r2Selected() : [_r2.findings[_r2.openIdx]].filter(Boolean);
+  if (!list.length) return;
+  copyText(CaseExport.cite(list, Object.assign(_exportInput(), { list })), null)
+    .then(ok => showToast(!ok ? t('Copy failed') : list.length === 1 ? t('cp.proof.ok') : t('cp.proofs.ok').replace('{n}', nfmt(list.length)))).catch(() => {});
+}
+/* The rows of a list as they stand (filters, sort, groups), or the ticked
+   ones, for a spreadsheet: a line of the names of the columns shown, then a
+   line a row, a tab between two cells, and the last capture, the arrow of a
+   row, at the end. Each value whole and on its line, and no cell that a
+   spreadsheet runs. A row under two groups is there under each. */
+const _R2_CELL = {
+  cat: (f) => catLabel(f.category),
+  note: (f) => { const own = _r2NoteText(f, _r2.noteCol).replace(/\s+/g, ' '), word = _r2Word(f.category, _r2.noteCol, own); return word ? word.replace(/_/g, ' ') : _r2.noteCol === 'type' ? own.replace(/_/g, ' ') : own; },
+  page: (f) => _r2Read.pages(f)[0] || '',
+  first: (f) => f.first_seen || '',
+  last: (f) => f.last_seen || '',
+  state: (f) => t(R2_STATE[_r2State(f)].label),
+  occ: (f) => _r2Captures(f),
+};
+const _R2_CELL_NAME = { cat: 'rp.col.cat', page: 'rp.col.page', first: 'rp.col.first', last: 'rp.col.last', state: 'rp.col.state', occ: 'rp.col.occ' };
+function _r2Cell(v) {
+  const s = _neutralCell(String(v == null ? '' : v).replace(/[\t\n\v\f\r\u0085\u2028\u2029]+/g, ' '));
+  // One that opens with a quote would be read up to the next quote, across cells and lines.
+  return s[0] === '"' ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function report2CopyTable(kind) {
+  const by = report2State.group, was = _r2.groupAt, link = Demo.inFile(_r2.job);
+  let list = kind === 'sel' ? _r2Selected() : kind === '__list__' ? _r2List().rows : _r2CatList(kind);
+  let cols = (_r2.cols || _r2ColsShown(true)).filter(c => _R2_CELL[c]);
+  if (kind === 'sel') {
+    // The ticked rows in the order of the list open, then those it does not
+    // show. Ticked beyond its category, each row says its own, and none has
+    // the note of the open one.
+    const { rows: open, single } = _r2List(), ticked = new Set(list);
+    list = [...new Set([...open.filter(f => ticked.has(f)), ...list])];
+    if (list.some(f => f.category !== single)) cols = ['cat', ...cols.filter(c => c !== 'cat' && c !== 'note')];
+  }
+  const rows = _r2Grouped(list), at = _r2.groupAt;
+  _r2.groupAt = was;
+  const group = at ? (by.startsWith('f:') ? _noteName(by.slice(2)) : t('rp.g.' + by)) : '';
+  const head = [...(at ? [group.charAt(0).toUpperCase() + group.slice(1)] : []), t('rp.col.value'), ...cols.map(c => (c === 'note' ? _noteName(_r2.noteCol) : t(_R2_CELL_NAME[c]))), t('cp.col.capture')];
+  const lines = rows.map((f, k) => {
+    const p = _r2PagesOf(f), href = link(p.length ? p[p.length - 1].href : (f.metadata && f.metadata.source_url) || '');
+    return [...(at ? [at[k].label] : []), _wholeValue(f), ...cols.map(c => _R2_CELL[c](f)), /^https?:\/\//i.test(href) ? href : ''].map(_r2Cell).join('\t');
+  });
+  copyText([head.map(_r2Cell).join('\t'), ...lines].join('\n'), null)
+    .then(ok => showToast(ok ? _plural(t('cp.table.ok').replace('{n}', nfmt(rows.length))) : t('Copy failed'))).catch(() => {});
+}
 
 window.report2SetView = report2SetView;
 window.report2OpenCat = report2OpenCat;
 window.report2ToggleEmpty = report2ToggleEmpty;
 window.report2Filter = report2Filter;
+window.report2FilterSoon = report2FilterSoon;
 window.report2Copy = report2Copy;
 window.report2CopyCol = report2CopyCol;
 window.report2RailKey = report2RailKey;
@@ -12801,7 +13362,7 @@ function renderV2InLegacyView(job) {
         <div class="wt-menu-pop" id="v2-compare-pop"></div>
       </details>
       ${job.can_publish === false ? '' :
-        `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Scan this domain again, with other choices'))}">${icon('plus')} ${t('Scan more')}</button>`}
+        `<button class="btn btn-ghost" type="button" onclick="scanMore(${jsArg(job.domain)})" title="${escAttr(t('Scan this domain again, with other choices'))}">${icon('plus')} ${t('Scan again')}</button>`}
       ${shareBtn}
     `;
   }
@@ -12858,7 +13419,9 @@ function renderV2InLegacyView(job) {
   // Switch active view
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
   document.getElementById('view-results').classList.add('active');
-  Crossscan.openAt();
+  _r2OpenAt();
+  // The entry of a detail or a sheet open when the page was loaded again.
+  _r2LayerClosed();
 }
 
 /* ===== FINDINGS TABLE ===== */
@@ -12873,17 +13436,6 @@ function _debounce(fn, ms = 150) {
   };
   later.cancel = () => { clearTimeout(t); t = null; };
   return later;
-}
-
-function makeSourceLink(f) {
-  if (f.metadata && _safeHref(f.metadata.source_url)) {
-    const url = f.metadata.source_url;
-    const isArchive = url.includes('web.archive.org');
-    const label = isArchive ? 'archive' : 'view';
-    const cls = isArchive ? 'src-link' : 'src-link cc';
-    return `<a class="${cls}" href="${_safeHref(url)}" target="_blank" rel="noopener noreferrer" title="View source page" onclick="event.stopPropagation()">${label}</a>`;
-  }
-  return '';
 }
 
 /* ===== EXPORT DRAWER ===== */
@@ -13040,7 +13592,7 @@ function _exportInput() {
     noted: (f) => _notedBeside(f).filter(([k, v]) => !['source', 'full_length', (VALUE_BEGINNINGS[f.category] || [])[0]].includes(k) && !(k === 'tier' && TIERS.includes(v))).map(([k, , parts]) => [_noteName(k), parts.filter(v => v !== 'true').map(v => (k === 'type' ? v.replace(/_/g, ' ') : k === 'index_answer' ? t(v === 'copy' ? 'note.index.copy' : 'note.index.never') : v))])
       .concat([['MD5', 'md5'], ['SHA-256', 'sha256'], ['Shodan', 'shodan']].filter(([, k]) => f.metadata && f.metadata[k] != null && f.metadata[k] !== '').map(([name, k]) => [name, [String(f.metadata[k])]])),
     state: (f) => states[_r2State(f)] || 'unknown', word: (f) => t(R2_STATE[_r2State(f)].label),
-    cats: _r2ScopeCats(), failed: _r2SourcesFailed(job.meta || {}),
+    cats: _r2AllCats(), failed: _r2SourcesFailed(job.meta || {}),
     t, plural: _plural, num: nfmt, lang: LANG === 'fr' ? 'fr' : 'en', version: WT_VERSION, now: new Date().toISOString(),
     pause: () => new Promise(r => setTimeout(r, 0)),
   };
@@ -13052,6 +13604,14 @@ function _exportInput() {
 // return, and the full-width = + - @ that some East Asian spreadsheet setups
 // fold to their ASCII twin before deciding what a cell is.
 const _CSV_FORMULA_LEAD = /^[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/;
+// A cell of the CSV or of a copied table, as a spreadsheet reads it: text,
+// never a formula. Nor what a separator splits off inside it, ";" for a
+// spreadsheet in French (casefile.js).
+function _neutralCell(v) {
+  v = CaseFile.splitFormulas(v);
+  if (_CSV_FORMULA_LEAD.test(v)) v = "'" + v;
+  return v;
+}
 
 /* A value in Markdown is inline code, a label is text with its markup escaped
    (caseexport.js). Markdown is the format that gets pasted into a written
@@ -13068,7 +13628,7 @@ function formatExport(findings, format) {
   if (format === 'json') {
     // The fields of a finding, not what the page worked out beside them.
     return JSON.stringify(findings.map(f => ({ id: f.id, category: f.category, value: f.value, first_seen: f.first_seen, last_seen: f.last_seen,
-      occurrences: f.occurrences, severity: f.severity, ...(_caseUsed() ? review(f) : {}), metadata: f.metadata })), null, 2);
+      occurrences: f.occurrences, severity: _r2RowTier(f), ...(_caseUsed() ? review(f) : {}), metadata: f.metadata })), null, 2);
   }
   if (format === 'csv') {
     // Columns ordered for jq / awk pipelines: identity first, then timing,
@@ -13080,6 +13640,9 @@ function formatExport(findings, format) {
       'first_seen', 'last_seen', 'occurrences',
       'type', 'provider', 'service', 'domain',
       'source_url', 'source_page_id', 'md5', 'sha256', 'shodan',
+      // As the CSV of the server: whether it is still there, since when, on
+      // what proof, and the tag a meta value was read in.
+      'presence', 'presence_at', 'proof', 'property',
     ];
     if (_caseUsed()) cols.push('review', 'review_note');
     const flatten = (f) => {
@@ -13087,9 +13650,10 @@ function formatExport(findings, format) {
       return {
         category: f.category,
         value: _writtenValue(f),
-        // Normalise to LEAK/PIVOT/CONTEXT/BACKGROUND for jq/grep pipelines;
-        // old scans carrying CRITICAL/HIGH/MEDIUM/LOW get translated.
-        severity: osintValue(f),
+        // The level the report shows, LEAK/PIVOT/CONTEXT/BACKGROUND, for
+        // jq/grep pipelines; old scans carrying CRITICAL/HIGH/MEDIUM/LOW get
+        // translated.
+        severity: _r2RowTier(f),
         first_seen: f.first_seen,
         last_seen: f.last_seen,
         occurrences: f.occurrences,
@@ -13102,6 +13666,10 @@ function formatExport(findings, format) {
         md5: m.md5 || '',
         sha256: m.sha256 || '',
         shodan: (m.shodan === undefined || m.shodan === null) ? '' : m.shodan,
+        presence: m.presence || '',
+        presence_at: m.presence_at || '',
+        proof: _r2Proof(f),
+        property: m.property || '',
         ...review(f),
       };
     };
@@ -13113,12 +13681,15 @@ function formatExport(findings, format) {
         // A cell opening with one of these is a formula in Excel, LibreOffice
         // and Sheets, and every value here came out of someone else's archived
         // page. The apostrophe is what a spreadsheet reads as "text follows";
-        // one character strips it back to what was on the page.
-        if (_CSV_FORMULA_LEAD.test(v)) v = "'" + v;
+        // one character strips it back to what was on the page. So is one a
+        // separator splits off inside the cell (_neutralCell).
+        v = _neutralCell(v);
         return /["',\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
       }).join(',');
     });
-    return [header, ...rows].join('\n');
+    // The mark by which a spreadsheet reads the accents as UTF-8 (copyExport
+    // leaves it out).
+    return '\uFEFF' + [header, ...rows].join('\n');
   }
   if (format === 'markdown') {
     const byCat = {};
@@ -13181,7 +13752,7 @@ async function _exportBusy(ev, work) {
 
 function copyExport(ev) {
   return _exportBusy(ev, async () => {
-    const f = await _exportFile(), ok = await copyText(f.parts.join(''), null);
+    const f = await _exportFile(), ok = await copyText(f.parts.join('').replace(/^\uFEFF/, ''), null);
     showToast(ok ? t('Copied') + ' ' + nfmt(f.n) + ' ' + t(f.n === 1 ? 'finding' : 'findings') : t('Copy failed'));
   });
 }
@@ -13196,7 +13767,7 @@ function downloadExport(ev) {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    showToast(t('Downloaded {n} findings').replace('{n}', nfmt(f.n)));
+    showToast(_plural(t('Downloaded {n} findings').replace('{n}', nfmt(f.n))));
   });
 }
 
@@ -13206,7 +13777,10 @@ function printExport(ev) {
   return _exportBusy(ev, async () => {
     const x = _exportInput(), sheet = document.getElementById('print-sheet');
     if (x.list.length > EXPORT_PRINT_MAX) { showToast(t('exp.print_max').replace('{n}', nfmt(x.list.length)).replace('{m}', nfmt(EXPORT_PRINT_MAX))); return; }
-    sheet.innerHTML = (await CaseExport.build('sheet', x)).parts.join('');
+    // A marking stands at the head and the foot of every page (TLP 2.0): a
+    // table repeats its head and its foot on each page it runs over.
+    const body = (await CaseExport.build('sheet', x)).parts.join(''), mark = CaseExport.TLP[x.tlp], label = mark ? `<tr><th>${esc(mark.name)}</th></tr>` : '';
+    sheet.innerHTML = mark ? `<table class="sheet-mark"><thead>${label}</thead><tfoot>${label}</tfoot><tbody><tr><td>${body}</td></tr></tbody></table>` : body;
     document.body.classList.add('is-sheet');
     const title = document.title;
     document.title = `${Demo.fileName(x.scan.domain || 'waytrace')}-report`;   // the name a browser gives the PDF
@@ -13214,6 +13788,28 @@ function printExport(ev) {
     window.print();
   });
 }
+
+/* What a printed page must not carry: the address of the report, which a
+   browser prints at the head of each page, and its links. Whoever has that
+   address reads the whole scan, and a sheet is given to others. Put back
+   once printed. */
+let _printed = null;
+function _printHide() {
+  if (IS_EXPORT || _printed) return;
+  const links = [...document.querySelectorAll('a[href^="#/s/"], a[href^="#/compare/"]')].map(a => [a, a.getAttribute('href')]);
+  _printed = { at: /^#\/(?:s|compare)\//.test(location.hash) ? location.href : null, links };
+  // "#" rather than no address: a link that has the focus keeps it.
+  for (const [a] of links) a.setAttribute('href', '#');
+  if (_printed.at) history.replaceState(history.state, '', location.pathname);
+}
+function _printShow() {
+  if (!_printed) return;
+  if (_printed.at) history.replaceState(history.state, '', _printed.at);
+  for (const [a, to] of _printed.links) a.setAttribute('href', to);
+  _printed = null;
+}
+window.addEventListener('beforeprint', _printHide);
+window.addEventListener('afterprint', _printShow);
 
 // Close on Escape
 document.addEventListener('keydown', (e) => {
@@ -13248,23 +13844,6 @@ async function copyText(value, okMsg) {
   }
   if (okMsg !== null) showToast(ok ? (okMsg || t('Copied')) : t('Copy failed'));
   return ok;
-}
-
-/* ===== PER-ROW COPY HELPER ===== */
-async function copyFindingValue(value, btn) {
-  try {
-    await navigator.clipboard.writeText(value);
-    if (btn) {
-      btn.classList.add('copied');
-      btn.textContent = '✓';
-      setTimeout(() => {
-        btn.classList.remove('copied');
-        btn.textContent = '⎘';
-      }, 1200);
-    }
-  } catch (e) {
-    showToast(t('Copy failed'));
-  }
 }
 
 /* ===== FINDING DETAIL DRAWER ===== */
@@ -13331,23 +13910,36 @@ function openFindingDrawer(findingId, line) {
   if (row) row.classList.add('is-open');
   renderFindingDrawer(finding);
   _fdBackShown();
+  // Docked beside the list, the detail narrows it and the rows above take
+  // more lines: the row opened is kept where it was on screen.
+  const hold = _r2HoldRow(!was && row);
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
   drawer.inert = false;
   document.body.classList.add('fd-open');
+  hold();
   const body = document.getElementById('fd-body');
   if (body) body.scrollTop = 0;
   if (_fdDocked()) return;
   document.getElementById('fd-backdrop')?.classList.add('open');
   _trapFocus(drawer);
-  if (!was) setTimeout(() => drawer.querySelector('.tl-close-btn')?.focus(), 50);
+  if (!was) { _r2LayerOpened(); setTimeout(() => drawer.querySelector('.tl-close-btn')?.focus(), 50); }
 }
 
+// Where a row is on screen, and the scroll that puts it back there once the
+// layout changed. Only beside a docked detail; nothing to do otherwise.
+function _r2HoldRow(row) {
+  if (!row || !_fdDocked()) return () => {};
+  const top = row.getBoundingClientRect().top;
+  return () => { const by = row.getBoundingClientRect().top - top; if (by) window.scrollBy({ top: by, behavior: 'instant' }); };
+}
 function closeFindingDrawer() {
   const drawer = document.getElementById('finding-drawer'), was = _r2 && _r2.openIdx;
   if (typeof _r2 === 'object' && _r2) _r2.openIdx = null;
+  const hold = _r2HoldRow(was != null && document.querySelector(`#r2-main .r2-row[data-i="${Number(was)}"]`));
   document.querySelectorAll('#r2-main .r2-row.is-open').forEach(r => r.classList.remove('is-open'));
   document.body.classList.remove('fd-open');
+  hold();
   drawer.classList.remove('open');
   drawer.setAttribute('aria-hidden', 'true');
   drawer.inert = true;
@@ -13357,6 +13949,7 @@ function closeFindingDrawer() {
   // The list was drawn again meanwhile: the line of the value, or the list.
   if (drawer.contains(document.activeElement)) document.activeElement.blur();
   if (was != null) _r2Refocus(null, document.querySelector(`#r2-main .r2-row[data-i="${Number(was)}"] .r2-open`) || '#r2-main .r2-name');
+  _r2LayerClosed();
 }
 // The next or previous row of the table, in the order on screen.
 function report2Step(by) {
@@ -13368,6 +13961,8 @@ function report2Step(by) {
   if (!f) return;
   openFindingDrawer(f.id, row);
   row.scrollIntoView({ block: 'nearest' });
+  // The detail changed beside the focus, which stays where it was.
+  _r2Announce(catLabel(f.category) + ', ' + _writtenValue(f));
 }
 
 /* ---- The case file ----
@@ -13382,6 +13977,8 @@ function _caseOpen(domain) {
   return CaseFile.open(domain, store || { getItem: () => null, setItem: () => { throw new Error('no storage'); }, removeItem: () => {} }, given);
 }
 const _caseOf = (f) => (_r2.case ? _r2.case.get(f.category, f.value) : null);
+// Why a decision was not kept: the limits of the case file, or the browser.
+const _caseRefusal = () => (_r2.case && _r2.case.full() ? t('cf.full').replace('{e}', nfmt(CaseFile.ENTRIES_MAX)).replace('{l}', nfmt(CaseFile.LINKS_MAX)) : t('cf.refused'));
 const _caseUsed = () => !!(_r2.case && _r2.case.size());
 function _caseWords(f) { const x = _caseOf(f); return CASE_WORDS[(x && x.s) || 'none'].concat(x && x.n ? CASE_WORDS.note : []); }
 // Beside the value: what was decided of it, and that a note says more.
@@ -13400,7 +13997,7 @@ function _caseHTML(f) {
   return `<div class="fd-case-b" role="group" aria-label="${escAttr(t('cf.title'))}">${CaseFile.STATES.map(b).join('')}`
     + `<button type="button" class="btn btn-ghost btn-sm" data-fk="case:note" aria-expanded="${open}" onclick="report2CaseNoteOpen()">${esc(t('cf.note'))}</button></div>`
     + (open ? `<textarea class="input fd-case-n" id="fd-case-n" data-i="${Number(i)}" rows="3" maxlength="${CaseFile.NOTE_MAX}" aria-label="${escAttr(t('cf.note_l'))}" oninput="report2CaseNoteSoon(this)" onblur="report2CaseNote(this)" onkeydown="report2CaseNoteKey(event)">${esc((x && x.n) || '')}</textarea>` : '')
-    + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(t('cf.refused'))}</p>` : '')
+    + (_r2.caseRefused ? `<p class="fd-note is-warn" role="alert">${esc(_caseRefusal())}</p>` : c.damaged() ? `<p class="fd-note is-warn">${esc(t('cf.damaged'))}</p>` : '')
     // Before the first use, what the buttons do; the keys only where there is a keyboard.
     + (x || open ? `<p class="fd-note">${esc(t('cf.where'))}</p>`
       : _caseUsed() ? '' : `<p class="fd-note">${esc(t('hint.case'))}<span class="fd-keys"> ${esc(t('hint.case_keys'))}</span></p>`);
@@ -13415,7 +14012,7 @@ function _caseDraw() {
 /* After a decision: the detail, the lines of these findings and the rail. The
    table is drawn again only when it is filtered or gathered by the case file. */
 function _caseChanged(list, writing) {
-  _r2.known = null; _r2Q.text = null;
+  _r2.known = null; _r2Q.text = null; _r2.caseLost = null;
   for (const f of list || _r2.findings) f._txt = null;
   if (!writing) _caseDraw();
   _caseExportLine();
@@ -13456,7 +14053,7 @@ function report2CaseSel(v) {
   const list = _r2Selected();
   if (v && list.length) _caseSet(list, { state: v === 'none' ? null : v });
   report2RenderSelbar();
-  if (_r2.caseRefused) showToast(t('cf.refused'));
+  if (_r2.caseRefused) showToast(_caseRefusal());
 }
 function report2CaseNoteOpen() {
   if (_r2.openIdx == null) { const f = _caseTarget()[0]; if (!f) return; openFindingDrawer(f.id); }
@@ -13506,7 +14103,8 @@ async function report2CaseExport(ev, format) {
     const r = await fetch(href);
     if (!r.ok) throw new Error(String(r.status));
     const name = /filename="([\w.-]+)"/.exec(r.headers.get('Content-Disposition') || '');
-    const text = CaseFile.annotate(await r.text(), format, _r2.case, _r2.findings);
+    // The text of the answer has lost the UTF-8 mark of a CSV: given back.
+    const text = (format === 'csv' ? '\uFEFF' : '') + CaseFile.annotate(await r.text(), format, _r2.case, _r2.findings);
     const url = URL.createObjectURL(new Blob([text], { type: format === 'html' ? 'text/html' : format === 'csv' ? 'text/csv' : 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
@@ -13659,7 +14257,8 @@ function _notedBeside(f) {
   const own = String(f.value);
   // A list of several stands for the first of them, kept beside it.
   const has = new Set(_r2Notes(f).map(n => n[0]));
-  const skip = (k) => k === 'leak' || k === 'copy_url' || (k === 'context' && has.has('contexts')) || (k === 'form_action' && has.has('form_actions'));
+  // Seen in the index only: its state says so.
+  const skip = (k) => k === 'leak' || k === 'copy_url' || k === 'index_only' || (k === 'context' && has.has('contexts')) || (k === 'form_action' && has.has('form_actions'));
   // Not what the value already says: a comment is noted whole beside itself.
   return _r2Notes(f).filter(([k, v]) => !skip(k) && v !== own && !(v.length > 12 && own.includes(v)) && !['md5', 'sha256', 'shodan', 'image'].includes(k));
 }
@@ -13678,7 +14277,7 @@ function _fdNote(k, v, word) {
   // An address is most often the target's own, its site or its console at a
   // provider: opening it writes the reader's visit in its logs.
   const piece = Query.term('m.' + k, s, true);
-  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}">${word ? esc(word) : `<code>${esc(k === 'type' ? s.replace(/_/g, ' ') : s)}</code>`}</button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
+  return `<span class="fd-nv">` + (flat ? `<button type="button" class="fd-only" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => piece))}">${word ? esc(word) : `<code>${esc(CaseExport.visible(k === 'type' ? s.replace(/_/g, ' ') : s))}</code>`}</button>` : `<code>${esc(_r2Short(s, 1200))}</code>`)
     + (when ? ` <span>${esc(when)}</span>` : '') + copy + `</span>`;
 }
 
@@ -13691,13 +14290,13 @@ function renderFindingDrawer(finding) {
   const cap = (p, label) => _safeHref(p.href) ? `<a href="${_safeHref(p.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
   const h = (key, n) => `<h3>${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
 
-  let out = `<div class="fd-val"><code class="fd-hero-value">${esc(_writtenValue(f))}</code>`
+  let out = `<div class="fd-val"><code class="fd-hero-value">${esc(CaseExport.visible(_writtenValue(f)))}</code>`
     + `<button type="button" class="btn btn-sm" onclick="report2CopyDetail(this)">${icon('copy', 'ic-sm')} ${esc(t('Copy'))}</button>${Watch.button(f)}<div class="fd-case" id="fd-case">${_caseHTML(f)}</div></div>`
     + `<dl class="fd-dl">`
     + line(t('rp.tok.cat'), `<span class="lvl tier-${_r2RowTier(f).toLowerCase()}"><span class="shape" aria-hidden="true"></span>${esc(catLabel(f.category || ''))}</span>`)
     + line(t('rp.tok.tier'), esc(_tierName(_r2RowTier(f))))
     + line(t('rp.col.state'), `${_r2StateTag(f)}<span class="fd-why">${esc(_r2StateSay(f))}${_safeHref(_r2Proof(f)) ? ` <a href="${_safeHref(_r2Proof(f))}" target="_blank" rel="noopener noreferrer">${esc(t('fd.proof'))}</a>` : ''}</span>`)
-    + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) : esc(f.first_seen || ''))
+    + line(t('rp.col.first'), pages.length ? cap(pages[0], day(pages[0].ts) || f.first_seen) + _fdBefore(f, pages, cap, day) : esc(f.first_seen || ''))
     + line(t('rp.col.last'), pages.length > 1 ? cap(pages[pages.length - 1], day(pages[pages.length - 1].ts) || f.last_seen) : esc(f.last_seen || ''))
     + line(t('ph.fd.page'), PageHistory.linkOf(f))
     + line(t('cd.fd'), CardView.linkOf(f))
@@ -13724,7 +14323,9 @@ function renderFindingDrawer(finding) {
   out += _fdOutside(f);
 
   const near = _r2Near(f), shown = _fdAll ? near : near.slice(0, R2_NEAR);
-  const all = Query.term('with', String(f.value).split(/[\r\n]/)[0].slice(0, 120));
+  // The values seen with this one, not with every value that holds its text:
+  // the whole value when the term can carry it.
+  const near1 = String(f.value).split(/[\r\n]/)[0].slice(0, 120), all = Query.term('with', near1, near1 === String(f.value));
   out += `<section><div class="fd-h">${h('fd.near', near.length)}${near.length ? `<button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(all)}, true)" title="${escAttr(t('pv.filter.t').replace('{q}', () => all))}">${esc(t('pv.filter'))}</button>` : ''}</div>`
     + (near.length ? `<p class="fd-note">${esc(t('pv.near.note'))}</p>`
         + `<table class="fd-near is-near"><tbody>` + shown.map(x => _fdRow(x.f, `<td class="t-num" title="${escAttr(t('fd.near.t').replace('{k}', nfmt(x.k)).replace('{n}', nfmt(pages.length)))}">${nfmt(x.k)}/${nfmt(pages.length)}</td>`)).join('') + `</tbody></table>`
@@ -13742,6 +14343,29 @@ function renderFindingDrawer(finding) {
   const pos = document.getElementById('fd-pos');
   if (pos && _r2.shownList) { const k = _r2.shownList.indexOf(f); pos.textContent = k >= 0 ? `${nfmt(k + 1)} / ${nfmt(_r2.shownList.length)}` : ''; }
 }
+/* What came before the first capture that shows a value: the last capture of
+   its page read without it (appeared_after), or no capture of that page at all.
+   The second is said only of a scan made by an extraction that writes
+   appeared_after (meta.extractor, services/extractor/version.py), whatever its
+   values: in an older one, a value proved to have appeared has no window and
+   would say less than one that was not. Two addresses are one page here as soon as the Judge may count them so: the
+   host and the path, without www., port, ;parameters, query or case. A mistake
+   can only be to say nothing. */
+// The first EXTRACTOR whose presence writes appeared_after.
+const _FD_WINDOWS_SINCE = 3;
+const _fdPage = (u) => String(u).toLowerCase().replace(/[;?#].*$/, '')
+  .replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:www\.)?([^/:]*?)\.?(?::\d*)?(?=\/|$)/, '$1').replace(/\/$/, '');
+function _fdBefore(f, pages, cap, day) {
+  const m = f.metadata || {}, table = _r2.job && _r2.job.pages, first = pages[0], n = m.appeared_after;
+  if (!Array.isArray(table) || !first.n) return '';
+  if (m.appeared === 'proved' && Number.isInteger(n) && n > 0 && n < first.n) {
+    const p = _r2PageAt(n);
+    return ' · ' + esc(t('fd.first.absent')).replace('{d}', () => cap(p, day(p.ts)));
+  }
+  if (m.appeared || !((_r2.job.meta || {}).extractor >= _FD_WINDOWS_SINCE)) return '';
+  const page = _fdPage(first.url);
+  return table.slice(0, first.n - 1).some(r => _fdPage(r[1]) === page) ? '' : ' · ' + esc(t('fd.first.page'));
+}
 // "sensitive_claims" -> "Sensitive claims", or its name in the reader's language.
 function _noteName(k) {
   const cut = k.indexOf('.');
@@ -13754,10 +14378,10 @@ function report2CopyThis(btn) {
   copyText(btn.dataset.copy || '', null).then(ok => showToast(ok ? t('Copied') + ' ✓' : t('Copy failed'))).catch(() => {});
 }
 
-// The value of the open detail, to the clipboard.
+// The value of the open detail, whole, to the clipboard.
 function report2CopyDetail(btn) {
-  const v = document.querySelector('#fd-body .fd-hero-value');
-  copyText(v ? v.textContent : '', null).then(ok => showToast(ok ? t('Copied') + ' ✓' : t('Copy failed'))).catch(() => {});
+  const f = _r2.openIdx != null ? _r2.findings[_r2.openIdx] : null;
+  copyText(f ? _copiedValue(f) : '', null).then(ok => showToast(ok ? t('Copied') + ' ✓' : t('Copy failed'))).catch(() => {});
 }
 
 // Escape key closes the finding drawer
@@ -13785,161 +14409,7 @@ async function loadHistory() {
   await renderMyScans();
 }
 
-/* A row that says only "completed" gives no reason to open it, and a row that
-   says only "failed" makes you open it to learn why. Both numbers were already
-   in the API payload and simply were not shown. */
-const MYSCANS = { q: '', state: 'all', sort: 'recent' };
-
-/* Was five equal boxes with a big number and two lines of caption each: the
-   canonical dashboard, and five cards to say what is one sentence. A date is
-   not a metric either, and a caption under a number is a confession that the
-   number does not speak for itself. One line, and the room goes to the list. */
-function _myScansSummary(done) {
-  const kept = (window._myScansAll || done).length;
-  const ok = done.filter(s => s.status === 'completed').length;
-  const ko = done.filter(s => s.status === 'failed').length;
-  const finds = done.reduce((a, s) => a + (s.findings || 0), 0);
-  const withExp = done.filter(s => s.expires_at).sort((a, b) => a.expires_at < b.expires_at ? -1 : 1);
-  const oldest = withExp[0];
-  const bit = (n, word) => `<b>${nfmt(n)}</b> ${esc(word)}`;
-  const parts = [bit(kept, t('kept'))];
-  if (ko) parts.push(`<span class="ms-ko">${bit(ko, t('ms.failed.word'))}</span>`);
-  if (finds) parts.push(bit(finds, t('findings')));
-  let line = parts.join('<span class="ms-dot">·</span>');
-  if (oldest) {
-    const when = fmtExpiresIn(oldest.expires_at);
-    line += `<span class="ms-dot">·</span><span class="ms-exp">`
-      + esc(t('next to expire')) + ' ' + `<b>${esc(oldest.domain)}</b>`
-      + (when ? ' ' + esc(when) : '') + `</span>`;
-  }
-  return `<p class="ms-summary">${line}</p>`;
-}
-
-/* A filter removes rows, a sort reorders them. They were two identical pill
-   groups side by side, which is decoration applied uniformly rather than form
-   following the act. Filters are tabs carrying their own counts, so the reader
-   sees what each one is worth before clicking and a state with nothing in it
-   cannot be clicked at all. Sort is a select, because it is a choice among
-   orders, not a set of things to switch on. */
-function _myScansControls() {
-  const rows = window._myScansDone || [];
-  const n = {
-    all: rows.length,
-    completed: rows.filter(s => s.status === 'completed').length,
-    failed: rows.filter(s => s.status === 'failed').length,
-    shared: rows.filter(s => s.is_published).length,
-  };
-  // No "Shared" tab any more: the public feed is gone, a scan is shared by
-  // handing out its link, so the tab only ever said 0.
-  const states = [['all', t('ms.all')], ['completed', t('ms.completed')], ['failed', t('ms.failed')]];
-  const tabs = states.map(([k, lab]) => {
-    const c = n[k] || 0;
-    const on = MYSCANS.state === k;
-    return `<button type="button" class="ms-tab${on ? ' on' : ''}" ${c ? '' : 'disabled'}
-      onclick="_myScansSet('state',${jsArg(k)})">${esc(lab)}<span class="ms-tabn">${c}</span></button>`;
-  }).join('');
-  const sorts = [['recent', t('Most recent')], ['findings', t('Most findings')]];
-  return '<div class="ms-controls">'
-    + `<div class="ms-tabs" role="tablist">${tabs}</div>`
-    + `<input class="ms-filter" type="search" placeholder="${escAttr(t('filter by domain…'))}"`
-    + ` value="${escAttr(MYSCANS.q)}" oninput="_myScansSet('q',this.value)">`
-    + `<label class="ms-sort">${esc(t('Sort'))}`
-    + `<select onchange="_myScansSet('sort',this.value)">`
-    + sorts.map(([k, lab]) =>
-        `<option value="${k}"${MYSCANS.sort === k ? ' selected' : ''}>${esc(lab)}</option>`).join('')
-    + '</select></label>'
-    + '</div>';
-}
-
-function _myScansSet(k, v) {
-  MYSCANS[k] = v;
-  if (k === 'q') { _myScansApply(); return; }   // typing must not lose focus
-  const host = document.getElementById('my-scans');
-  const ctl = host && host.querySelector('.ms-controls');
-  if (ctl) ctl.outerHTML = _myScansControls();
-  _myScansApply();
-}
-
-function _myScansApply() {
-  const list = document.getElementById('myscans-list');
-  if (!list) return;
-  let rows = (window._myScansDone || []).slice();
-  const q = MYSCANS.q.trim().toLowerCase();
-  if (q) rows = rows.filter(s => (s.domain || '').toLowerCase().includes(q));
-  if (MYSCANS.state === 'shared') rows = rows.filter(s => s.is_published);
-  else if (MYSCANS.state !== 'all') rows = rows.filter(s => s.status === MYSCANS.state);
-  if (MYSCANS.sort === 'findings') rows.sort((a, b) => (b.findings || 0) - (a.findings || 0));
-  list.innerHTML = rows.length ? _myScansRows(rows)
-    : `<div class="myscans-note">${esc(t('No scan matches that filter.'))}</div>`;
-}
-
-/* Grouped by day, because "when" is how people look for a scan they ran. */
-function _myScansRows(rows) {
-  const groups = new Map();
-  for (const s of rows) {
-    const g = MYSCANS.sort === 'findings' ? '' : _dayBucket(s.created_at);
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(s);
-  }
-  return [...groups].map(([label, items]) =>
-    (label ? `<div class="ms-group">${esc(label)}</div>` : '')
-    + items.map(_myScansRow).join('')).join('');
-}
-
-function _dayBucket(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return t('Earlier');
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const day = new Date(d); day.setHours(0, 0, 0, 0);
-  const diff = Math.round((today - day) / 86400000);
-  if (diff <= 0) return t('Today');
-  if (diff === 1) return t('Yesterday');
-  return t('Earlier');
-}
-
-function fmtExpiresIn(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return '';
-  const days = Math.ceil((d - Date.now()) / 86400000);
-  if (days < 0) return '';
-  if (days === 0) return t('today');
-  if (days === 1) return t('in 1 day');
-  return t('in {n} days').replace('{n}', days);
-}
-
 function nfmt(n) { return Number(n).toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-US'); }
-
-function _myScansRow(s) {
-  const uid = encodeURIComponent(s.url_id);
-  let sharedBadge = '';
-  const facts = s.status === 'failed'
-    ? `<span class="ms-why" title="${escAttr(t(s.error || ''))}">${esc(s.error ? t(s.error) : t('no reason recorded'))}</span>`
-    : [s.findings != null ? nfmt(s.findings) + ' ' + t('ms.findings') : '',
-       s.pages ? nfmt(s.pages) + ' ' + t('ms.pages') : '']
-        .filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
-  const dur = fmtScanDuration(s.created_at, s.completed_at);
-  return `
-    <div class="myscans-row" onclick="markTravelling(this.querySelector('.myscans-domain'),'wt-domain');location.hash='#/s/'+${jsArg(uid)}">
-      <span class="myscans-domain">${esc(s.domain)}</span>
-      <span class="myscans-status st-${esc(s.status)}"><span class="dot"></span>${esc(t(s.status))}</span>
-      ${sharedBadge}
-      <span class="ms-facts">${facts}</span>
-      <span class="myscans-meta">
-        <span class="myscans-when">${esc(fmtScanStamp(s.created_at))}</span>
-        ${dur ? `<span class="myscans-dur">${esc(t('took'))} ${esc(dur)}</span>` : ''}
-      </span>
-      <span class="ms-rowacts${s.status === 'failed' ? ' ms-rowacts-on' : ''}" onclick="event.stopPropagation()">
-        ${s.status === 'completed' ? `<a class="btn-mini" href="/api/s/${uid}/export.html" download title="${escAttr(t('export.html_d'))}">${esc(t('Export'))}</a>
-        <button class="btn-mini" type="button" onclick="copyScanLink(${jsArg(uid)})">${esc(t('Copy link'))}</button>` : ''}
-        <button class="btn-mini${s.status === 'failed' ? ' btn-mini-accent' : ''}" type="button" onclick="location.hash='#/scope/'+encodeURIComponent(${jsArg(s.domain)})">${esc(t(s.status === 'failed' ? 'Try again' : 'Re-run'))}</button>
-      </span>
-      ${_scanActionsCell(s.url_id, t('Delete scan'))}
-    </div>`;
-}
-
-function copyScanLink(uid) {
-  copyText(location.origin + '/#/s/' + uid, t('Link copied'));
-}
 
 /* My scans, 50 at a time from /api/local-scans, newest first. A row is a
    link (its domain, stretched over the row), so it opens from the keyboard
@@ -14037,12 +14507,17 @@ async function renderMyScans() {
   host.innerHTML = `<p class="hist-none">${esc(t('Loading your scans…'))}</p>`;
   const q = _hist.q, typed = _hist.typed;
   _hist = { q, typed, next: null, items: [], seq: _hist.seq + 1, timer: null };
+  // A later call (the page opened again, the language changed) took over:
+  // this one's answer is not the list, and its emptiness is not the history's.
+  const seq = _hist.seq;
   if (!await _histFetch(false)) {
+    if (seq !== _hist.seq) return;
     host.innerHTML = `<div class="hist-empty" role="alert"><h2 class="sec-h">${esc(t('hist.error'))}</h2>`
       + `<p>${esc(t('hist.error_p'))}</p>`
       + `<button class="btn" type="button" onclick="renderMyScans()">${esc(t('Try again'))}</button></div>`;
     return;
   }
+  if (seq !== _hist.seq) return;
   if (!_hist.items.length && !q) {
     host.innerHTML = `<div class="hist-empty"><h2 class="sec-h">${esc(t('No scans yet.'))}</h2>`
       + `<p>${esc(t('hist.empty'))}</p>`
@@ -14110,7 +14585,7 @@ async function confirmDeleteMyScan(btn, ev) {
     const left = document.querySelectorAll('#my-scans .myscans-del');
     if (_r2FocusLost()) (left[Math.min(at, left.length - 1)] || document.querySelector('#my-scans a, #my-scans button'))?.focus();
   } catch (e) {
-    showToast(t('Network error: ') + e.message);
+    showToast(_netErrorText(e));
   }
 }
 
@@ -14136,6 +14611,16 @@ function _pageSearchCoverage(d) {
 // Each search takes a number: an answer that comes after another search was
 // made is dropped, or the pages of the first word stood under the second.
 let _pageSearchSeq = 0;
+// The scan and the words of the search shown, and the addresses of its table.
+let _pageSearch = { id: null, q: '', addresses: [] };
+// Another report: the words and the table of the last one are not its own.
+function pageSearchReset() {
+  ++_pageSearchSeq;
+  _pageSearch = { id: null, q: '', addresses: [] };
+  const field = document.getElementById('pagesearch-input'), box = document.getElementById('pagesearch-results');
+  if (field) field.value = '';
+  if (box) box.innerHTML = '';
+}
 async function runPageSearch() {
   // Asked for now, by Enter: the one the typing had put off would draw the
   // same list again, under the reader.
@@ -14153,21 +14638,66 @@ async function runPageSearch() {
     const d = await r.json();
     if (late()) return;
     const cover = _pageSearchCoverage(d) + _ccSearchNote();
-    if (!d.results || !d.results.length) {
+    if (!d.total) {
       box.innerHTML = `<div class="ps-note">${esc(t('No pages matched.'))}</div>` + cover;
       return;
     }
-    const head = `<div class="ps-count">${esc(t(d.results.length === 1 ? 'rp.text.n1' : 'rp.text.n').replace('{n}', nfmt(d.results.length)))}</div>` + cover;
-    box.innerHTML = head + d.results.map((res) => {
-      const ts = String(res.timestamp || '');
-      const wb = Demo.web(_r2.job) + encodeURIComponent(ts) + '/' + encodeURIComponent(res.url || '');
-      const date = ts.slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
-      return `<a class="ps-hit" href="${_safeHref(wb)}" target="_blank" rel="noopener noreferrer">`
-        + `<div class="ps-hit-head"><span class="ps-hit-url" title="${escAttr(res.url || '')}">${esc(_r2OwnPath(String(res.url || '').replace(/^https?:\/\/(www\.)?/i, '')))}</span><span class="ps-hit-date">${esc(date)}</span></div>`
-        + `<div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`;
-    }).join('');
+    _pageSearch = { id: publicScanUrlId, q, addresses: d.addresses || [] };
+    const n = (k, m) => t(m === 1 ? k + '1' : k).replace('{n}', nfmt(m));
+    box.innerHTML = `<div class="ps-count">${esc(n('rp.text.n', d.total))}, ${esc(n('rp.text.a', d.address_count))}</div>` + cover
+      + _pageSearchTable(_pageSearch.addresses, d.address_count);
   } catch (e) {
     if (!late()) box.innerHTML = `<div class="ps-note">${esc(t('Search failed.'))}</div>`;
+  }
+}
+
+/* Every address where the words were read, the oldest first: how many of its
+   captures hold them, the first and the last. That dates a word of the pages
+   kept, which is not to say it went: the pages not kept were not read. A line
+   opens on its captures, each with the words around it. */
+const _psDay = (ts) => String(ts || '').slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+const _psWeb = (ts, url) => Demo.web(_r2.job) + encodeURIComponent(String(ts || '')) + '/' + encodeURIComponent(url || '');
+function _pageSearchTable(list, all) {
+  const th = (k, cls) => `<th role="columnheader" scope="col" class="${cls}">${esc(t(k))}</th>`;
+  const day = (url, ts, tip) => _safeHref(_psWeb(ts, url))
+    ? `<a href="${_safeHref(_psWeb(ts, url))}" target="_blank" rel="noopener noreferrer" title="${escAttr(t(tip))}">${esc(_psDay(ts))}</a>`
+    : esc(_psDay(ts));
+  return `<table role="table" class="tbl ps-t"><thead role="rowgroup"><tr role="row">${th('urls.col.addr', 'c-dom')}${th('urls.col.caps', 'c-num')}`
+    + `${th('rp.col.first_s', 'c-date')}${th('rp.col.last_s', 'c-date')}</tr></thead><tbody role="rowgroup">`
+    + list.map((a, i) => `<tr role="row" class="ps-row"><td role="cell" class="c-dom">`
+      + `<button type="button" class="ps-open" aria-expanded="false" aria-controls="ps-c${i}" title="${escAttr(a.address || '')}" onclick="pageSearchOpen(this, ${Number(i)})">`
+      + `${icon('chevron-right', 'ic-sm')}<span>${esc(_r2OwnPath(String(a.address || '')))}</span></button></td>`
+      + `<td role="cell" class="c-num">${nfmt(a.captures || 0)}</td><td role="cell" class="c-date">${day(a.url, a.first, 'urls.first_t')}</td>`
+      + `<td role="cell" class="c-date">${day(a.last_url || a.url, a.last, 'urls.last_t')}</td></tr>`
+      + `<tr role="row" class="ps-caps" id="ps-c${i}" hidden><td role="cell"></td></tr>`).join('')
+    + `</tbody></table>` + (list.length < all ? `<div class="ps-note">${esc(t('urls.count').replace('{n}', nfmt(list.length)).replace('{m}', nfmt(all)))}</div>` : '');
+}
+// The captures of one address, in all its forms, asked once, by date, of the
+// scan the table is of.
+async function pageSearchOpen(btn, i) {
+  const a = _pageSearch.addresses[i], row = document.getElementById('ps-c' + i), seq = _pageSearchSeq;
+  if (!a || !row) return;
+  const on = row.hidden;
+  row.hidden = !on;
+  btn.setAttribute('aria-expanded', String(on));
+  if (!on || row.dataset.drawn) return;
+  row.dataset.drawn = '1';
+  const cell = (html) => { row.innerHTML = `<td role="cell">${html}</td>`; };
+  cell(`<div class="ps-note">${esc(t('Searching…'))}</div>`);
+  try {
+    const r = await fetch(API + '/api/s/' + encodeURIComponent(_pageSearch.id) + '/search?q=' + encodeURIComponent(_pageSearch.q)
+      + '&url=' + encodeURIComponent(a.url || '') + '&limit=200');
+    const d = r.ok ? await r.json() : null;
+    if (seq !== _pageSearchSeq) return;
+    if (!d) throw new Error(String(r.status));
+    const hits = d.results || [];
+    cell(hits.map((res) => `<a class="ps-hit" href="${_safeHref(_psWeb(res.timestamp, res.url))}" target="_blank" rel="noopener noreferrer">`
+      + `<div class="ps-hit-date">${esc(_psDay(res.timestamp))}</div><div class="ps-hit-snippet">${_sanitizeSnippet(res.snippet)}</div></a>`).join('')
+      + (hits.length < (a.captures || 0) ? `<div class="ps-note">${esc(t('urls.count').replace('{n}', nfmt(hits.length)).replace('{m}', nfmt(a.captures)))}</div>` : ''));
+  } catch (e) {
+    if (seq !== _pageSearchSeq) return;
+    delete row.dataset.drawn;
+    cell(`<div class="ps-note">${esc(t('Search failed.'))}</div>`);
   }
 }
 
@@ -14241,7 +14771,7 @@ document.addEventListener('keydown', (e) => {
   }
 
   if ((key === 'j' || key === 'k' || ((key === 'ArrowDown' || key === 'ArrowUp') && document.body.classList.contains('fd-open'))) && onResults
-      && report2State.view === 'cats' && !(document.activeElement && document.activeElement.closest('#finding-drawer, [role="tablist"], .wt-menu, .r2-rail'))) {
+      && report2State.view === 'cats' && !(document.activeElement && document.activeElement.closest('#fd-body, [role="tablist"], .wt-menu, .r2-rail'))) {
     e.preventDefault();
     report2Step(key === 'j' || key === 'ArrowDown' ? 1 : -1);
     return;

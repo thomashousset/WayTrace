@@ -23,6 +23,7 @@ router = APIRouter()
 _GROUPS = (
     ("instance", "Instance & identity"),
     ("archive", "Archive.org politeness"),
+    ("commoncrawl", "Common Crawl"),
     ("selection", "Snapshot selection"),
     ("queue", "Scans & queue"),
     ("advanced", "Advanced"),

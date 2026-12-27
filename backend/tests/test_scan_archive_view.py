@@ -82,7 +82,7 @@ JOB = {"url_id": "AbCdEfGhIjKlMnOpQrStUvWx", "domain": "acme.example", "status":
 @needs_node
 def test_an_imported_report_says_so_in_both_languages():
     for lang, words in (("en", ("Imported on 24 Dec 2026", "Nothing proves", "was itself imported", "1 value of")),
-                        ("fr", ("Importé le 24 déc. 2026", "Rien ne prouve", "était lui-même importé", "1 valeur du"))):
+                        ("fr", ("Importé le 24 déc. 2026", "Rien ne prouve", "était lui-même importé", "Valeurs du scan qui"))):
         html = page("out = page.win.document.getElementById('res-meta').innerHTML;", JOB, lang)
         text = re.sub("<[^>]+>", "", html)
         for word in words:

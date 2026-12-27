@@ -37,6 +37,10 @@ def test_a_hash_of_no_address_found_stays_opaque():
     '<img src="https://gravatar.com/avatar/?d=mp">',
     "<p>Gravatar shows your avatar.</p>",
     '<img src="https://gravatar.com/avatar/205e460b479e2e5b48aec07710c08d5">',
+    # The avatars WordPress shows by default, md5 of unknown@gravatar.com and
+    # of wapuu@wordpress.example.
+    '<img src="https://secure.gravatar.com/avatar/ad516503a11cd5ca435acc9bb6523536?s=48&d=mm">',
+    '<img src="https://secure.gravatar.com/avatar/d7a973c7dab26985da5f961be7b74480?s=50">',
 ])
 def test_no_one_s_hash(html):
     assert values("gravatar_hashes", html) == []

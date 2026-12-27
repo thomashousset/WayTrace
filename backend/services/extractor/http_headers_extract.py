@@ -4,8 +4,15 @@ Chantier 5: processes the `x-archive-orig-*` headers Wayback preserves from
 the original upstream response. Produces findings for tech-fingerprint-useful
 headers like Server, X-Powered-By, Strict-Transport-Security, CSP, Via, etc.
 Cookie names are captured but not cookie values.
+
+What changes on every answer says nothing of the site and is not kept: the
+number of the request (cf-ray, x-amz-cf-id...), whether the cache had it
+(cf-cache-status), the nonce of a CSP. A cache header is kept when it names a
+machine ("MISS from proxy01.example.lan"), not for "MISS from 123456".
 """
 from __future__ import annotations
+
+import re
 
 
 # Headers worth storing as findings. Each entry:
@@ -26,24 +33,20 @@ _TRACKED_HEADERS: list[tuple[str, str, int]] = [
     ("permissions-policy",           "permissions",   500),
     ("feature-policy",               "feature",       500),
     ("via",                          "via",           300),
-    ("cf-ray",                       "cf_ray",        120),
-    ("cf-cache-status",              "cf_cache",       80),
     ("x-served-by",                  "x_served_by",   200),
     ("x-cache",                      "x_cache",        80),
-    ("x-amz-cf-id",                  "aws_cf_id",     200),
     ("x-akamai-transformed",         "akamai",        200),
-    ("x-github-request-id",          "github_req",    200),
-    ("x-vercel-id",                  "vercel_id",     200),
-    ("x-vercel-cache",               "vercel_cache",   80),
-    ("x-nf-request-id",              "netlify_id",    200),
     ("x-drupal-cache",               "drupal_cache",   80),
     ("x-drupal-dynamic-cache",       "drupal_dynamic", 80),
     ("x-backend-server",             "backend",       200),
     ("x-pingback",                   "pingback",      300),
     ("x-litespeed-cache",            "litespeed_cache", 80),
-    ("x-runtime",                    "runtime",        80),
     ("x-turbo-charged-by",           "litespeed_lscache", 120),
 ]
+# Kept only when they name a machine.
+_NAMES_A_HOST = frozenset({"x-served-by", "x-cache"})
+_HOST_RE = re.compile(r"[a-z][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,63}){1,10}", re.I)
+_NONCE_RE = re.compile(r"'nonce-[^']{1,200}'", re.I)
 
 
 def extract_http_headers(headers: dict[str, str] | None) -> list[dict]:
@@ -78,6 +81,11 @@ def extract_http_headers(headers: dict[str, str] | None) -> list[dict]:
         if not val:
             continue
         val = val.strip()
+        if header_name in _NAMES_A_HOST and not any(
+                "cloudfront" not in m.group(0).lower() for m in _HOST_RE.finditer(val)):
+            continue
+        if header_name.startswith("content-security-policy"):
+            val = _NONCE_RE.sub("'nonce-*'", val)
         if not val:
             continue
         results.append({

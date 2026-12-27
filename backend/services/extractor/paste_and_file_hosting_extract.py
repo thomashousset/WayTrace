@@ -15,10 +15,15 @@ from .helpers import update_entity
 from .registry import KEY, CategorySpec, Rule
 
 TABLE: dict[str, tuple[re.Pattern, ...]] = {
-    "pastebin": (re.compile(r"pastebin\.com/(?:raw/|embed_js/|embed_iframe/)?([A-Za-z0-9]{8})(?![A-Za-z0-9])"),),
+    # trending, settings, messages: pages of the site, eight letters too.
+    "pastebin": (re.compile(r"pastebin\.com/(?:raw/|embed_js/|embed_iframe/)?(?!(?:trending|settings|messages)\b)"
+                            r"([A-Za-z0-9]{8})(?![A-Za-z0-9])"),),
     "gist": (re.compile(r"gist\.github(?:usercontent)?\.com/([A-Za-z0-9\-]{1,39}/[0-9a-f]{20,32})"),),
-    "jsfiddle": (re.compile(r"jsfiddle\.net/([A-Za-z0-9_\-]{2,40}/[A-Za-z0-9]{6,10})"),),
-    "codepen": (re.compile(r"codepen\.io/([A-Za-z0-9_\-]{2,40}/(?:pen|embed|full)/[A-Za-z]{5,10})"),),
+    # A fiddle of an account, or an anonymous one embedded (<id>/embedded/).
+    "jsfiddle": (re.compile(r"jsfiddle\.net/([A-Za-z0-9_\-]{2,40}/(?!embedded\b)[A-Za-z0-9]{6,10})"),
+                 re.compile(r"jsfiddle\.net/([A-Za-z0-9]{8})/(?:\d{1,4}/)?embedded\b")),
+    # The pen, embedded (embed/preview/<id>), shown or linked: one value.
+    "codepen": (re.compile(r"codepen\.io/([A-Za-z0-9_\-]{2,40})/(?:pen|full|embed(?:/preview)?)/(?!preview\b)([A-Za-z]{5,10})"),),
     "mega": (re.compile(r"mega(?:\.co)?\.nz/((?:#!|#F!|file/|folder/)[A-Za-z0-9_\-]{8})([!#][A-Za-z0-9_\-]{22,43})?"),),
     "wetransfer": (re.compile(r"we\.tl/((?:t-)?[A-Za-z0-9]{6,12})(?![A-Za-z0-9])"),
                    re.compile(r"wetransfer\.com/downloads/([0-9a-f]{40,60})/")),
@@ -35,7 +40,7 @@ def extract_paste_and_file_hosting(ctx) -> None:
     for service, patterns in TABLE.items():
         for pattern in patterns:
             for m in pattern.finditer(ctx.raw_text):
-                ident = m.group(1)
+                ident = f"{m.group(1)}/pen/{m.group(2)}" if service == "codepen" else m.group(1)
                 info = {"value": f"{service}:{ident}", "service": service, "id": ident}
                 if service == "mega":
                     info["has_key"] = bool(m.group(2))

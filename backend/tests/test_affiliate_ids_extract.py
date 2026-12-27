@@ -31,3 +31,10 @@ def test_affiliate_ids(html, expected):
 ])
 def test_no_affiliate_id_outside_its_network(html):
     assert values("affiliate_ids", html) == []
+
+
+def test_the_default_booking_ids_are_nobodys():
+    page = ('<a href="https://www.booking.com/hotel/fr/x.html?aid=304142&label=gen173nr">a</a>'
+            '<a href="https://www.booking.com/index.html?aid=382821">b</a>')
+    assert values("affiliate_ids", page) == []
+    assert values("affiliate_ids", '<a href="https://www.booking.com/index.html?aid=1234567">c</a>') == ["booking:1234567"]

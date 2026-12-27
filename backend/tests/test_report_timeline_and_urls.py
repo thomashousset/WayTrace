@@ -3,9 +3,10 @@
 - The timeline drew the values on record a second time, under the strata that
   already show them, and wrote its log as sentences. It is a table now: what
   appeared and what was proved gone, then a line a category; the log has a
-  column for the date, the event, the value, its category and the capture.
+  column for the date, the event, the page, how many values and their
+  categories, a line an event (test_report_timeline_events.py).
 - Whatever is drawn leads somewhere: a year of a category lists its values, a
-  bar of the first two lines narrows the log.
+  bar of the first lines narrows the log.
 - The inventory has the rail and the years of the report. "Plus capturée
   depuis 2009" read as "captured more since"; it says "Sans capture depuis".
 
@@ -70,7 +71,7 @@ def _page(body: str, lang: str = "en") -> dict:
 
 LOG = """
 const log = () => { const m = main(), a = m.indexOf('id="tl-log"');
-  return [...m.slice(a).matchAll(/<tr class="r2-row r2-ev (up|down)"[^>]*><td[^>]*>([^<]*)<\\/td>/g)].map(x => x[1] + ' ' + x[2]); };
+  return [...m.slice(a).matchAll(/<tr class="r2-ev tl-evrow is-(\\w+)[^"]*"><td[^>]*>(.*?)<\\/td>/g)].map(x => x[1] + ' ' + x[2].replace(/<[^>]*>/g, '')); };
 """
 
 
@@ -83,9 +84,11 @@ page.done({ log: log(), heads: [...tail.matchAll(/<th scope="col"[^>]*>(?:<span[
   links: (tail.match(/href="https:\\/\\/web\\.archive\\.org\\/web\\//g) || []).length,
   repeated: /On record/.test(m), moves: (m.match(/class="tl-moves"/g) || []).length });
 """)
-    assert out["log"] == ["down 2020-06", "down 2015-06", "up 2015-02", "up 2015-01", "up 2012-03"]
-    assert out["heads"][:5] == ["Date", "Event", "Value", "Category", "Capture"]
-    assert out["links"] == 5 and out["moves"] == 2
+    # No first view is proved, and no capture a removal: the report knows the
+    # month each value was last seen, and the first capture of each.
+    assert out["log"] == ["down 2020-06", "down 2015-06", "first 2015-02-15", "first 2015-01-15", "first 2012-03-15"]
+    assert out["heads"][:5] == ["Date", "Event", "Page", "Values", "Categories"]
+    assert out["links"] == 3 and out["moves"] == 2
     assert not out["repeated"], "the strata over the page already show the values on record"
 
 
@@ -101,7 +104,7 @@ page.run("report2TlLog(null, 2013)"); out.none = /No event of this kind/.test(ma
 page.run("report2TlLog('<x>', 'y')"); out.bad = page.run('JSON.stringify(report2State.log)');
 page.done(out);
 """)
-    assert out["year"] == ["up 2015-02", "up 2015-01"] and out["again"] == 5
+    assert out["year"] == ["first 2015-02-15", "first 2015-01-15"] and out["again"] == 5
     assert out["down"] == ["down 2020-06", "down 2015-06"] and out["none"]
     assert out["bad"] == '{"kind":"","year":""}'
 

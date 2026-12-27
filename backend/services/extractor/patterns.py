@@ -79,6 +79,10 @@ PHONE_RE = re.compile(
     r"(?!\d|\.\d)"
 )
 
+# A GA4 measurement id holds a digit; one of letters only (a few do) is read
+# after a quote or "=": "G-TECHNOLOGY" in a text is a word.
+GA4_ID = r"\bG-(?=[A-Z]{0,9}\d)[A-Z0-9]{10}\b|(?<=[\"'=])G-[A-Z]{10}\b"
+
 # Bounded on both sides, with the same bounds as analytics_ids_extract: the
 # two read the same identifiers and their results are merged by value. With
 # no right bound here, UA-1234567-123 was cut to UA-1234567-12 (another
@@ -90,9 +94,9 @@ TRACKER_PATTERNS = {
     # "G-" prefix. The looser `{8,12}` legacy bound let neighbouring noise
     # (e.g. `G-12345678` from any 8-digit "G-" prefixed string) through
     # while disagreeing with the dedicated extractor in analytics_ids.py.
-    "GA4": re.compile(r"\bG-[A-Z0-9]{10}\b"),
+    "GA4": re.compile(GA4_ID),
     "GTM": re.compile(r"\bGTM-[A-Z0-9]{4,9}\b"),
-    "Google_Ads": re.compile(r"AW-\d{9,12}"),
+    "Google_Ads": re.compile(r"\bAW-\d{9,12}"),
     # The arguments are read up to the next "fbq(" at most: "fbq(" repeated
     # with no ")" used to be rescanned to the end of the page from each one.
     # And the <noscript> image of the same pixel, its id after facebook.com/tr.
@@ -141,6 +145,26 @@ TRACKER_PATTERNS = {
     "AdRoll": re.compile(r"adroll_adv_id\s{0,3}=\s{0,3}['\"]([A-Z0-9]{22})['\"]"),
     "TradeDesk": re.compile(r"insight\.adsrvr\.org/track/(?:pxl|up|evnt)/?\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}adv=([a-z0-9]{6,8})"),
     "VK_Pixel": re.compile(r"\b(VK-RTRG-\d{4,8}-[A-Za-z0-9]{4,8})\b"),
+    # Audience counters and sharing widgets of before 2015, by the variable of
+    # their snippet or the host it loads from. Xiti and StatCounter number a
+    # site; the others name an account (Chartbeat, Quantcast, AddThis) or a
+    # forum (Disqus).
+    "Xiti": re.compile(
+        r"\bxtsite\s{0,3}=\s{0,3}['\"]?(\d{3,8})(?!\d)"
+        r"|hit\.xiti\?(?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}s=(\d{3,8})(?!\d)"),
+    "StatCounter": re.compile(
+        r"\bsc_project\s{0,3}=\s{0,3}['\"]?(\d{3,9})(?!\d)"
+        r"|(?<![\w.\-])c\d{0,2}\.statcounter\.com/(\d{3,9})/"),
+    "Chartbeat": re.compile(
+        r"_sf_async_config(?:\s{0,3}=\s{0,3}\{(?:[^}]{0,300}?[^\w}])?uid['\"]?\s{0,3}:|\.uid\s{0,3}=)\s{0,3}['\"]?(\d{3,7})(?!\d)"),
+    "Quantcast": re.compile(r"\b_?qacct['\"]?\s{0,3}[:=]\s{0,3}['\"](p-[A-Za-z0-9_\-]{10,16})['\"]"),
+    "AddThis": re.compile(
+        r"addthis_widget\.js[#?](?:[^\"'\s<>&;#]{0,200}&(?:amp;)?){0,12}pubid=(ra-[0-9a-f]{16})(?![0-9a-f])"
+        r"|addthis_config\s{0,3}=\s{0,3}\{(?:[^}]{0,300}?[^\w}])?pubid['\"]?\s{0,3}:\s{0,3}['\"](ra-[0-9a-f]{16})['\"]"
+        r"|\baddthis_pub\s{0,3}=\s{0,3}['\"]([A-Za-z0-9_.\-]{3,40})['\"]"),
+    "Disqus": re.compile(
+        r"\bdisqus_shortname\s{0,3}=\s{0,3}['\"]([A-Za-z0-9\-]{2,64})['\"]"
+        r"|(?<![\w.\-])([a-z0-9][a-z0-9\-]{1,63})\.disqus\.com/(?:embed|count)\.js"),
 }
 
 # Every host is guarded with (?<![A-Za-z0-9]) so a look-alike domain glued to
@@ -154,13 +178,15 @@ SOCIAL_PATTERNS = {
     ),
     # Accept both facebook.com and the fb.com shortener; the URL is normalised
     # to facebook.com downstream. Excludes share/dialog/plugin/pixel endpoints.
+    # A page without a chosen name is Name-Words-Id, accents included, and
+    # pg/<page>/photos is the page.
     "facebook": re.compile(
-        r"(?<![A-Za-z0-9])(?:facebook|fb)\.com/(?!sharer|share|dialog|plugins|tr[/?])([A-Za-z0-9_.]{1,100})"
+        r"(?<![A-Za-z0-9])(?:facebook|fb)\.com/(?!sharer|share|dialog|plugins|tr[/?])(?:pg/)?([\w.%\-]{1,100})"
     ),
     "instagram": re.compile(r"(?<![A-Za-z0-9])instagram\.com/([A-Za-z0-9_.]{1,100})"),
     "telegram": re.compile(r"(?<![A-Za-z0-9])t\.me/(?!joinchat)([A-Za-z0-9_]{3,50})"),
     "youtube": re.compile(
-        r"(?<![A-Za-z0-9])youtube\.com/(?:channel/|@|user/|c/)([A-Za-z0-9_\-]{1,100})"
+        r"(?<![A-Za-z0-9])youtube\.com/(?:channel/|@|user/|c/)([A-Za-z0-9_.\-]{1,100})"
     ),
     "pinterest": re.compile(
         r"(?<![A-Za-z0-9])pinterest\.com/(?!pin/|search/|categories/|ideas/|today/)([A-Za-z0-9_\-]{2,60})"
@@ -173,6 +199,43 @@ SOCIAL_PATTERNS = {
     # community that often reveals operator team / followers.
     "discord": re.compile(
         r"(?<![A-Za-z0-9])discord(?:\.gg|\.com/invite)/([A-Za-z0-9\-]{2,32})"
+    ),
+    # The networks below are read on the hosts written in their pattern and on
+    # no other: docs.gitlab.com or about.gitlab.com show no account. Google+
+    # by the number of the account only: a +Name page is renamed at will, and
+    # /share, /communities/ are no account.
+    "google_plus": re.compile(r"(?<![A-Za-z0-9.\-])plus\.google\.com/(?:u/\d/)?(\d{21})(?!\d)"),
+    # The same Google account seen as a contributor of Google Maps: most often
+    # a customer who left a review. Read only with the personal-data
+    # categories (extract.py, _PERSONAL_PLATFORMS).
+    "google_maps": re.compile(
+        r"(?<![A-Za-z0-9.\-])(?:www\.)?google\.(?:com?\.)?[a-z]{2,3}/maps/contrib/(\d{21})(?!\d)"
+    ),
+    # The page of a company: a profile on Viadeo or Xing carries a name.
+    "viadeo": re.compile(
+        r"(?<![A-Za-z0-9.\-])(?:(?:www|[a-z]{2})\.)?viadeo\.com/(?:[a-z]{2}/)?company/([A-Za-z0-9_.%\-]{2,100})"
+    ),
+    "xing": re.compile(r"(?<![A-Za-z0-9.\-])(?:www\.)?xing\.com/companies/([A-Za-z0-9_.%\-]{2,100})"),
+    # The NSID of an account, not one of its photos: a photo is linked to
+    # credit its author. An account next to a licence is that author too
+    # (extract.py, _LICENCE_RE).
+    "flickr": re.compile(
+        r"(?<![A-Za-z0-9.\-])(?:(?:www|m|secure)\.)?flickr\.com/(?:photos|people)/(\d{4,12}@N\d{2})(?!\d|/\d)"
+    ),
+    "gitlab": re.compile(r"(?<![A-Za-z0-9.\-])(?:www\.)?gitlab\.com/([A-Za-z0-9_][A-Za-z0-9_.\-]{0,99})"),
+    "bitbucket": re.compile(r"(?<![A-Za-z0-9.\-])(?:www\.)?bitbucket\.org/([A-Za-z0-9_][A-Za-z0-9_.\-]{0,99})"),
+    # A user (~name) or an organisation (org/name), on npmjs.org until 2015. A
+    # package (/package/) is a library, whoever wrote it.
+    "npm": re.compile(
+        r"(?<![A-Za-z0-9.\-])(?:www\.)?npmjs\.(?:com|org)/(?:~|org/)([A-Za-z0-9][A-Za-z0-9_.\-]{0,99})"
+    ),
+    # The page of a user (/u/) or of a repository (/r/<namespace>/<name>), on
+    # registry.hub.docker.com until 2015. The official images are under /_/.
+    "docker": re.compile(r"(?<![A-Za-z0-9.\-])(?:registry\.)?hub\.docker\.com/[ur]/([a-z0-9][a-z0-9_.\-]{1,99})"),
+    # A handle is a domain name; did:plc: names the account whatever its handle.
+    "bluesky": re.compile(
+        r"(?<![A-Za-z0-9.\-])bsky\.app/profile/(did:plc:[a-z2-7]{24}"
+        r"|[A-Za-z0-9][A-Za-z0-9\-]{0,62}(?:\.[A-Za-z0-9][A-Za-z0-9\-]{0,62}){1,8})"
     ),
 }
 
@@ -208,7 +271,7 @@ S3_RE = re.compile(
     r"(?<![a-z0-9_.\-])"
     r"(?:[a-z0-9][a-z0-9.\-]{0,62}\.s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com"
     r"|s3(?:[.\-][a-z0-9]+(?:-[a-z0-9]+)*){0,4}\.amazonaws\.com/[a-z0-9._\-]+)"
-    r"[^\s\"'<>]*",
+    r"[^\s\"'<>`]*",
     re.IGNORECASE,
 )
 # Google Cloud Storage, virtual-hosted (<bucket>.storage.googleapis.com) or
@@ -220,20 +283,22 @@ GCS_RE = re.compile(
     r"(?<![a-z0-9_.\-])"
     r"(?:[a-z0-9][a-z0-9._\-]{1,62}\.storage\.googleapis\.com"
     r"|storage\.(?:googleapis|cloud\.google)\.com/[a-z0-9][a-z0-9._\-]{1,62})"
-    r"[^\s\"'<>]*",
+    r"[^\s\"'<>`]*",
     re.IGNORECASE,
 )
 # Firebase Storage: the bucket is the path segment after /v0/b/.
 FIREBASE_STORAGE_RE = re.compile(
-    r"(?<![a-z0-9_.\-])firebasestorage\.googleapis\.com/v0/b/[a-z0-9][a-z0-9._\-]{1,100}[^\s\"'<>]*",
+    r"(?<![a-z0-9_.\-])firebasestorage\.googleapis\.com/v0/b/[a-z0-9][a-z0-9._\-]{1,100}[^\s\"'<>`]*",
     re.IGNORECASE,
 )
 # Both start on the first character of the host (the lookbehind), not on each
 # of its characters in turn: a long run of letters and digits with no bucket
 # host at its end was otherwise rescanned from every position.
-AZURE_RE = re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>]*", re.IGNORECASE)
-DO_SPACES_RE = re.compile(r"(?<![a-z0-9.\-])[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>]*", re.IGNORECASE)
+AZURE_RE = re.compile(r"(?<![a-z0-9])[a-z0-9]+\.blob\.core\.windows\.net[^\s\"'<>`]*", re.IGNORECASE)
+DO_SPACES_RE = re.compile(r"(?<![a-z0-9.\-])[a-z0-9.\-]+\.digitaloceanspaces\.com[^\s\"'<>`]*", re.IGNORECASE)
 
+# None reads past a backtick: a template literal of a script ends there, and
+# what follows it is code (another string, a password).
 CLOUD_BUCKET_PATTERNS = (S3_RE, GCS_RE, AZURE_RE, DO_SPACES_RE, FIREBASE_STORAGE_RE)
 
 # --- API Keys / Secrets ---
@@ -377,17 +442,44 @@ DISCORD_WEBHOOK_RE = re.compile(
     r"https?://discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_\-]+",
     re.IGNORECASE,
 )
+_GUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+# The other incoming webhooks, with the same right: Teams (both hosts), Google
+# Chat (the key and the token of a space), Slack's workflow and trigger links,
+# and an HTTP trigger of Power Automate, whose signature lets anyone start it.
+TEAMS_WEBHOOK_RE = re.compile(
+    r"(?:(?<![a-z0-9\-])[a-z0-9\-]{1,63}\.webhook\.office\.com/webhookb2|outlook\.office(?:365)?\.com/webhook)/"
+    + _GUID + "@" + _GUID + r"/IncomingWebhook/[0-9a-f]{32}/" + _GUID,
+    re.IGNORECASE,
+)
+GOOGLE_CHAT_WEBHOOK_RE = re.compile(
+    r"chat\.googleapis\.com/v1/spaces/[A-Za-z0-9_\-]{6,40}/messages\?key=AIza[0-9A-Za-z_\-]{35}"
+    r"&(?:amp;)?token=[A-Za-z0-9_\-%]{20,120}"
+)
+SLACK_WORKFLOW_RE = re.compile(
+    r"hooks\.slack\.com/(?:workflows|triggers)/T[A-Z0-9]{6,12}/[A-Z0-9]{6,24}(?:/\d{6,24})?/[a-zA-Z0-9]{16,64}")
+POWER_AUTOMATE_RE = re.compile(
+    r"(?<![a-z0-9\-])prod-\d{1,3}\.[a-z0-9]{2,30}\.logic\.azure\.com(?::443)?/workflows/[0-9a-f]{32}/triggers/"
+    r"[A-Za-z0-9_\-]{1,80}/paths/invoke\?(?:[^\s\"'<>`#]{0,300}?[&;])?sig=[A-Za-z0-9_\-%]{20,100}",
+    re.IGNORECASE,
+)
+# Zapier's and Make's catch hooks are often the action of a form, there to be
+# sent to: a lead (tiered public), not a leak.
+ZAPIER_WEBHOOK_RE = re.compile(r"hooks\.zapier\.com/hooks/catch/\d{3,12}/[a-z0-9]{4,12}")
+MAKE_WEBHOOK_RE = re.compile(r"(?<![a-z0-9.\-])hook\.(?:[a-z]{2}\d{1,2}\.)?make\.com/[a-z0-9]{24,40}")
 
 # --- Job boards (ATS tenants) --------------------------------------------
 # Each match resolves to the company slug on the platform. Reveals
 # hiring activity, often surfaces employee names on job postings.
 JOB_BOARD_PATTERNS = {
+    # Also the embedded board (embed/job_board/js?for=<slug>), the board of
+    # the European data centre and the API of a board.
     "greenhouse": re.compile(
-        r"\bboards(?:-api)?\.greenhouse\.io/(?:v1/boards/)?([a-z0-9_\-]{2,60})\b",
+        r"\b(?:boards(?:-api)?(?:\.eu)?|api)\.greenhouse\.io/"
+        r"(?:embed/job_(?:board|app)(?:/js)?\?(?:[^\"'\s<>]{0,200}&(?:amp;)?)?for=|v1/boards/)?([a-z0-9_\-]{2,60})\b",
         re.IGNORECASE,
     ),
     "lever": re.compile(
-        r"\b(?:jobs|api)\.lever\.co/(?:v0/postings/)?([a-z0-9_\-]{2,60})\b",
+        r"\b(?:jobs|api)(?:\.eu)?\.lever\.co/(?:v0/postings/)?([a-z0-9_\-]{2,60})\b",
         re.IGNORECASE,
     ),
     "workable": re.compile(
@@ -408,11 +500,12 @@ JOB_BOARD_PATTERNS = {
         re.IGNORECASE,
     ),
     "bamboohr": re.compile(
-        r"\b([a-z0-9_\-]{2,60})\.bamboohr\.com/(?:jobs|careers)\b",
+        r"\b([a-z0-9_\-]{2,60})\.bamboohr\.com/(?:jobs|careers|js/embed\.js)\b",
         re.IGNORECASE,
     ),
+    # jobs.: the address of an offer; oneclick-ui/company/<slug>: its form.
     "smartrecruiters": re.compile(
-        r"\bcareers\.smartrecruiters\.com/([a-z0-9_\-]{2,60})\b",
+        r"\b(?:careers|jobs)\.smartrecruiters\.com/(?:oneclick-ui/company/)?([a-z0-9_\-]{2,60})\b",
         re.IGNORECASE,
     ),
 }
@@ -484,10 +577,12 @@ BUG_BOUNTY_PATTERNS = {
 
 # --- Captcha provider site keys --------------------------------------------
 # reCAPTCHA v2/v3 site keys: `6L` + 38 base64url chars. Distinguishable
-# format. Tested against archived live sites.
-RECAPTCHA_SITEKEY_RE = re.compile(r"\b6L[A-Za-z0-9_\-]{38}\b")
-# Cloudflare Turnstile: `0x4AAAAAAA` prefix + base64url body.
-TURNSTILE_SITEKEY_RE = re.compile(r"\b0x4AAAAAAA[A-Za-z0-9_\-]{14,30}\b")
+# format. Tested against archived live sites. A key may end with "-": no
+# word boundary there, so the edges are written out.
+RECAPTCHA_SITEKEY_RE = re.compile(r"(?<![\w\-])6L[A-Za-z0-9_\-]{38}(?![\w\-])")
+# Cloudflare Turnstile: `0x4AAAAAA` prefix (six A, recent keys have no
+# seventh) + base64url body.
+TURNSTILE_SITEKEY_RE = re.compile(r"(?<![\w\-])0x4AAAAAA[A-Za-z0-9_\-]{14,31}(?![\w\-])")
 # hCaptcha: site keys are UUIDv4-shaped. too generic on its own, so we
 # only match when the keyword "hcaptcha" appears within ~80 chars before
 # the candidate UUID. Caller does the windowing in the extractor.
@@ -515,8 +610,10 @@ FRIENDLY_CAPTCHA_SITEKEY_RE = re.compile(r"\bFC[A-Z0-9]{10,30}\b")
 # Each matches a tenant slug on a known status-page provider; surfacing
 # them lets the investigator fetch the public incident history.
 STATUS_PAGE_PATTERNS = {
+    # Also the page id of the widget, StatusPage.page({page: "..."}).
     "statuspage.io": re.compile(
-        r"\bhttps?://([a-z0-9][a-z0-9-]{1,40})\.statuspage\.io\b",
+        r"\bhttps?://([a-z0-9][a-z0-9-]{1,40})\.statuspage\.io\b"
+        r"|StatusPage\.page\(\s{0,5}\{\s{0,5}page\s{0,5}:\s{0,5}[\"']([a-z0-9]{8,20})[\"']",
         re.IGNORECASE,
     ),
     "instatus.com": re.compile(
@@ -591,6 +688,12 @@ API_KEY_PATTERNS = {
     "Doppler": DOPPLER_TOKEN_RE,
     "NewRelic": NEWRELIC_KEY_RE,
     "Airtable": AIRTABLE_PAT_RE,
+    "Teams_Webhook": TEAMS_WEBHOOK_RE,
+    "Google_Chat_Webhook": GOOGLE_CHAT_WEBHOOK_RE,
+    "Slack_Workflow": SLACK_WORKFLOW_RE,
+    "Power_Automate": POWER_AUTOMATE_RE,
+    "Zapier_Webhook": ZAPIER_WEBHOOK_RE,
+    "Make_Webhook": MAKE_WEBHOOK_RE,
 }
 
 # --- Constants ---
@@ -645,7 +748,7 @@ EMAIL_SEMVER_DOMAIN_RE = re.compile(r"^\d+\.\d+")
 SCRIPT_TECH_PATTERNS = {
     # JS frameworks
     "jQuery": re.compile(r"jquery[.\-/]", re.IGNORECASE),
-    "React": re.compile(r"react(?:\.min)?\.js|react-dom", re.IGNORECASE),
+    "React": re.compile(r"(?<![a-z])react(?:\.min)?\.js|react-dom", re.IGNORECASE),
     "Angular": re.compile(r"angular(?:\.min)?\.js|angular\.io", re.IGNORECASE),
     "Vue.js": re.compile(r"\bvue(?:\.min)?\.js|vuejs\.org", re.IGNORECASE),
     # "svelte" only as a delimited package/file token (/svelte@, /svelte/,
@@ -693,7 +796,8 @@ SCRIPT_TECH_PATTERNS = {
     "Zendesk Widget": re.compile(r"static\.zdassets\.com|ekr\.zdassets\.com", re.IGNORECASE),
     "Drift": re.compile(r"js\.driftt\.com|widget\.drift\.com", re.IGNORECASE),
     # --- Marketing automation ----------------------------------------
-    "HubSpot": re.compile(r"js\.hs-scripts\.com|js\.hsforms\.net|js\.hubspot\.com", re.IGNORECASE),
+    "HubSpot": re.compile(r"js(?:-[a-z]{2}\d)?\.hs-scripts\.com|js(?:-[a-z]{2}\d)?\.hsforms\.net|js(?:-[a-z]{2}\d)?\.hubspot\.com",
+                          re.IGNORECASE),
     # --- Auth ---------------------------------------------------------
     "Auth0": re.compile(r"cdn\.auth0\.com|auth0-spa-js", re.IGNORECASE),
     "Okta": re.compile(r"okta-(?:signin|auth)-js|\.okta\.com/", re.IGNORECASE),
@@ -738,6 +842,12 @@ CMS_CLASS_INDICATORS = {
     "wp-includes": "WordPress",
     "drupal": "Drupal",
     "joomla": "Joomla",
+}
+# A word is no sign: "/blog/drupal-ou-wordpress/" is an article. These paths
+# are the CMS's own (technologies_extract._names_cms).
+CMS_OWN_PATHS = {
+    "drupal": re.compile(r"/sites/(?:default/files|all)/|(?<![a-z])drupal(?:\.min)?\.js"),
+    "joomla": re.compile(r"/components/com_|/media/(?:jui|system/js)/"),
 }
 
 # Do not run this with finditer/search on a whole page: "eyJ" repeated in one
@@ -791,10 +901,12 @@ CONNSTRING_RE = re.compile(
     # Left boundary so a scheme name glued to a longer word (custommysql://) or
     # a db URL embedded inside another URL's path/query is not extracted.
     r"(?<![A-Za-z0-9+.\-])"
-    r"(mysql|mariadb|postgres(?:ql)?|cockroachdb|mongodb(?:\+srv)?|rediss?|"
+    r"(mysql2?|mariadb|postgres(?:ql)?|cockroachdb|mongodb(?:\+srv)?|rediss?|"
     r"amqps?|smtps?|ftp|ldaps?|mssql|sqlserver|oracle|cassandra|neo4j(?:\+s)?|"
     r"clickhouse)"
-    r"://[^\s\"'<>]{5,300}",
+    # The driver SQLAlchemy names after the database: mysql+pymysql://.
+    r"(?:\+[a-z0-9]{2,15})?"
+    r"://[^\s\"'<>`]{5,300}",
     re.IGNORECASE,
 )
 
@@ -825,17 +937,6 @@ SOL_RE = re.compile(r"(?<![A-Za-z0-9])[1-9A-HJ-NP-Za-km-z]{32,44}(?![A-Za-z0-9])
 # Ripple/XRP (r + 24-34 base58 chars, ripple alphabet)
 XRP_RE = re.compile(r"r(?<![A-Za-z0-9]r)[rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz]{24,34}(?![A-Za-z0-9])")
 
-CRYPTO_PATTERNS = {
-    "btc": [BTC_LEGACY_RE, BTC_BECH32_RE],
-    "eth": [ETH_RE],
-    "xmr": [XMR_RE],
-    "ltc": [LTC_LEGACY_RE, LTC_BECH32_RE],
-    "doge": [DOGE_RE],
-    "trx": [TRX_RE],
-    "sol": [SOL_RE],
-    "xrp": [XRP_RE],
-}
-
 # --- French business / training identifiers ---
 # SIREN: 9 digits, Luhn-validated. SIRET: 14 digits (SIREN + 5-digit
 # establishment), Luhn-validated. TVA intracommunautaire: FR + 2 control
@@ -852,9 +953,21 @@ CRYPTO_PATTERNS = {
 SIREN_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}(?![\d])")
 SIRET_RE = re.compile(r"\d(?<!\d\d)\d{2}([ .]?)\d{3}\1\d{3}\1\d{5}(?![\d])")
 TVA_FR_RE = re.compile(r"FR(?<!\wFR)[ \-]?[0-9A-HJ-NP-Z]{2}[ .\-]?\d{3}[ .\-]?\d{3}[ .\-]?\d{3}\b")
+# "RCS Nantes 512 340 084", "RCS de Nantes n° 512 340 084", "RCS Nantes : ...".
 RCS_RE = re.compile(
-    r"\bRCS\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})\s+(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
+    r"\bRCS\s+(?:de\s{1,3})?([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})"
+    r"(?:\s{0,3}(?::|,|n[°ºo]\.?|sous le n(?:um[ée]ro|[°ºo])))?\s{1,3}(?:[AB]\s+)?(\d{3}[ .]?\d{3}[ .]?\d{3})\b",
     re.IGNORECASE,
+)
+# The number first: "512 340 084 RCS Nantes", "501 938 476 R.C.S. LYON". The
+# sign and the town in capitals: "RCS messaging" opens nothing. Nothing ends
+# the town but the sentence: the words of a legal notice that follow it are
+# not part of it ("RCS Nantes Siège social", "R.C.S. LYON TVA FR...").
+_NOT_THE_TOWN = (r"(?!(?i:Si[èe]ge|TVA|Code|APE|NAF|Capital|SIRE[NT]|T[ée]l|T[ée]l[ée]phone|Fax|E-?mail|Mail"
+                 r"|Courriel|Adresse|Contact|Responsable|Num[ée]ro)\b|(?i:Direct|Pr[ée]sid|G[ée]ran|H[ée]berg))")
+RCS_AFTER_RE = re.compile(
+    r"(?<![\d.])(\d{3}[ .]?\d{3}[ .]?\d{3})\s{1,3}(?:au\s)?(?:RCS|R\.\s?C\.\s?S\.?)\s{1,3}(?:de\s|d['’])?"
+    r"([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}(?:\s" + _NOT_THE_TOWN + r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\-]{1,40}){0,3})"
 )
 # "R.C.S. Rodez 299 412 759". The dots first: a pattern of its own.
 RCS_DOTTED_RE = re.compile(

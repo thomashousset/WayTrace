@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from .helpers import update_entity
+from .helpers import is_cited, update_account
 from .patterns import LABEL_EDGE_ALNUM
 
 
@@ -39,6 +39,7 @@ _VENDOR_PATTERNS: dict[str, list[re.Pattern]] = {
     "zendesk": [
         re.compile(r"static\.zdassets\.com", re.IGNORECASE),
         re.compile(r"ekr\.zdassets\.com", re.IGNORECASE),
+        re.compile(r"v2\.zopim\.com/\?[A-Za-z0-9]{20}", re.IGNORECASE),
         re.compile(LABEL_EDGE_ALNUM + r"[a-z0-9][a-z0-9-]*\.zendesk\.com\b", re.IGNORECASE),
     ],
     "livechat": [
@@ -72,7 +73,7 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
     # the widget URL.
     "intercom": re.compile(
         r"(?:intercomSettings\s*=\s*\{|Intercom\(\s*['\"]boot['\"]\s*,\s*\{)[^{}]{0,300}?"
-        r"\bapp_id\s*[:=]\s*['\"]([a-z0-9]{6,10})['\"]"
+        r"\bapp_id['\"]?\s*[:=]\s*['\"]([a-z0-9]{6,10})['\"]"
         r"|widget\.intercom\.io/widget/([a-z0-9]{6,10})\b"
     ),
     # Crisp website id is a UUID.
@@ -89,9 +90,11 @@ _ID_PATTERNS: dict[str, re.Pattern] = {
         r"|driftt\.com/include/[^'\"]+/([a-z0-9]+)\.js",
         re.IGNORECASE,
     ),
-    # Zendesk web-widget key (UUID) or the tenant subdomain.
+    # Zendesk web-widget key (UUID), the key of the Zopim chat it bought, or
+    # the tenant subdomain.
     "zendesk": re.compile(
         r"zdassets\.com/ekr/snippet\.js\?key=([0-9a-f-]{36})"
+        r"|v2\.zopim\.com/\?([A-Za-z0-9]{20,40})(?![A-Za-z0-9])"
         r"|" + LABEL_EDGE_ALNUM + r"([a-z0-9][a-z0-9-]*)\.zendesk\.com\b",
         re.IGNORECASE,
     ),
@@ -180,17 +183,18 @@ def _owner_label(domain: str) -> str:
     return labels[-2] if len(labels) >= 2 else (labels[0] if labels else "")
 
 
-def _capture_ids(vendor: str, raw_text: str, domain: str = "") -> list[str]:
-    """Every tenant id of *vendor* in the page, in order. One was read before,
-    the first: a second Intercom app on the page was lost."""
+def _capture_ids(vendor: str, raw_text: str, domain: str | None = "") -> dict[str, bool]:
+    """Every tenant id of *vendor* in the page, in order, and whether the page
+    only cites it. One was read before, the first: a second Intercom app on
+    the page was lost."""
     rx = _ID_PATTERNS.get(vendor)
     if rx is None:
-        return []
-    out: list[str] = []
+        return {}
+    out: dict[str, bool] = {}
     for m in rx.finditer(raw_text):
         # Take the first non-empty capture group (some patterns alternate).
         tenant = next((g for g in m.groups() if g), "")
-        if not tenant or tenant in out:
+        if not tenant or out.get(tenant) is False:
             continue
         if vendor == "zendesk":
             if tenant.lower() in _ZENDESK_NON_TENANT:
@@ -201,7 +205,7 @@ def _capture_ids(vendor: str, raw_text: str, domain: str = "") -> list[str]:
             owner = _owner_label(domain)
             if _in_link(raw_text, m.start()) and not (owner and len(owner) >= 3 and owner in tenant.lower()):
                 continue
-        out.append(tenant)
+        out[tenant] = is_cited(raw_text, m.start(), tenant, domain)
     return out
 
 
@@ -220,14 +224,15 @@ def _detected(vendor: str, patterns: list[re.Pattern], raw_text: str, domain: st
     return False
 
 
-def extract_support_chat(raw_text: str, month: str, accum: dict, domain: str = "") -> None:
-    """Populate ``accum['support_chat']`` with detected chat/support widgets."""
+def extract_support_chat(raw_text: str, month: str, accum: dict, domain: str | None = "") -> None:
+    """Populate ``accum['support_chat']`` with detected chat/support widgets.
+    ``domain`` is None for a script file."""
     for vendor, patterns in _VENDOR_PATTERNS.items():
-        if not _detected(vendor, patterns, raw_text, domain):
+        if not _detected(vendor, patterns, raw_text, domain or ""):
             continue
-        for tenant_id in _capture_ids(vendor, raw_text, domain) or [""]:
+        for tenant_id, cited in (_capture_ids(vendor, raw_text, domain) or {"": False}).items():
             key = f"{vendor}:{tenant_id}" if tenant_id else vendor
-            update_entity(
+            update_account(
                 accum["support_chat"],
                 key,
                 month,
@@ -237,4 +242,5 @@ def extract_support_chat(raw_text: str, month: str, accum: dict, domain: str = "
                     "tenant_id": tenant_id,
                     "pivot_url": _pivot_for(vendor, tenant_id),
                 },
+                cited,
             )

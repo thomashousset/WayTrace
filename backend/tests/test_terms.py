@@ -17,10 +17,12 @@ def _found(terms, text):
 
 @needs_node
 def test_a_term_has_the_keys_the_server_gives():
-    texts = ["01 99 00 12 34", "+33199001234", "0033 1 99 00 12 34", "0800 123 456", "+32 2 555 01 23", "123 456 782", "12345678200010", "FR 11 123 456 782",
+    texts = ["01 99 00 12 34", "+33199001234", "0033 1 99 00 12 34", "0800 123 456", "+32 2 555 01 23", "0711 555010", "+330478316429", "123 456 782", "12345678200010", "FR 11 123 456 782",
              "UA-3812345-9", "https://www.x.com/acme_ind/", "twitter.com/@acme_ind", "https://www.linkedin.com/in/jeanne-martin", "https://acme.example/", "10.12.4.17",
              "ABCD EF01 2345 6789 ABCD EF01 2345 6789 ABCD EF01", "0x52908400098527886E0F7030069857D2E4169EE7", "jane@acme.example", "Jeanne Martin", "Straße 12", "é", ""]
-    ours = module("terms.js", f"out = {json.dumps(texts)}.map(x => M.keys(x).filter(k => !['bank', 'organization'].includes(k[0])));")
+    texts += ["RCS Lyon 123 456 782", "ca-pub-1234567890123456", "Acme Industries SAS", "12, rue des Forges, 69007, Lyon",
+              "https://github.com/acme-team/site", "https://fr.linkedin.com/company/acme-ind?locale=fr_FR", "https://acme.github.io/site"]
+    ours = module("terms.js", f"out = {json.dumps(texts)}.map(x => M.keys(x).filter(k => k[0] !== 'bank'));")
     for text, keys in zip(texts, ours):
         theirs = {k for k in value_keys.wanted(text).exact if k[0] != "secret"}
         assert {tuple(k) for k in keys} == theirs, text

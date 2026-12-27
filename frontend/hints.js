@@ -72,6 +72,9 @@ const Hints = (() => {
     const d = document.getElementById('r2-qmenu');
     if (d) d.open = false;
     report2AddQuery(q, true);
+    // The item that had the focus went with the menu: on to the field, as
+    // report2StartField does.
+    document.getElementById('r2-filter')?.focus();
   }
 
   /* ---- A list with nothing in it ----

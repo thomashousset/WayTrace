@@ -45,13 +45,13 @@ def _sections(html):
 def test_the_same_identifier_comes_first_then_the_table_then_outside():
     html = page(OPEN + "out = open('10.12.4.17');", JOB)
     heads = [re.sub(r" \d+$", "", h) for h in _sections(html)]
-    assert heads == ["Same identifier", "Also in common", "Look elsewhere", "Seen with it", "Captures that show it"]
+    assert heads == ["Same identifier", "Other things in common", "Look elsewhere", "Seen with it", "Captures that show it"]
     same = _sections(html)["Same identifier"]
     assert "acme_prod" in same and "db host is 10.12.4.17" in same
     # Counted, with the filter that lists it.
     assert '<span class="fd-gn">2</span>' in same
     assert 'report2AddQuery(&quot;id:=10.12.4.17&quot;, true)' in same
-    assert "Same /24 network" in _sections(html)["Also in common"]
+    assert "Same /24 network" in _sections(html)["Other things in common"]
 
 
 @needs_node
@@ -72,7 +72,7 @@ def test_a_group_too_wide_is_counted_and_a_small_one_opens_in_place():
       const k = page.run("_r2.fdGroups.findIndex(g => g.name === 'form_action')"); const box = page.el('fd-g' + k); box.hidden = true;
       page.win.__k = k; page.run('report2Group({ setAttribute() {} }, __k)'); out.drawn = box.innerHTML; out.shown = !box.hidden;""", JOB)
     assert ["folder", True] in out["query"]
-    wide = _sections(out["html"])["Also in common"]
+    wide = _sections(out["html"])["Other things in common"]
     assert '<span class="fd-gn">59</span>' in wide and "<tr>" not in wide
     assert out["shown"] and "to:sales" in out["drawn"] and "report2Follow(" in out["drawn"]
 
@@ -97,7 +97,7 @@ def test_one_goes_from_value_to_value_and_back():
 def test_a_secret_is_not_looked_up_and_the_target_is_copied():
     out = page(OPEN + "out.key = open('AKIAFAKEFAKE0000FAKE'); out.host = open('staging.a.example');", JOB)
     key = _sections(out["key"])["Look elsewhere"]
-    assert "<a " not in key and "hand it over" in key
+    assert "<a " not in key and "handed over" in key
     host = _sections(out["host"])["Look elsewhere"]
     assert 'href="https://crt.sh/?q=staging.a.example" target="_blank" rel="noopener noreferrer"' in host
     assert "the domain looked up" in host

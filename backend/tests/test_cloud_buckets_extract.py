@@ -132,3 +132,18 @@ def test_non_aws_s3_label_rejected():
     # S3_RE is anchored on amazonaws.com.
     html = "<p>see assets.s3-static.cdn/app.js for more</p>"
     assert _run(html) == []
+
+
+def test_a_template_literal_stops_the_bucket_and_one_script_gives_one_value():
+    # Two builds of the same script: the variable changed, the bucket did not.
+    builds = ["const u=`https://acme-shop-example-uploads.s3.eu-west-3.amazonaws.com/${e.key}`,r=fetch(u,{method:`PUT`}),"
+              "p={smtpPassword:`Gh7kLm2pQx9R`};",
+              "const u=`https://acme-shop-example-uploads.s3.eu-west-3.amazonaws.com/${t.key}`,r=fetch(u,{method:`PUT`}),"
+              "p={smtpPassword:`Gh7kLm2pQx9R`};"]
+    pages = [{"html": f"<html><body><script>{js}</script></body></html>", "url": "https://example.com/",
+              "timestamp": f"202{2 + 2 * i}0101000000"} for i, js in enumerate(builds)]
+    results = extract_all(pages, "example.com")
+    item, = results["cloud_buckets"]
+    assert item["value"] == "acme-shop-example-uploads.s3.eu-west-3.amazonaws.com/"
+    assert (item["first_seen"], item["last_seen"]) == ("2022-01", "2024-01")
+    assert "Gh7kLm2pQx9R" not in str(results)

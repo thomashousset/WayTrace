@@ -30,7 +30,7 @@ JOB = {
         "internal_ips": [_v("ip", "10.0.0.7", "1", last="2012-03", context="")],
         "html_comments": [_v("comment", "ask pierre@home.example about 10.0.0.7", "1", last="2012-03")]},
 }
-FP = "const fp = (v) => { page.win.__v = v; return page.run(\"(() => { const f = _r2.findings.find(f => f.value === __v); return CaseFile.fingerprint(f.category, f.value); })()\"); };"
+FP = "const fp = (v) => { page.win.__v = v; return page.run(\"(() => { const f = _r2.findings.find(f => f.value === __v); return CaseFile.prints(f.category, f.value)[0]; })()\"); };"
 
 
 def _open(query, body="", lang="en", job=JOB):
@@ -53,7 +53,7 @@ def test_the_list_has_a_line_per_card_and_says_what_it_does_not_know():
     text = _text(out["html"])
     assert "All (5)" in text and "People and accounts (3)" in text and "Infrastructure (1)" in text and "Names to compare (2)" in text
     assert "Pierre Lefebvre Person 2 pierre@home.example First seen" in text
-    assert "A name is one card, even if two people bear it." in text
+    assert "One name makes one card, even if two people share it." in text
     # Days, not months, once the captures are known.
     assert "First seen 2012-03-04" in text and "Last seen 2014-01-01" in text
 
@@ -76,7 +76,7 @@ def test_a_card_says_why_each_finding_is_on_it():
     text = _text(out["html"])
     assert "Person. From 2012-03-04 to 2013-01-09, on 1 page and 2 captures." in text
     assert "The structured data of a page gives as role: Webmaster." in text
-    assert "Said by a page : the structured data of a page gives it to Pierre Lefebvre 2013-01-09 1 capture in common" in text.replace(" : ", " : ").replace("page: ", "page : ")
+    assert "Said by a page : the structured data of a page gives it to Pierre Lefebvre 2013-01-09, 1 capture in common" in text.replace(" , ", ", ").replace("page: ", "page : ")
     assert re.search(r"Identical\s*:?\s*it has the address pierre@home\.example", text)
     # The comment stands on another card too, and says so.
     assert "also on: 10.0.0.7" in text
@@ -105,10 +105,32 @@ def test_a_decision_is_kept_without_a_value_and_can_be_taken_back():
     assert out["back"] is None and "Names that look alike" in out["html"]
 
 
+def _decided_before(links):
+    """A case file as 3.2.1 wrote it: under the fingerprint of each value as written."""
+    fp = run_node(f"const C = require({json.dumps(str(FRONTEND / 'casefile.js'))}); console.log(JSON.stringify({json.dumps([v for a, b, _ in links for v in (a, b)])}.map(x => C.fingerprint(...x))));")
+    body = {"v": 1, "e": {}, "l": {".".join(sorted(fp[2 * k:2 * k + 2])): x for k, (_, _, x) in enumerate(links)}}
+    return f"page.win.localStorage.setItem('wt_case:{D}', {json.dumps(json.dumps(body))}); go('renderV2InLegacyView(__job)');"
+
+
+def test_a_decision_of_3_2_1_can_be_undone_and_contradicted():
+    """The writing a value is known by changed after 3.2.1 ("Pierre Lefebvre" is
+    known as "pierre lefebvre"): what was decided under the old one is still
+    what the buttons change."""
+    at = "_r2.findings.findIndex(f => f.value === '{}')"
+    out = _card("Pierre Lefebvre", _decided_before([(("persons", "Pierre Lefebvre"), ("emails", "pierre@home.example"), -1)]) + f"""
+      go(`CardView.open('${{fp('Pierre Lefebvre')}}')`); out.before = main();
+      go(`CardView.undo(${{go("{at.format('Pierre Lefebvre')}")}}, ${{go("{at.format('pierre@home.example')}")}})`); out.raw = page.win.localStorage.getItem('wt_case:{D}');""")
+    assert "Kept apart by you" in out["before"] and "Kept apart by you" not in out["html"] and out["raw"] is None
+    out = _card("Paul Lefebvre", _decided_before([(("persons", "Paul Lefebvre"), ("emails", f"p.lefebvre@{D}"), -1)]) + f"""
+      go(`CardView.open('${{fp('Paul Lefebvre')}}')`); go(`CardView.unite('${{fp('Paul Lefebvre')}}', '${{fp('p.lefebvre@{D}')}}')`);
+      go(`CardView.open('${{fp('Paul Lefebvre')}}')`); out.raw = page.win.localStorage.getItem('wt_case:{D}');""")
+    assert "Your decision" in out["html"] and set(json.loads(out["raw"])["l"].values()) == {1}
+
+
 def test_not_the_same_takes_the_pair_off_the_list():
     out = _open("view=cards&ct=like", f"out.before = main(); go(`CardView.apart('${{fp('Paul Lefebvre')}}', '${{fp('p.lefebvre@{D}')}}')`);")
     assert out["before"].count('class="cd-row"') == 2 and out["html"].count('class="cd-row"') == 1
-    assert "Not the same" in out["html"]
+    assert "Keep separate" in out["html"]
 
 
 def test_a_browser_that_refuses_is_said_and_nothing_is_pretended():
@@ -158,8 +180,11 @@ def test_a_report_from_before_the_captures_were_kept_still_has_cards():
         for x in items:
             x.pop("pages")
             x["source_url"] = f"https://web.archive.org/web/20120304101112/http://www.{D}/team"
-    text = _text(_card("Pierre Lefebvre", job=job)["html"])
+    html = _card("Pierre Lefebvre", job=job)["html"]
+    text = _text(html)
     assert "Person. From 2012-03 to 2014-01." in text and "only one page is known for each" in text
+    # It counted the occurrences of a value, not its captures.
+    assert 'cd-c-num">Occurrences</th>' in html and 'cd-c-num">Captures</th>' in _card("Pierre Lefebvre")["html"]
 
 
 def test_every_text_exists_in_both_languages():

@@ -77,7 +77,9 @@ async def test_a_restart_during_a_hard_block_keeps_the_breaker_open(base, boot):
         import main
         async with AsyncClient(transport=ASGITransport(app=main.app), base_url="http://test") as client:
             r = await client.post("/api/scan", json={"domain": "example.com"})
-            assert r.status_code == 503 and r.json()["detail"]["error"] == "archive_paused"
+            assert r.status_code == 200 and r.json()["position"] >= 1
+            assert (await client.get(f"/api/s/{r.json()['url_id']}")).json()["held"]["by"] == "block"
+            await main.store._reset_for_tests()
             status = (await client.get("/api/archive-status")).json()
             assert status["state"] == "paused" and status["blocked"] is True
 
@@ -123,6 +125,16 @@ async def test_a_retry_after_is_waited_out_across_a_restart(base, boot):
         assert 95 <= archive_rate.hold_remaining() <= 100
         assert archive_rate.current_rate_per_minute() == settings.archive_rate_per_minute / 2
         assert not archive_health.is_open()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["http_refused", "http_block"])
+async def test_the_retry_after_of_a_refusal_is_waited_out_across_a_restart(base, boot, kind):
+    # A 403 with Retry-After pauses the process that met it (refusals.met);
+    # the process that started next asked again at once.
+    _seed(base, (20, kind, 120))
+    async with boot():
+        assert 95 <= archive_rate.hold_remaining() <= 100
 
 
 @pytest.mark.asyncio

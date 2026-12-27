@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import re
 
-from .names_in_text import LOW, NAME, UP, _GLUED, as_name, fold, names
+from .names_in_text import _FIRMS, LOW, NAME, UP, _GLUED, as_name, fold, names
 from .page_text import holds, page_text
 from .prefilter import lowered
 
@@ -97,6 +97,18 @@ _PEOPLE_WORDS = ("team", "equipe", "staff", "member", "speaker", "people", "pers
 _SENDER_RE = re.compile(r"(?:<|&lt;) ?[\w.%+\-]{1,64}(?:@| at )[\w.\-]{3,100} ?(?:>|&gt;)")
 _NAME_AT_THE_END_RE = re.compile(rf"(?<![\w@.\-'’/])({NAME})[\"']? ?$")
 
+# The colon after a function, and a civility after it.
+_FIELD_RE = re.compile(r"[^\n:|,.;(–—\-]{0,40}:\s{0,3}")
+_CIVILITY_AFTER_RE = re.compile(r"(?:M\.|Mr\.?|Mme|Mlle|Mrs\.?|Ms\.?|Me|Dr\.?|Herr|Frau|D\.|D[ªa]\.?|Dña\.?) ")
+# The line of a job offer: the heading is a place or a trade.
+_JOB_AD_RE = re.compile(r"\b(?:[HF]/[HF](?:/[NX])?|CDI|CDD|full[ -]time|part[ -]time|m/w/d)\b", re.IGNORECASE)
+# A legal form after a name: a company, "Cerámicas Olivares S.L.". It ends the
+# name: "Hans Müller, AG Stuttgart" is a court, "Jean Dupont, SAS Acme" another
+# company.
+_FIRM_AFTER_RE = re.compile(
+    r",? (?:S\.? ?L\.?(?: ?U\.?)?|S\.? ?A\.?(?: ?S\.?)?(?: ?U\.?)?|S\.? ?A\.? ?R\.? ?L\.?|S\.? ?r\.? ?l\.?|GmbH|AG|Ltd|LLC|Inc"
+    rf"|B\.? ?V\.?|N\.? ?V\.?)(?!\w)(?!(?-i: ?[{UP}]))", re.IGNORECASE)
+
 MAX_NAMES = 2_000         # of one page, whatever it holds
 
 
@@ -135,10 +147,25 @@ def _by_role(text: str):
             continue
         name = _AFTER_COLON_RE.match(text, m.end())
         for _ in range(8):
-            if name is None:
+            if name is None or _FIRM_AFTER_RE.match(text, name.end()):
                 break
             yield name.group(1)
             name = _NEXT_NAME_RE.match(text, name.end())
+
+
+def _names_somebody_else(line: str, at: int) -> bool:
+    """After the function, a colon and somebody else: "Responsable : M. Durand",
+    "Responsable : Jean Durand", "Responsable: Cerámicas Olivares S.L.". A
+    number, an address, "Tél.", "Droit social" or "Région Ouest" leave the
+    heading in place."""
+    field = _FIELD_RE.match(line, at)
+    if field is None:
+        return False
+    if _CIVILITY_AFTER_RE.match(line, field.end()):
+        return True
+    name = _AFTER_COLON_RE.match(line, field.end())
+    return name is not None and bool(
+        as_name(name.group(1)) or fold(name.group(1).split()[-1]) in _FIRMS or _FIRM_AFTER_RE.match(line, name.end()))
 
 
 def _column(cell: str) -> str:
@@ -175,7 +202,9 @@ def _on_a_card(ctx, page):
         said = text[start:end].strip().split("\n")[0]
         # "Matthias Grünwald, LL.M."
         name = as_name(said.split(",")[0].split(" - ")[0].split(" – ")[0])
-        if name and _FUNCTION_LINE_RE.match(_line(text, end)):
+        line = _line(text, end)
+        function = _FUNCTION_LINE_RE.match(line) if name else None
+        if function and not _names_somebody_else(line, function.end()) and not _JOB_AD_RE.search(line):
             yield name
     low = lowered(ctx.raw_text)
     if holds(low, ("-name", "_name")) and holds(low, ("member", "team", "staff", "speaker", "person", "people", "profile")):

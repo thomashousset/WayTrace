@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from .helpers import first_group, update_entity
+from .helpers import first_group, is_cited, update_account
 from .registry import KEY, CategorySpec, Rule
 
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -37,7 +37,8 @@ TABLE: dict[str, tuple[re.Pattern, ...]] = {
     "algolia": (re.compile(r"algoliasearch\(\s{0,3}['\"]([A-Z0-9]{10})['\"]\s{0,3},\s{0,3}['\"][0-9a-f]{32}['\"]"),),
     "pusher": (re.compile(r"new Pusher\(\s{0,3}['\"]([0-9a-f]{20})['\"]"),),
     "pubnub": (re.compile(r"\b((?:pub|sub)-c-" + _UUID + r")\b"),),
-    "onesignal": (re.compile(r"OneSignal[^;]{0,400}?appId\s{0,3}:\s{0,3}['\"](" + _UUID + r")['\"]"),),
+    "onesignal": (re.compile(r"OneSignal[^;]{0,400}?appId\s{0,3}:\s{0,3}['\"](" + _UUID + r")['\"]"),
+                  re.compile(r"oneSignal_options\[['\"]appId['\"]\]\s{0,3}=\s{0,3}['\"](" + _UUID + r")['\"]")),
 }
 _STRIP = ("-default-rtdb",)
 
@@ -55,19 +56,20 @@ def extract_baas_configs(ctx) -> None:
                 info = {"value": f"{service}:{ident}", "service": service, "resource_id": ident}
                 if service.startswith("cognito"):
                     info["region"] = ident.split(":" if ":" in ident else "_", 1)[0]
-                update_entity(store, info["value"], ctx.month, info)
+                update_account(store, info["value"], ctx.month, info,
+                               is_cited(ctx.raw_text, m.start(), ident, None if ctx.file else ctx.domain))
 
 
 CATEGORY = CategorySpec(
     name="baas_configs", level="PIVOT", group="tech",
     label={"en": "Backend-as-a-service projects", "fr": "Projets Firebase, Supabase et équivalents"},
     description={
-        "en": "The project a backend-as-a-service config names (Firebase project, app and sender ids, Supabase "
-              "reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere is "
-              "the same owner.",
+        "en": "The project a backend-as-a-service config names (Firebase project, app and sender IDs, Supabase "
+              "reference, Cognito pools, Algolia, Parse, Pusher, PubNub, OneSignal): the same project elsewhere "
+              "points to the same operator.",
         "fr": "Le projet que nomme une configuration de backend en service (projet, application et expéditeur "
               "Firebase, référence Supabase, pools Cognito, Algolia, Parse, Pusher, PubNub, OneSignal) : le même "
-              "projet ailleurs désigne le même exploitant.",
+              "projet ailleurs désigne le même opérateur.",
     },
     fields=(("value", KEY), ("service", ""), ("resource_id", "")),
     value=("value",),
@@ -75,7 +77,7 @@ CATEGORY = CategorySpec(
     rules=(
         Rule("PIVOT", "{count} backend-as-a-service project identifier(s)",
              "An authorised audit checks the access rules of the project's database and storage; the same id on "
-             "another site is the same owner", key="pivot.baas_configs"),
+             "another site is the same owner", where=lambda item: not item.get("cited"), key="pivot.baas_configs"),
     ),
-    other_fields="`region`",
+    other_fields="`region`, `cited` (the pages only link to it or name it in their text)",
 )

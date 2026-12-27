@@ -1,4 +1,6 @@
 """A scan while it runs, waits, stops, fails."""
+import re
+
 from bench import journey
 
 
@@ -8,8 +10,10 @@ async def running_scan(p):
     await p.open("/s/{running}")
     await p.see(".pub-run-live .live-row")
     p.check("132" in await p.text(".pub-run-step"), "the pages read are said")
-    p.check(await p.text(".pub-run-pct") == "33%", "one figure, that of the pages")
-    p.check((await p.js("document.title")).startswith("33%"), "the tab says it too")
+    # The words on screen, whose spaces bench's words() makes plain; the tab
+    # title is read as it is, its no-break space with it.
+    p.check(await p.text(".pub-run-pct") == p.say("33%", "33 %"), "one figure, that of the pages")
+    p.check((await p.js("document.title")).startswith(p.say("33%", "33\u00a0%")), "the tab says it too")
     await p.covered("#view-scan-public")
     # The page is drawn every second: what the keyboard is on must stay.
     await p.run("() => document.querySelector('.pub-stop-btn').focus()")
@@ -63,6 +67,21 @@ async def queued_scan(p):
     await p.see("#view-home.active")
 
 
+@journey(state="held", langs=("en", "fr"))
+async def held_scan(p):
+    """A scan waiting while archive.org has asked for a pause: until when, who asked, and nothing sent again."""
+    await p.open("/s/{queued}")
+    await p.see(".pub-held:not([hidden]) .pub-held-say")
+    said = await p.text(".pub-held-say")
+    p.check(re.search(r"\d\d:\d\d", said) and "archive.org" in said, "the hour it may start at, and who asked for the pause")
+    p.check(not await p.count(".pub-queue .callout"), "a line among the facts of the queue, not a box")
+    n = len(p.tab.requests)
+    await p.pause(4500e-3)
+    p.check(not [r for r in p.tab.requests[n:] if r["method"] == "POST"], "the page asks for no scan by itself")
+    p.check(not await p.count("#archive-banner.busy:not([hidden])"), "no crowd said: archive.org holds the queue")
+    await p.shot("held")
+
+
 @journey(own=True, langs=("en", "fr"))
 async def scan_in_front_of_the_reader(p):
     """From the launch to the report without a touch, with the figures moving."""
@@ -73,7 +92,7 @@ async def scan_in_front_of_the_reader(p):
     # Scanned already: the report that exists, or a fresh scan if it is asked for.
     await p.see("#view-results.active #r2-main", seconds=60)
     p.check(await p.hash() == "#/s/" + p.ids["report2"] or (await p.hash()).startswith("#/s/"), "the scan already made is opened")
-    await p.click("#view-results .results-actions .btn", p.say("Scan more", "Scanner plus"))
+    await p.click("#view-results .results-actions .btn", p.say("Scan again", "Relancer un scan"))
     await p.see("#scope-adv")
     await p.click("#scope-launch-btn", budget=15)
     await p.see(".pub-run-live")

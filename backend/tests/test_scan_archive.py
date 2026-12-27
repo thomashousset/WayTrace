@@ -182,6 +182,14 @@ def test_the_fields_the_registry_documents_are_known():
         said = set(re.findall(r"`([a-z_0-9]+)`", re.sub(r"\([^)]*\)", "", spec.other_fields)))
         assert said <= schema.fields_of(name), (name, said - schema.fields_of(name))
     assert set(schema.EXTRA_FIELDS) <= set(registry.names())
+    # And the other way: a field an extractor adds is in the table, but for
+    # those SCHEMA.md describes in a section of their own (the icon of a
+    # favicon, what the index answers for an address).
+    elsewhere = {"favicons": {"image"}, "endpoints": {"index_answer", "index_codes"},
+                 "linked_documents": {"index_answer", "index_codes", "copy_at", "copy_kind", "copy_url"}}
+    for name, extra in schema.EXTRA_FIELDS.items():
+        said = set(re.findall(r"`([a-z_0-9]+)`", re.sub(r"\([^)]*\)", "", registry.REGISTRY[name].other_fields)))
+        assert set(extra) - elsewhere.get(name, set()) <= said, (name, set(extra) - elsewhere.get(name, set()) - said)
 
 
 # --- what becomes of it afterwards -------------------------------------------
@@ -328,6 +336,43 @@ def test_a_scan_from_before_captures_and_inventories_goes_through(base):
             assert urls["available"] is False and urls["reason"] == "not_recorded"
             assert (await c.get(f"/api/s/{new}/changes")).json()["available"] is False
     asyncio.run(go())
+
+
+def test_what_is_new_in_a_scan_goes_through_and_a_file_of_format_1_still_opens(base):
+    """The host of a route, an account only cited, the note of a file read
+    beside the pages, the captures they took: written and read back, nothing
+    left out. A file written before them opens as it did."""
+    _, data = base
+
+    async def go():
+        from datetime import datetime, timedelta, timezone
+        now, seen = datetime.now(timezone.utc), {"first_seen": "2020-01", "last_seen": "2020-02", "occurrences": 1}
+        results = {"endpoints": [{"path": "/v2/users", "host": "api.new.example", **seen}],
+                   "assets": [{"path": "/backup/db.sql.gz", "type": "archive", "host": "files.new.example", **seen}],
+                   "auth_providers": [{"platform": "auth0", "tenant": "acme", "host": "acme.eu.idp.example", **seen}],
+                   "job_boards": [{"platform": "lever", "slug": "other", "cited": True, **seen}],
+                   "highlights": []}
+        meta = {"domain": "new.example", "snapshots_analyzed": 4, "pages_scraped": 3, "pages_missing": 1, "index_partial": "interrupted",
+                "site_files": {"files": 1, "read": {"script": 1}, "captures": 2}}
+        await db.save_job(url_id="a-scan-with-what-is-new", domain="new.example", client_ip=None, created_at=now, expires_at=now + timedelta(days=1),
+                          completed_at=now, status="completed", meta=meta, results=results)
+        out = io.BytesIO()
+        made = await scan_archive.write("a-scan-with-what-is-new", out)
+        assert made["left_out"] == 0
+        assert json.loads(gzip.decompress(out.getvalue()).split(b"\n")[0])["format"] == scan_archive.FORMAT
+        async with _client() as c:
+            new = (await _import(c, out.getvalue())).json()["url_id"]
+            job = (await c.get(f"/api/s/{new}")).json()
+            assert job["meta"]["imported"]["left_out"] == 0
+            assert {k: job["meta"][k] for k in ("pages_missing", "index_partial")} == {"pages_missing": 1, "index_partial": "interrupted"}
+            assert job["meta"]["site_files"]["captures"] == 2
+            assert [job["results"][c][0]["host"] for c in ("endpoints", "assets", "auth_providers")] == ["api.new.example", "files.new.example", "acme.eu.idp.example"]
+            assert job["results"]["job_boards"][0]["cited"] is True
+            old = (await _import(c, forge(data, lambda records: records[0].update(format=1))))
+            assert old.status_code == 200, old.text
+    asyncio.run(go())
+    file = ["https://new.example/js/app.js", [["20200101000000", "file"], ["20200102000000", "same", "20200101000000", None]]]
+    assert schema.note_fits(file)
 
 
 def test_a_scan_of_both_archives_goes_through(base):

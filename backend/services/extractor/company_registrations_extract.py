@@ -25,13 +25,21 @@ from .helpers import update_entity
 from .page_text import holds, page_text
 from .registry import KEY, CategorySpec, Rule
 
-_CITY = r"[A-ZÄÖÜ][a-zäöüß]{2,30}(?:-[A-ZÄÖÜ][a-zäöüß]{2,30})?(?: (?:am|an der|a\. ?d\.|im|in der|\(?[A-ZÄÖÜ][a-zäöüß]{2,20}\)?)){0,2}"
+# What follows the court on the same line and is no part of its name:
+# "Amtsgericht Traunstein Umsatzsteuer-ID", "AG München Geschäftsführer",
+# "Amtsgericht Köln Bankverbindung".
+_NOT_THE_COURT = (r"(?!(?:Umsatzsteuer|Steuernummer|Kontakt|Mail|Email|Fax|Telefax|Tel|Telefon|Mobil|Web|Homepage|Impressum"
+                  r"|Datenschutz|Hinweis|Vorstand|Inhaber|Sitz)\b"
+                  r"|Gesch[äa]ftsf[üu]hr|Verantw|Vertret|Register|Handelsregister|Vereinsregister|Steuer|Ust|Bank|Finanzamt"
+                  r"|Internet|Haftung)")
+_CITY = (r"[A-ZÄÖÜ][a-zäöüß]{2,30}(?:-[A-ZÄÖÜ][a-zäöüß]{2,30})?(?: (?:am|an der|a\. ?d\.|im|in der|"
+         + _NOT_THE_COURT + r"\(?[A-ZÄÖÜ][a-zäöüß]{2,20}\)?)){0,2}")
 _KIND = r"(HRA|HRB|GnR|PR|VR)(?<!\w\w\w\w)(?<!\w[PV]R)"
 _COURT_FIRST_RE = re.compile(
     r"(?:Amtsgerichts?|AG|Registergericht:?|Handelsregister:?|Vereinsregister:?|Partnerschaftsregister:?)(?: beim| des| Amtsgerichts?| Amtsgericht){0,3}:? "
     r"(" + _CITY + r")[^A-Za-z\d\t]{0,5}(?:[a-z][\w.\- ]{0,30} |Nr\.? |Registernummer:? |Handelsregister:? )?" + _KIND + r"[\s:\-]{0,3}(?:Nr\.? ?)?(\d{1,6})(?: ?([A-Z]))?(?!\w)")
 _NUMBER_FIRST_RE = re.compile(
-    _KIND + r"[\s:\-]{0,3}(?:Nr\.? ?)?(\d{1,6})(?: ?([A-Z]))?[,;:/ (\n]{1,3}(?:beim |des |am )?(?:Amtsgerichts? |AG |Registergericht:? )(" + _CITY + r")")
+    _KIND + r"[\s:\-]{0,3}(?:Nr\.? ?)?(\d{1,6})(?: ?([A-Z]))?[,;:/ (\n]{1,3}(?:beim |des |am )?(?:Amtsgerichts? |AG |Registergericht:? (?:Amtsgerichts? )?)(" + _CITY + r")")
 
 _VAT_WORDS_RE = re.compile(
     r"\b(?:USt|UID|VAT|TVA|BTW|IVA|NIF|CIF|NIPC|MwSt|P\. ?I(?:VA)?|partita|umsatzsteuer|steuernummer|N\.?I\.?P|contribuinte)", re.IGNORECASE)

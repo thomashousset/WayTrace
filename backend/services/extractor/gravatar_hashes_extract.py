@@ -20,7 +20,11 @@ _GRAVATAR_RE = re.compile(
     r"(?:gravatar\.com|libravatar\.org)/(?:avatar|userimage)/(?:\d{1,12}/)?([0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-f])",
     re.IGNORECASE,
 )
-_NO_ONE = frozenset({"0" * 32, "0" * 64, hashlib.md5(b"").hexdigest(), hashlib.sha256(b"").hexdigest()})
+# Nobody's: an empty address, and the avatars WordPress shows by default (a
+# commenter who gave no address, the comment of a new site).
+_NO_ONE = frozenset({"0" * 32, "0" * 64, hashlib.md5(b"").hexdigest(), hashlib.sha256(b"").hexdigest(),
+                     hashlib.md5(b"unknown@gravatar.com").hexdigest(),
+                     *(h(b"wapuu@wordpress.example").hexdigest() for h in (hashlib.md5, hashlib.sha256))})
 
 
 def extract_gravatar_hashes(ctx) -> None:

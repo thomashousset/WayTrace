@@ -42,6 +42,12 @@ def _levels(results: dict, category: str) -> dict[str, list]:
     '<img src="https://acmemedia.blob.core.windows.net/images/hero.jpg">',
     # A word that only contains a sensitive one is not it.
     '<img src="https://acme-products.s3.amazonaws.com/dbx-photo.png">',
+    # What a page shows is judged by its folder, not by its name.
+    '<img src="https://acme-site.s3.amazonaws.com/icons/database.svg">',
+    '<img src="https://acme-site.s3.amazonaws.com/uploads/2021/05/private-dining-room.jpg">',
+    '<img src="https://acme-site.s3.amazonaws.com/blog/secret-santa-2019.png">',
+    '<script src="https://acme-site.s3.amazonaws.com/js/export.js"></script>',
+    '<img src="https://acme-site.s3.amazonaws.com/products/logs-wood-fire.jpg">',
 ])
 def test_a_bucket_in_use_is_a_lead(html):
     results = _scan(html)
@@ -55,6 +61,7 @@ def test_a_bucket_in_use_is_a_lead(html):
     '<a href="https://acme-site.s3.amazonaws.com/db/prod.sql.gz">dump</a>',
     '<a href="https://acme-backup.s3.eu-west-3.amazonaws.com/site.png">x</a>',
     '<a href="https://acme-site.s3.amazonaws.com/private/plan.pdf">x</a>',
+    '<img src="https://acme-site.s3.amazonaws.com/private/passeport.jpg">',
     '<a href="https://acme.s3.amazonaws.com/f.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=0a1b2c">x</a>',
     '<a href="https://acmefiles.blob.core.windows.net/docs/a.pdf?sv=2020-08-04&amp;sig=AbCdEf%3D">x</a>',
     '<a href="https://storage.googleapis.com/acme-dumps/full.tar">x</a>',

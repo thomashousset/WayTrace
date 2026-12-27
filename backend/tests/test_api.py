@@ -216,20 +216,16 @@ async def test_scan_accepts_own_domain_and_subdomain_snapshots(client):
 
 
 @pytest.mark.anyio
-async def test_scan_refused_with_503_when_breaker_open(client, monkeypatch):
+async def test_scan_kept_in_the_queue_when_breaker_open(client, dispatched_scans, monkeypatch):
     # When archive.org has the server IP blocked/throttled (breaker open), a new
-    # scan is refused fast - queued nothing, sent no request - with a clear 503
-    # so we never add load while being rate-limited.
-    monkeypatch.setattr("routers.scan.archive_health.is_open", lambda: True)
-    monkeypatch.setattr(
-        "routers.scan.archive_health.status",
-        lambda: {"state": "paused", "message": "archive.org is blocking us",
-                 "cooldown_remaining": 1800},
-    )
-    monkeypatch.setattr("routers.scan.archive_health.seconds_remaining", lambda: 1800)
+    # scan is not started and sends no request: it waits in the queue, slot
+    # free, for the worker to start it once the pause is over.
+    monkeypatch.setattr("services.background_tasks.archive_health.is_open", lambda: True)
+    monkeypatch.setattr("services.background_tasks.archive_health.seconds_remaining", lambda: 1800)
     r = await client.post("/api/scan", json={"domain": "example.com"})
-    assert r.status_code == 503
-    assert r.json()["detail"]["error"] == "archive_paused"
+    assert r.status_code == 200
+    assert r.json()["status"] == "queued" and r.json()["position"] == 1
+    assert dispatched_scans == [] and store.active == []
 
 
 def test_normalize_domain_accepts_internationalised_names():

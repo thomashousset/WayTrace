@@ -2,7 +2,8 @@
 
 Captures cross-platform analytics IDs that serve as correlation pivots:
 GA4, Universal Analytics, Google Tag Manager, Hotjar, Matomo, Mixpanel,
-Segment, Yandex Metrica, Plausible, Fathom.
+Segment, Yandex Metrica, Plausible, Fathom, and the counters and widgets of
+before 2015: Xiti, StatCounter, Chartbeat, Quantcast, AddThis, Disqus.
 
 Every entity emits ``platform``, ``id_value``, and a ``pivot_url`` pointing
 to the platform portal or reference page when one exists.
@@ -13,7 +14,8 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import first_group, update_entity
+from .patterns import GA4_ID, TRACKER_PATTERNS
 
 
 # ---------------------------------------------------------------------------
@@ -21,7 +23,7 @@ from .helpers import update_entity
 # ---------------------------------------------------------------------------
 
 # Google family
-_GA4_RE = re.compile(r"\bG-[A-Z0-9]{10}\b")
+_GA4_RE = re.compile(GA4_ID)
 _UA_RE = re.compile(r"\bUA-\d{4,10}-\d{1,4}\b")
 _GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{4,9}\b")
 
@@ -50,6 +52,11 @@ _YANDEX_URL_RE = re.compile(r"mc\.yandex\.ru/watch/(\d{7,9})")
 # Fathom
 _FATHOM_RE = re.compile(r'data-site=["\']([A-Z]{8})["\']')
 
+# Read with the forms of patterns.TRACKER_PATTERNS, which finds them too: here
+# they get their platform and, where the service has one, the page of the id.
+_EARLY = {"xiti": "Xiti", "statcounter": "StatCounter", "chartbeat": "Chartbeat",
+          "quantcast": "Quantcast", "addthis": "AddThis", "disqus": "Disqus"}
+
 
 # Placeholder / obvious test IDs we refuse to emit.
 _ID_DENYLIST = {
@@ -58,7 +65,13 @@ _ID_DENYLIST = {
     "UA-000000-1",
     "UA-0-1",
     "G-XXXXXXXXXX",
+    # The forum of Disqus's own snippet: "replace example with your forum shortname".
+    "example",
 }
+
+# What an install guide leaves to fill in where a service takes a free name
+# (addthis_pub, disqus_shortname): YOUR-ACCOUNT-ID, your-username, shortname.
+_TEMPLATE_ID_RE = re.compile(r"(?:your|insert|replace)[-_]|(?:your)?(?:short|user)name$", re.IGNORECASE)
 
 
 def _pivot_for(platform: str, id_value: str) -> str:
@@ -82,13 +95,23 @@ def _pivot_for(platform: str, id_value: str) -> str:
         return f"https://plausible.io/{id_value}"
     if p == "fathom":
         return f"https://app.usefathom.com/share/{id_value}/"
+    # The statistics of a project, public when its owner made them so.
+    if p == "statcounter":
+        return f"https://statcounter.com/p{id_value}/summary/"
+    # The page of the forum at Disqus.
+    if p == "disqus":
+        return f"https://disqus.com/home/forum/{id_value}/"
     return ""
 
 
 def _emit(accum: dict, platform: str, id_value: str, month: str) -> None:
     if not id_value:
         return
-    if id_value in _ID_DENYLIST:
+    if id_value in _ID_DENYLIST or _TEMPLATE_ID_RE.match(id_value):
+        return
+    # As extract._is_placeholder_id: the X's of a manual (p-XXXXXXXXXXXXX).
+    body = id_value.split("-", 1)[-1].replace("-", "")
+    if set(body.upper()) == {"X"}:
         return
     key = f"{platform}:{id_value}"
     update_entity(
@@ -147,3 +170,7 @@ def extract_analytics_ids(
     # Fathom uses a short uppercase site code.
     for m in _FATHOM_RE.finditer(raw_text):
         _emit(accum, "fathom", m.group(1), month)
+
+    for platform, name in _EARLY.items():
+        for m in TRACKER_PATTERNS[name].finditer(raw_text):
+            _emit(accum, platform, first_group(m), month)

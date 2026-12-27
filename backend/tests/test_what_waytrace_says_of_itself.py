@@ -136,7 +136,8 @@ def test_the_changelog_names_the_last_migration():
     if "there is no database migration" in " ".join(entry.split()):
         # Then the last one is that of an earlier release.
         named = re.findall(r"[Mm]igrations? \(?(?:\d+ (?:to|and) )?(\d+)", " ".join(text.split()))
-    assert named and max(map(int, named)) == max(number for number, _ in db.MIGRATIONS)
+    hosted = set()
+    assert named and max(map(int, named)) == max(number for number, _ in db.MIGRATIONS if number not in hosted)
 
 
 def test_the_page_of_changes_says_as_much_in_both_languages():

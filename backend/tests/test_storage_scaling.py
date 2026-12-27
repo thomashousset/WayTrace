@@ -12,7 +12,9 @@ same on this code):
   up by it read the whole base;
 - a deleted scan's content stayed readable in the file.
 """
+import asyncio
 import os
+import random
 import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
@@ -64,6 +66,10 @@ async def _fetch(sql, *params):
         await conn.close()
 
 
+async def _left():
+    return [r[0] for r in await _fetch("SELECT url_id FROM jobs ORDER BY url_id")]
+
+
 # --- schema -------------------------------------------------------------------
 
 @pytest.mark.asyncio
@@ -76,7 +82,9 @@ async def test_the_new_migrations_are_the_last_and_are_idempotent(base):
     # test_url_inventory_storage.py, test_commoncrawl_scan.py,
     # test_favicons_served_by_the_instance.py, test_captures_per_value.py,
     # test_page_cache.py and test_value_index.py.
-    assert versions == sorted(versions) and versions[-8:] == [21, 22, 23, 24, 25, 26, 27, 28]
+    hosted = []
+    assert versions == sorted(versions)
+    assert versions[versions.index(21):] == [21, 22, 23, 24, 25, 26, 27, 28, *hosted]
     assert {21, 22, 23, 24, 25, 26, 27, 28} <= db._IDEMPOTENT_MIGRATIONS
     await db.index_scan_pages("s1", _pages("alpha"))
     # Applied a second time over themselves, as after a start interrupted
@@ -187,6 +195,134 @@ async def test_a_deleted_scan_is_no_longer_readable_in_the_file(base):
     assert (await db.get_job_by_url_id("kept"))["results"] == {"emails": [{"value": "kept@ex.com"}]}
 
 
+def _in_the_file(path, word):
+    # The index writes a word without the letters it shares with the one
+    # before: its end is looked for.
+    return word[2:].encode() in open(path, "rb").read()
+
+
+async def _housekeeping():
+    from services.background_tasks import cleanup_loop
+    loop = asyncio.create_task(cleanup_loop())
+    for _ in range(200):
+        await asyncio.sleep(0.05)
+        if await db.get_app_state("pages_merged") == (await db.get_app_state("pages_deleted") or "0"):
+            break
+    loop.cancel()
+    await asyncio.gather(loop, return_exceptions=True)
+    await db.maintain()
+
+
+@pytest.mark.asyncio
+async def test_the_words_of_deleted_pages_leave_the_file(base):
+    """FTS5 only notes that a page is gone: its words stayed in the index, in
+    their order, and in the backups, for weeks."""
+    await _scan("kept")
+    await db.index_scan_pages("kept", [("20200101000000", "http://ex.com/", "le registre de la restauration")])
+    for name, days in (("gone", 7), ("expired", -1)):
+        await _scan(name, days=days)
+        await db.index_scan_pages(name, [("20200101000000", "http://ex.com/", f"dossier {name}dupontmartin")])
+    await db.maintain()
+    assert _in_the_file(base, "gonedupontmartin") and _in_the_file(base, "expireddupontmartin")
+    assert await db.delete_job("gone")
+    await _housekeeping()
+    assert await _left() == ["kept"]
+    assert not _in_the_file(base, "gonedupontmartin") and not _in_the_file(base, "expireddupontmartin")
+    assert len(await db.search_scan_pages("kept", "registre restauration")) == 1
+    await _fetch("INSERT INTO scan_pages_fts(scan_pages_fts) VALUES ('integrity-check')")
+    # Nothing deleted since: the index is not written again.
+    assert await db.merge_page_index() == 0
+
+
+@pytest.mark.asyncio
+async def test_the_words_an_earlier_version_left_go_too(base):
+    await _scan("old")
+    await db.index_scan_pages("old", _pages("dupontmartin"))
+    assert await db.delete_job("old")
+    conn = await db.get_db()
+    await conn.execute("DELETE FROM app_state")        # it counted nothing
+    await conn.commit()
+    await conn.close()
+    await db.maintain()
+    assert _in_the_file(base, "dupontmartin")
+    await _housekeeping()
+    assert not _in_the_file(base, "dupontmartin")
+
+
+@pytest.mark.asyncio
+async def test_pages_deleted_during_the_merge_wait_for_the_next_one(base, monkeypatch):
+    monkeypatch.setattr(db, "_WRITE_GAP", 0.3)
+    for name in ("a", "b"):
+        await _scan(name)
+        await db.index_scan_pages(name, _pages(name + "dupontmartin"))
+    assert await db.delete_job("a")
+    merge = asyncio.create_task(db.merge_page_index())
+    await asyncio.sleep(0.15)                          # between two steps
+    assert not merge.done() and await db.delete_job("b")
+    assert await merge > 0
+    assert await db.merge_page_index() > 0
+    assert await db.merge_page_index() == 0
+    await db.maintain()
+    assert not _in_the_file(base, "adupontmartin") and not _in_the_file(base, "bdupontmartin")
+
+
+@pytest.mark.asyncio
+async def test_a_scan_saved_during_the_merge_does_not_end_it(base, monkeypatch):
+    """The segments it added were more numerous than those being merged, and
+    too few to be merged themselves: nothing moved, which was read as nothing
+    left, and the deleted words stayed until the next deletion."""
+    rnd = random.Random(1)
+    words = ["".join(rnd.choices("abcdefghijklm", k=7)) for _ in range(20000)]
+
+    def _many(n):
+        return [("20200101000000", f"http://ex.com/{i}", " ".join(rnd.choices(words, k=2000))) for i in range(n)]
+    await db.index_scan_pages("kept", _many(300))
+    await _scan("gone")
+    await db.index_scan_pages("gone", _pages("zzdupontmartin"))
+    await db.merge_page_index()
+    assert await db.delete_job("gone")
+    pause, pauses = asyncio.sleep, []
+
+    async def _saved_in_between(seconds):
+        pauses.append(seconds)
+        if len(pauses) <= 2:
+            await db.index_scan_pages(f"new{len(pauses)}", _many(2))
+        await pause(0)
+    monkeypatch.setattr(db.asyncio, "sleep", _saved_in_between)
+    await db.merge_page_index()
+    monkeypatch.setattr(db.asyncio, "sleep", pause)
+    await db.maintain()
+    assert not _in_the_file(base, "zzdupontmartin")
+
+
+@pytest.mark.asyncio
+async def test_a_merge_that_fails_leaves_the_rest_of_the_housekeeping(base, monkeypatch):
+    from services import value_index
+    from services.background_tasks import cleanup_loop
+    done = asyncio.Event()
+
+    async def _locked():
+        raise sqlite3.OperationalError("database is locked")
+
+    async def _catch_up():
+        done.set()
+    maintain, kept_up = db.maintain, []
+
+    async def _maintain():
+        kept_up.append(1)
+        await maintain()
+    monkeypatch.setattr(db, "merge_page_index", _locked)
+    monkeypatch.setattr(db, "maintain", _maintain)
+    monkeypatch.setattr(value_index, "catch_up", _catch_up)
+    loop = asyncio.create_task(cleanup_loop())
+    try:
+        await asyncio.wait_for(done.wait(), 10)
+    finally:
+        loop.cancel()
+        await asyncio.gather(loop, return_exceptions=True)
+    assert kept_up == [1]
+
+
 # --- pages: a scan touches its own only ----------------------------------------
 
 @pytest.mark.asyncio
@@ -254,6 +390,56 @@ async def test_the_hourly_cleanup_removes_the_pages_of_expired_and_vanished_scan
     assert await _fetch("SELECT DISTINCT url_id FROM scan_pages_fts") == [("live",)]
     assert await _fetch("SELECT url_id FROM scan_pages_range") == [("live",)]
     assert len(await db.search_scan_pages("live", "live")) == 3
+
+
+@pytest.mark.asyncio
+async def test_the_other_writers_get_in_between_two_expired_scans(base):
+    """All of them went in one transaction: past five seconds of it, a sign-in
+    or the save of a scan failed with "database is locked"."""
+    for n in range(4):
+        await _scan(f"s{n}", days=-1)
+        await db.index_scan_pages(f"s{n}", _pages(f"w{n}"))
+    purge, seen = asyncio.create_task(db.delete_expired_jobs()), set()
+    while not purge.done():
+        await db.set_app_state("k", "v")
+        seen.add(len(await _left()))
+        await asyncio.sleep(0.01)
+    assert await purge == 4
+    assert {1, 2, 3} <= seen
+
+
+@pytest.mark.asyncio
+async def test_a_scan_given_more_time_during_the_purge_keeps_everything(base, monkeypatch):
+    monkeypatch.setattr(db, "_WRITE_GAP", 0.5)
+    for name in ("a", "b"):
+        await _scan(name, days=-1)
+        await db.index_scan_pages(name, _pages(name + "word"))
+        await db.save_scan_urls(name, 1, b"list")
+    purge = asyncio.create_task(db.delete_expired_jobs())
+    while len(left := await _left()) == 2:
+        await asyncio.sleep(0.01)
+    conn = await db.get_db()
+    await conn.execute("UPDATE jobs SET expires_at = ?", (db._iso(_now() + timedelta(days=7)),))
+    await conn.commit()
+    await conn.close()
+    assert await purge == 1
+    assert len(left) == 1 and await _left() == left
+    assert len(await db.search_scan_pages(left[0], left[0] + "word")) == 3
+    assert await db.get_scan_urls(left[0]) == b"list"
+
+
+@pytest.mark.asyncio
+async def test_a_scan_saved_during_the_purge_keeps_its_pages(base, monkeypatch):
+    monkeypatch.setattr(db, "_WRITE_GAP", 0.5)
+    for name in ("a", "b"):                           # indexed, and in jobs only when it ends
+        await db.index_scan_pages(name, _pages(name + "word"))
+    purge = asyncio.create_task(db.delete_expired_jobs())
+    while len(left := await _fetch("SELECT url_id FROM scan_pages_range")) == 2:
+        await asyncio.sleep(0.01)
+    name = left[0][0]
+    await _scan(name)
+    assert await purge == 0
+    assert len(await db.search_scan_pages(name, name + "word")) == 3
 
 
 # --- reading a scan without its results ----------------------------------------

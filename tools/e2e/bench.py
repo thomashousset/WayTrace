@@ -36,7 +36,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 SIZES = {"desktop": (1440, 900), "phone": (390, 844)}
-STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported")
+STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported", "held")
 
 
 # What every journey may meet without a word.

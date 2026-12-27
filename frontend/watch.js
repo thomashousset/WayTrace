@@ -6,8 +6,9 @@
 
    No term leaves this browser. The server gives what they are compared with,
    the normal form of the findings and, when asked by a button, the text of the
-   pages; terms.js compares here. A term put in the search field is left out of
-   the address of the report, which gets copied and sent.
+   pages or the keys of the reader's latest scans; terms.js compares here. A
+   term put in the search field is left out of the address of the report,
+   which gets copied and sent.
 
    An exported report has none of it: it is made to be given to somebody, whom
    the list does not concern.
@@ -330,11 +331,91 @@ const Watch = (() => {
     if (ok) closeMenu();
   }
 
+  /* ---- In my scans ----
+     On the button of a case: the keys of the latest scans of whoever asks,
+     brought once for as long as the page is open (/api/my/keys, which takes
+     nothing), and compared here with the terms of the case as a report
+     compares them with its findings: a term is the key, or stands in it. */
+  const LINES = 10;              // domains listed under a term
+  const fresh = () => ({ asked: new Set(), d: null, run: null, failed: false, by: new Map() });
+  let mine = fresh();
+  async function lookMine(k) {
+    const g = list().groups[k], me = mine;
+    if (!g) return;
+    me.asked.add(g.name);
+    me.failed = false;
+    if (!me.d && !me.run) me.run = fetch(API + '/api/my/keys').then(r => (r.ok ? r.json() : null)).catch(() => null);
+    draw();
+    if (!me.d) {
+      const d = await me.run;
+      if (mine !== me) return;
+      if (!me.d) { me.run = null; if (d && Array.isArray(d.scans)) me.d = places(d); else me.failed = true; }
+      draw();
+    }
+    // The button gave its place to the answer: what was compared is read first.
+    _r2Refocus('tm-mine:' + k, `#tm-body section.tm-group:nth-of-type(${Number(k) + 1}) .find-note`);
+  }
+  // The keys once each, with the scans that have them, the newest first.
+  function places(d) {
+    const at = new Map();
+    d.scans.forEach((s, n) => { for (const k of Array.isArray(s.keys) ? s.keys : []) {
+      const id = k[0] + '\u0001' + k[1], l = at.get(id);
+      if (l) l.push({ s, k, n }); else at.set(id, [{ s, k, n }]);
+    } });
+    return { at, scans: d.scans.length, truncated: !!d.truncated };
+  }
+  /* folded term -> a line per domain whose scans have it: its latest scan made
+     here, before one read from a file. Worked out again when the case changes.
+     A key has no accent: the terms are looked for folded too, "josé@société.example"
+     in "jose@societe.example", and as written, for the "xn--" of a domain. */
+  function inMine(g) {
+    if (!mine.d || !mine.asked.has(g.name)) return null;
+    const sig = g.terms.join('\n'), had = mine.by.get(g.name);
+    if (had && had.sig === sig) return had.hits;
+    const sets = [Terms.compile([{ ...g, on: true }]), Terms.compile([{ ...g, on: true, terms: g.terms.map(Terms.fold) }])];
+    const by = new Map(), rank = (p) => (p.s.imported ? 1e6 : 0) + p.n;
+    for (const l of mine.d.at.values()) {
+      const [kind, norm] = l[0].k, is = new Set();
+      for (const c of sets) { const put = (i) => is.add(Terms.fold(c.terms[i].text)); c.keyed(kind, norm).forEach(put); c.scan(norm, put); }
+      for (const v of is) {
+        let m = by.get(v);
+        if (!m) by.set(v, m = new Map());
+        for (const p of l) { const x = m.get(p.s.domain); if (!x || rank(p) < rank(x)) m.set(p.s.domain, p); }
+      }
+    }
+    const hits = new Map([...by].map(([text, m]) => [text, [...m.values()].sort((a, b) => String(a.k[4] || '9999').localeCompare(String(b.k[4] || '9999')) || (a.s.domain < b.s.domain ? -1 : 1))]));
+    mine.by.set(g.name, { sig, hits });
+    return hits;
+  }
+  // Under a term: the domain, which opens that report on the value, the
+  // category, the period and the state.
+  function underTerm(hits, v) {
+    const at = hits.get(Terms.fold(v));
+    if (!at) return `<span class="tm-mine">${esc(t('tm.mine.none'))}</span>`;
+    const line = ({ s, k }) => { const x = { url_id: s.url_id, category: k[2], at: k[3], first_seen: k[4], last_seen: k[5] }, st = R2_STATE[Crossscan.state(k[6])];
+      return `<li><a href="${_safeHref(Crossscan.link(x))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${s.imported ? ` (${esc(t('arc.imported_l'))})` : ''}`
+        + `<span>${esc(catLabel(x.category))}</span><span class="c-period">${esc(Crossscan.period(x) || '·')}</span><span class="st-word is-${st.cls}"><span class="glyph glyph-${st.cls}" aria-hidden="true"></span>${esc(t(st.label))}</span></li>`; };
+    return `<ul class="tm-mine">${at.slice(0, LINES).map(line).join('')}</ul>`
+      + (at.length > LINES ? `<span class="tm-mine">${esc(t('xs.more').replace('{n}', nfmt(at.length - LINES)))}</span>` : '');
+  }
+  // Beside the name of the case, and under it: what was compared.
+  function mineHead(g, k, hits) {
+    if (hits) return mine.d.scans ? `<span class="tm-g">${esc(plural('tm.mine.n', g.terms.filter(v => hits.has(Terms.fold(v))).length))}</span>` : '';
+    const say = escAttr(t('tm.mine.go_d'));
+    return `<button type="button" class="btn btn-ghost btn-sm" data-fk="tm-mine:${k}" onclick="Watch.lookMine(${Number(k)})" title="${say}">${esc(mine.run && mine.asked.has(g.name) ? t('Searching…') : t('tm.mine.go'))}</button>`;
+  }
+  function mineNote(g) {
+    if (!mine.asked.has(g.name)) return '';
+    const d = mine.d, say = mine.failed ? t('tm.mine.failed') : !d ? '' : !d.scans ? t('tm.mine.empty')
+      : d.truncated ? t('tm.mine.cut').replace('{n}', nfmt(d.scans)) : plural('tm.mine.of', d.scans);
+    return say ? `<p class="find-note"${mine.failed ? ' role="alert"' : ''}>${esc(say)}</p>` : '';
+  }
+
   /* ---- The page of the list ---- */
   const SHOWN = 100;
   let said = null, asking = '', open = new Set(), renaming = null;
   function page() {
-    said = null; asking = ''; open = new Set(); renaming = null;
+    said = null; asking = ''; open = new Set(); renaming = null; mine = fresh();
     _list = null; _set = null;
     draw(true);
   }
@@ -356,15 +437,16 @@ const Watch = (() => {
     return `<td role="cell" class="tm-x"><button type="button" class="btn btn-ghost btn-icon btn-sm" data-fk="tm-x:${k}:${i}" onclick="Watch.drop(${Number(k)}, ${Number(i)})" aria-label="${say}" title="${say}">${icon('x', 'ic-sm')}</button></td>`;
   }
   function groupHTML(g, k) {
-    const some = open.has(g.name) ? g.terms : g.terms.slice(0, SHOWN), name = g.name || t('tm.nogroup'), now = renaming === g.name;
+    const some = open.has(g.name) ? g.terms : g.terms.slice(0, SHOWN), name = g.name || t('tm.nogroup'), now = renaming === g.name, hits = inMine(g), under = hits && mine.d.scans;
     return `<section class="tm-group" aria-label="${escAttr(name)}"><div class="tm-gh">`
       + (now ? `<form class="tm-row" onsubmit="Watch.rename(event, ${Number(k)})"><label class="sr-only" for="tm-ren">${esc(t('tm.group'))}</label><input class="input" id="tm-ren" type="text" maxlength="${Terms.NAME_MAX}" value="${escAttr(g.name)}" autocomplete="off"><button type="submit" class="btn btn-sm">${esc(t('tm.rename_ok'))}</button></form>`
         : `<h3>${esc(name)}</h3><span class="tm-g">${esc(plural('tm.n', g.terms.length))}</span>`)
+      + mineHead(g, k, hits)
       + `<label class="ph-tick"><input type="checkbox" data-fk="tm-on:${k}"${g.on === false ? '' : ' checked'} onchange="Watch.use(${Number(k)}, this.checked)"> <span>${esc(t('tm.on'))}</span></label>`
       + (now ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-fk="tm-ren:${k}" onclick="Watch.renameAsk(${Number(k)})">${esc(t('tm.rename'))}</button>`)
-      + askHTML('g' + k, t('Delete'), plural('tm.del_g', g.terms.length).replace('{g}', () => name)) + `</div>`
+      + askHTML('g' + k, t('Delete'), plural('tm.del_g', g.terms.length).replace('{g}', () => name)) + `</div>` + mineNote(g)
       + `<table role="table" class="tbl tm-list">${headHTML('tm.term', 'tm.kind')}<tbody role="rowgroup">`
-      + some.map((v, i) => `<tr role="row"><td role="cell" class="tm-v">${esc(v)}</td><td role="cell">${esc(t('tm.k.' + Terms.kind(v)))}</td>${dropHTML(v, k, i)}</tr>`).join('') + `</tbody></table>`
+      + some.map((v, i) => `<tr role="row"><td role="cell" class="tm-v">${esc(v)}${under ? underTerm(hits, v) : ''}</td><td role="cell">${esc(t('tm.k.' + Terms.kind(v)))}</td>${dropHTML(v, k, i)}</tr>`).join('') + `</tbody></table>`
       + (some.length < g.terms.length ? `<button type="button" class="btn btn-sm" onclick="Watch.showAll(${Number(k)})">${esc(t('fd.all').replace('{n}', nfmt(g.terms.length)))}</button>` : '') + `</section>`;
   }
   function draw(whole) {
@@ -483,7 +565,7 @@ const Watch = (() => {
     _r2Refocus(null, '#tm-in');
   }
 
-  return { load, of, names, known, any, mark, section, button, follow, rail, railMore, toTexts, groups, drawTexts, readTexts, stopTexts, textRows, textAll,
+  return { load, of, names, known, any, mark, section, button, follow, rail, railMore, toTexts, groups, drawTexts, readTexts, stopTexts, textRows, textAll, lookMine,
     menu, run, keep, page, add, ask, yes, drop, use, renameAsk, rename, showAll, save, importFile };
 })();
 if (typeof module !== 'undefined') module.exports = Watch;

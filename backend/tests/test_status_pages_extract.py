@@ -166,3 +166,14 @@ def test_ignores_single_char_slug():
     # Slugs shorter than 2 chars are dropped by the extractor's length guard.
     html = '<a href="https://a.statuspage.io/">x</a>'
     assert _run(html) == []
+
+
+def test_the_widgets_of_the_providers_are_no_status_page():
+    html = ('<script src="https://cdn.statuspage.io/se-v2.js"></script>'
+            '<script src="https://uptime.betterstack.com/widgets/announcement.js"></script>')
+    assert _run(html) == []
+
+
+def test_the_page_id_of_the_statuspage_widget():
+    html = '<script src="https://cdn.statuspage.io/se-v2.js"></script><script>var sp = new StatusPage.page({page: "kctbh9vrtdwd"});</script>'
+    assert [(i["provider"], i["slug"]) for i in _run(html)] == [("statuspage.io", "kctbh9vrtdwd")]

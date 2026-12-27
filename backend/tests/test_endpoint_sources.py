@@ -104,3 +104,26 @@ def test_endpoint_inline_script_body_capped():
     pages = [{"html": html, "url": "https://testcorp.io/", "timestamp": "20220601120000"}]
     results = extract_all(pages, "testcorp.io", categories=["endpoints"])
     assert "/should-not-be-seen" not in _paths(results)
+
+
+def test_a_page_of_frames_gives_what_its_noframes_links_and_its_frames():
+    """The same content in a page, then in the <noframes> of a page of frames."""
+    body = ('<H1>Menuiserie</H1><P><A HREF="/tarifs/tarifs.pdf">Tarifs</A> <A HREF="/admin/login.php3">Admin</A> '
+            '<A HREF="http://www.annuaire-bois.example/">Annuaire</A></P><FORM ACTION="/cgi-bin/formmail.pl" METHOD="POST">'
+            '<INPUT TYPE="hidden" NAME="recipient" VALUE="gerard@menuiserie.example"></FORM>'
+            '<IMG SRC="http://compteur.example/c.gif">')
+    simple = f"<HTML><HEAD><TITLE>M</TITLE></HEAD><BODY>{body}</BODY></HTML>"
+    framed = (f'<HTML><HEAD><TITLE>M</TITLE></HEAD><FRAMESET COLS="200,*"><FRAME SRC="/cadres/menu.html">'
+              f'<FRAME SRC="/cadres/accueil.html"><NOFRAMES><BODY>{body}</BODY></NOFRAMES></FRAMESET></HTML>')
+    found = []
+    for html in (simple, framed):
+        results = extract_all([{"html": html, "url": "http://www.menuiserie.example/", "timestamp": "20020110000000"}],
+                              "menuiserie.example")
+        found.append({c: sorted(str(sorted(i.items())) for i in results[c])
+                      for c in ("linked_documents", "outgoing_links", "hidden_fields", "external_resources")}
+                     | {"endpoints": _paths(results)})
+    plain, frames = found
+    assert frames["endpoints"] == plain["endpoints"] | {"/cadres/menu.html", "/cadres/accueil.html"}
+    assert plain["endpoints"] >= {"/tarifs/tarifs.pdf", "/admin/login.php3", "/cgi-bin/formmail.pl"}
+    for category in ("linked_documents", "outgoing_links", "hidden_fields", "external_resources"):
+        assert frames[category] == plain[category] and plain[category], category

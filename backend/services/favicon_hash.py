@@ -42,7 +42,7 @@ from services import archive_events, archive_health, archive_rate, refusals
 from services.net_guard import GuardedResolver, guarded_wayback_get, no_silent_retry
 from services import identity
 from services.scraper import (
-    PacedRedirects, _get_global_sem, error_body, escapes_archived_site, read_body,
+    HEADER_LINE_MAX, PacedRedirects, _get_global_sem, error_body, escapes_archived_site, read_body,
 )
 
 # A favicon is tiny; cap the read so a mislabelled large asset can't hurt us.
@@ -105,12 +105,16 @@ def keeping(kept: list):
 
 def keep_icon(item: dict, data: bytes) -> bool:
     """Offer the bytes of an icon just hashed to the scan that asked for them,
-    if any. Only an image this server can serve as it is is taken."""
+    if any. Only an image this server can serve as it is is taken, and not
+    one of a size that can ask the browser showing it for gigabytes, which
+    the import of a scan refuses too."""
+    # Here: scan_archive_schema reads this module.
+    from services.scan_archive_schema import MAX_ICON_SIDE, image_side
     kept = _KEPT.get()
     if kept is None or not data or len(data) > _KEEP_MAX_BYTES:
         return False
     kind = image_type(data)
-    if kind is None:
+    if kind is None or (image_side(kind, data) or 0) > MAX_ICON_SIDE:
         return False
     kept.append((item, kind, bytes(data)))
     return True
@@ -194,6 +198,31 @@ def shodan_favicon_hash(data: bytes) -> int:
     return _mmh3_x86_32(base64.encodebytes(data))
 
 
+# An icon written in the page itself. Its bytes are there: nothing to ask.
+_DATA_ICON_RE = re.compile(r"data:image/[a-z0-9.+\-]{1,40};base64,", re.I)
+
+
+def _data_icon(url: str) -> bytes | None:
+    """The bytes of an icon written in its address, None for any other or
+    for one larger than an icon is read."""
+    m = _DATA_ICON_RE.match(url)
+    if m is None or len(url) - m.end() > _MAX_FAVICON_BYTES * 4 // 3 + 4:
+        return None
+    try:
+        return base64.b64decode(url[m.end():])
+    except ValueError:
+        return None
+
+
+def _hashed(item: dict, data: bytes) -> None:
+    item["md5"] = hashlib.md5(data).hexdigest()
+    item["sha256"] = hashlib.sha256(data).hexdigest()
+    # Shodan pivot: http.favicon.hash:<this value>
+    item["shodan"] = shodan_favicon_hash(data)
+    # The same bytes, for the report to show (see keeping).
+    keep_icon(item, data)
+
+
 def _abs_favicon(url: str, domain: str) -> str | None:
     if not url:
         return None
@@ -238,9 +267,16 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
     keeping(), the icons hashed are also left for the scan to store."""
     if not favicons:
         return 0
+    # The icons written in the page: hashed from it, whatever archive.org says.
+    written = 0
+    for f in favicons:
+        data = _data_icon((f.get("url") or "").strip())
+        if data is not None and len(data) >= 16:
+            _hashed(f, data)
+            written += 1
     if archive_health.is_open():
         logger.info("favicon hashing skipped: archive breaker open")
-        return 0
+        return written
 
     # Distinct by URL, most recent first, capped.
     seen: set[str] = set()
@@ -256,7 +292,7 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
         if len(targets) >= _MAX_FAVICONS:
             break
     if not targets:
-        return 0
+        return written
 
     timeout = aiohttp.ClientTimeout(total=_FETCH_TIMEOUT)
     headers = {"User-Agent": await identity.current_user_agent()}
@@ -331,7 +367,7 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
                                 # down and every request waits, the icons
                                 # left stop here.
                                 archive_rate.report_refusal()
-                                archive_rate.hold(max(30.0, asked or 0.0) if resp.status == 429 else asked)
+                                archive_rate.hold(max(30.0, asked or 0.0) if resp.status == 429 else asked, "asked")
                                 _stop()
                         elif 400 <= resp.status < 500 and resp.status not in (404, 410):
                             verdict = refusals.read_error(
@@ -354,12 +390,7 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
                 # too big (not a real favicon) or a sub-16-byte sentinel: skip.
                 archive_health.record_success()
                 return
-            item["md5"] = hashlib.md5(data).hexdigest()
-            item["sha256"] = hashlib.sha256(data).hexdigest()
-            # Shodan pivot: http.favicon.hash:<this value>
-            item["shodan"] = shodan_favicon_hash(data)
-            # The same bytes, for the report to show (see keeping).
-            keep_icon(item, data)
+            _hashed(item, data)
             archive_health.record_success()
             hashed += 1
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
@@ -379,7 +410,9 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
             logger.debug("favicon hash error for {}: {}", url, exc)
 
     connector = aiohttp.TCPConnector(resolver=GuardedResolver(), limit=settings.archive_global_concurrency)
-    async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers) as session:
+    async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers,
+                                     max_line_size=HEADER_LINE_MAX,
+                                     max_field_size=HEADER_LINE_MAX) as session:
         no_silent_retry(session)
         tasks.extend(asyncio.ensure_future(_one(session, it, u)) for it, u in targets)
         try:
@@ -391,4 +424,4 @@ async def hash_favicons(favicons: list[dict], domain: str) -> int:
 
     if hashed:
         logger.info("Hashed {}/{} favicons for {}", hashed, len(targets), domain)
-    return hashed
+    return hashed + written

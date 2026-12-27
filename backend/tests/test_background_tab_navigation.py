@@ -64,3 +64,18 @@ page.run("window.__errs = 0; _reportClientError = () => { window.__errs++; }; na
 setTimeout(() => page.done({caught: page.run('window.__caught')}), 50);
 """)
     assert out["caught"] is None
+
+
+@needs_node
+@pytest.mark.parametrize("transition", [False, True])
+def test_a_new_page_opens_at_its_top(transition):
+    # The scroll of the page left was kept: on a phone the footer links opened
+    # the legal page halfway down, its title above the screen.
+    vt = ("document.startViewTransition = (cb) => { cb(); return {ready: Promise.resolve()}; };"
+          if transition else "document.startViewTransition = undefined;")
+    out = _run("""
+page.run("window.__top = []; window.scrollTo = o => window.__top.push(o && o.top); navigate = () => {};"
+         + "document.hidden = false;" + %s + "_go('#/legal')");
+setTimeout(() => page.done({top: page.run('window.__top')}), 50);
+""" % json.dumps(vt))
+    assert out["top"] == [0]

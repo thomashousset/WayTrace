@@ -22,7 +22,8 @@ from a simulated archive: every value in it is made up. The pictures of this
 page are taken offline by [`tools/capture`](tools/capture).</sub>
 
 To see a report before scanning anything, open the sample one from the home
-page: a fictitious site, invented data, every view and every export.
+page: a fictitious site, invented data, every view, and every export but the
+`.waytrace` archive.
 
 ## What a finding looks like
 
@@ -77,14 +78,15 @@ add `--reload`, or use `docker compose -f docker-compose.dev.yml up`; the
 restart button of the Settings page does not work in that mode.
 
 Hosted at [waytrace.org](https://waytrace.org) if you would rather not install
-anything. The self-hosted build has no accounts, a ceiling of pages per scan
+anything: a scan there needs a free account, and the names of people are not
+listed. The sample report opens without one. The self-hosted build has no accounts, a ceiling of pages per scan
 that is yours to set or remove, and a Settings page for the scan and
 archive.org options.
 
 It has no password either. Started as shown above, it is reachable on
 `127.0.0.1` only, and it answers to `localhost` and IP addresses only.
 Reaching it by a name, through a reverse proxy or from another origin takes
-one line of `.env` each, see [Upgrading](#upgrading) and
+one line of `.env` each, see [docs/UPGRADING.md](docs/UPGRADING.md) and
 [SECURITY.md](SECURITY.md#running-your-own-instance).
 
 ## Usage
@@ -95,17 +97,26 @@ period, the subdomains, the pages to leave out and the categories. No page is
 downloaded before you launch the scan.
 
 A scan reads HTML pages. On that page, "Files of the site" (off by default)
-also has it read the scripts, `robots.txt` and sitemaps the archive kept, where
-API routes and internal hosts are often written. They take the place of pages,
-one in five at most, so archive.org gets no more requests; known libraries and
-third-party packages are left out. In the report, `read_in:script` lists the
-values a script gave. On the command line: `--site-files`.
+also has it read the scripts, `robots.txt`, sitemaps, `security.txt` and
+`ads.txt` the archive kept, where API routes, internal hosts, a security
+contact and advertising accounts are often written. They take the place of
+pages, one in five at most, so archive.org gets no more requests; known
+libraries and third-party packages are left out. In the report,
+`read_in:script` lists the values a script gave. On the command line:
+`--site-files`.
 
 | Depth | Captures read |
 |---|---|
 | Quick | 12 a year at most, evenly spread |
 | Standard, the default | 50 a year at most, evenly spread |
 | Full | every one the index lists: one per page and per month |
+
+These are the depths of the interface. On the command line and in the API,
+`quick` reads 500 captures at most, `standard` and `full` every distinct one up
+to the ceiling of the instance (`HOSTED_SNAPSHOT_CEILING`); `--cap` (`cap` in
+the API) sets a size of your own. At the default pace, 500 pages take about 8
+minutes and 3,000 about 40, longer when the requests to archive.org are
+paused.
 
 A depth that asks for more than the ceiling of the instance cannot be picked.
 Two captures that are the same bytes at the same address are downloaded once:
@@ -267,10 +278,10 @@ that show it:
 
 | State | What it means |
 |---|---|
-| Still there | The last known capture of its page shows it, less than a year before the last capture of the domain |
-| Not captured since | The same, but nobody has captured that page for longer: the value was there that day |
+| Still there | The last capture of its page listed with a 200 answer shows it, less than a year before the last capture of the domain |
+| Not captured since | The same, but that capture is older, or a redirection was listed after it: the value was there that day |
 | Removed | Its page was read again later without it, and nothing more recent was left unread |
-| Page gone | Its page has answered 404 or 410 since, or redirects elsewhere |
+| Page gone | Its page has answered 404 or 410 since |
 | Not read again | More recent captures of its page exist, and this scan did not read them |
 | No proof | Nothing in the archive settles it |
 
@@ -279,8 +290,9 @@ last capture.
 
 ![The timeline](docs/screenshots/activity.png)
 
-The timeline sets the categories side by side, year by year, and logs each
-appearance and each removal with its capture. The case file keeps what you
+The timeline sets the categories side by side, year by year. Its log gives a
+line to the values that left or appeared with the same capture, pages gone
+included, with the dates of the captures. The case file keeps what you
 decided of each finding (to check, kept, set aside, a note) in your browser.
 
 A value that another of your scans has too, under another domain, says so: an
@@ -360,8 +372,8 @@ with this instance's address and User-Agent.
 - **To your instance**: the domain, as soon as you press Scan, before any scan
   is launched; then the choices of the scan.
 - **To archive.org**: the domain, to list its captures, then the pages chosen
-  (or scripts, robots.txt and sitemaps in the place of some, if you ask for
-  it) and 16 icons at most. archive.org sees the address of the machine WayTrace
+  (or scripts, robots.txt, sitemaps, security.txt and ads.txt in the place of
+  some, if you ask for it) and 16 icons at most. archive.org sees the address of the machine WayTrace
   runs on and a User-Agent: the version of WayTrace, `OPERATOR_CONTACT` or the
   address of this project, and an identifier of the instance that never
   changes. Common Crawl sees the same when a scan reads it.
@@ -417,79 +429,30 @@ The settings are in `.env`. The ones worth knowing:
 Full list in [`.env.example`](.env.example), one line per setting.
 
 The Settings page (`#/config`) changes most of them while the server runs and
-keeps the change across restarts. The others are set in `.env` and need a
+keeps the change across restarts. A value saved there wins over `.env` until
+you reset it on that page. The others are set in `.env` and need a
 restart, among them `ALLOWED_HOSTS`, `TRUST_PROXY_HEADERS`, `TRUST_CLOUDFLARE`,
 `CORS_ORIGINS`, `MAX_ACTIVE_PER_IP`, `URL_INVENTORY_MAX`, `CDX_CACHE_MAX_MB`,
 `EXPOSE_API_DOCS`, `MAX_REQUEST_BODY_BYTES`, `LOG_DIR` and `DATABASE_URL`.
 
 ## Upgrading
 
-### From 3.0
+With Docker, from the folder of the repository:
 
-Nothing has to change in `.env`. Worth knowing:
-
-- If you start uvicorn with a command of your own, add `--no-proxy-headers`:
-  without it, uvicorn believes the `X-Forwarded-For` of a request that comes
-  from the same machine, whatever `TRUST_PROXY_HEADERS` says.
-- A rate above 120 requests a minute, in `.env` or saved on the Settings page,
-  is brought back to 120 at start, with a line in the log.
-  `SNAPSHOT_CAP_MULTIPLIER`, which changed nothing, is gone and ignored.
-- Compared with a scan made by 3.0, some values look new without being so: the
-  JWT tokens, written another way, and some links and documents, now known by
-  the address they lead to. [CHANGELOG.md](CHANGELOG.md) has the details.
-
-### From 2.4.1 or earlier
-
-An instance opened at `http://localhost:8000`, or at an IP address, works as
-before. Three other setups each need a line in `.env`, then a restart.
-
-**You reach the instance by a name** (`waytrace.lan`, a domain of yours). Set
-`ALLOWED_HOSTS=waytrace.lan`. Until then every request to that name is
-answered `400`, in plain text:
-
-```
-Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". If that is the address you reach it at (reverse proxy, custom domain), set ALLOWED_HOSTS=waytrace.lan in .env and restart.
+```bash
+git pull
+docker compose up -d --build
 ```
 
-**A reverse proxy sits in front.** Set `TRUST_PROXY_HEADERS=1`, and
-`ALLOWED_HOSTS` to the name you browse to. The client address is then read
-from the last entry of `X-Forwarded-For`, which the proxy must append (nginx:
-`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), and from
-`X-Real-IP` only when there is none. Without the first, nothing fails at
-once: `X-Real-IP` and `X-Forwarded-For` are ignored, so every visitor counts
-as the proxy's own address, and once `MAX_ACTIVE_PER_IP` scans (2) are in
-flight the next one, whoever sends it, is answered `429`:
+After a change in `.env`, run `docker compose up -d` again: a restart
+(`docker compose restart`, or the button of the Settings page) does not read
+the file again. Without Docker: `git pull`, then in `backend/`, with the
+virtualenv active, `pip install --upgrade -r requirements.txt`, and start
+uvicorn again. Do not copy `.env.example` over `.env` again, which would erase
+your settings; the database stays where it is.
 
-```json
-{"detail": {"error": "per_ip_limit", "limit": 2, "message": "You already have the maximum number of scans in flight from this connection."}}
-```
-
-The log says why, once, at the first scan submitted through the proxy:
-
-```
-A request carries X-Real-IP / X-Forwarded-For but TRUST_PROXY_HEADERS is off, so the header is ignored. If a reverse proxy you control sets it, set TRUST_PROXY_HEADERS=1: until then every visitor shares the proxy's address and the per-IP scan cap with it.
-```
-
-**The interface is served from another origin than the API** (your own
-frontend, a development server on another port). Set
-`CORS_ORIGINS=http://localhost:5173`, with the origin of that page. Until then
-the browser refuses to hand the API's answers to the page, and a request that
-changes something (`POST`, `PUT`, `DELETE`) is answered `403`:
-
-```json
-{"detail": {"error": "cross_origin", "message": "Cross-origin request refused. If the page you are on is this instance's own address, add its host name to ALLOWED_HOSTS. For any other address that may call the API (another site, a non-standard port), add its origin to CORS_ORIGINS."}}
-```
-
-A listed origin can scan, read and delete. It cannot save a change of the
-Settings page (`PUT`): open the instance at its own address for that.
-
-`curl` and scripts are not affected: a request with neither an `Origin` nor a
-`Sec-Fetch-Site` header does not come from a web page.
-
-A `.env` copied from an older `.env.example` still carries
-`ARCHIVE_RATE_MIN=60`. It keeps working, with a floor of 40 requests per
-minute (half the ceiling) instead of 20: change the line to `20` to get the
-new default.
+Coming from 3.0 or earlier, and the setups that need a line in `.env` (a
+name, a reverse proxy, another origin): [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## Tests
 

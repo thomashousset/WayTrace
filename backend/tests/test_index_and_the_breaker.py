@@ -15,6 +15,7 @@ Simulated on a clock the test owns (tests/fake_archive.py).
 import asyncio
 import json
 import random
+from collections import Counter
 from types import SimpleNamespace
 
 import aiohttp
@@ -147,7 +148,141 @@ def test_a_certificate_not_trusted_is_not_blamed_on_the_archive(monkeypatch):
     assert scan_module.classify_failure(seen["error"])[0] == "tls_untrusted"
 
 
+# --- archive.org not reached from this machine ---------------------------------
+
+def _no_name():
+    return aiohttp.ClientConnectorDNSError(_CK, OSError(-3, "Temporary failure in name resolution"))
+
+
+def _no_network():
+    return aiohttp.ClientConnectorError(_CK, OSError(101, "Network is unreachable"))
+
+
+@pytest.mark.parametrize("failure", [_no_name, _no_network], ids=["dns", "no-network"])
+def test_a_machine_without_dns_or_network_does_not_blame_the_archive(monkeypatch, failure):
+    """Read as archive.org refusing the request, "temporary on their side":
+    five attempts, the breaker opened, every scan paused."""
+    import routers.scan as scan_module
+    archive = FakeArchive(lambda n, url: failure())
+    seen = {}
+
+    async def body(loop):
+        for _ in range(6):
+            try:
+                await scan_module._fetch_index("one.example")
+            except Exception as exc:
+                seen["error"] = exc
+        seen["open"] = archive_health.is_open()
+        seen["rate"] = archive_rate.current_rate_per_minute()
+    _run(monkeypatch, archive, body)
+    assert len(archive.sent) == 6, "one try each time it is asked: no retry, no fallback"
+    assert not seen["open"] and seen["rate"] == settings.archive_rate_per_minute
+    assert scan_module.classify_failure(seen["error"])[0] == "network_unreachable"
+
+
+def _pages_without_a_name(monkeypatch, back_after: float | None):
+    """40 pages whose index was cached, the name not resolved until
+    `back_after` seconds into the download (never with None)."""
+    from services import archive_events, scraper
+    from tests.fake_archive import snapshots
+    recorded = []
+
+    async def _record(kind, **_k):
+        recorded.append(kind)
+    monkeypatch.setattr(archive_events, "record", _record)
+    seen = {}
+
+    def plan(n, url):
+        now = asyncio.get_running_loop().time() - seen["start"]
+        return _no_name() if back_after is None or now < back_after else FakeResponse()
+    archive = FakeArchive(plan)
+    archive.install(monkeypatch, scraper)
+
+    async def main(loop):
+        seen["start"] = loop.time()
+        pages = await scraper.scrape_snapshots(snapshots(40), "job", deadline=loop.time() + 3300)
+        return pages, loop.time() - seen["start"]
+    pages, elapsed = run_virtual(monkeypatch, main)
+    # Each failure was a cut connection, fed the breaker and the pauses.
+    assert recorded == [] and not archive_health.is_open() and archive_health._fails == []
+    assert archive_rate.current_rate_per_minute() >= settings.archive_rate_per_minute
+    return Counter(p.get("error") for p in pages), len(archive.sent), elapsed
+
+
+def test_pages_that_cannot_reach_the_archive_for_a_moment_are_tried_again(monkeypatch):
+    errors, sent, _ = _pages_without_a_name(monkeypatch, back_after=15)
+    assert errors == {None: 40} and sent > 40
+
+
+def test_pages_that_cannot_reach_the_archive_stop_the_requests_and_are_not_called_cut(monkeypatch):
+    """Counted on the last try of a page only, the run that stops the
+    requests came after the first three tries of every page: a machine
+    without DNS kept its scan for over half an hour, for 40 pages, and the
+    pages left were written up as archive.org cutting the connection."""
+    errors, sent, elapsed = _pages_without_a_name(monkeypatch, back_after=None)
+    assert errors == {"unreachable": 40}
+    assert sent < 20 and elapsed < 120, "a run of them stops the requests"
+
+
+def test_no_route_to_host_still_counts_against_the_archive(monkeypatch):
+    # A firewall on the way can answer it: not taken for this machine's fault.
+    import routers.scan as scan_module
+    archive = FakeArchive(lambda n, url: aiohttp.ClientConnectorError(_CK, OSError(113, "No route to host")))
+    seen = {}
+
+    async def body(loop):
+        try:
+            await scan_module._fetch_index("one.example")
+        except Exception as exc:
+            seen["error"] = exc
+    _run(monkeypatch, archive, body)
+    assert len(archive.sent) > 1
+    assert scan_module.classify_failure(seen["error"])[0] != "network_unreachable"
+
+
 # --- the resume pages -------------------------------------------------------
+
+_KEY = [[], ["resume-key-of-the-second-page-long-enough"]]
+_WWW = ["20210101000000", "http://www.partial.example/", "200", "text/html", "BBB"]
+
+
+@pytest.mark.parametrize("second,max_snapshots,partial", [
+    (lambda: IndexResponse(rows=[_HEADER, _WWW]), 100, None),                   # the end of the index
+    (lambda: IndexResponse(503), 100, "interrupted"),
+    (lambda: asyncio.TimeoutError(), 100, "interrupted"),
+    (lambda: IndexResponse(rows=[_HEADER, _WWW, *_KEY]), 2, "limit"),            # as much as asked for
+], ids=["whole", "503", "timeout", "budget"])
+def test_an_index_read_in_part_says_so_and_is_kept_saying_so(monkeypatch, second, max_snapshots, partial):
+    """Sorted by address, the index lost whole hosts at the end of the
+    alphabet, www among them, and the part was served and kept as the whole."""
+    archive = FakeArchive(lambda n, url: IndexResponse(rows=[_HEADER, _ROW, *_KEY]) if n == 1 else second())
+    seen = {}
+
+    async def body(loop):
+        seen["read"] = await cdx.fetch_cdx_snapshots("partial.example", max_snapshots=max_snapshots, retries=0)
+        seen["kept"] = await cdx.fetch_cdx_snapshots("partial.example", max_snapshots=max_snapshots, retries=0)
+    _run(monkeypatch, archive, body)
+    assert seen["read"].get("partial") == partial and seen["kept"].get("partial") == partial
+    assert len(archive.sent) == 2, "the second look is answered by the cache"
+
+
+def test_a_first_page_cut_short_is_an_index_read_in_part(monkeypatch):
+    whole = json.dumps([_HEADER, _ROW, _WWW, *_KEY]).encode()
+    cut = whole[: whole.index(b'"http://www.partial.example/"') + 5]
+    archive = FakeArchive(lambda n, url: _Raw(cut))
+    seen = {}
+
+    async def body(loop):
+        seen["read"] = await cdx.fetch_cdx_snapshots("partial.example", retries=0)
+    _run(monkeypatch, archive, body)
+    assert seen["read"]["total_found"] == 1 and seen["read"]["partial"] == "interrupted"
+
+
+class _Raw(IndexResponse):
+    def __init__(self, raw):
+        super().__init__()
+        self._raw = raw
+
 
 def _endless_index(n, url):
     """Every page names the next one."""

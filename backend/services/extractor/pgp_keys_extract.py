@@ -109,6 +109,9 @@ _NEG_KW = (
     "sha", "commit", "git ", " git", "checksum", "integrity", "digest",
     "etag", "subresource", "sri-", "content-hash", "blob",
 )
+# The first digits of a Windows error code (HRESULT, NTSTATUS, stop code):
+# "Error 0x80070005 while reading the public key" names no key.
+_WINDOWS_ERRORS = ("8000", "8004", "8007", "8009", "800A", "800B", "8013", "8024", "C000", "0000")
 
 
 def _clean_fp(raw: str) -> str:
@@ -254,7 +257,8 @@ def extract_pgp_keys(tree: HTMLParser, raw_text: str, month: str, accum: dict) -
         if not any(k in _window(low, m.start(), m.end()) for k in _POS_KW):
             continue
         kid = m.group(1).upper()
-        if kid.lower() in {"0" * len(kid), "f" * len(kid)} or len(set(kid)) < 3:
+        if (kid.lower() in {"0" * len(kid), "f" * len(kid)} or len(set(kid)) < 3
+                or len(kid) == 8 and kid.startswith(_WINDOWS_ERRORS)):
             continue
         update_entity(
             store, f"keyid:0x{kid}", month,

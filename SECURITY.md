@@ -24,25 +24,17 @@ code is for. Nothing you do there affects anyone else.
 **waytrace.org: please ask first.** Say what you want to look at and where you
 will be testing from, and we will agree a scope before you start.
 
-The reason is not secrecy, and it is not that anything here is fragile. It is
-what sits on that server. The scans on it are investigations in progress, run
-by journalists and researchers, and a report link is a capability: whoever
-holds it sees who was being looked into. A scan that dies because the queue was
-being hammered is somebody's work lost. That data is not mine to gamble with,
-so I would rather know.
-
-There is also a practical side. Unannounced, I cannot tell your testing apart
-from an attack, so I have to treat it as one: reading logs at midnight, warning
-users, tightening limits that then get in everyone's way. Announced, I can
-watch while you work, tell the affected people that nothing is wrong, and read
-what you find as a finding instead of an incident.
+The scans on that server are other people's investigations, and a report link
+gives access to the report. A scan that fails because the queue was flooded is
+work lost for someone. Announced tests can be told apart from an attack;
+unannounced ones are treated as one.
 
 ## In scope
 
 The code in this repository, and waytrace.org once a scope is agreed.
 
-What is actually interesting here: authentication and session handling, reading
-or altering another account's scans or reports, injection of any kind, anything
+On waytrace.org: authentication and session handling, reading or altering
+another account's scans or reports. In both: injection of any kind, anything
 that lets one user affect another's scan, and the handling of the data a scan
 produces.
 
@@ -64,7 +56,7 @@ Please do not send these, they will be closed without much of an answer:
 
 ## Running your own instance
 
-WayTrace has no accounts. Whoever can reach its port can read every scan,
+A self-hosted WayTrace has no accounts. Whoever can reach its port can read every scan,
 delete them, change the settings and restart the server. It is built to run on
 your own machine, and the shipped `docker-compose.yml` publishes the port on
 `127.0.0.1` only. Keep it that way. To share an instance, put it behind a

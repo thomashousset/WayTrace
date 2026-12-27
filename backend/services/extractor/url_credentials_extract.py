@@ -19,7 +19,8 @@ A secret given as a parameter (``?access_token=``, ``&api_key=``,
 Bare ``key=``, ``token=``, ``code=`` are left out on purpose: mostly CSRF
 tokens and application parameters. Signed storage URLs are cloud_buckets'
 (they rank as leaks there). Placeholders (``user:password@``, ``${PASS}``,
-``{API_KEY}``) are not findings.
+``{API_KEY}``, ``ACCESS_TOKEN``) are not findings, nor is a key its vendor
+means for the page (``pk.``, ``AIza``), which api_keys reads.
 """
 from __future__ import annotations
 
@@ -27,9 +28,10 @@ import hashlib
 import re
 from urllib.parse import unquote
 
-from .connstring_extract import _mask_userinfo, _split_userinfo
-from .helpers import update_entity
+from .connstring_extract import ORACLE_RE, _mask_oracle, _mask_userinfo, _split_userinfo
+from .helpers import json_unescaped, update_entity
 from .registry import KEY, CategorySpec, Rule
+from .secret_values import is_example, is_public
 
 # Schemes whose URLs carry a login. Those of connection_strings (mysql, ftp,
 # ldap, smtp...) are its own.
@@ -55,6 +57,9 @@ _PLACEHOLDER_SECRET_RE = re.compile(
     re.IGNORECASE,
 )
 _PLACEHOLDER_USERS = frozenset({"user", "username", "login", "name", "usr", "foo", "you", "yourname"})
+# A weak password is still one: the examples of a documentation are judged on
+# the other parameters only.
+_PASSWORD_PARAMS = frozenset({"password", "passwd", "pwd"})
 # Where a URL holding a parameter starts, looked for back from the parameter.
 _URL_START_BACK = 600
 _URL_DELIMS = " \t\r\n\"'<>`("
@@ -108,6 +113,9 @@ def credentials_in(text: str):
         user, colon, password = userinfo.partition(":")
         if not colon or not user or not password:
             continue
+        # The URL a regular expression tests: /^https:\/\/[^:]+:[^@]+@host/.
+        if any(c in user for c in "[]()^|*"):
+            continue
         authority = re.split(r"[/?#]", after, maxsplit=1)[0]
         host, _, port = authority.partition(":")
         if not _HOST_RE.fullmatch(host) or (port and not port.isdigit()):
@@ -124,6 +132,10 @@ def mask_url_passwords(text: str) -> str:
     """``text`` with the password of every URL login in it replaced by
     ``****``, user and host kept. Placeholders are masked too: masking a
     word that was no secret costs nothing."""
+    if ":\\" in text:
+        text = json_unescaped(text)   # "https:\/\/user:password@host"
+    if "@" in text and "jdbc:oracle:" in text.lower():
+        text = ORACLE_RE.sub(_mask_oracle, text)   # crm/password@db, without "://"
     if "@" not in text or "://" not in text:
         return text
     # `last`: what is already in `out`. `seen`: read, changed or not.
@@ -192,6 +204,12 @@ def extract_url_credentials(ctx) -> None:
         secret = unquote(m.group(2))
         if _PLACEHOLDER_SECRET_RE.search(secret) or len(set(secret)) < 4:
             continue
+        # A key meant for the page (Mapbox pk., Stripe pk_, a browser AIza
+        # key) is api_keys' lead; a JWT given as a token is still one here.
+        if is_public(secret) and not secret.startswith("eyJ"):
+            continue
+        if m.group(1).lower() not in _PASSWORD_PARAMS and is_example(secret):
+            continue
         url = _url_around(text, m.start(), m.end())
         masked = url.replace(m.group(2), "****")
         sha8 = _sha8(secret)
@@ -220,8 +238,8 @@ CATEGORY = CategorySpec(
     value=("value",),
     extract=extract_url_credentials,
     rules=(
-        Rule("LEAK", "{count} credential(s) written in URLs",
-             "Anyone who read the page could log in: check whether the login still opens the host, and change it",
+        Rule("LEAK", "{count} password(s) or token(s) written in URLs",
+             "Anyone who read the page could log in: note the host and the period, and change the login if it is yours",
              key="leak.url_credentials"),
     ),
     run_first=True,

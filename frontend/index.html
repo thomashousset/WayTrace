@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>WayTrace · OSINT recon through the Wayback Machine</title>
-  <meta name="description" content="OSINT recon tool. Reconstruct a domain's public history from what the Wayback Machine has already archived. Educational, professional, and defensive use only.">
+  <meta name="description" content="OSINT recon tool. Reconstruct a domain's public history from what the Wayback Machine has already archived.">
   <!-- The default palette's ground. app.js keeps it in step with the
        mode and the themes page from there on. -->
   <meta name="theme-color" content="#101113">
@@ -21,7 +21,7 @@
        ask for one. Until the files arrive, and in the export, text is set in
        the system fonts that follow them in --font and --mono. -->
   <link rel="preload" id="wt-font-preload" as="font" type="font/woff2" crossorigin
-        data-href="/fonts/InterVariable.woff2">
+        data-href="/fonts/InterLatin.woff2">
   <style id="wt-fonts" media="not all">
     @font-face {
       font-family: 'Inter';
@@ -29,6 +29,18 @@
       font-weight: 100 900;
       font-display: swap;
       src: url('/fonts/InterVariable.woff2') format('woff2');
+    }
+    /* The letters, digits and signs of the interface, in a fifth of the
+       whole file (fonts/InterLatin.txt says how it is made). Declared after
+       it, this face wins for them; a character outside comes from the
+       whole file, which is only asked for then. */
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url('/fonts/InterLatin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+0178, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21D2, U+2212, U+2215, U+221E, U+2713, U+FEFF, U+FFFD;
     }
     @font-face {
       font-family: 'Geist Mono';
@@ -84,6 +96,17 @@
       if (!t && !tp && d && d.theme) {
         var LIGHT_PRESETS = { pastel: 1, solaire: 1, sakura: 1, brume: 1, galerie: 1, estampe: 1 };
         document.documentElement.setAttribute('data-theme', LIGHT_PRESETS[d.theme] ? 'light' : 'dark');
+      }
+    } catch (_) {}
+    // A page to be read in French shows no English before app.js has put
+    // its words in place: the bar read "Scan", "History" first, on every
+    // load. setLang takes the class away; so does the timer, should app.js
+    // be late. The choice is initLang's.
+    try {
+      var l = localStorage.getItem('wt_lang') || ((navigator.language || '').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en');
+      if (l === 'fr') {
+        document.documentElement.classList.add('i18n-wait');
+        setTimeout(function () { document.documentElement.classList.remove('i18n-wait'); }, 4000);
       }
     } catch (_) {}
   </script>
@@ -163,7 +186,7 @@
          pages, so History stays here for that one case. renderAccountControl
          hides it the moment an account control exists, which is the only build
          where the menu does. -->
-    <button class="nav-btn" id="history-btn" type="button" onclick="location.hash='#/history'" aria-label="History" data-i18n-aria="nav.history"><span class="nav-lbl" data-i18n="nav.history">History</span><svg class="ic nav-sm" aria-hidden="true"><use href="#i-history"/></svg></button>
+    <button class="nav-btn" id="history-btn" type="button" onclick="location.hash='#/history'" aria-label="My scans" data-i18n-aria="nav.history"><span class="nav-lbl" data-i18n="nav.history">My scans</span><svg class="ic nav-sm" aria-hidden="true"><use href="#i-history"/></svg></button>
     <!-- Settings, only where the instance exposes its configuration panel.
          Ships hidden; renderHomeStatus shows it once /api/service-status says
          the panel is on. Without it the page could only be reached by typing
@@ -177,7 +200,7 @@
       <svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>
     </button>
     <button class="nav-icon nav-hide-sm" id="theme-btn" type="button" onclick="location.hash='#/themes'"
-            aria-label="Palettes" title="Palettes">
+            aria-label="Themes" title="Themes" data-i18n-aria="home.foot.themes" data-i18n-title="home.foot.themes">
       <svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>
     </button>
     <button class="nav-icon" id="lang-btn" type="button" onclick="toggleLang()">
@@ -210,7 +233,7 @@
     <p class="home-sub" data-i18n-html="home.sub2">WayTrace reads the pages the <a href="https://web.archive.org" target="_blank" rel="noopener">Wayback Machine</a> kept of a domain and lists what they exposed: emails, accounts, subdomains, keys and internal addresses, each with its dates. No request ever reaches the domain.</p>
     <form class="home-search" onsubmit="event.preventDefault(); document.getElementById('domain-input').value = this.querySelector('.home-search-input').value.trim(); startAdvancedScan();">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-      <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
+      <input class="home-search-input" type="text" placeholder="example.com" spellcheck="false" autocomplete="off" autocapitalize="off"
              aria-label="Domain to scan" data-i18n-aria="home.field" aria-describedby="home-guide" oninput="homeGuideClear()">
       <button class="btn btn-primary btn-lg home-search-btn" type="submit" data-i18n="home.scan">Scan</button>
     </form>
@@ -255,8 +278,8 @@
            (UX-72). Self-hosted only: the hosted build refuses the route. -->
       <section class="home-sec home-scans" id="home-scans" aria-labelledby="home-scans-h" hidden>
         <div class="home-sec-h">
-          <h2 class="sec-h" id="home-scans-h" data-i18n="home.scans.h">Your scans</h2>
-          <a class="home-sec-link" href="#/history"><span data-i18n="nav.history">History</span></a>
+          <h2 class="sec-h" id="home-scans-h" data-i18n="home.scans.h">My scans</h2>
+          <a class="home-sec-link" href="#/history"><span data-i18n="home.scans.all">Show all</span></a>
         </div>
         <table class="tbl" role="table" aria-labelledby="home-scans-h">
           <thead role="rowgroup"><tr role="row">
@@ -282,12 +305,24 @@
     <span class="sep" aria-hidden="true">·</span><a href="#/legal" data-i18n="home.foot.legal">Legal</a>
     <span class="sep" aria-hidden="true">·</span><a href="https://github.com/thomashousset/WayTrace" target="_blank" rel="noopener" data-i18n="home.foot.source">Source</a>
     <span class="sep" aria-hidden="true">·</span><a href="#/themes" data-i18n="home.foot.themes">Themes</a>
-    <span class="sep" aria-hidden="true">·</span><a href="#/changelog" data-i18n="home.foot.changelog">Changelog</a>
+    <span class="sep" aria-hidden="true">·</span><a href="#/changelog" data-i18n="home.foot.changelog">What's new</a>
     <span id="home-foot-settings" hidden><span class="sep" aria-hidden="true">·</span><a href="#/config" data-i18n="nav.settings">Settings</a></span>
     <span class="sep" aria-hidden="true">·</span><span id="home-version"></span>
   </p>
 
 </div>
+<script>
+  // The home page is in the document already: shown now, not once the
+  // scripts have all come, three seconds of an empty page on a slow line.
+  // The router takes over from app.js on (navigate). Its field takes the
+  // focus there too, but on a touch screen (focusDomainField).
+  (function () {
+    var h = location.hash;
+    if (!window.__WAYTRACE_PRELOAD__ && location.pathname === '/' && (!h || h === '#' || h === '#/')) {
+      document.getElementById('view-home').classList.add('active');
+    }
+  })();
+</script>
 
 <div id="view-scan-public" class="view">
   <div class="pub-page">
@@ -303,14 +338,13 @@
     <div id="public-scan-body"></div>
   </div>
 </div>
-<div id="pub-flash" class="pub-flash"></div>
 
 <div id="view-scope" class="view">
   <div class="scope-page">
     <div id="error-scope" class="error-msg"></div>
     <div class="scope-wait" id="scope-wait" role="status" aria-live="polite" hidden>
       <div class="scope-wait-row">
-        <span class="scope-wait-h">archive.org asked us to slow down.</span>
+        <span class="scope-wait-h">Requests to archive.org are paused for now.</span>
         <span class="scope-wait-t mono">0:00</span>
       </div>
       <p data-i18n="wait.p">Your scan will start by itself when the countdown ends, with every choice on this page. Keep this tab open.</p>
@@ -397,6 +431,7 @@
           </table>
         </div>
         <p class="sc-note is-narrow" id="scope-same" hidden></p>
+        <p class="sc-note is-narrow" id="scope-thin" data-i18n="scope.thin" hidden>With so few pages the report will be thin. Widen the period or pick a deeper level.</p>
       </section>
 
       <!-- The other settings: one line each, its value on the line, the
@@ -470,8 +505,8 @@
         <details class="set" id="scope-set-files" ontoggle="_scopeSyncToggle()">
           <summary class="set-sum"><svg class="ic set-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="set-name" data-i18n="sf.title">Files of the site</span><span class="set-val" id="scope-val-files" aria-live="polite">Not read</span><span class="set-edit" data-i18n="scope.set.change">Change</span></summary>
           <div class="set-body sc-filesbody">
-            <label class="sc-check"><input type="checkbox" id="scope-files-on" aria-describedby="scope-files-help" onchange="SiteFiles.toggle(this.checked)"><span data-i18n="sf.box">Also read the scripts, robots.txt and sitemaps of the site</span></label>
-            <p id="scope-files-help" data-i18n="sf.help">API routes, internal hosts and keys are often written there. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.</p>
+            <label class="sc-check"><input type="checkbox" id="scope-files-on" aria-describedby="scope-files-help" onchange="SiteFiles.toggle(this.checked)"><span data-i18n="sf.box">Also read the scripts, robots.txt, sitemaps, security.txt and ads.txt of the site</span></label>
+            <p id="scope-files-help" data-i18n="sf.help">API routes, internal hosts and keys are often written there, a security contact and advertising accounts too. These files take the place of pages, one in five at most: archive.org gets no more requests. The list comes from the index already read, without another request.</p>
             <div class="sc-filesplan" id="scope-files-plan"></div>
           </div>
         </details>
@@ -537,7 +572,7 @@
 
 <div id="view-themes" class="view">
   <div class="themes-page">
-    <h1 data-i18n="themes.title">Appearance</h1>
+    <h1 data-i18n="themes.title">Themes</h1>
     <p class="themes-sub" data-i18n="themes.sub">Each theme has a dark and a light version; the sun or moon button of the bar goes from one to the other. Your choice stays in this browser.</p>
     <div class="themes-grid" id="themes-grid"></div>
     <!-- The same choices as the Display menu of a report (display.js). -->
@@ -642,7 +677,7 @@
 
 <div id="view-changelog" class="view">
   <div class="cl-page">
-    <h1 class="cl-h" data-i18n="ver.page_h">What is new</h1>
+    <h1 class="cl-h" data-i18n="ver.page_h">What's new</h1>
     <p class="cl-sub" data-i18n="ver.page_sub">What changed in each version, newest first.</p>
     <div id="changelog-list"></div>
   </div>
@@ -653,7 +688,7 @@
     <h1 data-i18n="legal.title">Legal notice and terms of use</h1>
     <p class="legal-updated" data-i18n="legal.updated">Updated December 2026</p>
     <div class="legal-text">
-      <p class="legal-intro" data-i18n-html="legal.note">WayTrace is an open-source intelligence (OSINT) research tool. It only reads pages already archived publicly by the <a href="https://web.archive.org" target="_blank" rel="noopener">Internet Archive</a> and sends no request to the site being analysed. By using WayTrace, you accept these terms and the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. This page is not legal advice.</p>
+      <p class="legal-intro" data-i18n-html="legal.note">WayTrace is an open-source intelligence (OSINT) research tool. It only reads pages already archived publicly by the <a href="https://web.archive.org" target="_blank" rel="noopener">Internet Archive</a> and sends no request to the site being analysed. By using WayTrace, you accept these terms and the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>.</p>
 
       <h2 data-i18n="legal.h1">1. The service</h2>
       <p data-i18n-html="legal.p1">WayTrace rebuilds the public history of a domain from the captures kept by archive.org and extracts information from them (technologies, addresses, links, identifiers) with the dates it was seen. WayTrace is an independent project, not affiliated with the Internet Archive.</p>
@@ -682,20 +717,20 @@
       <p data-i18n-html="legal.p4">You choose which domains you analyse and what you do with the results, under your sole responsibility. You must comply with the law that applies, including the law of the country your research concerns. If the results contain personal data, you are responsible for any further processing of it.</p>
 
       <h2 data-i18n="legal.h5">5. Personal data (GDPR)</h2>
-      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes what was already archived publicly and asks no other source about it, but it does bring together, with their dates, values that were spread over many pages. This processing is based on legitimate interest (security research and web transparency). Anyone concerned can ask whoever runs this instance to delete a scan.</p>
+      <p data-i18n-html="legal.p5">Archived pages may contain personal data, such as names or email addresses. WayTrace only processes what was already archived publicly and asks no other source about it, but it does bring together, with their dates, values that were spread over many pages. This processing is based on legitimate interest (security research and web transparency). Any person whose data appears in a scan can ask whoever runs this instance to delete it.</p>
 
       <h2 data-i18n="legal.h6">6. What is sent and what is kept</h2>
       <p data-i18n-html="legal.p6">The domain you type is sent to this server as soon as you press Scan, before any scan is launched; so are the choices of the scan. The server asks the Internet Archive for the list of captures of that domain, then for the pages chosen, or files of the site (scripts, robots.txt, sitemaps) in their place if you ask for it, and a few icons. The Internet Archive sees the domain, the address of this server and a signature that names WayTrace and this instance. It sees your own address only if WayTrace runs on your connection, or when you open an archived page yourself.</p>
       <p data-i18n="legal.p6k">What is kept, and where:</p>
       <ul>
-        <li data-i18n-html="legal.p6b">With each scan, on this server: the domain, the date, the choices made, the IP address it was asked from, the findings, the addresses of the site, the text of the pages read (600 at most), their icons, and an index of the values that name somebody or something (e-mails, phone numbers, accounts, company numbers), which finds those that several scans have in common; a secret is in it by its fingerprint only. Deleted on the date shown on the report, or at once if you delete the scan. The report link then stops working.</li>
+        <li data-i18n-html="legal.p6b">With each scan, on this server: the domain, the date, the choices made, the IP address it was asked from, the findings, the addresses of the site, the text of the pages read (600 at most), their icons, and an index of the values that name somebody or something (e-mails, phone numbers, accounts, company numbers), used to find what several scans have in common; a secret is stored in it only as its fingerprint. Deleted on the expiry date shown on the report, or at once if you delete the scan. The report link then stops working.</li>
         <li data-i18n-html="legal.p6index">For each domain looked up, even without a scan, on this server: the list of its captures, for 14 days at most, so that the Internet Archive is not asked twice. Deleting the last scan of a domain deletes it too.</li>
-        <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that time are gone.</li>
+        <li data-i18n-html="legal.p6log">The log of this server, which names the domains looked up: for as long as the scans. Deleting a scan does not remove its lines. The refusals and errors of the Internet Archive are kept 90 days, without the domain once the scans of that period are deleted.</li>
         <li data-i18n-html="legal.p6pages">Only if whoever runs this instance has turned it on, on this server: the archived pages themselves, whole, so that a new scan does not ask the Internet Archive for them again. They go with the last scan that read them.</li>
-        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, your case file (the states and notes you give to findings, the cards you put together or apart, filed under the name of the domain), your watched terms and your saved searches. To look for these terms, your browser gets the text of the pages from the server and compares by itself. None of it is sent to the server, even when you add your case file to a file you save.</li>
+        <li data-i18n-html="legal.p6browser">In your browser: the theme, the language, your display choices, your case file (the states and notes you give to findings, the cards you merged or kept separate, filed under the name of the domain), your watched terms and your saved searches. To look for these terms, your browser gets the text of the pages from the server and compares by itself. None of it is sent to the server, even when you add your case file to a file you save.</li>
         <li data-i18n-html="legal.p6file">If you open a scan saved in a file, what the file holds is kept on this server like any other scan, and deleted the same way. A file you save yourself stays where you put it: deleting it is up to you.</li>
       </ul>
-      <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. They can be kept without limit, and the log then is too.</p>
+      <p data-i18n-html="legal.p6keep">Whoever runs this instance decides how long scans are kept: 14 days unless changed. If they are kept with no limit, so is the log.</p>
 
       <h2 data-i18n="legal.h7">7. Source data</h2>
       <p data-i18n-html="legal.p7">The captures come from the Internet Archive. WayTrace does not host them, it keeps only what section 6 lists, and it does not guarantee their availability, accuracy or completeness: results may be incomplete. Use of this data is also subject to the <a href="https://archive.org/about/terms.php" target="_blank" rel="noopener">Internet Archive's terms of use</a>. To have a page removed from the archive, contact the Internet Archive directly.</p>
@@ -750,7 +785,7 @@
               <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
               <input id="r2-filter" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
                      placeholder="a word, cat:email, host:staging, before:2012, -excluded" data-i18n-ph="rp.q.ph" aria-describedby="r2-qhint"
-                     aria-label="Filter extracted results" data-i18n-aria="Filter extracted results" oninput="report2Filter(this.value)">
+                     aria-label="Filter extracted results" data-i18n-aria="Filter extracted results" oninput="report2FilterSoon(this.value)">
               <kbd class="kbd" aria-hidden="true">/</kbd>
               <button type="button" class="r2-filterx" id="r2-filterx" onclick="report2FilterClear()" aria-label="Clear the filter" data-i18n-aria="filter.clear" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></button>
             </span>
@@ -862,7 +897,7 @@
       <div class="exp-opts" id="exp-picks"></div>
     </fieldset>
     <fieldset class="exp-section" id="exp-opts" hidden>
-      <legend class="exp-section-label" data-i18n="exp.opts">What is written with them</legend>
+      <legend class="exp-section-label" data-i18n="exp.opts">Also in the document</legend>
       <label class="exp-field"><span data-i18n="exp.tlp">Marking</span>
         <select class="input" id="exp-tlp" onchange="exportTlp = this.value">
           <option value="" data-i18n="exp.tlp.none">None</option>
@@ -907,6 +942,7 @@
   <header class="fd-header">
     <h2 class="fd-title" data-i18n="fd.title">Finding</h2>
     <span class="fd-pos" id="fd-pos"></span>
+    <button type="button" class="btn btn-ghost btn-sm fd-cite" onclick="report2CopyProof()" aria-label="Copy proof" data-i18n-aria="cp.proof"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="cp.proof">Copy proof</span><span class="fd-cite-short" data-i18n="cp.proof.short">Proof</span></button>
     <button type="button" class="tl-btn btn-icon" onclick="report2Step(-1)" aria-label="Previous" data-i18n-aria="fd.prev"><svg class="ic" aria-hidden="true" style="transform:rotate(180deg)"><use href="#i-chevron-down"/></svg></button>
     <button type="button" class="tl-btn btn-icon" onclick="report2Step(1)" aria-label="Next" data-i18n-aria="fd.next"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
     <button class="tl-btn tl-close-btn" onclick="closeFindingDrawer()" aria-label="Close" data-i18n-aria="nav.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>

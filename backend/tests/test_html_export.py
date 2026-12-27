@@ -1,6 +1,7 @@
 """Tests for the standalone HTML export builder."""
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -300,7 +301,7 @@ def test_the_policy_comes_before_anything_it_must_govern():
     at = html.index('http-equiv="Content-Security-Policy"')
     assert html.index("<head") < at
     for later in ("<script", "<style", "<link", "<title"):
-        assert at < html.index(later), f"{later} is parsed before the policy applies"
+        assert at < html.find(later) or later not in html, f"{later} is parsed before the policy applies"
 
 
 def test_export_references_no_remote_resource():
@@ -349,4 +350,29 @@ def test_remote_references_are_stripped_whatever_the_frontend_ships(tmp_path):
     assert "/fonts/" not in html and "rel=\"preload\"" not in html
     assert "@font-face{font-family:'Tiny';src:url(data:font/woff2;base64,AAAA)" in html
     assert ":root{--font:'Inter',sans-serif}\n</style>" in html
-    assert '<link rel="icon" href="/favicon.ico">' in html      # local, left alone
+    assert "favicon.ico" not in html      # nothing is next to a file on a disk
+
+
+def test_the_report_is_not_presented_as_the_site_it_was_made_on(tmp_path):
+    """The page says who wrote WayTrace and how to show it in a link preview:
+    a report handed to a client is the investigator's, named after its domain."""
+    (tmp_path / "index.html").write_text(
+        '<!DOCTYPE html><html><head><meta charset="UTF-8">\n'
+        '  <title>WayTrace · the tool</title>\n'
+        '  <meta name="description" content="The tool.">\n'
+        '  <meta name="author" content="Jane Example">\n'
+        '  <!-- Who runs the tool: Jane Example,\n       of the tool.example. -->\n'
+        '  <script type="application/ld+json">{"@type":"Person","name":"Jane Example"}</script>\n'
+        '  <meta name="theme-color" content="#101113">\n'
+        '  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">\n'
+        '  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">\n'
+        '  <link rel="manifest" href="/manifest.webmanifest">\n'
+        '  <meta property="og:title" content="The tool">\n'
+        '  <meta name="twitter:card" content="summary_large_image">\n'
+        '</head><body><script src="/app.js"></script></body></html>', encoding="utf-8")
+    (tmp_path / "app.js").write_text("var a = 1;", encoding="utf-8")
+    html = build_standalone_html({"url_id": "a", "domain": "<b>.example", "status": "completed", "results": {}}, frontend_path=tmp_path / "index.html")
+    head = html[:html.index("</head>")]
+    assert "Jane Example" not in html and "The tool" not in html
+    assert not re.search(r"og:|twitter:|ld\+json|/icons/|manifest|name=\"description\"|<!--", head), head
+    assert "<title>&lt;b&gt;.example</title>" in head and 'name="theme-color"' in head

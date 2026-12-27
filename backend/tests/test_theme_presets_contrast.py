@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(not APP.exists(), reason="frontend not present")
 JS = APP.read_text(encoding="utf-8") if APP.exists() else ""
 
 # sha256 of the engine's source, from "function _lum(" to computeThemeVars.
-ENGINE_SHA256 = "0eaaf1fcd8cc72b3abae2779de5e8db0a3842bd5c57b2627cddfcc659f4884f0"
+ENGINE_SHA256 = "3f3b4e1f682450ad573568b66d35801cf8ba69ec75f37286149e318ca2a922d9"
 
 
 def _engine_source() -> str:
@@ -154,15 +154,17 @@ def accent_vars(ac: str, mode: str, grounds):
 def theme_face(mode: str, bg, ac: str, x, default):
     v = dark_ramp(bg) if mode == "dark" else light_ramp(bg)
     grounds = [v["--bg"], v["--surface"], v["--surface2"]]
+    accent = accent_vars(ac, mode, grounds)
     own = {"--text": default["--text"], "--text-dim": default["--text-dim"],
            "--text-faint": default["--text-faint"], "--text-bright": default["--text"]}
     own.update(x or {})
+    dim = grounds + [v["--surface3"], accent["--accent-soft"]]
     for k, val in own.items():
-        v[k] = legible(val, grounds, 4.5) if k.startswith("--text") else val
+        v[k] = legible(val, dim if k == "--text-dim" else grounds, 4.5) if k.startswith("--text") else val
     v["--tier-background"] = v["--state-absent"] = v["--text-faint"]
     v["--tier-background-soft"] = v["--surface3"]
     v["--state-removed"] = v["--text"]
-    v.update(accent_vars(ac, mode, grounds))
+    v.update(accent)
     return v
 
 
@@ -214,6 +216,9 @@ def test_a_preset_face_is_readable(ident, mode, face):
         for ground in SURFACES:
             need(token, ground, 4.5)
     need("--accent", "--accent-soft", 4.5)
+    # The secondary text of a line ticked or open, and of the filters in force.
+    for ground in ("--surface3", "--accent-soft"):
+        need("--text-dim", ground, 4.5)
     for fill in ("--accent-fill", "--accent-fill-hover", "--accent-fill-active"):
         need("--accent-fg", fill, 4.5)
     need("--accent-text", "--accent", 4.5)

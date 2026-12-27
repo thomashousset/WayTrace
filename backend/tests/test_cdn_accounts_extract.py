@@ -107,3 +107,12 @@ def test_bunny_www_infra_ignored():
 def test_unrelated_image_host_ignored():
     html = '<img src="https://images.unsplash.com/photo-123.jpg">'
     assert _run(html) == []
+
+
+def test_what_every_customer_of_the_vendor_shares_is_no_account():
+    html = ('<img src="https://embed-ssl.wistia.com/deliveries/abc.jpg"><img src="https://embed-fastly.wistia.com/x.jpg">'
+            '<link rel="preconnect" href="https://BH4D9OD16A-dsn.algolia.net">'
+            '<img src="https://res.cloudinary.com/demo/image/upload/sample.jpg">'
+            '<img src="https://res.cloudinary.com/sample/image/upload/x.jpg">')
+    assert _run(html) == []
+    assert [i["account_id"] for i in _run('<img src="https://res.cloudinary.com/media/image/upload/x.jpg">')] == ["media"]

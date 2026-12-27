@@ -6,6 +6,7 @@ import pytest
 
 from services.extractor.url_credentials_extract import mask_url_passwords
 from tests.category_cases import found, scan, values
+from tests.fake_secrets import BASE62, token
 
 
 @pytest.mark.parametrize("html,expected", [
@@ -48,6 +49,28 @@ def test_the_same_password_on_two_hosts_has_the_same_fingerprint():
 ])
 def test_placeholders_and_urls_without_a_password_are_not_found(html):
     assert values("url_credentials", html) == []
+
+
+def test_a_key_meant_for_the_page_or_a_documentation_example_is_not_found():
+    page = ("<script>L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token=pk.eyJ"
+            + token(30, BASE62, "u1") + "." + token(22, BASE62, "u2") + "')</script>"
+            '<img src="https://maps.example.com/staticmap?api_key=AIza' + token(35, BASE62, "u3") + '">'
+            '<a href="https://pay.example.com/v1?api_key=pk_' + 'live_' + token(24, BASE62, "u4") + '">p</a>'
+            '<pre>GET https://api.example.com/me?access_token=ACCESS_TOKEN\n'
+            'POST https://auth.example.com/token?client_secret=CLIENT_SECRET\n'
+            'GET https://data.example.com/v1/apod?api_key=DEMO_KEY</pre>')
+    assert values("url_credentials", page) == []
+    assert {k["tier"] for k in scan(page)["api_keys"]} == {"public"}
+
+
+def test_a_secret_key_a_jwt_and_a_weak_password_in_a_url_are_found():
+    sk = "sk.eyJ" + token(30, BASE62, "u5") + "." + token(22, BASE62, "u6")
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx" + token(12, BASE62, "u7") + "." + token(43, BASE62, "u8")
+    for html, param in ((f'<a href="https://api.example.com/v4/x?access_token={sk}">m</a>', "access_token"),
+                        (f'<a href="https://api.example.com/v1/me?access_token={jwt}">j</a>', "access_token"),
+                        ('<a href="https://cam.example.com/snapshot.cgi?user=admin&pwd=admin123">c</a>', "pwd")):
+        item, = found("url_credentials", html)
+        assert item["param"] == param
 
 
 def test_the_password_is_masked_in_every_other_category():

@@ -50,3 +50,11 @@ def test_every_theme_brings_a_whole_scale():
 def test_a_named_instance_keeps_the_mark():
     out = page("""page.run("setInstanceName('<b>Acme</b> recon')"); out = page.run("document.querySelector('.nav-brand .brand-name').innerHTML");""")
     assert out == "&lt;b&gt;Acme&lt;/b&gt; recon"
+
+
+def test_every_icon_is_one_the_page_or_the_manifest_names():
+    """Six sizes were drawn and served that nothing asked for."""
+    named = "".join((ROOT / "frontend" / name).read_text(encoding="utf-8")
+                    for name in ("index.html", "manifest.webmanifest"))
+    unused = [p.name for p in (ROOT / "frontend" / "icons").glob("icon-*.png") if f"icons/{p.name}" not in named]
+    assert not unused

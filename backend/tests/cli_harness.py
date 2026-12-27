@@ -153,9 +153,11 @@ sys.exit(code)
 '''
 
 
-def child(tmp_path, *argv, real_scraper: bool = False, env: dict | None = None) -> subprocess.Popen:
+def child(tmp_path, *argv, real_scraper: bool = False, env: dict | None = None,
+          append: bool = False) -> subprocess.Popen:
     """The command in a child process, offline, on a scratch database in
-    tmp_path. stderr is a pipe (text), stdout goes to tmp_path/stdout."""
+    tmp_path. stderr is a pipe (text), stdout goes to tmp_path/stdout
+    (added to, as >> does, with append)."""
     script = tmp_path / "child.py"
     script.write_text(_CHILD.format(backend=str(BACKEND), tool=str(TOOL)))
     environ = {k: v for k, v in os.environ.items() if not k.upper().endswith("_PROXY")}
@@ -169,6 +171,6 @@ def child(tmp_path, *argv, real_scraper: bool = False, env: dict | None = None) 
     if real_scraper:
         environ["WT_REAL_SCRAPER"] = "1"
     environ.update(env or {})
-    stdout = open(tmp_path / "stdout", "wb")
+    stdout = open(tmp_path / "stdout", "ab" if append else "wb")
     return subprocess.Popen([sys.executable, str(script), *map(str, argv)], cwd=str(tmp_path),
                             stdout=stdout, stderr=subprocess.PIPE, text=True, env=environ)

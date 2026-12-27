@@ -261,6 +261,34 @@ def test_an_anti_robot_screen_takes_nothing_off_the_page(kind):
     assert (out[2]["change"]["gone"], out[2]["change"]["new"]) == (["Alain"], ["Sofia"])
 
 
+@pytest.mark.parametrize("kind", ["challenge", "outage", "shell"])
+def test_a_screen_captured_twice_takes_nothing_off_the_page_the_second_time(kind):
+    notes = {"e.com/": [["20110101000000", kind], ["20120101000000", "same", "20110101000000", None]]}
+    out = _history(notes, "Alain\nLyon\nSofia", "One moment", None, "Alain\nLyon\nSofia")
+    assert [c["why"] for c in out[1:3]] == [kind, kind] and not (out[2]["change"] or {}).get("removed")
+    assert (out[3]["change"]["status"], out[3]["change"]["from"]) == (SAME, out[0]["id"])
+
+
+def test_the_twin_of_a_screen_at_another_address_is_a_screen_too():
+    """Its history opened alone, /equipe has a twin at /equipe/: its notes
+    were left out with the other addresses."""
+    table = [["20100101000000", "http://e.com/equipe", None], ["20110101000000", "http://e.com/equipe/", None],
+             ["20120101000000", "http://e.com/equipe", None]]
+    stored = [(0, *table[0][:2]), (1, *table[1][:2])]
+    notes = {"e.com/equipe/": [["20110101000000", "shell"], ["20110101000000", "truncated"]],
+             "e.com/equipe": [["20120101000000", "same", "20110101000000", "http://e.com/equipe/"]]}
+    twin = page_history.captures_by_address(table, stored, notes, partial=False, only="e.com/equipe")["e.com/equipe"][1]
+    assert (twin.why, twin.cut, twin.page) == ("shell", True, 1)
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_the_twin_of_an_empty_capture_is_empty_too(partial):
+    table = [[f"20{y}0101000000", "http://e.com/a", None] for y in (10, 11, 12)]
+    notes = {"e.com/a": [["20110101000000", "empty"], ["20120101000000", "same", "20110101000000", None]]}
+    twin = page_history.captures_by_address(table, [(0, *table[0][:2])], notes, partial=partial)["e.com/a"][2]
+    assert (twin.why, twin.page) == ("empty", None)
+
+
 def test_an_older_scan_wrote_no_note_and_its_screens_are_known_by_what_they_say():
     out = _history(None, "Alain\nLyon", "Checking your browser before accessing e.com", "Alain\nLyon")
     assert out[1]["why"] == "challenge" and out[2]["change"]["status"] == SAME
@@ -320,11 +348,13 @@ def test_the_notes_say_only_what_is_out_of_the_ordinary():
     notes = page_history.notes_of([
         {**page, "url": "http://e.com/a"}, {**page, "url": "http://e.com/b", "truncated": True},
         {**page, "url": "http://e.com/c", "text": ""}, {**page, "url": "http://e.com/d", "not_the_page": "outage"},
-        {**page, "url": "http://e.com/e", "html": None}, {**page, "url": "http://e.com/f", "text": "x" * 40_000}],
+        {**page, "url": "http://e.com/e", "html": None}, {**page, "url": "http://e.com/f", "text": "x" * 40_000},
+        {**page, "url": "http://e.com/g", "text": "", "not_the_page": "empty"}],
         [("http://e.com/a", "20120101000000", "http://e.com/a", "20110101000000"),
          ("http://www.e.com/a", "20130101000000", "http://u:secret12@e.com/a", "20110101000000")])
     assert notes == {"e.com/b": [["20110101000000", "truncated"]], "e.com/c": [["20110101000000", "empty"]],
                      "e.com/d": [["20110101000000", "outage"]], "e.com/f": [["20110101000000", "truncated"]],
+                     "e.com/g": [["20110101000000", "empty"]],
                      "e.com/a": [["20120101000000", "same", "20110101000000", None],
                                  ["20130101000000", "same", "20110101000000", "http://u:****@e.com/a"]]}
 

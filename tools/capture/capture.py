@@ -120,6 +120,8 @@ SCREENS = (
 
     # -- a scan that is not finished ----------------------------------------
     Screen("20-scan-queued", "/s/{queued}", state="live", sizes=EVERY, expect=".pub-state-num"),
+    Screen("29-scan-queued-held", "/s/{queued}", state="held", sizes=EVERY, expect=".pub-held:not([hidden]) .pub-held-say",
+           note="A scan waiting while archive.org has asked for a pause: until when at the earliest, and who asked."),
     Screen("27-scan-starting", "/s/{starting}", state="starting", expect=".pub-run-live .run-fig.is-bare",
            note="The pages are chosen and none has been read: the ground the site will be drawn on."),
     Screen("21-scan-running", "/s/{running}", state="live", sizes=EVERY, expect=".pub-run-live .live-t .live-row",
@@ -161,9 +163,10 @@ SCREENS = (
     Screen("38-report-filter-no-match", "/s/{report}?q=zzz-no-such-value", scroll="#r2-summary@76",
            expect="#view-results.active #r2-main", note="Text filter with no match."),
     Screen("39-report-activity", "/s/{report}?view=activity", sizes=EVERY, full=True,
-           expect="#r2-vbtn-activity.active", note="Timeline: appeared and removed per year, categories year by year, followed values, favicons, log."),
-    Screen("77-report-timeline-log", "/s/{report}?view=activity", scroll="#tl-log@108", expect="#tl-log .r2-ev",
-           note="The log of the timeline: each event with its value, its category and the capture that shows it."),
+           expect="#r2-vbtn-activity.active", note="Timeline: first seen, removed and page gone per year, categories year by year, followed values, favicons, log."),
+    Screen("77-report-timeline-log", "/s/{report}?view=activity", do=("click:#tl-log .tl-evrow.is-gone .tl-evbtn",),
+           scroll="#tl-log .tl-evrow.is-unfolded@320", expect="#tl-log .tl-evvals .r2-row",
+           note="The log of the timeline, a line an event: the values one capture showed last and one capture proved gone, or showed first. The latest page gone is open on its values."),
     Screen("40-report-sparse", "/s/{sparse}", sizes=EVERY, expect="#view-results.active #r2-main",
            note="A report with a handful of findings."),
     Screen("41-report-empty", "/s/{nopage}", expect="#view-results.active",
@@ -173,13 +176,17 @@ SCREENS = (
     Screen("43-report-shortcuts", "/s/{report}", sizes=("desktop",), do=("click:.r2-kbhint",),
            expect="#kb-overlay.visible"),
     Screen("44-report-page-search", "/s/{report}", scroll="#pagesearch-results@140",
-           do=("click:#r2-vbtn-text", "fill:#pagesearch-input=backoffice", "press:#pagesearch-input=Enter"),
-           expect="#pagesearch-results mark", note="Search in the text of the archived pages."),
+           do=("click:#r2-vbtn-text", "fill:#pagesearch-input=backoffice", "press:#pagesearch-input=Enter",
+               "click:#pagesearch-results .ps-open"),
+           expect="#pagesearch-results mark", note="Search in the text of the archived pages, an address opened on its captures."),
     Screen("45-report-favicons", "/s/{report}?cat=favicons", scroll="#r2-main@76", expect="#r2-main .r2-catblock",
            note="Favicon category."),
     Screen("47-report-detail", "/s/{report}?cat=api_keys", sizes=EVERY, scroll="#r2-main@76",
            do=("click:#r2-main .r2-row .r2-open",), expect="#finding-drawer.open .fd-val",
            note="The detail of a finding: tier, value, trace, state, capture, hashes, same page."),
+    Screen("158-report-detail-proof", "/s/{report}?cat=emails&p=removed", scroll="#r2-main@76",
+           do=("click:#r2-main .r2-row .r2-open", "focus:#finding-drawer .fd-cite"), expect="#finding-drawer.open .fd-cite",
+           note="The detail of an address removed, and the button that copies its proof: the value, its dates, its state, its captures."),
     Screen("48-report-selection", "/s/{report}?cat=emails", scroll="#r2-main@76",
            do=("click:#r2-main .r2-selall",), expect="#r2-selbar:not([hidden])",
            note="Every value of a category ticked: the selection bar."),
@@ -211,7 +218,7 @@ SCREENS = (
            do=("click:#r2-main .r2-row:nth-child(2) .r2-open", "click:[data-fk='case:kept']", "click:#r2-main .r2-row:nth-child(1) .r2-open", "click:[data-fk='case:kept']", "click:[data-fk='case:note']",
                "fill:#fd-case-n=Same account as the 2012 dump. Ask the client.", "press:#fd-case-n=Tab", "click:#finding-drawer .tl-close-btn", "click:#v2-download-btn", "click:#v2-export-menu .wt-menu-b:nth-of-type(3)"),
            expect="#export-drawer.open #exp-say:not([hidden])", note="The same for STIX 2.1: what becomes an observation, what becomes a note, and that no indicator is made."),
-    Screen("107-report-export-misp", "/s/{report}?cat=api_keys", sizes=BOTH, do=("click:#r2-main .r2-selall", "click:#r2-selbar button:nth-of-type(4)", "click:#exp-format-group input[value=misp]"),
+    Screen("107-report-export-misp", "/s/{report}?cat=api_keys", sizes=BOTH, do=("click:#r2-main .r2-selall", "click:#r2-selbar button[onclick='report2ExportTicked()']", "click:#exp-format-group input[value=misp]"),
            expect="#export-drawer.open #exp-say:not([hidden])", note="Opened from the selection, for MISP: no organisation to give, the event is that of whoever imports it."),
     Screen("86-report-display-menu", "/s/{report}", sizes=BOTH, do=("click:#r2-display > summary",), expect="#r2-display[open] .dsp input:checked",
            note="The display menu: kind of list, columns, text, strata, filters, detail."),
@@ -335,6 +342,9 @@ SCREENS = (
            note="The text of the pages: what the button does is said before it is pressed."),
     Screen("138-report-texts-found", "/s/{report}?view=text", storage=(_WATCHED,), sizes=EVERY, full=True, scroll="#r2-query@60", do=("click:#watch-texts [data-fk=tm-read]", "wait:#watch-texts .tm-t"),
            expect="#watch-texts .tm-t tbody tr", note="The terms found in the texts, by page, with the words around them."),
+    Screen("139-terms-in-my-scans", "/terms", state="related", storage=(_WATCHED,), sizes=EVERY, full=True,
+           do=("click:[data-fk='tm-mine:0']", "wait:#tm-body .tm-mine li", "click:[data-fk='tm-mine:1']"), expect="#tm-body .tm-group + .tm-group .tm-mine",
+           note="Both cases looked for in my scans: under each term, the domains that have it, the category, the period and the state."),
     # -- the scripts and other files of a site --------------------------------
     Screen("140-scope-site-files", "/scope/" + _ACME, sizes=EVERY, full=True,
            do=("click:#scope-set-files > summary", "click:#scope-files-on"), expect="#scope-files-plan .sc-files tbody tr",
@@ -346,6 +356,10 @@ SCREENS = (
            note="The detail of a key read in a script: where it was read, and the capture of the script that shows it."),
     Screen("143-report-site-files-cost", "/s/{files}", state="files", do=("click:.r2-scandetails > summary",),
            expect=".r2-scandetails[open]", note="The scan details: how many files were read, in place of how many pages."),
+    Screen("144-report-security-txt", "/s/{files}?q=read_in%3Asecurity", state="files", sizes=BOTH, scroll="#r2-main@76",
+           expect="#r2-main .r2-infile", note="What its security.txt gave: the contacts, the programme, the key, the other domains."),
+    Screen("145-report-disclosure-highlights", "/s/{files}?view=marks", state="files", sizes=BOTH, full=True,
+           expect="#r2-main .mk .mk-go", note="The highlights of the security.txt and the ads.txt read: what they hold."),
 
     # -- an instance that offers Common Crawl (off by default) ------------------
     Screen("64-scope-source-choice", "/scope/" + _ACME, state="commoncrawl", expect="#scope-src:not([hidden]) .seg-opt",
@@ -681,7 +695,10 @@ def page_url(base: str, screen: Screen, ids: dict, *, theme: str, lang: str,
             params.append(("capture-do", "expect:" + screen.expect))
         params += [("capture-do", "reject:" + marker) for marker in LOADING_MARKERS]
     framed = bool(hold and screen.scroll and not full)
-    route = screen.route.format(**{name: quote(value, safe="") for name, value in ids.items()})
+    # Only the ids: a screen that sent an e-mail keeps its letters there too,
+    # a list, and quote() of it stopped the run at the next screen.
+    route = screen.route.format(**{name: quote(value, safe="") for name, value in ids.items()
+                                   if isinstance(value, str)})
     return f"{base}{'/__capture__/frame' if framed else '/'}?{urlencode(params)}#{route}"
 
 

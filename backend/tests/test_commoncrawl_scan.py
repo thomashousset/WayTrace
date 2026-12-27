@@ -42,8 +42,10 @@ def _wb_page(path: str, ts: str, body: str) -> dict:
 
 
 def _html(*emails: str, icon: str | None = None) -> str:
+    # A page that shows something even without an address: a blank one
+    # proves nothing it lacks (not_the_page.EMPTY).
     head = f'<link rel="icon" href="{icon}">' if icon else ""
-    return (f"<html><head>{head}<title>Acme</title></head><body>"
+    return (f"<html><head>{head}<title>Acme</title></head><body><h1>Acme</h1>"
             + "".join(f"<p>Write to {e}</p>" for e in emails) + "</body></html>")
 
 

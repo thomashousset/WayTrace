@@ -4,9 +4,10 @@ The archive holds account emails and the full findings of scans. backup.sh
 wrote it with the mode docker cp gave it, 0644, into a directory any account
 on the server could list, so every local user could read every backup.
 
-The script runs here against a stand-in for docker that writes the copy with
-0644, as the real one does, and the test checks what lands on disk. A backup
-that is interrupted leaves no copy behind.
+The script runs here against a stand-in for docker that hands the copy out on
+its standard output, as docker exec cat does, under a permissive umask, and
+the test checks what lands on disk. A backup that is interrupted leaves no
+copy behind.
 """
 import os
 import shutil
@@ -21,10 +22,9 @@ _SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "scripts" / "backup.s
 
 _FAKE_DOCKER = """#!/bin/sh
 # exec CONTAINER python -c ... / exec CONTAINER rm -f ... : nothing to do here.
-# cp CONTAINER:/tmp/wt-backup.db OUT : write a copy with the container's mode.
-if [ "$1" = "cp" ]; then
-    printf 'SQLite format 3' > "$3"
-    chmod 644 "$3"
+# exec CONTAINER cat /data/.wt-backup.db : the copy, on standard output.
+if [ "$1" = "exec" ] && [ "$3" = "cat" ]; then
+    printf 'SQLite format 3'
 fi
 exit 0
 """
@@ -65,15 +65,15 @@ def test_backup_is_private(tmp_path):
     assert stat.S_IMODE(backups.stat().st_mode) == 0o700
 
 
-@pytest.mark.parametrize("stopped", ["cp", "gzip"])
+@pytest.mark.parametrize("stopped", ["cat", "gzip"])
 def test_an_interrupted_backup_leaves_no_copy(tmp_path, stopped):
     """The rotation only looked for finished archives, so this one stayed."""
     calls = tmp_path / "calls"
-    docker = _FAKE_DOCKER.replace("exit 0", f'echo "$*" >> {calls}\n[ "$1" != {stopped} ]')
+    docker = _FAKE_DOCKER.replace("exit 0", f'echo "$*" >> {calls}\n[ "$3" != {stopped} ]')
     code, backups = _run(tmp_path, gzip="#!/bin/sh\nexit 1\n", docker=docker)
     assert code == 1
     assert list(backups.iterdir()) == []
-    assert calls.read_text().splitlines()[-1] == "exec waytrace rm -f /tmp/wt-backup.db"
+    assert calls.read_text().splitlines()[-1] == "exec waytrace rm -f /data/.wt-backup.db"
 
 
 def test_a_backup_leaves_the_copy_of_the_next_one_alone(tmp_path):
@@ -84,7 +84,7 @@ def test_a_backup_leaves_the_copy_of_the_next_one_alone(tmp_path):
     docker = _FAKE_DOCKER.replace("exit 0", f'echo "$*" >> {calls}')
     gzip = f'#!/bin/sh\necho gzip >> {calls}\nexec {shutil.which("gzip")} "$@"\n'
     assert _run(tmp_path, gzip=gzip, docker=docker)[0] == 0
-    assert calls.read_text().splitlines()[-2:] == ["exec waytrace rm -f /tmp/wt-backup.db", "gzip"]
+    assert calls.read_text().splitlines()[-2:] == ["exec waytrace rm -f /data/.wt-backup.db", "gzip"]
 
 
 def test_the_rotation_takes_the_copies_left_by_an_interrupted_backup(tmp_path):

@@ -89,6 +89,7 @@ class Breaker:
             self._tripped_hard = False
             self._hard_streak = 0
             self._last_hard_trip_at = 0.0
+            self._last_hard_pause = 0.0
             self._latencies: list[tuple[float, float]] = []
             self._last_success_at = 0.0
 
@@ -126,13 +127,12 @@ class Breaker:
             self._hard_fails[:] = [t for t in self._hard_fails if t > now - _ah._FAIL_WINDOW]
             self._hard_fails.append(now)
             if len(self._hard_fails) >= _ah._HARD_FAIL_THRESHOLD:
-                if self._last_hard_trip_at and now - self._last_hard_trip_at <= settings.archive_hard_streak_reset:
-                    self._hard_streak += 1
-                else:
-                    self._hard_streak = 0
-                cooldown = min(settings.archive_hard_cooldown_max,
-                               settings.archive_hard_cooldown_base * (2 ** self._hard_streak))
-                self._open_until = now + cooldown
+                # Same rules as archive_health: a recurrence counts from the
+                # end of the last pause, and a longer pause running is kept.
+                self._hard_streak = _ah._next_streak(
+                    now, self._last_hard_trip_at, self._last_hard_pause, self._hard_streak)
+                self._last_hard_pause = _ah._hard_cooldown(self._hard_streak)
+                self._open_until = max(self._open_until, now + self._last_hard_pause)
                 self._tripped_hard = True
                 self._last_hard_trip_at = now
                 self._hard_fails.clear()

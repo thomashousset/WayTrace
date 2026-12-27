@@ -532,6 +532,12 @@ class Builder:
         ev = self._ev
         rows.sort(key=ev.__getitem__)
         packed = [ev[i] for i in rows]
+        mimes = self._ev_mime
+        names = self._mime_names
+
+        def mime(i):
+            m = mimes[i]
+            return names[m] if m < len(names) else ""
         last_ok = last_maybe = -1
         for j, p in enumerate(packed):
             st = (p >> 4) & 0x3FF
@@ -539,6 +545,18 @@ class Builder:
                 last_ok = last_maybe = j
             elif st == 0:
                 last_maybe = j
+        key = address_of(self._urls[n]) or self._urls[n]
+        path = split_address(key)[1]
+        sensitive = sensitive_of(path)
+        # A file nobody publishes on purpose, answered later with a page: the
+        # error page of the site, or an application that serves its home for
+        # every address. The file is the last copy that was not a page.
+        if (last_ok > 0 and sensitive is not None and sensitive != "info_page"
+                and _kind_of_mime(mime(rows[last_ok])) == "page"):
+            for j in range(last_ok - 1, -1, -1):
+                if (packed[j] >> 4) & 0x3FF == 200 and _kind_of_mime(mime(rows[j])) != "page":
+                    last_ok = last_maybe = j
+                    break
         state, removed_by, gone = "never_ok", None, None
         if last_ok >= 0:
             ok_form = packed[last_ok] & 0xF
@@ -547,24 +565,23 @@ class Builder:
                 if st in _REMOVAL_GONE:
                     state, removed_by, gone = "removed", "gone", j
                     break
-                if 300 <= st < 400 and (packed[j] & 0xF) == ok_form and ok_form < MAX_FORMS:
+                # A redirect may be the site moving that address to another
+                # form the index left out (one capture per month): a 404 or
+                # a 410 after it says more, and takes its place.
+                if (gone is None and 300 <= st < 400 and (packed[j] & 0xF) == ok_form
+                        and ok_form < MAX_FORMS):
                     state, removed_by, gone = "removed", "redirect", j
-                    break
-            else:
+            if gone is None:
                 ok_month = _month_of(packed[last_ok] >> 16)
                 state = "live" if ok_month >= recent_since else "gone_quiet"
-        key = address_of(self._urls[n]) or self._urls[n]
-        path = split_address(key)[1]
-        mimes = self._ev_mime
-        names = self._mime_names
-
-        def mime(i):
-            m = mimes[i]
-            return names[m] if m < len(names) else ""
         ok_mime = mime(rows[last_ok]) if last_ok >= 0 else None
         any_mime = mime(rows[-1])
         kind = kind_of(ok_mime, any_mime, path)
-        sensitive = sensitive_of(path)
+        if (kind == "page" and ok_mime is not None and sensitive is not None and sensitive != "info_page"
+                and _kind_of_mime(ok_mime) != "page"):
+            # Its copy says nothing of its type, and the page is that of an
+            # error, served after it.
+            kind = "other"
         first_ts, last_ts = packed[0] >> 16, packed[-1] >> 16
         if not full:
             return (key, kind, sensitive, state, len(packed), first_ts,

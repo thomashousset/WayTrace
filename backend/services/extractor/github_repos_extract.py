@@ -10,7 +10,7 @@ import re
 
 from selectolax.parser import HTMLParser
 
-from .helpers import update_entity
+from .helpers import update_entity, without_code
 
 
 # Reserved owner slots that are GitHub-internal, not user/org accounts.
@@ -101,9 +101,10 @@ def _emit(accum: dict, owner: str, repo: str, raw_url: str, month: str) -> None:
 def extract_github_repos(
     tree: HTMLParser, raw_text: str, month: str, accum: dict
 ) -> None:
-    """Populate ``accum['github_repos']`` with owner/repo pairs."""
+    """Populate ``accum['github_repos']`` with owner/repo pairs. A github.com
+    address in the code of a script is a library's, not the site's."""
 
-    for m in _GITHUB_COM_RE.finditer(raw_text):
+    for m in _GITHUB_COM_RE.finditer(without_code(raw_text)):
         _emit(accum, m.group(1), m.group(2), m.group(0), month)
 
     for m in _RAW_RE.finditer(raw_text):

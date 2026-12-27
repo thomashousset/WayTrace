@@ -1,6 +1,7 @@
 """What the page shows of the other scans (frontend/crossscan.js): beside a
 value, in its detail, in the filters, in the search; and the search of a value
 in every scan, on the page that lists them."""
+import html
 import json
 import re
 
@@ -83,6 +84,8 @@ def test_the_search_the_filters_and_the_groups_follow():
     assert out["errors"] == ["scan_name"] and len(out["scan:nope"]) == 6
     lines = re.findall(r'data-fk="scan:\w+".*?<span class="r2-rname">(.*?)</span><span class="r2-c">(\d+)</span>', out["rail"])
     assert lines == [("Any of them", "2"), ("b.example", "2"), ("c.example", "1")]
+    # It names the other domains of the reader: a print leaves it out by this class.
+    assert '<div class="r2-rgroup r2-rscan"' in out["rail"]
     # A value under each site that has it, and the mark not said twice.
     assert [re.sub("<.*?>", "", g) for g in out["groups"]] == ["b.example", "c.example", "In no other scan"] and not out["quiet"]
     assert "scan:*" in out["help"]
@@ -116,7 +119,7 @@ def test_a_saved_copy_asks_nothing_names_no_other_domain_and_says_why():
       page.win.__q = 'scan:*'; page.run('report2State.filter = __q'); out.n = page.run('_r2List().rows.length'); out.why = page.run('_r2QueryError(_r2Q.errors[0])');
       page.run("report2State.filter = ''"); page.run('report2Render()'); page.run('openFindingDrawer(1)');
       out.html = page.el('r2-main').innerHTML + page.el('r2-rail').innerHTML + page.el('fd-body').innerHTML; out.asked = page.fetched; page.done(out);""")
-    assert out["n"] == 6 and out["why"] == "a saved copy does not know your other scans"
+    assert out["n"] == 6 and out["why"] == "a saved copy cannot see your other scans"
     assert "other scan" not in out["html"] and not [u for u in out["asked"] or [] if "elsewhere" in u]
     html = build_standalone_html(JOB)
     assert "body.wt-export .q-scan { display: none; }" in html and "const Crossscan" in html
@@ -173,3 +176,36 @@ def test_the_answer_is_read_by_place_not_by_value():
       out = [go([{ category: 'emails', at: 1, scans: [{}] }]), go([{ category: 'emails', at: 9, scans: [{}] }, { category: 'nope', at: 0, scans: [{}] }, { category: 'emails', at: 0, scans: [] }]), go(null)];
       out.push(M.period({ first_seen: '2009-03', last_seen: '2009-03' }), M.period({}), M.state('nonsense'));""")
     assert out == [[[1], 1], [[], 0], [[], 0], "2009-03", "", "gone"]
+
+
+# --- the period there against the one here ------------------------------------------
+
+@needs_node
+def test_where_the_period_there_stands_against_the_one_here():
+    out = module("crossscan.js", """const here = { first_seen: '2009-03', last_seen: '2009-09' }, go = (a, b, f = here) => M.relation(f, { first_seen: a, last_seen: b });
+      out = [go('2010-02', '2014-06'), go('2001-01', '2004-12'), go('2005-01', '2012-01'), go('2009-05', '2009-06'),
+             go('2009-09', '2012-01'), go('2001-01', '2009-03'), go('2009-03', '2009-03', { first_seen: '2009-03-02', last_seen: '2009-03-30' }), go('2009-10', '2010-01'),
+             go('2009-09-30', '2010'), go(null, '2009-05'), go('2009-05', ''), go('2005-01', '2012-01', { first_seen: '2009-03' }), go('2012-01', '2005-01')];""")
+    # Of two periods that do not meet, the bound here: the one there is beside it.
+    assert out == [["after", "2009-09"], ["before", "2009-03"], ["both", "2009-03", "2009-09"], ["both", "2009-05", "2009-06"],
+                   # Bounds that touch are one month in common, never a "before".
+                   ["month", "2009-09"], ["month", "2009-03"], ["month", "2009-03"], ["after", "2009-09"],
+                   # A bound missing, or that is no month: nothing is said.
+                   None, None, None, None, None]
+
+
+@needs_node
+def test_the_detail_says_under_each_period_where_it_stands():
+    there = [_there("b.example", first_seen="2010-02", last_seen="2014-06"), _there("c.example", first_seen="2001-05", last_seen="2004-03"),
+             _there("d.example", first_seen="1999-01", last_seen="2003-12"), _there("e.example", first_seen=None, last_seen=None),
+             _there("f.example", first_seen="2006-01", last_seen="2008-05")]
+    answer = {**ANSWER, "values": [{"category": "emails", "at": 1, "domains": len(there), "scans": there}], "domains": [{"domain": s["domain"], "values": 1} for s in there]}
+    said = {}
+    for lang in ("en", "fr"):
+        cells = re.findall(r'<td class="t-date">(.*?)</td>', _opened(OPEN % "old@gmail.com" + "out = detail();", [answer], lang=lang))
+        said[lang] = [html.unescape(re.sub(r'<span class="fd-why">(.*?)</span>', r" | \1", c)).replace("\xa0", " ") for c in cells]
+    # old@gmail.com is seen here from 2004-03 to 2009-01.
+    assert said["en"] == ["2010-02 – 2014-06 | here until 2009-01", "2001-05 – 2004-03 | the same month: 2004-03", "1999-01 – 2003-12 | here from 2004-03",
+                          "·", "2006-01 – 2008-05 | at the same time: 2006-01 to 2008-05"]
+    assert said["fr"] == ["2010-02 – 2014-06 | ici jusqu'en 2009-01", "2001-05 – 2004-03 | le même mois : 2004-03", "1999-01 – 2003-12 | ici à partir de 2004-03",
+                          "·", "2006-01 – 2008-05 | en même temps : 2006-01 à 2008-05"]

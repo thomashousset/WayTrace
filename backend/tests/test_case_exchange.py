@@ -147,7 +147,7 @@ def test_an_observation_has_the_dates_and_the_count_of_its_captures():
     # The group says what was read and what was not; everything is in it.
     group, = kinds["grouping"]
     assert set(group["object_refs"]) == set(objects) - {group["id"]} - {o["id"] for o in kinds["marking-definition"]}
-    assert "Captures read: 5 of the 9 usable ones in the index" in group["description"] and "4 of the usable captures of the index, in all" in group["description"]
+    assert "Captures read: 5 of 9 usable in the index" in group["description"] and "In all, 4 usable captures of the index" in group["description"]
 
 
 @needs_node

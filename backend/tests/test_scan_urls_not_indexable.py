@@ -59,6 +59,20 @@ async def test_robots_still_lets_the_homepage_be_found(client):
 
 
 @pytest.mark.anyio
+async def test_the_engines_that_read_noindex_may_fetch_the_scan_pages(client):
+    """A page robots.txt keeps a search engine from fetching never shows it
+    its noindex, and may still be listed from the links to it."""
+    from urllib.robotparser import RobotFileParser
+    robots = RobotFileParser()
+    robots.parse((await client.get("/robots.txt")).text.splitlines())
+    for engine in ("Googlebot", "Bingbot"):
+        assert robots.can_fetch(engine, "http://test/s/AbCdEfGhIjKlMnOpQrStUvWx")
+        assert not robots.can_fetch(engine, "http://test/api/s/AbCdEfGhIjKlMnOpQrStUvWx")
+    # Any other robot may follow the file and not the header: kept out.
+    assert not robots.can_fetch("SomeCrawler", "http://test/s/AbCdEfGhIjKlMnOpQrStUvWx")
+
+
+@pytest.mark.anyio
 async def test_a_scan_page_tells_crawlers_not_to_index_it(client):
     # robots.txt is a request; the header is the instruction that survives a
     # crawler which fetched the URL anyway, from a link it found elsewhere.

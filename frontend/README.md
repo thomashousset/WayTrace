@@ -29,8 +29,10 @@ What it does:
 
 - Home, scope (years, depth, subdomains and pages left out before launching),
   scan history, the watched terms, the comparison of two scans, and a Settings page on a
-  self-hosted instance. Views are hash routes (`#/scope`, `#/history`,
-  `#/config`, `#/terms`, `#/s/<url_id>`, `#/compare/<url_id>/<url_id>`).
+  self-hosted instance with its first-run setup, the themes, the notes of the
+  versions and the legal page. Views are hash routes (`#/scope`, `#/history`,
+  `#/config`, `#/setup`, `#/terms`, `#/themes`, `#/changelog`, `#/legal`,
+  `#/s/<url_id>`, `#/compare/<url_id>/<url_id>`).
 - Follows a scan by polling `GET /api/s/{url_id}`: every second while it
   runs, every two seconds while it waits in the queue. The same address
   returns the report once the scan is finished.

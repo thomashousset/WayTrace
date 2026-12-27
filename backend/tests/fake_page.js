@@ -6,8 +6,13 @@
    reaches the network: fetch is a function the test gives, or one that
    fails.
 
-   const page = require('./fake_page.js').load(appPath, { lang, preload, fetch });
-   page.run('renderV2InLegacyView(__job)');   page.text('res-meta');   page.done({ ... }) */
+   const page = require('./fake_page.js').load(appPath, { lang, preload, fetch, drawn });
+   page.run('renderV2InLegacyView(__job)');   page.text('res-meta');   page.done({ ... })
+
+   querySelector finds every element, whether or not it was ever written. With
+   `drawn`, an element looked up by its class alone is found only once some
+   HTML written on the page has that class: a renderer that builds its block
+   when it is missing then builds it, and the test reads what it wrote. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -40,7 +45,7 @@ function load(appPath, opts = {}) {
     removeAttribute(k) { delete this.attrs[k]; } hasAttribute(k) { return k in this.attrs; }
     addEventListener() {} removeEventListener() {} dispatchEvent() {}
     appendChild(c) { return c; } removeChild() {} remove() {} append() {} prepend() {} insertBefore(c) { return c; } replaceWith() {}
-    querySelector(sel) { return stable(this.id || this.tagName, sel); } querySelectorAll() { return []; }
+    querySelector(sel) { return absent(sel) ? null : stable(this.id || this.tagName, sel); } querySelectorAll() { return []; }
     closest() { return null; } contains() { return false; } matches() { return false; }
     focus() {} blur() {} click() {} scrollIntoView() {} select() {}
     getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 20, right: 100, bottom: 20 }; } getClientRects() { return []; }
@@ -50,6 +55,8 @@ function load(appPath, opts = {}) {
     showModal() {} close() {} animate() { return { finished: Promise.resolve(), cancel() {} }; }
   }
   const byId = new Map(), bySel = new Map();
+  const absent = (sel) => !!opts.drawn && /^\.[\w-]+$/.test(sel)
+    && !sinks.some(w => new RegExp(`class="(?:[^"]*\\s)?${sel.slice(1)}(?:\\s[^"]*)?"`).test(w.html));
   const stable = (root, sel) => { const k = root + '|' + sel; if (!bySel.has(k)) bySel.set(k, new El('div', 'qs:' + sel)); return bySel.get(k); };
   const document = {
     documentElement: new El('html', 'html'), body: new El('body', 'body'), head: new El('head', 'head'),

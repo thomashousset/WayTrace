@@ -236,7 +236,7 @@ def test_what_is_worked_out_from_a_value_is_searched_too():
 @needs_node
 def test_any_value_can_be_written_as_a_term_and_read_back():
     values = ["plain", "a b", 'say "hi"', "a,b", "a|b", "C:\\dir\\", "\\\\srv\\share", "=x", "/a.b/", "-x", "http://x/y", "\"", "\\\"", "é", "//cdn"]
-    out = module("query.js", f"""out = {json.dumps(values)}.map(v => [v, ...['page', ''].map(f => {{ const r = M.parse(M.term(f, v, !!f)); return r.terms.length === 1 && r.terms[0].any.length === 1 ? r.terms[0].any[0] : r; }})]);""")
+    out = module("query.js", f"""out = {json.dumps(values)}.map(v => [v, ...['val', ''].map(f => {{ const r = M.parse(M.term(f, v, !!f)); return r.terms.length === 1 && r.terms[0].any.length === 1 ? r.terms[0].any[0] : r; }})]);""")
     for value, field, word in out:
         assert field == word == value.lower().replace("é", "e"), value
 
@@ -264,3 +264,48 @@ def test_the_words_searched_are_marked_and_escaped():
     out = page("""page.run("report2State.filter = 'jane'"); page.run('report2Render()'); out = page.el('r2-main').innerHTML;""", job)
     assert "<mark>jane</mark>@a.example" in out
     assert "<img" not in out and "&lt;img src=x onerror=alert(1)&gt; <mark>jane</mark>" in out
+
+
+@needs_node
+def test_an_address_pasted_with_its_scheme_or_www_finds_the_same():
+    out = _found("host:staging.a.example", "host:https://staging.a.example/x", "host:www.a.example", "host:a.example",
+                 "page:a.example/debug.php", "page:http://www.a.example/debug.php", "page:=https://www.a.example/debug.php")
+    assert out["host:https://staging.a.example/x"] == out["host:staging.a.example"] == ["staging.a.example"]
+    assert out["host:www.a.example"] == out["host:a.example"] and out["host:a.example"]
+    assert out["page:http://www.a.example/debug.php"] == out["page:=https://www.a.example/debug.php"] == out["page:a.example/debug.php"] == ["/home/web/a.example", "AKIAFAKEFAKE0000FAKE"]
+
+
+@needs_node
+def test_a_heading_by_site_lists_what_it_says_even_for_a_www_subdomain():
+    import copy
+    job = copy.deepcopy(JOB)
+    job["results"]["subdomains"] += [_i("shop.a.example", "2010-03", "2025-06"), _i("www.shop.a.example", "2011-03", "2025-06")]
+    out = page("""page.run("report2OpenCat('subdomains')"); page.run("report2SetGroup('site')");
+      out.groups = page.run('[...new Set(_r2.groupAt)].map(g => [Query.term(...g.query), _r2.shownList.filter((f, i) => _r2.groupAt[i] === g).map(f => f.value).sort()])');
+      for (const [q] of out.groups.concat([['site:www.shop.a.example']])) { page.win.__q = q; page.run('report2State.filter = __q'); out[q] = page.run('_r2List().rows.map(f => f.value).sort()'); }""", job)
+    for q, under in out["groups"]:
+        assert out[q] == under, q
+    assert "www.shop.a.example" in out["site:www.shop.a.example"]
+
+
+def _beside():
+    import copy
+    job = copy.deepcopy(JOB)
+    job["results"]["endpoints"] = [{"path": "/api", "first_seen": "2004-03", "last_seen": "2004-03", "occurrences": 1, "source_url": HOME, "source_page_id": 1},
+                                   {"path": "/api/v2", "first_seen": "2021-06", "last_seen": "2021-06", "occurrences": 1, "source_url": STAGING, "source_page_id": 3}]
+    return job
+
+
+@needs_node
+def test_with_the_whole_value_is_what_was_seen_beside_that_value():
+    queries = ["with:/api", "with:=/api", r"with:/v\d$/"]
+    body = f"""for (const q of {json.dumps(queries)}) {{ page.win.__q = q; page.run('report2State.filter = __q');
+      out[q] = [page.run("_r2List().rows.map(f => f.value).sort()"), page.run('_r2Q.errors.length')]; }}
+      page.run("openFindingDrawer(_r2.findings.find(f => f.value === '/api').id)"); out.drawer = page.el('fd-body').innerHTML;"""
+    out = page(body, _beside())
+    assert out["with:=/api"] == [["/api", "WordPress", "jane@a.example", "old@gmail.com"], 0]
+    assert out["with:/api"][0] == sorted(out["with:=/api"][0] + ["/api/v2", "staging.a.example"])
+    # An expression is the value it matches, not nothing.
+    assert out[queries[2]] == [["/api/v2", "staging.a.example"], 0]
+    # The detail's filter of the values seen with it.
+    assert "report2AddQuery(&quot;with:=/api&quot;, true)" in out["drawer"]

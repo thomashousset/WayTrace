@@ -58,8 +58,6 @@ def test_the_report_says_which_archive_saw_a_value():
     assert "f.metadata && f.metadata.sources" in _fn("_r2SrcBadges")
     assert "_r2SrcBadges(f)" in _fn("_r2Rows")
     assert "_r2SrcDetail(f)" in _fn("renderFindingDrawer")
-    # A Common Crawl provenance is an index lookup, labelled as such.
-    assert "index\\.commoncrawl\\.org" in APP and "'cc.record'" in APP
     details = _fn("_r2ScanDetails")
     assert "_r2CcDetails(m)" in details and "_r2SourcesFailed(m)" in details and "searchable === false" in details
 
@@ -68,7 +66,7 @@ def test_every_label_exists_in_both_languages():
     en, fr = _dict("const I18N_EN"), _dict("const I18N = {")
     for key in ("api.commoncrawl_disabled", "api.selection_unsupported", "err.commoncrawl_paused",
                 "err.commoncrawl_blocked", "err.commoncrawl_unreachable", "err.commoncrawl_disabled",
-                "cc.src.wayback", "cc.src.commoncrawl", "cc.src.both", "cc.record", "cc.search", "legal.p7cc"):
+                "cc.src.wayback", "cc.src.commoncrawl", "cc.src.both", "cc.search", "legal.p7cc"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key
 
 

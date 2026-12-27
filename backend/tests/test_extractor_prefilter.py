@@ -145,7 +145,9 @@ _FOLDED_SPELLINGS = (("k", "K"), ("s", "ſ"), ("i", "ı"), ("i", "İ"), ("K", "K
 def _own_matches(gate: GatedPattern) -> list[str]:
     """Texts the pattern matches, long enough for the gate to be active:
     examples built from its own parse tree or taken from the corpus, each in
-    several letter cases and Unicode spellings, set in neutral filler."""
+    several letter cases and Unicode spellings, set in neutral filler: in
+    the middle, at the start (a pattern held at ``^``) and at the end (one
+    held at ``$``, as the name of a file is)."""
     regex = gate.regex
     seeds = ["".join(piece[0] for piece in pieces) for pieces in _variants(regex)]
     for page in ("vendors", "legacy", "small", "unicode"):
@@ -155,7 +157,8 @@ def _own_matches(gate: GatedPattern) -> list[str]:
         spellings = {seed, seed.upper(), seed.lower(), seed.swapcase(), seed.title()}
         spellings |= {seed.replace(a, b) for a, b in _FOLDED_SPELLINGS}
         for spelling in spellings:
-            for before, after in ((FILLER, " " + FILLER), (FILLER + '"', '" ' + FILLER), ("", "\n" + FILLER)):
+            for before, after in ((FILLER, " " + FILLER), (FILLER + '"', '" ' + FILLER), ("", "\n" + FILLER),
+                                  (FILLER + "\n", "")):
                 text = before + spelling + after
                 if regex.search(text):
                     texts.append(text)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_right
 from contextvars import ContextVar
 from functools import lru_cache
 
@@ -210,7 +211,7 @@ def is_email_excluded(email: str) -> bool:
 # The trunk "(0)" written after a country code: +33 (0)1 42 68 53 00 is
 # dialled +33 1 42 68 53 00. Kept, it made +330142685300, a number that does
 # not exist and did not merge with the same number written without it.
-_TRUNK_ZERO_RE = re.compile(r"^(\s*\+\d{1,3})[\s.\-]*\(0\)")
+_TRUNK_ZERO_RE = re.compile(r"^(\s*(?:\+|00\s?)\d{1,3})[\s.\-]*\(0\)")
 
 
 def normalize_phone(raw: str) -> str:
@@ -241,6 +242,9 @@ def canonicalize_phone_key(digits_only: str) -> str:
     # 0033 is +33 dialled from abroad with the international prefix.
     if len(digits_only) == 13 and digits_only.startswith("0033"):
         return digits_only[2:]
+    # +33 04 78 31 64 29, tel:+330478316429: the trunk 0 kept after +33.
+    if len(digits_only) == 12 and digits_only.startswith("330") and digits_only[3] != "0":
+        return "33" + digits_only[3:]
     if (
         len(digits_only) == 10
         and digits_only.startswith("0")
@@ -249,6 +253,33 @@ def canonicalize_phone_key(digits_only: str) -> str:
     ):
         return "33" + digits_only[1:]
     return digits_only
+
+
+# Countries whose national numbers have ten digits from a leading 0, as French
+# ones do: "0711 555010" on a .de site is Stuttgart, not +33 7 11 55 50 10.
+# A generic domain (.com, .eu, .io) is none of them, nor French.
+_ELSEWHERE_TLDS = frozenset(
+    "de at ch li be nl it es pt uk ie lu ca pl cz se no fi dk gr ro hu tr il za au jp ma dz tn ci bj".split())
+_FRENCH_TLDS = frozenset("fr re pm wf tf yt gp mq gf bzh corsica alsace paris".split())
+# A national number written the French way: in pairs, or glued; (0)1 42 ...
+_FR_LAYOUT_RE = re.compile(r"(?:\(0\)\s?|\(?0)[1-9]\)?(?:\d{8}|(?:[\s.\-/]{1,3}\d{2}){4})")
+
+
+def national_phone_key(digits_only: str, raw: str, domain: str, lang: str = "") -> str:
+    """canonicalize_phone_key for a number read on *domain*, whose page says
+    it is in *lang*. A national number gets +33 on a French domain; never on
+    the domain of a country that writes its own numbers the same way; on a
+    generic one only when written the French way, and when glued
+    (tel:0711555010) only on a page in French, in English or in no language."""
+    if len(digits_only) == 10 and digits_only[0] == "0":
+        tld = (domain or "").rpartition(".")[2].lower()
+        if tld not in _FRENCH_TLDS:
+            written = raw.strip()
+            if tld in _ELSEWHERE_TLDS or not _FR_LAYOUT_RE.fullmatch(written):
+                return digits_only
+            if written.isdigit() and (lang or "").lower()[:2] not in ("", "fr", "en"):
+                return digits_only
+    return canonicalize_phone_key(digits_only)
 
 
 def phone_display(canonical_key: str, raw: str) -> str:
@@ -525,6 +556,41 @@ def remove_nodes(nodes) -> None:
             remove(node)
 
 
+# JSON writes "/" as "\/" (PHP's json_encode, the settings WordPress puts in
+# a page) or "\u002F" (the state of a Nuxt page), "&" as "\u0026"; a JSON
+# held in a string escapes the backslash again. Undone, the URLs, routes and
+# paths of a script read as the page means them.
+_JSON_SLASH_RE = re.compile(r"\\{1,3}(?:/|u002[fF])")
+_JSON_AMP_RE = re.compile(r"\\{1,2}u0026")
+# The other escapes of a string: "\n" glued "nwww.acme.example" and
+# "ncontact@acme.example" to the word it ends, "\x2F" made
+# "x2fmedia.acme.example". A printable ASCII one is its character, any other a
+# space. "\\nas01" is a share, left as it is.
+_JSON_ESCAPE_RE = re.compile(
+    r"\\{1,4}(?:u00([2-7][0-9a-fA-F])|x([2-7][0-9a-fA-F]))|(?<!\\)\\(?:u[0-9a-fA-F]{4}|[nrt])")
+
+
+def json_unescaped(text: str) -> str:
+    """``text`` with the slashes and ampersands JSON escapes written plain."""
+    if "\\" not in text:
+        return text
+    return _JSON_AMP_RE.sub("&", _JSON_SLASH_RE.sub("/", text))
+
+
+def _escaped_char(m: re.Match) -> str:
+    code = m.group(1) or m.group(2)
+    return chr(int(code, 16)) if code else " "
+
+
+def json_decoded(text: str) -> str:
+    """A copy of ``text`` to read names and addresses in, every escape of a
+    JSON or script string undone (json_unescaped's too): its positions are
+    not those of ``text``."""
+    if "\\" not in text:
+        return text
+    return _JSON_ESCAPE_RE.sub(_escaped_char, json_unescaped(text))
+
+
 _URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
 _URL_STOP_RE = re.compile(r"[\s\"'<>]")
 
@@ -549,15 +615,6 @@ def url_runs(text: str):
         end = stop.start() if stop else len(text)
         yield scheme.start(), scheme.end(), end
         pos = end
-
-
-def is_wayback_comment(text: str) -> bool:
-    """Check if an HTML comment is a Wayback Machine artifact."""
-    lower = text.lower().strip()
-    return any(kw in lower for kw in (
-        "wayback", "toolbar", "wm-ipp", "begin wayback", "end wayback",
-        "_static/", "archive.org",
-    ))
 
 
 _BUCKET_SHAPES = (
@@ -621,13 +678,31 @@ def page_links(ctx) -> list[tuple[str, str, object]]:
     links = ctx.cache.get("links")
     if links is None:
         links = []
-        for node in ctx.tree.css(_LINK_SELECTOR):
+        nodes = ctx.tree.css(_LINK_SELECTOR)
+        framed = ctx.cache.get("framed_tree")
+        if framed is not None:
+            # A page of frames is read as its <noframes>: its <frame>s are in
+            # the tree as parsed (extract._extract_page).
+            nodes = [*nodes, *framed.css("frame[src]")]
+        for node in nodes:
             tag = node.tag
             value = (node.attributes.get(_LINK_ATTR.get(tag, "src")) or "").strip()
             if value:
                 links.append((tag, value, node))
         ctx.cache["links"] = links
     return links
+
+
+# The body of an inline script of code, one whose type does not say JSON.
+_CODE_SCRIPT_RE = re.compile(r"(<script\b(?![^<>]{0,200}json)[^<>]{0,2000}>).*?(?=</script|\Z)", re.IGNORECASE | re.DOTALL)
+
+
+def without_code(text: str) -> str:
+    """``text`` without the bodies of its inline scripts of code: a library
+    names its author in its banner ("/*! WOW https://github.com/matthieua/WOW
+    */"), and that account is not the site's. The data of a JSON script
+    (ld+json, __NEXT_DATA__) stays, and so do links, attributes and comments."""
+    return _CODE_SCRIPT_RE.sub(r"\1", text)
 
 
 def is_on_domain(host: str, domain: str) -> bool:
@@ -640,3 +715,57 @@ def first_group(match) -> str:
     """The first group a match set, else the whole match: the identifier of
     a vendor-table entry whose forms put it in different groups."""
     return next((g for g in match.groups() if g), match.group(0))
+
+
+# ---------------------------------------------------------------------------
+# An account the page only talks about
+# ---------------------------------------------------------------------------
+
+_SCRIPT_RE = re.compile(r"<script\b[^<>]{0,2000}>.*?(?:</script|\Z)", re.IGNORECASE | re.DOTALL)
+_LINK_TAG_RE = re.compile(r"<(?:a|area)\s", re.IGNORECASE)
+
+
+@lru_cache(maxsize=2)
+def _script_spans(text: str) -> tuple[list[int], list[int]]:
+    found = [m.span() for m in _SCRIPT_RE.finditer(text)]
+    return [a for a, _ in found], [b for _, b in found]
+
+
+def owner_label(domain: str) -> str:
+    """The name part of the target domain: "acme" for www.acme.co.uk."""
+    labels = [label for label in (domain or "").lower().split(".") if label and label != "www"]
+    if len(labels) >= 3 and len(labels[-2]) <= 3:
+        return labels[-3]
+    return labels[-2] if len(labels) >= 2 else (labels[0] if labels else "")
+
+
+def is_cited(text: str, pos: int, ident: str, domain: str | None) -> bool:
+    """The account at *pos* is only linked to (an ``<a>``) or written in the
+    text (an article, a comment, the sample code of a tutorial), and does not
+    carry the name of the site: nothing says it is the site's. In a script, a
+    frame, a form or any other tag, it is. ``domain`` is None for a script
+    file, which cites nobody."""
+    if domain is None:
+        return False
+    owner, name = (re.sub(r"[^a-z0-9]", "", s.lower()) for s in (owner_label(domain), ident))
+    # jobs.lever.co/3m on the site of 3M is its own, however short the name.
+    if owner and (owner == name or (len(owner) >= 3 and (owner in name or (len(name) >= 4 and name in owner)))):
+        return False
+    starts, ends = _script_spans(text)
+    i = bisect_right(starts, pos) - 1
+    if i >= 0 and pos < ends[i]:
+        return False
+    lt = text.rfind("<", max(0, pos - 2000), pos)
+    if lt == -1 or text.find(">", lt, pos) != -1:
+        return True
+    return _LINK_TAG_RE.match(text, lt) is not None
+
+
+def update_account(store: dict, key: str, month: str, info: dict, cited: bool) -> None:
+    """``update_entity`` for an account: ``cited`` stays only while every
+    page seen only cites it."""
+    if cited and key not in store:
+        info["cited"] = True
+    update_entity(store, key, month, info)
+    if not cited:
+        store[key].pop("cited", None)

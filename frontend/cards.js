@@ -48,14 +48,13 @@ const Cards = (() => {
     + 'jobs emploi recrutement recruiting handicap accessibilite hr rh accueil direction compta comptabilite facturation billing sav service-client serviceclient webmaster '
     + 'admin administrateur administration secretariat communication newsletter abuse postmaster help aide boutique shop commande commandes reservation reservations devis '
     + 'partenariats juridique legal privacy security securite technique tech it formation evenements events mairie noreply no-reply ne-pas-repondre service clients client '
-    + 'general mail email').split(' '));
-  // Met in archives and not in that list, which ranks findings.
-  const SHARED_TOO = new Set(('partners partner investors investisseurs qualite quality export achat achats purchasing logistique hosting hostmaster web dev root test demo feedback '
-    + 'enquiries enquiry inquiries orders order customerservice customercare helpdesk media recruitment job hiring donotreply notifications notification alerts alert reporting '
-    + 'backup deploy bot api ops').split(' '));
+    + 'general mail email partners partner investors investisseurs qualite quality export achat achats purchasing logistique hosting hostmaster web dev root test demo '
+    + 'feedback enquiries enquiry inquiries orders order customerservice customercare helpdesk media recruitment job hiring donotreply notifications notification alerts '
+    + 'alert reporting backup deploy bot api ops vae scolarite inscription inscriptions admission admissions candidature candidatures redaction alternance bibliotheque '
+    + 'campus hotline stage stages news').split(' '));
   const WEBMAIL = new Set(('gmail.com googlemail.com yahoo.com yahoo.fr hotmail.com hotmail.fr outlook.com outlook.fr live.com live.fr msn.com orange.fr wanadoo.fr free.fr laposte.net '
     + 'sfr.fr neuf.fr icloud.com me.com gmx.com gmx.fr gmx.de proton.me protonmail.com aol.com yandex.ru mail.ru club-internet.fr aliceadsl.fr bbox.fr numericable.fr web.de libero.it').split(' '));
-  const isRole = (w) => SHARED.has(w) || SHARED_TOO.has(w);
+  const isRole = (w) => SHARED.has(w);
   // "sales-emea@", "contact.presse@", "support2@": a function and what
   // narrows it. "it.rossi@" is somebody: a short word does not decide.
   function sharedMailbox(local) {
@@ -100,7 +99,7 @@ const Cards = (() => {
       case 'usernames': return NO_LOGIN.has(low(v)) ? null : person(['login:' + low(v)], login(v));
       case 'server_paths': return m.os_user && !NO_LOGIN.has(low(m.os_user)) ? person(['login:' + low(m.os_user)], login(m.os_user)) : null;
       case 'social_profiles': {
-        const key = acct(m.platform, m.handle), company = /linkedin\.com\/(?:company|school|showcase)\//i.test(m.url || v);
+        const key = acct(m.platform, m.handle), company = /linkedin\.com\/(?:company|school|showcase)\/|viadeo\.com\/(?:[a-z]{2}\/)?company\/|xing\.com\/companies\//i.test(m.url || v);
         return key ? { type: company ? 'org' : 'person', keys: [company ? 'page:' + key.slice(5) : key], words: login(m.handle) } : null;
       }
       case 'messaging_handles': {
@@ -115,7 +114,9 @@ const Cards = (() => {
       }
       case 'company_registrations': return v ? { type: 'org', keys: ['reg:' + low(v)] } : null;     // the register is in the value
       case 'analytics_trackers': return low(v) === domain ? null : infra(tagKey(v, m.type));     // Plausible's account is the name of the site
-      case 'adsense_ids': return m.type === 'adsense_publisher' || /pub-\d+$/i.test(v) ? infra(tagKey(v, '')) : null;
+      case 'adsense_ids':   // one only an ads.txt names may be that of the network selling the site's space
+        if (Array.isArray(m.read_in) && m.read_in.length === 1 && m.read_in[0] === 'ads') return null;
+        return m.type === 'adsense_publisher' || /pub-\d+$/i.test(v) ? infra(tagKey(v, '')) : null;
       case 'cloud_buckets': return infra(m.bucket || v ? 'bucket:' + low(m.bucket || v) : '');
       case 'internal_ips': case 'subdomains': case 'internal_hosts': return host(v);
       case 'related_domains': return host(m.domain);
@@ -195,17 +196,25 @@ const Cards = (() => {
 
     /* ---- The reader's word ---- */
     const at = new Map(), apart = new Map(), said = [], taken = [];
-    if (ctx.links && ctx.links.length) all.forEach((_, i) => at.set(ctx.print(i), i));
+    // A finding by each of its fingerprints: a decision of 3.2.1 is under its own writing.
+    if (ctx.links && ctx.links.length) all.forEach((_, i) => { for (const p of ctx.prints ? ctx.prints(i) : [ctx.print(i)]) at.set(p, i); });
     for (const [a, b, x] of ctx.links || []) {
       const i = at.get(a), j = at.get(b);
       if (i === undefined || j === undefined) continue;
       if (x === -1) { put(apart, i, j); put(apart, j, i); taken.push([i, j]); } else if (seeds[i] && seeds[j]) said.push({ a: i, b: j, how: 'reader', why: 'reader' });
     }
+    // Of two kept apart, the one taken out: the second, the first being the
+    // card it was taken out of (CaseFile.link keeps their order). Not the
+    // later of the two: a deeper scan may see it first.
+    const gone = new Set(taken.filter(([i, j]) => seeds[i] && seeds[j]).map(([, j]) => j));
 
     /* ---- What brings two identifiers together ----
        edges join two cards; links are only written on both. */
     const edges = [], links = [];
-    for (const [k, l] of byKey) for (const i of l.slice(1)) edges.push({ a: l[0], b: i, how: 'same', why: k.split(':')[0], say: k.slice(k.indexOf(':') + 1) });
+    for (const [k, l] of byKey) {
+      const hub = l.find(i => !gone.has(i)) ?? l[0];
+      for (const i of l) if (i !== hub) edges.push({ a: hub, b: i, how: 'same', why: k.split(':')[0], say: k.slice(k.indexOf(':') + 1) });
+    }
     const names = new Map(), orgs = new Map(), mail = new Map(), phone = new Map(), alias = new Map();
     for (const i of of_('persons')) names.set(low(val(i)), i);
     for (const i of of_('organizations')) orgs.set(low(val(i)), i);
@@ -268,8 +277,8 @@ const Cards = (() => {
       put(kept, e.a, { ...e, to: e.b }); put(kept, e.b, { ...e, to: e.a });
     };
     // What was taken out of a card is looked at last: the rest is by then
-    // together without it.
-    const free = (e) => !apart.has(e.a) && !apart.has(e.b);
+    // together without it, the anchor it was taken from included.
+    const free = (e) => !gone.has(e.a) && !gone.has(e.b);
     said.concat(edges.filter(free), edges.filter(e => !free(e))).forEach(join);
 
     const before = (i, j) => (seeds[j].name ? 1 : 0) - (seeds[i].name ? 1 : 0) || rank(all[i].category) - rank(all[j].category)
@@ -388,15 +397,18 @@ const Cards = (() => {
   /* ---- What the reader decides ----
      Changes for CaseFile.link. Uniting forgets what kept the two apart;
      taking one out forgets what the reader had joined it by. */
-  const prints = (c, print) => new Set(c.members.concat(c.leaves).map(m => print(m.i)));
+  // print(i) may give every fingerprint of a finding, that of 3.2.1 with it:
+  // what was decided under any of them is changed; a new link takes the first.
+  const fps = (print, i) => [].concat(print(i));
+  const prints = (c, print) => new Set(c.members.concat(c.leaves).flatMap(m => fps(print, m.i)));
   const between = (a, b) => ([p, q]) => (a.has(p) && b.has(q)) || (a.has(q) && b.has(p));
   function unite(x, y, links, print) {
-    return links.filter(l => l[2] === -1).filter(between(prints(x, print), prints(y, print))).map(([p, q]) => [p, q, 0]).concat([[print(x.anchor), print(y.anchor), 1]]);
+    return links.filter(l => l[2] === -1).filter(between(prints(x, print), prints(y, print))).map(([p, q]) => [p, q, 0]).concat([[fps(print, x.anchor)[0], fps(print, y.anchor)[0], 1]]);
   }
   function separate(c, i, links, print) {
-    const rest = prints(c, print), mine = print(i);
-    rest.delete(mine);
-    return links.filter(l => l[2] === 1).filter(between(new Set([mine]), rest)).map(([p, q]) => [p, q, 0]).concat([[print(c.anchor), mine, -1]]);
+    const rest = prints(c, print), mine = new Set(fps(print, i));
+    for (const p of mine) rest.delete(p);
+    return links.filter(l => l[2] === 1).filter(between(mine, rest)).map(([p, q]) => [p, q, 0]).concat([[fps(print, c.anchor)[0], fps(print, i)[0], -1]]);
   }
 
   return { build, unite, separate, seedOf, sharedMailbox, nameWords, orgWords, runs, merge, common, count, SHARED, WEBMAIL, LIKE_MAX, TYPES: ['person', 'org', 'infra'] };

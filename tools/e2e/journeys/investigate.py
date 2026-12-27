@@ -62,6 +62,22 @@ async def a_value_in_every_scan(p):
     await p.see("#finding-drawer.open")
 
 
+@journey(state="related", langs=("en", "fr"))
+async def watched_terms_in_my_scans(p):
+    """The terms of two cases looked for in my scans, without a mouse: the keyboard stays on the page."""
+    await p.open("/terms")
+    for case, term in (("Forges", "p.lefebvre@acme-industries.example"), ("Other", "nobody@nowhere.example")):
+        await p.fill("#tm-in", term)
+        await p.fill("#tm-g", case)
+        await p.click(".tm-form button[type=submit]")
+        await p.see("#tm-body .tm-list tbody tr", term)
+    for k in (0, 1):
+        await p.run(f"() => document.querySelector(\"[data-fk='tm-mine:{k}']\").focus()")
+        await p.press("Enter")
+        await p.see(f"#tm-body section.tm-group:nth-of-type({k + 1}) .find-note")
+    await p.see("#tm-body .tm-mine li a", "acme-industries.example")
+
+
 @journey(essential=True, langs=("en", "fr"))
 async def exports_of_an_investigation(p):
     """The written report, STIX and MISP: each file is saved, and holds what was kept."""

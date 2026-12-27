@@ -89,6 +89,7 @@ TABLES = {
     "bug_bounty": _dict_of_one(patterns.BUG_BOUNTY_PATTERNS),
     "status_pages": _dict_of_one(patterns.STATUS_PAGE_PATTERNS),
     "hosting": _grouped(hosting._HOSTING_SIGNALS, lambda r: r[1], lambda r: r[0]),
+    "hosting_traces": _grouped(hosting._TRACE_SIGNALS, lambda r: r[1], lambda r: r[0]),
     "cmp": _dict_of_lists(cmp._CMP_PATTERNS),
     "support_chat": _dict_of_lists(support_chat._VENDOR_PATTERNS),
     "email_marketing": _dict_of_lists(email_marketing._VENDOR_PATTERNS),
@@ -133,7 +134,9 @@ HOW = {
     "auth_providers": ("auth_providers", "platform", _link),
     "bug_bounty": ("bug_bounty_programs", "platform", _link),
     "status_pages": ("status_pages", "provider", _link),
-    "hosting": ("hosting", "provider", _pre),
+    # A name counts where the page says who hosts it.
+    "hosting": ("hosting", "provider", lambda t: _pre(f"Hébergeur : {t}")),
+    "hosting_traces": ("hosting", "provider", _pre),
     "cmp": ("cookie_consent", "platform", lambda t: t),
     "support_chat": ("support_chat", "vendor", lambda t: t),
     "email_marketing": ("email_marketing", "platform", lambda t: t),
@@ -159,6 +162,11 @@ def _d(n: int, seed: str) -> str:
     return token(n, DIGITS, seed).replace("0", "7", 1)
 
 
+def _guid(seed: str) -> str:
+    h = token(32, HEX, seed)
+    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+
+
 EXAMPLES: dict[tuple[str, str], list[str]] = {
     # --- api_keys ---------------------------------------------------------
     ("api_keys", "AWS"): ["AKIA" + token(16, UPPER_ALNUM, "aws")],
@@ -168,7 +176,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Mailgun"): ["mailgun_api_key=key-" + token(32, BASE62, "mailgun")],
     ("api_keys", "Twilio"): ["twilio_sid=AC" + token(32, HEX, "twilio")],
     ("api_keys", "SendGrid"): ["SG." + token(22, BASE62, "sg1") + "." + token(43, BASE62, "sg2")],
-    ("api_keys", "Slack_Webhook"): ["https://hooks.slack.com/services/T" + token(8, UPPER_ALNUM, "sw1")
+    ("api_keys", "Slack_Webhook"): ["https://hooks.slack" + ".com/services/T" + token(8, UPPER_ALNUM, "sw1")
                                     + "/B" + token(8, UPPER_ALNUM, "sw2") + "/" + token(24, BASE62, "sw3")],
     ("api_keys", "Slack_Token"): ["xox" + "b-" + _d(11, "st1") + "-" + _d(12, "st2") + "-" + token(24, BASE62, "st3")],
     ("api_keys", "GitHub"): ["gh" + "p_" + token(36, BASE62, "github")],
@@ -203,6 +211,18 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("api_keys", "Doppler"): ["dp.pt." + token(43, BASE62, "doppler")],
     ("api_keys", "NewRelic"): ["NRAK-" + token(27, UPPER_ALNUM, "newrelic")],
     ("api_keys", "Airtable"): ["pat" + token(14, BASE62, "air") + "." + token(64, HEX, "air")],
+    ("api_keys", "Teams_Webhook"): ["https://contoso.webhook.office.com/webhookb2/" + _guid("tw1") + "@" + _guid("tw2")
+                                    + "/IncomingWebhook/" + token(32, HEX, "tw3") + "/" + _guid("tw4")],
+    ("api_keys", "Google_Chat_Webhook"): ["https://chat.googleapis.com/v1/spaces/AAAA" + token(7, BASE62, "gc1")
+                                          + "/messages?key=AIza" + token(35, BASE62, "gc2") + "&token="
+                                          + token(43, BASE64URL, "gc3") + "%3D"],
+    ("api_keys", "Slack_Workflow"): ["https://hooks.slack" + ".com/workflows/T" + token(8, UPPER_ALNUM, "sl1") + "/A"
+                                     + token(10, UPPER_ALNUM, "sl2") + "/" + _d(18, "sl3") + "/" + token(24, BASE62, "sl4")],
+    ("api_keys", "Power_Automate"): ["https://prod-12.westeurope.logic.azure.com:443/workflows/" + token(32, HEX, "pa1")
+                                     + "/triggers/manual/paths/invoke?api-version=2016-06-01&sp=%2Ftriggers%2Fmanual%2Frun"
+                                     "&sv=1.0&sig=" + token(43, BASE64URL, "pa2")],
+    ("api_keys", "Zapier_Webhook"): ["https://hooks.zapier.com/hooks/catch/" + _d(7, "zap") + "/" + token(6, LOWER_ALNUM, "zap") + "/"],
+    ("api_keys", "Make_Webhook"): ["https://hook.eu1.make.com/" + token(32, LOWER_ALNUM, "make")],
     # --- the categories added with the registry ----------------------------
     ("m365", "onmicrosoft"): ["admin@acme.onmicrosoft.com"],
     ("m365", "sharepoint"): ["https://acmecorp.sharepoint.com/sites/hr"],
@@ -223,7 +243,8 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("baas", "algolia"): ["algoliasearch('ABCD123456', '0123456789abcdef0123456789abcdef')"],
     ("baas", "pusher"): ["new Pusher('0123456789abcdef0123', {})"],
     ("baas", "pubnub"): ["pub-c-12345678-aaaa-bbbb-cccc-1234567890ab"],
-    ("baas", "onesignal"): ["OneSignal.init({appId: '12345678-aaaa-bbbb-cccc-1234567890ab'})"],
+    ("baas", "onesignal"): ["OneSignal.init({appId: '12345678-aaaa-bbbb-cccc-1234567890ab'})",
+                            "oneSignal_options['appId'] = '12345678-aaaa-bbbb-cccc-1234567890ab';"],
     ("cloud", "aws_account"): ["arn:aws:sns:eu-west-1:123456789012:alerts", "123456789012.dkr.ecr.eu-west-1.amazonaws.com/app",
                                "https://sqs.eu-west-1.amazonaws.com/123456789012/queue"],
     ("cloud", "aws_apigateway"): ["https://a1b2c3d4e5.execute-api.eu-west-3.amazonaws.com/prod"],
@@ -294,7 +315,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("shared", "powerbi"): ["https://app.powerbi.com/view?r=eyJrIjoiYWJjZGVmIiwidCI6IjEyMzQ1Njc4In0%3D"],
     ("paste", "pastebin"): ["https://pastebin.com/Ab12Cd34"],
     ("paste", "gist"): ["https://gist.github.com/jdoe/0123456789abcdef0123456789abcdef"],
-    ("paste", "jsfiddle"): ["https://jsfiddle.net/jdoe/abc123de/"],
+    ("paste", "jsfiddle"): ["https://jsfiddle.net/jdoe/abc123de/", "https://jsfiddle.net/a1b2c3d4/embedded/result,js/"],
     ("paste", "codepen"): ["https://codepen.io/jdoe/pen/AbCdEf"],
     ("paste", "mega"): ["https://mega.nz/#!AbCdEfGh!ijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY"],
     ("paste", "wetransfer"): ["https://we.tl/t-AbCdEf1234",
@@ -326,6 +347,12 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("trackers", "AdRoll"): ['adroll_adv_id = "ABCDEFGHIJKLMNOPQRSTUV";'],
     ("trackers", "TradeDesk"): ["var u = 'https://insight.adsrvr.org/track/pxl/?adv=abc1234&ct=0';"],
     ("trackers", "VK_Pixel"): ["VK.Retargeting.Init('VK-RTRG-123456-AbCdE');"],
+    ("trackers", "Xiti"): ['xtnv = document; xtsite = "512345"; xtn2 = "3";'],
+    ("trackers", "StatCounter"): ['var sc_project=7654321; var sc_invisible=1; var sc_security="a1b2c3d4";'],
+    ("trackers", "Chartbeat"): ["var _sf_async_config = { uid: 65432, domain: 'acme.example' };"],
+    ("trackers", "Quantcast"): ['_qevents.push({ qacct:"p-AbCdEf123456X" });'],
+    ("trackers", "AddThis"): ["var u = '//s7.addthis.com/js/300/addthis_widget.js#pubid=ra-5a1b2c3d4e5f6a7b';"],
+    ("trackers", "Disqus"): ["var disqus_shortname = 'acmeblog';"],
     # --- social -----------------------------------------------------------
     ("social", "twitter"): ["https://twitter.com/AcmeFR"],
     ("social", "x"): ["https://x.com/acmefr"],
@@ -339,6 +366,16 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("social", "tiktok"): ["https://www.tiktok.com/@acme.fr"],
     ("social", "snapchat"): ["https://snapchat.com/add/acmefr"],
     ("social", "discord"): ["https://discord.gg/acme42"],
+    ("social", "google_plus"): ["https://plus.google.com/112345678901234567890/posts"],
+    ("social", "google_maps"): ["https://www.google.com/maps/contrib/112345678901234567890/reviews"],
+    ("social", "viadeo"): ["https://www.viadeo.com/fr/company/acme-corp"],
+    ("social", "xing"): ["https://www.xing.com/companies/acmecorpgmbh"],
+    ("social", "flickr"): ["https://www.flickr.com/photos/12345678@N02/"],
+    ("social", "gitlab"): ["https://gitlab.com/acme-fr"],
+    ("social", "bitbucket"): ["https://bitbucket.org/acmefr/"],
+    ("social", "npm"): ["https://www.npmjs.com/~acmefr"],
+    ("social", "docker"): ["https://hub.docker.com/u/acmefr"],
+    ("social", "bluesky"): ["https://bsky.app/profile/acme.bsky.social"],
     # --- technologies (script and link URLs) -------------------------------
     ("technologies", "jQuery"): ["/js/jquery.min.js"],
     ("technologies", "React"): ["/js/react.min.js"],
@@ -444,6 +481,13 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("hosting", "Supabase"): ["https://abcd.supabase.co/rest/v1/"],
     ("hosting", "Ghost(Pro)"): ["https://acme.ghost.io/"],
     ("hosting", "Strapi Cloud"): ["https://acme.strapiapp.com/"],
+    ("hosting_traces", "Cloudflare"): ['<img src="/cdn-cgi/image/w=200/logo.png">'],
+    ("hosting_traces", "Vercel"): ['<script defer src="/_vercel/insights/script.js"></script>'],
+    ("hosting_traces", "WordPress.com"): ['<link href="https://s0.wp.com/_static/??-eJx9.css">'],
+    ("hosting_traces", "Shopify"): ['<link href="https://cdn.shopify.com/s/files/1/x.css">'],
+    ("hosting_traces", "Squarespace"): ['<script src="https://static1.squarespace.com/static/x.js"></script>'],
+    ("hosting_traces", "Wix"): ['<img src="https://static.wixstatic.com/media/x.png">'],
+    ("hosting_traces", "WPServeur"): ["<!-- WPServeur cache -->"],
     # --- cookie consent ----------------------------------------------------
     ("cmp", "iubenda"): [_script("https://cdn.iubenda.com/cs/iubenda_cs.js"),
                          _link("https://www.iubenda.com/privacy-policy/12345678")],
@@ -469,6 +513,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
     ("support_chat", "drift"): [_script("https://js.driftt.com/include/x.js"), _script("https://widget.drift.com/x.js")],
     ("support_chat", "zendesk"): [_script("https://static.zdassets.com/ekr/snippet.js"),
                                   _script("https://ekr.zdassets.com/compose/x"),
+                                  _script("https://v2.zopim.com/?" + token(32, BASE62, "zopim")),
                                   "<script>zE('webWidget', 'setLocale', 'fr'); var h = 'acme.zendesk.com';</script>"],
     ("support_chat", "livechat"): [_script("https://cdn.livechatinc.com/tracking.js")],
     ("support_chat", "tidio"): [_script("https://code.tidio.co/abcdef123456.js")],
@@ -484,14 +529,17 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
                                        '<img src="https://mc.us5.list-manage.com/track/open.php">'],
     ("email_marketing", "hubspot"): [_script("https://js.hs-scripts.com/1234567.js"),
                                      _script("https://js.hsforms.net/forms/v2.js"),
-                                     _script("https://js.hubspot.com/x.js")],
+                                     _script("https://js.hubspot.com/x.js"),
+                                     '<script>hbspt.forms.create({region: "eu1", portalId: "1234567"});</script>'],
     ("email_marketing", "marketo"): ["<script>Munchkin.init('123-ABC-456');</script>",
                                      _script("https://munchkin.marketo.net/x.js"),
                                      '<img src="https://123-abc-456.mktoresp.com/x">'],
     ("email_marketing", "klaviyo"): [_script("https://static.klaviyo.com/x.js"),
-                                     _script("https://www.klaviyo.com/onsite/js/klaviyo.js")],
+                                     _script("https://www.klaviyo.com/onsite/js/klaviyo.js"),
+                                     "<script>var _learnq = []; _learnq.push(['account', 'AbC123']);</script>"],
     ("email_marketing", "pardot"): [_script("https://pi.pardot.com/pd.js"), "<script>piAId = '12345';</script>"],
-    ("email_marketing", "convertkit"): [_link("https://acme.ck.page/abc123"), _script("https://f.convertkit.com/x.js")],
+    ("email_marketing", "convertkit"): [_link("https://acme.ck.page/abc123"), _script("https://f.convertkit.com/x.js"),
+                                        '<form action="https://app.convertkit.com/forms/7575830/subscriptions"></form>'],
     ("email_marketing", "activecampaign"): ['<form action="https://acme.activehosted.com/proc.php">'],
     ("email_marketing", "brevo"): ['<iframe src="https://abc.sibforms.com/serve/x"></iframe>',
                                    _script("https://sibautomation.com/sa.js")],
@@ -500,6 +548,7 @@ EXAMPLES: dict[tuple[str, str], list[str]] = {
                              _link("https://acme-store.myshopify.com/")],
     ("payment", "paypal"): ['<form action="https://www.paypal.com/cgi-bin/webscr" method="post">',
                             _link("https://www.paypal.com/donate?x=1"),
+                            _script("https://www.paypal.com/sdk/js?client-id=" + token(60, BASE62, "paypal")),
                             '<input type="hidden" name="hosted_button_id" value="ABCDEF12345">'],
     ("payment", "paddle"): [_script("https://cdn.paddle.com/paddle/paddle.js"), "<script>Paddle.Setup({vendor: 12345});</script>"],
     ("payment", "gumroad"): [_link("https://acme.gumroad.com/l/x"), _link("https://gum.co/abc")],
@@ -633,6 +682,10 @@ HEADER_EXAMPLES = {
     ("x-fastly-request-id", "Fastly"): "abc123",
     ("server", "OpenResty"): "openresty/1.19.3.1",
     ("via", "Varnish"): "1.1 varnish (Varnish/6.0)",
+    ("x-nf-request-id", "Netlify"): "01HABCDEF0123456789",
+    ("server", "AWS S3"): "AmazonS3",
+    ("server", "GitHub Pages"): "GitHub.com",
+    ("x-github-request-id", "GitHub Pages"): "A1B2:3C4D:5E6F:7A8B",
     ("x-akamai-transformed", "Akamai"): "9 - 0 pmb=mRUM,1",
     ("server", "Akamai"): "AkamaiGHost",
     ("server", "Cloudflare"): "cloudflare",
@@ -653,7 +706,8 @@ def test_a_header_signature_names_its_provider(header, provider):
     found = [h["provider"] for h in hosting.detect_hosting("<html></html>", headers={header: HEADER_EXAMPLES[(header, provider)]})]
     assert provider in found
     # The same header with a value that names no one.
-    if header not in ("x-amz-cf-id", "x-fastly-request-id", "x-akamai-transformed", "cf-ray", "x-vercel-id"):
+    if header not in ("x-amz-cf-id", "x-fastly-request-id", "x-akamai-transformed", "cf-ray", "x-vercel-id",
+                      "x-nf-request-id", "x-github-request-id"):
         assert provider not in [h["provider"] for h in hosting.detect_hosting("<html></html>", headers={header: "Apache"})]
 
 

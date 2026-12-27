@@ -1,6 +1,6 @@
-"""Which scripts, robots.txt and sitemaps a scan would read, and how many
-pages it would give up for them: what the scope page shows before the launch
-(services/site_files.py).
+"""Which scripts, robots.txt, sitemaps, security.txt and ads.txt a scan would
+read, and how many pages it would give up for them: what the scope page shows
+before the launch (services/site_files.py).
 
 Read from the capture index this server already holds for the domain. Nothing
 is asked of an archive, here or because of this answer.

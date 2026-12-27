@@ -89,10 +89,10 @@ CATEGORY = CategorySpec(
     label={"en": "Account names", "fr": "Identifiants de comptes"},
     description={
         "en": "Login names of the site's own accounts: WordPress author slugs, ~user home directories, member "
-              "paths, version-control keywords ($Id$, $Author$). Off unless the instance turns on personal data.",
+              "paths, version-control keywords ($Id$, $Author$). Off unless this instance collects personal data.",
         "fr": "Identifiants de connexion des comptes du site : identifiants d'auteur WordPress, répertoires "
               "personnels ~utilisateur, chemins de membres, mots-clés de gestion de versions ($Id$, $Author$). "
-              "Désactivé sauf si l'instance active les données personnelles.",
+              "Désactivée, sauf si cette instance collecte les données personnelles.",
     },
     fields=(("value", KEY), ("source", "")),
     value=("value",),

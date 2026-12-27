@@ -219,3 +219,16 @@ def test_multiple_meta_all_captured():
         assert any(k.startswith(prefix) for k in res), f"Missing prefix {prefix}"
     # The HTML <title> is now split out into its own bucket.
     assert any(k.startswith("title:") for k in acc["html_titles"])
+
+
+def test_what_says_the_page_again_is_not_a_line_of_its_own():
+    from services.extractor import extract_all
+    html = ('<html><head><title>Acme  Atelier</title><meta property="og:title" content="Acme Atelier">'
+            '<link rel="canonical" href="https://www.example.com/contact/"><meta property="og:url" content="http://example.com/contact">'
+            '<link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed?url=x">'
+            '<link rel="alternate" type="text/xml+oembed" href="/wp-json/oembed/1.0/embed?url=x&format=xml">'
+            '<link rel="alternate" type="application/rss+xml" href="/feed/">'
+            '<link rel="canonical" href="https://www.example.com/autre-page"></head><body>x</body></html>')
+    found = extract_all([{"html": html, "url": "http://www.example.com/contact", "timestamp": "20200101000000"}],
+                        "example.com")["meta_info"]
+    assert [(m["property"], m["content"]) for m in found] == [("link:canonical", "https://www.example.com/autre-page")]

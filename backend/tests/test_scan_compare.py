@@ -443,3 +443,68 @@ def test_each_count_is_called_by_what_it_counts():
     assert "occurrence" not in (out["en"][0] + out["fr"][0]).lower()
     # The months of the pages it chose, which are not those of its values.
     assert "Period of the pages" in out["en"][0] and "Values seen" not in out["en"][0]
+
+
+def test_a_page_read_on_the_bare_domain_says_nothing_of_www():
+    """The other scan read http://cmp.example/, a page for sale, after the
+    last sighting on https://www.cmp.example/: it did not read that page."""
+    item = {**_email("a@cmp.example", "2019-03", "2019-03", "20190301000000", "/"), "pages": "1"}
+    scan = _scan([item], pages=[["20190301000000", f"https://www.{D}/", None]])
+    bare = _scan([], pages=[["20190401000000", f"http://{D}/", None]], read={"/": 20190401000000})
+    assert _why(scan, bare) == "not_reread"
+    www = _scan([], pages=[["20190401000000", f"https://www.{D}/", None]], read={"/": 20190401000000})
+    assert _why(scan, www) == "reread_after"
+
+
+def test_a_header_is_read_again_only_on_a_capture_downloaded():
+    """The other scan downloaded the page in 2014 only, and counted a capture of
+    2023 with the same content: the headers of 2023 were never read."""
+    header = {"header": "server", "value": "nginx/1.14.0", "type": "server", "first_seen": "2018-01", "last_seen": "2018-01",
+              "occurrences": 1, "source_url": f"https://web.archive.org/web/20180101000000/https://www.{D}/"}
+    scan = {**_scan([]), "results": {"http_headers": [header]}, "meta": {"last_read": "2024-06-01", "categories_searched": ["http_headers"]}}
+    other = {**_scan([]), "results": {"http_headers": []}, "meta": {"last_read": "2024-06-01", "categories_searched": ["http_headers"]}}
+    other["inventory"]["pages"] = {f"{D}/": [20140101000000, 20230101000000]}
+    found = scan_compare.compare(scan, other)["findings"]["categories"]["http_headers"]["disappeared"]
+    assert [v["absence"] for v in found] == ["reread_before"]
+    # A value of the page itself was there to be read in 2023.
+    item = {**_email("a@cmp.example", "2018-01", "2018-01", "20180101000000", "/")}
+    other = _scan([])
+    other["inventory"]["pages"] = {f"{D}/": [20140101000000, 20230101000000]}
+    assert _why(_scan([item]), other) == "reread_after"
+
+
+@pytest.mark.parametrize("category,old,new", [
+    # A structured address once kept in lower case, now as the site writes it.
+    ("addresses", {"value": "12 bis quai des forges, 69007, lyon", "street": "12 bis quai des forges"},
+     {"value": "12 bis Quai des Forges, 69007, Lyon", "street": "12 bis Quai des Forges"}),
+    # A tenant once shown by an address made up for it, now by itself.
+    ("auth_providers", {"platform": "okta", "tenant": "acme", "pivot_url": "https://acme.okta.com/admin/dashboard"},
+     {"platform": "okta", "tenant": "acme"}),
+    ("auth_providers", {"platform": "cognito", "tenant": "eu-west-3_abcdef123", "pivot_url": "https://x.example/"},
+     {"platform": "cognito", "tenant": "eu-west-3_AbCdEf123"}),
+    ("auth_providers", {"platform": "workos", "pivot_url": "https://dashboard.workos.example/"}, {"platform": "workos"}),
+])
+def test_a_value_shown_otherwise_by_a_later_version_is_one_value(category, old, new):
+    seen = {"first_seen": "2020-01", "last_seen": "2020-01", "occurrences": 1}
+    before, after = ({**_scan([]), "results": {category: [{**item, **seen}]}} for item in (old, new))
+    totals = scan_compare.compare(before, after)["findings"]["totals"]
+    assert (totals["appeared"], totals["disappeared"], totals["unchanged"]) == (0, 0, 1)
+
+
+def test_the_captures_of_the_other_scan_are_read_once(monkeypatch):
+    """A value gone was looked for in the whole table of the other scan, which
+    holds every capture: a thousand values over a few thousand captures took
+    seconds of a request."""
+    values, captures = 1000, 3000
+    table = [["20180101000000", f"https://www.{D}/p{i}", None] for i in range(values)]
+    emails = [{**_email(f"u{i}@{D}", "2018-01", "2018-01", "20180101000000", f"/p{i}"), "pages": str(i + 1)}
+              for i in range(values)]
+    other = _scan([], pages=[[f"2023{i % 12 + 1:02d}01000000", f"https://www.{D}/q{i}", None] for i in range(captures)]
+                  + [["20230601000000", f"https://www.{D}/p{i}", None] for i in range(values)],
+                  read={f"/p{i}": 20230601000000 for i in range(values)})
+    calls = []
+    address_of = scan_compare.ui.address_of
+    monkeypatch.setattr(scan_compare.ui, "address_of", lambda url: calls.append(url) or address_of(url))
+    gone = scan_compare.compare(_scan(emails, pages=table), other, only="emails")["findings"]["totals"]["absence"]
+    assert gone["disappeared"]["reread_after"] == values
+    assert len(calls) <= 2 * (captures + values) + values

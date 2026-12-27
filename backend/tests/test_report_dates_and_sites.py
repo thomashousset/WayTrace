@@ -32,27 +32,40 @@ def _cells(html):
     return [[re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)] for row in re.findall(r"<tr class=\"r2-row.*?</tr>", html, re.S)]
 
 
+def _events(html):
+    """The lines of the log, each the texts of its cells."""
+    return [[" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+            for row in re.findall(r'<tr class="r2-ev tl-evrow[^"]*">(.*?)</tr>', html.split('id="tl-log"')[1], re.S)]
+
+
 @needs_node
 def test_a_removal_is_dated_by_its_proof_and_leads_to_it():
     out = page("""page.run("report2SetView('activity')"); out.html = page.el('r2-main').innerHTML;
       page.run("report2TlLog('down', 2019)"); out.year = page.el('r2-main').innerHTML;""", JOB)
-    rows = _cells(out["html"].split('id="tl-log"')[1])
-    whens = [r[0] for r in rows]
-    assert whens == sorted(whens, reverse=True), "the log says the latest first"
-    old = next(r for r in rows if r[1] == "Removed" and r[2] == "old@a.example")
-    assert old[0] == "2019-03" and old[4] == "2019-03-07"
+    rows = _events(out["html"])
+    ends = [r[0].split(" → ")[-1] for r in rows]
+    assert ends == sorted(ends, reverse=True), "the log says the latest first"
+    # Last seen in 2012, found missing in 2019: from the one capture to the other.
+    old = next(r for r in rows if r[1] == "Removed" and "Emails" in r[4])
+    assert old[0] == "2012-06-10 → 2019-03-07" and old[2] == "/"
     assert 'href="https://web.archive.org/web/20190307000000/http://a.example/"' in out["html"]
-    assert {r[0] for r in _cells(out["year"].split('id="tl-log"')[1])} == {"2019-03"}
+    assert {r[0].split(" → ")[-1][:7] for r in _events(out["year"])} == {"2019-03"}
 
 
 @needs_node
 def test_without_a_proof_a_removal_keeps_the_last_capture_that_shows_it():
+    job = {**JOB, "results": {"emails": [{k: v for k, v in JOB["results"]["emails"][0].items() if k != "proof"}], "highlights": []}}
+    out = page("""page.run("report2SetView('activity')"); out = page.el('r2-main').innerHTML;""", job)
+    row = next(r for r in _events(out) if r[1] == "Removed")
+    assert row[0] == "2012-06-10" and 'title="last capture that shows it"' in out
+    # A report from before the captures were kept knows the first one only,
+    # and the month of the last sight: no capture is called the last.
     old = {**JOB, "results": {"emails": [{"value": "old@a.example", "first_seen": "2010-01", "last_seen": "2012-06", "occurrences": 2, "presence": "removed",
                                           "source_url": "https://web.archive.org/web/20100105000000/http://a.example/", "source_page_id": 1}], "highlights": []}}
     del old["pages"]
     out = page("""page.run("report2SetView('activity')"); out = page.el('r2-main').innerHTML;""", old)
-    row = next(r for r in _cells(out.split('id="tl-log"')[1]) if r[1] == "Removed")
-    assert row[0] == "2012-06" and 'title="last capture that shows it"' in out
+    row = next(r for r in _events(out) if r[1] == "Removed")
+    assert row[0] == "2012-06" and 'title="last capture that shows it"' not in out
 
 
 @needs_node
@@ -97,8 +110,11 @@ def test_a_scan_that_read_no_page_does_not_say_it_searched():
         return " ".join(out["main"].split()), " ".join(out["rail"].split())
     main, rail = said(snapshots_analyzed=40, pages_scraped=0)
     assert "read no archived page" in main and "searched" not in main + rail and "State" not in rail
-    main, rail = said(snapshots_analyzed=40, pages_scraped=12)
+    main, rail = said(snapshots_analyzed=40, pages_scraped=12, categories_searched=["emails"])
     assert "across 12 archived pages" in main and "(searched)" in rail
+    # A scan that did not record what it searched does not say it.
+    main, rail = said(snapshots_analyzed=40, pages_scraped=12)
+    assert "across 12 archived pages" in main and "searched" not in main + rail
 
 
 @needs_node

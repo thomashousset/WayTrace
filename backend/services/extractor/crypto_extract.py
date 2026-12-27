@@ -191,6 +191,18 @@ def _convertbits(data: list[int], frombits: int, tobits: int, pad: bool) -> list
 # EIP-55 (Ethereum mixed-case checksum)
 # ---------------------------------------------------------------------------
 
+# Addresses that are nobody's lead, in lower case: the first block, the
+# addresses nobody holds the key of, and the examples of the standards and of
+# the Bitcoin wiki that articles copy. Still listed, never put forward
+# (highlights.py) nor compared between scans (value_keys.py).
+NOBODYS_WALLETS = frozenset({
+    "0x" + "0" * 40, "0x" + "0" * 36 + "dead", "0x" + "e" * 40,
+    "1bitcoineateraddressdontsendf59kue", "1a1zp1ep5qgefi2dmptftl5slmv7divfna", "1111111111111111111114olvt2",
+    "1bvbmseystwetqtfn5au4m4gfg7xjanvn2", "3j98t1wpez73cnmqviecrnyiwrnqrhwnly",
+    "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+    "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed",
+})
+
 _ETH_SENTINELS = {
     "0x" + "0" * 40,                             # zero address
     "0x" + "f" * 40,                             # all-Fs sentinel

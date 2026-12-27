@@ -29,6 +29,18 @@ def _wanted(config, selected: list[dict] | None):
     return wanted
 
 
+def _same_bytes(rows: list[dict], files) -> list[dict]:
+    """The captures of the index of a file read at another query of its
+    address: app.js?ver=13 read, ?ver=14 to ?ver=24 with the same bytes. On
+    the same host and path only."""
+    read = {(f["timestamp"], f["url"]) for f in files}
+
+    def place(row: dict) -> tuple:
+        return _page_address(row["url"]).split("?", 1)[0], row.get("digest")
+    theirs = {place(r) for r in rows if (r["timestamp"], r["url"]) in read and r.get("digest") not in (None, "", "-")}
+    return [r for r in rows if place(r) in theirs and (r["timestamp"], r["url"]) not in read]
+
+
 def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[dict] | None = None,
             cc_index: dict | None = None, cc_address=None, read=(), files=()) -> Known | None:
     """What is known of the captures of the domain, or None without an index.
@@ -43,7 +55,7 @@ def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[
     kept of the others."""
     if index is None and cc_index is None:
         return None
-    rows = []
+    rows, kin = [], []
     if index is not None:
         rows = [s for s in index.get("snapshots") or [] if is_usable_capture(s)]
         # Captures that repeat an earlier one: no status and no type of their
@@ -51,10 +63,12 @@ def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[
         rows += index.get("revisits") or []
         if files:
             theirs = {_page_address(f["url"]) for f in files}
+            kin = _same_bytes(index.get("files") or [], files)
             rows += [r for r in index.get("files") or [] if _page_address(r["url"]) in theirs]
+            rows += [r for r in kin if _page_address(r["url"]) not in theirs]
     asked = in_scope(rows, config)
     if selected is not None and selected:
-        addresses = {_page_address(s["url"]) for s in (*selected, *files)}
+        addresses = {_page_address(s["url"]) for s in (*selected, *files, *kin)}
         months = [s["timestamp"][:6] for s in selected]
         first, last = min(months), max(months)
         asked = [r for r in asked if first <= r["timestamp"][:6] <= last and _page_address(r["url"]) in addresses]
@@ -69,9 +83,11 @@ def of_scan(index: dict | None, packed: bytes | None, config, *, selected: list[
     inventory = files = None
     if packed is not None and index is not None:
         inventory = url_inventory.unpack(packed)
-        files = IndexFiles(inventory, _wanted(config, selected))
+        files = IndexFiles(inventory, _wanted(config, selected), lambda capture: bool(in_scope([capture], config)),
+                           in_scope([*(index.get("snapshots") or []), *(index.get("revisits") or []),
+                                     *(index.get("files") or [])], config))
         near = set()
-        for url in read:
+        for url in (*read, *(r["url"] for r in kin)):
             address = url_inventory.address_of(url) or ""
             near |= {address, address.rstrip("/"), address + "/"}
         inventory["entries"] = [e for e in inventory["entries"] if e[0] in near]

@@ -133,6 +133,7 @@ async def offline_copy(p):
     await p.click("#r2-rail [data-fk='cat:emails']")
     p.check(await p.count("#r2-main .r2-row") < total, "a category filters")
     await p.fill("#r2-filter", "acme")
+    await p.pause(0.25)     # the report is drawn again once the typing pauses
     p.check(await p.count("#r2-main .r2-row"), "the search finds")
     # The list is drawn once more after the last letter: on a slow machine the
     # line aimed at was replaced under the finger.

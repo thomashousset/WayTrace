@@ -14,7 +14,7 @@ ENV_FILES = (_REPO_ROOT / ".env", Path(".env"))
 
 # Single source of truth for the tool version, surfaced in the API (/api/health,
 # OpenAPI) and injected into the frontend footer.
-APP_VERSION = "3.2.1"
+APP_VERSION = "3.3.0"
 
 
 # The most requests WayTrace sends to archive.org in any minute, burst
@@ -37,7 +37,9 @@ ARCHIVE_BOUNDS: dict[str, tuple[float, float]] = {
     "archive_rate_decrease_factor": (0.05, 0.95),
     "archive_rate_burst": (1, 50),
     "archive_global_concurrency": (1, 50),
-    "archive_retry_count": (0, 10),
+    "max_concurrent_scrapes": (1, 50),
+    "archive_request_timeout": (5, 120),
+    "archive_retry_count": (0, 3),
     "archive_hard_cooldown_base": (10, 3600),
     "archive_hard_cooldown_max": (60, 7200),
     "archive_hard_streak_reset": (60, 7200),
@@ -47,6 +49,16 @@ ARCHIVE_BOUNDS: dict[str, tuple[float, float]] = {
 }
 # The same for the disk space of the kept pages, which always has a bound.
 PAGE_CACHE_MB_BOUNDS = (10, 100_000)
+# Settings for which 0 does not mean "unlimited", with the lowest value they
+# take: MAX_ACTIVE_TOTAL=0 left every scan queued without a word, and
+# CLEANUP_INTERVAL_SECONDS=0 ran the cleanup without a pause. A floor only: a
+# value above what the Settings page offers is kept as it is.
+FLOORS: dict[str, int] = {
+    "max_active_total": 1,
+    "max_queue_total": 1,
+    "scan_timeout_seconds": 60,
+    "cleanup_interval_seconds": 60,
+}
 # setting -> (value found, value used), for the ones brought back.
 adjusted_settings: dict[str, tuple[float, float]] = {}
 
@@ -102,8 +114,9 @@ class Settings(BaseSettings):
     # running at once so the aggregate archive.org load stays low (politeness,
     # not a memory limit) and extra scans queue rather than pile on. The global
     # rate limiter above is the real ceiling regardless of this, which is why
-    # the WAITING queue can be deep (waiting jobs send archive.org nothing):
-    # launch-day traffic queues up instead of getting "service full" errors.
+    # max_queue_total, the scans running and waiting together, can be high
+    # (a waiting scan sends archive.org nothing): launch-day traffic queues
+    # up instead of getting "service full" errors.
     # The per-IP cap is only an abuse net (kept high so CGNAT users are safe).
     max_active_total: int = 1
     max_queue_total: int = 100
@@ -175,9 +188,9 @@ class Settings(BaseSettings):
     # body is selected_snapshots (max 5000 small objects); 2 MB is ample.
     max_request_body_bytes: int = 2_000_000
     archive_request_timeout: int = 60
-    # Retries of a failed capture-index request. An upper bound: the preflight
-    # and the scan never retry more than twice (once for the fallback query),
-    # whatever is set here; a lower value is obeyed (routers/scan.py).
+    # Retries of a failed capture-index request. The preflight and the scan
+    # never retry more than three times, hence the bound; a lower value is
+    # obeyed (routers/scan.py).
     archive_retry_count: int = 3
     scan_timeout_seconds: int = 3600
     # Wall-clock budget for the scrape phase. archive.org latency is erratic, so
@@ -310,19 +323,14 @@ class Settings(BaseSettings):
             adjusted_settings[info.field_name] = (v, used)
         return used
 
-    @field_validator("max_concurrent_scrapes")
+    @field_validator(*FLOORS)
     @classmethod
-    def _scrapes_bounds(cls, v: int) -> int:
-        if v < 1 or v > 50:
-            raise ValueError("max_concurrent_scrapes must be between 1 and 50")
-        return v
-
-    @field_validator("archive_request_timeout")
-    @classmethod
-    def _timeout_bounds(cls, v: int) -> int:
-        if v < 5 or v > 120:
-            raise ValueError("archive_request_timeout must be between 5 and 120")
-        return v
+    def _floors(cls, v: int, info: ValidationInfo) -> int:
+        low = FLOORS[info.field_name]
+        if v >= low:
+            return v
+        adjusted_settings[info.field_name] = (v, low)
+        return low
 
     @field_validator("cc_index_rate_per_minute", "cc_index_rate_max",
                      "cc_data_rate_per_minute", "cc_data_rate_max")

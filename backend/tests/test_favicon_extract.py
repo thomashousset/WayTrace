@@ -96,3 +96,14 @@ def test_skip_wayback_favicon():
     html = '<link rel="icon" href="/_static/images/archive.ico">'
     results = extract_favicons(html)
     assert results == []
+
+
+def test_one_icon_in_http_and_in_https_is_one_icon():
+    from services.extractor import extract_all
+    html = '<html><head><link rel="icon" href="/favicon.ico"></head><body>x</body></html>'
+    pages = [{"html": html, "url": url, "timestamp": ts} for url, ts in (
+        ("http://www.example.com/", "20150101000000"), ("https://www.example.com/", "20190101000000"),
+        ("https://example.com/", "20210101000000"))]
+    icons = extract_all(pages, "example.com")["favicons"]
+    assert len(icons) == 1 and (icons[0]["first_seen"], icons[0]["last_seen"]) == ("2015-01", "2021-01")
+    assert icons[0].get("presence") != "removed"

@@ -38,8 +38,10 @@ def _levels(html: str) -> dict[str, set[str]]:
      '{"@type":"PostalAddress","streetAddress":"12 rue de la Paix","addressLocality":"Paris"}}</script>',
      "addresses", "PIVOT"),
     ('<a href="https://acmecorp.eu.auth0.com/authorize">x</a>', "auth_providers", "PIVOT"),
-    ('<a href="https://boards.greenhouse.io/acmecorp">x</a>', "job_boards", "PIVOT"),
-    ('<a href="https://hackerone.com/acmecorp">x</a>', "bug_bounty_programs", "PIVOT"),
+    # Named after the site: another company's account a page links to is
+    # only cited, and no lead (test_cited_accounts.py).
+    ('<a href="https://boards.greenhouse.io/example">x</a>', "job_boards", "PIVOT"),
+    ('<a href="https://hackerone.com/example">x</a>', "bug_bounty_programs", "PIVOT"),
     ('<a href="https://twitter.com/AcmeFR">x</a>', "social_profiles", "PIVOT"),
     ('<a href="https://acmecorp.statuspage.io">x</a>', "status_pages", "CONTEXT"),
     ('<iframe src="https://www.youtube.com/embed/abc"></iframe>', "iframe_sources", "CONTEXT"),

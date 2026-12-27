@@ -128,8 +128,9 @@ def _label_cases() -> list[Case]:
             payment._VENDOR_PATTERNS["shopify"][1], found, _LABEL + [".myshopify.com", ".MyShopify.com"],
         ),
         _regex_case(
+            # The store number in three groups since, as recent shops have it.
             "payment.shopify.id",
-            r"cdn\.shopify\.com/s/files/1/(\d+)/(\d+)/|\b([a-z0-9][a-z0-9-]*)\.myshopify\.com\b",
+            r"cdn\.shopify\.com/s/files/1/(\d+/\d+(?:/\d+)?)/|\b([a-z0-9][a-z0-9-]*)\.myshopify\.com\b",
             I, payment._ID_PATTERNS["shopify"], first_groups,
             _LABEL + [".myshopify.com", "cdn.shopify.com/s/files/1/12/34/", "cdn"],
             examples=["a cdn.shopify.com/s/files/1/0123/4567/t/2/x.js b acme.myshopify.com",
@@ -148,7 +149,8 @@ def _label_cases() -> list[Case]:
             payment._ID_PATTERNS["lemonsqueezy"], first_groups, _LABEL + [".lemonsqueezy.com"],
         ),
         _regex_case(
-            "payment.chargebee.id", r"\b([a-z0-9][a-z0-9-]*)\.chargebee\.com\b", I,
+            # And the site on the script tag since.
+            "payment.chargebee.id", r"\b([a-z0-9][a-z0-9-]*)\.chargebee\.com\b|data-cb-site=[\"']([a-z0-9-]{3,60})[\"']", I,
             payment._ID_PATTERNS["chargebee"], first_groups, _LABEL + [".chargebee.com"],
         ),
         _regex_case(
@@ -158,11 +160,13 @@ def _label_cases() -> list[Case]:
         ),
         _regex_case(
             "support_chat.zendesk.vendor", r"\b[a-z0-9][a-z0-9-]*\.zendesk\.com\b", I,
-            support_chat._VENDOR_PATTERNS["zendesk"][2], found, _LABEL + [".zendesk.com", ".ZENDESK.COM"],
+            support_chat._VENDOR_PATTERNS["zendesk"][3], found, _LABEL + [".zendesk.com", ".ZENDESK.COM"],
         ),
         _regex_case(
             "support_chat.zendesk.id",
-            r"zdassets\.com/ekr/snippet\.js\?key=([0-9a-f-]{36})|\b([a-z0-9][a-z0-9-]*)\.zendesk\.com\b",
+            # And the key of a Zopim chat since.
+            r"zdassets\.com/ekr/snippet\.js\?key=([0-9a-f-]{36})|v2\.zopim\.com/\?([A-Za-z0-9]{20,40})(?![A-Za-z0-9])"
+            r"|\b([a-z0-9][a-z0-9-]*)\.zendesk\.com\b",
             I, support_chat._ID_PATTERNS["zendesk"], first_groups,
             _LABEL + [".zendesk.com", "zdassets.com/ekr/snippet.js?key=", "0a1b2c3d-0a1b-4c3d-8e9f-0a1b2c3d4e5f"],
             examples=["static.zdassets.com/ekr/snippet.js?key=0a1b2c3d-0a1b-4c3d-8e9f-0a1b2c3d4e5f acme.zendesk.com"],
@@ -283,7 +287,10 @@ def _prefix_cases() -> list[Case]:
             unless=lambda t: "/page-data//page-data.json" in t.lower(),
         ),
         _regex_case(
-            "email_marketing.mailchimp.id", r"list-manage\.com/[^\"'?]*\?[^\"']*\bu=([0-9a-f]{20,})", I,
+            # And the user of the connected-site script and of the pop-up form since.
+            "email_marketing.mailchimp.id",
+            r"list-manage[12]?\.com/[^\"'?]*\?[^\"']*\bu=([0-9a-f]{20,})|chimpstatic\.com/mcjs-connected/js/users/([0-9a-f]{20,})/"
+            r"|list-manage[12]?\.com[\"']\s{0,3},\s{0,3}[\"']uuid[\"']\s{0,3}:\s{0,3}[\"']([0-9a-f]{20,})", I,
             email_marketing._ID_PATTERNS["mailchimp"], first_groups,
             # Strings far shorter than the new caps (200 and 500 characters).
             ["list-manage.com/", "subscribe", "/", "?", "u=", "U=", "0123456789abcdef01234567", "&", "id=1", '"', "'", " ", "x", "b",
@@ -340,7 +347,6 @@ def _prefix_cases() -> list[Case]:
                       "<th>Name</th>\n<th colspan=2>Last modified</th>", "<a <a href=x> Parent Directory </a>"],
         )
         for name, source, current in (
-            ("parent", r"<a[^>]*>\s*Parent Directory\s*</a>", dirlist.DIRLIST_PATTERNS[3][0]),
             ("name_modified", r"<th[^>]*>\s*Name\s*</th>\s*<th[^>]*>\s*Last modified", dirlist.SECONDARY_PATTERNS[0]),
             ("name_link", r"<th[^>]*>\s*Name</a>\s*</th>", dirlist.SECONDARY_PATTERNS[1]),
         )

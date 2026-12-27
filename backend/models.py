@@ -8,7 +8,7 @@ from urllib.parse import unquote
 from typing import Literal
 
 import idna
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # These patterns end on \Z and are applied with fullmatch, and their digits
 # are written [0-9]. "$" also matches just before a trailing newline, and "\d"
@@ -24,7 +24,7 @@ IP_RE = re.compile(r"^[0-9]{1,3}(?:\.[0-9]{1,3}){3}\Z")
 
 TIMESTAMP_RE = re.compile(r"^[0-9]{14}\Z")
 WAYBACK_URL_RE = re.compile(r"^https?://[^\s]{3,2048}\Z")
-DATE_MONTH_RE = re.compile(r"^[0-9]{4}-[0-9]{2}\Z")
+DATE_MONTH_RE = re.compile(r"^[0-9]{4}-(?:0[1-9]|1[0-2])\Z")
 
 
 def _has_dot_dot_segment(url: str) -> bool:
@@ -191,6 +191,14 @@ class ScanConfig(BaseModel):
             raise ValueError("cap must be >= 1")
         return v
 
+    @model_validator(mode="after")
+    def _date_order(self) -> "ScanConfig":
+        # An inverted range kept no capture, and the scan ended "completed"
+        # and empty, read as nothing archived.
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("the date range ends before it starts")
+        return self
+
 
 class DateRange(BaseModel):
     first: str | None = None
@@ -257,6 +265,10 @@ class ScanCreateResponse(BaseModel):
     # How long scans are kept; lets the UI explain why a reused scan opens
     # instantly instead of re-scanning.
     retention_days: int | None = None
+    # True when the reused report was read by an earlier version of the
+    # extractors (its meta.extractor is not the current one): a new scan, with
+    # force, reads the pages again with this one.
+    older_reading: bool = False
 
 
 class JobStatus(BaseModel):
@@ -273,6 +285,9 @@ class JobStatus(BaseModel):
     position: int | None = None
     eta_seconds: int | None = None
     total_in_queue: int | None = None
+    # A queued scan held back by a pause of archive.org: {"seconds", "by"}
+    # (services/background_tasks.held_for).
+    held: dict[str, Any] | None = None
 
 
 class HealthResponse(BaseModel):

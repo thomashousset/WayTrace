@@ -144,3 +144,9 @@ def test_tawk_to_wrong_length_id_ignored():
     # 10-hex, not the required 24: no match.
     html = '<script src="https://embed.tawk.to/deadbeef01/default"></script>'
     assert _run(html) == []
+
+
+def test_an_intercom_app_id_in_quotes_and_a_zopim_key():
+    assert _find(_run('<script>window.intercomSettings = {"app_id":"abc12345"};</script>'), "intercom")["tenant_id"] == "abc12345"
+    key = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+    assert _find(_run(f'<script src="https://v2.zopim.com/?{key}"></script>'), "zendesk")["tenant_id"] == key

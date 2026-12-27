@@ -57,3 +57,47 @@ def test_no_component_without_a_cms_path(html):
 def test_the_time_a_cache_was_emptied_is_no_version(ver):
     html = f'<link href="/wp-content/themes/hello-elementor/style.css?ver={ver}" rel="stylesheet">'
     assert values("cms_components", html) == ["wordpress theme hello-elementor"]
+
+
+ELEMENTOR = ('<script src="/wp-includes/js/wp-embed.min.js?ver=5.9.3"></script>'
+             '<link href="/wp-content/plugins/elementor/assets/css/frontend.min.css?ver=3.6.5" rel="stylesheet">'
+             '<script src="/wp-content/plugins/elementor/assets/js/frontend.min.js?ver=3.6.5"></script>'
+             '<script src="/wp-content/plugins/elementor/assets/lib/swiper/swiper.min.js?ver=5.3.6"></script>'
+             '<script src="/wp-content/plugins/elementor/assets/lib/dialog/dialog.min.js?ver=4.9.0"></script>'
+             '<script src="/wp-content/plugins/elementor/assets/lib/waypoints/waypoints.min.js?ver=4.0.2"></script>'
+             '<script src="/wp-content/plugins/woocommerce/assets/js/frontend/woocommerce.min.js?ver=6.2.1"></script>'
+             '<script src="/wp-content/plugins/woocommerce/assets/js/jquery-blockui/jquery.blockUI.min.js'
+             '?ver=2.7.0-wc.6.2.1"></script>'
+             '<script src="/wp-content/themes/montheme/js/bootstrap.min.js?ver=3.3.7"></script>')
+
+
+def test_a_library_a_component_bundles_does_not_give_it_its_version():
+    assert set(values("cms_components", ELEMENTOR)) == {
+        "wordpress core wordpress 5.9.3", "wordpress plugin elementor 3.6.5", "wordpress plugin woocommerce 6.2.1",
+        "wordpress theme montheme"}
+
+
+def test_the_generator_gives_the_core_and_known_extensions_their_version():
+    page = ('<meta name="generator" content="WordPress 3.5.1"><meta name="generator" content="Elementor 3.10.0; '
+            'features: e_font_icon_svg"><meta name="generator" content="Joomla! 1.5 - Open Source Content Management">'
+            '<link href="/wp-content/plugins/nextgen-gallery/css/ngg.css?ver=3.5.1" rel="stylesheet">'
+            '<script src="/wp-includes/js/comment-reply.min.js?ver=3.5.1"></script>')
+    assert set(values("cms_components", page)) == {
+        "wordpress core wordpress 3.5.1", "wordpress plugin elementor 3.10.0", "joomla core joomla 1.5",
+        "wordpress plugin nextgen-gallery"}
+
+
+def test_another_site_s_wordpress_linked_from_the_page_is_not_the_target_s():
+    page = ('<a href="https://www.journal-local.example/wp-content/plugins/download-manager/dossier.pdf">presse</a>'
+            '<img src="https://www.partenaire.example/wp-content/themes/avada/logo.png">'
+            '<img src="https://i0.wp.com/example.fr/wp-content/themes/avada/logo.png">'
+            '<script src="https://cdn.partenaire.example/wp-content/plugins/revslider/rs6.min.js?ver=6.2.2"></script>')
+    assert set(values("cms_components", page)) == {"wordpress theme avada", "wordpress plugin revslider 6.2.2"}
+
+
+def test_only_the_components_with_a_version_are_a_lead():
+    from services.extractor import compute_highlights
+    page = '<link href="/wp-content/themes/acme/style.css" rel="stylesheet">'
+    # Without a version, a component is context (test_highlight_rules.py).
+    assert [h["key"] for h in compute_highlights({"cms_components": found("cms_components", page)}, "example.fr")
+            if h["category"] == "cms_components"] == ["context.cms_components"]

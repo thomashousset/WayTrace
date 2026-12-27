@@ -29,17 +29,21 @@ from . import guards, prefilter
 from .declared_links import note_mail_links
 from .helpers import (
     first_group,
-    canonicalize_phone_key,
+    national_phone_key,
     email_matches,
     bucket_key,
     is_email_excluded,
+    json_decoded,
+    json_unescaped,
     limit_nesting,
     normalize_phone,
+    owner_label,
     remove_nodes,
     phone_display,
     strip_wayback_artifacts,
     ts_to_month,
     update_entity,
+    without_code,
 )
 from .link_keys import base_of, link_key, object_key, resolve
 from .patterns import (
@@ -61,18 +65,18 @@ from .comment_credentials import iter_comments, read_comment
 from .connstring_extract import _split_userinfo, extract_connection_strings
 from .crypto_extract import extract_crypto_addresses
 from .favicon_extract import extract_favicons
-from .french_business_ids_extract import _luhn_ok, extract_french_business_ids
+from .french_business_ids_extract import HOSTS_BY_SIREN, _luhn_ok, extract_french_business_ids, siren_of
 from .hidden_fields_extract import extract_hidden_fields
 from .hosting_extract import detect_hosting
 from .iframe_extract import extract_iframe_sources
 from .internal_ips_extract import extract_internal_ips
 from .js_urls_extract import extract_js_urls
-from .labelled_phones import labelled_phones
+from .labelled_phones import _LABEL_RE, labelled_phones
 from .kept import SHOWN, count_variant, cut, keep_also, merge_kept
 from .jsonld_structured_extract import extract_jsonld_structured
 from .masked_emails import backwards, masked_emails, unescaped, unmasked
 from .meta_info_extract import extract_meta_info, extract_title
-from .page_text import PageText, page_text, quiet_tree
+from .page_text import PageText, frameless, page_text, quiet_tree
 from .outgoing_links_extract import extract_outgoing_links
 from .persons_extract import extract_persons
 from .postal_text import extract_postal_text
@@ -81,7 +85,7 @@ from .technologies_extract import extract_technologies
 from .verification_extract import extract_verification_tags
 from .assets_extract import extract_assets
 from .analytics_ids_extract import extract_analytics_ids
-from .analytics_ids_extract import _ID_DENYLIST as _TRACKER_ID_DENYLIST
+from .analytics_ids_extract import _ID_DENYLIST as _TRACKER_ID_DENYLIST, _TEMPLATE_ID_RE
 from .cookie_consent_extract import extract_cookie_consent
 from .rss_feeds_extract import extract_rss_feeds
 from .github_repos_extract import extract_github_repos
@@ -223,13 +227,6 @@ _ENDPOINT_DATA_ATTRS = (
     "data-src", "hx-get", "hx-post", "hx-put", "hx-delete", "hx-patch",
     "ng-href", "formaction",
 )
-# Assets whose src/href is worth harvesting for endpoint mining -
-# <iframe>, <script>, <link> are covered by dedicated extractors but
-# their PATHS are still valid endpoints so we re-record here.
-_ENDPOINT_ASSET_SELECTORS = (
-    "link[href]", "script[src]", "img[src]", "source[src]",
-    "video[src]", "audio[src]", "embed[src]", "object[data]",
-)
 # Inline script path harvester. Matches quoted strings that look like
 # absolute paths: e.g. fetch("/api/v1/users"), {url: '/admin/whatever'}.
 # Bounded to 200 chars to avoid a runaway match on a base64 blob.
@@ -242,9 +239,20 @@ _INLINE_URL_RE = re.compile(
 _DATE_FORMAT_SEG_RE = re.compile(r"[YMDHhmsSAaZz][YMDHhmsSAaZz:.\-\s]*")
 
 
-def _record_endpoint(ctx: ExtractionContext, raw: str) -> None:
+# A path of the Wayback Machine's own: /web/<timestamp>[im_]/... Not /web/
+# alone, which a Liferay portal or a Symfony front controller is under.
+_WAYBACK_PATH_RE = re.compile(r"/web/\d{1,14}[a-z_]{0,3}/")
+
+
+def _record_endpoint(ctx: ExtractionContext, raw: str, on_page: bool = False) -> None:
     """Canonicalise and store a path endpoint, diverting assets into the
     dedicated ``assets`` bucket so real app routes don't drown in CSS/JS noise.
+
+    ``on_page``: an address the page leads to (a link, a form, a redirect, a
+    frame), read from where the page is, as a browser does: "admin/login.asp"
+    there is /admin/login.asp, and "/login" on extranet. is extranet.'s. A
+    route on a host other than the domain and www. is known by both
+    (``host``): /login on the site and on its extranet are two routes.
     """
     if not raw:
         return
@@ -255,7 +263,7 @@ def _record_endpoint(ctx: ExtractionContext, raw: str) -> None:
     # because some templates URL-encode the leading chars.
     if _SVG_DATAURL_RE.search(raw):
         return
-    candidate = raw
+    candidate = (resolve(base_of(ctx), raw) or raw) if on_page and ctx.page_url else raw
     if candidate.startswith("//"):
         candidate = "https:" + candidate
     try:
@@ -270,7 +278,7 @@ def _record_endpoint(ctx: ExtractionContext, raw: str) -> None:
     if not path.startswith("/"):
         return
     # Drop Wayback self-references.
-    if link_domain == "web.archive.org" or path.startswith("/web/"):
+    if link_domain == "web.archive.org" or _WAYBACK_PATH_RE.match(path):
         return
     # Only record when path-only or same-domain. A dot boundary, not a bare
     # endswith: evilexample.fr is not example.fr, and its /admin/login would
@@ -282,30 +290,36 @@ def _record_endpoint(ctx: ExtractionContext, raw: str) -> None:
     # Hard-drop paths that have their own dedicated extractor.
     if path in _ENDPOINT_DROP_EXACT:
         return
+    host = link_domain if link_domain not in ("", ctx.domain, f"www.{ctx.domain}") else ""
+    key, where = (f"{host}{path}", {"host": host}) if host else (path, {})
 
     # Route asset-shaped paths to the `assets` bucket unless an allowlist
     # rule (e.g. /wp-json/, /api/) explicitly promotes them back to endpoints.
     from .assets_extract import classify_asset_path, is_asset_path
     allowlisted = _is_endpoint_allowlisted(path)
     if not allowlisted:
+        # A document a link leads to is one of linked_documents, not a file
+        # of the site as well.
+        if on_page and _DOC_EXTENSIONS.search(path) and is_asset_path(path):
+            return
         asset_type = classify_asset_path(path)
         if asset_type is not None:
             update_entity(
-                ctx.accum["assets"], path, ctx.month,
-                {"path": path, "type": asset_type},
+                ctx.accum["assets"], key, ctx.month,
+                {"path": path, "type": asset_type, **where},
             )
             return
         if is_asset_path(path):
             update_entity(
-                ctx.accum["assets"], path, ctx.month,
-                {"path": path, "type": classify_asset_path(path) or "other"},
+                ctx.accum["assets"], key, ctx.month,
+                {"path": path, "type": classify_asset_path(path) or "other", **where},
             )
             return
         # Legacy suffix filter: drop asset extensions we didn't route above
         # (e.g. .map without a known suffix hit).
         if _ENDPOINT_EXT_SKIP.search(path):
             return
-    update_entity(ctx.accum["endpoints"], path, ctx.month, {"path": path})
+    update_entity(ctx.accum["endpoints"], key, ctx.month, {"path": path, **where})
 
 
 def _cat_endpoints(ctx: ExtractionContext) -> None:
@@ -315,13 +329,17 @@ def _cat_endpoints(ctx: ExtractionContext) -> None:
     ``<form action>``. Modern SPAs declare their API surface in inline
     scripts, htmx attributes, and preload tags. we now sweep all three.
     """
-    # <a href> + <form action>
-    for node in ctx.tree.css("a[href]"):
-        _record_endpoint(ctx, node.attributes.get("href", ""))
+    # <a href>, <area href> (the zones of an image map), <form action> and
+    # <frame src>, from where the page is.
+    for node in ctx.tree.css("a[href], area[href], frame[src]"):
+        _record_endpoint(ctx, node.attributes.get("href") or node.attributes.get("src") or "", on_page=True)
     for node in ctx.tree.css("form[action]"):
         action = (node.attributes.get("action") or "").strip()
-        if action and action != "#" and action.startswith("/"):
-            _record_endpoint(ctx, action)
+        if action and action != "#":
+            _record_endpoint(ctx, action, on_page=True)
+    # The pages a page of frames shows (_extract_page kept its tree).
+    for node in ctx.cache.get("framed_tree", ctx.tree).css("frame[src]"):
+        _record_endpoint(ctx, node.attributes.get("src") or "", on_page=True)
 
     # Asset selectors (link/script/img/media) are handled by extract_assets,
     # so _cat_endpoints no longer double-records them. Real endpoint paths
@@ -335,7 +353,7 @@ def _cat_endpoints(ctx: ExtractionContext) -> None:
         content = node.attributes.get("content") or ""
         m = re.search(r"url\s*=\s*([^;]+)", content, re.IGNORECASE)
         if m:
-            _record_endpoint(ctx, m.group(1).strip().strip("'\""))
+            _record_endpoint(ctx, m.group(1).strip().strip("'\""), on_page=True)
 
     # data-*/htmx attributes on arbitrary elements.
     for node in ctx.tree.css("*"):
@@ -352,6 +370,7 @@ def _cat_endpoints(ctx: ExtractionContext) -> None:
         body = node.text() or ""
         if len(body) > 200_000:
             continue
+        body = json_unescaped(body)
         for m in _INLINE_URL_RE.finditer(body):
             cand = m.group(1)
             # Date/time format strings ("/YYYY/MM/DD", "/DD/MM/YYYY hh:mm") are a
@@ -430,6 +449,10 @@ def _whole_emails(txt: str):
 # How far back a URL's "://" is looked for before an address-shaped match.
 _URL_USERINFO_LOOKBACK = 300
 _URL_RUN_END = frozenset("\"'<>`")
+# jdbc:oracle:thin:crm/ just before, with the start of the password when it
+# has a character an address does not ("Pa$$w0rd"): the password of an Oracle
+# login.
+_ORACLE_LOGIN_RE = re.compile(r"jdbc:oracle:(?:thin|oci8?):[A-Za-z0-9_$#.\-]{1,60}/[^\s\"'<>@/`]{0,120}", re.IGNORECASE)
 
 
 def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
@@ -439,12 +462,16 @@ def _in_url_userinfo(txt: str, start: int, address: str) -> bool:
     ``https://deploy:S3cret@staging.acme.fr/`` and
     ``mysql://root:S3cret@db.acme.fr/prod`` both read as the mailbox
     ``s3cret@...``: the password came out, lowercased, as an email address.
+    So did the password of an Oracle login, ``jdbc:oracle:thin:crm/S3cret@db``.
     The URL is rebuilt from its ``://`` to the end of the match and split the
     way the connection-string masker splits it; the match is a credential when
     its ``@`` is the one that closes the userinfo, or stands before it.
     ``mailto://`` is the one scheme whose authority really is a mailbox.
     """
-    look = txt[max(0, start - _URL_USERINFO_LOOKBACK):start]
+    look = json_unescaped(txt[max(0, start - _URL_USERINFO_LOOKBACK):start])
+    oracle = look.lower().rfind("jdbc:oracle:")
+    if oracle != -1 and _ORACLE_LOGIN_RE.fullmatch(look, oracle):
+        return True
     i = look.rfind("://")
     if i == -1:
         return False
@@ -471,6 +498,15 @@ def _sample_emails(text: str) -> set[str]:
         return found
     low, shown = prefilter.lowered(text), "\n".join(fields).lower()
     return {address for address in list(found)[:50] if low.count(address) == shown.count(address)}
+
+
+def _decoded(ctx: ExtractionContext) -> str:
+    """The text of the page to read names and addresses in (json_decoded),
+    decoded once for the categories that do."""
+    text = ctx.cache.get("json_decoded")
+    if text is None:
+        text = ctx.cache["json_decoded"] = json_decoded(ctx.raw_text)
+    return text
 
 
 def _cat_emails(ctx: ExtractionContext) -> None:
@@ -510,9 +546,11 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     mirrors = {address[::-1] for address in turned}
     for address in turned:
         _emit(address)
-    # 1 + 2: plain + entity-decoded pass (the same text on a page without one)
-    decoded_page = _html_unescape.unescape(ctx.raw_text)
-    for txt in (ctx.raw_text,) if decoded_page == ctx.raw_text else (ctx.raw_text, decoded_page):
+    # 1 + 2: plain + entity-decoded pass (the same text on a page without
+    # one), the escapes of a string undone: "\ncontact@" is contact@.
+    text = _decoded(ctx)
+    decoded_page = _html_unescape.unescape(text)
+    for txt in (text,) if decoded_page == text else (text, decoded_page):
         for m in _whole_emails(txt):
             if m.group().lower() in mirrors or _in_url_userinfo(txt, m.start(), m.group()):
                 continue
@@ -525,11 +563,11 @@ def _cat_emails(ctx: ExtractionContext) -> None:
     # 3b: an "@" written as %40, \u0040 or \x40 (mailto links, JSON). The
     # escapes are decoded on a copy and only the addresses that hold such an
     # escape are taken from it.
-    if EMAIL_ESCAPED_AT_RE.search(ctx.raw_text):
-        decoded_text = EMAIL_ESCAPED_AT_RE.sub("@", ctx.raw_text)
+    if EMAIL_ESCAPED_AT_RE.search(text):
+        decoded_text = EMAIL_ESCAPED_AT_RE.sub("@", text)
         decoded_text = re.sub(r"%2[eE]|\\u002[eE]|\\x2[eE]", ".", decoded_text)
         for m in _whole_emails(decoded_text):
-            if m.group() not in ctx.raw_text and not _in_url_userinfo(decoded_text, m.start(), m.group()):
+            if m.group() not in text and not _in_url_userinfo(decoded_text, m.start(), m.group()):
                 _emit(m.group())
     # 4: [at]/[dot] textual obfuscation. scan visible_text only to reduce
     # FPs on raw HTML attributes. Additionally require the reassembled
@@ -619,19 +657,26 @@ _FR_PHONE_DIGITS_RE = re.compile(r"^(?:\+?33|0)[1-79]\d{8}$")
 
 # A French number, the way the French write it: 01 42 68 53 00, 01.42.68.53.00,
 # 01-42-68-53-00, 01/42/68/53/00, 0142685300, +33 1 42 68 53 00,
-# +33 (0)1 42 68 53 00, 0033 1 42 68 53 00. The national part is either
+# +33 (0)1 42 68 53 00, 0033 1 42 68 53 00, (+33) 1 42 68 53 00, 00 33 1 42
+# 68 53 00, (0)1 42 68 53 00. The national part is either
 # bare or separated between every pair: "01 02 2020" cannot be read as
 # 01 02 20 20. It runs before the generic pattern, which knew none of the
 # dotted forms (every match holding a dot was dropped as a decimal), read
 # the "(0)" form as its last eight digits, and needs separators.
 _FR_PHONE_RE = re.compile(
     r"(?<![\w.,+/\-])"
-    r"(?P<prefix>(?:\+|00)33[\s.\-]?(?:\(0\)[\s.\-]?)?|0)"
+    r"(?P<prefix>(?:\(?(?:\+|00\s?)33\)?|\(33\))[\s.\-]?(?:\(0\)[\s.\-]?)?|(?<!\d )\(0\)\s?|0)"
     r"[1-9](?P<sep>\d{8}|(?:[\s.\-/]\d{2}){4})"
     r"(?!\d|[.\-/]\d)"
 )
-# Freephone and shared-cost numbers written in threes: 0 800 123 456.
-_FR_SPECIAL_PHONE_RE = re.compile(r"(?<![\w.,+/\-])0\s?8\d{2}(?:[\s.]\d{3}){2}(?!\d|[.\-/]\d)")
+# Freephone and shared-cost numbers written in threes or in pairs: 0 800 123
+# 456, 0 800 12 34 56.
+_FR_SPECIAL_PHONE_RE = re.compile(
+    r"(?<![\w.,+/\-])0\s?8\d{2}(?:(?:[\s.]\d{3}){2}|(?:[\s.]\d{2}){3})(?!\d|[.\-/]\d)")
+# Another country's number with its trunk "(0)", +32 (0)2 555 01 02: read
+# whole, or the generic pattern keeps its tail as a second number.
+_TRUNK_ZERO_PHONE_RE = re.compile(
+    r"(?<![\w.,+/\-])(?:\+|00\s?)(?!33)[1-9]\d{0,2}[\s.\-]?\(0\)[\s.\-]?[1-9](?:[\s.\-]?\d){6,10}(?!\d|[.\-/]\d)")
 
 # A dotted number other than French is kept in one shape only, the North
 # American 800.555.1234, and next to a keyword: elsewhere dots are decimals.
@@ -642,16 +687,37 @@ _PHONE_NEVER_RE = (
     # A date: 03 04 2021, 12-05-2021, 2021/05/12, 2023-45-678901 (an order).
     re.compile(r"^\d{2}[\s\-/.]\d{2}[\s\-/.](?:19|20)\d{2}$"),
     re.compile(r"^(?:19|20)\d{2}[\s\-/.]\d{1,2}[\s\-/.]"),
-    # Two years: "mobile first since 2012 2013".
-    re.compile(r"^(?:19|20)\d{2}[\s\-/.](?:19|20)\d{2}$"),
+    # Years: "mobile first since 2012 2013", archives 2021 2020 2019.
+    re.compile(r"^(?:19|20)\d{2}(?:[\s\-/.](?:19|20)\d{2})+$"),
     # No country code starts +0, and a North American area code never starts
     # with 0 or 1: "+10 20 30 40 points" is a score.
     re.compile(r"^\+(?:0|1[\s\-.]?\(?[01])"),
 )
 # Identifiers that precede a number: SIREN, SIRET, VAT, company register.
+# "Immatriculée au Registre du Commerce et des Sociétés de Quimper sous le
+# numéro 512 340 084" puts the number far from the words.
 _BUSINESS_ID_CONTEXT_RE = re.compile(
-    r"\b(?:SIRE[NT]|R\.?\s?C\.?\s?S\.?|TVA|VAT|APE|NAF|capital)\b", re.IGNORECASE)
-_BUSINESS_ID_WINDOW = 40
+    r"\b(?:SIRE[NT]|R\.?\s?C\.?\s?S\.?|TVA|VAT|APE|NAF|capital|registre du commerce|immatricul\w{1,4}|inscrite?)\b",
+    re.IGNORECASE)
+_BUSINESS_ID_WINDOW = 90
+# Eleven digits: FR 71 512 340 084, a VAT number; 53 35 08765 35 after
+# "déclaration d'activité", the number of a training body.
+_VAT_START_RE = re.compile(r"\bFR[\s.]?$")
+_TRAINING_ID_RE = re.compile(r"d\wclaration d['’ ]activit\w", re.IGNORECASE)
+# "Königstraße 12 70173 Stuttgart", "8 mai 1945 38100 Grenoble": a house
+# number or a year, then a postal code.
+_HOUSE_THEN_CODE_RE = re.compile(r"^[1-9]\d{0,3}\s\d{5}$")
+# "Capital de 10 069 020 €": a sum.
+_MONEY_AFTER_RE = re.compile(r"\s{0,3}(?:€|euros?\b|EUR\b)", re.IGNORECASE)
+
+
+def _counts_up(raw: str) -> bool:
+    """36 38 40 42 44: sizes, or any list that counts by one step."""
+    groups = raw.split()
+    if len(groups) < 4 or any(len(g) != 2 or not g.isdigit() for g in groups):
+        return False
+    steps = {int(b) - int(a) for a, b in zip(groups, groups[1:])}
+    return len(steps) == 1 and 0 not in steps
 
 
 def _placeholder_phone(digits: str) -> bool:
@@ -671,6 +737,10 @@ def _placeholder_phone(digits: str) -> bool:
 def _looks_like_business_id(text: str, start: int, digits: str) -> bool:
     """A SIREN or SIRET printed after its name ("RCS Nîmes B 732 829 320") is
     not a phone, though it has a phone's shape."""
+    if len(digits) == 11:
+        return "1" <= text[start:start + 1] <= "9" and bool(
+            _VAT_START_RE.search(text[max(0, start - 4):start])
+            or _TRAINING_ID_RE.search(text, max(0, start - 120), start))
     if len(digits) not in (9, 14):
         return False
     if not _BUSINESS_ID_CONTEXT_RE.search(text, max(0, start - _BUSINESS_ID_WINDOW), start):
@@ -701,6 +771,21 @@ _PHONE_EXTENSION_RE = re.compile(r"(?<!\s)\s*(?:ext\.?|x|poste)\s*\d{1,5}$", re.
 _PHONE_FOREIGN_CHAR_RE = re.compile(r"[^\d\s.\-()+/]")
 
 
+def _phone_key(ctx: ExtractionContext, raw: str, digits_only: str) -> str:
+    """The key of a number read on this page: helpers.national_phone_key, with
+    the language the page declares."""
+    if "lang" not in ctx.cache:
+        root = ctx.tree.css_first("html")
+        ctx.cache["lang"] = (root.attributes.get("lang") if root else "") or ""
+    key = national_phone_key(digits_only, raw, ctx.domain, ctx.cache["lang"])
+    # One number of the page, one key: "01 42 68 53 00" and tel:0142685300 on
+    # a page in German keep the key the number got first.
+    known = ctx.cache.get("phones", {}).get(key[-8:])
+    if known and known[-9:] == key[-9:] and {known[:-9], key[:-9]} == {"0", "33"}:
+        return known
+    return key
+
+
 def _keep_phone(ctx: ExtractionContext, raw: str, normalized: str, key: str) -> None:
     ctx.cache.setdefault("phones", {}).setdefault(key[-8:], key)
     update_entity(
@@ -727,7 +812,7 @@ def _emit_phone(ctx: ExtractionContext, raw: str) -> None:
         return
     if _placeholder_phone(digits_only) or any(p.search(raw) for p in _PHONE_NEVER_RE):
         return
-    _keep_phone(ctx, raw, normalized, canonicalize_phone_key(digits_only))
+    _keep_phone(ctx, raw, normalized, _phone_key(ctx, raw, digits_only))
 
 
 def _cat_phones(ctx: ExtractionContext) -> None:
@@ -743,7 +828,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
 
     def _record(raw: str) -> None:
         normalized = normalize_phone(raw)
-        _keep_phone(ctx, raw, normalized, canonicalize_phone_key(re.sub(r"[^\d]", "", normalized)))
+        _keep_phone(ctx, raw, normalized, _phone_key(ctx, raw, re.sub(r"[^\d]", "", normalized)))
 
     # French numbers first, in every way they are written; the generic
     # pattern below skips what they already cover.
@@ -766,6 +851,9 @@ def _cat_phones(ctx: ExtractionContext) -> None:
                 continue
             taken.append(match.span())
             _record(raw)
+    for match in _TRUNK_ZERO_PHONE_RE.finditer(text):
+        taken.append(match.span())
+        _record(match.group())
 
     taken.sort()
     taken_starts = [a for a, _b in taken]
@@ -798,7 +886,10 @@ def _cat_phones(ctx: ExtractionContext) -> None:
         # cannot read; the tail alone is a wrong number.
         if (raw.startswith("+") and before[-1:].isalnum()) or before.rstrip().endswith("/"):
             continue
-        if _looks_like_business_id(text, match.start(), digits_only):
+        if _looks_like_business_id(text, match.start(), digits_only) or _counts_up(raw):
+            continue
+        if ((_HOUSE_THEN_CODE_RE.match(raw) and not _LABEL_RE.search(text[max(0, match.start() - 45):match.start()]))
+                or _MONEY_AFTER_RE.match(text, match.end())):
             continue
         # Accept unconditionally if the match carries its own signal
         # (international prefix, parenthesised area code, or a strict
@@ -811,7 +902,7 @@ def _cat_phones(ctx: ExtractionContext) -> None:
         )
         if not has_signal and not _has_phone_context(text, match.start()):
             continue
-        _keep_phone(ctx, raw, normalized, canonicalize_phone_key(digits_only))
+        _keep_phone(ctx, raw, normalized, _phone_key(ctx, raw, digits_only))
 
     # Phones from <a href="tel:..."> always count. the scheme itself is
     # explicit intent.
@@ -976,7 +1067,8 @@ def _cat_subdomains(ctx: ExtractionContext) -> None:
     whose scrape failed (html=None) never reach this function.
     """
     subdomain_re = _get_subdomain_re(ctx.domain)
-    raw_text = ctx.raw_text
+    # "\nwww.acme.example", "\u002Fapi.acme.example": the escapes of a string undone.
+    raw_text = _decoded(ctx)
 
     # 1. Text-based extraction (preserves original FP guards). Inline JS
     # strings like '"url":"https://api.x.com/v2"' fall out of this branch
@@ -1107,7 +1199,7 @@ def _is_placeholder_id(tid: str) -> bool:
     tracker extractor covers the same identifiers and must agree, otherwise the
     same placeholder is dropped in one module and leaks into the other.
     """
-    if tid in _TRACKER_ID_DENYLIST:
+    if tid in _TRACKER_ID_DENYLIST or _TEMPLATE_ID_RE.match(tid):
         return True
     body = tid.split("-", 1)[-1].replace("-", "")
     return bool(body) and set(body.upper()) == {"X"}
@@ -1141,26 +1233,55 @@ _SOCIAL_EXCLUDE_HANDLES = {
 # purpose: a Twitter account literally named "features" is still a real
 # handle, so these must not leak into the global exclude set.
 _SOCIAL_RESERVED_BY_PLATFORM = {
+    # The routes of the code hosts, and the groups of GitLab, Atlassian,
+    # Docker and npm themselves (gitlab.com/pages/hugo, the examples of GitLab
+    # Pages). "library" holds the official images of Docker Hub.
+    "gitlab": {
+        "users", "groups", "projects", "dashboard", "admin", "api", "snippets", "profile",
+        "public", "uploads", "assets", "oauth", "gitlab-org", "gitlab-com", "pages", "gitlab-examples",
+    },
+    "bitbucket": {
+        "account", "dashboard", "repo", "product", "blog", "support", "snippets", "site",
+        "socialauth", "atlassian", "tutorials", "features", "plans",
+    },
+    "npm": {"create", "npm"},
+    "docker": {"library", "docker"},
     "github": {
         "features", "pricing", "marketplace", "topics", "sponsors",
         "enterprise", "codespaces", "collections", "trending", "readme",
         "security", "customer-stories", "team", "pulls", "issues", "new",
         "orgs", "organizations", "apps", "join", "pricing", "contact",
-        "site", "events", "resources", "solutions", "mobile", "git-guides",
+        "site", "events", "resources", "solutions", "mobile", "git-guides", "articles",
     },
-    "instagram": {"reel", "reels", "stories", "tv", "accounts", "directory"},
+    "instagram": {"reel", "reels", "stories", "tv", "accounts", "directory", "legal"},
     "facebook": {
         "tr", "pages", "groups", "events", "watch", "gaming",
         "profile.php", "marketplace", "bookmarks",
+        "media", "reel", "fbml", "full_data_use_policy", "cookies",
         # Routes taken for pages: people/<name>/<id>, the hashtag and help
         # pages, a short link (l.php), the Graph API version (v2.8).
         "people", "hashtag", "policy", "policies", "legal", "help", "business",
         "ads", "login", "photo", "photos", "video", "videos", "notes", "l",
     },
-    "twitter": {"home", "hashtag", "messages", "compose", "tos", "privacy"},
+    "twitter": {"home", "hashtag", "messages", "compose", "tos", "privacy",
+                "account", "articles", "download", "jobs", "personalization", "statuses"},
     "x": {"home", "hashtag", "messages", "compose"},
     "pinterest": {"pin", "search", "categories", "ideas", "today", "business"},
+    "telegram": {"addstickers", "addemoji", "addtheme", "proxy", "socks", "setlanguage", "login", "iv"},
 }
+# The hosts of a platform that show an account. help., support., policy.,
+# pic., graph., docs., developers., business. and the like hold the
+# platform's own pages: a cookie policy that links to them names no account.
+_PROFILE_HOST_RE = re.compile(
+    r"(?:www\.)?(?:(?:m|mobile|mbasic|web|touch|gist|raw|music|[a-z]{2}(?:-[a-z]{2,4})?)\.)?", re.IGNORECASE)
+# A language as first segment: twitter.com/en/privacy, facebook.com/fr_FR/,
+# x.com/fr. On GitHub two letters before a "/" are a user (github.com/tj/x).
+# Only the forms of a locale: la_cave or le_mag are accounts.
+_LANGUAGE_ROUTES = frozenset(("twitter", "x", "facebook", "instagram", "pinterest"))
+_LANGUAGES = frozenset(("fr", "en", "de", "es", "it", "pt", "nl"))
+_LANGUAGE_RE = re.compile(r"[a-z]{2}_[A-Z]{2}|[a-z]{2}-(?:[a-z]{2}|hans|hant)")
+# What follows a language: a page (/privacy, /tos), not a trailing "/" or a tweet.
+_LANGUAGE_PAGE_RE = re.compile(r"/(?!status/)[A-Za-z]")
 
 
 # LinkedIn falls back to an opaque "ACoA…" member identifier when a
@@ -1182,6 +1303,16 @@ _HANDLE_TRAILING_RE = re.compile(r"[.,;:]+$")
 _LINKEDIN_PUB_TAIL_RE = re.compile(r"(?:/[0-9a-z]{1,3}){1,3}", re.IGNORECASE)
 _LINKEDIN_SEGMENT_RE = re.compile(r"linkedin\.com/([a-z]+)/", re.IGNORECASE)
 _YOUTUBE_SEGMENT_RE = re.compile(r"youtube\.com/(channel/|@|user/|c/)", re.IGNORECASE)
+# The code hosts a library names its author on, in the banner of a script.
+_CODE_HOSTS = frozenset({"github", "gitlab", "bitbucket", "npm"})
+# Read only where the instance reads the personal-data categories
+# (registry.switched_off): a contributor of Google Maps is a reviewer.
+_PERSONAL_PLATFORMS = frozenset({"google_maps"})
+# A photo under a Creative Commons licence is credited to the account of its
+# author ('"Sunset" by <a href=flickr.com/photos/<nsid>>J. Martin</a> is
+# licensed under CC BY 2.0'): a photographer, not the site.
+_LICENCE_RE = re.compile(r"creative ?commons|\bCC[ \-]BY\b", re.IGNORECASE)
+_CREDIT_WINDOW = 200
 
 
 def _host_is_a_path_segment(text: str, start: int) -> bool:
@@ -1203,8 +1334,17 @@ def _cat_social_profiles(ctx: ExtractionContext) -> None:
 _ESCAPED_URL_RE = re.compile(r"https?:\\/\\/[^\s\"'<>]{4,300}")
 
 
-def _read_social_profiles(ctx: ExtractionContext, text: str) -> None:
+def _read_social_profiles(ctx: ExtractionContext, page: str) -> None:
+    bare = None
     for platform, pattern in SOCIAL_PATTERNS.items():
+        if platform in _PERSONAL_PLATFORMS and _registry.personal() & _registry.switched_off():
+            continue
+        text = page
+        # The author of a library is named in its banner, in the code of a
+        # script: that account is not the site's.
+        if platform in _CODE_HOSTS and pattern.search(page):
+            bare = without_code(page) if bare is None else bare
+            text = bare
         for match in pattern.finditer(text):
             handle = _HANDLE_TRAILING_RE.sub("", match.group(1).rstrip("/"))
             if not handle or len(handle) < 2:
@@ -1218,17 +1358,26 @@ def _read_social_profiles(ctx: ExtractionContext, text: str) -> None:
             host_start = match.start()
             while host_start > 0 and (text[host_start - 1].isalnum() or text[host_start - 1] in ".-"):
                 host_start -= 1
-            if _host_is_a_path_segment(text, host_start):
+            if _host_is_a_path_segment(text, host_start) or not _PROFILE_HOST_RE.fullmatch(text, host_start, match.start()):
+                continue
+            if platform in _LANGUAGE_ROUTES and (
+                    handle.lower() in _LANGUAGES or _LANGUAGE_RE.fullmatch(handle)
+                    or (len(handle) == 2 and _LANGUAGE_PAGE_RE.match(text, match.end()))):
                 continue
             reserved = _SOCIAL_RESERVED_BY_PLATFORM.get(platform)
             if reserved and handle.lower() in reserved:
                 continue
             if platform == "linkedin" and _LINKEDIN_ANON_HANDLE_RE.match(handle):
                 continue
+            if platform == "flickr" and _LICENCE_RE.search(
+                    text, max(0, match.start() - _CREDIT_WINDOW), match.end() + _CREDIT_WINDOW):
+                continue
             # One account on twitter.com and on x.com: one profile, under the
             # platform name and URL it was first seen with.
             key = f"{'twitter' if platform == 'x' else platform}:{handle.lower()}"
             yt = _YOUTUBE_SEGMENT_RE.search(match.group(0)) if platform == "youtube" else None
+            # The address up to the account, as the page wrote it.
+            head = text[match.start():match.start(1)]
             url_map = {
                 "twitter": f"https://twitter.com/{handle}",
                 "x": f"https://x.com/{handle}",
@@ -1243,6 +1392,18 @@ def _read_social_profiles(ctx: ExtractionContext, text: str) -> None:
                 "snapchat": f"https://snapchat.com/add/{handle}",
                 "discord": f"https://discord.gg/{handle}",
                 "pinterest": f"https://pinterest.com/{handle}",
+                "google_plus": f"https://plus.google.com/{handle}",
+                "google_maps": f"https://www.google.com/maps/contrib/{handle}",
+                # The language of the page (/fr/company/) and the kind of npm
+                # account (~user, org/name) are part of the address.
+                "viadeo": f"https://{head}{handle}",
+                "npm": f"https://{head}{handle}",
+                "xing": f"https://www.xing.com/companies/{handle}",
+                "flickr": f"https://www.flickr.com/photos/{handle}",
+                "gitlab": f"https://gitlab.com/{handle}",
+                "bitbucket": f"https://bitbucket.org/{handle}",
+                "docker": f"https://hub.docker.com/u/{handle}",
+                "bluesky": f"https://bsky.app/profile/{handle}",
             }
             if platform == "linkedin":
                 # The kind of page is part of the address: a school, a
@@ -1282,7 +1443,10 @@ def _bucket_url(raw: str) -> str:
     """The URL as the page meant it: JSON "\\/" and "&amp;" undone, trailing
     punctuation dropped, the host in lowercase and nothing else. Object keys
     and signatures are case-sensitive: the whole value used to be lowercased,
-    so B.png and b.png were one object and a signed URL no longer worked."""
+    so B.png and b.png were one object and a signed URL no longer worked.
+    A template literal stops at its first "${": the key a script fills in
+    (`.../${e.key}`) changes with each build, the object does not."""
+    raw = raw.split("${", 1)[0]
     url = _BUCKET_TRAILING_RE.sub("", raw.replace("\\/", "/").replace("&amp;", "&"))
     cut = len(url)
     for stop in "/?#":
@@ -1302,6 +1466,11 @@ def _cat_cloud_buckets(ctx: ExtractionContext) -> None:
                           {"value": url, "bucket": bucket_key(url)})
 
 
+# The prefixes of the AWS ids that are no access key (IAM user, role, group,
+# instance profile, managed policy, version, certificate).
+_AWS_IDS = ("AIDA", "AROA", "AGPA", "AIPA", "ANPA", "ANVA", "ASCA")
+
+
 # Some "API keys" are designed to be public (frontend SDK keys, OAuth
 # client IDs paired with a server-side secret). They still pivot. they
 # tell you which Stripe account / Google project the operator owns -
@@ -1314,6 +1483,14 @@ def _api_key_tier(key_type: str, value: str) -> str:
         # The legacy DSN with its secret key writes events as the project.
         return "secret"
     if key_type == "NewRelic" and value.startswith("NRJS-"):
+        return "public"
+    if key_type in ("Zapier_Webhook", "Make_Webhook"):
+        # Most often the action of a form: there to be sent to.
+        return "public"
+    if key_type == "Twilio" or key_type == "AWS" and value.startswith(_AWS_IDS):
+        # An account or API key SID, the id of an IAM user, role, group,
+        # profile, policy or certificate: it names, it opens nothing. The
+        # access keys (AKIA, ASIA) and the bearer tokens (ABIA) stay secret.
         return "public"
     if key_type in ("Google_API", "Google_OAuth_Client", "Mapbox", "Sentry_DSN"):
         # Mapbox pk.* and Sentry DSNs are designed to ship to the
@@ -1551,7 +1728,7 @@ _DOC_EXTENSIONS = re.compile(
 
 def _cat_linked_documents(ctx: ExtractionContext) -> None:
     seen: set[str] = set()
-    for node in ctx.tree.css("a[href]"):
+    for node in ctx.tree.css("a[href], area[href]"):
         # Some malformed pages return None from the attribute getter even
         # though `[href]` was the selector. guard with `or ""`.
         href = (node.attributes.get("href") or "").strip()
@@ -1693,7 +1870,8 @@ def _cat_html_comments(ctx: ExtractionContext) -> None:
 
 
 def _cat_meta_info(ctx: ExtractionContext) -> None:
-    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx), secrets=ctx.cache.get("secrets", ()))
+    extract_meta_info(ctx.tree, ctx.month, ctx.accum, base_url=base_of(ctx), secrets=ctx.cache.get("secrets", ()),
+                      page_url=ctx.page_url)
 
 
 def _cat_html_titles(ctx: ExtractionContext) -> None:
@@ -1753,7 +1931,13 @@ def _record_link(ctx: ExtractionContext, category: str, link: dict) -> None:
 
 
 def _cat_iframe_sources(ctx: ExtractionContext) -> None:
-    for iframe in extract_iframe_sources(ctx.html, tree=ctx.tree):
+    found = extract_iframe_sources(ctx.html, tree=ctx.tree, domain=ctx.domain)
+    # A page of frames is read as its <noframes>: its <frame>s are in the tree
+    # as parsed, where the frames of a partner are found.
+    framed = ctx.cache.get("framed_tree")
+    if framed is not None:
+        found += extract_iframe_sources(ctx.html, tree=framed, domain=ctx.domain)
+    for iframe in found:
         _record_link(ctx, "iframe_sources", iframe)
 
 
@@ -1774,7 +1958,8 @@ def _cat_crypto_addresses(ctx: ExtractionContext) -> None:
 
 def _cat_favicons(ctx: ExtractionContext) -> None:
     for fav in extract_favicons(ctx.html, tree=ctx.tree, page_url=ctx.page_url):
-        update_entity(ctx.accum["favicons"], fav["url"], ctx.month, fav)
+        # One icon in http and in https, with www. or without: not a new one.
+        update_entity(ctx.accum["favicons"], link_key(fav["url"]), ctx.month, fav)
 
 
 def _cat_outgoing_links(ctx: ExtractionContext) -> None:
@@ -1783,12 +1968,26 @@ def _cat_outgoing_links(ctx: ExtractionContext) -> None:
 
 
 def _cat_hosting(ctx: ExtractionContext) -> None:
-    for host in detect_hosting(ctx.raw_text, headers=ctx.response_headers):
+    try:
+        page_host = urlparse(ctx.page_url).hostname or ""
+    except ValueError:
+        page_host = ""
+    for host in detect_hosting(ctx.raw_text, headers=ctx.response_headers, host=page_host):
         update_entity(ctx.accum["hosting"], host["provider"], ctx.month, host)
 
 
+# The French typography puts a hard space between the groups of a number.
+_HARD_SPACE_RE = re.compile(r"&(?:nbsp|#160|#[xX]0*[aA]0|#8239|#[xX]202[fF]);|[\u00a0\u202f]")
+
+
 def _cat_french_business_ids(ctx: ExtractionContext) -> None:
-    for entity in extract_french_business_ids(ctx.raw_text):
+    # The name of the site, not its extension: a site in .ovh is not OVH's.
+    owner = owner_label(ctx.domain)
+    for entity in extract_french_business_ids(_HARD_SPACE_RE.sub(" ", ctx.raw_text)):
+        # The host the legal notice names, unless the site is the host's.
+        host = HOSTS_BY_SIREN.get(siren_of(entity)) if entity["type"] in ("siren", "siret", "tva_fr", "rcs") else None
+        if host and owner not in host:
+            continue
         update_entity(
             ctx.accum["french_business_ids"], entity["value"], ctx.month, entity,
         )
@@ -1814,7 +2013,7 @@ def _cat_http_headers(ctx: ExtractionContext) -> None:
 # give each the context it reads. The registry (core_categories.py) names
 # every page extractor of the older categories as "extract:_cat_<category>".
 def _cat_assets(ctx: ExtractionContext) -> None:
-    extract_assets(ctx.tree, ctx.month, ctx.accum)
+    extract_assets(ctx.tree, ctx.month, ctx.accum, base=base_of(ctx) if ctx.page_url else "", domain=ctx.domain)
 
 
 def _cat_analytics_ids(ctx: ExtractionContext) -> None:
@@ -1841,20 +2040,22 @@ def _cat_pgp_keys(ctx: ExtractionContext) -> None:
     extract_pgp_keys(ctx.tree, ctx.raw_text, ctx.month, ctx.accum)
 
 
+# The domain tells an account the page only cites from the site's own
+# (helpers.is_cited); a script file cites nobody.
 def _cat_bug_bounty_programs(ctx: ExtractionContext) -> None:
-    extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum)
+    extract_bug_bounty_programs(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_captcha_providers(ctx: ExtractionContext) -> None:
-    extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum)
+    extract_captcha_providers(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_status_pages(ctx: ExtractionContext) -> None:
-    extract_status_pages(ctx.raw_text, ctx.month, ctx.accum)
+    extract_status_pages(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_job_boards(ctx: ExtractionContext) -> None:
-    extract_job_boards(ctx.raw_text, ctx.month, ctx.accum)
+    extract_job_boards(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_auth_providers(ctx: ExtractionContext) -> None:
@@ -1862,15 +2063,15 @@ def _cat_auth_providers(ctx: ExtractionContext) -> None:
 
 
 def _cat_support_chat(ctx: ExtractionContext) -> None:
-    extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
+    extract_support_chat(ctx.raw_text, ctx.month, ctx.accum, domain=None if ctx.file else ctx.domain)
 
 
 def _cat_email_marketing(ctx: ExtractionContext) -> None:
-    extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum)
+    extract_email_marketing(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_payment_processors(ctx: ExtractionContext) -> None:
-    extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum)
+    extract_payment_processors(ctx.raw_text, ctx.month, ctx.accum, None if ctx.file else ctx.domain)
 
 
 def _cat_mobile_apps(ctx: ExtractionContext) -> None:
@@ -1938,18 +2139,23 @@ def _extract_page(
     guard: guards.PageGuard,
     file: str | None = None,
 ) -> None:
+    framed = None
     if file is None:
         html = strip_wayback_artifacts(html)
-        tree = HTMLParser(limit_nesting(html))
+        framed = HTMLParser(limit_nesting(html))
+        # A page of frames: the categories read its <noframes>, the
+        # endpoints its <frame>s too.
+        tree = frameless(html, framed)
     else:
         # Not markup: nothing of it goes through the parser of the pages.
         tree = HTMLParser("")
-    # The DOM extractors read the whole tree; the regexes a bounded text.
+    # The DOM extractors read the whole tree; the regexes a bounded text,
+    # with the "\/" of a page's or a script's JSON written "/".
     html = guards.regex_text(html)
     ctx = ExtractionContext(
         tree=tree,
-        raw_text=html,
-        visible_text=guards.regex_text(tree.text(separator=" ")),
+        raw_text=json_unescaped(html) if file in (None, file_reader.SCRIPT) else html,
+        visible_text=json_unescaped(guards.regex_text(tree.text(separator=" "))),
         domain=domain,
         month=ts_to_month(timestamp),
         accum=accum,
@@ -1958,6 +2164,8 @@ def _extract_page(
         response_headers=response_headers if file is None else None,
         file=file,
     )
+    if framed is not None and framed is not tree:
+        ctx.cache["framed_tree"] = framed
     if file is not None:
         # Nor does it have a text a reader sees: what is written in words on a
         # page (page_text.py) is not looked for in the code of a script.
@@ -2013,6 +2221,6 @@ def _extract_page(
         # After the JSON-LD, whose fields are surer: the text adds what it lacks.
         try:
             if categories is None or categories & set(_JSONLD_ONLY_CATEGORIES):
-                extract_postal_text(page_text(ctx), ctx.month, ctx.accum, categories)
+                extract_postal_text(page_text(ctx), ctx.month, ctx.accum, categories, ctx.domain)
         except Exception as exc:
             logger.warning("Postal text failed on {}: {}: {}", page_url, type(exc).__name__, exc)

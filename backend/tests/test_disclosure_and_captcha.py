@@ -9,6 +9,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
@@ -122,7 +124,7 @@ def test_turnstile_sitekey_extracted():
 
 
 def test_hcaptcha_sitekey_with_keyword_window_extracted():
-    uuid = "10000000-ffff-ffff-ffff-000000000001"
+    uuid = "4c2a9e71-5b3d-4f8a-9c1e-7d6b2a0f3e58"
     html = f'<div class="h-captcha" data-sitekey="{uuid}"></div>'
     out = _cap(html)
     assert any(p["provider"] == "hcaptcha" and p["sitekey"] == uuid for p in out)
@@ -270,9 +272,8 @@ def test_status_pages_custom_domain_detected():
     assert custom["pivot_url"] == "https://status.stripe.com/"
 
 
-def test_status_pages_health_subdomain_detected():
-    out = _sp('<a href="https://health.acme.com/">health</a>')
-    assert any(p["slug"] == "health.acme.com" for p in out)
+def test_a_health_site_is_no_status_page():
+    assert _sp('<a href="https://health.acme.com/">health</a><a href="https://health.example.org/doctors">x</a>') == []
 
 
 def test_status_pages_incidents_subdomain_detected():
@@ -358,3 +359,32 @@ def test_extract_all_includes_new_categories():
     assert len(res["bug_bounty_programs"]) == 1
     assert len(res["status_pages"]) == 1
     assert len(res["captcha_providers"]) == 1
+
+
+
+@pytest.mark.parametrize("html", [
+    # "&gt;" is a sign, not the GeeTest key: an avatar after a breadcrumb, a checksum.
+    '<a href="/">Accueil</a> &gt; <a href="/blog">Blog</a> &gt; Article</p>'
+    '<img src="https://secure.gravatar.com/avatar/0997e3a81bc5e7b5fb2144b5c88556a2?s=48">',
+    "<pre>a.zip &gt; MD5 : 0997e3a81bc5e7b5fb2144b5c88556a2</pre>",
+    # The keys Google and hCaptcha publish for tests.
+    '<div class="g-recaptcha" data-sitekey="6LeIxAcTAAAAAJcZVRqyHh4M5TbJhbMSPj4J6qfE"></div>',
+    '<div class="h-captcha" data-sitekey="10000000-ffff-ffff-ffff-000000000001"></div>',
+])
+def test_what_is_no_site_key(html):
+    assert [p for p in _cap(html) if p["sitekey"]] == []
+
+
+@pytest.mark.parametrize("html,provider,key", [
+    ('<script>initGeetest({gt: "019924a82c70bb123aae90d483087f94"})</script>', "geetest", "019924a82c70bb123aae90d483087f94"),
+    ('<script>var c = "{\\"gt\\":\\"019924a82c70bb123aae90d483087f94\\"}";</script>', "geetest",
+     "019924a82c70bb123aae90d483087f94"),
+    ('<img src="/captcha?challenge=1&gt=019924a82c70bb123aae90d483087f94">', "geetest", "019924a82c70bb123aae90d483087f94"),
+    # Recent Turnstile keys have six A, and a key may end with a dash.
+    ('<div class="cf-turnstile" data-sitekey="0x4AAAAAABjq6WYeRDKmebMx"></div>', "turnstile", "0x4AAAAAABjq6WYeRDKmebMx"),
+    ('<div class="cf-turnstile" data-sitekey="0x4AAAAAAAbcdEFGhijKLmn-"></div>', "turnstile", "0x4AAAAAAAbcdEFGhijKLmn-"),
+    ('<div class="g-recaptcha" data-sitekey="6LcAbCdEfGhIjKlMnOpQrStUvWxYz0123456789-"></div>', "recaptcha",
+     "6LcAbCdEfGhIjKlMnOpQrStUvWxYz0123456789-"),
+])
+def test_a_site_key_in_every_form_it_takes(html, provider, key):
+    assert (provider, key) in {(p["provider"], p["sitekey"]) for p in _cap(html)}

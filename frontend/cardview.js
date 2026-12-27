@@ -43,11 +43,13 @@ const CardView = (() => {
   function toList() { at.card = ''; whole = new Set(); refused = false; words = ''; }
 
   /* ---- The cards of the report on screen ---- */
-  const _print = (i) => { const f = _r2.findings[i]; return f._fp || (f._fp = CaseFile.fingerprint(f.category, String(f.value))); };
+  // Its fingerprints in the case file; a decision is written under the first.
+  const _prints = (i) => { const f = _r2.findings[i]; return f._fp || (f._fp = CaseFile.prints(f.category, f.value)); };
+  const _print = (i) => _prints(i)[0];
   const _links = () => (_r2.case ? _r2.case.links() : []);
   function _cards() {
     const links = _links(), key = JSON.stringify(links);
-    if (!_r2.cards || _r2.cards.key !== key) _r2.cards = Object.assign(Cards.build(_r2.findings, _r2Links(), { notes: _r2Notes, domain: _r2PivotCtx().domain, links, print: _print }), { key });
+    if (!_r2.cards || _r2.cards.key !== key) _r2.cards = Object.assign(Cards.build(_r2.findings, _r2Links(), { notes: _r2Notes, domain: _r2PivotCtx().domain, links, print: _print, prints: _prints }), { key });
     return _r2.cards;
   }
   // The card a fingerprint names: that of the finding, whatever it became the
@@ -55,7 +57,7 @@ const CardView = (() => {
   function _open() {
     if (!at.card) return null;
     const r = _cards();
-    for (const [i, c] of r.of) if (_print(i) === at.card) return c;
+    for (const [i, c] of r.of) if (_prints(i).includes(at.card)) return c;
     return null;
   }
   const _f = (i) => _r2.findings[i];
@@ -189,7 +191,7 @@ const CardView = (() => {
     return `<td class="cd-c-act"><button type="button" class="btn btn-sm" data-fk="cdu:${x}-${y}" onclick="CardView.unite(${jsArg(x)}, ${jsArg(y)})" aria-label="${escAttr(_say('cd.unite_t', said))}">${esc(t('cd.unite'))}</button>`
       + `<button type="button" class="btn btn-ghost btn-sm" data-fk="cdn:${x}-${y}" onclick="CardView.apart(${jsArg(x)}, ${jsArg(y)})" aria-label="${escAttr(_say('cd.not_t', said))}">${esc(t('cd.not'))}</button></td>`;
   }
-  const _refusedHTML = () => (refused ? `<p class="u-note" role="alert">${esc(t('cf.refused'))}</p>` : '');
+  const _refusedHTML = () => (refused ? `<p class="u-note" role="alert">${esc(_caseRefusal())}</p>` : '');
   function _pairsHTML() {
     const rows = _pairs(), act = _editable();
     _total = rows.length;
@@ -226,6 +228,8 @@ const CardView = (() => {
   }
   const _h3 = (key, n) => `<h3 class="cd-h3">${esc(t(key))}${n ? ` <span class="fd-n">${nfmt(n)}</span>` : ''}</h3>`;
   const _th = (key, cls) => `<th scope="col" class="${cls}">${esc(t(key))}</th>`;
+  // Up to 3.0, a scan counted the occurrences of a value, not its captures (_r2OccWord in app.js).
+  const _capturesKey = () => { const j = _r2.job, m = (j && j.meta) || {}; return j && !Array.isArray(j.pages) && !m.last_read ? 'rp.col.occs' : 'cd.c.captures'; };
 
   function _why(c, m) {
     if (!m.how) return `<span class="cd-how">${esc(t('cd.m.anchor'))}</span>`;
@@ -234,7 +238,7 @@ const CardView = (() => {
     let both = '';
     if (m.how === 'declared' && _dated()) {
       const l = _both(Cards.runs((_f(m.i).metadata || {}).pages), Cards.runs((_f(m.from).metadata || {}).pages)), n = Cards.count(l);
-      both = `<span class="cd-sub">${n ? _capture(_r2PageAt(l[0][0])) + ' ' : ''}${esc(n ? _n('cd.both', n) : t('cd.both_none'))}</span>`;
+      both = `<span class="cd-sub">${n ? _capture(_r2PageAt(l[0][0])) + ', ' : ''}${esc(n ? _n('cd.both', n) : t('cd.both_none'))}</span>`;
     }
     const also = _cards().on(m.i).filter(x => x !== c);
     return `<span class="cd-how">${esc(t('cd.how.' + m.how))}</span>${esc(t('cd.colon'))}${esc(say)}${both}`
@@ -247,10 +251,10 @@ const CardView = (() => {
       const cap = (p, month) => (p && _dated() ? _capture(p) : esc(month || ''));
       return `<tr class="cd-row"><td class="cd-m-val"><button type="button" class="cd-f" data-fk="cdf:${Number(m.i)}" onclick="openFindingDrawer(${Number(f.id)})"><code>${esc(v)}</code></button><span class="cd-sub">${esc(catLabel(f.category))}</span></td>`
         + `<td class="cd-m-why">${_why(c, m)}</td><td class="t-date cd-c-date"><span class="cd-lbl">${esc(t('cd.c.first'))} </span>${cap(a, f.first_seen)}</td><td class="t-date cd-c-date"><span class="cd-lbl">${esc(t('cd.c.last'))} </span>${cap(b, f.last_seen)}</td>`
-        + `<td class="t-num cd-c-num"><span class="cd-lbl">${esc(t('cd.c.captures'))} </span>${nfmt(_r2Captures(f))}</td>`
+        + `<td class="t-num cd-c-num"><span class="cd-lbl">${esc(t(_capturesKey()))} </span>${nfmt(_r2Captures(f))}</td>`
         + (act ? `<td class="cd-c-act">${m.i === c.anchor ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-fk="cds:${Number(m.i)}" onclick="CardView.takeOut(${Number(m.i)})" aria-label="${escAttr(_say('cd.sep_t', { v: _r2Short(v, 60) }))}">${esc(t('cd.sep'))}</button>`}</td>` : '') + `</tr>`;
     });
-    return _h3('cd.m.h', rows.length) + `<table class="dt cd-dt cd-mem"><caption class="sr-only">${esc(t('cd.m.h'))}</caption><thead><tr>${_th('cd.m.value', 'cd-m-val')}${_th('cd.m.why', 'cd-m-why')}${_th('cd.c.first', 'cd-c-date')}${_th('cd.c.last', 'cd-c-date')}${_th('cd.c.captures', 't-right cd-c-num')}${act ? _th('cd.m.act', 'cd-c-act') : ''}</tr></thead><tbody>${html}</tbody></table>` + rest;
+    return _h3('cd.m.h', rows.length) + `<table class="dt cd-dt cd-mem"><caption class="sr-only">${esc(t('cd.m.h'))}</caption><thead><tr>${_th('cd.m.value', 'cd-m-val')}${_th('cd.m.why', 'cd-m-why')}${_th('cd.c.first', 'cd-c-date')}${_th('cd.c.last', 'cd-c-date')}${_th(_capturesKey(), 't-right cd-c-num')}${act ? _th('cd.m.act', 'cd-c-act') : ''}</tr></thead><tbody>${html}</tbody></table>` + rest;
   }
   function _likeHTML(c) {
     if (!c.like.length) return '';
@@ -361,7 +365,7 @@ const CardView = (() => {
   }
   function unite(a, b) {
     const [x, y] = _pair(a, b);
-    if (x && y && x !== y) _keep(Cards.unite(x, y, _links(), _print), _say('cd.said.unite', { a: _title(x), b: _title(y) }));
+    if (x && y && x !== y) _keep(Cards.unite(x, y, _links(), _prints), _say('cd.said.unite', { a: _title(x), b: _title(y) }));
   }
   function apart(a, b) {
     const [x, y] = _pair(a, b);
@@ -369,9 +373,10 @@ const CardView = (() => {
   }
   function takeOut(i) {
     const c = _open();
-    if (c && c.anchor !== i && _f(i)) _keep(Cards.separate(c, i, _links(), _print), _say('cd.said.apart', { a: _title(c), b: _r2Short(_value(i), 60) }));
+    if (c && c.anchor !== i && _f(i)) _keep(Cards.separate(c, i, _links(), _prints), _say('cd.said.apart', { a: _title(c), b: _r2Short(_value(i), 60) }));
   }
-  function undo(from, i) { if (_f(from) && _f(i)) _keep([[_print(from), _print(i), 0]], t('cd.said.undo')); }
+  // Under whichever fingerprints of the two it was decided.
+  function undo(from, i) { if (_f(from) && _f(i)) _keep(_prints(from).flatMap(a => _prints(i).map(b => [a, b, 0])), t('cd.said.undo')); }
 
   /* ---- From the detail of a finding ---- */
   function linkOf(f) {

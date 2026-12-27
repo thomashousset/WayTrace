@@ -15,11 +15,12 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from types import SimpleNamespace
 
+import aiohttp
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from routers import scan as scan_mod
-from services import archive_events, archive_health, archive_rate, cdx, favicon_hash, scraper
+from services import archive_events, archive_health, archive_rate, cdx, favicon_hash, refusals, scraper
 from tests.fake_archive import FakeArchive, FakeResponse, quiet_scraper, run_virtual, snapshots
 from tests.test_cdx_slows_the_governor import IndexResponse
 
@@ -120,6 +121,55 @@ def test_the_icons_do_not_wait_a_long_pause_out(monkeypatch):
     assert archive.sent == []
 
 
+@pytest.mark.parametrize("answer,by", [
+    (FakeResponse(429, {"Retry-After": "3600"}), "asked"),
+    (FakeResponse(429), "asked"),
+    (FakeResponse(503, {"Retry-After": "600"}), "asked"),
+    (aiohttp.ServerDisconnectedError(), "own"),
+], ids=["429-retry-after", "429", "503-retry-after", "cut"])
+def test_the_queue_is_told_who_asked_for_the_pause(monkeypatch, answer, by):
+    """A scan kept in the queue says whether archive.org asked for the pause
+    or this server decided it (background_tasks.held_for)."""
+    FakeArchive(lambda n, url: answer if n == 1 else FakeResponse(), latency=0.5).install(monkeypatch, scraper)
+    seen = {}
+
+    async def main(loop):
+        scan = asyncio.ensure_future(scraper.scrape_snapshots(snapshots(20), "job"))
+        await asyncio.sleep(2)
+        seen["by"], seen["left"] = archive_rate.hold_reason(), archive_rate.hold_remaining()
+        scan.cancel()
+        await asyncio.gather(scan, return_exceptions=True)
+    run_virtual(monkeypatch, main)
+    assert seen["by"] == by and seen["left"] > 5
+
+
+@pytest.mark.parametrize("asked,by", [(600.0, "asked"), (None, "own")], ids=["retry-after", "none"])
+@pytest.mark.asyncio
+async def test_a_refusal_says_who_asked_for_its_pause(asked, by):
+    await refusals.met("https://web.archive.org/web/2020/http://ex.com/", endpoint="replay",
+                       status=403, headers={}, asked=asked)
+    assert archive_rate.hold_reason() == by
+
+
+@pytest.mark.parametrize("answer", [FakeResponse(429), FakeResponse(503, {"Retry-After": "90"})],
+                         ids=["429", "503-retry-after"])
+def test_an_icon_told_to_slow_down_says_archive_org_asked(monkeypatch, answer):
+    FakeArchive(lambda n, url: answer if n == 1 else FakeResponse()).install(monkeypatch, favicon_hash)
+    icons = [{"url": f"/f{i}.ico", "source_url": "https://web.archive.org/web/20200101000000/x"}
+             for i in range(4)]
+
+    async def main(loop):
+        await favicon_hash.hash_favicons(icons, "ex.com")
+        return archive_rate.hold_reason()
+    assert run_virtual(monkeypatch, main) == "asked"
+
+
+def test_a_pause_taken_up_from_the_log_was_asked_for():
+    """The log keeps only the pauses archive.org asked for, a restart or
+    another process takes them up as such."""
+    assert archive_rate.resume(hold_seconds=600) and archive_rate.hold_reason() == "asked"
+
+
 # --- the capture index -------------------------------------------------------
 
 def _index(monkeypatch, tmp_path, plan, script):
@@ -147,6 +197,8 @@ def test_the_scope_page_answers_at_once_when_a_long_pause_is_asked_for(monkeypat
     # The answer to the one request sent, and none after it.
     assert took < 5 and len(archive.sent) == 1
     assert scan_mod.classify_failure(exc)[0] == "archive_paused"
+    # As for a page: a scan kept in the queue says archive.org asked for it.
+    assert archive_rate.hold_reason() == "asked"
 
 
 def test_the_scope_page_answers_at_once_while_a_pause_runs(monkeypatch, tmp_path):
@@ -196,15 +248,25 @@ def test_no_index_request_leaves_during_a_block_decided_while_it_waited(monkeypa
 
 @pytest.mark.asyncio
 async def test_the_api_says_how_long_the_pause_lasts(monkeypatch, tmp_path):
+    """The scope page is told at once; the scan waits in the queue, and its
+    page is told as well (tests/test_queue_waits_for_archive.py)."""
     from main import app
+    from store import store
     monkeypatch.setattr(cdx, "_CACHE_DIR", tmp_path)
-    archive_rate.hold(1800)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        for path in ("/api/scan/preflight", "/api/scan"):
-            answer = await client.post(path, json={"domain": "ex.com"})
-            assert answer.status_code == 503, path
+    archive_rate.hold(1800, "asked")
+    await store._reset_for_tests()
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            answer = await client.post("/api/scan/preflight", json={"domain": "ex.com"})
+            assert answer.status_code == 503
             detail = answer.json()["detail"]
             assert detail["error"] == "archive_paused" and 1700 <= detail["retry_after"] <= 1800
+            answer = await client.post("/api/scan", json={"domain": "ex.com"})
+            assert answer.status_code == 200 and answer.json()["position"] == 1
+            held = (await client.get(f"/api/s/{answer.json()['url_id']}")).json()["held"]
+            assert held["by"] == "asked" and 1700 <= held["seconds"] <= 1800
+    finally:
+        await store._reset_for_tests()
     assert archive_events.totals()["requests"] == {}
 
 

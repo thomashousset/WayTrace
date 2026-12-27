@@ -82,12 +82,12 @@ CATEGORY = CategorySpec(
     name="messaging_handles", level="PIVOT", group="identity",
     label={"en": "Messaging handles", "fr": "Identifiants de messagerie"},
     description={
-        "en": "Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, Threema, SIP, Messenger, "
-              "and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless the instance turns on "
-              "personal data.",
-        "fr": "Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, Skype, Viber, Line, Threema, SIP, "
-              "Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Désactivé sauf si "
-              "l'instance active les données personnelles.",
+        "en": "Instant-messaging accounts linked from pages or given in words: WhatsApp, Skype, Viber, Line, "
+              "Threema, SIP, Messenger, and those of older archives (AIM, Yahoo, MSN, ICQ, QQ, XMPP). Off unless "
+              "this instance collects personal data.",
+        "fr": "Comptes de messagerie instantanée liés depuis les pages ou écrits en toutes lettres : WhatsApp, "
+              "Skype, Viber, Line, Threema, SIP, Messenger, et ceux des archives anciennes (AIM, Yahoo, MSN, ICQ, "
+              "QQ, XMPP). Désactivée, sauf si cette instance collecte les données personnelles.",
     },
     fields=(("value", KEY), ("platform", ""), ("handle", ""), ("kind", "")),
     value=("value",),

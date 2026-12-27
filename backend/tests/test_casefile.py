@@ -54,6 +54,75 @@ def test_no_two_values_share_a_fingerprint():
     assert out == 200000
 
 
+@needs_node
+def test_a_value_read_otherwise_in_the_next_scan_keeps_its_decision():
+    """The next scan may read a value from another page: the name with its
+    family name first, the number without its country, the link in http."""
+    out = module("casefile.js", STORE + """const s = store(), c = M.open('a.example', s); out = {};
+      c.set('persons', 'Jean Dupont', { note: 'n1' }); c.set('phones', '+33298550102', { note: 'n2' }); c.set('outgoing_links', 'https://www.partner.example/', { note: 'n3' });
+      c.set('outgoing_links', 'https://short.example/3aBcD', { note: 'n4' }); c.set('persons', 'Pierre Martin', { note: 'n5' });
+      const n = (cat, v) => (c.get(cat, v) || {}).n || null;
+      out.again = [n('persons', 'DUPONT Jean'), n('phones', '02 98 55 01 02'), n('outgoing_links', 'http://partner.example/#top')];
+      out.other = [n('outgoing_links', 'https://short.example/3abcd'), n('persons', 'Martin Pierre')];
+      // Kept by 3.2.1 under its own writing: found, then moved on its next change.
+      const old = M.open('b.example', s); s.setItem('wt_case:b.example', JSON.stringify({ v: 1, e: { [M.fingerprint('persons', 'Jean Dupont')]: { s: 'kept', n: 'old' } } })); old.reload();
+      out.old = (old.get('persons', 'Jean Dupont') || {}).n; old.set('persons', 'Jean Dupont', { state: 'aside' });
+      out.moved = [old.size(), (old.get('persons', 'DUPONT Jean') || {}).n];""")
+    assert out["again"] == ["n1", "n2", "n3"]
+    assert out["other"] == [None, None]
+    assert out["old"] == "old" and out["moved"] == [1, "old"]
+
+
+@needs_node
+def test_what_this_scan_does_not_have_is_said_not_lost():
+    out = module("casefile.js", STORE + """const s = store(), c = M.open('a.example', s);
+      c.set('emails', 'here@a.example', { state: 'kept' }); c.set('emails', 'gone@a.example', { state: 'aside', note: 'left' }); c.set('persons', 'Jean Dupont', { state: 'kept' });
+      out = c.lost([{ category: 'emails', value: 'here@a.example' }, { category: 'persons', value: 'DUPONT Jean' }]).map(x => [x.s, x.n]);""")
+    assert out == [["aside", "left"]]
+    shown = page("""page.win.localStorage.setItem('wt_case:a.example', JSON.stringify({ v: 1, e: { zzzz: { s: 'kept', n: 'from <b>before</b>', t: '2026-12-01T10:00:00Z' } } }));
+      page.run('_r2.case.reload(); report2Render()'); out = page.el('r2-rail').innerHTML;""", JOB)
+    assert "1 decision on values this scan does not have" in shown and "Kept · 2026-12-01 · from &lt;b&gt;before&lt;/b&gt;" in shown
+
+
+@needs_node
+def test_what_could_not_be_read_is_set_aside_and_a_limit_is_named():
+    out = module("casefile.js", STORE + """const s = store(); s.setItem('wt_case:a.example', '{"v":2,"e":{"zz":{"n":"later"}}}');
+      const c = M.open('a.example', s); out = { damaged: c.damaged() }; c.set('emails', 'x@a.example', { state: 'kept' });
+      out.spare = s.getItem('wt_case_damaged:a.example'); out.after = c.damaged(); out.size = c.size();
+      const big = M.open('b.example', store()), list = Array.from({ length: M.ENTRIES_MAX }, (_, i) => ({ category: 'emails', value: i + '@b.example' }));
+      out.fill = big.setAll(list, { state: 'check' }); out.more = big.set('emails', 'one@b.example', { state: 'check' }); out.full = big.full();
+      const tight = M.open('c.example', store(20)); out.quota = [tight.set('emails', 'x', { state: 'kept' }), tight.full()];""")
+    assert out["damaged"] is True and out["spare"] == '{"v":2,"e":{"zz":{"n":"later"}}}' and out["after"] is False and out["size"] == 1
+    assert out["fill"] is True and out["more"] is False and out["full"] is True
+    assert out["quota"] == [False, False]
+    said = page("""page.run("_r2.case.full = () => true; _r2.caseRefused = true; openFindingDrawer(_r2.findings[0].id)"); out = page.el('fd-body').innerHTML;""", JOB)
+    assert "at most 5,000 decisions and 2,000 links" in said
+
+
+@needs_node
+def test_two_kept_apart_keep_which_was_taken_out():
+    """The second was taken out of the card of the first: the order is kept,
+    and a later word on the two replaces it, given either way."""
+    out = module("casefile.js", STORE + """const s = store(), c = M.open('a.example', s), got = [];
+      c.link([['zz', 'aa', -1]]); got.push(M.open('a.example', s).links());
+      c.link([['aa', 'zz', 1]]); got.push(c.links());
+      c.link([['zz', 'aa', -1]]); c.link([['aa', 'zz', 0]]); got.push(c.links()); out = got;""")
+    assert out == [[["zz", "aa", -1]], [["aa", "zz", 1]], []]
+
+
+@needs_node
+def test_a_decision_on_one_document_is_not_that_of_another_host():
+    """Ten hosts have a /robots.txt: a note on that of one is not on the others."""
+    from services.extractor.item_values import item_value
+    docs = [{"url": "/robots.txt", "address": f"http://{h}.a.example/robots.txt", "extension": "txt", "first_seen": "2020-01", "last_seen": "2020-01", "occurrences": 1}
+            for h in ("staging", "blog")]
+    assert len({item_value("linked_documents", d) for d in docs}) == 2
+    out = page("""page.run("_r2.case.setAll([_r2.findings.find(f => f.value.startsWith('http://staging.'))], { state: 'kept', note: 'n' })");
+      out = page.run("_r2.findings.filter(f => f.category === 'linked_documents').map(f => [f.value, !!_caseOf(f)])");""",
+               {**JOB, "results": {**JOB["results"], "linked_documents": docs}})
+    assert out == [["http://staging.a.example/robots.txt", True], ["http://blog.a.example/robots.txt", False]]
+
+
 NOTE = '=HYPERLINK("http://x","go") </script><script>alert(1)</script>, "quoted"\nsecond line'
 FINDINGS = [{"category": "emails", "value": "jane@a.example"}, {"category": "html_comments", "value": '=1+1, "a"\nb'}, {"category": "emails", "value": "old@gmail.com"}]
 RESULTS = {"emails": [{"value": "jane@a.example", "first_seen": "2004-03", "last_seen": "2025-06", "occurrences": 4}, {"value": "old@gmail.com", "first_seen": "2004-03", "last_seen": "2009-01", "occurrences": 1}],
@@ -79,6 +148,20 @@ def test_the_csv_of_the_server_gains_two_columns_and_loses_nothing():
     assert by["jane@a.example"] == ["kept", "'" + NOTE]
     assert by["old@gmail.com"] == ["", ""]
     assert next(v for k, v in by.items() if "1+1" in k) == ["aside", ""]
+
+
+@needs_node
+def test_a_value_the_server_neutralised_inside_keeps_its_note():
+    """The server gives an apostrophe to what a separator opens inside a cell:
+    taken off, the value is found again in the case file."""
+    value = "a;=1+1\nb"
+    before = "".join(_csv_export(json.dumps({"html_comments": [{"comment": value, "first_seen": "2010-01", "last_seen": "2010-01", "occurrences": 1}]}).encode()))
+    assert "a;'=1+1" in before
+    out = module("casefile.js", STORE + f"""const c = M.open('a.example', store()); c.set('html_comments', {json.dumps(value)}, {{ note: 'seen' }});
+      out = M.annotate({json.dumps(before)}, 'csv', c, []);""")
+    assert list(csv.reader(io.StringIO(out)))[1][-1] == "seen"
+    built = page("""out = page.run("formatExport([{ category: 'emails', value: 'x;=1+1', metadata: {} }], 'csv')");""", JOB)
+    assert built.startswith("\ufeffcategory,") and "x;'=1+1" in built
 
 
 @needs_node

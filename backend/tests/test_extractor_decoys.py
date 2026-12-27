@@ -21,7 +21,7 @@ from services.extractor.item_values import item_value  # noqa: E402
 from tests.extractor_decoys import DECOYS  # noqa: E402
 
 DOMAIN = "example.fr"
-_KNOWN_KEYS = {"html", "headers", "forbid", "no_leak", "no_highlight", "why", "ref"}
+_KNOWN_KEYS = {"html", "headers", "file", "forbid", "no_leak", "no_highlight", "personal", "why", "ref"}
 
 
 @pytest.fixture(autouse=True)
@@ -36,10 +36,13 @@ def _strings(item: dict) -> set[str]:
 
 
 @pytest.mark.parametrize("decoy", DECOYS, ids=[f"{d['ref']}:{d['why']}" for d in DECOYS])
-def test_a_decoy_is_not_a_finding(decoy):
+def test_a_decoy_is_not_a_finding(decoy, monkeypatch):
     assert set(decoy) <= _KNOWN_KEYS, set(decoy) - _KNOWN_KEYS
+    if decoy.get("personal") is False:
+        from config import settings
+        monkeypatch.setattr(settings, "personal_data_categories", False)
     page = {"url": f"https://www.{DOMAIN}/page", "timestamp": "20200115000000",
-            "html": decoy["html"], "response_headers": decoy.get("headers")}
+            "html": decoy["html"], "response_headers": decoy.get("headers"), "file": decoy.get("file")}
     results = extract_all([page], DOMAIN)
     for category, forbidden in (decoy.get("forbid") or {}).items():
         assert category in ALL_CATEGORIES, category

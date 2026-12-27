@@ -157,3 +157,21 @@ def test_a_page_that_uses_the_address_outweighs_one_that_explains_it():
              for i, h in enumerate(["<p>For example, open http://10.20.3.14/</p>", "<script>api='http://10.20.3.14/v1'</script>"])]
     results = extract_all(pages, "acme-corp.fr")
     assert [h["severity"] for h in compute_highlights(results, "acme-corp.fr") if h["category"] == "internal_ips"] == ["LEAK"]
+
+
+def test_the_ends_of_the_private_ranges_are_no_address():
+    html = ("<p>10.0.0.0 à 10.255.255.255, 172.16.0.0 à 172.31.255.255, 192.168.0.0 à 192.168.255.255, "
+            "169.254.0.0 - 169.254.255.255</p>")
+    assert extract_internal_ips(html) == []
+
+
+def test_a_page_that_gives_both_ends_of_a_range_teaches_addressing():
+    html = "<p>La plage va de 192.168.0.0 à 192.168.255.255 ; un poste reçoit ainsi 192.168.4.22.</p>"
+    assert _levels(html) == {"CONTEXT": ["192.168.4.22"]}
+    # one end alone teaches nothing
+    assert _levels("<p>Réseau 10.0.0.0/8 : partage sur 10.45.3.12</p>") == {"LEAK": ["10.45.3.12"]}
+
+
+def test_an_address_first_written_in_code_is_shown_how_to_type():
+    assert _levels("<p>Lancez <code>ping 10.45.3.12</code> puis attendez.</p>") == {"CONTEXT": ["10.45.3.12"]}
+    assert _levels("<p><code>ping</code> le partage 10.45.3.12</p>") == {"LEAK": ["10.45.3.12"]}

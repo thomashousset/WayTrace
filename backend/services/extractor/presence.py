@@ -8,27 +8,33 @@ sends a request. For one page:
 * ``removed``    it was read again later without the value, and no capture
                  more recent than the last reading is left unread. Dated by
                  the first reading without it.
-* ``page_gone``  it answers 404 or 410, or redirects from its own address,
-                 since (url_inventory's rule). Dated by the first such answer.
+* ``page_gone``  it answers 404 or 410 since (url_inventory's rule). Dated by
+                 the first such answer. A redirect from its own address is no
+                 proof: the index does not say where to, and keeps one capture
+                 a month, often the redirect of a page moved to https or to a
+                 final slash, and not the page itself.
 * ``unread``     more recent captures of it exist that say nothing: not
                  downloaded, cut short, or not the page (not_the_page.py).
                  Dated by the last reading, with or without the value.
 * ``present``    the last capture known of it shows the value, and is recent
                  as the index goes (url_inventory's rule, which calls the
                  address live). Dated by it.
-* ``quiet``      the same, but the page has not been captured for long: the
-                 value was there on that day and nobody looked since.
+* ``quiet``      the same, but the page has not been captured for long, or
+                 was redirected since: the value was there on that day.
 * nothing        when one of its answers cannot be interpreted (a 403, a
                  503), when its last capture is Common Crawl's, or when the
                  index is not there to tell.
 
 A value on several pages is ``present`` if one of them says so, else
 ``unread`` if one does, else ``page_gone``, and ``removed`` only if every page
-proves it. A page nothing can be said of forbids the last two. A ``quiet`` page
-decides unless another showed the value later: the footer of a site, on every
-page until it was rebuilt in 2017, is gone, though one page the archive forgot
-in 2015 still shows it (``quiet_pages`` counts those). But a name that left
-/contact for /team, itself never captured again, is not: it was last seen there.
+proves it, or if a page that proves it showed the value after the last of
+those that are gone. A page nothing can be said of forbids the last two. A
+``quiet`` or ``present`` page decides unless another showed the value later
+(unread, gone or removed from it, for a ``present`` one): the footer of a site,
+on every page until it was rebuilt in 2017, is gone, though one page the
+archive forgot in 2015 still shows it (``quiet_pages`` counts those). But a
+name that left /contact for /team, itself never captured again, is not: it was
+last seen there.
 And when nothing can be said of the page that showed it last, nothing is said
 of the value: "there on 27 October" beside a last sighting of 2 November would
 be a riddle.
@@ -42,12 +48,14 @@ the other.
 
 ``appeared`` is the same question asked backwards: ``proved`` when the page
 that first showed the value had been read before without it. Otherwise the
-first capture that shows it may only be the first one read.
+first capture that shows it may only be the first one read. ``appeared_after``
+is then the number of the last of those readings: the value came between it
+and the first capture that shows it.
 """
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from itertools import compress
 
 from services import url_inventory
@@ -59,7 +67,7 @@ PRESENT, QUIET, UNREAD, PAGE_GONE, REMOVED = "present", "quiet", "unread", "page
 STATES = (PRESENT, QUIET, UNREAD, PAGE_GONE, REMOVED)
 PROVED = "proved"
 # What presence writes on a finding.
-FIELDS = ("presence", "presence_at", "proof", "unread", "quiet_pages", "appeared")
+FIELDS = ("presence", "presence_at", "proof", "unread", "quiet_pages", "appeared", "appeared_after")
 
 _WWW_RE = re.compile(r"[a-z][a-z0-9+.-]{0,15}://(?:[^/?#@]{0,200}@)?www\.", re.I)
 _BITS = bytes.maketrans(b"01", b"\x00\x01")
@@ -115,7 +123,7 @@ def _host(key: tuple[bool, str]) -> tuple[bool, str]:
 class _Page:
     """What is known of one page, whatever the value."""
 
-    __slots__ = ("sibling", "admits", "whole", "unread", "gone", "unsure", "answered")
+    __slots__ = ("sibling", "admits", "whole", "unread", "gone", "moved", "unsure", "answered")
 
     def __init__(self) -> None:
         self.sibling: tuple | None = None    # the same address with or without www.
@@ -123,6 +131,7 @@ class _Page:
         self.whole: list[tuple[str, int]] = []   # (timestamp, number) of the readings that prove what they lack
         self.unread: list[str] = []
         self.gone: tuple[str, str] | None = None
+        self.moved = ""                      # last redirect from its own address
         self.unsure = ""                     # last answer that cannot be interpreted
         self.answered = False                # the index says what the address answered
 
@@ -212,8 +221,15 @@ class Judge:
                 if timestamp not in listed and speaks(urls[ok[1]], timestamp):
                     captures.append((timestamp, 0))
             if e[COL["gone"]] is not None:
-                ts, _status, form = e[COL["gone"]]
-                gone.append((f"{ts:014d}", urls[form]))
+                ts, status, form = e[COL["gone"]]
+                if 300 <= status < 400:
+                    # Where to, the index does not say: often the same page
+                    # at another form of its address, whose capture of that
+                    # month the index left out. No proof it went.
+                    if speaks(urls[form], f"{ts:014d}"):
+                        page.moved = max(page.moved, f"{ts:014d}")
+                else:
+                    gone.append((f"{ts:014d}", urls[form]))
             for status, _first, last, _count in e[COL["statuses"]]:
                 timestamp = f"{last:014d}"
                 if status == 0:
@@ -238,6 +254,8 @@ class Judge:
         whole = self._page(self._keys[first]).whole
         if whole and whole[0][0] < at:
             out["appeared"] = PROVED
+            # The last whole reading before it, which did not show it.
+            out["appeared_after"] = whole[bisect_left(whole, (at,)) - 1][1]
         if self._claims:
             # The last capture of each page that shows the value.
             bits = seen.encode("ascii").translate(_BITS)
@@ -269,24 +287,36 @@ class Judge:
             return UNREAD, read_at, reading, unread, seen_at
         if capture.archive != "wayback" or not page.answered or page.unsure > read_at:
             return None, "", None, 0, seen_at
-        return (PRESENT if read_at >= self._recent else QUIET), read_at, number, 0, seen_at
+        # Redirected since: still there maybe, not as of its last capture.
+        live = read_at >= self._recent and page.moved <= read_at
+        return (PRESENT if live else QUIET), read_at, number, 0, seen_at
 
     @staticmethod
     def _presence(states: list[tuple]) -> dict:
         by_state: dict = {}
         for state in states:
             by_state.setdefault(state[0], []).append(state)
+
+        def last(name) -> str:
+            return max((s[4] for s in by_state.get(name, ())), default="")
+        if PAGE_GONE in by_state and last(REMOVED) > last(PAGE_GONE):
+            # Read again without it on a page that showed it after the others went.
+            del by_state[PAGE_GONE]
+        if PRESENT in by_state and max(last(UNREAD), last(PAGE_GONE), last(REMOVED)) > last(PRESENT):
+            # A page that still shows it, captured once and long ago maybe:
+            # it decides only if no page that left it showed it later.
+            by_state[QUIET] = by_state.get(QUIET, []) + by_state.pop(PRESENT)
         quiet = by_state.get(QUIET, ())
         silent = False      # the page that showed it last says nothing of it
         order: tuple = (PRESENT, UNREAD, None, PAGE_GONE, REMOVED)
         if quiet and PRESENT not in by_state:
             # Shown elsewhere after the last of the quiet pages was captured?
             # Then what became of it is told there. Otherwise they decide.
-            last = max(s[4] for s in quiet)
-            if not any(s[4] > last for name in (UNREAD, None, PAGE_GONE, REMOVED) for s in by_state.get(name, ())):
+            latest = last(QUIET)
+            if not any(s[4] > latest for name in (UNREAD, None, PAGE_GONE, REMOVED) for s in by_state.get(name, ())):
                 order = (QUIET,)
             else:
-                silent = any(s[4] > last for s in by_state.get(None, ()))
+                silent = any(s[4] > latest for s in by_state.get(None, ()))
         for name in order:
             found = by_state.get(name)
             if not found:
@@ -317,10 +347,15 @@ def merge_presence(into: dict, entry: dict) -> None:
     ranks = {PRESENT: 0, UNREAD: 1, None: 2, PAGE_GONE: 4, REMOVED: 5}
 
     def _rank(one: dict, other: dict) -> int:
-        if one.get("presence") != QUIET:
-            return ranks.get(one.get("presence"), 2)
+        state, later = one.get("presence"), other.get("last_seen") or ""
         # As in Judge._presence: it decides unless the other saw the value later.
-        return 3 if (one.get("presence_at") or "")[:7] >= (other.get("last_seen") or "") else 6
+        if state == QUIET:
+            return 3 if (one.get("presence_at") or "")[:7] >= later else 6
+        if state == PRESENT and other.get("presence") in (UNREAD, PAGE_GONE, REMOVED):
+            return 0 if (one.get("presence_at") or "")[:7] >= later else 6
+        if state == PAGE_GONE and other.get("presence") == REMOVED and later > (one.get("last_seen") or ""):
+            return 6
+        return ranks.get(state, 2)
     rank = _rank(into, entry) - _rank(entry, into)
     if rank > 0 or (rank == 0 and (entry.get("presence_at") or "") > (into.get("presence_at") or "")):
         for name in ("presence", "presence_at", "proof", "unread", "quiet_pages"):

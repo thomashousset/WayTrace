@@ -61,7 +61,7 @@ import re
 
 from services import url_inventory as ui
 from services import scan_scope
-from services.extractor.captures import capture_address, last_page
+from services.extractor.captures import _from_headers, capture_address, last_page
 from services.extractor.extract import _STAMP_RE
 from services.extractor.finalize import ALL_CATEGORIES
 from services.extractor.helpers import canonicalize_phone_key
@@ -86,15 +86,45 @@ def _month(value) -> str | None:
     return value[:7] if isinstance(value, str) and len(value) >= 7 else None
 
 
-def _source_address(item: dict, table: list | None) -> tuple[str | None, str | None]:
-    """(address, day) of the page a finding was last seen on, from the
+def _source_address(item: dict, table: list | None) -> tuple[str | None, str | None, str]:
+    """(address, day, url) of the page a finding was last seen on, from the
     captures of its scan; or that of its first capture, and no day."""
     src = capture_address(table, last_page(item.get("pages"))) or item.get("source_url")
     if not isinstance(src, str) or "/web/" not in src:
-        return None, None
+        return None, None, ""
     stamp, _, original = src.split("/web/", 1)[1].partition("/")
     day = ui._date(ui._ts14(stamp)) if item.get("pages") and table else None
-    return (ui.address_of(original) if original else None), day
+    return (ui.address_of(original) if original else None), day, original
+
+
+def _www(url: str) -> bool:
+    return url.partition("://")[2].lower().startswith("www.")
+
+
+def _reads(table) -> dict[tuple[str | None, bool], str] | None:
+    """The last day each page was read in the captures of a scan, by its
+    address and the form of its host; None for a scan that kept no captures
+    (up to 3.0). Worked out once a scan: the table holds every capture."""
+    if not isinstance(table, list) or not table:
+        return None
+    out: dict[tuple[str | None, bool], str] = {}
+    for row in table:
+        if not isinstance(row, (list, tuple)) or len(row) < 2 or not isinstance(row[1], str):
+            continue
+        read = ui._date(ui._ts14(row[0]))
+        where = (ui.address_of(row[1]), _www(row[1]))
+        if read and read > out.get(where, ""):
+            out[where] = read
+    return out
+
+
+def _read_there(reads, address: str, url: str, last: str) -> bool:
+    """Whether the captures of the other scan (`reads`, from _reads) hold that
+    page, under the same form of its host, as late as `last`. The address of
+    a page is the same with or without "www.", the site often is not:
+    acme.example may be a page for sale where www.acme.example was the site.
+    A scan that kept no captures is taken at its word."""
+    return reads is None or reads.get((address, _www(url)), "")[:len(last)] >= last
 
 
 def _index_last_month(scan: dict) -> str | None:
@@ -149,9 +179,11 @@ def _changes(earlier: dict, item: dict, alike: bool, cutoff: str | None) -> dict
     return changes
 
 
-def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: bool = True) -> str:
+def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: bool = True, category: str = "",
+             reads: dict | None = None) -> str:
     """Why `other` lacks this finding of `scan`, as far as can be told (see
-    the module docstring). `sure`: `other` is known to have looked for it."""
+    the module docstring). `sure`: `other` is known to have looked for it;
+    `reads`: what _reads gives for `other`."""
     if later_side:
         cutoff = _index_last_month(other)
         first = _month(item.get("first_seen"))
@@ -160,7 +192,7 @@ def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: boo
     pages = (other.get("inventory") or {}).get("pages")
     if pages is None:
         return "unknown"
-    address, day = _source_address(item, scan.get("pages"))
+    address, day, url = _source_address(item, scan.get("pages"))
     if address is None:
         return "unknown"
     mark = pages.get(address)
@@ -170,10 +202,12 @@ def _absence(item: dict, scan: dict, other: dict, *, later_side: bool, sure: boo
         return "maybe_not_searched"
     if _extractor(scan) != _extractor(other):
         return "other_extractor"
-    read = ui._date(mark[1])
+    # The headers of a capture are never those of another whose content it
+    # has (same_content.py): only what was downloaded tells of them.
+    read = ui._date(min(mark[0] or mark[1], mark[1]) if _from_headers(category, item) else mark[1])
     last = day or _month(item.get("last_seen"))
     if read and last and read[:len(last)] >= last:
-        return "reread_after"
+        return "reread_after" if _read_there(reads, address, url, last) else "not_reread"
     return "reread_before"
 
 
@@ -196,8 +230,9 @@ def _known_by(category: str, item: dict, value: str, domain: str, judged: bool) 
     link in http then in https, "0033 1..." then "+33 1...", would be one value
     gone and another come."""
     if category in _ADDRESSES and ("://" in value or value.startswith("/")):
-        # "/robots.txt" was one document on whatever host, up to 3.0.
-        where = (item.get("address") if judged else None) or value
+        # "/robots.txt" was one document on whatever host, up to 3.0: there, a
+        # document is known by its link as written, which its value no longer is.
+        where = (item.get("address") if judged else item.get("url") if category == "linked_documents" else None) or value
         return link_key(resolve(f"http://{domain}/", where) or value).lower()
     if category == "persons":
         return person_key(value)
@@ -208,6 +243,14 @@ def _known_by(category: str, item: dict, value: str, domain: str, judged: bool) 
     if category == "jwt_tokens" and not judged:
         # Its fingerprint is not in the scans up to 3.0.
         return value.partition(" #")[0]
+    if category == "addresses":
+        # Older scans wrote a structured address in lower case.
+        return value.lower()
+    if category == "auth_providers":
+        # Older scans showed an address of the provider's console made up from
+        # the tenant: the platform and the tenant are what was found.
+        known = "/".join(x for x in (str(item.get("platform") or ""), str(item.get("tenant") or "").lower()) if x)
+        return known or value
     return value
 
 
@@ -245,6 +288,7 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
     domain = (before.get("meta") or {}).get("domain") or (after.get("meta") or {}).get("domain") or ""
     dated_alike, cutoff = _dated_alike(before, after), _latest_it_could_see(before)
     judged = _by_capture(before) and _by_capture(after)
+    reads_b, reads_a = _reads(before.get("pages")), _reads(after.get("pages"))
     categories: dict[str, dict] = {}
     not_searched: dict[str, list[str]] = {"before": [], "after": []}
     compared = 0
@@ -274,7 +318,8 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
                 else:
                     part["unchanged"] += 1
                 continue
-            why = _absence(item, after, before, later_side=True, sure=alike and looked_b is True)
+            why = _absence(item, after, before, later_side=True, sure=alike and looked_b is True, category=cat,
+                           reads=reads_b)
             part["appeared"] += 1
             part["absence"]["appeared"][why] += 1
             if len(appeared) < limit:
@@ -282,7 +327,8 @@ def _compare_findings(before: dict, after: dict, limit: int, only: str | None) -
         for known, (value, item) in old.items():
             if known in new:
                 continue
-            why = _absence(item, before, after, later_side=False, sure=alike and looked_a is True)
+            why = _absence(item, before, after, later_side=False, sure=alike and looked_a is True, category=cat,
+                           reads=reads_a)
             part["disappeared"] += 1
             part["absence"]["disappeared"][why] += 1
             if len(disappeared) < limit:

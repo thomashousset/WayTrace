@@ -96,12 +96,13 @@ def test_a_content_nobody_gives_costs_what_it_did(scan):  # noqa: F811
 
 
 @pytest.mark.parametrize("error,stats,rounds", [("http_404", {}, 3), ("blocked", {}, 1), ("abandoned", {}, 1),
+                                                ("unreachable", {}, 1),   # this machine's DNS or network
                                                 ("excluded", {}, 1), ("http_404", {"budget_exhausted": True}, 1)])
 def test_nothing_more_is_asked_for_once_the_archive_refuses_or_time_is_up(error, stats, rounds):
     import asyncio
     calls = []
 
-    async def scrape(snapshots, _job, on_page=None, stats=None, deadline=None):
+    async def scrape(snapshots, _job, on_page=None, stats=None, deadline=None, already=0):
         calls.append([s["timestamp"] for s in snapshots])
         stats.update({"requests": len(snapshots), "budget_exhausted": False}, **more)
         return [{**s, "html": None, "error": error} for s in snapshots]
@@ -109,6 +110,40 @@ def test_nothing_more_is_asked_for_once_the_archive_refuses_or_time_is_up(error,
     asked, said = [group[0]], {}
     pages = asyncio.run(download(scrape, asked, [group], "job", stats=said))
     assert len(calls) == rounds and len(pages) == len(asked) == said["requests"] == rounds
+
+
+def test_a_second_round_counts_on_from_the_first(monkeypatch):
+    """Each round of the download published its own count: "9/9" was
+    followed by "1/1", and the list of scans went back from 100 %."""
+    import asyncio
+
+    from services import scraper
+    from tests.fake_archive import FakeArchive, quiet_scraper, run_virtual
+
+    rounds = []
+
+    async def scrape(snapshots, _job, on_page=None, stats=None, deadline=None, already=0):
+        rounds.append((already, len(snapshots)))
+        stats.update({"requests": len(snapshots), "budget_exhausted": False})
+        return [{**s, "html": None, "error": "http_404"} for s in snapshots]
+    group = [{"timestamp": f"{y}0101000000", "url": W + "/"} for y in (2012, 2013, 2014)]
+    other = {"timestamp": "20150101000000", "url": W + "/autre"}
+    asyncio.run(download(scrape, [group[0], other], [group], "job", stats={}))
+    assert rounds == [(0, 2), (2, 1), (3, 1)]
+
+    steps = []
+
+    class Store:
+        async def update_job(self, _id, **fields):
+            steps.append(fields.get("step"))
+    quiet_scraper(monkeypatch)
+    monkeypatch.setattr(scraper, "store", Store())
+    FakeArchive(lambda n, url: GONE).install(monkeypatch, scraper)
+
+    async def main(_loop):
+        await scraper.scrape_snapshots([group[1]], "job", already=9)
+    run_virtual(monkeypatch, main)
+    assert steps[-1] == "Scraping page 10/10"
 
 
 # --- what is the same page ---------------------------------------------------------------
@@ -140,8 +175,10 @@ def test_the_other_form_of_a_page_gives_the_address_of_its_own_icon(scan):  # no
     caps = [cap(f"{y}0101", f"{form}/", icon) for form in (f"http://{D}", W) for y in (2012, 2013, 2014)]
     results, _, sent = scan(caps, selected=caps)
     assert len(sent) == 2
-    assert {f["url"]: f["occurrences"] for f in results["favicons"]} == {
-        f"http://{D}/favicon.ico": 3, f"{W}/favicon.ico": 3}
+    # One icon at one address, with www. or without, in http or https
+    # (extract._cat_favicons): seen on the six captures.
+    icon, = results["favicons"]
+    assert icon["occurrences"] == 6 and icon["url"] in (f"http://{D}/favicon.ico", f"{W}/favicon.ico")
 
 
 def test_the_captures_asked_for_are_spread_over_the_years():

@@ -74,7 +74,8 @@ CONTRACT = {
                          "<p>Bitcoin : 136dJgBD4Gj1PsY6mKkhYszBi95DaKAe36</p>"),
     "favicons": ('<link rel="icon" href="/favicon.ico">', '<link rel="stylesheet" href="/x.css">'),
     "outgoing_links": ('<a href="https://partner.org/">partenaire</a>', '<a href="https://www.example.fr/x">x</a>'),
-    "hosting": ('<script src="https://acme.netlify.app/x.js"></script>', "<p>x</p>"),
+    # The provider of the script is not that of the site: its legal notice is.
+    "hosting": ('<script src="https://acme.netlify.app/x.js"></script><p>Hébergeur : Netlify</p>', "<p>x</p>"),
     "http_headers": (("<p>x</p>", {"Server": "Apache/2.4.29 (Ubuntu)"}), ("<p>x</p>", {})),
     "french_business_ids": ("<p>SIRET : 732 829 320 00074</p>", "<p>SIRET : 123 456 789 00012</p>"),
     "analytics_ids": ("<script>gtag('config','G-7KXQ2PLM3Z');</script>", "<script>gtag('config','G-XXXXXXXXXX');</script>"),

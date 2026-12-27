@@ -35,7 +35,19 @@ def extract_title(tree: HTMLParser, month: str, accum: dict, secrets=()) -> None
                       {"property": "title", **cut("content", title_text, 300)})
 
 
-def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "", secrets=()) -> None:
+def _same_page(base_url: str, href: str, page_url: str) -> bool:
+    """``href`` is the page itself, in http or https, with or without www.
+    and its final slash."""
+    return bool(page_url) and _address_key(base_url, href).rstrip("/") == _address_key(page_url, page_url).rstrip("/")
+
+
+# What a link of the head leads to that another category has: the feeds
+# (rss_feeds), and the oEmbed version of the page in JSON and in XML.
+_ALTERNATE_ELSEWHERE = re.compile(r"(?:rss|atom)\+xml|\+oembed", re.I)
+
+
+def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str = "", secrets=(),
+                      page_url: str = "") -> None:
     """Extract site-level meta info and HTML head content.
 
     Covers (as prefixed keys in the meta_info accumulator):
@@ -61,7 +73,13 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
 
     A text past the length kept for its kind ends with "…" and the finding
     has its ``full_length`` (kept.py). The ``secrets`` of the page are masked.
+
+    Not what says the page again: an og:title that is its <title>, a
+    canonical or an og:url that is its own address (``page_url``), a feed or
+    an oEmbed link (found by their type).
     """
+    title_node = tree.css_first("head > title")
+    title = " ".join((title_node.text() or "").split()).lower() if title_node is not None else None
     for node in tree.css("meta[property], meta[name]"):
         prop = (node.attributes.get("property") or node.attributes.get("name") or "")
         content = without((node.attributes.get("content") or "").strip(), secrets)
@@ -73,12 +91,16 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
             update_entity(accum["meta_info"], f"site_name:{content.lower()}", month,
                           {"property": prop, "content": content})
         elif prop_lower == "og:title":
+            if " ".join(content.split()).lower() == title:
+                continue
             update_entity(accum["meta_info"], f"og_title:{content[:80].lower()}", month,
                           {"property": prop, **cut("content", content, 300)})
         elif prop_lower == "og:type":
             update_entity(accum["meta_info"], f"og_type:{content.lower()}", month,
                           {"property": prop, **cut("content", content, 120)})
         elif prop_lower == "og:url":
+            if _same_page(base_url, content, page_url):
+                continue
             update_entity(accum["meta_info"], f"og_url:{_address_key(base_url, content)}", month,
                           {"property": prop, **cut("content", content, 300)})
 
@@ -128,9 +150,13 @@ def extract_meta_info(tree: HTMLParser, month: str, accum: dict, base_url: str =
         if not href or len(href) < 3:
             continue
         if rel == "canonical":
+            if _same_page(base_url, href, page_url):
+                continue
             update_entity(accum["meta_info"], f"canonical:{_address_key(base_url, href)}", month,
                           {"property": "link:canonical", **cut("content", href, 500)})
         elif rel == "alternate":
+            if _ALTERNATE_ELSEWHERE.search(node.attributes.get("type") or ""):
+                continue
             hreflang = (node.attributes.get("hreflang") or "").strip().lower()
             address = _address_key(base_url, href)
             key = f"alternate:{hreflang}:{address}" if hreflang else f"alternate:{address}"

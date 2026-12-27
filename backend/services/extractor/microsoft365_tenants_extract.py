@@ -36,6 +36,11 @@ TABLE: dict[str, tuple[re.Pattern, ...]] = {
     "bookings": (re.compile(r"outlook\.office365\.com/owa/calendar/([^@/\s\"'<>]{1,80}@[a-z0-9.\-]{1,200}\.[a-z]{2,24})"
                             r"/bookings", re.I),),
 }
+# The tenants of Microsoft's documentation and of tutorials, nobody's.
+_EXAMPLES = frozenset("""
+    contoso fabrikam northwind woodgrove adatum litware tailspintoys wingtiptoys adventureworks
+    tenant tenantname yourtenant your-tenant mytenant yourcompany yourdomain
+""".split())
 _POWERBI_RE = re.compile(r"app\.powerbi\.com/view\?r=(eyJ[A-Za-z0-9_\-=%]{20,600})")
 _GUID_RE = re.compile(_GUID)
 
@@ -52,6 +57,10 @@ def _powerbi_tenant(token: str) -> str:
 
 def _record(ctx, kind: str, ident: str) -> None:
     ident = ident.lower()
+    # A name of an example, or the null id 00000000-0000-...
+    if (len(set(ident.replace("-", ""))) <= 2 if kind == "tenant_id"
+            else ident.rpartition("@")[2].split(".")[0] in _EXAMPLES):
+        return
     info = {"value": f"{kind}:{ident}", "kind": kind}
     info["tenant_id" if kind == "tenant_id" else "tenant_name"] = ident
     update_entity(ctx.accum["microsoft365_tenants"], info["value"], ctx.month, info)
@@ -73,7 +82,7 @@ CATEGORY = CategorySpec(
     name="microsoft365_tenants", level="PIVOT", group="identity",
     label={"en": "Microsoft 365 tenants", "fr": "Comptes Microsoft 365"},
     description={
-        "en": "Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant id (sign-in URLs, Teams "
+        "en": "Microsoft 365 / Entra ID tenants: the onmicrosoft.com name, the tenant ID (sign-in URLs, Teams "
               "invitations, public Power BI reports), SharePoint, B2C and Bookings names.",
         "fr": "Locataires Microsoft 365 / Entra ID : le nom onmicrosoft.com, l'identifiant de locataire (URL de "
               "connexion, invitations Teams, rapports Power BI publics), les noms SharePoint, B2C et Bookings.",
@@ -82,7 +91,7 @@ CATEGORY = CategorySpec(
     value=("value",),
     extract=extract_microsoft365_tenants,
     rules=(
-        Rule("PIVOT", "{count} Microsoft 365 tenant identifier(s)",
+        Rule("PIVOT", "{count} tenant identifier(s) of Microsoft 365",
              "The tenant name and id open the organisation's Microsoft 365: sign-in realm, SharePoint, Teams",
              key="pivot.microsoft365_tenants"),
     ),

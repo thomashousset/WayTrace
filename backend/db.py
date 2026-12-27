@@ -2,7 +2,10 @@
 """SQLite database module ; schema creation and connection helpers."""
 from __future__ import annotations
 
+import asyncio
 import json as _json
+import re
+import unicodedata
 from datetime import datetime, timezone
 
 import aiosqlite
@@ -373,6 +376,7 @@ async def init_db(db_path: str) -> None:
         await db.executescript(SCHEMA_SQL)
         await db.execute("PRAGMA journal_mode=WAL")
         await db.execute("PRAGMA foreign_keys=ON")
+        await db.execute("PRAGMA secure_delete=ON")      # see get_db
         await _apply_migrations(db)
         await _range_pages_of_older_versions(db)
         await db.commit()
@@ -801,26 +805,6 @@ async def get_job_by_job_id(job_id: str) -> dict | None:
         await db.close()
 
 
-async def set_published(url_id: str, published: bool) -> bool:
-    """Toggle the is_published flag. Returns True if a row was updated."""
-    db = await get_db()
-    try:
-        if published:
-            cur = await db.execute(
-                "UPDATE jobs SET is_published = 1, published_at = ? WHERE url_id = ?",
-                (_iso(datetime.now(timezone.utc)), url_id),
-            )
-        else:
-            cur = await db.execute(
-                "UPDATE jobs SET is_published = 0, published_at = NULL WHERE url_id = ?",
-                (url_id,),
-            )
-        await db.commit()
-        return cur.rowcount > 0
-    finally:
-        await db.close()
-
-
 async def delete_job(url_id: str) -> bool:
     """Hard-delete a single job row by url_id. Returns True if a row was removed.
 
@@ -831,12 +815,7 @@ async def delete_job(url_id: str) -> bool:
     db = await get_db()
     try:
         cur = await db.execute("DELETE FROM jobs WHERE url_id = ?", (url_id,))
-        await _delete_scan_pages(db, url_id)
-        await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
-        await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
-        await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
-        await db.execute("DELETE FROM scan_kept_pages WHERE url_id = ?", (url_id,))
-        await delete_scan_values(db, url_id)
+        await _delete_scan_content(db, url_id)
         await db.commit()
         removed = cur.rowcount > 0
     finally:
@@ -845,6 +824,24 @@ async def delete_job(url_id: str) -> bool:
     from services import page_cache
     await page_cache.sweep()
     return removed
+
+
+async def _delete_scan_content(db: aiosqlite.Connection, url_id: str) -> None:
+    """What a scan has outside its row of jobs, inside the caller's
+    transaction."""
+    await _delete_scan_pages(db, url_id)
+    await db.execute("DELETE FROM scan_urls WHERE url_id = ?", (url_id,))
+    await db.execute("DELETE FROM scan_favicons WHERE url_id = ?", (url_id,))
+    await db.execute("DELETE FROM scan_captures WHERE url_id = ?", (url_id,))
+    await db.execute("DELETE FROM scan_kept_pages WHERE url_id = ?", (url_id,))
+    await delete_scan_values(db, url_id)
+
+
+# How many times pages were deleted, and what that number was when their words
+# were last removed from the index. Two numbers and not a flag: pages deleted
+# while the index is being merged wait for the next time.
+_PAGES_DELETED = "pages_deleted"
+_PAGES_MERGED = "pages_merged"
 
 
 async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
@@ -861,6 +858,44 @@ async def _delete_scan_pages(db: aiosqlite.Connection, url_id: str) -> None:
         "DELETE FROM scan_pages_fts WHERE rowid BETWEEN ? AND ? AND url_id = ?",
         (span[0], span[1], url_id))
     await db.execute("DELETE FROM scan_pages_range WHERE url_id = ?", (url_id,))
+    # Its words are still in the index, for merge_page_index to remove.
+    await db.execute(
+        "INSERT INTO app_state (key, value) VALUES (?, '1') "
+        "ON CONFLICT(key) DO UPDATE SET value = value + 1", (_PAGES_DELETED,))
+
+
+async def merge_page_index() -> int:
+    """Remove the words of the deleted pages from the full-text index. Returns
+    the number of steps it took, 0 when no page was deleted since the last time.
+
+    To delete a page, FTS5 only writes that it is gone: its words stay in the
+    file in their order, in the backups too, until the part of the index they
+    are in is merged with another, weeks later on a base of 80 scans. The
+    whole index is merged here, a little at a time: a step holds the write
+    lock a fraction of a second, and one interrupted goes on the next time.
+    The option of FTS5 that does it at once ("secure-delete") holds it for
+    several seconds for each scan deleted."""
+    deleted = await get_app_state(_PAGES_DELETED) or "0"
+    if await get_app_state(_PAGES_MERGED) == deleted:
+        return 0
+    steps = 0
+    db = await get_db()
+    try:
+        while True:
+            before = db.total_changes
+            # Negative at every step: the whole index is put in one merge, or
+            # that merge goes on. Positive, a scan saved in between ends it:
+            # its segments are looked at first, and are too few to be merged.
+            await db.execute("INSERT INTO scan_pages_fts(scan_pages_fts, rank) VALUES ('merge', -256)")
+            await db.commit()
+            steps += 1
+            if db.total_changes - before < 2:       # nothing was left to merge
+                break
+            await asyncio.sleep(_WRITE_GAP)
+    finally:
+        await db.close()
+    await set_app_state(_PAGES_MERGED, deleted)
+    return steps
 
 
 async def delete_scan_values(db: aiosqlite.Connection, url_id: str) -> None:
@@ -1028,6 +1063,37 @@ async def domain_has_jobs(domain: str) -> bool:
 FTS_MAX_CHARS_PER_PAGE = 40_000
 FTS_MAX_PAGES = 600
 
+# What one search may ask of that index, which looks every word up in the pages
+# of all the scans before the search is bounded to one. On a base of 80 scans,
+# a word takes 40 ms, the start of a word 80 ms for three letters and 1.8 s for
+# one, and a word given again multiplies the rest: 20 s of CPU for 32 times the
+# same, over eight minutes for 3,000. 40 different words, enough for a sentence
+# copied from a page, take 0.4 s when they are the commonest of the base.
+FTS_MAX_QUERY_CHARS = 500
+FTS_MAX_QUERY_WORDS = 40
+FTS_MIN_PREFIX = 3
+# A word as the index cuts them: letters and digits.
+_FTS_WORD_RE = re.compile(r"[^\W_]+")
+# Scripts written without spaces between words: Thai, Lao, Myanmar, Khmer,
+# kana, ideographs, half-width katakana. The index takes a whole run of them
+# for one word and finds only its start: such a word is looked for in the
+# text itself (search_scan_pages).
+_UNSPACED_RE = re.compile("[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff"
+                          "\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]")
+# Characters of text around the first of those words, for the excerpt.
+_UNSPACED_EXCERPT = 90
+# The addresses a search of the pages lists, the oldest first: nearly as many
+# as the pages of a scan.
+FTS_MAX_ADDRESSES = 500
+
+
+def _unspaced_parts(word: str) -> list[str]:
+    """The pieces of such a word that are looked for: cut where there is
+    neither a letter, nor a mark, nor a digit. Not at the marks, as
+    _FTS_WORD_RE cuts: the vowels and signs of Thai and Khmer are marks, and
+    "สวัสดี" was looked for as "สว" and "สด", each anywhere on a page."""
+    return "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in word).split()
+
 
 async def insert_imported_scan(*, url_id: str, domain: str, created_at: str, completed_at: str,
                                expires_at: datetime, meta: str, results: str, user_id: int | None,
@@ -1146,23 +1212,73 @@ async def read_scan_pages(url_id: str, where: list[int]) -> dict[int, str]:
         await db.close()
 
 
-async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[dict]:
-    """Full-text search within a scan's pages. Returns url/timestamp + a
-    highlighted snippet, ranked by relevance (bm25)."""
-    q = (query or "").strip()
-    if not q:
-        return []
+def _page_query(query: str) -> tuple[str, list[str]] | None:
+    """What a search of the pages asks of the index: the MATCH expression of
+    its words ("" when all are of a script written without spaces) and those
+    other words, looked for in the text itself. None when it has no word."""
+    # A null character ends the MATCH expression in the middle of a quoted
+    # word, and the search answered with an error.
+    q = (query or "")[:FTS_MAX_QUERY_CHARS].replace("\x00", " ")
+    # Each word once, whatever its case, accents and punctuation: the index
+    # does not tell them apart.
+    from services.value_keys import fold
+    words: dict[tuple, str] = {}
+    for word in q.split():
+        parts = _FTS_WORD_RE.findall(word)
+        if parts:
+            words.setdefault(tuple(map(fold, parts)), word)
+    asked = list(words.values())[:FTS_MAX_QUERY_WORDS]
+    if not asked:
+        return None
+    # A word of a script written without spaces is mostly in the middle of
+    # what the index holds as one word, where MATCH does not look: "寿司" in
+    # "当店は京都市中京区にある寿司と蕎麦の店です" was "no page". Those are
+    # looked for in the text of the scan's pages, without the punctuation
+    # around them; the others go to MATCH.
+    unspaced = list(dict.fromkeys(part for word in asked if _UNSPACED_RE.search(word)
+                                  for part in _unspaced_parts(word)))[:FTS_MAX_QUERY_WORDS]
+    spaced = [word for word in asked if not _UNSPACED_RE.search(word)]
     # Sanitize for FTS5 MATCH: a raw user query with punctuation (an email, a URL,
     # a hyphen, quotes, or bare operators like AND/OR/NEAR) is invalid MATCH syntax
     # and throws. Split on whitespace and wrap each token as a double-quoted string
     # (escaping internal quotes) so any characters are treated as literal terms;
     # a trailing "*" on the last token gives prefix search as the user types.
-    tokens = q.split()
-    if not tokens:
+    parts = ['"' + tok.replace('"', '""') + '"' for tok in spaced]
+    # Not after one or two letters: they start too many words. Where no space
+    # parts the words, in Thai or Khmer (cut at their vowels), a run of
+    # characters goes on into the next word.
+    if spaced and spaced[-1] == asked[-1]:
+        typing = _FTS_WORD_RE.findall(asked[-1])[-1]
+        if len(typing) >= FTS_MIN_PREFIX or max(typing) >= "\u2e80" or "\u0e00" <= max(typing) < "\u1e00":
+            parts[-1] = parts[-1] + "*"   # prefix-match the final (in-progress) token
+    return " ".join(parts), unspaced
+
+
+def _page_where(match: str, unspaced: list[str], span, url_id: str, urls: list[str] | None = None) -> tuple[str, tuple]:
+    """The pages of the scan that hold the words, as a WHERE clause and its
+    arguments; on those URLs only when `urls` is given.
+
+    Within the scan's own run of rowids. `url_id = ?` alone made every search
+    look at the matches of all the scans in the base, 115 ms for a common word
+    with 150 scans stored against 11 ms bounded (measured, for a whole word:
+    the start of one is looked up in all of them); it stays in the query as
+    the check that a row is this scan's."""
+    sql = ("scan_pages_fts MATCH ? AND " if match else "") + "rowid BETWEEN ? AND ? AND url_id = ?"
+    args = ((match,) if match else ()) + (span[0], span[1], url_id)
+    if urls is not None:
+        sql, args = sql + " AND url IN (" + ",".join("?" * len(urls)) + ")", args + tuple(urls)
+    return sql + " AND instr(lower(text), lower(?)) > 0" * len(unspaced), args + tuple(unspaced)
+
+
+async def search_scan_pages(url_id: str, query: str, limit: int = 50, url: str | None = None) -> list[dict]:
+    """Full-text search within a scan's pages. Returns url/timestamp + a
+    highlighted snippet, ranked by relevance (bm25); with `url`, the captures
+    of its address only, in any of its forms (count_scan_pages), the oldest
+    first."""
+    asked = _page_query(query)
+    if asked is None:
         return []
-    parts = ['"' + tok.replace('"', '""') + '"' for tok in tokens]
-    parts[-1] = parts[-1] + "*"   # prefix-match the final (in-progress) token
-    match = " ".join(parts)
+    match, unspaced = asked
     limit = max(1, min(limit, 200))
     db = await _base_of(url_id)
     try:
@@ -1171,27 +1287,101 @@ async def search_scan_pages(url_id: str, query: str, limit: int = 50) -> list[di
         span = await cur.fetchone()
         if span is None:
             return []          # no page of this scan was indexed
-        # Within the scan's own run of rowids. `url_id = ?` alone made every
-        # search look at the matches of all the scans in the base, 115 ms for
-        # a common word with 150 scans stored against 11 ms bounded (measured);
-        # it stays in the query as the check that a row is this scan's. The
-        # ranking is unchanged: bm25 has always scored against all the pages.
+        where, args = _page_where(match, unspaced, span, url_id)
+        if url is not None:
+            # The URLs of the matches that are forms of its address.
+            cur = await db.execute("SELECT DISTINCT url FROM scan_pages_fts WHERE " + where, args)
+            key = _page_address(url)
+            forms = [r[0] for r in await cur.fetchall() if _page_address(r[0]) == key]
+            if not forms:
+                return []
+            where, args = _page_where(match, unspaced, span, url_id, forms)
+        if match:
+            # The ranking is unchanged: bm25 has always scored against all
+            # the pages.
+            cur = await db.execute(
+                """SELECT url, timestamp,
+                          snippet(scan_pages_fts, 0, '<mark>', '</mark>', ' … ', 12) AS snippet
+                     FROM scan_pages_fts
+                    WHERE """ + where + """
+                    ORDER BY """ + ("timestamp" if url is not None else "bm25(scan_pages_fts)") + """
+                    LIMIT ?""",
+                (*args, limit),
+            )
+            rows = await cur.fetchall()
+            return [
+                {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"].replace("\n", " ")}
+                for r in rows
+            ]
+        # Only such words: the excerpt is the text around the first one.
+        before = _UNSPACED_EXCERPT // 3
         cur = await db.execute(
-            """SELECT url, timestamp,
-                      snippet(scan_pages_fts, 0, '<mark>', '</mark>', ' … ', 12) AS snippet
-                 FROM scan_pages_fts
-                WHERE scan_pages_fts MATCH ? AND rowid BETWEEN ? AND ? AND url_id = ?
-                ORDER BY bm25(scan_pages_fts)
-                LIMIT ?""",
-            (match, span[0], span[1], url_id, limit),
+            "SELECT url, timestamp, max(1, instr(lower(text), lower(?)) - ?) AS start,"
+            " substr(text, max(1, instr(lower(text), lower(?)) - ?), ?) AS excerpt"
+            " FROM scan_pages_fts WHERE " + where + (" ORDER BY timestamp" if url is not None else "") + " LIMIT ?",
+            (unspaced[0], before, unspaced[0], before, _UNSPACED_EXCERPT, *args, limit),
         )
-        rows = await cur.fetchall()
-        return [
-            {"url": r["url"], "timestamp": r["timestamp"], "snippet": r["snippet"].replace("\n", " ")}
-            for r in rows
-        ]
+        out = []
+        for r in await cur.fetchall():
+            text = (r["excerpt"] or "").replace("\n", " ")
+            at = text.lower().find(unspaced[0].lower())
+            if at >= 0:
+                end = at + len(unspaced[0])
+                text = f"{text[:at]}<mark>{text[at:end]}</mark>{text[end:]}"
+            out.append({"url": r["url"], "timestamp": r["timestamp"],
+                        "snippet": ("… " if r["start"] > 1 else "") + text})
+        return out
     finally:
         await db.close()
+
+
+def _page_address(url: str) -> str:
+    """The address of a page, as the URL inventory has it: two URLs that
+    differ by the scheme, a www or a default port are the same page."""
+    from services.url_inventory import address_of
+    return address_of(url) or url
+
+
+async def count_scan_pages(url_id: str, query: str) -> dict:
+    """Every page of the scan a search finds, where search_scan_pages gives
+    the best few: their number, and their addresses, the oldest first, each
+    with its number of captures and the first and last of them, and the URL
+    of these two (FTS_MAX_ADDRESSES at most; `address_count` has them all).
+    The first and the last capture date a word on the pages kept, which is
+    not to say it was not elsewhere, or that it went."""
+    none = {"total": 0, "address_count": 0, "addresses": []}
+    asked = _page_query(query)
+    if asked is None:
+        return none
+    db = await _base_of(url_id)
+    try:
+        cur = await db.execute(
+            "SELECT first_rowid, last_rowid FROM scan_pages_range WHERE url_id = ?", (url_id,))
+        span = await cur.fetchone()
+        if span is None:
+            return none
+        where, args = _page_where(*asked, span, url_id)
+        # One reading of the matches, as long as that of the 50 best (a scan
+        # has FTS_MAX_PAGES pages at most): the number is their sum.
+        cur = await db.execute(
+            "SELECT url, count(*) AS n, min(timestamp) AS first, max(timestamp) AS last"
+            " FROM scan_pages_fts WHERE " + where + " GROUP BY url ORDER BY first, url", args)
+        rows = await cur.fetchall()
+    finally:
+        await db.close()
+    # The forms of one address (http and https, www or not) were as many
+    # lines, each with its own dates: one line each, in the order of the
+    # first of their captures.
+    found: dict[str, dict] = {}
+    for r in rows:
+        key = _page_address(r["url"])
+        a = found.setdefault(key, {"address": key, "url": r["url"], "last_url": r["url"], "captures": 0,
+                                   "first": r["first"], "last": r["last"]})
+        a["captures"] += r["n"]
+        if r["last"] > a["last"]:
+            a["last"], a["last_url"] = r["last"], r["url"]
+    return {"total": sum(r["n"] for r in rows), "address_count": len(found),
+            "addresses": list(found.values())[:FTS_MAX_ADDRESSES]}
 
 
 async def list_recent_scans(limit: int = 50, before: str | None = None,
@@ -1239,10 +1429,15 @@ async def list_recent_scans(limit: int = 50, before: str | None = None,
 
 
 async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
-                                      source: str = "wayback") -> dict | None:
+                                      source: str = "wayback",
+                                      config_json: str | None = None) -> dict | None:
     """The OWNER's most recent completed, non-expired scan of this domain,
     from the same archive (`source`, see services/sources.py; a row saved
-    before the column existed read the Wayback Machine).
+    before the column existed read the Wayback Machine). With `config_json`,
+    only one made with those very options from the index, not handed its
+    captures: a request for a period or for some categories is not answered
+    by a report that did not look for them. Its `extractor` is that of the
+    meta, None when the report is older than the mark.
 
     Guardrail against re-scanning a domain we already have, which would hammer
     archive.org for data we hold. It is scoped to a single owner, always, and
@@ -1259,17 +1454,20 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
     "any owner"; see find_public_demo_scan for the one deliberate exception.
 
     A scan that chose pages and read none, or less than one in ten because
-    archive.org refused the others, is not one we have: its empty report used
-    to be handed back for as long as it was kept, 14 days, to whoever asked for
-    the domain again. Nor is one imported from a file, whose findings nobody
-    here saw on a page: asking for a scan gets one.
+    archive.org refused the others or kept cutting the connection (the pages
+    abandoned), or this machine could not reach it, is not one we have: its
+    empty report used to be handed back for as long as it was kept, 14 days,
+    to whoever asked for the domain again. Nor is one imported from a file,
+    whose findings nobody here saw on a page: asking for a scan gets one.
     """
     if not domain:
         return None
     db = await get_db()
     try:
         now = _iso(datetime.now(timezone.utc))
-        sql = ("""SELECT url_id, domain, created_at FROM jobs
+        sql = ("""SELECT url_id, domain, created_at,
+                         CASE WHEN json_valid(meta) THEN json_extract(meta, '$.extractor') END AS extractor
+                    FROM jobs
                   WHERE domain = ? AND status = 'completed' AND expires_at > ?""")
         params: list = [domain, now]
         if owner_id is None:
@@ -1279,10 +1477,15 @@ async def find_recent_scan_for_domain(domain: str, owner_id: int | None,
             params.append(owner_id)
         sql += " AND COALESCE(source, 'wayback') = ?"
         params.append(source or "wayback")
+        if config_json is not None:
+            sql += " AND config_json = ? AND selected_snapshots_json IS NULL"
+            params.append(config_json)
         sql += (" AND NOT (CASE WHEN json_valid(meta) THEN"
                 " COALESCE(json_extract(meta, '$.snapshots_analyzed'), 0) > 0"
                 " AND (COALESCE(json_extract(meta, '$.pages_scraped') = 0, 0)"
-                " OR (COALESCE(json_extract(meta, '$.pages_blocked'), 0) > 0"
+                " OR (COALESCE(json_extract(meta, '$.pages_blocked'), 0)"
+                " + COALESCE(json_extract(meta, '$.pages_abandoned'), 0)"
+                " + COALESCE(json_extract(meta, '$.pages_unreachable'), 0) > 0"
                 " AND COALESCE(json_extract(meta, '$.pages_scraped') * 10"
                 " < json_extract(meta, '$.snapshots_analyzed'), 0))) ELSE 0 END)")
         sql += f" AND NOT {IMPORTED}"
@@ -1335,22 +1538,48 @@ async def expire_job_now(url_id: str) -> bool:
         await db.close()
 
 
+# Seconds left to the other writers between two transactions of the
+# housekeeping. One that waits looks at the lock every tenth of a second, and
+# would find it taken again by the next transaction more often than not: with
+# 45 scans to delete it waited 1.9 s without this, 0.5 s with it.
+_WRITE_GAP = 0.15
+
+
 async def delete_expired_jobs() -> int:
-    """Hard-delete jobs whose expires_at has been reached. Returns count deleted."""
+    """Hard-delete jobs whose expires_at has been reached. Returns count deleted.
+
+    One transaction for each scan, and not one for all of them: after a stop of
+    a few days it held the write lock for longer than the five seconds the
+    other writers wait, and a sign-in or the save of a scan failed."""
     db = await get_db()
     try:
         now = _iso(datetime.now(timezone.utc))
-        cur = await db.execute("DELETE FROM jobs WHERE expires_at <= ?", (now,))
-        deleted = cur.rowcount
-        # Prune the full-text index of any scan that no longer exists (expired
-        # or deleted), so it follows the same retention window as the scans.
+        deleted = 0
+        cur = await db.execute("SELECT url_id FROM jobs WHERE expires_at <= ?", (now,))
+        for (url_id,) in await cur.fetchall():
+            # The date again: it may have moved since the list was read.
+            cur = await db.execute("DELETE FROM jobs WHERE url_id = ? AND expires_at <= ?", (url_id, now))
+            if cur.rowcount:
+                await _delete_scan_content(db, url_id)
+                deleted += 1
+            await db.commit()
+            await asyncio.sleep(_WRITE_GAP)
+        # Prune the full-text index of any scan that no longer exists in any
+        # other way, so it follows the same retention window as the scans.
         # Found through scan_pages_range, a few rows, where the same question
         # asked of the full-text table read every page of every scan each hour.
         cur = await db.execute(
             "SELECT url_id FROM scan_pages_range WHERE url_id NOT IN (SELECT url_id FROM jobs)"
         )
         for (orphan,) in await cur.fetchall():
-            await _delete_scan_pages(db, orphan)
+            # Asked again with the write lock held: the scan may have been
+            # saved since.
+            await db.execute("BEGIN IMMEDIATE")
+            cur = await db.execute("SELECT 1 FROM jobs WHERE url_id = ?", (orphan,))
+            if await cur.fetchone() is None:
+                await _delete_scan_pages(db, orphan)
+            await db.commit()
+            await asyncio.sleep(_WRITE_GAP)
         # The URL inventories of the scans that are gone, the same way. Both
         # columns are primary keys: this is an anti-join on two indexes.
         await db.execute("DELETE FROM scan_urls WHERE url_id NOT IN (SELECT url_id FROM jobs)")

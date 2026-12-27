@@ -107,6 +107,22 @@ async def phone_bar(p):
     p.check(not await p.count(".navbar.is-finding"), "its cross closes it")
 
 
+@journey(sizes=("phone",), langs=("en", "fr"))
+async def a_page_opens_at_its_top(p):
+    """From the foot of the home page to the legal page, and back by the logo: each opens at its top."""
+    await p.open("/")
+    await p.click(".home-foot a[href='#/legal']")
+    await p.see("#view-legal.active h1")
+    p.check(await p.js("Math.round(document.querySelector('#view-legal h1').getBoundingClientRect().top)") >= 0,
+            "the title of the legal page is on the screen")
+    await p.run("() => window.scrollTo(0, document.body.scrollHeight)")
+    await p.click(".nav-brand")
+    await p.see("#view-home.active .home-search-input")
+    p.check(await p.run("() => { const r = document.querySelector('.home-search-input').getBoundingClientRect(); "
+                        "return r.top >= 0 && r.bottom <= innerHeight; }"),
+            "the field of the home page is on the screen")
+
+
 @journey(sizes=("desktop",))
 async def skip_link_and_landmarks(p):
     """Tab once, Enter: the content, and the address stays."""

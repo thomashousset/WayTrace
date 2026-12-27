@@ -6,7 +6,7 @@ postings often expose internal team structure.
 """
 from __future__ import annotations
 
-from .helpers import update_entity
+from .helpers import is_cited, update_account
 from .patterns import JOB_BOARD_PATTERNS
 
 
@@ -25,6 +25,8 @@ _PIVOT_TEMPLATES = {
 _RESERVED_SLUGS = {
     "www", "app", "api", "blog", "help", "docs", "support",
     "login", "signup", "search", "embed", "boards-api",
+    "apply",  # apply.workable.com/j/<job>: the short link of an offer
+    "v1", "oneclick-ui",  # api.greenhouse.io/v1/applications, a SmartRecruiters form
     "careers", "jobs",  # generic pages on multi-domain providers
     # Providers' own content/marketing hosts (resources.workable.com, …),
     # not customer ATS tenants.
@@ -32,7 +34,7 @@ _RESERVED_SLUGS = {
 }
 
 
-def extract_job_boards(raw_text: str, month: str, accum: dict) -> None:
+def extract_job_boards(raw_text: str, month: str, accum: dict, domain: str | None = "") -> None:
     """Populate ``accum['job_boards']`` with detected ATS tenants."""
     for platform, pattern in JOB_BOARD_PATTERNS.items():
         for match in pattern.finditer(raw_text):
@@ -47,7 +49,7 @@ def extract_job_boards(raw_text: str, month: str, accum: dict) -> None:
                 continue
             key = f"{platform}:{slug}"
             pivot = _PIVOT_TEMPLATES.get(platform, "").format(slug=slug)
-            update_entity(
+            update_account(
                 accum["job_boards"],
                 key,
                 month,
@@ -56,4 +58,5 @@ def extract_job_boards(raw_text: str, month: str, accum: dict) -> None:
                     "slug": slug,
                     "pivot_url": pivot,
                 },
+                is_cited(raw_text, match.start(), slug, domain),
             )

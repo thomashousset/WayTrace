@@ -13,9 +13,9 @@ from loguru import logger
 from selectolax.parser import HTMLParser
 
 from .helpers import (
-    canonicalize_phone_key,
     jsonld_text,
     jsonld_texts,
+    national_phone_key,
     normalize_phone,
     phone_display,
     update_entity,
@@ -37,6 +37,8 @@ def extract_jsonld_structured(
     tree: HTMLParser, raw_text: str, month: str, accum: dict, domain: str,
 ) -> None:
     """Iterate every ``<script type="application/ld+json">`` block."""
+    root = tree.css_first("html")
+    lang = (root.attributes.get("lang") if root else "") or ""
     for node in tree.css('script[type="application/ld+json"]'):
         try:
             data = json.loads(node.text())
@@ -44,7 +46,7 @@ def extract_jsonld_structured(
             continue
         # One block that cannot be read must not cost the blocks after it.
         try:
-            walk_jsonld_structured(data, month, accum, domain)
+            walk_jsonld_structured(data, month, accum, domain, lang)
         except Exception as exc:  # noqa: BLE001 - a third party wrote the block
             logger.warning("JSON-LD block skipped: {}: {}", type(exc).__name__, exc)
 
@@ -75,7 +77,7 @@ _ORG_TYPES = frozenset({
 })
 
 
-def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
+def walk_jsonld_structured(data, month: str, accum: dict, domain: str, lang: str = "") -> None:
     """Recursive walker. dispatches organisations, addresses, and phones."""
     if isinstance(data, dict):
         # @type is sometimes a list (e.g. ["Organization", "LocalBusiness"]).
@@ -113,9 +115,10 @@ def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
             country = jsonld_text(address.get("addressCountry"))
             if street or city:
                 addr_str = ", ".join(filter(None, [street, postal, city, country]))
+                # The address as the site writes it; the key alone is in lower case.
                 update_entity(
                     accum.setdefault("addresses", {}), addr_str.lower(), month,
-                    {"street": street, "city": city, "postal_code": postal, "country": country},
+                    {"value": addr_str, "street": street, "city": city, "postal_code": postal, "country": country},
                 )
 
         # A number may be written as a JSON number (33142685300), and a node
@@ -126,7 +129,7 @@ def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
             normalized = normalize_phone(phone)
             digits = re.sub(r"[^\d]", "", normalized)
             if 7 <= len(digits) <= 15:
-                key = canonicalize_phone_key(digits)
+                key = national_phone_key(digits, phone, domain, lang)
                 update_entity(
                     accum.setdefault("phones", {}), key, month,
                     {
@@ -136,7 +139,7 @@ def walk_jsonld_structured(data, month: str, accum: dict, domain: str) -> None:
                 )
 
         for v in data.values():
-            walk_jsonld_structured(v, month, accum, domain)
+            walk_jsonld_structured(v, month, accum, domain, lang)
     elif isinstance(data, list):
         for item in data:
-            walk_jsonld_structured(item, month, accum, domain)
+            walk_jsonld_structured(item, month, accum, domain, lang)

@@ -99,6 +99,17 @@ def _mask_password(url: str) -> str:
     return _PARAM_SECRET_RE.sub(r"\1=****", url)
 
 
+# Oracle's thin and OCI drivers write the login before the host, without
+# "://": jdbc:oracle:thin:crm/password@db.example.com:1521:ORCL.
+ORACLE_RE = re.compile(
+    r"(?<![\w.\-])jdbc:oracle:(?:thin|oci8?):([A-Za-z0-9_$#.\-]{1,60})/([^\s\"'<>@/`]{1,120})@(?://)?"
+    r"([A-Za-z0-9][A-Za-z0-9.\-]{0,252})([^\s\"'<>`]{0,200})", re.IGNORECASE)
+
+
+def _mask_oracle(m: re.Match) -> str:
+    return m.group(0)[:m.start(2) - m.start()] + "****" + m.group(0)[m.end(2) - m.start():]
+
+
 def mask_connection_strings(text: str) -> str:
     """*text* with the password of every connection string in it masked.
 
@@ -107,7 +118,8 @@ def mask_connection_strings(text: str) -> str:
     connection_strings shows masked must not be readable in clear one category
     further down.
     """
-    return CONNSTRING_RE.sub(lambda m: _mask_password(m.group(0)), text)
+    text = CONNSTRING_RE.sub(lambda m: _mask_password(m.group(0)), text)
+    return ORACLE_RE.sub(_mask_oracle, text)
 
 
 def _is_local_no_creds(parsed) -> bool:
@@ -266,6 +278,17 @@ def extract_connection_strings(html: str) -> list[dict]:
             sample = _sample(_host_of(raw), *_passwords_of(raw))
             if sample:
                 found["sample"] = sample
+        results.append(found)
+
+    for m in ORACLE_RE.finditer(html):
+        raw = _strip_trailing(m.group(0))
+        if raw in seen_raw:
+            continue
+        seen_raw.add(raw)
+        found = {"type": "oracle", "value": _strip_trailing(_mask_oracle(m)), "has_credentials": True}
+        sample = _sample(m.group(3).lower(), m.group(1), [m.group(2)])
+        if sample:
+            found["sample"] = sample
         results.append(found)
 
     results.extend(_keyed_strings(html))

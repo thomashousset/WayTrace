@@ -66,7 +66,7 @@ _UNC_RE = re.compile(
     r"(?:\\{1,2}[\w$ .\-]{1,80}){0,8})"
 )
 _FILE_URI_RE = re.compile(
-    r"(file:/{2,3}(?:[A-Za-z](?::|%7C|\|)/|[A-Za-z0-9.\-]{1,60}/)?[^\s\"'<>]{3,300})",
+    r"(file:/{2,3}(?:[A-Za-z](?::|%7C|\|)/|[A-Za-z0-9.\-]{1,60}/)?(?:[^\s\"'<>&`]|&(?!(?:quot|lt|gt|#0?39|#x27);)){3,300})",
     re.IGNORECASE,
 )
 # An attribute holding a URL just before: the path is a URL's.
@@ -88,8 +88,20 @@ _USER_RE = re.compile(
 )
 # Accounts that name no one.
 _NO_USER = frozenset({"public", "default", "all users", "shared", "administrator", "admin", "www", "www-data",
-                      "user", "username", "you", "yourname", "name"})
-_TRAILING = ".,;:)]}'\""
+                      "user", "username", "you", "yourname", "name",
+                      # the account of a machine image, the name of a tutorial
+                      "pi", "ubuntu", "debian", "centos", "ec2-user", "vagrant", "node", "app", "user1", "myuser",
+                      "myname", "youruser", "yourusername", "your-username", "utilisateur", "monsite", "moncompte",
+                      "jdoe", "johndoe", "foo"})
+_TRAILING = " .,;:)]}'\""
+# What follows the file in a message or a sentence, a space being allowed in
+# those paths: "index.php on line 12", "db.php(5): PDO".
+_AFTER_FILE_RE = re.compile(
+    r"(\.(?:php\d?|phtml|inc|tpl|aspx?|ascx|ashx|asmx|cs|vb|py|rb|pl|cgi|[jt]sx?|html?|java|jsp|cfm|ini|conf|config|xml"
+    r"|json|ya?ml|log|txt|sql|exe|dll|bat|cmd|ps1|sh|csv|docx?|xlsx?|pdf))(?=[ (]).*$", re.IGNORECASE)
+_FILE_END_RE = re.compile(r"\.\w{1,5}$")
+# A last folder followed by a sentence: "etc et relancez le service".
+_PROSE_RE = re.compile(r"([\\/][^\\/ ]+)(?: [^\\/ ]+){4,}$")
 
 
 def _panel(path: str) -> str:
@@ -111,6 +123,12 @@ def _panel(path: str) -> str:
 
 def _record(ctx, path: str, os_name: str) -> None:
     path = path.rstrip(_TRAILING)
+    if os_name in ("windows", "unix"):
+        path = _AFTER_FILE_RE.sub(r"\1", path)
+        # "Compte rendu de la reunion du 12 mars.doc" is one file's name
+        if not _FILE_END_RE.search(path):
+            path = _PROSE_RE.sub(r"\1", path)
+        path = path.rstrip(_TRAILING)
     if len(path) < 6:
         return
     info = {"value": path, "os": os_name, "panel": _panel(path)}
@@ -136,6 +154,12 @@ def extract_server_paths(ctx) -> None:
         _record(ctx, m.group(1), "file_uri")
 
 
+# What every Linux has: a tutorial that says to open /etc/apache2/apache2.conf
+# or read /var/log/nginx/error.log tells nothing of the site's server. Such a
+# path stays listed, no lead.
+_EVERYWHERE_RE = re.compile(r"/(?:usr/(?:share|lib)|etc|var/(?:lib|log))/")
+
+
 CATEGORY = CategorySpec(
     name="server_paths", level="LEAK", group="sensitive",
     label={"en": "Server paths", "fr": "Chemins serveur"},
@@ -155,7 +179,8 @@ CATEGORY = CategorySpec(
              "breaches and code history", where=lambda item: bool(item.get("os_user")), key="leak.server_paths.accounts"),
         Rule("PIVOT", "{count} server path(s)",
              "The layout of the server: its panel, its web root, where its files are",
-             where=lambda item: not item.get("os_user"), key="pivot.server_paths"),
+             where=lambda item: not item.get("os_user") and not _EVERYWHERE_RE.match(str(item.get("value") or "")),
+             key="pivot.server_paths"),
     ),
     run_first=True,
     other_fields="`os_user`",

@@ -48,7 +48,7 @@ def test_the_tiers_are_known_before_the_categories_are_sorted_by_them():
 
 def test_the_merged_category_is_neither_listed_nor_counted():
     body = _fn("renderReport2")
-    assert "!MERGED_AWAY_CATS.has(c)" in body and "_r2ScopeCats(byCat)" in body
+    assert "!MERGED_AWAY_CATS.has(c)" in body and "_r2ScopeCats(byCat, info)" in body
     assert "REPORT2_SCOPE.length" not in APP
 
 

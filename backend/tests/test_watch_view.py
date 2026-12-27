@@ -15,12 +15,13 @@ TEXTS = [{"timestamp": "20100301000000", "url": "http://www.a.example/team", "te
          {"timestamp": "20090101000000", "url": "http://a.example/x", "text": "nothing"}]
 
 
-def _opened(body, *, stored=LIST, keys=(), texts=TEXTS, lang="en", hash_="#/s/q1", refuse=False):
+def _opened(body, *, stored=LIST, keys=(), texts=TEXTS, lang="en", hash_="#/s/q1", refuse=False, mine=None):
     """The report open with *stored* in the browser. ``sent`` is every request
-    made, its body included."""
+    made, its body included; *mine* is the answer of /api/my/keys."""
     raw = stored if isinstance(stored, str) or stored is None else json.dumps(stored)
     return run_node(f"""const sent = [], texts = {json.dumps(texts)}, json = (d) => ({{ ok: true, status: 200, json: async () => d }});
       const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / "app.js"))}, {{ hash: {json.dumps(hash_)}, fetch: async (u, o) => {{ sent.push(String(u) + ' ' + ((o && o.body) || ''));
+        if (/\\/api\\/my\\/keys$/.test(u)) return {json.dumps(mine)} ? json({json.dumps(mine)}) : {{ ok: false, status: 500 }};
         if (/\\/keys$/.test(u)) return json({{ available: true, keys: {json.dumps(list(keys))} }});
         const m = /\\/texts\\?after=(\\d+)$/.exec(u); if (m) {{ if (!texts) return {{ ok: false, status: 500 }}; const n = Number(m[1]); return json({{ available: true, total: texts.length, pages: texts.slice(n, n + 2), next: n + 2 < texts.length ? n + 2 : null, partial: false, pages_scraped: 3 }}); }}
         return {{ ok: false, status: 404, json: async () => ({{}}) }}; }} }});
@@ -161,3 +162,107 @@ def test_twenty_thousand_values_and_two_thousand_terms_leave_the_tab_free():
         const beat = () => { const n = performance.now(); worst = Math.max(worst, n - last); last = n; turns++; if (!stop) setTimeout(beat, 0); }; setTimeout(beat, 0);
         const t0 = performance.now(); await page.run('Watch.load(_r2.job)'); out.total = performance.now() - t0; stop = true; out.worst = worst; out.turns = turns; out.hits = page.run('_r2.watch.hits.size'); page.done(out); })(); if (0)""".replace("__terms", json.dumps(terms)), job)
     assert out["hits"] > 5000 and out["turns"] > 5 and out["worst"] < 400 and out["total"] < 15000, out
+
+
+CASES = {"v": 1, "groups": [{"name": "Forges", "on": False, "terms": ["jane@a.example", "+33 1 99 00 12 34", "Nobody Here"]},
+                            {"name": "Autre", "terms": ["staging.a.example", "Jeanne Martin", "josé@société.example", "société.example"]}]}
+MINE = {"truncated": False, "scans": [
+    # Read from a file, of a domain also scanned here: the scan made here is the one shown.
+    {"url_id": "s-copy", "domain": "b.example", "completed_at": "2026-12-22T08:00:00Z", "imported": True, "keys": [
+        ["email", "jane@a.example", "emails", 9, "2010-01", "2014-05", "removed"]]},
+    {"url_id": "s-new", "domain": "b.example", "completed_at": "2026-12-20T06:02:44Z", "imported": False, "keys": [
+        ["email", "jane@a.example", "emails", 3, "2010-01", "2014-05", "removed"], ["phone", "33199001234", "phones", 0, "2012-02", "2012-02", "present"],
+        # Near, and not them: another mailbox, a longer domain, another number, one word of the name.
+        ["email", "x.jane@a.example", "emails", 4, "2010-01", "2010-01", "present"], ["email", "jane@a.example.org", "emails", 5, "2010-01", "2010-01", "present"],
+        ["phone", "33199001235", "phones", 1, "2010-01", "2010-01", "present"], ["person", "nobody", "persons", 0, "2010-01", "2010-01", "present"],
+        # A key has no accent.
+        ["email", "jose@societe.example", "emails", 6, "2011-03", "2011-03", "present"]]},
+    {"url_id": "s-file", "domain": "c.example", "completed_at": "2026-11-02T10:00:00Z", "imported": True, "keys": [
+        ["email", "jane@a.example", "related_domains", 0, "2008-04", "2009-01", "quiet"], ["host", "intranet.societe.example", "internal_hosts", 0, "2012-06", "2012-06", "present"]]},
+    {"url_id": "s-old", "domain": "b.example", "completed_at": "2025-01-02T10:00:00Z", "imported": False, "keys": [
+        ["email", "jane@a.example", "server_paths", 7, "2005-01", "2006-01", "present"], ["person", "jeanne martin", "persons", 2, "2005-01", "2006-01", "present"]]},
+    {"url_id": "s-bare", "domain": "d.example", "completed_at": "2024-01-02T10:00:00Z", "imported": False, "keys": []}]}
+
+
+def _under(html, term):
+    """The lines under a term in the list."""
+    cell = re.search(r'<td role="cell" class="tm-v">' + re.escape(term) + r'(.*?)</td>', html, re.S).group(1)
+    return [re.sub(r"<[^>]+>", " ", li).split() for li in re.findall(r"<li>(.*?)</li>", cell, re.S)] or re.sub(r"<[^>]+>", "", cell)
+
+
+@needs_node
+def test_the_terms_of_a_case_are_looked_for_in_my_scans_and_none_is_sent():
+    out = _opened("""page.win.__moved = []; page.run('_r2Refocus = (k, f) => __moved.push([k, f || null])');
+      page.run('Watch.page()'); out.before = [html('tm-body'), sent.filter(s => /my\\/keys/.test(s)).length];
+      await page.run('Watch.lookMine(0)'); out.after = html('tm-body'); out.focus = [page.win.__moved.at(-1)];
+      await page.run('Watch.lookMine(1)'); out.both = html('tm-body'); out.focus.push(page.win.__moved.at(-1));
+      type('tm-in', 'x.jane@a.example'); type('tm-g', 'Forges'); page.run('Watch.add(__ev)'); out.added = html('tm-body');
+      out.sent = sent; out.addresses = addresses;""", stored=CASES, mine=MINE)
+    before, after = out["before"][0], out["after"]
+    assert out["before"][1] == 0 and before.count("Look in my scans") == 2 and "in your scans" not in before
+    head = after[after.index("<h3>Forges</h3>"):after.index("</div>", after.index("<h3>Forges</h3>"))]
+    assert "3 terms" in head and "2 in your scans" in head and "Look in my scans" not in head
+    assert "Compared with the e-mails, phone numbers, people, companies, accounts and identifiers of your 5 scans." in after
+    assert after.count("Look in my scans") == 1
+    # One line a domain, its latest scan made here before one read from a file, the earliest seen first.
+    assert _under(after, "jane@a.example") == [["c.example", "(imported)", "Related", "domains", "2008-04", "–", "2009-01", "Not", "captured", "since"],
+                                               ["b.example", "Emails", "2010-01", "–", "2014-05", "Removed"]]
+    assert 'href="#/s/s-new?at=emails.3"' in after and 'href="#/s/s-file?at=related_domains.0"' in after
+    assert "s-old" not in after and "s-copy" not in after
+    # Found by its key, however it is written.
+    assert _under(after, "+33 1 99 00 12 34") == [["b.example", "Phone", "numbers", "2012-02", "Still", "there"]]
+    # Only what the keys hold was compared: a term that is not in them is not said to be in no scan.
+    assert _under(after, "Nobody Here") == "Not among the values compared"
+    assert "emails.4" not in after and "emails.5" not in after and "phones.1" not in after and "persons.0" not in after
+    # The other case, asked next, with what was brought the first time.
+    assert "Look in my scans" not in out["both"] and _under(out["both"], "staging.a.example") == "Not among the values compared"
+    # A name in any order, as a report finds it.
+    assert _under(out["both"], "Jeanne Martin") == [["b.example", "Named", "persons", "2005-01", "–", "2006-01", "Still", "there"]]
+    # Written with its accents, a term is found in a key, which has none; a domain in the address of a machine under it.
+    assert _under(out["both"], "josé@société.example") == [["b.example", "Emails", "2011-03", "Still", "there"]]
+    assert _under(out["both"], "société.example") == [["b.example", "Emails", "2011-03", "Still", "there"],
+                                                         ["c.example", "(imported)", "Internal", "host", "names", "2012-06", "Still", "there"]]
+    # The keyboard is on what was compared, under the case whose button it pressed.
+    assert out["focus"] == [["tm-mine:0", "#tm-body section.tm-group:nth-of-type(1) .find-note"],
+                            ["tm-mine:1", "#tm-body section.tm-group:nth-of-type(2) .find-note"]]
+    # A term added to the case is looked for at once.
+    assert _under(out["added"], "x.jane@a.example") == [["b.example", "Emails", "2010-01", "Still", "there"]]
+    asked = [x for x in out["sent"] if "/my/" in x]
+    assert asked == ["/api/my/keys "]
+    everything = json.dumps([out["sent"], out["addresses"]])
+    for term in ("jane", "99 00", "33199001234", "Nobody", "staging", "Jeanne", "jos", "soci", "Forges", "Autre"):
+        assert term not in everything, term
+
+
+@needs_node
+def test_ten_domains_under_a_term_then_how_many_more():
+    many = {"truncated": False, "scans": [{"url_id": f"s{n}", "domain": f"d{n:02}.example", "completed_at": "2026-12-01T00:00:00Z", "imported": False,
+                                           "keys": [["email", "jane@a.example", "emails", 0, f"20{n + 10}-01", f"20{n + 10}-01", "present"]]} for n in range(12)]}
+    out = _opened("page.run('Watch.page()'); await page.run('Watch.lookMine(0)'); out = html('tm-body');", stored=CASES, mine=many)
+    assert [line[0] for line in _under(out, "jane@a.example")] == [f"d{n:02}.example" for n in range(10)]
+    assert "And 2 more domains." in out
+
+
+@needs_node
+def test_my_scans_cut_short_failed_and_in_french():
+    out = _opened("page.run('Watch.page()'); await page.run('Watch.lookMine(0)'); out.cut = html('tm-body');", stored=CASES, mine={**MINE, "truncated": True})
+    assert "Compared with the e-mails, phone numbers, people, companies, accounts and identifiers of your 5 latest scans, not of the older ones." in out["cut"]
+    out = _opened("page.run('Watch.page()'); await page.run('Watch.lookMine(0)'); out.none = html('tm-body');", stored=CASES, mine={"scans": [], "truncated": False})
+    assert "You have no scan to compare with." in out["none"] and "Not among the values compared" not in out["none"] and "in your scans" not in out["none"]
+    out = _opened("page.run('Watch.page()'); await page.run('Watch.lookMine(0)'); out.failed = html('tm-body');", stored=CASES, mine=None)
+    assert "could not be read" in out["failed"] and 'role="alert"' in out["failed"] and out["failed"].count("Look in my scans") == 2
+    out = _opened("page.run('Watch.page()'); out.before = html('tm-body'); await page.run('Watch.lookMine(0)'); out.after = html('tm-body');", stored=CASES, mine=MINE, lang="fr")
+    assert "Chercher dans mes scans" in out["before"] and "2 dans vos scans" in out["after"]
+    assert "Comparé aux e-mails, téléphones, personnes, sociétés, comptes et identifiants de vos 5 scans." in out["after"]
+    assert _under(out["after"], "Nobody Here") == "Absent des valeurs comparées" and "Retirée" in out["after"] and "(importé)" in out["after"]
+
+
+@needs_node
+def test_what_my_scans_answer_writes_no_markup():
+    bad = '<img src=x onerror=alert(1)>'
+    mine = {"truncated": False, "scans": [{"url_id": 'x"><b>', "domain": bad, "completed_at": bad, "imported": False,
+                                           "keys": [["email", "jane@a.example", bad, '1"><b>', bad, bad, bad]]}]}
+    out = _opened("page.run('Watch.page()'); await page.run('Watch.lookMine(0)'); out = html('tm-body');", stored=CASES, mine=mine)
+    assert "jane@a.example" in out and "<img src=x" not in out and '"><b>' not in out
+
+

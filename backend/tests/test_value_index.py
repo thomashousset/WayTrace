@@ -109,6 +109,30 @@ def test_one_value_written_two_ways_is_one_value(one, other):
     ("captcha_providers", {"provider": "recaptcha", "sitekey": "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"}),
     ("assigned_secrets", {"name": "DB_PASSWORD", "secret_sha8": sha8("changeme")}),
     ("crypto_addresses", {"address": "0x000000000000000000000000000000000000dEaD"}),
+    ("crypto_addresses", {"address": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}),
+    ("crypto_addresses", {"address": "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"}),
+    ("cloud_resource_ids", {"service": "aws_account", "resource_id": "123456789012"}),
+    ("server_paths", {"value": "/home/ubuntu/app/main.py", "os_user": "ubuntu"}), ("usernames", {"value": "monsite"}),
+    # The number of the host or of the authority a legal notice names.
+    ("phones", {"value": "+33153732222"}), ("phones", {"normalized": "0972101007", "value": "0972101007"}),
+    # What a provider writes in the code it gives all its customers.
+    ("email_marketing", {"platform": "convertkit", "account_id": "ckjs"}), ("cdn_accounts", {"vendor": "algolia", "account_id": "BH4D9OD16A"}),
+    ("cdn_accounts", {"vendor": "wistia", "account_id": "embed-ssl"}), ("status_pages", {"provider": "statuspage.io", "slug": "cdn"}),
+    ("status_pages", {"provider": "custom-domain", "slug": "status.forge.example"}), ("job_boards", {"platform": "workable", "slug": "apply"}),
+    ("affiliate_ids", {"network": "booking", "affiliate_id": "304142"}), ("gravatar_hashes", {"value": "ad516503a11cd5ca435acc9bb6523536"}),
+    ("cloud_buckets", {"bucket": "s3:downloads.mailchimp.com", "value": "s3.amazonaws.com/downloads.mailchimp.com/js/mc-validate.js"}),
+    ("cloud_resource_ids", {"service": "aws_cloudfront", "resource_id": "d1bxh8uas1mnw7"}),
+    ("favicons", {"url": "https://www.acme.example/misc/favicon.ico", "sha256": "cd" * 32}),
+    ("favicons", {"url": "https://acme.example/templates/protostar/favicon.ico", "sha256": "ef" * 32}),
+    ("github_repos", {"owner": "linkedin", "repo": "forge-helpers"}), ("emails", {"value": "love@hugedomains.com"}),
+    # The service mailbox of a free host, on all its users' pages.
+    ("emails", {"value": "webmaster@multimania.com"}),
+    # A header that lets a payment page frame the site, a sameAs to the site's page in a directory.
+    ("related_domains", {"domain": "www.pay.example", "strength": "declared", "relation": "csp_form_action"}),
+    ("related_domains", {"domain": "www.directory.example", "strength": "declared", "relation": "jsonld_sameAs",
+                         "evidence_url": "https://www.directory.example/pros/0765"}),
+    # An account the page only cites.
+    ("job_boards", {"platform": "lever", "slug": "netflix", "cited": True}),
     ("analytics_trackers", {"type": "GTM", "id": "GTM-XXXXXX"}),
     # What names nobody.
     ("persons", {"name": "Admin"}), ("server_paths", {"value": "/home/www/x", "os_user": "www"}), ("server_paths", {"value": "/var/www/html"}),
@@ -121,6 +145,55 @@ def test_one_value_written_two_ways_is_one_value(one, other):
 ])
 def test_what_ties_no_one_is_not_kept(category, item):
     assert keys(category, **item) == set()
+
+
+def test_a_national_number_is_not_made_french():
+    """Ten digits that start with a zero are a number of Stuttgart as well as of Lyon."""
+    assert keys("phones", normalized="0711555010", value="0711555010") == {("phone", "0711555010")}
+    assert not keys("phones", normalized="0711555010", value="0711555010") & keys("phones", value="+33711555010")
+    # "+33 0 4 78...": the zero dialled inside the country, written after its code all the same.
+    assert keys("phones", value="+330478316429") == keys("phones", value="+33478316429") == {("phone", "33478316429")}
+    # What is typed is looked for as written and as a French number.
+    assert {("phone", "0711555010"), ("phone", "33711555010")} <= set(value_keys.wanted("0711 555010").exact)
+
+
+def test_two_accounts_of_one_free_host_are_two_values():
+    def redirect(url):
+        return keys("related_domains", domain=url.split("/")[2], strength="declared", relation="meta_refresh", evidence_url=url)
+    assert redirect("http://perso.wanadoo.fr/pierre.martin/") == {("domain", "perso.wanadoo.fr/pierre.martin")}
+    assert not redirect("http://perso.wanadoo.fr/pierre.martin/") & redirect("http://perso.wanadoo.fr/echecs38/")
+    assert not redirect("https://www.facebook.com/acmeshop") & redirect("https://www.facebook.com/boulangerie.example")
+    assert redirect("http://acme.chez.com/") == {("domain", "acme.chez.com")}
+    assert redirect("https://www.acme-shop.example/fr/") == {("domain", "acme-shop.example")}
+    # The account is further down on some hosts: a district, a street, a state.
+    for one, other in (("http://www.geocities.com/SiliconValley/Lakes/1234/", "http://www.geocities.com/SiliconValley/Park/5678/"),
+                       ("http://www.angelfire.com/ca/pierre/", "http://www.angelfire.com/ca/echecs/"),
+                       ("http://www.fortunecity.com/lavender/rampart/123/", "http://www.fortunecity.com/lavender/rampart/456/"),
+                       ("https://sites.google.com/a/acme.example/intranet/", "https://sites.google.com/a/forge.example/club/"),
+                       ("http://pagesperso-orange.fr/pierre.martin/", "http://pagesperso-orange.fr/echecs38/"),
+                       ("http://members.aol.com/pierre/", "http://members.aol.com/echecs/"),
+                       ("https://www.etsy.com/shop/AcmeCrafts", "https://www.etsy.com/shop/ForgeWorks")):
+        assert redirect(one) and not redirect(one) & redirect(other), (one, other)
+    # The page at the end, or under the number, is the same account.
+    assert redirect("http://www.geocities.com/SiliconValley/Lakes/1234/index.html") == redirect(
+        "http://www.geocities.com/SiliconValley/Lakes/1234/photos/") == {("domain", "geocities.com/siliconvalley/lakes/1234")}
+    # A name of its own on a network is the account, whatever page follows.
+    assert redirect("https://acme.tumblr.com/") == redirect("https://acme.tumblr.com/post/12") == {("domain", "acme.tumblr.com")}
+    # A sameAs to a whole domain, a query after it.
+    assert keys("related_domains", domain="acme-group.example", strength="declared", relation="jsonld_sameAs",
+                evidence_url="https://acme-group.example/?ref=1") == {("domain", "acme-group.example")}
+    # Their own accounts at those hosts are theirs.
+    assert keys("emails", value="pierre.martin@wanadoo.fr") and keys("status_pages", provider="statuspage.io", slug="acme")
+
+
+def test_what_only_the_page_of_a_parking_service_shows_is_the_seller_s():
+    parked = {"value": "script:img.sedoparking.com", "kind": "script", "host": "img.sedoparking.com", "pages": "4-12"}
+    repo = {"owner": "acme-dev", "repo": "site", "pages": "6-12"}
+    assert value_keys.entries({"external_resources": [parked], "github_repos": [repo]}) == []
+    assert value_keys.entries({"external_resources": [parked], "github_repos": [{**repo, "pages": "6-20"}]})
+    # A marketplace a real site shows an image of says nothing of the sort.
+    market = {"value": "image:cdn1.dan.com", "kind": "image", "host": "cdn1.dan.com", "pages": "4-12"}
+    assert value_keys.entries({"external_resources": [market], "github_repos": [repo]})
 
 
 def test_a_finding_nothing_can_read_never_costs_the_others():
@@ -339,7 +412,7 @@ async def test_migration_28_can_be_applied_over_itself(base):
     await conn.commit()
     await conn.close()
     await db.init_db(base)
-    assert len(await rows()) == 1 and (await rows("PRAGMA user_version"))[0][0] == db.MIGRATIONS[-1][0] == 28
+    assert len(await rows()) == 1 and (await rows("PRAGMA user_version"))[0][0] == db.MIGRATIONS[-1][0]
 
 
 @pytest.fixture
@@ -405,12 +478,21 @@ async def test_the_housekeeping_indexes_what_is_left(base, monkeypatch):
     ("FR 11 123 456 782", {"12345678200010"}), ("123 456 782", {"12345678200010"}),
     ("UA-3812345-9", {"UA-3812345-1"}), ("https://www.x.com/acme_ind/", {"https://twitter.com/acme_ind"}), ("twitter.com/acme_ind", {"https://twitter.com/acme_ind"}),
     ("ab" * 32, {"https://a.example/favicon.ico"}), ("abab", set()), ("%", set()), ("jane%acme", set()), ("jane_acme", set()), ("' OR 1=1 --", set()),
+    # Copied as the report writes it.
+    ("RCS Lyon 123 456 782", {"12345678200010"}), ("ca-pub-1234567890123456", {"ca-pub-1234567890123456"}),
+    ("Acme Industries SAS", {"Acme Industries"}), ("12, rue des Forges, 69007, Lyon", {"12 rue des Forges, Lyon"}),
+    ("https://github.com/acme-team/vitrine", {"https://github.com/acme-team/vitrine"}), ("@acme_ind", {"https://twitter.com/acme_ind"}),
+    ("https://fr.linkedin.com/company/acme-ind?locale=fr_FR", {"https://www.linkedin.com/company/acme-ind"}),
 ])
 async def test_a_value_is_found_however_it_is_written(base, text, found):
     await save("a", "a.example", {
         "emails": [seen(**MAIL)], "phones": [seen(raw="01 99 00 12 34", normalized="0199001234", value="+33199001234")], "persons": [seen(name="Jeanne Martin")],
         "french_business_ids": [seen(type="siret", value="12345678200010")], "analytics_trackers": [seen(type="GA_Universal", id="UA-3812345-1")],
-        "social_profiles": [seen(platform="twitter", handle="acme_ind", url="https://twitter.com/acme_ind")],
+        "social_profiles": [seen(platform="twitter", handle="acme_ind", url="https://twitter.com/acme_ind"),
+                            seen(platform="linkedin", handle="acme-ind", url="https://www.linkedin.com/company/acme-ind")],
+        "adsense_ids": [seen(type="adsense_publisher", id="ca-pub-1234567890123456")], "organizations": [seen(name="Acme Industries")],
+        "addresses": [seen(street="12 rue des Forges", postal_code="69007", city="Lyon")],
+        "github_repos": [seen(owner="acme-team", repo="vitrine", pivot_url="https://github.com/acme-team/vitrine")],
         "favicons": [seen(url="https://a.example/favicon.ico", sha256="ab" * 32)]})
     assert {v["value"] for v in (await value_index.search(text, None))["values"]} == found
 
