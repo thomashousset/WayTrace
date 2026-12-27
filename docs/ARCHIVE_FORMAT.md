@@ -53,14 +53,14 @@ of these records.
 
 | `record` | How many | Fields |
 |---|---|---|
-| `waytrace-archive` | one, first | `format` (`1`), `written_by` (the version of WayTrace), `exported_at`, `domain`, `created_at`, `completed_at`, `imported` (the scan was itself read from a file) |
+| `waytrace-archive` | one, first | `format` (`3`; a file of format `2`, written before `appeared_after`, or `1` is still read), `written_by` (the version of WayTrace), `exported_at`, `domain`, `created_at`, `completed_at`, `imported` (the scan was itself read from a file) |
 | `meta` | one | `meta`: what the scan says of itself, as in [SCHEMA.md](SCHEMA.md#meta), without what is worked out at import (`total_findings`, `strata`, `pages_indexed`, `imported`) and without `urls`, unless there is no inventory |
 | `captures` | any | `rows`: the captures read, `[timestamp, url, address or null]`, in the order of their dates. The findings number them from 1 across all the lines |
 | `findings` | any | `category`, `items`: the findings, with the fields of [SCHEMA.md](SCHEMA.md#fields-of-every-finding), in the order of the report |
 | `inventory` | one, or none | `summary`: the totals of the URL inventory ([API.md](API.md#metaurls)); `reads`, `notes`: whether the scan recorded these |
 | `addresses` | any | `rows`: the addresses, as lists: `COLUMNS` in `services/url_inventory.py` gives the order |
 | `reads` | any | `rows`: `[address, latest capture downloaded, latest one read to its end or null]` |
-| `notes` | any | `rows`: `[address, notes]`, what the comparison of two captures has to know: `[timestamp, what]` (`challenge`, `outage`, `shell`, `truncated`, `empty`) or `[timestamp, "same", timestamp, url or null]` |
+| `notes` | any | `rows`: `[address, notes]`, what the comparison of two captures has to know: `[timestamp, what]` (`challenge`, `outage`, `shell`, `truncated`, `empty`, `file`) or `[timestamp, "same", timestamp, url or null]` |
 | `page` | 600 at most | `timestamp`, `url`, `text`: the text of a page |
 | `icon` | 16 at most | `n` (the `image` of the favicons that show it), `type`, `data` in base64 |
 | `totals` | one | `counts`: how many `captures`, `findings`, `addresses`, `pages` and `icons` there are (`null` for captures or addresses the scan never recorded); `left_out`: values that could not be written |
@@ -94,7 +94,7 @@ being:
 | Code | Why |
 |---|---|
 | `not_an_archive` | Not gzip, or not the first record of an archive |
-| `older_format`, `newer_format` | `format` is not `1`. A change that an earlier version could not read raises it |
+| `older_format`, `newer_format` | `format` is not `1`, `2` or `3`. A change that an earlier version could not read raises it; a version reads the formats before its own |
 | `damaged` | Cut short, changed, a wrong checksum or wrong totals, something after the end |
 | `too_large` | Past a limit below |
 | `unknown_category` | A category of findings this version does not have |
@@ -102,10 +102,11 @@ being:
 
 Every field is checked: unknown ones are refused, dates must exist and lie
 between 1980 and today, the proof of a value must be an address of
-web.archive.org or index.commoncrawl.org, a link must be `http` or `https`, the
-address of an entry must be that of its URLs, an icon must be a PNG, GIF, JPEG,
-WebP or ICO of 2048 pixels a side at most, by its own bytes, and have the
-fingerprint its finding gives.
+web.archive.org or index.commoncrawl.org, a capture a finding names by its
+number (`pages`, `proof`, `appeared_after`) must be one of the file's, a link
+must be `http` or `https`, the address of an entry must be that of its URLs, an
+icon must be a PNG, GIF, JPEG, WebP or ICO of 2048 pixels a side at most, by its
+own bytes, and have the fingerprint its finding gives.
 
 | Limit | |
 |---|---|

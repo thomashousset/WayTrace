@@ -75,3 +75,24 @@ def test_a_zero_x_dependency_is_capped_at_the_minor(name, specs):
         f"minor, but it is capped at {high.group(1)}. That ceiling sits above "
         f"every release that could break it."
     )
+
+
+# The oldest releases with no published vulnerability. The floors were older
+# ones, and an installation that already had one was never asked to move.
+_SAFE_FLOORS = {"aiohttp": (3, 14, 4), "PyJWT": (2, 15, 0), "idna": (3, 15)}
+
+
+@pytest.mark.parametrize("name,floor", _SAFE_FLOORS.items())
+def test_no_floor_lets_in_a_release_with_a_published_vulnerability(name, floor):
+    found = dict(_requirements())
+    if name not in found:
+        pytest.skip(f"{name} is not installed by this build")
+    low = re.search(r">=\s*([0-9][0-9.]*)", found[name]).group(1)
+    assert tuple(int(p) for p in low.split(".")) >= floor, (name, low)
+
+
+def test_the_tests_install_what_they_import():
+    """httpx is the application's in the server build only; the tests drive
+    the application through it in every build."""
+    dev = (REQ.parent / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert re.search(r"^httpx>=", dev, re.M)

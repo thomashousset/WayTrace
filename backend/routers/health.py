@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from config import APP_VERSION, settings
 from models import HealthResponse, StatsResponse
-from services import archive_events, archive_health, archive_rate, maintenance, page_cache, scan_archive
+from services import archive_events, archive_health, archive_rate, background_tasks, maintenance, page_cache, scan_archive
 from services import sources as scan_sources
 from store import store
 
@@ -138,15 +138,19 @@ async def service_status():
         archive = {"state": "ok", "cooldown_remaining": 0, "message": ""}
     try:
         active, waiting = len(store.active), len(store.waiting)
+        # A scan a pause of archive.org holds back, the slot maybe free, is
+        # not one more in a crowd: its own page says what it waits for.
+        crowd = sum(1 for job_id in list(store.waiting)
+                    if background_tasks.held_for(store._jobs.get(job_id) or {}) is None)
     except Exception:
-        active, waiting = 0, 0
+        active, waiting, crowd = 0, 0, 0
     try:
         last_scan_at = await _last_scan_at()
     except Exception:
         last_scan_at = None
     if maintenance.is_enabled():
         state = "maintenance"
-    elif waiting >= BUSY_WAITING_THRESHOLD:
+    elif crowd >= BUSY_WAITING_THRESHOLD:
         state = "busy"
     else:
         state = "ok"

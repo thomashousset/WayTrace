@@ -1,15 +1,16 @@
 'use strict';
 /* ===== FILES OF THE SITE =====
-   The scripts, robots.txt and sitemaps the archive kept, read in place of
-   some pages when the reader asks for it on the scope page. How many, and what
-   it takes from the pages, is the server's to say (POST /api/scan/files): it
-   makes the choice the scan will make, from the index it already holds, and
-   asks the archive for nothing. Then, in a report, which values a file gave.
+   The scripts, robots.txt, sitemaps, security.txt and ads.txt the archive
+   kept, read in place of some pages when the reader asks for it on the scope
+   page. How many, and what it takes from the pages, is the server's to say
+   (POST /api/scan/files): it makes the choice the scan will make, from the
+   index it already holds, and asks the archive for nothing. Then, in a
+   report, which values a file gave.
 
    Loaded before app.js, whose state and helpers (t, esc, nfmt, scopeDomain…)
    are read once a page is shown. */
 const SiteFiles = (() => {
-  const KINDS = ['script', 'robots', 'sitemap'];
+  const KINDS = ['script', 'robots', 'sitemap', 'security', 'ads'];
   const WAIT = 350;            // ms without a change of the selection before it is counted
   let on = false, timer = null;
   let key = '';                // the selection last asked about
@@ -98,6 +99,9 @@ const SiteFiles = (() => {
       ? `<p>${esc(t('sf.plan').replace('{k}', kinds(plan.by_kind)).replace('{c}', nfmt(plan.candidates)).replace('{p}', nfmt(plan.pages_left_out)))}</p>`
       : `<p>${esc(why(plan))}</p>`;
     if (left.length) out += `<p>${esc(t('sf.left').replace('{l}', left.join(', ')))}</p>`;
+    // An index kept from before a kind was listed: its files are not asked for.
+    const unlisted = (plan.unlisted || []).filter(k => KINDS.includes(k));
+    if (unlisted.length) out += `<p>${esc(t('sf.unlisted').replace('{k}', unlisted.map(kind).join(', ')))}</p>`;
     if (plan.files) {
       out += `<div class="sc-scroll" tabindex="0" role="region" aria-label="${escAttr(t('sf.list'))}"><table class="dt sc-dt sc-files"><thead><tr>`
         + `<th scope="col">${esc(t('sf.col.file'))}</th><th scope="col">${esc(t('note.kind'))}</th><th scope="col" class="c-d">${esc(t('sf.col.date'))}</th></tr></thead><tbody>`

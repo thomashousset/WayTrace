@@ -52,8 +52,11 @@ _BANNERS = (
     (re.compile(r"Vue\.js v(\d{1,2}\.\d{1,3}\.\d{1,3})"), "vue"),
 )
 _NG_VERSION_RE = re.compile(r"\bng-version=[\"'](\d{1,3}\.\d{1,3}\.\d{1,3})[\"']")
+# One library, one name whatever the CDN calls it: that of its npm package.
 _RENAME = {"jquery.ui": "jquery-ui", "jquery.mobile": "jquery-mobile", "ui": "jquery-ui", "mobile": "jquery-mobile",
-           "color": "jquery-color", "angular.js": "angularjs"}
+           "color": "jquery-color", "angular.js": "angularjs", "jqueryui": "jquery-ui", "twitter-bootstrap": "bootstrap",
+           "moment.js": "moment", "lodash.js": "lodash", "three.js": "three", "mustache.js": "mustache",
+           "ember.js": "ember"}
 
 
 def _name(library: str, version: str) -> str:
@@ -110,7 +113,7 @@ CATEGORY = CategorySpec(
     name="js_libraries", level="CONTEXT", group="tech",
     label={"en": "JavaScript libraries", "fr": "Bibliothèques JavaScript"},
     description={
-        "en": "JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash...), from CDN "
+        "en": "JavaScript libraries and their version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), from CDN "
               "paths, file names, version parameters, banners and ng-version: every upgrade with its date.",
         "fr": "Bibliothèques JavaScript et leur version (jQuery, Bootstrap, Angular, Vue, React, Lodash…), lues dans "
               "les chemins de CDN, les noms de fichiers, les paramètres de version, les bannières et ng-version : "

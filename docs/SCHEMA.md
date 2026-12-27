@@ -8,7 +8,7 @@ and from the command line (`python -m waytrace scan`, `python -m waytrace export
 |---|---|---|
 | `json` | The report: a few fields about the scan, its `meta`, and `results`, one list per category with each finding as its extractor stored it. | Anything that reads JSON. The reference for this document. |
 | `jsonl` | JSON Lines: one line about the scan, then one line per finding, every line with the same keys. | `jq`, `grep`, an import into another tool. |
-| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
+| `csv` | One row per finding: `category`, `value`, `first_seen`, `last_seen`, `occurrences`, `source`, `last_source` (the last capture that shows the value), `captures` (how many do), `presence`, `presence_at`, `proof` (its address), `property` (the tag a `meta_info` or `html_titles` value was read in), `absent_before_at`, `absent_before_url` (the capture of its page read just before it appeared, without it, when `appeared` is proved). A cell that a spreadsheet would read as a formula is prefixed with `'` (see [API.md](API.md)). | A spreadsheet. |
 | `html` | The report page with the report inside, opened without a server. | A browser. |
 
 The page makes three other files from the findings one chooses: a report in
@@ -129,15 +129,17 @@ timings are measurements, not promises.
 | `domain` | string | As in the report. |
 | `total_snapshots_found` | integer or null | Usable captures (HTML pages answered `200`) in the part of the capture index read for the domain. With selected captures (the scope page, or `--include-subdomain`), read from the copy of the index this instance holds; `null` without one: what the archive holds is not known then. |
 | `snapshots_analyzed` | integer | The pages **selected** for download (not the pages read: see `pages_scraped`). |
-| `pages_attempted` | integer | Selected pages the download got to, fetched or not. Below `snapshots_analyzed` when the download stopped early. |
+| `pages_attempted` | integer | Selected pages the download counted, fetched or not: the pages refused or abandoned are in it, even those never asked for. Below `snapshots_analyzed` only when the time ran out. |
 | `pages_scraped` | integer | Pages downloaded with a body. |
 | `pages_failed` | integer | `pages_attempted` minus `pages_scraped`: no capture behind the address, errors, and the pages counted below as blocked or abandoned. |
 | `pages_blocked` | integer | Pages archive.org refused to this machine (a `403`, a block page), or not asked for because it was refusing its requests or connections. |
 | `pages_abandoned` | integer | Pages not asked for because archive.org cut the connection on nearly every request. |
+| `pages_unreachable` | integer | Pages never sent to archive.org: the DNS or the network of this machine failed. Absent from a scan saved before it was recorded. |
+| `pages_missing` | integer | Pages the archive answered it does not have (`404`) or will not give (excluded): the only ones of `pages_failed` that are gaps of the archive. Absent from a scan saved before it was recorded. |
 | `pages_truncated` | integer | Pages kept without their end: over 10 MB, or a transfer that broke off. |
 | `pages_unextracted` | integer | Pages downloaded that the scan had no time left to read. |
 | `pages_deduped` | integer | Captures dropped from the selection because their content was identical to one already taken. With selected captures: those not asked for because another one, at the same URL, has the same digest; `snapshots_analyzed` plus this is the number handed to the scan. |
-| `site_files` | object | Only on a scan asked to read the scripts, `robots.txt` and sitemaps (`config.site_files`): `files` asked for, `by_kind`, `read` (those received, by kind), `pages_left_out` to make room for them, `candidates`, `left_out` by reason, and `reason` when none was read ([API.md](API.md#post-apiscanfiles)). They are counted among the pages of the other fields. |
+| `site_files` | object | Only on a scan asked to read the scripts, `robots.txt`, sitemaps, `security.txt` and `ads.txt` (`config.site_files`): `files` asked for, `by_kind`, `read` (those received, by kind), `pages_left_out` to make room for them, `candidates`, `left_out` by reason, `reason` when none was read, `unlisted`, the kinds the index was read too early to list ([API.md](API.md#post-apiscanfiles)), and `captures`, the rows of [the captures read](#the-captures-read) that are files read, or count as read for having the content of one (absent from a scan saved before it was recorded). They are counted among the pages of the other fields. |
 | `pages_same_content` | integer | Captures not downloaded because the index gives them the content of one that was read: they count as read, at their date ([the captures read](#the-captures-read)). |
 | `last_read` | string or null | Day of the last capture read, `YYYY-MM-DD`: how far this report sees. `null` when no page was read. |
 | `pages_indexed` | integer or null | Pages whose visible text the full-text search covers. |
@@ -150,16 +152,17 @@ timings are measurements, not promises.
 | `pages_redated` | integer | Pages archive.org answered with another capture than the one asked for (the nearest it could give). Each is dated by the capture received, not by the one asked for. |
 | `pages_from_cache` | integer | Only on an instance that keeps pages on disk (`PAGE_CACHE_ENABLED`): of `pages_scraped`, those an earlier scan had left there, for which nothing was asked of archive.org. |
 | `extraction` | object | What the extraction cut on pages too large or too slow: below. |
-| `pages_inconclusive` | object | Captures read that show something else than the page, by kind: `challenge` (an anti-robot screen), `outage` (the site was down that day, or under maintenance), `shell` (a JavaScript application with none of its text). What they hold is extracted; what they lack proves nothing. |
+| `pages_inconclusive` | object | Captures read that show something else than the page, by kind: `challenge` (a bot-check screen), `outage` (the site was down that day, or under maintenance), `shell` (a JavaScript application with none of its text). What they hold is extracted; what they lack proves nothing. |
 | `truncated` | boolean | True when the report covers part of the selection. |
 | `truncation_reason` | string or null | Why: `scrape_budget`, `incomplete` or `extract_budget` ([enumerations](#enumerations)). |
 | `unique_paths` | integer or null | Distinct addresses among the usable captures of the index. `null` with selected captures. |
 | `narrow_sample` | boolean | True when that number is too small for the coverage to mean much: the report is a narrow sample of a much larger index. |
 | `index_age_seconds` | integer or null | Age of the capture index the pages were chosen from, when it came from this instance's cache; `null` when it was just read from archive.org, or with selected captures. |
 | `index_stale` | boolean | True when that index was an earlier answer, past its six hours, used because archive.org did not answer. |
+| `index_partial` | string | Only when the capture index was read in part, addresses and subdomains being then missing: `interrupted` (a failure, the deadline, a pause, an answer cut short) or `limit` (as much as asked for was read). |
 | `categories_searched` | list of strings | The categories this scan searched, in the order of the registry. A category that is not in it has an empty list in `results` because nothing looked for it: the scan was limited to others, or it collects personal data and the instance leaves those out. Absent from a scan saved before it was recorded. |
-| `date_first_seen` | string or null | Month of the earliest page selected, `YYYY-MM`. |
-| `date_last_seen` | string or null | Month of the latest page selected, `YYYY-MM`. |
+| `date_first_seen` | string or null | Month of the earliest usable capture in the period asked for, read or not; with selected captures, of the earliest one selected. `YYYY-MM`. |
+| `date_last_seen` | string or null | Month of the latest usable capture in the period asked for, read or not (`last_read` is the last one read); with selected captures, of the latest one selected. `YYYY-MM`. |
 | `scan_duration_seconds` | number | From the start of the scan to the end of the extraction. A wait for another WayTrace process of this machine is not part of it (`timings.turn_wait_seconds`). |
 | `total_findings` | integer | Findings in `results`, highlights excluded. |
 | `strata` | object or null | The outline of the site, drawn in the list of scans: how many values were first seen in one period and last seen in another. `from` and `to`, months (`YYYY-MM`); `step`, the months in a cell (1, 3, 6 or 12, calendar ones); `rows`, lists of `[first cell, last cell, number of values]`, cells counted from the one `from` falls in, 200 rows at most. `null` when nothing is dated; absent from the reports made before 3.1. |
@@ -208,7 +211,7 @@ Present only when the scan read Common Crawl (`COMMONCRAWL_ENABLED`, and
 | `pages_scraped` | integer | Common Crawl's share of `pages_scraped` above. |
 | `pages_failed` | integer | Its share of `pages_failed`. |
 | `pages_truncated` | integer | Its share of `pages_truncated`: a record whose end is missing (cut by the crawler, short, or over 10 MB). |
-| `failures` | object | Pages not read, by code: `revisit`, `not_html`, `warc_mismatch`, `warc_parse`, `range_ignored`, `http_404`, `http_4xx`, `http_503`, `http_5xx`, `conn`, `blocked`, `bad_url`. |
+| `failures` | object | Pages not read, by code: `revisit`, `not_html`, `warc_mismatch`, `warc_parse`, `warc_type`, `range_ignored`, `redirect`, `http_404`, `http_4xx`, `http_503`, `http_5xx`, `conn`, `blocked`, `bad_url`. |
 | `requests` | object | Requests sent to Common Crawl, retries included: `index`, `data`. |
 | `request_budget` | integer | The per-scan bound, `CC_REQUEST_BUDGET` (0 = none). |
 | `budget_exhausted` | boolean | Whether it was reached. |
@@ -247,16 +250,19 @@ found is missing from the report for them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `requests` | object | Requests sent to archive.org by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`. |
-| `incidents` | object | Abnormal answers by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`, `http_refused` (a `403`, a block page) and `http_block` (the one of them that stopped the scan). |
-| `refusals` | integer | Times the rate governor was cut by a refusal. |
-| `pauses` | integer | Pauses every request was held for (a 429 or a 503 with Retry-After, a cut connection). |
+| `requests` | object | Requests the scan sent to archive.org, by endpoint: `cdx`, `cdx_resume`, `replay` (the pages), `favicon`. An index read made for several callers at once (another scope page or scan of the same domain, which the scan waited for instead of asking again) counts whole in each of them, as if each had sent it. |
+| `incidents` | object | Abnormal answers to those requests by `endpoint/kind`, the kinds being `http_429`, `http_503`, `http_5xx`, `timeout`, `conn_refused`, `conn_reset`, `http_refused` (a `403`, a block page), `http_block` (the one of them that stopped the scan) and `unreadable` (an answer whose headers or encoding could not be read). |
+| `refusals` | integer | Times the rate governor was cut by a refusal while the scan ran. |
+| `pauses` | integer | Pauses every request was held for while the scan ran (a 429 or a 503 with Retry-After, a cut connection). |
 | `paused_seconds` | number | Their total length. |
 | `rate_avg_per_minute` | number or null | Pages per minute over the download, pauses included; `null` for a download under a second. |
 | `rate_end_per_minute` | number | The governor's rate when the scan ended. |
 
-With several scans running at once in a process, each one's figures also
-count what the others sent meanwhile.
+`requests` and `incidents` are the scan's own from 3.3.0 on. Up to 3.2, with
+several scans or scope pages at once in a process, they also counted what the
+others sent meanwhile; a scan made then keeps those figures. `refusals`,
+`pauses` and `paused_seconds` are the process's, whatever caused them: a pause
+holds the requests of every scan.
 
 ### meta of a failed scan
 
@@ -313,9 +319,10 @@ any category; the category adds its own ([Categories](#categories)).
 | `unread` | integer | More recent captures of its pages that exist and say nothing, when there are any (`unread`, and `page_gone` between the last reading and the end of the page). |
 | `quiet_pages` | integer | Pages that still showed the value when they were last captured, long ago, beside those that lost it since. Absent when there is none. |
 | `appeared` | string | Only ever `"proved"`, and absent otherwise: the page that first showed the value had been read before without it. Absent, `first_seen` may only be the first reading of that page. |
+| `appeared_after` | integer | With `appeared` only: the number of the last capture of that page read whole without the value ([the captures read](#the-captures-read)). The value appeared between that capture and `source_page_id`. Absent from scans saved before it was kept. |
 | `source_url` | string | The archived capture the value was first read on, a `https://web.archive.org/web/{timestamp}/{url}` address. Absent for a subdomain seen in the URL of a capture only. Of a file known from the index (`source: "index"` in `sensitive_paths`), its last copy, which nobody read. When that capture is a Common Crawl one, the index lookup that returns it: `https://index.commoncrawl.org/{crawl}-index?url=...&output=json&from={timestamp}&to={timestamp}` (Common Crawl has no page replay: it answers JSON, with the record's file, offset and length). |
 | `source_page_id` | integer | Number of that capture: the first one in `pages`. Two findings with the same number come from the same capture. In scans saved before `pages` was kept, the captures were numbered in the order they were read. |
-| `read_in` | list | What showed the value, when a file of the site did: `page`, `script`, `robots`, `sitemap`. Absent for a value only pages showed. A file is a page of its own for `presence`. |
+| `read_in` | list | What showed the value, when a file of the site did: `page`, `script`, `robots`, `sitemap`, `security`, `ads`. Absent for a value only pages showed. A file is a page of its own for `presence`. An AdSense account whose `read_in` is `["ads"]` is only a record of the ads.txt: it ties the site to no other scan. |
 | `sources` | object | Only on a scan that read Common Crawl: what each archive saw of the value, `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, a key per archive that saw it. The fields above are their combination: the earlier `first_seen`, the later `last_seen`, the sum of `occurrences`. In a JSON Lines line it is a field of its own, `sources`. |
 
 Findings are sorted by `occurrences`, most frequent first.
@@ -336,10 +343,10 @@ the scan read and by the capture index it chose them from. For one page:
 
 | Value | Meaning | `presence_at` and `proof` |
 |---|---|---|
-| `present` | The last capture known of the page shows the value, and is recent as the index goes: within a year of the last capture of the domain (`meta.urls.recent_since`). | That capture. |
-| `quiet` | The same, but the page has not been captured for longer: the value was there that day, and nobody looked since. | That capture. |
+| `present` | The last capture of the page the index lists with a `200` shows the value, and is recent as the index goes: within a year of the last capture of the domain (`meta.urls.recent_since`). | That capture. |
+| `quiet` | The same, but that capture is older, or the index lists a redirection of the page after it: the value was there that day. | That capture. |
 | `unread` | More recent captures exist that say nothing: not downloaded, cut short, or showing something else than the page (`meta.pages_inconclusive`). `unread` counts them. | The last reading, which may show the value or not: it does when its number is in `pages`. |
-| `page_gone` | The page answers 404 or 410, or redirects from its own address, since. | The first such answer. |
+| `page_gone` | The page answers 404 or 410 since. In a report whose `meta.extractor` is 2 or less, or absent, a redirection from its own address counted too. | The first such answer. |
 | `removed` | The page was read again later without the value, and nothing more recent was left unread. | The first reading without it: the value left between `last_seen` and that day. |
 
 When the value was on several pages, the page that leaves the question most
@@ -380,13 +387,13 @@ captures not being looked at.
 | Field | Type | Meaning |
 |---|---|---|
 | `severity` | string | The level: `LEAK`, `PIVOT`, `CONTEXT` or `BACKGROUND`. Older scans say `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, read as the same four in that order. |
-| `category` | string | The category it is about. Two are not categories: `api_keys_public` (the public-by-design keys of `api_keys`) and `outreach` (social profiles and outgoing links together). |
+| `category` | string | The category it is about. Two are not categories: `api_keys_public` (the public-by-design keys of `api_keys`) and `outreach` (social profiles and outgoing links together, in older scans only). |
 | `title` | string | One line, in English. |
 | `detail` | string | A few values, in English. |
 | `pivot_tip` | string | What to do with them, in English. |
 | `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
 | `key` | string | Which rule gave the highlight, the same in every report and from one version to the next (`<level>.<category>[.<what>]`), listed below: what an interface translates the highlight by. Absent from scans made before it existed. |
-| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared`, in `month`, or `removed`, at some point between `month`, when it was last seen, and `by`, when its page was read without it). Absent from older scans. |
+| `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `pivot.external_resources.parking` (`from` and `to`, two months) and, in older scans, `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared`, in `month`, or `removed`, at some point between `month`, when it was last seen, and `by`, when its page was read without it). Absent from older scans. |
 
 ### Highlight keys
 
@@ -434,10 +441,13 @@ interface writes the highlight in another language from its key and its
 | `pivot.cdn_accounts` | PIVOT | {count} media/content SaaS account id(s) |
 | `pivot.mobile_apps` | PIVOT | {count} linked mobile app(s) |
 | `pivot.sitemaps_and_robots.disclosures` | PIVOT | {count} disclosure file(s) ({kinds}) |
+| `pivot.sitemaps_and_robots.security` | PIVOT | security.txt: contact {contacts} |
+| `pivot.sitemaps_and_robots.ads` | PIVOT | ads.txt: {count} authorised seller(s) |
 | `pivot.phones` | PIVOT | {count} phone number(s) |
 | `pivot.french_business_ids` | PIVOT | {count} validated company identifier(s) (SIREN, SIRET, VAT, RCS) |
-| `pivot.organizations` | PIVOT | {count} organisation(s) declared in structured data |
-| `pivot.addresses` | PIVOT | {count} postal address(es) declared in structured data |
+| `pivot.external_resources.parking` | PIVOT | Domain for sale or parked, from {from} to {to} |
+| `pivot.organizations` | PIVOT | {count} organisation(s) named by the site |
+| `pivot.addresses` | PIVOT | {count} postal address(es) |
 | `pivot.auth_providers` | PIVOT | {count} identity provider tenant(s) |
 | `pivot.job_boards` | PIVOT | {count} job board account(s) |
 | `pivot.bug_bounty_programs` | PIVOT | {count} bug bounty or disclosure program(s) |
@@ -454,16 +464,15 @@ interface writes the highlight in another language from its key and its
 | `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
 | `context.html_titles` | CONTEXT | {count} page title(s) |
 | `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
-| `context.internal_ips.defaults` | CONTEXT | {count} default address(es) of a router, a virtual machine or Docker |
+| `context.internal_ips.defaults` | CONTEXT | {count} default address(es) or address(es) given as an example |
 | `context.connection_strings.examples` | CONTEXT | {count} connection string(s) of a documentation (example host or password) |
 | `context.hosting` | CONTEXT | Hosting signals: {providers} |
 | `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
 | `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
 | `context.sitemaps_and_robots` | CONTEXT | {count} sitemap/robots/humans file(s) ({kinds}) |
-| `background.outreach` | BACKGROUND | Public-web presence: {profiles} social profile(s) + {links} external link(s) |
 | `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
 | `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
-| `leak.url_credentials` | LEAK | {count} credential(s) written in URLs |
+| `leak.url_credentials` | LEAK | {count} password(s) or token(s) written in URLs |
 | `leak.assigned_secrets` | LEAK | {count} password(s) or secret(s) readable in the pages |
 | `leak.error_messages` | LEAK | {count} error message(s) shown by the site's own pages |
 | `context.error_messages.quoted` | CONTEXT | {count} error message(s) quoted in a page |
@@ -473,7 +482,8 @@ interface writes the highlight in another language from its key and its
 | `pivot.sensitive_paths` | PIVOT | {count} link(s) to a log, leftover or admin page |
 | `context.sensitive_paths` | CONTEXT | {count} link(s) to a manifest or version file |
 | `leak.internal_hosts` | LEAK | {count} internal host name(s) |
-| `pivot.cms_components` | PIVOT | {count} CMS component(s) and version(s) |
+| `pivot.cms_components` | PIVOT | {count} CMS component version(s) |
+| `context.cms_components` | CONTEXT | {count} CMS component(s) without a version |
 | `context.js_libraries` | CONTEXT | {count} JavaScript library version(s) |
 | `pivot.external_resources.scripts` | PIVOT | {count} third-party host(s) serving scripts |
 | `context.external_resources` | CONTEXT | {count} third-party host(s) serving styles, images or media |
@@ -481,7 +491,8 @@ interface writes the highlight in another language from its key and its
 | `context.csp_sources` | CONTEXT | {count} keyword(s) and scheme(s) of the security policy |
 | `pivot.related_domains` | PIVOT | {count} other domain(s) the site declares as its own |
 | `context.related_domains.redirects` | CONTEXT | {count} domain(s) a script redirected to |
-| `pivot.microsoft365_tenants` | PIVOT | {count} Microsoft 365 tenant identifier(s) |
+| `context.related_domains.cited` | CONTEXT | {count} domain(s) cited or allowed by the site |
+| `pivot.microsoft365_tenants` | PIVOT | {count} tenant identifier(s) of Microsoft 365 |
 | `pivot.baas_configs` | PIVOT | {count} backend-as-a-service project identifier(s) |
 | `leak.cloud_resource_ids` | LEAK | {count} AWS account number(s) or developer tunnel(s) |
 | `pivot.cloud_resource_ids` | PIVOT | {count} cloud resource identifier(s) |
@@ -512,20 +523,20 @@ highlighted), as `python -m waytrace categories` lists them.
 
 | Category | Value | Always present | Other fields | Level |
 |---|---|---|---|---|
-| `emails` | `value` | `value` | `named` (the names on the links that give the address) | PIVOT |
-| `subdomains` | `value` | `value` | `source` (`html`, `cdx-url`...) | PIVOT |
-| `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`) | LEAK |
+| `emails` | `value` | `value` | `named` (the names on the links that give the address), `cited` (only a file another host serves to every site gives it) | PIVOT |
+| `subdomains` | `value` | `value` | `source` (`html`, `cdx-url`...), `index_only` (seen in the capture index only: no page read names it) | PIVOT |
+| `api_keys` | `value` | `type`, `value` | `tier` (`secret`, `public`, `test`), `kind` (of a private key: `rsa`, `ec`, `dsa`, `openssh`, `pkcs8`, `pkcs8_encrypted`, `putty`), `fingerprint` (of a private key: the first 16 hex digits of the SHA-256 of its body), `encrypted` (a private key under a passphrase), `service_account` (the Google service account named next to the key) | LEAK |
 | `cloud_buckets` | `value` | `value` | `bucket` | LEAK |
 | `analytics_trackers` | `id` | `type`, `id` | `pivot_url`, `platform` | PIVOT |
-| `endpoints` | `path` | `path` | | LEAK |
-| `assets` | `path` | `path`, `type` | | LEAK |
+| `endpoints` | `path` | `path` | `host` (of a route on a subdomain other than www.) | LEAK |
+| `assets` | `path` | `path`, `type` | `host` (of a file on a subdomain other than www.) | LEAK |
 | `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
 | `technologies` | `technology` | `technology`, `version` | | PIVOT |
 | `persons` | `name` | `name`, `context` | `declared` (what the JSON-LD of the person gives: `email`, `phone`, `url`, `job`, `org`) | PIVOT |
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
 | `addresses` | `value` | `value`, `street`, `city`, `postal_code`, `country` | | PIVOT |
-| `linked_documents` | `url` | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
+| `linked_documents` | `url`, or `address` when it is there | `url`, `extension` | `address` (the resolved URL, when `url` alone does not tell which file it is) | LEAK |
 | `html_comments` | `comment`, first 200 characters | `comment` | `has_credentials`, `secret_sha8`, `full_length`, `variants_left_out` (the same comment under other dates) | LEAK |
 | `meta_info` | `content`, first 200 characters | `property`, `content` | `cdn_host`, `hreflang`, `full_length` | BACKGROUND |
 | `html_titles` | `content`, first 200 characters | `property`, `content` | `full_length` | CONTEXT |
@@ -533,7 +544,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `directory_listings` | `path` | `path`, `server_type`, `url` | `entries` (the names listed, 500 at most), `sensitive_entries`, `variants_left_out` | LEAK |
 | `hidden_fields` | `name:value`, the value cut at 40 characters | `name`, `value`, `form_action` | `form_actions` (every form it was in, when several), `secret_sha8` (a password: the value is masked), `full_length`, `variants_left_out` | PIVOT |
 | `internal_ips` | `ip` | `ip`, `context` | `contexts` (every context it was read in, when several, 10 at most), `variants_left_out`, `example` (the page only explains with it) | LEAK |
-| `adsense_ids` | `id` | `type`, `id` | | PIVOT |
+| `adsense_ids` | `id` | `type`, `id` | `relationship` (`DIRECT` or `RESELLER`, as the ads.txt of the site writes it) | PIVOT |
 | `verification_tags` | `verification_id` | `service`, `verification_id` | | PIVOT |
 | `iframe_sources` | `url` | `url`, `service`, `domain` | | CONTEXT |
 | `js_urls` | `url` | `url`, `context` | | PIVOT |
@@ -543,22 +554,22 @@ highlighted), as `python -m waytrace categories` lists them.
 | `outgoing_links` | `url` | `url`, `domain`, `category`, `service` | | BACKGROUND |
 | `hosting` | `provider` | `provider`, `signal` | | CONTEXT |
 | `http_headers` | `type: value` | `type`, `header`, `value` | | CONTEXT |
-| `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city` | PIVOT |
+| `french_business_ids` | `value` | `type`, `value`, `raw`, `validated` | `siren`, `city`, `pivot_url` (the public record of an RNCP number) | PIVOT |
 | `analytics_ids` | `platform:id_value` | `platform`, `id_value`, `pivot_url` | | BACKGROUND |
 | `cookie_consent` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | | CONTEXT |
 | `rss_feeds` | `url` | `url`, `feed_type`, `title` | | CONTEXT |
 | `github_repos` | `pivot_url`, else `owner/repo` | `owner`, `repo`, `raw_url`, `pivot_url` | | PIVOT |
-| `sitemaps_and_robots` | `url` | `url`, `kind` | | PIVOT |
-| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor`, `key_id` | LEAK |
-| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | | PIVOT |
-| `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | | PIVOT |
-| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | | CONTEXT |
-| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | | PIVOT |
-| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | | PIVOT |
-| `support_chat` | `vendor:tenant_id`, else `vendor` | `vendor`, `tenant_id`, `pivot_url` | `label` | PIVOT |
-| `email_marketing` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | `label` | PIVOT |
-| `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label` | PIVOT |
-| `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | | PIVOT |
+| `sitemaps_and_robots` | `url` | `url`, `kind` | `expires` (the last day a security.txt read said it held to), `sellers` (the records of an ads.txt read, in its longest version) | PIVOT |
+| `pgp_keys` | `identifier`, else `pivot_url` | `kind`, `identifier`, `pivot_url` | `armor`, `key_id`, `cited` (only a file another host serves to every site gives it) | LEAK |
+| `bug_bounty_programs` | `pivot_url`, else `platform/handle` | `platform`, `handle`, `pivot_url` | `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `captcha_providers` | `provider:sitekey`, else `provider` | `provider`, `sitekey`, `pivot_url` | `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `status_pages` | `pivot_url`, else `slug` | `provider`, `slug`, `pivot_url` | `cited` (the pages only link to it or name it in their text) | CONTEXT |
+| `job_boards` | `pivot_url`, else `platform/slug` | `platform`, `slug`, `pivot_url` | `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `auth_providers` | `pivot_url`, else `platform/tenant` | `platform`, `tenant`, `pivot_url` | `host` (of the tenant, when the page writes it: acme.eu.auth0.com) | PIVOT |
+| `support_chat` | `vendor:tenant_id`, else `vendor` | `vendor`, `tenant_id`, `pivot_url` | `label`, `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `email_marketing` | `platform:account_id`, else `platform` | `platform`, `account_id`, `pivot_url` | `label`, `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `payment_processors` | `processor:merchant_id`, else `processor` | `processor`, `merchant_id`, `pivot_url` | `label`, `cited` (the pages only link to it or name it in their text) | PIVOT |
+| `mobile_apps` | `pivot_url`, else `store:app_id` | `store`, `app_id`, `pivot_url` | `kind` (`developer` when the identifier is that of a publisher, not of an app) | PIVOT |
 | `cdn_accounts` | `vendor:account_id`, else `vendor` | `vendor`, `account_id`, `pivot_url` | `label` | PIVOT |
 | `source_code_leaks` | `value` | `value`, `language`, `snippet`, `has_credentials` | `included_files`, `datasource`, `ssi_directive`, `ssi_target` | LEAK |
 | `url_credentials` | `value` | `value`, `kind`, `scheme`, `user`, `host`, `param`, `secret_sha8` | | LEAK |
@@ -573,7 +584,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `csp_sources` | `value` | `value`, `directive`, `source`, `kind`, `mode`, `origin` | `report_vendor`, `report_account` | PIVOT |
 | `related_domains` | `value` | `value`, `relation`, `domain`, `strength` | `evidence_url` | PIVOT |
 | `microsoft365_tenants` | `value` | `value`, `kind` | `tenant_name`, `tenant_id` | PIVOT |
-| `baas_configs` | `value` | `value`, `service`, `resource_id` | `region` | PIVOT |
+| `baas_configs` | `value` | `value`, `service`, `resource_id` | `region`, `cited` (the pages only link to it or name it in their text) | PIVOT |
 | `cloud_resource_ids` | `value` | `value`, `provider`, `service`, `resource_id` | `region` | LEAK |
 | `affiliate_ids` | `value` | `value`, `network`, `affiliate_id` | `sample_url` | PIVOT |
 | `gravatar_hashes` | `value` | `value`, `algo`, `matched_email` | | PIVOT |
@@ -606,12 +617,13 @@ At the end of a scan, an index keeps the values that name somebody or something,
 which tells which of them the scans of other domains have
 ([API.md](API.md#across-scans)). A category is in it when the same value on two
 unrelated sites means the same person, company, account or machine
-(`services/value_keys.py`).
+(`services/value_keys.py`). Two sites that have it may also cite the same source
+or use the same agency: the pages say which.
 
 | Kind | Categories | Two values are the same when |
 |---|---|---|
 | `email` | `emails`, `messaging_handles` (XMPP, MSN, SIP), `gravatar_hashes` (the address behind the hash, when it was found) | the address is, whatever its case. |
-| `phone` | `phones`, `messaging_handles` (WhatsApp, Viber) | the number with its country code is, however it is written. |
+| `phone` | `phones`, `messaging_handles` (WhatsApp, Viber) | the number is, however it is written: with its country code when the page gives it, as dialled in its country when it does not. |
 | `person` | `persons` | the words of the name are, in any order, without their accents. One word alone is not kept. |
 | `organization` | `organizations` | the name is, without its legal form (SA, Ltd...). |
 | `address` | `addresses` | the street with its number, and the postcode, are. |
@@ -620,20 +632,25 @@ unrelated sites means the same person, company, account or machine
 | `host` | `internal_hosts` (a full name under an internal domain) | the name is. |
 | `account` | `social_profiles`, `github_repos` (the owner), `messaging_handles`, `analytics_trackers` (a `UA-` account without the number of its property), `adsense_ids` (the publisher), `affiliate_ids`, `verification_tags`, `captcha_providers` (the site key), `cookie_consent`, `support_chat`, `email_marketing`, `payment_processors`, `cdn_accounts`, `auth_providers`, `microsoft365_tenants`, `status_pages`, `job_boards`, `bug_bounty_programs`, `invite_links` (the workspace) | the service and the identifier are. |
 | `app` | `mobile_apps` | the store and the identifier are. |
+| `counter` | `analytics_trackers` (the number Xiti or StatCounter gives a site) | the service and the number are. A lead: a template carries the counter of the site it was copied from. |
 | `login` | `usernames`, `server_paths` (the account of the path) | the login is; five characters at least. |
 | `bucket`, `cloud`, `database` | `cloud_buckets`; `cloud_resource_ids`, `baas_configs`; `connection_strings` | the bucket, the resource, or the login, the server and the base are. |
 | `document` | `shared_documents`, `paste_and_file_hosting`, `invite_links` | the service and the code of the link are. |
 | `secret` | `api_keys`, `assigned_secrets`, `url_credentials`, `jwt_tokens`, `html_comments` and `hidden_fields` (one that holds a password) | the fingerprint is: the first 8 hex digits of its SHA-256 (`secret_sha8`). Nothing else of the secret is written. |
+| `cloud`, `account` | `api_keys`, `baas_configs`: what an identifier says of its owner, worked out from its text alone | the Google project is (`gcp_project:` and its number, before the dash of an OAuth client id, in a Firebase app id, as a Firebase sender id), or the Sentry organisation of a DSN (`sentry:o…`), the Slack workspace of a webhook (`slack:t…`), the bot of a Telegram token (`telegram_bot:` and its number). The secret of a token or of a webhook is not written. |
 | `pgp` | `pgp_keys` | the last 16 digits of the fingerprint are. |
 | `icon`, `avatar` | `favicons`, `gravatar_hashes` | the SHA-256 of the icon, or the hash of the avatar, is. |
 | `wallet`, `bank` | `crypto_addresses`, `bank_details` (IBAN; a BIC names a bank) | the address or the account number is. |
-| `darknet`, `domain` | `darknet_addresses`, `related_domains` (what the site states is its own) | the address is, without `www.`. |
+| `darknet`, `domain` | `darknet_addresses`, `related_domains` (what the site states is its own; on a host of personal pages or a social network, the account its address names) | the address is, without `www.`. |
 
 Left out inside those categories: what belongs to a provider rather than to the
-site (the addresses, the accounts and the company numbers of hosts, site
-builders, theme and library authors, their default icons, the applications of the
-social networks), the values of documentations and tests, passwords everybody
-uses, and identifiers that are a common word.
+site (the addresses, the accounts, the phone numbers and the company numbers of hosts, site
+builders, of the authorities a legal notice names, theme and library authors, their default icons, the applications of the
+social networks, the sender id Firebase and OneSignal give every site for their
+push), the values of documentations and tests, passwords everybody
+uses, identifiers that are a common word, what a page only cites, and what only
+the page of a parking service shows. The account an AWS key id may
+hold is not worked out.
 
 Categories left out:
 
@@ -658,8 +675,8 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.2.1","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"demo":null,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
-{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"quiet_pages":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"}}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.3.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"demo":null,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"quiet_pages":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"},"absent_before_at":"2016-07-04T09:56:20Z","absent_before_url":"https://web.archive.org/web/20160704095620/http://www.acme-industries.example/careers"}
 ```
 
 ### The scan line
@@ -676,15 +693,15 @@ ISO 8601.
 | `status` | string | `completed` or `failed`. |
 | `error` | string or null | The failure code of a failed scan. |
 | `completed_at` | string or null | When the scan ended. |
-| `period_first` | string or null | Month of the earliest page selected (`meta.date_first_seen`). |
-| `period_last` | string or null | Month of the latest page selected (`meta.date_last_seen`). |
+| `period_first` | string or null | Month of the earliest usable capture in the period asked for, read or not (`meta.date_first_seen`). |
+| `period_last` | string or null | Month of the latest usable capture in the period asked for, read or not (`meta.date_last_seen`). |
 | `last_read` | string or null | Day of the last capture read (`meta.last_read`). |
 | `snapshots_found` | integer or null | `meta.total_snapshots_found`. |
 | `snapshots_selected` | integer or null | `meta.snapshots_analyzed`, under the name it should have. |
 | `pages_attempted` | integer or null | `meta.pages_attempted`. |
 | `pages_scraped` | integer or null | `meta.pages_scraped`. |
 | `pages_failed` | integer or null | `meta.pages_failed`. |
-| `coverage` | number or null | `pages_attempted / snapshots_selected`, from 0 to 1, three decimals; `null` when nothing was selected. |
+| `coverage` | number or null | `pages_attempted / snapshots_selected`, from 0 to 1, three decimals; `null` when nothing was selected. Like `pages_attempted`, it counts the pages refused or abandoned: it is below 1 only when the time ran out. |
 | `truncated` | boolean | `meta.truncated`. |
 | `truncation_reason` | string or null | `meta.truncation_reason`. |
 | `limits` | list of strings | Every limit the scan ran into ([enumerations](#enumerations)); empty for a scan that read its whole selection and all of every page. |
@@ -718,6 +735,8 @@ ISO 8601.
 | `last_source_url` | string or null | The last of those captures, as an address. |
 | `sources` | object or null | On a scan that read Common Crawl too, what each archive saw of the value: `{"wayback": {"first_seen", "last_seen", "occurrences"}, "commoncrawl": {...}}`, as in the JSON report. Null on a scan of the Wayback Machine only. |
 | `attrs` | object | Every other field of the finding as stored, except a field whose content is exactly `value`. Its keys are those of the category table: `{"source": "html"}` for a subdomain, `{"type": "SendGrid", "tier": "secret"}` for a key. |
+| `absent_before_at` | string or null | The instant of the capture `appeared_after` names: the last time its page was read without the value. `null` when `appeared` is not proved. |
+| `absent_before_url` | string or null | The address of that capture. |
 
 `level` follows the rule of the report page: a highlight that lists values
 gives its `severity` to those values; one that lists none gives it to its
@@ -780,6 +799,7 @@ scan is deleted.
 | `cdx_error` | archive.org answered the index request with an error. |
 | `cdx_malformed` | The index answer could not be read. |
 | `tls_untrusted` | This machine does not trust the certificate received for archive.org: root certificates missing, or a connection intercepted. |
+| `network_unreachable` | archive.org could not be reached from this machine: its name was not resolved, or the network was unreachable. No request reached archive.org. |
 | `scan_timeout` | The scan passed `SCAN_TIMEOUT_SECONDS`. |
 | `restart_loop` | The scan was started several times without ever finishing, and given up. |
 | `commoncrawl_paused` | A scan of Common Crawl alone: Common Crawl asked this machine to slow down and its requests were paused. |
@@ -802,8 +822,11 @@ the page.
 What they share: the dates are those of the first and of the last capture that
 show the value, to the second. When a report only knows the month (a scan from
 before captures were listed, a value known from the index), they say the month
-and claim no date. A password the scan masked stays masked, and is never written
-as an address. Where a value is one of these things, it is written as such:
+and claim no date. Where the scan proves when a value appeared (`appeared_after`),
+the report in Markdown and the sheet also say between which two days: the last
+capture of its page without it and the first with it, both linked. A password
+the scan masked stays masked, and is never written as an address. Where a value
+is one of these things, it is written as such:
 
 | What it is | Categories | STIX 2.1 | MISP |
 |---|---|---|---|
@@ -864,7 +887,7 @@ the standard is not known from here.
 | `2` | Invalid input: domain, date, category, option, file, or an output path that cannot be written (checked before the scan starts). |
 | `3` | The report was written and covers part of the selection (`truncated`, or pages blocked or abandoned). |
 | `4` | archive.org does not serve this domain (`cdx_refused`). |
-| `5` | archive.org is unavailable (`archive_paused`, `cdx_timeout`, `cdx_error`, `cdx_malformed`) or its certificate is not trusted (`tls_untrusted`), refused this machine recently, or refused every page of the scan. |
+| `5` | archive.org is unavailable (`archive_paused`, `cdx_timeout`, `cdx_error`, `cdx_malformed`), cannot be reached from this machine (`network_unreachable`) or its certificate is not trusted (`tls_untrusted`), refused this machine recently, or refused every page of the scan. |
 | `130` | Interrupted by Ctrl-C (`143` for SIGTERM). With `--keep-partial`, the report of what was read is written first. |
 
 ## Inconsistencies in schema 1
@@ -915,8 +938,9 @@ the report itself.
     `value`), and so does `attrs`: up to 5,000 characters of a comment, 500 of
     a hidden value, 300 of a title, 80 to 500 of a meta tag. A text longer than
     that ends with `…` there too, and the finding has its `full_length`.
-13. **The categories a scan was asked for are not recorded**: a category
-    that was not extracted and one that found nothing are both `[]`.
+13. **A category that was not searched and one that found nothing are both
+    `[]`**: `meta.categories_searched` tells them apart, except in a scan
+    saved before it was recorded.
 14. **Dates come in four shapes**: months (`2004-03`), `completed_at` and
     `failed_at` (`2026-12-20T05:18:01Z`), `exported_at` (`...29.823841+00:00`),
     and the 14 digits of a Wayback address.

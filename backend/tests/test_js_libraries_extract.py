@@ -24,7 +24,12 @@ def test_cdn_filename_query_and_attribute():
     ('<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>', "jquery@3.6.0"),
     ('<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>', "jquery-ui@1.12.1"),
     ('<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">', "bootstrap@3.3.7"),
-    ('<script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.15/lodash.min.js"></script>', "lodash.js@4.17.15"),
+    # The name of the package, whatever the CDN calls it.
+    ('<script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.15/lodash.min.js"></script>', "lodash@4.17.15"),
+    ('<script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js"></script>', "jquery-ui@1.12.1"),
+    ('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.5.0/css/bootstrap.min.css">',
+     "bootstrap@4.5.0"),
+    ('<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>', "moment@2.29.1"),
     ('<script src="/js/angular-1.5.8.min.js"></script>', "angularjs@1.5.8"),
     ("<script>/*! jQuery v1.11.3 | (c) 2005, 2015 jQuery Foundation */</script>", "jquery@1.11.3"),
 ])

@@ -1,0 +1,14 @@
+InterLatin.woff2 is InterVariable.woff2 cut down to the characters of the
+interface: Latin letters, digits, punctuation and the few signs it draws.
+index.html declares it after the whole file with the same unicode-range, so a
+page in English or in French asks for it alone, and the whole file only comes
+for a character outside the range. Both axes (weight, optical size) are kept,
+and the tabular digits (tnum) that styles.css asks for in its columns.
+
+Made with fontTools (pyftsubset), from this directory:
+
+  pyftsubset InterVariable.woff2 --flavor=woff2 --layout-features+=tnum \
+    --unicodes="U+0000-00FF,U+0131,U+0152-0153,U+0178,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2190-2199,U+21D2,U+2212,U+2215,U+221E,U+2713,U+FEFF,U+FFFD" \
+    --output-file=InterLatin.woff2
+
+The same list goes in the unicode-range of its @font-face in index.html.

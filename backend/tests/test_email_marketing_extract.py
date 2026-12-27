@@ -2,6 +2,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from services.extractor import extract_all
@@ -111,3 +113,36 @@ def test_mailchimp_without_u_param_no_false_id():
 def test_prose_mentioning_marketing_ignored():
     html = '<p>We do email marketing and newsletters.</p>'
     assert _run(html) == []
+
+
+_USER = "0123456789abcdef0123"
+
+
+def _accounts(html: str, platform: str) -> list[str]:
+    return [it["account_id"] for it in _run(html) if it["platform"] == platform]
+
+
+def test_the_convertkit_form_number_not_the_script_of_every_form():
+    html = ('<script src="https://f.convertkit.com/ckjs/ck.5.js"></script>'
+            '<form action="https://app.convertkit.com/forms/757583/subscriptions" class="formkit-form"></form>')
+    assert _accounts(html, "convertkit") == ["757583"]
+    assert _accounts('<script src="https://f.convertkit.com/9c3f3d9bd5/0123abcd.js"></script>', "convertkit") == ["9c3f3d9bd5"]
+    assert _accounts('<a href="https://acme-lettre.ck.page/x">s\'abonner</a>', "convertkit") == ["acme-lettre"]
+
+
+def test_a_klaviyo_company_id_only_in_a_klaviyo_address():
+    html = '<script src="https://static.klaviyo.com/onsite/js/klaviyo.js"></script><img src="/x?company_id=1234567890">'
+    assert _accounts(html, "klaviyo") == [""]
+    assert _accounts("<script>_learnq.push(['account', 'AbC123']);</script>", "klaviyo") == ["AbC123"]
+
+
+@pytest.mark.parametrize("html,platform,account", [
+    ('<script src="https://js-eu1.hs-scripts.com/26844583.js"></script>', "hubspot", "26844583"),
+    ('<script src="https://js-eu1.hsforms.net/forms/embed/v2.js"></script>'
+     '<script>hbspt.forms.create({region: "eu1", portalId: "26844583", formId: "x"});</script>', "hubspot", "26844583"),
+    (f'<script src="https://chimpstatic.com/mcjs-connected/js/users/{_USER}/abcdef0123.js"></script>', "mailchimp", _USER),
+    ('<script>L.start({"baseUrl":"mc.us10.list-manage.com","uuid":"' + _USER + '","lid":"x"})</script>', "mailchimp", _USER),
+    ('<script src="https://sibautomation.com/sa.js?key=abcdefghij0123456789klmn"></script>', "brevo", "abcdefghij0123456789klmn"),
+])
+def test_the_account_of_an_official_integration(html, platform, account):
+    assert _accounts(html, platform) == [account]

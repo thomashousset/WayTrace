@@ -144,6 +144,11 @@ async def back_with_something_open(p):
         await opens()
         await p.see(sign)
         await p.back()
+        # On a phone the detail and the sheet cover the report: Back closes
+        # them first, and the report stays.
+        if p.phone and name in ("detail", "sheet"):
+            p.check(await p.view() == "view-results" and not await p.count(sign), f"{name}: on a phone, Back closes it and stays on the report")
+            await p.back()
         p.check(await p.view() == "view-history", f"{name}: Back leads to the page before")
         p.check(not await p.count(sign), f"{name}: it does not stay over the page before")
         await p.click("#my-scans .hist-row .row-link", nth=2)
@@ -159,4 +164,33 @@ async def back_with_something_open(p):
     await p.back()
     if p.phone:
         p.check(not await p.count("#finding-drawer.open"), "on a phone, Back closes the detail that covers the page")
+        p.check(await p.attr("#r2-vbtn-cats", "aria-selected") == "true", "and that is all it does")
+        await p.back()
     p.check(await p.attr("#r2-vbtn-marks", "aria-selected") == "true" or not p.phone, "and goes back one step")
+    if p.phone:
+        # Closed by its own button, it leaves nothing in the history: Back goes back one step.
+        await p.click("#r2-vbtn-cats")
+        await p.open_row()
+        await p.see("#finding-drawer.open")
+        await p.click("#finding-drawer .tl-close-btn")
+        await p.back()
+        p.check(await p.attr("#r2-vbtn-marks", "aria-selected") == "true", "a detail closed by its button costs no Back")
+        # Its step in the history once it is gone: after a reload, or Back then Forward.
+        for gone in ("reload", "forward"):
+            await p.type_address("/history")
+            await p.see("#my-scans .hist-row")
+            await p.open("/s/{report}")
+            await p.open_row()
+            await p.see("#finding-drawer.open")
+            if gone == "reload":
+                await p.reload()
+                await p.see("#view-results.active #r2-main .r2-row")
+            else:
+                await p.back()
+                # By the page: the step back it takes at once would leave
+                # the browser's own Forward waiting for its entry.
+                await p.run("() => history.forward()")
+                await p.pause(0.5)
+            p.check(not await p.count("#finding-drawer.open"), f"{gone}: the detail is not over the report")
+            await p.back()
+            p.check(await p.view() == "view-history", f"{gone}: one Back leads to the page before")

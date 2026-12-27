@@ -23,8 +23,10 @@ _NOT_PROGRESS = {"Scan complete", "Scan failed", "Cancelled", "Scraping", "Boom"
 # Two shapes the frontend recognises and re-writes in its own words rather
 # than echoing: anything containing "extract" (the extraction phase has its
 # own sentence and a determinate bar) and anything carrying an N/M count (it
-# is re-templated as "Scraped {done} / {total} archived pages").
-_REWRITTEN = ("extract", "{completed}/{total}")
+# is re-templated as "Scraped {done} / {total} archived pages"), whatever
+# the expressions that give its two numbers.
+_REWRITTEN = ("extract",)
+_COUNT = re.compile(r"\{[^{}]+\}/\{[^{}]+\}")
 
 
 def _backend_steps() -> set[str]:
@@ -36,7 +38,7 @@ def _backend_steps() -> set[str]:
         out |= set(re.findall(r'step="([^"{]+)"', text))
         out |= set(re.findall(r'step=f"([^"]+)"', text))
     return {s for s in out if s not in _NOT_PROGRESS
-            and not any(m in s.lower() for m in _REWRITTEN)}
+            and not any(m in s.lower() for m in _REWRITTEN) and not _COUNT.search(s)}
 
 
 def test_the_frontend_translates_the_step_instead_of_printing_it():

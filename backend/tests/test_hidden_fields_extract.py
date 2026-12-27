@@ -106,3 +106,9 @@ def test_skip_input_with_no_name():
     html = '<input type="hidden" value="some_secret_value_here">'
     results = extract_hidden_fields(html)
     assert results == []
+
+
+@pytest.mark.parametrize("name", ["__RequestVerificationToken", "authenticity_token", "_wpnonce", "_token",
+                                  "csrfmiddlewaretoken", "form_build_id", "utf8"])
+def test_a_token_drawn_for_each_answer_is_noise(name):
+    assert extract_hidden_fields(f'<form><input type="hidden" name="{name}" value="a1b2c3d4e5f6"></form>') == []

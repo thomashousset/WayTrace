@@ -16,7 +16,7 @@ def test_from_the_command_line(base, tmp_path, monkeypatch):  # noqa: F811
     assert (code, out) == (0, b"") and "secrets and personal data" in err
     checksum = re.search("checksum  ([0-9a-f]{64})", err).group(1)
     code, out, err = cli_harness.run("import", path)
-    assert code == 0 and checksum in err and "Nothing proves" in err
+    assert code == 0 and checksum in err and "not verified" in err
     new = out.decode().strip()
     code, out, _ = cli_harness.run("list", "--format", "json")
     assert {r["url_id"]: r["imported"] for r in json.loads(out)} == {url_id: False, new: True}

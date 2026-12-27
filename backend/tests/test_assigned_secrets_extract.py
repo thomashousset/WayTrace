@@ -9,7 +9,7 @@ import pytest
 from services.extractor import compute_highlights
 from services.extractor.assigned_secrets_extract import mask_secrets
 from tests.category_cases import DOMAIN, found, scan
-from tests.fake_secrets import BASE62, HEX, token
+from tests.fake_secrets import BASE62, HEX, fake_bytes, token
 
 GENERATED = token(32, BASE62, "assigned")
 HEXA = token(64, HEX, "assigned-hex")
@@ -106,6 +106,51 @@ def test_a_key_of_a_known_format_stays_with_api_keys():
 def test_unprocessed_php_stays_with_source_code_leaks():
     results = scan("<?php $db_pass = 'Tr0ub4dor'; mysql_connect('sql','root',$db_pass); ?>")
     assert results["assigned_secrets"] == [] and len(results["source_code_leaks"]) == 1
+
+
+@pytest.mark.parametrize("html", [
+    # the class names of a build, under a key named like a secret
+    '<script>var s={pass:"Status_pass__9xK2a",pwd:"Form_pwd__3Hq7x",secret:"Card_secret__aB1-z",fail:"Status_fail__k2P9q",'
+    'password:"Login_password__x9Kq2"}</script>',
+    '<script>var s={pass:"_pass_12d9k_7",pwd:"_pwd_9fk2a_12",secret:"_secret_x81bz_3"}</script>',
+    # a ticket or a state, with no user nor server near
+    '<script>var t={pass:"bg-green-500",fail:"bg-red-500"};var p={pass:"premium_2023"};var q={pass:"3-day-pass"}</script>',
+    '<script>var offre={pass:"Festival2023",prix:89}</script>',
+])
+def test_a_class_name_or_a_ticket_is_no_password(html):
+    assert _values(html) == []
+
+
+@pytest.mark.parametrize("html,value", [
+    ('<script>var c={client_secret:"prod_secret_9f8e7d6c"}</script>', "client_secret=****"),
+    ('<script>var c={password:"acme_pass_2019abc"}</script>', "password=****"),
+    ('<script>var c={secret:"acme_secret_a1b2c3d4"}</script>', "secret=****"),
+    ('<pre>$pass = "Tilleul2019x";</pre>', "pass=****"),
+    ('<script>var m={smtp:{pass:"Tilleul2019x"}}</script>', "pass=****"),
+])
+def test_a_secret_shaped_like_a_name_is_still_one(html, value):
+    assert _values(html) == [value]
+
+
+_ACCOUNT_KEY = base64.b64encode(fake_bytes(64, "azure-storage")).decode()
+_ACCESS_KEY = base64.b64encode(fake_bytes(32, "azure-bus")).decode()
+
+
+@pytest.mark.parametrize("html,value", [
+    (f"<pre>DefaultEndpointsProtocol=https;AccountName=acmestorage;AccountKey={_ACCOUNT_KEY};"
+     "EndpointSuffix=core.windows.net</pre>", "AccountKey=****"),
+    (f'<script>var c="DefaultEndpointsProtocol=https;AccountName=acmestorage;AccountKey={_ACCOUNT_KEY}"</script>',
+     "AccountKey=****"),
+    (f'<add name="Storage" connectionString="DefaultEndpointsProtocol=https;AccountName=acmestorage;'
+     f'AccountKey={_ACCOUNT_KEY};EndpointSuffix=core.windows.net" />', "AccountKey=****"),
+    (f'<script>var c={{"accountKey":"{_ACCOUNT_KEY}"}}</script>', "accountKey=****"),
+    (f"<pre>Endpoint=sb://acme-shop-example-bus.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;"
+     f"SharedAccessKey={_ACCESS_KEY}</pre>", "SharedAccessKey=****"),
+])
+def test_the_key_of_an_azure_connection_string_is_found_and_masked(html, value):
+    results = scan(html + f"<!-- {html} -->")
+    assert [i["value"] for i in results["assigned_secrets"]] == [value]
+    assert _ACCOUNT_KEY not in json.dumps(results) and _ACCESS_KEY not in json.dumps(results)
 
 
 def test_the_same_secret_has_the_same_fingerprint():

@@ -195,6 +195,12 @@
       color-scheme: dark;
       overflow-x: clip; max-width: 100vw;
     }
+    /* In a report, what the keyboard reaches is scrolled clear of the bars
+       that stick over it (the site's, the query's, the head of the table)
+       and of the bar of a selection under it. --q-h: app.js. */
+    @media (min-width: 640px) {
+      html:has(#view-results.active) { scroll-padding: calc(var(--navh) + var(--q-h, 48px) + 40px) 0 80px; }
+    }
     [data-theme="light"] { color-scheme: light; }
     body {
       min-height: 100vh;
@@ -275,7 +281,6 @@
       position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
       overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
     }
-    .focus-in:focus-visible { outline-offset: -2px; }
 
     /* Skip link: the one control that makes a landmark worth having. Off
        screen until it takes focus, which is the first Tab on every page. */
@@ -307,12 +312,6 @@
     .ic-sm { width: 14px; height: 14px; }
     .ic-lg { width: 20px; height: 20px; stroke-width: 1.5; }
     .ic-fill { fill: currentColor; stroke: none; }
-
-    /* Overline: the only style set in capitals. */
-    .ov, .ms-group, .nav-drop-head {
-      font: var(--fw-semibold) var(--fs-2xs)/1.3 var(--font);
-      letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-faint);
-    }
 
     /* Titles. A domain heads a page (scope, running scan, report) at one
        size, in the interface's face: the monospace read as a typewriter. */
@@ -355,14 +354,12 @@
     .btn-icon, .nav-icon, .tl-close-btn { width: var(--h-md); padding: 0; flex: none; }
     .btn-icon.btn-sm { width: var(--h-sm); }
     .btn-sm .ic, .btn-mini .ic { width: 14px; height: 14px; }
-    .btn-block { width: 100%; }
     /* On, for a button that holds a state (an open panel, the current page). */
     .btn.is-on, .btn[aria-pressed="true"], .tl-btn[aria-pressed="true"], .nav-btn.active, .nav-icon.active { background: var(--surface3); color: var(--text); }
     .btn:disabled, .btn[aria-disabled="true"], .btn-mini:disabled, .scope-mini-btn:disabled {
       background: transparent; border-color: var(--border-subtle); color: var(--text-disabled); cursor: not-allowed;
     }
     .btn-primary:disabled, .btn-accent:disabled { background: var(--surface2); }
-    .btn-mini.btn-mini-accent { border-color: var(--border-strong); }
     /* A button that reads as a link: an action inside a sentence. */
     .btn-link {
       display: inline; height: auto; padding: 0; border: 0; border-radius: 2px; background: none;
@@ -396,10 +393,10 @@
     .field > .kbd { position: absolute; right: var(--sp-2); pointer-events: none; }
     .label, .r2-search .cap {
       display: block; margin-bottom: var(--sp-1);
-      font: var(--fw-medium) var(--fs-xs)/var(--lh-snug) var(--font); color: var(--text-dim);
+      font: var(--fw-medium) var(--fs-sm)/var(--lh-snug) var(--font); color: var(--text-dim);
     }
     .field-msg, .config-err, .config-warn { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--danger); }
-    .input:placeholder-shown { text-overflow: ellipsis; }
+    .input:placeholder-shown, .ms-filter:placeholder-shown { text-overflow: ellipsis; }
     @media (pointer: fine) { .field > .input:has(~ .kbd) { padding-right: 34px; } }
     /* 16px on a touch screen: below it, iOS zooms the page on focus. */
     @media (pointer: coarse) {
@@ -499,12 +496,10 @@
       background: var(--surface3); color: var(--text-dim);
       font: var(--fw-semibold) var(--fs-2xs)/1 var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap;
     }
-    .tag-plain { background: none; padding: 0; }
     .tier-leak, .fd-hero-sev.LEAK, .fd-hero-sev.CRITICAL             { --tier: var(--tier-leak);       --tier-soft: var(--tier-leak-soft); }
     .tier-pivot, .fd-hero-sev.PIVOT, .fd-hero-sev.HIGH               { --tier: var(--tier-pivot);      --tier-soft: var(--tier-pivot-soft); }
     .tier-context, .fd-hero-sev.CONTEXT, .fd-hero-sev.MEDIUM         { --tier: var(--tier-context);    --tier-soft: var(--tier-context-soft); }
     .tier-background, .fd-hero-sev.BACKGROUND, .fd-hero-sev.LOW      { --tier: var(--tier-background); --tier-soft: var(--tier-background-soft); }
-    .tag-tier, .fd-hero-sev { background: var(--tier-soft, var(--surface3)); color: var(--tier, var(--text-dim)); letter-spacing: var(--ls-caps); text-transform: uppercase; }
     /* The shape of a tier: square, diamond, disc, ring. Read before the tint. */
     .shape, .fd-hero-sev::before { content: ""; position: relative; display: inline-block; flex: none; width: 8px; height: 8px; background: var(--tier, currentColor); }
     .tier-leak .shape, .fd-hero-sev.LEAK::before, .fd-hero-sev.CRITICAL::before { border-radius: 1px; }
@@ -513,22 +508,10 @@
     .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { border-radius: var(--radius-full); background: none; border: 1.5px solid var(--tier, currentColor); }
     /* Presence: still there, removed (the strongest fact of a report: it gets
        an outline and no tint, so it survives black and white), not seen again. */
-    .tag-present { background: var(--state-present-soft); color: var(--state-present); }
-    .tag-removed { background: none; color: var(--state-removed); box-shadow: inset 0 0 0 1px var(--border-strong); }
-    .tag-undet   { background: var(--surface3); color: var(--text-dim); }
     .glyph { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); }
     .tag-present .glyph, .is-present > .glyph { background: var(--state-present); }
     .tag-removed .glyph, .is-removed > .glyph { border: 1.5px solid var(--state-removed); }
     .tag-undet .glyph, .is-undet > .glyph { width: 10px; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 6px, var(--state-absent) 6px 9px, transparent 9px); }
-    /* Status of a scan or of the service: a dot and a word, the tint behind. */
-    .dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
-    .tag-ok, .st-done, .st-completed, .badge-done            { background: var(--ok-soft); color: var(--ok); }
-    .tag-warn, .st-queued, .st-paused, .badge-paused, .config-badge { background: var(--warn-soft); color: var(--warn); }
-    .tag-danger, .st-failed, .badge-failed                   { background: var(--danger-soft); color: var(--danger); }
-    .tag-info                                                { background: var(--info-soft); color: var(--info); }
-    .tag-running, .st-running, .badge-running                { background: var(--accent-soft); color: var(--accent); }
-    .st-running .dot { animation: wt-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
-    @keyframes wt-pulse { 50% { opacity: .35; } }
     /* Chip: a small neutral label after a value (the kind of key, its issuer). */
     .chip, .r2-chip {
       display: inline-flex; align-items: center; flex: none; height: 18px; padding: 0 5px;
@@ -555,13 +538,10 @@
     .callout > .ic { margin-top: 1px; color: var(--text-faint); }
     .callout-body { flex: 1; min-width: 0; }
     .callout-title { display: block; font-weight: var(--fw-semibold); }
-    .callout-actions { display: flex; gap: var(--sp-2); flex: none; align-self: center; }
     .callout-info, .home-guide                                      { background: var(--info-soft);   border-color: transparent; }
     .callout-warn, .scope-cap-note.is-capped, .scope-wait           { background: var(--warn-soft);   border-color: transparent; }
     .callout-danger, .error-msg                                     { background: var(--danger-soft); border-color: transparent; }
-    .callout-info > .ic { color: var(--info); }
     .callout-warn > .ic { color: var(--warn); }
-    .callout-danger > .ic { color: var(--danger); }
 
     /* Token: a filter that can be removed. A button with a cross, not a tag. */
     .token, .scope-chip {
@@ -628,13 +608,6 @@
       transition: opacity var(--dur-2);
     }
     .toast.show { opacity: 1; }
-    .pub-flash {
-      position: fixed; top: calc(var(--h-nav) + var(--sp-4)); left: 50%; z-index: var(--z-toast); transform: translateX(-50%);
-      max-width: calc(100vw - 32px); padding: 10px 14px; border: 1px solid var(--border-hover); border-radius: var(--radius);
-      background: var(--surface3); color: var(--text); font-size: var(--fs-sm); box-shadow: var(--shadow-pop);
-      opacity: 0; pointer-events: none; transition: opacity var(--dur-2);
-    }
-    .pub-flash.show { opacity: 1; }
 
     /* Card: a bordered panel. Structure comes from borders, not from shadows. */
     .card, .myscans-list, .pub-privacy-card, .r2-act, .r2-composer {
@@ -654,7 +627,6 @@
     .empty p, .feed-empty-sub, .pub-error p, .ms-empty p { max-width: 46ch; }
     .r2-noresults-sub, .scope-empty p { max-width: 75ch; font-size: 15px; line-height: 1.5; color: var(--text); }
     .r2-noresults-title, .scope-empty h2 { font-size: 17px; }
-    .pub-error { padding: var(--sp-3) 0; }
 
     /* Drawer: a panel from the right edge, square corners, a 48px header with
        its title and its close button, the actions at the foot. */
@@ -694,7 +666,6 @@
       box-shadow: var(--shadow-modal);
     }
     .dialog-title, .kb-title { margin-bottom: var(--sp-4); font-size: var(--fs-md); line-height: var(--lh-snug); }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-6); }
 
     /* Loading placeholder for a page whose first answer has not arrived. */
     .skel {
@@ -718,7 +689,7 @@
       height: var(--h-nav); padding: 0 max(var(--gutter), calc((100% - var(--w-app)) / 2));
       background: var(--bg); border-bottom: 1px solid var(--border);
     }
-    body:has(#view-results.active) .navbar { --w-app: var(--w-report); }
+    body:has(:is(#view-results, #view-compare).active) .navbar { --w-app: var(--w-report); }
     /* The wordmark: the one amber thing in the bar. */
     .nav-brand {
       display: inline-flex; align-items: center; flex: none; cursor: pointer; border-radius: var(--radius-sm);
@@ -726,7 +697,7 @@
     }
     .brand-mark { width: 20px; height: 20px; margin-right: var(--sp-2); }
     .nav-search { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; max-width: 520px; margin: 0 auto; }
-    .nav-input { font-size: var(--fs-base); }
+    @media (pointer: fine) { .nav-input { font-size: var(--fs-base); } }   /* 16px to a finger, above */
     .nav-sm, .nav-icon.nav-sm { display: none; }
     .nav-scan-btn { flex: none; }
     .nav-actions { display: flex; align-items: center; gap: var(--sp-1); flex: none; }
@@ -738,14 +709,6 @@
     /* The language button carries its two letters next to the globe. */
     .nav-icon:has(.nav-lang) { width: auto; padding: 0 var(--sp-2); }
     .nav-icon:hover .nav-lang { color: var(--text); }
-
-    .nav-menu { position: relative; }
-    .nav-drop { position: absolute; right: 0; top: calc(100% + var(--sp-1-5)); min-width: 208px; }
-    .nav-drop-head { padding: var(--sp-2) var(--sp-2) var(--sp-1); }
-    .nav-drop-item { color: var(--text-dim); }
-    .nav-drop-item[aria-checked="true"] { color: var(--text); }
-    .nav-tick { width: 12px; flex: none; color: var(--text); font-size: var(--fs-xs); }
-    .nav-drop-sep { height: 1px; background: var(--border); margin: var(--sp-1) var(--sp-2); }
 
     /* On landing, hide the nav search visually but keep layout + DOM
        (the hero form writes into #domain-input). visibility, not opacity
@@ -994,7 +957,6 @@
     .hs-dot.ok { background: var(--ok); }
     .hs-dot.warn { background: var(--warn); }
     .hs-dot.down { background: var(--danger); }
-    .hs-dot-none { visibility: hidden; }
     /* One footer line. It carries state first (silent while normal), then the
        standing facts. Small on purpose: it must be readable without ever
        competing with the search field above it. */
@@ -1228,6 +1190,9 @@
       margin: auto calc(50% - 50vw) 0; padding: var(--sp-3) calc(50vw - 50%);
       background: var(--bg); border-top: 1px solid var(--border);
     }
+    /* A window this low (a phone on its side, a page zoomed in) keeps the
+       bar at the end of the page, not over half of it. */
+    @media (max-height: 480px) { .scope-output { position: static; } }
     .scope-output .scope-cap-note { grid-column: 1 / -1; }
     .scope-output.is-fallback { position: static; margin: var(--sp-5) 0 0; padding-inline: 0; border-top: 0; }
     .sum-line { font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -1293,7 +1258,7 @@
       .scope-output .scope-terms { display: none; }
       .scope-terms.is-narrow, .sc-note.is-narrow { display: block; }
       .scope-terms.is-narrow { margin-bottom: var(--sp-4); }
-      .scope-output :is(.sum-queue, .sum-same) { display: none; }
+      .scope-output :is(.sum-queue, .sum-same, .sum-warn) { display: none; }
     }
 
     /* ===== A SCAN THAT IS NOT FINISHED, OR THAT DID NOT FINISH =====
@@ -1383,6 +1348,8 @@
       .run-fig.is-bare { padding-bottom: 49px; }
       .run-fig.is-bare + .run-say { bottom: 93px; }
       .pub-facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+      /* A sentence, not a figure: under its label. */
+      .pub-facts > .pub-held { grid-template-columns: minmax(0, 1fr); gap: 2px; }
       .live-t { --cols: minmax(0, 1fr) auto; }
       .live-t thead .c-some { display: none; }
       .live-t tbody tr { row-gap: 2px; padding: 9px 0; }
@@ -1400,17 +1367,6 @@
     .pub-end .sec-h + p { margin-top: var(--sp-1); }
     .pub-end-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-5); }
     .pub-error-acts, .notfound-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); }
-
-    /* Privacy + share-link card shown under the queued/running scan state. */
-    .pub-privacy-card { max-width: 560px; margin-top: var(--sp-8); padding: var(--sp-4) var(--sp-5); }
-    .pub-privacy-title { margin-bottom: var(--sp-2); font-size: var(--fs-base); font-weight: var(--fw-semibold); color: var(--text); }
-    .pub-privacy-text { margin-bottom: var(--sp-3); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-dim); }
-    .pub-share-row { display: flex; gap: var(--sp-2); align-items: stretch; }
-    .pub-share-input { flex: 1; min-width: 0; }
-    @media (max-width: 639px) {
-      .pub-share-row { flex-direction: column; }
-      .pub-share-row .btn { width: 100%; }
-    }
 
     /* ===== RESULTS ===== */
     /* The name and the actions on one line, the facts of the scan on the next. */
@@ -1500,19 +1456,39 @@
       .rm-fold { display: grid; gap: var(--sp-1); margin-top: var(--sp-2); }
     }
 
-    /* Search in the archived pages: what matched, page by page. */
+    /* Search in the archived pages: the addresses where the words were read,
+       each with its captures, then those captures when it is opened. */
     .page-search-results { display: flex; flex-direction: column; margin-top: var(--sp-3); }
     .page-search-results:empty { display: none; }
     .ps-note { padding: var(--sp-1-5) 0; font-size: var(--fs-sm); color: var(--text-dim); }
     .ps-count { font-size: var(--fs-base); font-variant-numeric: tabular-nums; color: var(--text); }
+    .ps-t { --cols: minmax(0, 1fr) 72px 92px 92px; margin-top: var(--sp-2); }
+    .ps-t tbody tr { align-items: baseline; }
+    .ps-t .c-date a { color: inherit; }
+    .ps-t .c-date a:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .ps-open {
+      display: flex; align-items: baseline; gap: var(--sp-1); width: 100%; padding: var(--sp-1-5) 0; border: 0; border-radius: var(--radius-sm);
+      background: none; color: var(--text); font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); text-align: left; overflow-wrap: anywhere; cursor: pointer;
+    }
+    .ps-open > .ic { flex: none; align-self: center; color: var(--text-dim); transition: transform var(--dur-1); }
+    .ps-open[aria-expanded="true"] > .ic { transform: rotate(90deg); }
+    .ps-open:hover > span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .ps-t .ps-caps { grid-template-columns: minmax(0, 1fr); padding: 0 0 var(--sp-2) 18px; }
     .ps-hit { display: block; padding: var(--sp-2); border-top: 1px solid var(--border-subtle); transition: background-color var(--dur-1); }
-    .ps-hit:last-child { border-bottom: 1px solid var(--border-subtle); }
+    .ps-hit:first-child { border-top: 0; }
     .ps-hit:hover { background: var(--surface2); }
-    .ps-hit-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
-    .ps-hit-url { font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
-    .ps-hit-date { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .ps-hit-date { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .ps-hit-snippet { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-dim); }
     .ps-hit-snippet mark { border-radius: 2px; background: var(--mark); color: var(--text); }
+    /* On a phone the address takes the line, its figures go under it. */
+    @media (max-width: 639px) {
+      .ps-t { --cols: 72px 92px 92px; }
+      .ps-t tr > .c-dom { grid-column: 1 / -1; }
+      .ps-t .c-num { text-align: left; }
+      .ps-t .ps-row { padding-bottom: var(--sp-1-5); }
+      .ps-open { min-height: 44px; align-items: center; padding-block: 0; }
+      .ps-t .ps-caps { padding-left: 0; }
+    }
 
     /* The link from a finding to the archived page it was read on. */
     .src-link { color: var(--text-dim); font-size: var(--fs-xs); border-radius: 2px; cursor: pointer; }
@@ -1612,70 +1588,18 @@
 
     /* What follows, .ms-* and .myscans-*, dresses the list of the build with
        accounts, and the confirmation of a deletion, used by both. */
-    /* One line of text where five cards used to be. A tool states its counts;
-       it does not frame each one. */
-    .ms-summary { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-4); font-size: var(--fs-sm); color: var(--text-dim); }
-    .ms-summary b { font-variant-numeric: tabular-nums; }
-    .ms-dot { color: var(--border-hover); }
-    .ms-ko b { color: var(--danger); }
-    .ms-exp { color: var(--text-faint); }
-    .ms-exp b { font-weight: var(--fw-medium); color: var(--text-dim); }
-    /* Filters, then the list they act on. The tabs sit on the rule that
-       closes the bar. */
-    .ms-controls { display: flex; align-items: center; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-4); border-bottom: 1px solid var(--border); }
-    .ms-tabs { margin-bottom: -1px; margin-right: auto; }
+    /* The filter, then the list it acts on. */
     .ms-filter { flex: 0 1 240px; height: var(--h-sm); }
-    .ms-sort { display: inline-flex; align-items: center; gap: var(--sp-1-5); flex: none; font-size: var(--fs-sm); color: var(--text-faint); }
-    .ms-sort select { height: var(--h-sm); padding: 0 var(--sp-1); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim); font-size: var(--fs-sm); cursor: pointer; }
-    .ms-sort select:hover { color: var(--text); }
-    .ms-group { padding: var(--sp-2) var(--sp-4); background: var(--bg); border-top: 1px solid var(--border-subtle); }
-    .ms-group:first-child { border-top: 0; }
-    .ms-facts { display: flex; gap: var(--sp-3); font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .ms-why { max-width: 42ch; font-size: var(--fs-xs); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* A shared link is an exposure, not a success: it takes the caution tone. */
-    .ms-shared { background: var(--warn-soft); color: var(--warn); }
-    .ms-rowacts { display: flex; gap: var(--sp-1-5); opacity: 0; transition: opacity var(--dur-1); }
-    .myscans-row:hover .ms-rowacts, .myscans-row:focus-within .ms-rowacts { opacity: 1; }
-    @media (hover: none) { .ms-rowacts { opacity: 1; } }
-    /* A failed scan offers its retry without a hover: it is the one thing to do with it. */
-    .ms-rowacts.ms-rowacts-on { opacity: 1; }
-    .ms-empty { justify-items: center; text-align: center; padding: var(--sp-12) var(--sp-4); }
-    .myscans-note { padding: var(--sp-8) var(--sp-4); text-align: center; font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
-    .myscans-note > div { margin-top: var(--sp-2); }
     .myscans-list { display: flex; flex-direction: column; overflow: hidden; }
-    .myscans-row {
-      position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
-      align-items: center; gap: var(--sp-2) var(--sp-4);
-      min-height: 44px; padding: var(--sp-2) var(--sp-4); cursor: pointer;
-      transition: background-color var(--dur-1);
-    }
-    /* The domain is the row's link, stretched over the whole row; the delete
-       control sits above it. */
-    .myscans-domain::after { content: ""; position: absolute; inset: 0; }
-    .myscans-domain:focus-visible { outline: none; }
-    .myscans-row:has(.myscans-domain:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+    /* The delete control sits above the link of the row. */
     .myscans-actions { position: relative; z-index: 1; }
-    .ms-controls-q { border-bottom: 0; }
     .ms-more { display: flex; justify-content: center; margin-top: var(--sp-4); }
     .ms-more:empty { display: none; }
-    .myscans-row + .myscans-row { border-top: 1px solid var(--border-subtle); }
-    .myscans-row:hover { background: var(--surface2); }
-    .myscans-domain { font: var(--fw-regular) var(--fs-sm)/1.5 var(--font); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .myscans-meta { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-0-5); text-align: right; }
-    .myscans-when { font: var(--fw-regular) var(--fs-xs)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    .myscans-dur { font-size: var(--fs-xs); color: var(--text-faint); }
     .myscans-actions { justify-self: end; display: flex; align-items: center; gap: var(--sp-1-5); }
     .myscans-del:hover { color: var(--danger); }
     /* Two-step delete confirmation, in place of a native dialog. */
     .myscans-confirm-q { font-size: var(--fs-sm); color: var(--text-dim); }
     /* In-flight scans (queued/running): rendered above the archive, ticking */
-    .myscans-live { display: flex; flex-direction: column; gap: var(--sp-1-5); margin-bottom: var(--sp-3); }
-    .myscans-row.live { grid-template-columns: 10px 1fr auto minmax(0, 220px) 28px; background: var(--surface2); }
-    .myscans-livedot { width: 6px; height: 6px; border-radius: var(--radius-full); }
-    .myscans-livedot.running { background: var(--accent); animation: wt-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
-    .myscans-livedot.queued { background: var(--warn); }
-    .myscans-state { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text); white-space: nowrap; }
-    .myscans-eta { font-size: var(--fs-sm); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 
     /* ===== URL INVENTORY (a view of the report) =====
        The table, the rail and the years are those of the findings; only the
@@ -1727,10 +1651,10 @@
     .sfz .trace-in > .sf-redir, .u-key .sf-redir { background: var(--border-hover); }
     .sfz .trace-in > .sf-gone, .u-key .sf-gone { background: var(--state-removed); }
     .sfz .trace-in > .sf-err, .sfz .trace-in > .sf-none, .u-key .sf-err { background: repeating-linear-gradient(90deg, var(--text-dim) 0 1px, transparent 1px 3px); }
-    @media (max-width: 1199px) {
+    @container main (max-width: 1060px) {
       .u-dt .u-kind, .u-dt .u-frieze, .u-key { display: none; }
     }
-    @media (max-width: 1023px) {
+    @container main (max-width: 760px) {
       .u-sort { display: inline-flex; }
       .u-dt, .u-dt tbody { display: block; }
       .u-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1758,7 +1682,7 @@
       .dt.u-dt .u-row > .u-first { margin-left: auto; }
       .u-row2 { gap: var(--sp-2) var(--sp-3); }
       .u-q { flex: 1 1 100%; }
-      .u-sel, .u-span { flex: 1 1 auto; }
+      .u-sel, .u-span { flex: 1 1 auto; min-width: 0; max-width: 100%; }
       .u-sel select.input { flex: 1; min-width: 0; }
     }
 
@@ -1817,7 +1741,10 @@
     .cmp-pop-h { padding: var(--sp-1-5) var(--sp-2) var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
     @media (max-width: 1023px) {
       .cmp-line { grid-template-columns: 16px minmax(0, 1fr) repeat(4, 88px); }
-      .cmp-dt .cmp-c-d { width: 150px; }
+      .cmp-dt .cmp-c-d { width: 166px; }
+      /* The two scans: words go to the next line rather than past the edge. */
+      .dt.cmp-scans :is(th, td) { white-space: normal; }
+      .cmp-scans td:nth-child(2) { min-width: 96px; }
     }
     @media (max-width: 639px) {
       /* The name, then its counts with their words: no heads to look up to. */
@@ -1903,7 +1830,6 @@
     .exp-cat-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 0 var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text); cursor: pointer; transition: background-color var(--dur-1); }
     .exp-cat-item:hover { background: var(--surface2); }
     .exp-cat-item-count { margin-left: auto; font: var(--fw-regular) var(--fs-xs)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-faint); }
-    .fd-empty-note { color: var(--text-dim); }
 
     #print-sheet { display: none; }
 
@@ -1911,6 +1837,18 @@
     /* The detail of a finding: the value, what is known of it line by line,
        the filters it opens, the values seen with it, its captures. */
     .fd-pos { margin-left: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    /* The proof of the value, beside the steps to the next one. Narrow, it
+       takes the place of the title the steps make plain and says one word,
+       its whole name kept to be read aloud; still short of room, the word is
+       cut, never the steps. */
+    .fd-header > .fd-pos { flex: none; white-space: nowrap; }
+    .fd-cite, .fd-cite > span { min-width: 0; }
+    .fd-cite > span { overflow: hidden; text-overflow: ellipsis; }
+    .fd-cite > .fd-cite-short { display: none; }
+    @media (max-width: 479px) {
+      .fd-header { gap: var(--sp-1); } .fd-header > .fd-title { display: none; }
+      .fd-cite > span { display: none; } .fd-cite > .fd-cite-short { display: inline; }
+    }
     .fd-val { display: grid; justify-items: start; gap: var(--sp-2); }
     .fd-val { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
     .fd-val > .fd-hero-value { grid-column: 1 / -1; }
@@ -1996,6 +1934,11 @@
        seen with this one the whole width: a host name cut in a third of the
        screen reads as another. */
     @media (max-width: 639px) {
+      /* The buttons of the case file on the line of Copy; under it, from the
+         edge, when Follow takes the room. */
+      .fd-val { column-gap: 0; }
+      .fd-case > .fd-case-b { margin-right: calc(var(--sp-2) * -1); }
+      .fd-val > .btn + .btn ~ .fd-case > .fd-case-b { grid-column: 1 / -1; margin-left: calc(var(--sp-2) * -1); }
       .fd-gt { grid-template-columns: 14px minmax(0, 1fr) auto; }
       .fd-gk { grid-area: 2 / 2 / auto / -1; }
       .fd-near tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-3); padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); }
@@ -2024,11 +1967,6 @@
       .fd-nv .r2-copy { width: 36px; height: 36px; margin-block: -6px; }
     }
     .fd-note { margin-bottom: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
-
-    /* A copy control outside the report rows (markup this file does not render). */
-    .row-copy-btn { padding: var(--sp-1) var(--sp-2); margin-left: var(--sp-1-5); border: 0; border-radius: var(--radius); background: none; color: var(--text-faint); line-height: 1; vertical-align: middle; transition: color var(--dur-1), background-color var(--dur-1); }
-    .row-copy-btn:hover { color: var(--text); background: var(--surface3); }
-    .row-copy-btn.copied { color: var(--ok); }
 
     /* Service status banner (WayTrace load, maintenance), under the bar.
        The id stays archive-banner so the element keeps its place in the DOM. */
@@ -2077,7 +2015,8 @@
         The drawing is an SVG stretched to its box, the words
        around it are HTML and are not. */
     .rp-strata { position: relative; margin: var(--sp-2) calc(50% - 50vw) 0; container: rp-st / inline-size; }
-    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding-inline: var(--gutter); }
+    /* Edge to edge, the drawing; its title on the edge of the report. */
+    .st-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding-inline: max(var(--gutter), calc((100% - var(--w-report)) / 2)); }
     .st-head h2 { font-size: var(--fs-base); font-weight: var(--fw-medium); }
     .st-head p { margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
     @container rp-st (max-width: 920px) { .st-head p { flex-basis: 100%; margin-left: 0; } }
@@ -2259,7 +2198,7 @@
     .r2-pagesearch .field { width: 100%; margin-top: var(--sp-1); }
     .rq-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); }
     .token { cursor: pointer; }
-    .token-k { font-weight: var(--fw-regular); color: var(--text-faint); }
+    .token-k { font-weight: var(--fw-regular); color: var(--text-dim); }
     .token:hover { background: var(--border); }
     .r2-period-pop { right: auto; left: 0; display: grid; gap: var(--sp-3); min-width: 260px; padding: var(--sp-3); }
     .r2-period-h { font-size: var(--fs-sm); color: var(--text-dim); }
@@ -2302,10 +2241,16 @@
     .r2-rgt { padding: 0 var(--sp-2) var(--sp-0-5); font-size: var(--fs-base); color: var(--text); }
     .r2-rgh .shape { width: 8px; height: 8px; margin-inline: 0; }
     .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+    /* A line such as "68 empty categories (searched)" may take two in a
+       narrow rail: the chevron stays with the first. */
+    .r2-emptytoggle { align-items: flex-start; padding-block: 5px; line-height: var(--lh-snug); }
+    .r2-emptytoggle > .ic { flex: none; margin-top: calc((1.4em - 14px) / 2); }
     /* Nothing in that category for the period or the filter: faint, not
        disabled, since it can still be opened (--text-disabled is under AA). */
     .r2-rlink.scrub-empty, .r2-rlink.scrub-empty .r2-c { color: var(--text-faint); }
-    .r2-main { padding: var(--sp-1) 0 var(--sp-6) var(--sp-5); min-width: 0; }
+    /* The views lay themselves out on the width of this column, which the
+       rail and an open detail take from the window. */
+    .r2-main { padding: var(--sp-1) 0 var(--sp-6) var(--sp-5); min-width: 0; container: main / inline-size; }
     /* Controls inside a list draw the focus ring inwards. */
     .r2-rlink:focus-visible, .r2-rall:focus-visible, .r2-rgh:focus-visible,
     .r2-emptytoggle:focus-visible, .r2-vbtn:focus-visible,
@@ -2319,9 +2264,10 @@
     .r2-dhead .r2-name { font-size: 1.0625rem; font-weight: var(--fw-medium); line-height: var(--lh-snug); color: var(--text); }
     .r2-dhead .r2-cnt { font: var(--fw-regular) var(--fs-base)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-groupby { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
-    .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-groupby select { width: auto; max-width: 230px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); field-sizing: content; }
     .r2-dhead .lvl .shape { width: 10px; height: 10px; margin-inline: 0; }
-    .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
+    /* On two lines beside an open detail, both keep to the right. */
+    .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterbtn, .r2-outlinks { font-size: var(--fs-sm); }
@@ -2378,7 +2324,6 @@
     th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color: var(--text); }
     th[aria-sort="ascending"] .th-sort .ic, th[aria-sort="descending"] .th-sort .ic { visibility: visible; color: var(--text); }
     th[aria-sort="descending"] .th-sort .ic { transform: rotate(180deg); }
-    .th-lbl { display: block; margin-bottom: var(--sp-0-5); }
     .dt .c-sel { width: 28px; padding-right: 0; line-height: 0; padding-top: 9px; }
     .dt thead .c-sel { padding-top: 0; }
     .dt .c-cat { width: calc(184px * var(--tk)); }
@@ -2394,20 +2339,36 @@
     .dt .c-page { width: calc(200px * var(--tk)); }
     .dt tbody .c-page { overflow-wrap: anywhere; }
     .dt .c-state { width: calc(106px * var(--tk)); white-space: nowrap; }
-    /* "Not captured since" ran into a count of three digits. */
-    :lang(en) .dt.findings .c-state { width: calc(146px * var(--tk)); }
+    /* "Not captured since" ran into a count of three digits. A column of
+       the table only: under 1200px, where a row is a line of words, it held
+       "Page gone" 146px wide and sent the dates to a line of their own. */
+    @media (min-width: 1200px) { :lang(en) .dt .c-state { width: calc(146px * var(--tk)); } }
     .dt .c-trace { width: 190px; }
     .dt tbody .c-trace { padding-top: 9px; }
     .dt .c-first { width: calc(71px * var(--tk)); }
     .dt .c-last { width: calc(71px * var(--tk)); }
     .dt .c-occ { width: calc(76px * var(--tk)); }
-    .dt .c-src { width: 108px; }
     .dt .c-links { width: 96px; white-space: nowrap; }
     .dt .c-copy { width: 62px; padding-top: 3px; padding-left: 0; text-align: right; white-space: nowrap; }
-    /* Columns give way in a narrow list, unless the reader chose their own. */
+    /* Columns give way in a narrow list, unless the reader chose their own.
+       They are made empty, not taken away: the heading of a group and the
+       line that shows more span every column, and a column taken away
+       would come back as an empty one shared with the value. */
     @media (min-width: 1200px) {
-      @container dt (max-width: 1040px) { :where(:root[data-cols="default"]) .dt.findings .c-trace, :where(:root[data-cols="default"]) .dt.findings .c-first { display: none; } }
-      @container dt (max-width: 760px) { :where(:root[data-cols="default"]) .dt.findings .c-state { display: none; } .dt .c-note, .dt .c-page { width: 140px; } }
+      @container dt (max-width: 1040px) {
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first) { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first) > * { display: none; }
+      }
+      @container dt (max-width: 760px) {
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state > * { display: none; }
+        .dt .c-note, .dt .c-page { width: 140px; }
+      }
+      @container dt (max-width: 640px) {
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-cat { width: calc(104px * var(--tk)); }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-occ { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-occ > * { display: none; }
+      }
     }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
     /* The value is what the reader came for: in full, wrapped rather than
@@ -2422,6 +2383,7 @@
     .st-word { display: inline-flex; align-items: center; gap: var(--sp-2); height: 1.6em; white-space: nowrap; vertical-align: top; }
     .st-word .glyph { flex: none; width: 8px; height: 8px; }
     .st-word .glyph-undet { height: 2px; }
+    .st-word .glyph-never { height: 0; }
     .lvl { height: 1.6em; vertical-align: top; }
     .lvl { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; color: var(--text); }
     .lvl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2439,10 +2401,6 @@
     /* The row itself opens its detail; the button is for the keyboard. */
     .c-copy { position: relative; }
     .dt .r2-open:not(:focus-visible) { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-    /* Factual, so neither takes an alarm colour: one says the extractor found
-       a secret-tier prefix, the other a public-by-design one. */
-    .r2-chip-secret { color: var(--text); }
-    .r2-chip-public { color: var(--text-faint); }
     .r2-k { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
 
     /* The trace: when a value was seen, on the axis of the whole scan. One
@@ -2456,8 +2414,6 @@
     .trace.is-present .trace-b { background: var(--state-present); }
     .trace.is-removed .trace-b { background: var(--row-bg, var(--bg)); border: 1.5px solid var(--state-removed); }
     .trace.is-undet .trace-b, .trace.is-unread .trace-b, .trace.is-quiet .trace-b, .trace.is-pagegone .trace-b { display: none; }
-    /* The sample of the home page draws its span as one bar. */
-    .trace-bar { position: absolute; z-index: 1; left: var(--a); width: calc(var(--b) - var(--a)); top: 5px; height: 6px; background: var(--trace); }
     .axis { position: relative; display: block; height: 14px; }
     .axis-in { position: absolute; inset: 0 5px; }
     .axis i { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: var(--fw-regular) var(--fs-xs)/14px var(--font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-dim); }
@@ -2465,7 +2421,7 @@
     .axis i.ax-r { transform: translateX(-100%); }
 
     /* The bar under a capped list: a count, then "show more" and "show all". */
-    .r2-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
+    .r2-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
     .dt tbody .r2-more-row > td { height: auto; padding: 0; border-bottom: 0; }
     .r2-more-lanes { padding-left: 0; padding-right: 0; }
     .r2-morebtn:disabled { cursor: progress; }
@@ -2479,6 +2435,13 @@
     }
     .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
     .selbar-n b { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
+    /* On a narrow phone the proofs say one word, their whole name kept to be
+       read aloud: the bar keeps the three lines it had before them. */
+    .selbar-cite > .selbar-cite-short { display: none; }
+    @media (max-width: 479px) { .selbar-cite > span { display: none; } .selbar-cite > .selbar-cite-short { display: inline; } }
+    /* A table is pasted into a spreadsheet: not from a phone, nor on paper. */
+    @media (max-width: 639px) { .r2-copytable { display: none; } }
+    @media print { .r2-copytable { display: none !important; } }
 
     /* The timeline: one table whose last column is an axis of the years.
        What moved first, then a line a category, then the log. */
@@ -2511,15 +2474,57 @@
     .tl-sec { margin-top: var(--sp-8); }
     .tl-sec > .r2-dhead { margin-bottom: var(--sp-1); }
     .tl-hint { margin-top: var(--sp-4); max-width: 75ch; font-size: var(--fs-base); color: var(--text-dim); }
-    .tl-log .tl-when { width: 84px; }
-    .tl-log .tl-what { width: 116px; }
-    .tl-log .tl-cat { width: 230px; }
-    .tl-log .tl-proof { width: 112px; }
-    .tl-log .tl-open { width: 40px; padding: 2px 0; }
-    .tl-log tbody .tl-open { position: relative; }
-    .tl-log .down .tl-what { color: var(--text); }
-    .tl-log td a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .tl-log td a:hover { text-decoration-color: var(--accent); }
+    .tl-bar.is-gone i { background: repeating-linear-gradient(-45deg, var(--state-removed) 0 1.5px, transparent 1.5px 5px); }
+    .tl-bar.is-gone:hover i, .tl-bar.is-gone.is-on i { box-shadow: inset 0 0 0 1.5px var(--text); }
+    /* The log: a line an event, its values under it once opened. The
+       categories take what the dates and the page leave; the width of the
+       log, not of the window, decides when a line becomes a block of lines. */
+    .r2-feed { container: tlev / inline-size; }
+    .tl-ev { table-layout: fixed; }
+    .tl-ev .tl-when { width: 228px; }
+    .tl-ev .tl-what { width: 136px; }
+    .tl-ev .tl-n { width: 80px; }
+    .tl-ev .tl-page { width: 24%; }
+    .tl-evrow > td { color: var(--text); }
+    .tl-evrow > .tl-page { overflow-wrap: anywhere; }
+    .tl-evrow > .tl-cats { color: var(--text-dim); }
+    .tl-evrow.is-first > .tl-what { color: var(--text-dim); }
+    .tl-later { display: block; color: var(--text-dim); }
+    .tl-evrow a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .tl-evrow a:hover { text-decoration-color: var(--accent); }
+    .tl-one { margin-left: var(--sp-2); font-family: var(--mono); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+    .tl-evbtn {
+      display: inline-flex; align-items: center; gap: var(--sp-1); height: 24px; margin: -1px -6px; padding: 0 6px;
+      border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+    }
+    .tl-evbtn:hover { background: var(--surface3); }
+    .tl-evbtn .ic { color: var(--text-dim); transition: transform var(--dur-1); }
+    .tl-evbtn[aria-expanded="true"] .ic { transform: rotate(90deg); }
+    .dt tbody tr.tl-evrow.is-unfolded, .dt tbody tr.tl-evvals { --row-bg: var(--surface2); }
+    .dt tbody .tl-evrow.is-unfolded > td { border-bottom-color: transparent; }
+    .dt tbody .tl-evvals > td { height: auto; padding: 0 0 var(--sp-3) var(--sp-5); }
+    .tl-evvals .dt thead th { position: static; background: var(--surface2); }
+    @container tlev (max-width: 860px) {
+      .tl-ev, .tl-ev > tbody { display: block; }
+      .tl-ev > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .tl-ev > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
+      .dt.tl-ev > tbody > tr > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
+      /* The page, then what and when, then how many and of what. */
+      .tl-evrow > .tl-page { flex: 1 1 100%; order: -2; }
+      .tl-evrow > .tl-what { order: -1; }
+      .tl-evrow::after { content: ""; flex-basis: 100%; }
+      .tl-evrow > .tl-n, .tl-evrow > .tl-cats { order: 1; }
+      .tl-evrow > .tl-cats { flex: 1 1 0; min-width: 0; }
+      .dt.tl-ev > tbody > .tl-evvals > td { flex: 1 1 100%; padding: var(--sp-2) 0 0; }
+      .tl-evbtn { margin: 0; }
+    }
+    /* A narrow column, a phone or paper: the axis keeps its first and last
+       years. */
+    @container main (max-width: 860px) {
+      .tl-dt .tl-name { width: 190px; }
+      .tl-dt .tl-n { width: 84px; }
+      .tl-axis .is-minor { display: none; }
+    }
     .r2-feedmore, .r2-favmore { margin-top: var(--sp-3); }
 
     /* The favicons the site had, oldest first. */
@@ -2551,12 +2556,11 @@
       .r2-facts dd { text-align: right; }
     }
 
-    /* Under 1600px the Source column goes; under 1200px a finding takes two
+    /* Under 1600px the trace narrows; under 1200px a finding takes two
        lines (its value, then its state, trace and dates), the table's head is
        left to screen readers. The columns asked for do not fit a narrower
        line. */
     @media (max-width: 1599px) {
-      .dt .c-src { display: none; }
       .dt .c-trace { width: 132px; }
     }
     @media (max-width: 1199px) {
@@ -2591,7 +2595,6 @@
       .findings > tbody > tr.r2-row > td.c-first ~ td.c-last[data-from]::before { content: attr(data-from) "\00a0\2192\00a0"; color: inherit; }
       .findings .c-occ { order: 8; text-align: right; }
       .findings .c-occ::before { content: "\00d7"; color: var(--text-faint); }
-      .findings > tbody > tr.r2-row > td.c-src { display: none; }
       .findings .c-links { order: 9; }
       .findings > tbody > tr.r2-domrow { padding-left: var(--sp-2); }  /* no box to tick */
       .findings > tbody > tr.r2-more-row { display: block; }
@@ -2616,13 +2619,12 @@
     .dsp-foot { padding-top: var(--sp-3); }
     .themes-display { max-width: 640px; margin-bottom: var(--sp-8); font-size: var(--fs-base); }
 
-    /* The sort as a choice, where the head of the table is not on screen. */
-    .r2-sortby { display: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
+    /* The sort as a choice, at every width: the order by level is in no
+       head of column, and the order in force is read in one place. */
+    .r2-sortby { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
     .r2-sortby label { display: inline-flex; align-items: center; gap: var(--sp-2); }
-    .r2-sortby select { width: auto; max-width: 180px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-sortby select { width: auto; max-width: 220px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); field-sizing: content; }
     .r2-sortby .is-desc .ic { transform: rotate(180deg); }
-    :root[data-view="list"] .r2-sortby, :root[data-view="values"] .r2-sortby { display: inline-flex; }
-    @media (max-width: 1199px) { .r2-sortby { display: inline-flex; } }
 
     /* Compact: one line per value, whatever it holds. */
     :root[data-view="compact"] .dt.findings tbody td { height: 26px; padding-top: 1px; padding-bottom: 1px; }
@@ -2736,12 +2738,6 @@
     @media (max-width: 639px) {
       .rq-cat { display: inline-flex; flex: 1 1 100px; min-width: 0; justify-content: space-between; }
       .rq-cat > span:first-of-type { line-height: 1.5; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-      /* The icon alone on screen; the word stays in the name of the tab
-         (display: none took it out of the accessibility tree too). */
-      .r2-views .seg-lbl {
-        position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-        overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
-      }
       /* Three lines: the views, the search with its syntax, then the period,
          the display and the filters. */
       .rq-row { gap: var(--sp-1-5); }
@@ -2759,7 +2755,6 @@
       .r2-dtools .r2-kbhint, .st-head p { display: none; }
       .st-peak { margin-left: auto; }
       .r2-vbtn { padding: 0 10px; }
-      .r2-sum-stats { display: none; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
       .r2-rail {
         display: none; position: fixed; inset: 0; z-index: var(--z-drawer); max-height: none; align-self: stretch;
@@ -2772,10 +2767,19 @@
       }
       .r2-sheet-h h2 { font-size: var(--fs-md); }
       .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle { min-height: 44px; font-size: var(--fs-base); }
+      .r2-emptytoggle { padding-block: 12px; }
       .r2-main { padding: var(--sp-2) 0 var(--sp-4); }
-      :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-cat, :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-occ { display: none; }
-      /* Two lines, not three: the second holds the state, the trace and
-         both dates in 320px. */
+      /* A list of several categories says the category of each row, dim
+         beside the shape of its level, with the count at the end of that
+         line as the List has it; state and dates follow. A row without its
+         category (a list of one, a list grouped by category) keeps its two
+         lines and no count. The List keeps its own order. */
+      :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row:where(:not(:has(> td.c-cat))) > td.c-occ { display: none; }
+      .findings > tbody > tr.r2-row > td.c-cat { flex: 1 1 calc(100% - 72px); font-size: var(--fs-sm); }
+      :root:not([data-view="list"]) .findings > tbody > tr.r2-row > td.c-cat .lvl { color: var(--text-dim); }
+      .findings > tbody > tr.r2-row:where(:has(> td.c-cat)) > td.c-occ { order: 3; }
+      /* In a list of one category, two lines, not three: the second holds
+         the state, the trace and both dates in 320px. */
       .findings > tbody > tr.r2-row { column-gap: var(--sp-2); min-height: 72px; padding-right: 44px; }
       :where(:root[data-cols="default"]) .findings > tbody > tr.r2-row > td.c-trace { display: none; }
       /* Copy over open, at the right edge: the value and the line under it
@@ -2793,6 +2797,11 @@
       .r2-dtools { display: contents; }
       .r2-dtools > label, .r2-dtools label { display: grid; flex: 1 1 0; gap: 2px; }
       .r2-dtools > .r2-sortby, .r2-dtools > .r2-groupby { flex: 1 1 calc(50% - var(--sp-2)); order: 2; min-width: 0; }
+      /* The order takes the width of its words, gathering the width of its
+         choice beside it, or under it when the two do not fit. */
+      .r2-dtools > .r2-sortby { flex: 1 1 auto; }
+      .r2-dtools > .r2-groupby { flex: 0 1 auto; max-width: 50%; }
+      .r2-dtools > .r2-groupby select.input { field-sizing: content; }
       .r2-dtools > .r2-sortby { align-items: end; }
       .r2-dtools select.input { width: 100%; max-width: none; padding-inline: var(--sp-2) 18px; }
       .r2-dtools > .r2-copycol { position: absolute; top: calc(12px - var(--h-sm) / 2); right: 0; padding: 0; }
@@ -2813,23 +2822,9 @@
       .tl-go { min-height: 36px; }
       .tl-dt .r2-density, .tl-bars { margin-bottom: var(--sp-1); }
       .tl-bars { height: 32px; }
-      .tl-axis .is-minor { display: none; }
       .tl-axis i:first-child { left: 0 !important; transform: none; }
       .tl-axis i:last-child { left: auto !important; right: 0; transform: none; }
       .tl-dt .r2-grow > th { flex: 1; height: auto; padding-inline: 0; border: 0; }
-      .tl-log, .tl-log tbody { display: block; }
-      .tl-log thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      .tl-log tr { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
-      .dt.tl-log tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; }
-      .tl-log .lvl { align-items: baseline; height: auto; }
-      .tl-log .lvl-w { white-space: normal; }
-      .dt.tl-log .c-val { flex: 1 1 100%; }
-      .tl-log .tl-cat { flex: 1; min-width: 0; }
-      /* The day of the capture says the month of the event. */
-      .tl-log .tl-when:has(~ .tl-proof a) { display: none !important; }
-      .tl-log .tl-proof { order: -1; }
-      .dt.tl-log .c-val { order: -2; }
-      .dt.tl-log .tl-open { position: absolute; }
       .tl-sec .r2-dtools { flex: 1 1 100%; }
       .tl-sec .r2-dtools > .r2-groupby { flex: 1 1 0; }
       .tl-sec .r2-dtools > .r2-groupby:first-child { flex-grow: 1.15; }
@@ -2837,6 +2832,8 @@
       .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
       .selbar-fmt { display: none; }   /* both are in the drawer its Export button opens */
+      .selbar .btn > .ic { display: none; }
+      .selbar-case select { width: 92px; }
     }
 
     /* ===== Themes page (Appearance) ===== */
@@ -2981,13 +2978,7 @@
     @media (max-width: 639px) {
       .pub-head { flex-direction: column; align-items: stretch; }
       .pub-actions .btn { flex: 1; }
-      /* A scan of the history: its domain on a line of its own (seven
-         columns left it no width at all), then its status, facts and date. */
-      .myscans-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
-      .myscans-domain { flex: 1 1 calc(100% - 64px); white-space: normal; overflow-wrap: anywhere; }
       .myscans-actions { order: 1; margin-left: auto; }
-      .myscans-row > :not(.myscans-domain):not(.myscans-actions) { order: 2; }
-      .myscans-meta { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
       .ms-filter { flex: 1 1 100%; }
     }
 
@@ -3010,17 +3001,19 @@
       .r2-sel, .r2-selall, .r2-tlcmp { position: relative; }
       .r2-sel::before, .r2-selall::before, .r2-tlcmp::before { content: ""; position: absolute; inset: -13px; }
       .r2-scandetails > summary { display: inline-block; padding-block: 10px; margin-block: -10px; }
-      .r2-sortby select, .r2-groupby select, .selbar-case select { font-size: var(--fs-md); }
+      .r2-sortby select, .r2-groupby select, .selbar-case select, .fd-case .fd-case-n, #setup-name { font-size: var(--fs-md); }
       .home-ver-btn, .home-sec-link, .mk-go { min-height: 40px; }
       .exp-opt { min-height: 44px; padding-block: 12px; }
       .exp-cat-item { min-height: 44px; }
       .r2-grow .btn-link, .r2-filterbtn, .fd-h .btn-link, .r2-emptystate .btn-link { padding-block: 10px; margin-block: -10px; }
       .u-cap, .cmp-page td a { padding-block: 10px; margin-block: -10px; }   /* taller to the finger, not to the eye */
+      :is(.fd-dl dd, .tl-evrow > .tl-when, .tm-t .c-dom) a, a.u-ph, .ph-open, .ph-caps .btn-link, .r2-outlinks { padding-block: 12px; margin-block: -12px; }
       .r2-filterx { right: 1px; width: 40px; }
       .field > .input:has(~ .r2-filterx:not([hidden])) { padding-right: 44px; }
       .st-mark::after { content: ""; position: absolute; inset: -6px -3px -10px; }
       .sc-dt label, .tl-go { min-height: 44px; }
       .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .tl-evbtn { height: 44px; margin-block: -10px; }
       .src-crawls > summary { padding-block: 11px; }
       .scope-chip { height: 36px; }
       .scope-chip button { padding: var(--sp-2); }
@@ -3063,6 +3056,13 @@
     .tm-list code { font-size: var(--fs-sm); }
     .tm-v { padding-block: var(--sp-1); overflow-wrap: anywhere; }
     .tm-group > .btn { margin-top: var(--sp-2); }
+    /* Lot 4: under a term, the reader's scans that have it (watch.js). */
+    .tm-list tr:has(.tm-mine) { align-items: baseline; }
+    .tm-mine { display: block; margin: 2px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-dim); }
+    .tm-mine li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+    .tm-mine a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .tm-mine .c-period { font-variant-numeric: tabular-nums; }
+    .tm-mine .st-word { height: auto; }
     .tm-files { margin-top: var(--sp-3); }
     .tm-none { max-width: 90ch; margin-top: var(--sp-5); font-size: var(--fs-base); line-height: 1.6; color: var(--text); }
     .tm-none > summary { cursor: pointer; }
@@ -3151,7 +3151,7 @@
     .ph-dt :is(.ph-c-del, .ph-c-add, .ph-c-caps) { width: 104px; }
     .ph-dt :is(.ph-c-shared, .ph-c-n) { width: 128px; }
     .ph-dt .ph-c-val { width: 164px; }
-    .ph-dt th.t-right .th-sort { flex-direction: row-reverse; margin-right: -6px; }
+    .ph-dt th.t-right .th-sort, .u-dt th.t-right .th-sort { flex-direction: row-reverse; margin-right: -6px; }
     .ph-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .u-ph { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     /* The captures of one page. */
@@ -3202,7 +3202,7 @@
     /* The detail of a finding open beside it takes the room of the findings. */
     @media (max-width: 1199px) { .ph-two { grid-template-columns: minmax(0, 1fr); } }
     @media (min-width: 1200px) and (max-width: 1700px) { body.fd-open .ph-two { grid-template-columns: minmax(0, 1fr); } }
-    @media (max-width: 1023px) {
+    @container main (max-width: 1190px) {
       .ph .u-sort { display: inline-flex; }
       .ph-dt, .ph-dt tbody, .ph-caps, .ph-caps tbody { display: block; }
       :is(.ph-dt, .ph-caps) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -3279,13 +3279,13 @@
     .cd-unite .input { max-width: 420px; margin-bottom: var(--sp-2); }
     .cd-unite label { display: block; }
     .cd-of { margin-right: var(--sp-3); text-align: left; overflow-wrap: anywhere; }
-    @media (max-width: 1023px) {
+    @container main (max-width: 1190px) {
       .cd-find { flex: 1 1 100%; }
       .cd .u-sort { display: inline-flex; }
       .cd-dt, .cd-dt tbody { display: block; }
       .cd-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .cd-dt .cd-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); background: var(--row-bg); }
-      .dt.cd-dt tbody td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: left; }
+      .dt.cd-dt tbody td { display: block; min-width: 0; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: left; }
       .dt.cd-dt tbody :is(.cd-c-name, .cd-c-ids, .cd-m-val, .cd-m-why, .cd-c-how, .cd-p-page, .cd-c-act) { flex: 1 1 100%; }
       .dt.cd-dt tbody td:is([data-zero], :empty) { display: none; }
       .cd-lbl { position: static; width: auto; height: auto; clip-path: none; font-size: var(--fs-sm); color: var(--text-dim); }
@@ -3334,25 +3334,32 @@
       .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
       .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
-      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools, .cd-tools, .cd-back, .cd-unite, .cd-c-act, .cd-more { display: none !important; }
-      /* What the reader watches says what they investigate: a sheet is given
-         to others. */
-      .r2-watch, .r2-rwatch, #watch-texts, #view-terms { display: none !important; }
+      .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools, .cd-tools, .cd-back, .cd-unite, .cd-c-act, .cd-more,
+      .u-more, .r2-feedmore, .r2-favmore, .ph-back { display: none !important; }
+      /* The two captures compared are said, not offered. */
+      .ph-pick select { appearance: none; border: 0; background: none; }
+      /* What the reader watches, and the other scans a value is in, say what
+         they investigate: a sheet is given to others. */
+      .r2-across, .r2-rscan, .r2-watch, .r2-rwatch, #watch-texts, #view-terms { display: none !important; }
       /* The words searched and the filters in force stay: a sheet that lists
          a part of the report says which. */
+      .u-row2:not(:has([data-fk="uclear"])), .u-row2 .u-q:has(input:placeholder-shown), .u-row2 .u-sel:has(option[value=""]:checked),
+      .u-row2 .u-sort, .u-row2 .u-key, .u-row2 [data-fk="uclear"] { display: none !important; }
+      .u-row2 .input { appearance: none; border: 0; background: none; }
 
-      /* Paper has no viewport to scroll or stick to. And the two-column
-         master-detail only works next to a mouse: on a sheet the second
-         column lands past the right edge, so the rail becomes a contents
-         list above the findings instead of beside them. */
-      .r2-rail, .r2-main, .view, .r2-body, .rp-query {
+      /* Paper has no viewport to scroll or stick to, and no rail: what it
+         lists is said by the query above it and the heading of the list. */
+      .r2-main, .view, .r2-body, .rp-query {
         position: static !important; max-height: none !important;
         overflow: visible !important;
       }
       .r2-body { display: block !important; }
-      .r2-rail { width: auto !important; margin-bottom: 18px; border: 0; }
-      .r2-row, .r2-lane { break-inside: avoid; }
+      .r2-rail { display: none !important; }
+      .dt tr { break-inside: avoid; }
       .dt thead th { position: static !important; }
+      /* The box of a line is not printed, but its column stays: the rows
+         that span the table would otherwise make an empty one of it. */
+      .tl-dt .c-sel { display: table-cell !important; width: 0 !important; padding: 0 !important; visibility: hidden; }
       h1, h2, h3, .r2-dhead { break-after: avoid; }
 
       /* The traces carry the dates, the shapes the tiers and the states: they
@@ -3365,6 +3372,15 @@
          and the address of each capture after its link, which paper loses. */
       body.is-sheet > :not(#print-sheet) { display: none !important; }
       body.is-sheet > #print-sheet { display: block; font-size: 10.5pt; line-height: 1.45; color: #000; }
+      /* A long word, a token or a hash in a note, goes to the next line
+         rather than past the edge of the paper. */
+      #print-sheet { overflow-wrap: anywhere; }
+      /* A heading is not left alone at the foot of a page. The browser does
+         not keep it with what follows (break-after), so it is given room of
+         its own under it that it cannot be parted from. */
+      #print-sheet :is(h1, h2, h3, h4) { break-inside: avoid; }
+      #print-sheet :is(h1, h2, h3, h4)::after { content: ""; display: block; height: 4em; margin-bottom: -4em; }
+      #print-sheet :is(h2, h3)::after { height: 8em; margin-bottom: -8em; }
       #print-sheet h1 { font-size: 17pt; margin: 0 0 10pt; }
       #print-sheet h2 { font-size: 13pt; margin: 18pt 0 6pt; }
       #print-sheet h3 { font-size: 11.5pt; margin: 14pt 0 4pt; }
@@ -3372,6 +3388,9 @@
       #print-sheet ul { margin: 0; padding-left: 14pt; list-style: disc; }
       #print-sheet li { break-inside: avoid; }
       #print-sheet :is(code, pre) { font: 9.5pt/1.4 var(--mono); overflow-wrap: anywhere; }
+      /* The domain of the title is as large as the title. */
+      #print-sheet h1 code { font-size: inherit; }
+      #print-sheet h4 code { font-size: 10.5pt; }
       #print-sheet pre { white-space: pre-wrap; margin: 3pt 0; padding: 5pt; border: 1px solid var(--border); }
       #print-sheet blockquote { margin: 4pt 0 0 14pt; }
       #print-sheet a { color: #000; text-decoration: none; }
@@ -3416,3 +3435,42 @@
       .r2-loosen .btn-link { gap: .4em; }
       .home-try .home-sec-link, .r2-means > summary, .r2-loosen .btn-link, .dc-links a { display: inline-flex; align-items: center; min-height: 44px; }
     }
+    /* ===== HIGH CONTRAST =====
+       Forced colours paint every background in the colour of the page. What
+       is drawn only by a background keeps its own: the dot of a radio, the
+       knob of a switch, the bars of the years, the marks of the states and
+       of the tiers, the traces. Last, to come after the boxes they redraw.
+       The marks of the states take colours of the system, which hold on its
+       page whatever the theme (!important: a theme writes them on <html>). */
+    @media (forced-colors: active) {
+      :root { --state-present: CanvasText !important; --state-absent: GrayText !important; --state-removed: CanvasText !important; }
+      input[type="radio"]:checked::after, input[type="checkbox"]:indeterminate::after, input[type="checkbox"].switch::after {
+        background: CanvasText; forced-color-adjust: none;
+      }
+      .yr i, .glyph, .shape, .trace, .tl-bar i, .r2-density i, .sc-key i, .u-key i { forced-color-adjust: none; }
+      /* A trace keeps its colours: the ring of a value removed is filled
+         with the page of the theme, which would make a dot of it. */
+      .trace.is-removed .trace-b { background: Canvas; }
+    }
+
+    /* The decisions of the case file on values this scan does not have, in the rail. */
+    .r2-lost { padding: 2px var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+    .r2-lost > summary { cursor: pointer; }
+    .r2-lost ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); list-style: disc; overflow-wrap: anywhere; }
+    /* The marking of a printed report, right of the head and the foot of each page. */
+    .sheet-mark { width: 100%; border-collapse: collapse; }
+    .sheet-mark th { padding: 0 0 6pt; text-align: right; font-size: 12pt; font-weight: var(--fw-medium); }
+    .sheet-mark tfoot th { padding: 6pt 0 0; }
+    .sheet-mark td { padding: 0; vertical-align: top; }
+
+    /* ===== THE WAY TO A FIRST REPORT: HOME, SCOPE ===== */
+    @media (max-width: 639px) {
+      /* The bar keeps to one line: the warning on few pages is read under
+         the depths it speaks of (#scope-thin). */
+      .scope-output .sum-warn { display: none; }
+    }
+    /* Before app.js: the words to be translated wait for it (.i18n-wait, set
+       in the <head>), and the example waits for its drawing. */
+    .i18n-wait [data-i18n], .i18n-wait [data-i18n-html] { visibility: hidden; }
+    .i18n-wait [data-i18n-ph]::placeholder { color: transparent; }
+    .home-ex:has(#home-strata:empty) { display: none; }

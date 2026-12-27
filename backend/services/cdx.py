@@ -19,7 +19,7 @@ from services.net_guard import no_silent_retry
 from services.filters import is_usable_capture  # the HTML/200 selection CDX used to do
 from services.scraper import _get_global_sem  # shared archive.org concurrency cap
 # Retry-After is read and bounded here exactly as it is for a page.
-from services.scraper import _BACKOFF_MIN_SECONDS, _RETRY_AFTER_CAP_SECONDS, _parse_retry_after
+from services.scraper import _BACKOFF_MIN_SECONDS, _RETRY_AFTER_CAP_SECONDS, _parse_retry_after, not_reached
 
 CDX_URL = "https://web.archive.org/cdx/search/cdx"
 
@@ -52,7 +52,14 @@ class CdxUntrusted(CdxBlocked):
     nothing counts against it, and asking again changes nothing."""
 
 
+class CdxUnreachable(CdxBlocked):
+    """archive.org was not reached from this machine: its name did not
+    resolve, or there is no network here (scraper.not_reached). Nothing was
+    asked of archive.org, so nothing counts against it."""
+
+
 _UNTRUSTED_REASON = "certificate not trusted: the connection to archive.org was not opened"
+_UNREACHABLE_REASON = "archive.org not reached from this machine: name not resolved or no network"
 _BLOCKED_REASON = "archive.org refused the connection: this server's address looks blocked"
 _WALL_REASON = "archive.org refused the connection to its index: a web page came back instead"
 
@@ -77,7 +84,7 @@ def _slow_everything_down(seconds: float) -> None:
     leaving, at a rate still free to climb. The limit is on this server's
     address, not on the endpoint that happened to say so."""
     archive_rate.report_refusal()
-    archive_rate.hold(seconds)
+    archive_rate.hold(seconds, "asked")
 
 
 def _default_cache_dir() -> Path:
@@ -402,8 +409,9 @@ _UNANSWERED_SECONDS = {"timeout": 120.0, "error": 60.0, "refused": 3600.0, "bloc
 _UNANSWERED_MAX = 512
 # (domain, collapse) -> (time.monotonic() until which it is not asked, kind, reason)
 _unanswered: dict[tuple[str, str | None], tuple[float, str, str]] = {}
-# (domain, collapse, limit, max) -> [task, callers waiting on it]: one request
-# in flight per index, however many callers want it at the same moment.
+# (domain, collapse, limit, max) -> [task, callers waiting on it, its requests
+# and incidents (archive_events.apart)]: one request in flight per index,
+# however many callers want it at the same moment.
 _inflight: dict[tuple, list] = {}
 # Answers 429 on the index since the last good one. Each doubles the pause of
 # our own, 30 s to 8 min: it started again at 30 s with every call, so a person
@@ -735,12 +743,16 @@ async def fetch_cdx_snapshots(
     loop = asyncio.get_running_loop()
     flight = _inflight.get(key)
     if flight is None or flight[0].done() or flight[0].get_loop() is not loop:
+        # Its requests are counted apart, then whole in each caller's scan:
+        # a scan that waited for another account's read and showed none of
+        # its requests told that somebody else was reading this index.
+        cost = archive_events.new_tally()
         task = loop.create_task(_fetch_cdx_live(
             domain, max_snapshots=max_snapshots, deadline_seconds=deadline_seconds,
             request_timeout=request_timeout, retries=retries, server_limit=server_limit,
             collapse=collapse, use_cache=use_cache,
-        ))
-        flight = [task, 0]
+        ), context=archive_events.apart(cost))
+        flight = [task, 0, cost]
         _inflight[key] = flight
 
         def _landed(_task, key=key, flight=flight) -> None:
@@ -756,6 +768,7 @@ async def fetch_cdx_snapshots(
         return await asyncio.shield(flight[0])
     finally:
         flight[1] -= 1
+        archive_events.count_shared(flight[2])
         if flight[1] == 0 and not flight[0].done():
             # Nobody is waiting any more: stop asking.
             flight[0].cancel()
@@ -958,6 +971,12 @@ async def _fetch_cdx_live(
                     # person read that archive.org had refused the request.
                     logger.error("CDX: {}: {}", _UNTRUSTED_REASON, exc.certificate_error)
                     raise CdxUntrusted(_UNTRUSTED_REASON) from exc
+                if not_reached(exc):
+                    # A DNS or network failure of this machine went to the
+                    # breaker, paused every scan, and was read as archive.org
+                    # refusing the request.
+                    logger.warning("CDX: {}: {}", _UNREACHABLE_REASON, exc)
+                    raise CdxUnreachable(_UNREACHABLE_REASON) from exc
                 if archive_events.classify_exception(exc) == "conn_refused":
                     # The connection itself refused. It went to the breaker
                     # as a soft failure and was asked again 5 s later, then
@@ -1043,12 +1062,17 @@ async def _fetch_cdx_live(
                 await asyncio.sleep(wait)
                 continue
 
+            # Why the index read stops short of its end, None when it does
+            # not: "interrupted" (a failure, the deadline, a pause, an answer
+            # cut short) or "limit" (as much as asked for was read).
+            partial = None
             try:
                 data = json.loads(raw)
             except json.JSONDecodeError as exc:
                 # archive.org occasionally streams a truncated/malformed row
                 # inside an otherwise huge payload. Try to recover the valid
                 # prefix instead of failing the whole preflight.
+                partial = "interrupted"
                 data = _salvage_partial_cdx_json(raw, exc, domain)
                 if data is None:
                     logger.error(
@@ -1093,7 +1117,7 @@ async def _fetch_cdx_live(
                     "CDX returned {} usable snapshots of {} rows with resumeKey, fetching more...",
                     len(all_snapshots), len(raw_rows),
                 )
-                extra = await _fetch_cdx_resume(
+                extra, stopped = await _fetch_cdx_resume(
                     session, domain, resume_key,
                     deadline=deadline,
                     remaining=max(0, max_snapshots - len(all_snapshots)),
@@ -1101,6 +1125,7 @@ async def _fetch_cdx_live(
                     inventory=inventory, revisits=revisits, files=files,
                 )
                 all_snapshots.extend(extra)
+                partial = partial or stopped
 
             logger.info(
                 "CDX returned {} snapshots for {} ({} rows fetched)",
@@ -1109,6 +1134,11 @@ async def _fetch_cdx_live(
             archive_health.record_latency(_request_seconds)
             archive_health.record_success()
             result = {"snapshots": all_snapshots, "total_found": len(all_snapshots)}
+            if partial:
+                # Read without a word, a partial index was served and kept
+                # as a whole one: the hosts at the end of the alphabet, www
+                # among them, were missing from the scan and its report.
+                result["partial"] = partial
             if revisits:
                 result["revisits"] = revisits
             # The scripts, robots.txt and sitemaps of the same answer, kept
@@ -1180,8 +1210,12 @@ async def _fetch_cdx_resume(
     inventory: url_inventory.Builder | None = None,
     revisits: list[dict] | None = None,
     files: list[dict] | None = None,
-) -> list[dict]:
+) -> tuple[list[dict], str | None]:
     """Fetch remaining CDX pages, bounded by ``deadline`` and ``remaining``.
+    Returns the usable captures and why the walk stopped before the end of
+    the index: "interrupted" (a failure, the deadline, a pause, a page cut
+    short) or "limit" (the budget or the number of pages reached), None
+    when it reached the end.
 
     Without a remaining-snapshot budget this loop will happily pull the
     full archive (250k+ on huge domains like wordpress.org / stripe.com),
@@ -1196,8 +1230,12 @@ async def _fetch_cdx_resume(
     all_extra: list[dict] = []
     current_key = resume_key
     max_pages = 50
+    # Set to None when the walk reaches the end of the index; any other way
+    # out of the loop is an interruption, unless marked as the limit.
+    stopped: str | None = "limit"
 
     for page in range(max_pages):
+        stopped = "interrupted"
         if deadline is not None and time.monotonic() > deadline:
             logger.warning(
                 "CDX resume deadline reached for {} after page {}; stopping with {} extra rows",
@@ -1216,6 +1254,7 @@ async def _fetch_cdx_resume(
                 "CDX resume snapshot budget reached for {} ({} rows); stopping",
                 domain, len(all_extra),
             )
+            stopped = "limit"
             break
         page_limit = None
         if remaining is not None:
@@ -1297,7 +1336,10 @@ async def _fetch_cdx_resume(
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
             # Fed to the breaker as on the first page: a refusal as a block
             # (CdxBlocked there), an expiry towards the index's own pause, any
-            # other failure as a failure.
+            # other failure as a failure; archive.org not reached, not at all.
+            if not_reached(exc):
+                logger.warning("CDX resume stopped on page {}: {}", page + 1, exc)
+                break
             if archive_events.classify_exception(exc) == "conn_refused":
                 archive_rate.report_refusal()
                 archive_health.record_hard_block()
@@ -1326,6 +1368,7 @@ async def _fetch_cdx_resume(
             await asyncio.sleep(wait)
             continue
 
+        salvaged = False
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
@@ -1336,6 +1379,7 @@ async def _fetch_cdx_resume(
                     "CDX resume page {} returned malformed JSON; stopping pagination", page + 1,
                 )
                 break
+            salvaged = True
 
         next_key, data = detect_and_strip_resume_key(data)
         raw_rows = parse_cdx_rows(data)
@@ -1345,6 +1389,7 @@ async def _fetch_cdx_resume(
         # the walk early.
         snapshots = [s for s in raw_rows if is_usable_capture(s)]
         if not raw_rows:
+            stopped = "interrupted" if salvaged else None
             break
         await _feed_inventory(inventory, raw_rows)
         if revisits is not None:
@@ -1358,8 +1403,13 @@ async def _fetch_cdx_resume(
             page + 1, len(snapshots), len(raw_rows), len(all_extra),
         )
 
+        if salvaged:
+            # Its end, and the key to the next page with it, were lost.
+            break
         if next_key is None:
+            stopped = None
             break
         current_key = next_key
+        stopped = "limit"     # if this was the last page the walk may ask for
 
-    return all_extra
+    return all_extra, stopped

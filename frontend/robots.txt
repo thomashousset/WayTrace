@@ -2,8 +2,16 @@
 # the link reads the scan. Nothing on the site links to one, so a crawler only
 # finds a scan if the person who ran it posted the link somewhere, which is
 # exactly when indexing it would turn their share into a permanent record.
-# The pages themselves also send X-Robots-Tag: noindex, for the crawler that
-# fetched the URL without reading this file.
+#
+# The pages of a scan send X-Robots-Tag: noindex. A search engine reads it only
+# on a page this file lets it fetch, and may list a page it may not fetch from
+# the links to it alone. The two engines below honour the header, so they may
+# fetch /s/ and learn not to list it. Every other robot stays out of /s/, since
+# it may follow this file and not the header. None reads the data in /api/.
+User-agent: Googlebot
+User-agent: Bingbot
+Disallow: /api/
+
 User-agent: *
 Allow: /$
 Allow: /icons/

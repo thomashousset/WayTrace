@@ -110,3 +110,41 @@ async def test_full_width_formula_characters_are_neutralised_too(client):
     import io
     cells = [row[1] for row in list(_csv.reader(io.StringIO(r.text)))[1:]]
     assert cells == ["'" + v for v in wide]
+
+
+@pytest.mark.anyio
+async def test_a_separator_inside_a_cell_does_not_open_a_formula(client):
+    """Excel in French splits a CSV at ";", and a line break inside a cell
+    starts a cell of its own once its quotes are lost."""
+    from routers.public import _csv_safe
+    assert [_csv_safe(v) for v in ("note;=WEBSERVICE(B2);todo", "a\n=1+1;b", "x; \t-2", "a;\uff1d1", "ops; ok", "https://a.example/x;y=1")] == [
+        "note;'=WEBSERVICE(B2);todo", "a\n'=1+1;b", "x; \t'-2", "a;'\uff1d1", "ops; ok", "https://a.example/x;y=1"]
+    assert _csv_safe(";" * 50000 + "x").endswith("x")           # read in a moment
+    await _csv_with(["note;=WEBSERVICE(CHAR(104)&B2);todo", "a\n=1+1;b"])
+    r = await client.get("/api/s/csvinj/export.csv")
+    cells = [c for line in r.text.replace('"', "").splitlines() for c in line.split(";")]
+    assert not [c for c in cells if c[:1] in ("=", "+", "@")], cells
+
+
+@pytest.mark.anyio
+async def test_a_spreadsheet_reads_the_accents_of_a_download(client):
+    """The mark of UTF-8 opens what a browser downloads; the command line,
+    whose output goes through pipes, writes none."""
+    from routers.public import _csv_export
+    await _csv_with(["école@a.example"])
+    r = await client.get("/api/s/csvinj/export.csv")
+    assert r.content.startswith("\ufeffcategory,".encode()) and "école@a.example" in r.content.decode("utf-8-sig")
+    assert "".join(_csv_export(b'{"emails": [{"value": "a@a.example"}]}')).startswith("category,")
+
+
+@pytest.mark.anyio
+async def test_a_meta_value_says_the_tag_it_was_read_in(client):
+    """A canonical link and an og:url of one address were two rows alike."""
+    now = datetime.now(timezone.utc)
+    seen = {"content": "https://a.example/", "first_seen": "2020-01", "last_seen": "2021-01", "occurrences": 1}
+    await save_job(url_id="csvinj", domain="a.example", client_ip="1.1.1.1", created_at=now, expires_at=now + timedelta(days=7), status="completed", meta={},
+                   results={"meta_info": [{"property": "link:canonical", **seen}, {"property": "og:url", **seen}]})
+    import csv as _csv
+    import io
+    rows = list(_csv.DictReader(io.StringIO((await client.get("/api/s/csvinj/export.csv")).content.decode("utf-8-sig"))))
+    assert [r["property"] for r in rows] == ["link:canonical", "og:url"]

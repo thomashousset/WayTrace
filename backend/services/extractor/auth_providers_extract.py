@@ -3,21 +3,16 @@
 Auth0, Okta, AWS Cognito, Keycloak, WorkOS and Clerk. The tenant slug
 is the interesting piece: it identifies the org's IdP and tends to be
 shared across their other properties.
+
+Only what the page writes is kept: the tenant, and the host of the tenant
+when the page names it (acme.eu.auth0.com). The address of an administration
+console was made up from the slug, with a wrong region or a host that does not
+exist, and given as found.
 """
 from __future__ import annotations
 
 from .helpers import update_entity
 from .patterns import AUTH_PROVIDER_PATTERNS
-
-
-_PIVOT_TEMPLATES = {
-    "auth0": "https://manage.auth0.com/dashboard/eu/{slug}/",
-    "okta": "https://{slug}.okta.com/admin/dashboard",
-    "cognito": "https://{slug}.console.aws.amazon.com/cognito/v2/idp/user-pools",
-    "keycloak": "",
-    "workos": "https://dashboard.workos.com/",
-    "clerk": "https://dashboard.clerk.com/",
-}
 
 # Common false-positive slugs: the provider's own subdomains / hosts
 # (cdn.auth0.com, assets...) and built-in realms that exist on every
@@ -39,19 +34,16 @@ def extract_auth_providers(raw_text: str, month: str, accum: dict) -> None:
                 # Pattern matched without a tenant capture (e.g. workos);
                 # record it as a presence signal under a sentinel key.
                 slug = "_"
-            slug = slug.strip("/").lower()
+            # A Cognito pool id is written in both cases and means it: kept
+            # so; the key is in lower case.
+            written = slug.strip("/")
+            slug = written.lower()
             if slug != "_" and (len(slug) < 2 or slug in _RESERVED_SLUGS):
                 continue
-            key = f"{platform}:{slug}"
-            tmpl = _PIVOT_TEMPLATES.get(platform, "")
-            pivot = tmpl.format(slug=slug) if tmpl and "{slug}" in tmpl else tmpl
-            update_entity(
-                accum["auth_providers"],
-                key,
-                month,
-                {
-                    "platform": platform,
-                    "tenant": slug if slug != "_" else "",
-                    "pivot_url": pivot,
-                },
-            )
+            info = {"platform": platform, "tenant": "" if slug == "_" else written if platform == "cognito" else slug}
+            # The host of the tenant, when the match is an address that
+            # starts with it (not api.workos.com, nor cognito-idp.<region>).
+            host = match.group(0).partition("://")[2].lower()
+            if host.startswith(slug + "."):
+                info["host"] = host
+            update_entity(accum["auth_providers"], f"{platform}:{slug}", month, info)

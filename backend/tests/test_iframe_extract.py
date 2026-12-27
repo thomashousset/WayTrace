@@ -143,3 +143,8 @@ def test_google_maps_requires_maps_path():
     assert _classify_service("https://google.com/") == "unknown"
     assert _classify_service("https://google.com/maps/embed?x") == "google_maps"
     assert _classify_service("https://maps.google.com/embed") == "google_maps"
+
+
+def test_a_scheme_in_capitals_is_skipped_too():
+    html = '<iframe src="JavaScript:false"></iframe><iframe src="About:Blank"></iframe><iframe src="DATA:text/html,x"></iframe>'
+    assert extract_iframe_sources(html) == []

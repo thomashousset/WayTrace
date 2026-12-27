@@ -16,12 +16,15 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.routing import APIRoute
 from loguru import logger
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from config import settings, APP_VERSION
 from db import init_db
@@ -88,7 +91,11 @@ _configure_logging()
 async def lifespan(app: FastAPI):
     logger.info("WayTrace starting up")
     health.set_start_time()
-    await init_db(settings.database_url)
+    # As the command line and the other readers of the setting take it: "~"
+    # and a folder still to be made stopped the server from starting.
+    database = Path(settings.database_url).expanduser()
+    database.parent.mkdir(parents=True, exist_ok=True)
+    await init_db(str(database))
 
     # Maintenance banner state survives restarts (app_state KV).
     from services import maintenance
@@ -467,7 +474,13 @@ async def _log_refused_request(request: Request, exc: RequestValidationError):
     # request, up to 2 MB, until the garbage collector gets there.
     for e in exc.errors():
         (e.get("ctx") or {}).pop("error", None)
-    return await request_validation_exception_handler(request, exc)
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except UnicodeEncodeError:
+        # The answer repeats what was sent, here half a surrogate pair, which
+        # UTF-8 cannot write: escaped, as it came.
+        return Response(json.dumps(jsonable_encoder({"detail": exc.errors()})), status_code=422,
+                        media_type="application/json")
 
 
 app.add_middleware(_BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes,
@@ -558,7 +571,7 @@ _CSP = (
 # kept by a browser or by a cache in between outlives the scan it describes,
 # and would still be served after the scan was deleted.
 _TOKEN_PREFIXES = ("/s/", "/api/s/", "/api/jobs/")
-_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search", "/api/import")
+_TOKEN_PATHS = ("/api/scan", "/api/local-scans", "/api/search", "/api/import", "/api/my/keys")
 
 
 @app.middleware("http")
@@ -812,7 +825,7 @@ def _serve_index(request: Request, cache_control: str = _REVALIDATE):
     return _entry_response(request, *_index_with(blob), html_type, cache_control)
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 async def serve_frontend(request: Request):
     return _serve_index(request)
 
@@ -827,3 +840,35 @@ async def serve_frontend(request: Request):
 @app.get("/s/{url_id}", include_in_schema=False)
 async def serve_scan_view(url_id: str, request: Request):
     return _serve_index(request, cache_control="no-store")
+
+
+# An address that is not ours, opened in a browser: the page, which shows its
+# "Page not found", with a 404. It used to be {"detail":"Not Found"}. The API
+# keeps its JSON, and an image or a font that is missing gets no page.
+_NO_PAGE_PREFIXES = ("/api/", "/icons/", "/fonts/")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _not_found_page(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if (exc.status_code == 404 and request.method in ("GET", "HEAD") and path != "/api"
+            and not path.startswith(_NO_PAGE_PREFIXES)
+            and "text/html" in request.headers.get("accept", "")):
+        page = _serve_index(request, cache_control="no-store")
+        page.status_code = 404
+        return page
+    return await http_exception_handler(request, exc)
+
+
+# HEAD where GET is served, outside the API. FastAPI adds it to no route, and
+# a link checker or a crawler that only asks HEAD was answered 405 on the
+# home page, robots.txt or a report link. The headers of the GET are sent,
+# without the body. The routes of an included router stay in it, behind its
+# prefix (FastAPI 0.142): the captures of the sample report are among them.
+for _route in app.routes:
+    _included = getattr(_route, "original_router", None)
+    _prefix = _route.include_context.prefix if _included is not None else ""
+    for _page in _included.routes if _included is not None else [_route]:
+        if (isinstance(_page, APIRoute) and "GET" in _page.methods
+                and not (_prefix + _page.path).startswith("/api/")):
+            _page.methods.add("HEAD")

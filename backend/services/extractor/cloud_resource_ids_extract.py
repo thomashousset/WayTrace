@@ -49,6 +49,9 @@ _PROVIDER = {"aws": "aws", "azure": "azure", "gcp": "gcp", "heroku": "heroku", "
 _RESERVED = frozenset({"www", "docs", "status", "dashboard", "devcenter", "help", "blog", "api", "app", "login",
                        "portal", "console", "support"})
 _LEAKS = frozenset({"aws_account", "dev_tunnel"})
+# The account numbers of Amazon's documentation, and the zeros of LocalStack:
+# in every tutorial, and nobody's.
+_DOC_ACCOUNTS = frozenset({"123456789012", "111122223333", "444455556666", "000000000000"})
 
 
 def extract_cloud_resource_ids(ctx) -> None:
@@ -82,7 +85,8 @@ CATEGORY = CategorySpec(
     rules=(
         Rule("LEAK", "{count} AWS account number(s) or developer tunnel(s)",
              "An account number scopes every AWS resource of the owner; a tunnel pointed at a developer's "
-             "machine", where=lambda item: item.get("service") in _LEAKS, key="leak.cloud_resource_ids"),
+             "machine", where=lambda item: item.get("service") in _LEAKS and item.get("resource_id") not in _DOC_ACCOUNTS,
+             key="leak.cloud_resource_ids"),
         Rule("PIVOT", "{count} cloud resource identifier(s)",
              "The exact resource and its region; the same id on another site is the same account",
              where=lambda item: item.get("service") not in _LEAKS, key="pivot.cloud_resource_ids"),

@@ -53,11 +53,16 @@ def extract_page_safe(
 # have no pattern of their own and are promoted from outgoing links.
 _PROMOTED_RESERVED = {
     "twitch": {"directory", "videos", "p", "downloads", "jobs", "store", "settings", "search", "subscriptions"},
-    "reddit": {"search", "settings", "submit", "login", "register", "wiki", "prefs"},
+    "reddit": {"search", "settings", "submit", "login", "register", "wiki", "prefs", "policies"},
     "medium": {"tag", "topic", "search", "plans", "membership", "about", "m"},
-    "tumblr": {"tagged", "search", "explore", "dashboard", "login", "register"},
-    "vimeo": {"channels", "groups", "categories", "search", "watch", "ondemand", "blog", "upgrade", "join"},
+    "tumblr": {"tagged", "search", "explore", "dashboard", "login", "register", "privacy", "policy"},
+    "vimeo": {"channels", "groups", "categories", "search", "watch", "ondemand", "blog", "upgrade", "join",
+              "privacy", "cookie_policy", "video"},
 }
+# The platforms whose account is deeper than the first segment of the path
+# (plus.google.com/u/0/<id>, flickr.com/photos/<nsid>, npmjs.com/~<name>):
+# read from the address as their pattern reads it.
+_DEEP_ACCOUNTS = frozenset({"google_plus", "viadeo", "xing", "flickr", "npm", "docker", "bluesky"})
 
 
 def _handle_from_social_url(url: str, service: str = "") -> str:
@@ -75,6 +80,9 @@ def _handle_from_social_url(url: str, service: str = "") -> str:
         return ""
     if not parts:
         return ""
+    if service in _DEEP_ACCOUNTS:
+        found = SOCIAL_PATTERNS[service].search(url)
+        return found.group(1) if found else ""
     if service == "reddit" and parts[0] in ("r", "u", "user"):
         return f"{'r' if parts[0] == 'r' else 'u'}/{parts[1]}" if len(parts) > 1 else ""
     handle = parts[0]
@@ -83,6 +91,24 @@ def _handle_from_social_url(url: str, service: str = "") -> str:
     if handle.lower() in _PROMOTED_RESERVED.get(service, ()):
         return ""
     return handle
+
+
+def _social_profile_of(url_key: str, entry: dict) -> tuple[str, str, str, str, bool] | None:
+    """What _reconcile_social_outgoing makes of an outgoing link: None for
+    one that is not social, else (key of its profile, service, handle, url,
+    whether a profile is made of it when there is none)."""
+    if entry.get("category") != "social":
+        return None
+    service = entry.get("service") or "social"
+    url = entry.get("url", url_key)
+    handle = _handle_from_social_url(url, service)
+    # twitter.com and x.com profiles share one key (see _cat_social_profiles).
+    key_service = "twitter" if service == "x" else service
+    skey = f"{key_service}:{handle.lower()}" if handle else f"{key_service}:{url.lower()}"
+    return skey, service, handle, url, service not in _COVERED and bool(handle)
+
+
+_COVERED = frozenset(SOCIAL_PATTERNS)
 
 
 def _reconcile_social_outgoing(accum: dict) -> None:
@@ -98,25 +124,20 @@ def _reconcile_social_outgoing(accum: dict) -> None:
         a facebook pixel, ...) is left in outgoing untouched: SOCIAL_PATTERNS
         deliberately filtered it out of Social profiles, so it is not a profile.
     """
-    covered = set(SOCIAL_PATTERNS)
     outgoing = accum.get("outgoing_links") or {}
     social = accum.setdefault("social_profiles", {})
     drop: list[str] = []
     for url_key, entry in outgoing.items():
-        if entry.get("category") != "social":
+        profile = _social_profile_of(url_key, entry)
+        if profile is None:
             continue
-        service = entry.get("service") or "social"
-        url = entry.get("url", url_key)
-        handle = _handle_from_social_url(url, service)
-        # twitter.com and x.com profiles share one key (see _cat_social_profiles).
-        key_service = "twitter" if service == "x" else service
-        skey = f"{key_service}:{handle.lower()}" if handle else f"{key_service}:{url.lower()}"
+        skey, service, handle, url, promoted = profile
         if skey in social:
             # Already a known profile, dedup out of outgoing. The captures
             # that showed the link showed the profile.
             captures.merge_marks(social[skey], entry)
             drop.append(url_key)
-        elif service not in covered and handle:
+        elif promoted:
             social[skey] = {
                 "first_seen": entry.get("first_seen"),
                 "last_seen": entry.get("last_seen"),
@@ -130,6 +151,51 @@ def _reconcile_social_outgoing(accum: dict) -> None:
         # else: covered platform but not a profile (filtered) -> keep in outgoing
     for k in drop:
         outgoing.pop(k, None)
+
+
+def live_view(accum: dict, categories: list[str] | None = None) -> dict[str, dict]:
+    """The values of a running scan's accumulator, by category, as its report
+    will hold them, without changing the accumulator: the social links taken
+    out of the outgoing ones (_reconcile_social_outgoing), the categories the
+    scan did not ask for emptied (finalize_accum), the audience ids folded
+    into the trackers (merge_analytics_ids). Counted straight from the
+    accumulator, a scan announced more values than its report then had, and
+    a category that vanished at the end. Categories it does not touch are the
+    accumulator's own dicts."""
+    view = {c: accum.get(c) or {} for c in ALL_CATEGORIES}
+    outgoing, social = dict(view["outgoing_links"]), dict(view["social_profiles"])
+    for url_key, entry in view["outgoing_links"].items():
+        profile = _social_profile_of(url_key, entry)
+        if profile is None:
+            continue
+        skey, promoted = profile[0], profile[4]
+        if skey in social or promoted:
+            social.setdefault(skey, entry)
+            del outgoing[url_key]
+    view.update(outgoing_links=outgoing, social_profiles=social)
+    if categories is not None:
+        view = {c: values if c in categories else {} for c, values in view.items()}
+    trackers = dict(view["analytics_trackers"])
+    known = {str(t.get("id") or "").strip().upper() for t in trackers.values()}
+    for entry in view["analytics_ids"].values():
+        nid = str(entry.get("id_value") or "").strip().upper()
+        if nid not in known:
+            known.add(nid)
+            trackers["analytics_ids:" + nid] = entry
+    view.update(analytics_trackers=trackers, analytics_ids={})
+    return view
+
+
+def live_counts(accum: dict, other: dict | None = None,
+                categories: list[str] | None = None) -> dict[str, int]:
+    """Values found so far per category, as the report will count them
+    (live_view); with `other`, the accumulator of the second archive, each
+    value both hold once."""
+    mine = live_view(accum, categories)
+    if other is None:
+        return {c: len(values) for c, values in mine.items() if values}
+    theirs = live_view(other, categories)
+    return {c: n for c in ALL_CATEGORIES if (n := len(mine[c].keys() | theirs[c].keys()))}
 
 
 def _page_address(url: str) -> str:
@@ -202,9 +268,11 @@ def _merge_captures(existing: dict, a: dict) -> None:
     first, other = existing.get("source_page_id"), a.get("source_page_id")
     if first is None or (other is not None and other < first):
         existing["source_url"], existing["source_page_id"] = a.get("source_url"), other
-        existing.pop("appeared", None)
-        if a.get("appeared"):
-            existing["appeared"] = a["appeared"]
+        # Whether it appeared there, and after which reading, is of that capture.
+        for name in ("appeared", "appeared_after"):
+            existing.pop(name, None)
+            if a.get(name):
+                existing[name] = a[name]
     if a.get("sources"):
         # Per archive, on a scan of both: the wider dates, the larger count.
         both = {**a["sources"], **existing.get("sources", {})}

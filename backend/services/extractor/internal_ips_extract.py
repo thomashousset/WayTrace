@@ -218,6 +218,13 @@ _DEFAULT_ADDRESSES = frozenset("""
 # Docker's networks, and those of Kubernetes (flannel's pods, the first
 # services).
 _DOCKER_ADDRESS_RE = re.compile(r"172\.17\.0\.\d|172\.(?:1[89]|2\d)\.0\.[1-9]|10\.244\.\d{1,3}\.\d{1,3}|10\.96\.0\.10?")
+# The first and last address of each private range: the words of a
+# definition, never a machine. A page that gives both ends of one teaches
+# addressing, and its other addresses are its examples.
+_RANGES = (("10.0.0.0", "10.255.255.255"), ("172.16.0.0", "172.31.255.255"), ("192.168.0.0", "192.168.255.255"),
+           ("169.254.0.0", "169.254.255.255"))
+_RANGE_BOUNDS = frozenset(ip for pair in _RANGES for ip in pair)
+_CODE_RE = re.compile(r"<(/?)code\b", re.IGNORECASE)
 # The words of an explanation. The address that follows them is part of it,
 # and so is, a few lines further, one of the network of a default address
 # (192.168.1.10 next to 192.168.1.1).
@@ -250,6 +257,7 @@ def extract_internal_ips(html: str) -> list[dict]:
     secrets = None   # of the page: looked for on the first address only
     results: list[dict] = []
     positions: list[int] = []
+    bounds: set[str] = set()
     spans = None   # computed on the first candidate only: most pages have none
 
     for match in INTERNAL_IP_RE.finditer(html):
@@ -275,6 +283,9 @@ def extract_internal_ips(html: str) -> list[dict]:
         # 127.0.0.0 names the loopback network, never a host: in a page it is
         # the version Chrome reports ("Chrome/127.0.0.0").
         if ip == "127.0.0.0":
+            continue
+        if ip in _RANGE_BOUNDS:
+            bounds.add(ip)
             continue
 
         # Close to the previous time, its context shows this one too.
@@ -308,4 +319,13 @@ def extract_internal_ips(html: str) -> list[dict]:
         positions.append(match.start())
 
     _mark_examples(html, results, positions)
+    if results:
+        lesson = any(bounds.issuperset(pair) for pair in _RANGES)
+        marks = [] if lesson else [(m.start(), not m.group(1)) for m in _CODE_RE.finditer(html)]
+        starts = [at for at, _ in marks]
+        for found, pos in zip(results, positions):
+            # First met inside <code>: an address its author shows how to type.
+            at = bisect.bisect_right(starts, pos) - 1
+            if lesson or at >= 0 and marks[at][1]:
+                found["example"] = True
     return results

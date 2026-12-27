@@ -3,8 +3,11 @@
     GET  /api/s/{url_id}/elsewhere   the findings of a report that the scans of
                                      other domains have too
     POST /api/search                 the scans that have a value
+    GET  /api/my/keys                the keys of the latest scans, for the page
+                                     of the watched terms to compare its list
+                                     with, in the browser
 
-Both read the scans of whoever asks and no others: `_asker` says whose, in one
+All read the scans of whoever asks and no others: `_asker` says whose, in one
 place, and value_index holds every query to it.
 """
 from __future__ import annotations
@@ -64,3 +67,10 @@ async def search_scans(body: SearchRequest, request: Request):
             "error": "too_short", "field": "q",
             "message": f"Type at least {value_keys.QUERY_MIN} characters."})
     return {"query": body.q, **await value_index.search(body.q, await _asker(request), body.limit)}
+
+
+@router.get("/my/keys")
+async def my_keys(request: Request):
+    """The keys of the asker's latest scans. It takes nothing: the page of the
+    watched terms compares its list with them, and no term leaves it."""
+    return await value_index.mine_keys(await _asker(request))

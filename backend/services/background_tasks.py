@@ -6,6 +6,8 @@ keeps running until cancelled at shutdown.
 from __future__ import annotations
 
 import asyncio
+import math
+import time
 from typing import Awaitable, Callable
 
 from loguru import logger
@@ -35,6 +37,54 @@ def _can_start(job: dict) -> bool:
     return bool(job.get("selected_snapshots"))
 
 
+def _due(job: dict) -> bool:
+    """Past its not_before (time.monotonic()): a scan launched although its
+    index had just failed waits until the index may be asked again
+    (routers.scan.create_scan)."""
+    return (job.get("not_before") or 0.0) <= time.monotonic()
+
+
+def held_for(job: dict) -> dict | None:
+    """Why a waiting scan does not start, for the pages that follow it:
+    {"seconds": the least it still waits, "by": "block" when archive.org
+    refuses this server, "asked" when archive.org asked for the pause, "own"
+    when this server decided it after failures}. None when nothing holds it
+    back but the scans ahead of it. Worked out at each call and never kept:
+    the pause is the whole server's, the same for every account, and says
+    nothing of anybody else's scans."""
+    if job.get("status") != "queued":
+        return None
+    waits = [((job.get("not_before") or 0.0) - time.monotonic(), "own")]
+    if sources.reads_wayback(sources.scan_source(job.get("config"))):
+        if archive_health.is_open():
+            waits.append((archive_health.seconds_remaining(),
+                          "block" if archive_health.is_hard_block() else "own"))
+        if archive_rate.hold_remaining() > _PAUSE_WORTH_WAITING:
+            waits.append((archive_rate.hold_remaining(), archive_rate.hold_reason() or "own"))
+        if archive_health.index_is_open() and not job.get("selected_snapshots"):
+            waits.append((archive_health.index_seconds_remaining(), "own"))
+    seconds, by = max(waits, key=lambda w: w[0])
+    return {"seconds": math.ceil(seconds), "by": by} if seconds > 0 else None
+
+
+def keeps_waiting(job: dict) -> bool:
+    """Whether a new scan goes to the queue even with a slot free, for the
+    worker to start it: held back by a pause (held_for), or, after a block
+    and until archive.org has answered again, for the worker to start the
+    scans that read it one at a time."""
+    return held_for(job) is not None or (
+        archive_health.block_unproven() and sources.reads_wayback(sources.scan_source(job.get("config"))))
+
+
+async def _one_reads_archive(store) -> bool:
+    """Whether a scan holding a slot reads the Wayback Machine."""
+    for job_id in list(store.active):
+        job = await store.get_job(job_id)
+        if job and sources.reads_wayback(sources.scan_source(job.get("config"))):
+            return True
+    return False
+
+
 async def queue_worker_tick(store, run_scan: Callable[[str], Awaitable[None]]) -> str | None:
     """Promote one waiting job to active if a slot is free.
 
@@ -45,8 +95,22 @@ async def queue_worker_tick(store, run_scan: Callable[[str], Awaitable[None]]) -
     then could not send a request: it ended at once, and one block emptied the
     whole queue, six scans in a tenth of a second, each saved failed or, its
     index being in the cache, complete with no page read.
+
+    After a block, one scan finds out whether it is over: with several
+    slots, the next one that reads archive.org waits for a clean answer
+    (archive_health.block_unproven).
     """
-    job_id = await (store.take_next(ready=_can_start) if _archive_held() else store.take_next())
+    held = _archive_held()
+    probing = archive_health.block_unproven() and await _one_reads_archive(store)
+
+    def ready(job: dict) -> bool:
+        if not _due(job):
+            return False
+        if probing and sources.reads_wayback(sources.scan_source(job.get("config"))):
+            return False
+        return _can_start(job) if held else True
+
+    job_id = await store.take_next(ready=ready)
     if job_id is None:
         return None
     asyncio.create_task(run_scan(job_id))
@@ -98,7 +162,14 @@ async def cleanup_loop() -> None:
             # The log names them too.
             from services import log_files
             await asyncio.to_thread(log_files.purge_sync)
-            from db import maintain
+            from db import maintain, merge_page_index
+            # The words of the pages deleted since the last time, before the
+            # log that still holds them is truncated. One that fails goes on
+            # the next time, and stops nothing of what follows.
+            try:
+                await merge_page_index()
+            except Exception:
+                logger.exception("The index of the pages was not merged")
             await maintain()  # PRAGMA optimize + WAL checkpoint
             # The scans saved before the index of shared values existed, or
             # that could not be written in it. Last: on the first start after

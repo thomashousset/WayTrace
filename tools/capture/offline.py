@@ -52,8 +52,9 @@ import synthetic  # noqa: E402
 PREFIX = "/__capture__/"
 # "commoncrawl" turns the second archive on, scans the main domain from both,
 # and turns it off again before "starting": the other screens show a stock
-# instance, where Common Crawl is off.
-STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported")
+# instance, where Common Crawl is off. "held" comes last: from then on
+# archive.org has asked for a pause, which every page of a scan says.
+STATES = ("fresh", "empty", "seeded", "related", "files", "commoncrawl", "starting", "live", "imported", "held")
 
 # How long the server keeps "load" back for a page that never reports ready.
 HOLD_SECONDS = 30.0
@@ -261,11 +262,12 @@ def _make_doubles(stall_at: int, before_the_first=lambda: False):
         cdx._save_cache_sync(domain, answer)
         return answer
 
-    async def scrape_snapshots(snapshots, job_id, on_page=None, stats=None, deadline=None):
+    async def scrape_snapshots(snapshots, job_id, on_page=None, stats=None, deadline=None, already=0):
         """The page download. Same contract as the real one: each page is
-        handed to on_page as it arrives, progress goes to the job, the full
-        list is returned. One domain never gets past a given page: that is
-        the scan the "running" screens show."""
+        handed to on_page as it arrives, progress goes to the job, counted on
+        from the `already` asked in an earlier round, the full list is
+        returned. One domain never gets past a given page: that is the scan
+        the "running" screens show."""
         if stats is not None:
             stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots)})
         total = len(snapshots)
@@ -292,7 +294,7 @@ def _make_doubles(stall_at: int, before_the_first=lambda: False):
                 await on_page(page)
             if done % every == 0 or done == total:
                 await store.update_job(job_id, progress=15 + int(done / total * 60),
-                                       step=f"Scraping page {done}/{total}")
+                                       step=f"Scraping page {already + done}/{already + total}")
             if stalls and done == stall_at:
                 await asyncio.Event().wait()    # until the scan is cancelled
             if done % 10 == 0:
@@ -502,6 +504,9 @@ class CaptureServer:
       commoncrawl  plus a report made from both archives
       starting     a scan that has chosen its pages and read none of them yet
       live    that one stopped; a scan in progress and two waiting in the queue
+      imported  plus a scan opened from a file
+      held    archive.org asked for half an hour without a request: the two
+              scans waiting say until when, and who asked
 
     ``ids`` maps a name (report, sparse, nopage, failed, refused, expired,
     missing, starting, running, queued) to the id of that scan once it exists.
@@ -929,5 +934,15 @@ class CaptureServer:
             if time.monotonic() > deadline:
                 raise RuntimeError("the running scan never reached the page it stalls at")
             time.sleep(0.1)
-        waiting = [self._scan(domain, ends=None) for domain in synthetic.QUEUED_DOMAINS]
+        # Asked for again: a journey played before on the same instance may
+        # have scanned one of these domains (home-to-report, lumen-press), and
+        # the server would hand back that report instead of a scan in queue.
+        waiting = [self._scan(domain, ends=None, force=True) for domain in synthetic.QUEUED_DOMAINS]
         self.ids["queued"] = waiting[-1]
+
+    def _enter_held(self) -> None:
+        from services import archive_rate
+        # Put back by stop(), as the settings are.
+        for name in ("_hold_until", "_hold_reason"):
+            self._set(archive_rate, name, getattr(archive_rate, name))
+        archive_rate.hold(1800, "asked")

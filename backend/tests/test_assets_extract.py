@@ -117,3 +117,34 @@ class TestAssetsNegative:
         # exist but must not start with /web/.
         for a in _assets(_run(html)):
             assert not a["path"].startswith("/web/")
+
+
+def test_one_file_however_it_is_written_and_the_site_s_own_with_its_host():
+    html = ('<img src="images/logo.gif"><img src="/site/images/logo.gif"><img src="../site/images/logo.gif">'
+            '<link rel="stylesheet" href="https://www.example.com/wp-content/themes/a/style.css">'
+            '<script src="https://cdn.other.example/x.js"></script>')
+    pages = [{"html": html, "url": "https://www.example.com/site/index.htm", "timestamp": TS}]
+    assert {a["path"] for a in extract_all(pages, "example.com")["assets"]} == {
+        "/site/images/logo.gif", "/wp-content/themes/a/style.css"}
+
+
+def test_a_file_on_another_host_of_the_domain_keeps_its_host():
+    found = _by_path(_run('<a href="https://intranet.example.com/backup/db.sql.gz">db</a>'))
+    assert found["/backup/db.sql.gz"]["host"] == "intranet.example.com"
+
+
+def test_a_file_of_a_page_on_another_host_of_the_domain_is_there():
+    html = '<script src="js/app.js"></script><link rel="stylesheet" href="/css/site.css">'
+    pages = [{"html": html, "url": "https://blog.example.com/fr/index.html", "timestamp": TS}]
+    assert {(a["path"], a.get("host")) for a in extract_all(pages, "example.com")["assets"]} == {
+        ("/fr/js/app.js", "blog.example.com"), ("/css/site.css", "blog.example.com")}
+
+
+def test_a_scheme_in_capitals_is_no_file():
+    assert _assets(_run('<img src="DATA:image/gif;base64,R0lGODlhAQABAAAAACw="><script src="JavaScript:void(0)/x.js">'
+                        '</script>')) == []
+
+
+def test_a_linked_document_is_not_a_file_of_the_site_too():
+    results = _run('<a href="/wp-content/uploads/plaquette.pdf">p</a>')
+    assert _assets(results) == [] and [d["url"] for d in results["linked_documents"]] == ["/wp-content/uploads/plaquette.pdf"]

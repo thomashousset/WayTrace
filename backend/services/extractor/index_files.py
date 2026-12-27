@@ -13,9 +13,12 @@ inventory only. The inventory of the scan is in memory; nothing is asked here.
   when the index does not list it: it is a window, not the whole archive.
 * A file with a sensitive name the index has a copy of is a finding of
   sensitive_paths (``source: "index"``), with its own dates.
+* A subdomain the index lists that no page read names is a finding of
+  subdomains (``index_only``), dated by its captures in the index.
 """
 from __future__ import annotations
 
+import re
 from urllib.parse import unquote
 
 from services import url_inventory
@@ -40,11 +43,18 @@ def _link(ts: int, url: str) -> str:
     return mask_url_passwords(url_inventory.WAYBACK.format(ts=f"{ts:014d}", url=url))
 
 
+_HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+")
+
+
 class IndexFiles:
     """The addresses of an inventory, as evidence. ``wanted(capture)`` tells
-    whether the last copy of a file is part of what the scan was asked for."""
+    whether the last copy of a file is part of what the scan was asked for,
+    ``asked(capture)`` whether a capture is within its dates and keywords,
+    and ``rows`` are the captures of the index within them, each with its
+    date."""
 
-    def __init__(self, inventory: dict, wanted=lambda capture: True) -> None:
+    def __init__(self, inventory: dict, wanted=lambda capture: True, asked=lambda capture: True,
+                 rows=()) -> None:
         summary = inventory.get("summary") or {}
         # One capture per address cannot say what the others were answered.
         self._every = summary.get("sampling") != "one_per_address"
@@ -53,8 +63,13 @@ class IndexFiles:
         self._answers: dict[str, dict] = {}
         self._paths: dict[str, list[dict]] = {}
         self._files = []
+        # host -> [first, last, captures], over the captures asked about.
+        self._hosts: dict[str, list[int]] = {}
+        partly = set()      # addresses with captures outside them
         for entry in inventory["entries"]:
             key = entry[COL["key"]]
+            if not self._count_host(entry, asked):
+                partly.add(key)
             answer = self._answer(entry)
             if answer:
                 self._answers[unquote(key)] = answer
@@ -64,7 +79,31 @@ class IndexFiles:
             if entry[COL["sensitive"]] and ok and wanted(
                     {"url": entry[COL["urls"]][ok[1]], "timestamp": f"{ok[0]:014d}"}):
                 self._files.append(entry)
+        if partly:
+            # A run of answers across the dates asked for says not which of
+            # its captures are within them: the rows of the index do.
+            for row in rows:
+                key = url_inventory.address_of(row["url"])
+                if key in partly and row["timestamp"].isdigit():
+                    self._count(key, int(row["timestamp"]), int(row["timestamp"]), 1)
         self.left_out = 0       # files past MAX_FILES
+
+    def _count_host(self, entry: list, asked) -> bool:
+        """Count the captures of an address when its first and its last are
+        within what was asked, and so all of them. False when not."""
+        url, first, last = entry[COL["urls"]][0], entry[COL["first"]][0], entry[COL["last"]][0]
+        if not (asked({"url": url, "timestamp": f"{first:014d}"}) and asked({"url": url, "timestamp": f"{last:014d}"})):
+            return False
+        self._count(entry[COL["key"]], first, last, entry[COL["captures"]])
+        return True
+
+    def _count(self, key: str, first: int, last: int, captures: int) -> None:
+        host = url_inventory.split_address(key)[0].split(":", 1)[0]
+        seen = self._hosts.get(host)
+        if seen is None:
+            self._hosts[host] = [first, last, captures]
+        else:
+            seen[0], seen[1], seen[2] = min(seen[0], first), max(seen[1], last), seen[2] + captures
 
     def _answer(self, entry: list) -> dict | None:
         ok, urls = entry[COL["last_ok"]], entry[COL["urls"]]
@@ -110,6 +149,20 @@ class IndexFiles:
         self.left_out = max(0, len(out) - MAX_FILES)
         return [(value, {"value": value, **finding}) for _level, _at, value, finding in out[:MAX_FILES]]
 
+    # -- hosts nobody names -------------------------------------------------------
+
+    def subdomains(self, domain: str) -> list[tuple[str, dict]]:
+        """(host, finding) of each subdomain of ``domain`` the index lists."""
+        suffix = "." + domain
+        out = []
+        for host, (first, last, captures) in sorted(self._hosts.items()):
+            # www.www.<domain> is keyed www.<domain>, which is the domain.
+            if host.endswith(suffix) and host != "www" + suffix and _HOST_RE.fullmatch(host):
+                out.append((host, {"value": host, "source": "cdx-url", "index_only": True,
+                                   "first_seen": _day(first)[:7], "last_seen": _day(last)[:7],
+                                   "occurrences": captures}))
+        return out
+
     def _seen(self, entry: list) -> dict:
         """The dates of a file, and what became of it, by its own captures."""
         served = [run for run in entry[COL["statuses"]] if run[0] == 200]
@@ -118,11 +171,14 @@ class IndexFiles:
         seen = {"first_seen": _day(first)[:7], "last_seen": _day(ok[0])[:7],
                 "occurrences": sum(run[3] for run in served) or 1, **self._answer(entry)}
         seen["source_url"] = seen["copy_url"]
-        if gone is not None:
+        # A redirect from its own address is no proof it went (presence.py).
+        moved = gone is not None and 300 <= gone[1] < 400
+        if gone is not None and not moved:
             seen.update(presence="page_gone", presence_at=_day(gone[0]), proof=_link(gone[0], urls[gone[2]]))
-        elif entry[COL["last"]][0] == ok[0]:
-            # The last capture known of it is that one.
-            seen.update(presence="present" if seen["copy_at"] >= self._recent else "quiet",
+        elif entry[COL["last"]][0] == ok[0] or (
+                moved and all(300 <= run[0] < 400 for run in entry[COL["statuses"]] if run[1] > ok[0])):
+            # The last capture known of it is that one, or it only redirected since.
+            seen.update(presence="present" if not moved and seen["copy_at"] >= self._recent else "quiet",
                         presence_at=seen["copy_at"], proof=seen["copy_url"])
         return seen
 
@@ -144,10 +200,26 @@ def apply(accum: dict, index: IndexFiles, domain: str) -> None:
     if sensitive is not None:
         for value, entry in sensitive.items():
             entry.update(index.of_address(value if not value.startswith("/") else f"{domain}{value}"))
-            if entry.get("index_answer") == NEVER_OK and entry.get("tier") == "LEAK":
+            # Never served, or only as a page: most often the error page of the site.
+            page = entry.get("copy_kind") == "page" and not value.endswith("/")
+            if entry.get("tier") == "LEAK" and (entry.get("index_answer") == NEVER_OK or page):
                 entry["tier"] = "PIVOT"
         for value, finding in index.files(domain, documents):
             sensitive.setdefault(value, finding)
+    # Named by the index only: what a page names keeps what the page says of it.
+    subdomains = accum.get("subdomains")
+    if subdomains is not None:
+        for host, finding in index.subdomains(domain):
+            if host not in subdomains and f"www.{host}" not in subdomains:
+                subdomains[host] = finding
     for category in ("endpoints", "assets"):
         for path, entry in (accum.get(category) or {}).items():
-            entry.update(index.of_path(path))
+            if entry.get("host"):
+                # On a host of its own, its address is known (a route has no
+                # final slash): as for a path, what is said is "never served".
+                address = f"{entry['host']}{entry['path']}"
+                answer = index.of_address(address) or index.of_address(address + "/")
+                if answer.get("index_answer") == NEVER_OK:
+                    entry.update(answer)
+            else:
+                entry.update(index.of_path(path))

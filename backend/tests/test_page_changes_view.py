@@ -93,7 +93,7 @@ def test_the_list_shows_the_pages_and_says_where_the_others_went():
     assert out["asked"] == [f"/api/s/{SCAN}/changes"]
     # The largest change first, and the page where only a date differs left out by name.
     assert text.index("/news") < text.index("/team") and "/date" not in text
-    assert "Also show the 1 page where only dates, counters or the order differ" in text
+    assert "Also show 1 page where only dates, counters or the order differ" in text
     assert "Not listed: 2 pages with the same text every time, 3 pages read only once, 1 without a text to compare." in text
     assert "4 captures without a text to compare, passed over." in text
     assert f"view=changes&amp;page=acme.example%2Fteam&amp;va={A}&amp;vb={B}" in out["html"]
@@ -129,7 +129,7 @@ def test_two_captures_side_by_side_with_the_findings_that_went():
     # A sign and a word, not a colour alone.
     assert '<span class="ph-s" aria-hidden="true">−</span><span class="sr-only">Removed: </span>' in out["html"]
     assert "date only" in text and "shown on a plain background: 1 line with another date" in text
-    assert f"Findings the page no longer shows 1 alain@{D}" in text and f"Findings that came 1 sofia@{D}" in text
+    assert f"Findings the page no longer shows 1 alain@{D}" in text and f"Findings that appeared 1 sofia@{D}" in text
     assert re.search(r'onclick="openFindingDrawer\(\d+\)"', out["html"])
 
 
@@ -178,7 +178,7 @@ def test_a_finding_leads_to_what_changed_when_it_went():
     out = page("""
       page.run("publicScanUrlId = '%s'; __l = _r2.findings.map(f => PageHistory.linkOf(f))"); out = { l: page.win.__l };""" % SCAN, JOB)
     removed, there = out["l"][0], out["l"][1]
-    assert f"va={A}&amp;vb={B}" in removed and "What changed when it went" in removed
+    assert f"va={A}&amp;vb={B}" in removed and "What changed when it was removed" in removed
     assert "va=" not in there and "What changed on it, capture by capture" in there
 
 

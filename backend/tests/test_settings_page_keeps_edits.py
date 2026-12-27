@@ -80,3 +80,23 @@ def test_every_new_label_exists_in_both_languages():
 
 def test_the_message_under_a_field_is_styled():
     assert ".config-err" in CSS
+
+
+# The page's own code, under Node.
+from tests.node_page import needs_node, page  # noqa: E402
+
+
+@needs_node
+def test_a_reset_counts_only_the_categories_a_box_shows():
+    # The server lists categories no box shows (merged ones, personal data
+    # when it is off): after a reset the line read "73 of 69".
+    out = page("""
+page.run(`_catPickerSync = () => {};
+  window.__el = { _catChoices: ['a', 'b'], _catSelected: new Set() };
+  window.__row = { querySelector: () => __el };`);
+page.run("_cfgWriteControl(__row, { type: 'multichoice', choices: ['a', 'b', 'c', 'd'], value: [] })");
+out.all = page.run('[...__el._catSelected].join()');
+page.run("_cfgWriteControl(__row, { type: 'multichoice', choices: ['a', 'b', 'c', 'd'], value: ['a', 'c'] })");
+out.some = page.run('[...__el._catSelected].join()');
+""")
+    assert out == {"all": "a,b", "some": "a"}

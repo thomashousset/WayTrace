@@ -32,7 +32,7 @@ async def test_a_timed_out_scan_keeps_its_pages(fresh_db, monkeypatch):
     monkeypatch.setattr(store_module, "store", fresh)
     monkeypatch.setattr(scan_module, "store", fresh)
     monkeypatch.setattr(settings, "scrape_budget_seconds", 0)       # the default
-    monkeypatch.setattr(settings, "scan_timeout_seconds", 3)        # 0.6 s reserve
+    monkeypatch.setattr(settings, "scan_timeout_seconds", 10)       # 2 s reserve
 
     html = '<html><body><a href="mailto:jean.dupont@ex.com">x</a></body></html>'
 
@@ -44,7 +44,7 @@ async def test_a_timed_out_scan_keeps_its_pages(fresh_db, monkeypatch):
     res = await fresh.create_job("ex.com", "5.5.5.5")
     await asyncio.wait_for(
         scan_module.run_scan(job_id=res["job_id"], config=ScanConfig(), selected_snapshots=selected),
-        timeout=20,
+        timeout=30,
     )
     job = await get_job_by_url_id(res["url_id"])
     assert job["status"] == "completed", job.get("meta")

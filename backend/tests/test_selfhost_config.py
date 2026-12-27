@@ -42,7 +42,7 @@ async def client():
 def test_registry_matches_settings_fields():
     for key, spec in runtime_config.TUNABLES.items():
         assert hasattr(settings, key), f"unknown settings field: {key}"
-        assert spec.group in {"instance", "archive", "selection", "queue", "advanced"}
+        assert spec.group in {"instance", "archive", "commoncrawl", "selection", "queue", "advanced"}
         if spec.type in {"int", "float"}:
             assert spec.min is not None and spec.max is not None
             assert spec.min <= spec.recommended <= spec.max
@@ -332,3 +332,58 @@ async def test_text_settings_take_one_line_of_reasonable_length(client, key):
         assert getattr(settings, key) == before
     r = await client.put("/api/config", json={key: "Équipe sécurité <sec@example.org>"})
     assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_value_equal_to_the_one_at_start_is_not_saved(client):
+    """The first-run wizard sends its four fields even left empty. Saved,
+    they went on winning over .env: OPERATOR_CONTACT set there afterwards
+    had no effect, and security.txt answered 404."""
+    settings.operator_contact = settings.instance_name = ""
+    runtime_config.reset_state_for_tests()
+    r = await client.put("/api/config", json={"instance_name": "", "operator_contact": "",
+                                              "default_theme": "", "default_categories": []})
+    assert r.status_code == 200
+    assert json.loads(await dbmod.get_app_state("cfg_overrides")) == {}
+    # The next start, with .env filled in.
+    settings.operator_contact, settings.instance_name = "ops@example.org", "Lab"
+    runtime_config.reset_state_for_tests()
+    await runtime_config.load_overrides()
+    assert (settings.operator_contact, settings.instance_name) == ("ops@example.org", "Lab")
+    # A value that differs is an override, and going back to the start value drops it.
+    await client.put("/api/config", json={"instance_name": "Other"})
+    assert runtime_config.overrides() == {"instance_name": "Other"}
+    await client.put("/api/config", json={"instance_name": "Lab"})
+    assert runtime_config.overrides() == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [b'{"archive_rate_increase_interval": NaN}',
+                                  b'{"archive_rate_per_minute": 1e999}',
+                                  b'{"archive_rate_per_minute": -1e999}',
+                                  b'{"archive_rate_per_minute": 1' + b'0' * 400 + b'}'])
+async def test_a_number_that_is_not_finite_is_refused(client, body):
+    """NaN was saved and the page failed to load, after a restart too; an
+    infinite value failed with a 500."""
+    r = await client.put("/api/config", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 400
+    assert runtime_config.overrides() == {}
+    assert (await client.get("/api/config")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_common_crawl_has_a_group_of_its_own_with_its_switch_first(client):
+    """Its eleven lines were under the pace asked of archive.org, and the
+    switch that makes them do anything was the last line of the page."""
+    groups = {g["key"]: [s["key"] for s in g["settings"]] for g in (await client.get("/api/config")).json()["groups"]}
+    cc = groups["commoncrawl"]
+    assert cc[0] == "commoncrawl_enabled" and len(cc) == 12
+    assert all(key.startswith("cc_") for key in cc[1:])
+    assert not [key for keys in groups.values() if keys is not cc for key in keys if key.startswith(("cc_", "commoncrawl"))]
+
+
+@pytest.mark.asyncio
+async def test_index_retries_go_no_higher_than_they_act(client):
+    """Offered up to 10, three at most change anything (routers/scan.py)."""
+    assert (await client.put("/api/config", json={"archive_retry_count": 3})).status_code == 200
+    assert (await client.put("/api/config", json={"archive_retry_count": 4})).status_code == 400

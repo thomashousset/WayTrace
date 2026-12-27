@@ -6,8 +6,9 @@ links to one, a script names it. They used to land among thousands of
 endpoints or assets, unranked. Each path is classified by one ordered list of
 rules (``classify``), which gives its kind and its level: version control,
 environment files and keys, configuration backups and dumps are leaks; logs,
-editor and system leftovers, info pages and admin tools leads; dependency
-manifests and version files context.
+editor and system leftovers, info pages, admin tools, the template of an
+environment file and a public certificate leads; dependency manifests and
+version files context.
 
 Only the target domain and its subdomains count: a ``.sql`` on another site
 is not the target's leak. ``wp-config.php`` alone runs, it is not read; its
@@ -18,7 +19,7 @@ from __future__ import annotations
 import re
 from urllib.parse import unquote, urlparse
 
-from .helpers import is_on_domain, page_links, update_entity
+from .helpers import is_on_domain, json_unescaped, page_links, update_entity
 from .link_keys import base_of, resolve
 from .registry import KEY, CategorySpec, Rule
 from .sensitive_names import ARCHIVE_RE, archive_level, document_level
@@ -28,6 +29,9 @@ from .sensitive_names import ARCHIVE_RE, archive_level, document_level
 # in a page). For a path alone, that is the end of the string.
 RULES: tuple[tuple[str, str, re.Pattern], ...] = (
     ("vcs", "LEAK", re.compile(r"/\.(?:git|svn|hg|bzr)(?:/|(?![^\s\"'<>]))|/cvs/(?:entries|root|repository)(?![^\s\"'<>])|/\.git-credentials(?![^\s\"'<>])", re.I)),
+    # The template of an environment file is published with the code; it
+    # sometimes keeps a real value: a lead.
+    ("env", "PIVOT", re.compile(r"/\.env\.(?:example|sample|dist|template)(?![^\s\"'<>])", re.I)),
     ("env", "LEAK", re.compile(
         r"/\.env(?:\.[\w.\-]{1,40})?(?![^\s\"'<>])|/\.(?:npmrc|pypirc|netrc|dockercfg|htpasswd|bash_history|pgpass|my\.cnf)(?![^\s\"'<>])"
         r"|/\.aws/credentials(?![^\s\"'<>])|/\.ssh/[\w.\-]{1,60}(?![^\s\"'<>])", re.I)),
@@ -35,6 +39,15 @@ RULES: tuple[tuple[str, str, re.Pattern], ...] = (
         r"/(?:wp-config|config(?:uration)?|settings|database|db|local(?:settings)?|parameters|connect(?:ion)?|conn"
         r"|secrets?|web)\.(?:php|inc|ini|ya?ml|json|xml|config|cfg|conf|py|rb)"
         r"(?:\.(?:bak|old|orig|save|swp|txt|dist|backup|copy|\d)|~|\.\d{6,8})(?![^\s\"'<>])", re.I)),
+    # The old copy of a page or of a configuration is its source, served as
+    # text; config.inc and config.yml are read as they are.
+    ("backup_file", "LEAK", re.compile(
+        r"\.(?:php\d?|phtml|inc|aspx?|ashx|config|jsp|cfm|py|rb|pl|ini|ya?ml|conf|cfg|json|xml|properties)"
+        r"\.(?:old|orig)(?![^\s\"'<>])", re.I)),
+    ("config_file", "LEAK", re.compile(r"/config\.(?:inc|ya?ml)(?![^\s\"'<>])", re.I)),
+    # A certificate, a chain or a public key is published on purpose: named
+    # public, pub, chain, root or ca (classify refuses priv or key without pub).
+    ("key_material", "PIVOT", re.compile(r"/[\w.\-]{0,120}(?:pub|chain|root|\bca\b)[\w.\-]{0,120}\.pem(?![^\s\"'<>])", re.I)),
     ("key_material", "LEAK", re.compile(
         r"\.(?:pem|pfx|p12|ppk|jks|keystore|kdbx?|ovpn)(?![^\s\"'<>])|/id_(?:rsa|dsa|ecdsa|ed25519)(?![^\s\"'<>])"
         r"|/[\w.\-]{0,60}(?:private|server|ssl|cert|domain)[\w.\-]{0,60}\.key(?![^\s\"'<>])", re.I)),
@@ -57,8 +70,9 @@ RULES: tuple[tuple[str, str, re.Pattern], ...] = (
     ("version_files", "CONTEXT", re.compile(r"/(?:changelog|readme|license|install|upgrade|release[_\-]?notes)"
                                             r"(?:\.(?:txt|html?|md))?(?![^\s\"'<>])", re.I)),
 )
-# A quoted absolute path in an inline script: fetch("/backup/db.sql").
-_SCRIPT_PATH_RE = re.compile(r"""["'`](/[A-Za-z0-9_\-./~]{2,200})["'`]""")
+# A quoted absolute path or URL in an inline script: fetch("/backup/db.sql"),
+# "https://www.example.com/.env". _record keeps the target's.
+_SCRIPT_PATH_RE = re.compile(r"""["'`]((?:https?:/)?/[A-Za-z0-9_\-./~]{2,200})["'`]""", re.I)
 _MAX_SCRIPT_CHARS = 200_000
 
 
@@ -77,6 +91,11 @@ def classify(path: str) -> tuple[str, str] | None:
             # also in bakery-menu.zip, and "www" in a theme to download.
             if kind == "backup_archive" and ARCHIVE_RE.search(path) and archive_level(path) != "LEAK":
                 continue
+            # ca-key.pem, root-key.pem: the private key of an authority.
+            if kind == "key_material" and level == "PIVOT":
+                name = low.rsplit("/", 1)[-1]
+                if ("priv" in name or "key" in name) and "pub" not in name:
+                    continue
             return kind, level
     return None
 
@@ -127,7 +146,7 @@ def extract_sensitive_paths(ctx) -> None:
     for node in ctx.tree.css("script"):
         if node.attributes.get("src"):
             continue
-        body = node.text() or ""
+        body = json_unescaped(node.text() or "")
         if len(body) > _MAX_SCRIPT_CHARS or "/" not in body:
             continue
         for m in _SCRIPT_PATH_RE.finditer(body):
@@ -155,10 +174,10 @@ CATEGORY = CategorySpec(
     extract=extract_sensitive_paths,
     rules=(
         Rule("LEAK", "{count} link(s) to a secret or backup file (repository, .env, dump, key)",
-             "Check whether the archive holds a copy of the file itself, and whether it is still served",
+             "Check whether the archive holds a copy of the file itself",
              where=_at("LEAK"), key="leak.sensitive_paths"),
         Rule("PIVOT", "{count} link(s) to a log, leftover or admin page",
-             "Logs, editor leftovers, phpinfo and admin tools describe the server; check which still answer",
+             "Logs, editor leftovers, phpinfo and admin tools describe the server at the dates of the captures",
              where=_at("PIVOT"), key="pivot.sensitive_paths"),
         Rule("CONTEXT", "{count} link(s) to a manifest or version file",
              "Dependency manifests and changelogs give versions; date them with the captures",

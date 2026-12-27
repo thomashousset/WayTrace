@@ -10,4 +10,4 @@ made by 3.1 or before.
 """
 from __future__ import annotations
 
-EXTRACTOR = 2
+EXTRACTOR = 3

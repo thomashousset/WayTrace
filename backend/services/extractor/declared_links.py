@@ -19,7 +19,7 @@ import re
 import unicodedata
 from urllib.parse import unquote
 
-from .helpers import canonicalize_phone_key, is_email_excluded, jsonld_texts, normalize_phone, page_links, phone_display
+from .helpers import is_email_excluded, jsonld_texts, national_phone_key, normalize_phone, page_links, phone_display
 from .names_in_text import as_name, fold
 from .patterns import EMAIL_RE
 
@@ -51,8 +51,9 @@ def _web_address(value: str) -> str:
     return value
 
 
-def note_person(entry: dict, node: dict) -> None:
-    """What the JSON-LD ``node`` of a person says beside the name."""
+def note_person(entry: dict, node: dict, domain: str = "") -> None:
+    """What the JSON-LD ``node`` of a person says beside the name, on a page
+    of ``domain``."""
     for value in jsonld_texts(node.get("email"))[:KEPT]:
         address = re.sub(r"^mailto:", "", value, flags=re.IGNORECASE).strip().lower()
         if len(address) <= 254 and EMAIL_RE.fullmatch(address) and not is_email_excluded(address):
@@ -61,7 +62,7 @@ def note_person(entry: dict, node: dict) -> None:
         normalized = normalize_phone(value)
         digits = re.sub(r"\D", "", normalized)
         if 7 <= len(digits) <= 15:
-            _add(entry, "phone", phone_display(canonicalize_phone_key(digits), normalized))
+            _add(entry, "phone", phone_display(national_phone_key(digits, value, domain), normalized))
     for key in ("sameAs", "url"):
         for value in jsonld_texts(node.get(key))[:KEPT]:
             address = _web_address(value)

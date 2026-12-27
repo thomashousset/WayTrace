@@ -106,6 +106,25 @@ def test_the_synthetic_archive_is_the_same_on_every_call(tool):
     assert one == two and "@" + synthetic.DOMAIN in one["html"]
 
 
+def test_the_download_double_takes_a_second_round_of_the_same_content(tool, monkeypatch):
+    """services/same_content.py asks for the next copy of a content not given
+    with the count of the round before: the double refused the argument, and
+    a scan of the synthetic site with chosen captures failed."""
+    import asyncio
+
+    from store import store
+    offline, synthetic = tool
+    steps = []
+
+    async def update_job(_id, **fields):
+        steps.append(fields.get("step"))
+    monkeypatch.setattr(store, "update_job", update_job)
+    _index, download, _icons = offline._make_doubles(10**9)
+    asyncio.run(download([{"timestamp": "20200101000000", "url": f"https://www.{synthetic.DOMAIN}/contact"}],
+                         "job", already=9))
+    assert steps[-1] == "Scraping page 10/10"
+
+
 def test_the_synthetic_archive_holds_one_domain_per_state(tool):
     _, synthetic = tool
     with pytest.raises(synthetic.IndexRefused):
@@ -145,6 +164,43 @@ def test_browsing_by_hand_lists_every_screen_once_all_the_scans_exist(tool, monk
     monkeypatch.setattr(capture.time, "sleep", stop)
     assert capture._serve(Server(), "en") == 0
     assert "155-report-imported" in capsys.readouterr().out
+
+
+def test_an_id_that_is_not_one_does_not_stop_the_run(tool):
+    """The hosted catalogue keeps the letters a screen sent among the ids, a
+    list: quoting it stopped the run at the fifth screen."""
+    import capture
+    screen = capture.Screen("1-x", "/s/{report}")
+    url = capture.page_url("http://127.0.0.1:1", screen, {"report": "a b", "mail": [{"to": "x"}]},
+                           theme="dark", lang="en")
+    assert url.endswith("#/s/a%20b")
+
+
+def test_the_sample_site_shows_nothing_its_dates_rule_out(tool):
+    """Twenty repositories named after the first word of a blog post; jQuery
+    1.9.2 and 1.13.2, never published, and 1.7.2 two years early; WordPress
+    4.7.2 in 2016, and each year a WordPress of later in the year; a token
+    with the ghp_ prefix before GitHub gave it one."""
+    import re
+    _, synthetic = tool
+    released = {"1.3.2": "2009-02", "1.4.4": "2010-11", "1.7.1": "2011-11", "1.8.3": "2012-11",
+                "1.10.2": "2013-07", "1.11.1": "2014-05", "1.11.3": "2015-04"}
+    wordpress = {"2.9": "2009-12", "3.0.4": "2010-12", "3.3": "2011-12", "3.5": "2012-12",
+                 "3.8": "2013-12", "4.1": "2014-12", "4.4": "2015-12"}
+    repos, seen = set(), 0
+    for row in synthetic.index(synthetic.DOMAIN):
+        page = synthetic.page(row["url"], row["timestamp"])
+        html, month = page.get("html") or "", f"{row['timestamp'][:4]}-{row['timestamp'][4:6]}"
+        repos |= set(re.findall(r"github\.com/acme-industries/([\w.-]+)", html))
+        for version in re.findall(r"jquery\.js\?ver=([\d.]+)", html):
+            seen += 1
+            assert version in released and released[version] < month, (version, month)
+        for version in re.findall(r'content="WordPress ([\d.]+)"', html):
+            seen += 1
+            assert version in wordpress and wordpress[version] < month, (version, month)
+        if synthetic.KEYS["github"] in html:
+            assert month >= "2021-04", month
+    assert seen and repos <= {"acme-sdk-python", "acme-sdk-js", "terraform-provider-acme", "api-docs"}, repos
 
 
 def test_every_fake_secret_is_visibly_one(tool):

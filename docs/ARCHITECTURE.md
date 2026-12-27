@@ -23,6 +23,7 @@ Client (Browser / curl)
 │  ├── watched.py    what terms are compared   │
 │  │                 with, in the browser      │
 │  ├── scan_archive.py   a scan in one file    │
+│  ├── site_files.py scripts, sitemaps to read │
 │  ├── demo.py       captures of the sample    │
 │  └── selfhost_config.py   /api/config        │
 ├──────────────────────────────────────────────┤
@@ -67,9 +68,10 @@ archive.org (CDX API + Wayback Machine)
    page read, still in the cache, tells which are the same bytes at the same
    URL, and one of each is asked for (`services/same_content.py`).
    With `config.site_files`, `services/site_files.py` then gives the place of
-   some of these pages, one in five at most, to scripts, `robots.txt` and
-   sitemaps. The index answer already lists them (it has no MIME filter), so
-   no request finds them, and each is asked for once: no retry, no redirect.
+   some of these pages, one in five at most, to scripts, `robots.txt`,
+   sitemaps, `security.txt` and `ads.txt`. The index answer already lists them
+   (it has no MIME filter), so no request finds them, and each is asked for
+   once: no retry, no redirect.
    The scan sends no more requests than without it
    (`tests/test_site_files.py` counts them). `extractor/file_reader.py` says
    which categories are read in each kind of file.
@@ -133,7 +135,7 @@ nothing: the rows are the ones the index request brings anyway.
 
 ## Values shared by the scans
 
-A value found on two sites ties them: `services/value_index.py` keeps, for each
+A value found on two sites is a lead: `services/value_index.py` keeps, for each
 scan, those that name somebody or something, so that a report says which of its
 values the other scans have, and the history finds a value in all of them.
 
@@ -316,7 +318,8 @@ made there. The server gives what it is compared with (`routers/watched.py`).
   downloaded and not yet extracted is capped at 8 million characters: past
   it no new request is sent until the extraction catches up, so a slow
   extraction slows the download down instead of filling the memory. Pages go
-  to the extraction thread in batches of 25, or 2 million characters.
+  to the extraction thread in batches of 25, or 2 million characters, or
+  whatever has come once five seconds have passed.
 - **Inside the timeout.** The download stops five minutes before
   `SCAN_TIMEOUT_SECONDS` (or at 80 % of it, whichever comes later), so the
   scan ends with what it fetched, and the extraction stops taking pages when
@@ -387,7 +390,14 @@ minutes, or half of the last twenty answers failed, pause every scan for
 three minutes. Two refused connections count as a block of this server's
 address: the pause then starts at `ARCHIVE_HARD_COOLDOWN_BASE` (2 minutes) and
 doubles while refusals recur, up to `ARCHIVE_HARD_COOLDOWN_MAX` (30 minutes).
-While the breaker is open no new scan is accepted.
+While the breaker is open, or a pause of more than five seconds runs, no scan
+that reads archive.org starts: a new one is accepted and waits in the queue
+with the others, even with a slot free (`_PAUSED_SCANS_WAIT_IN_QUEUE` in
+`routers/scan.py`, which refuses it with a `503` when false). Its page says
+until when at the earliest, and whether archive.org asked for the pause, this
+server decided it, or archive.org refuses this server. After a block, a single
+scan starts until archive.org has answered it cleanly. A scan launched although
+its index failed a moment ago waits until that index may be asked again.
 
 archive.org can also refuse with an answer (`services/refusals.py`): a `401`,
 `403` or `451`, or a block page answered with a `200`. One holds every request
@@ -509,7 +519,9 @@ asks clients to keep.
 - Scans expire after `SCAN_RETENTION_DAYS` (14 by default, 0 keeps them
   forever). Within that window, re-submitting the same domain returns the
   existing scan unless `force` is set, provided it read the same archive
-  (`jobs.source`, NULL for a Wayback scan).
+  (`jobs.source`, NULL for a Wayback scan) and, for a request with options of
+  its own, was made with the same ones (`jobs.config_json`). The answer says
+  when an earlier version of the extractors read it (`older_reading`).
 
 ## Frontend
 

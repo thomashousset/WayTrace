@@ -155,8 +155,9 @@ async def the_files_of_a_site(p):
     # A phone has the line of the setting only.
     said = "" if p.phone else await p.text("#scope-files-sum")
     if said:
-        # "1 209" and "1,209" are one number each.
-        total, files, pages = (int(re.sub(r"\D", "", x)) for x in re.findall(r"\d+(?:[\s,.]\d{3})*", said)[:3])
+        # "1 209" and "1,209" are one number each; the sentence gives the
+        # files first, then the requests, then the pages (sf.sum).
+        files, total, pages = (int(re.sub(r"\D", "", x)) for x in re.findall(r"\d+(?:[\s,.]\d{3})*", said)[:3])
         p.check(total == files + pages and files > 0, f"as many requests, shared between the two: {said}")
     await p.covered("#scope-set-files")
     await p.shot("plan")

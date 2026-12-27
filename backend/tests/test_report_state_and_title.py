@@ -109,3 +109,40 @@ def test_every_new_label_exists_in_both_languages():
     fr = fr[:fr.index("\n};")]
     for key in ("filter.in", "filter.widen", "filter.clear"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key
+
+
+# The page's own code, under Node.
+from tests.node_page import needs_node, page  # noqa: E402
+
+_VIEWS = """
+page.run(`const _qs = document.querySelector;
+  document.querySelector = s => s === '.view.active'
+    ? ['home', 'history', 'legal', 'scope', 'notfound'].map(v => document.getElementById('view-' + v)).find(e => e.classList.contains('active')) || null
+    : _qs(s);
+  document.getElementById('view-history').querySelector('h1').textContent = 'My scans';
+  document.getElementById('view-legal').querySelector('h1').textContent = 'Legal notice and terms of use';`);
+const title = (hash) => { page.win.location.hash = hash; page.run('navigate(location.hash)'); return page.win.document.title; };
+"""
+
+
+@needs_node
+def test_each_page_names_itself_in_its_tab():
+    # Eight pages had the one title, in the tabs and in the browser history.
+    out = page(_VIEWS + """
+out.home = title('#/'); out.history = title('#/history'); out.legal = title('#/legal');
+out.scope = title('#/scope/WWW.Acme-Industries.example');
+""")
+    assert out["home"] == "WayTrace · OSINT recon through the Wayback Machine"
+    assert out["history"] == "My scans · WayTrace"
+    assert out["legal"] == "Legal notice and terms of use · WayTrace"
+    assert out["scope"] == "acme-industries.example · WayTrace"
+
+
+@needs_node
+def test_the_page_text_and_the_highlights_name_their_view():
+    out = page("""
+page.run("_r2.job = { domain: 'acme-industries.example' }; _r2.findings = [];");
+for (const v of ['text', 'marks']) { page.run(`report2State.view = '${v}'; _reportTabTitle()`); out[v] = page.win.document.title; }
+""")
+    assert out["text"] == "acme-industries.example · 0 findings · Page text · WayTrace"
+    assert out["marks"] == "acme-industries.example · 0 findings · Highlights · WayTrace"

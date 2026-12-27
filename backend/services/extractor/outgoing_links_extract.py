@@ -29,6 +29,16 @@ _SOCIAL_DOMAINS: dict[str, str] = {
     "vimeo.com": "vimeo",
     "twitch.tv": "twitch",
     "medium.com": "medium",
+    "plus.google.com": "google_plus",
+    "viadeo.com": "viadeo",
+    "xing.com": "xing",
+    "flickr.com": "flickr",
+    "gitlab.com": "gitlab",
+    "bitbucket.org": "bitbucket",
+    "npmjs.com": "npm",
+    "npmjs.org": "npm",
+    "hub.docker.com": "docker",
+    "bsky.app": "bluesky",
 }
 
 _SKIP_SCHEMES = frozenset({"javascript:", "mailto:", "tel:", "#"})
@@ -127,7 +137,7 @@ def extract_outgoing_links(html: str, domain: str, tree: HTMLParser | None = Non
     seen: set[str] = set()
     results: list[dict] = []
 
-    for node in tree.css("a[href]"):
+    for node in tree.css("a[href], area[href]"):
         href = node.attributes.get("href", "") or ""
         href = href.strip()
 

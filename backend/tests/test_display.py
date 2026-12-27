@@ -5,6 +5,7 @@ import re
 
 from services.html_export import build_standalone_html
 from tests.node_page import FRONTEND, needs_node, page, run_node
+from tests.test_phone_layout import css_rules
 from tests.test_report_query_language import JOB
 from tests.test_report_workbench import _indexed
 
@@ -101,6 +102,64 @@ def test_the_sort_can_be_chosen_without_the_head_of_the_table():
     out = page("""page.run("report2Sort('first')"); out.a = page.el('r2-main').innerHTML.match(/<span class="r2-sortby">.*?<\\/span>/)[0]; page.run("report2Sort('first')"); out.b = page.run('report2State.sort');""", JOB)
     assert '<option value="first" selected>First seen</option>' in out["a"] and "Ascending" in out["a"]
     assert out["b"] == {"col": "first", "dir": "desc"}
+
+
+@needs_node
+def test_the_order_by_level_says_what_follows_and_comes_back():
+    out = page("""const sel = () => (page.el('r2-main').innerHTML.match(/<option value="(\\w+)" selected>([^<]*)</) || []).slice(1);
+      const order = () => page.run("_r2List().rows.map(f => f.value)");
+      out.first = sel(); out.rows = order(); out.ranks = page.run("_r2List().rows.map(_r2Rank)");
+      page.run("report2Sort('last')"); out.last = sel();
+      page.run("report2Sort('level')"); out.back = sel(); out.again = order();
+      page.run("report2OpenCat('api_keys')"); out.one = sel();
+      page.run("LANG = 'fr'; report2Render()"); out.fr = sel(); page.run("report2OpenCat('__all__', true)"); out.frAll = sel();""", JOB)
+    # Within a level: the categories in the order of the rail, or the captures in one.
+    assert out["first"] == ["level", "Tier, then category"] and out["one"] == ["level", "Tier, then captures"]
+    assert out["fr"] == ["level", "Niveau, puis captures"] and out["frAll"] == ["level", "Niveau, puis catégorie"]
+    assert out["ranks"] == sorted(out["ranks"])
+    # The head of a column and the choice name the same order, and it comes back whole.
+    assert out["last"] == ["last", "Last seen"]
+    assert out["back"] == out["first"] and out["again"] == out["rows"]
+
+
+@needs_node
+def test_the_choice_says_an_order_whose_column_the_list_opened_has_not():
+    """Sorted by category, then one category opened: no choice was selected,
+    the first one, by level, was shown, and choosing it changed nothing."""
+    out = page("""const sel = () => (page.el('r2-main').innerHTML.match(/<option value="(\\w+)" selected>([^<]*)</) || []).slice(1);
+      const say = () => ({ sel: sel(), col: page.run('report2State.sort.col') });
+      page.run("report2OpenCat('__all__', true); report2Sort('cat'); report2OpenCat('emails')"); out.cat = say();
+      page.run("report2Sort('level')"); out.level = say(); out.rows = page.run("_r2List().rows.map(f => f.value)");
+      out.byLevel = page.run("_r2Sort(_r2CatList('emails')).map(f => f.value)");
+      page.run("report2OpenCat('api_keys'); report2Sort('note'); report2OpenCat('emails')"); out.note = say();
+      page.run("report2State.sort = {col: 'src', dir: 'asc'}; report2Render()"); out.src = say();
+      page.run("LANG = 'fr'; report2State.sort = {col: 'note', dir: 'asc'}; report2Render()"); out.fr = say();""", JOB)
+    assert out["cat"] == {"sel": ["cat", "Category"], "col": "cat"}
+    assert out["level"] == {"sel": ["level", "Tier, then captures"], "col": "level"} and out["rows"] == out["byLevel"]
+    assert out["note"] == {"sel": ["note", "Noted field"], "col": "note"}
+    assert out["src"] == {"sel": ["src", "Source"], "col": "src"}
+    assert out["fr"] == {"sel": ["note", "Champ noté"], "col": "note"}
+
+
+@needs_node
+def test_the_choice_of_the_order_keeps_the_focus():
+    # A focus that follows the list as drawn: an element for each key in it.
+    out = page("""const doc = page.win.document, q = doc.querySelector.bind(doc), main = page.el('r2-main');
+      doc.querySelector = (sel) => { const m = /^\\[data-fk="([^"]+)"\\]$/.exec(sel); if (!m) return q(sel);
+        if (!main.innerHTML.includes(`data-fk="${m[1]}"`)) return null;
+        return { fk: m[1], disabled: false, tabIndex: 0, isConnected: true, closest: () => ({ getAttribute: () => m[1] }), matches: () => true, focus() { doc.activeElement = this; } }; };
+      const on = (fk) => { doc.activeElement = { isConnected: false, closest: () => ({ getAttribute: () => fk }) }; };
+      on('sortby'); page.run("report2Sort('first')"); out.select = doc.activeElement.fk || null;
+      on('sortway'); page.run("report2Sort('first')"); out.way = doc.activeElement.fk || null; out.sort = page.run('report2State.sort');""", JOB)
+    assert out["select"] == "sortby" and out["way"] == "sortway" and out["sort"] == {"col": "first", "dir": "desc"}
+
+
+def test_the_order_is_a_choice_at_every_width():
+    """Over 1199px the choice was hidden and the head of the table was the
+    only way to sort, which has no column for the order by level."""
+    hidden = [(at, sel) for at, sel, body in css_rules() if ".r2-sortby" in sel and re.search(r"display:\s*none", body)]
+    assert all(any("print" in a for a in at) for at, _ in hidden), hidden
+    assert any(not at and sel == ".r2-sortby" and "display: inline-flex" in body for at, sel, body in css_rules())
 
 
 def test_an_exported_report_has_its_display():

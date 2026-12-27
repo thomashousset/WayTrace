@@ -53,7 +53,13 @@ _NON_ACCOUNT = {
     "www", "cdn", "static", "assets", "img", "images", "media",
     "fast", "embed", "api", "app", "js", "res", "support", "docs",
     "demo", "blog", "home", "help",
+    # Hosts Wistia serves every customer from.
+    "embed-ssl", "embed-fastly", "distillery", "pipedream",
 }
+# The application of every documentation site on the free DocSearch plan.
+_SHARED_IDS = frozenset({"BH4D9OD16A"})
+# The sample accounts of Cloudinary's documentation.
+_CLOUDINARY_SAMPLES = frozenset({"demo", "sample"})
 
 _LABELS = {
     "cloudinary": "Cloudinary",
@@ -94,6 +100,8 @@ def extract_cdn_accounts(raw_text: str, month: str, accum: dict) -> None:
                 continue
             # Subdomain-shaped ids: drop vendor-infra names.
             if vendor in ("imgix", "wistia", "bunny") and account_id.lower() in _NON_ACCOUNT:
+                continue
+            if account_id.upper() in _SHARED_IDS or (vendor == "cloudinary" and account_id.lower() in _CLOUDINARY_SAMPLES):
                 continue
             update_entity(
                 accum["cdn_accounts"],

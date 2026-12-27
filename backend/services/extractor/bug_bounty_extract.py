@@ -6,7 +6,7 @@ pages list assets and sometimes acknowledged researchers.
 """
 from __future__ import annotations
 
-from .helpers import update_entity
+from .helpers import is_cited, update_account
 from .patterns import BUG_BOUNTY_PATTERNS
 
 
@@ -33,7 +33,7 @@ _RESERVED_HANDLES = {
 
 
 def extract_bug_bounty_programs(
-    raw_text: str, month: str, accum: dict
+    raw_text: str, month: str, accum: dict, domain: str | None = ""
 ) -> None:
     """Populate ``accum['bug_bounty_programs']`` with each program seen."""
     for platform, pattern in BUG_BOUNTY_PATTERNS.items():
@@ -45,7 +45,7 @@ def extract_bug_bounty_programs(
                 continue
             key = f"{platform}:{handle}"
             pivot = _PIVOT_TEMPLATES.get(platform, "").format(handle=handle)
-            update_entity(
+            update_account(
                 accum["bug_bounty_programs"],
                 key,
                 month,
@@ -54,4 +54,5 @@ def extract_bug_bounty_programs(
                     "handle": handle,
                     "pivot_url": pivot,
                 },
+                is_cited(raw_text, match.start(), handle, domain),
             )

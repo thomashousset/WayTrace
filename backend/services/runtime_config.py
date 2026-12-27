@@ -24,6 +24,7 @@ earlier version is brought back to it at start (load_overrides).
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -45,7 +46,7 @@ THEME_PRESET_IDS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class Tunable:
-    group: str                      # instance | archive | selection | queue | advanced
+    group: str                      # instance | archive | commoncrawl | selection | queue | advanced
     type: str                       # int | float | bool | str | choice | multichoice
     desc: str                       # short English description (frontend i18n)
     recommended: object = None
@@ -93,29 +94,29 @@ TUNABLES: dict[str, Tunable] = {
         "instance", "bool", _personal_setting_text(), recommended=False),
     # --- archive.org politeness -------------------------------------------
     "archive_rate_per_minute": Tunable(
-        "archive", "int", "Starting request rate of the adaptive governor.",
+        "archive", "int", "Requests per minute to archive.org at the start; WayTrace then adjusts the rate to the answers.",
         recommended=75, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min", hook="rate_reset",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_min": Tunable(
-        "archive", "int", "Floor the adaptive rate never drops below.",
+        "archive", "int", "Lowest rate WayTrace may slow down to.",
         recommended=20, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_max": Tunable(
-        "archive", "int", "Ceiling the adaptive rate may probe up to.",
+        "archive", "int", "Highest rate WayTrace may speed up to.",
         recommended=80, min=1, max=ARCHIVE_RATE_HARD_CAP, unit="req/min",
         risk={"direction": "above", "orange": 80, "red": 105}),
     "archive_rate_step": Tunable(
-        "archive", "int", "Additive rate increase after a clean interval.",
+        "archive", "int", "Rate added after a period without refusal.",
         recommended=15, min=1, max=120, unit="req/min"),
     "archive_rate_increase_interval": Tunable(
-        "archive", "float", "Seconds of clean responses before a rate bump.",
+        "archive", "float", "Time without refusal before the rate goes up.",
         recommended=90.0, min=5, max=3600, unit="s",
         risk={"direction": "below", "orange": 30, "red": 10}),
     "archive_rate_decrease_factor": Tunable(
-        "archive", "float", "Multiplier applied to the rate on a refusal.",
+        "archive", "float", "Factor the rate is multiplied by after a refusal.",
         recommended=0.5, min=0.05, max=0.95, step=0.05),
     "archive_rate_burst": Tunable(
-        "archive", "int", "Token-bucket burst allowance.",
+        "archive", "int", "Requests that may leave at once, before the rate applies.",
         recommended=6, min=1, max=50, hook="rate_reset",
         risk={"direction": "above", "orange": 12, "red": 25}),
     "archive_global_concurrency": Tunable(
@@ -127,19 +128,19 @@ TUNABLES: dict[str, Tunable] = {
         recommended=4, min=1, max=50,
         risk={"direction": "above", "orange": 8, "red": 16}),
     "scrape_delay_min": Tunable(
-        "archive", "float", "Low bound of the per-request jitter delay.",
+        "archive", "float", "Shortest random wait between two requests.",
         recommended=0.5, min=0.0, max=10.0, step=0.05, unit="s",
         risk={"direction": "below", "orange": 0.25, "red": 0.1}),
     "scrape_delay_max": Tunable(
-        "archive", "float", "High bound of the per-request jitter delay.",
+        "archive", "float", "Longest random wait between two requests.",
         recommended=1.2, min=0.0, max=15.0, step=0.05, unit="s",
         risk={"direction": "below", "orange": 0.5, "red": 0.2}),
     "archive_request_timeout": Tunable(
         "archive", "int", "Timeout of a single archive.org request.",
         recommended=60, min=5, max=120, unit="s"),
     "archive_retry_count": Tunable(
-        "archive", "int", "Retries on a failed CDX index request.",
-        recommended=3, min=0, max=10),
+        "archive", "int", "Retries after a failed request to the capture index.",
+        recommended=3, min=0, max=3),
     "scrape_max_retries": Tunable(
         "archive", "int", "Retries on a failed page download.",
         recommended=3, min=0, max=10),
@@ -148,59 +149,67 @@ TUNABLES: dict[str, Tunable] = {
         recommended=120, min=10, max=3600, unit="s",
         risk={"direction": "below", "orange": 60, "red": 30}),
     "archive_hard_cooldown_max": Tunable(
-        "archive", "int", "Ceiling of the escalating refusal pause.",
+        "archive", "int", "Longest pause after refusals; the pause grows with each one.",
         recommended=1800, min=60, max=7200, unit="s"),
     "archive_hard_streak_reset": Tunable(
-        "archive", "int", "Quiet gap that resets the refusal escalation.",
+        "archive", "int", "Time without refusal after which the pause is back to its first length.",
         recommended=900, min=60, max=7200, unit="s"),
-    # Common Crawl, when commoncrawl_enabled is on (services/cc_politeness.py).
+    # --- Common Crawl ---------------------------------------------------------
+    # A group of its own, the switch first: off, its default, none of the
+    # lines after it does anything, and they were shown under archive.org with
+    # the switch at the bottom of the page.
+    # Read by each scan request and preflight: applies at once.
+    "commoncrawl_enabled": Tunable(
+        "commoncrawl", "bool", "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.",
+        recommended=False),
+    # The rest when commoncrawl_enabled is on (services/cc_politeness.py).
     # Read on every request: no hook needed. Its index is one small shared
     # server, hence the low red zones; it always takes one connection at most.
     "cc_index_rate_per_minute": Tunable(
-        "archive", "int", "Common Crawl: starting request rate towards its index server.",
+        "commoncrawl", "int", "Common Crawl: starting request rate towards its index server.",
         recommended=20, min=1, max=60, unit="req/min",
         risk={"direction": "above", "orange": 30, "red": 60}),
     "cc_index_rate_max": Tunable(
-        "archive", "int", "Common Crawl: ceiling of the index request rate.",
+        "commoncrawl", "int", "Common Crawl: ceiling of the index request rate.",
         recommended=30, min=1, max=60, unit="req/min",
         risk={"direction": "above", "orange": 30, "red": 60}),
     "cc_data_rate_per_minute": Tunable(
-        "archive", "int", "Common Crawl: starting rate of record downloads.",
+        "commoncrawl", "int", "Common Crawl: starting rate of record downloads.",
         recommended=60, min=1, max=600, unit="req/min",
         risk={"direction": "above", "orange": 120, "red": 300}),
     "cc_data_rate_max": Tunable(
-        "archive", "int", "Common Crawl: ceiling of the record download rate.",
+        "commoncrawl", "int", "Common Crawl: ceiling of the record download rate.",
         recommended=120, min=1, max=600, unit="req/min",
         risk={"direction": "above", "orange": 120, "red": 300}),
     "cc_data_concurrency": Tunable(
-        "archive", "int", "Common Crawl: simultaneous record downloads, all scans combined.",
+        "commoncrawl", "int", "Common Crawl: simultaneous record downloads, all scans combined.",
         recommended=2, min=1, max=8,
         risk={"direction": "above", "orange": 3, "red": 5}),
     "cc_request_budget": Tunable(
-        "archive", "int", "Common Crawl: requests one scan may send, index and records. 0 removes the bound.",
+        "commoncrawl", "int", "Common Crawl: requests one scan may send, index and records. 0 removes the bound.",
         recommended=400, min=0, max=10000, infinite_at=0,
         risk={"direction": "above", "orange": 1000, "red": 3000}),
     "cc_max_pages_per_scan": Tunable(
-        "archive", "int", "Common Crawl: records downloaded per scan, chosen year by year.",
+        "commoncrawl", "int", "Common Crawl: records downloaded per scan, chosen year by year.",
         recommended=300, min=1, max=5000,
         risk={"direction": "above", "orange": 1000, "red": 3000}),
     "cc_max_crawls": Tunable(
-        "archive", "int", "Common Crawl: crawls read per scan, the newest of each year.",
+        "commoncrawl", "int", "Common Crawl: crawls read per scan, the newest of each year.",
         recommended=16, min=1, max=60,
         risk={"direction": "above", "orange": 24, "red": 48}),
     "cc_max_pages_per_crawl": Tunable(
-        "archive", "int", "Common Crawl: index pages read per crawl (about 3000 captures each).",
+        "commoncrawl", "int", "Common Crawl: index pages read per crawl (about 3000 captures each).",
         recommended=2, min=1, max=20,
         risk={"direction": "above", "orange": 4, "red": 10}),
     "cc_preflight_deadline_seconds": Tunable(
-        "archive", "int", "Common Crawl: longest index reading for the scope page; the scan reads the rest.",
+        "commoncrawl", "int", "Common Crawl: longest index reading for the scope page; the scan reads the rest.",
         recommended=45, min=5, max=120, unit="s"),
     "cc_index_deadline_seconds": Tunable(
-        "archive", "int", "Common Crawl: longest index reading within a scan.",
+        "commoncrawl", "int", "Common Crawl: longest index reading within a scan.",
         recommended=300, min=30, max=1800, unit="s"),
     # --- snapshot selection ------------------------------------------------
     "hosted_snapshot_ceiling": Tunable(
-        "selection", "int", "Hard cap on snapshots per scan. 0 removes the cap and scans the domain in full.",
+        "selection", "int", "Most captures a scan reads. 0 removes the cap and scans the domain in full.",
         recommended=3000, min=0, max=100000, infinite_at=0),
     # --- scans & queue -----------------------------------------------------
     "max_active_total": Tunable(
@@ -211,10 +220,10 @@ TUNABLES: dict[str, Tunable] = {
         "queue", "int", "Hard cap on running plus waiting scans.",
         recommended=100, min=1, max=1000),
     "scan_timeout_seconds": Tunable(
-        "queue", "int", "Hard wall-clock limit of a single scan.",
+        "queue", "int", "Longest time a scan may run.",
         recommended=3600, min=60, max=86400, unit="s"),
     "scrape_budget_seconds": Tunable(
-        "queue", "int", "Download-phase budget; past it the scan analyzes what it already has. 0 disables the budget.",
+        "queue", "int", "Longest time for downloading; past it the scan analyses what it already has. 0 removes the limit.",
         recommended=0, min=0, max=86400, unit="s"),
     "scan_retention_days": Tunable(
         "queue", "int", "How long finished scans are kept and reused. 0 keeps them forever.",
@@ -241,10 +250,6 @@ TUNABLES: dict[str, Tunable] = {
         "advanced", "choice", "Verbosity of the server logs.",
         recommended="INFO", restart=True,
         choices=("DEBUG", "INFO", "WARNING", "ERROR")),
-    # Read by each scan request and preflight: applies at once.
-    "commoncrawl_enabled": Tunable(
-        "advanced", "bool", "Offer Common Crawl as a second archive a scan may read, alone or with the Wayback Machine. Off, nothing is ever asked of Common Crawl.",
-        recommended=False),
 }
 
 # Boot values, captured before any override lands: what "reset" returns to.
@@ -279,6 +284,15 @@ def coerce(key: str, value) -> object:
     if spec.type in ("int", "float"):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{key}: expected a number")
+        # NaN passed every bound and was saved: the page then failed to load,
+        # after a restart too. An infinite value, or an integer too large for
+        # a float, failed with a 500.
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ValueError(f"{key}: expected a finite number")
         out = int(value) if spec.type == "int" else float(value)
         if spec.type == "int" and float(value) != out:
             raise ValueError(f"{key}: expected an integer")
@@ -366,7 +380,15 @@ def apply(values: dict[str, object]) -> list[str]:
 
 async def save_overrides(values: dict[str, object]) -> None:
     from db import set_app_state
-    _overrides.update(values)
+    _ensure_boot_snapshot()
+    for key, value in values.items():
+        # A value equal to the one the server started with changes nothing,
+        # and saved it went on winning over .env once .env changed: the
+        # first-run wizard sends its fields even left empty.
+        if value == _boot_values.get(key):
+            _overrides.pop(key, None)
+        else:
+            _overrides[key] = value
     await set_app_state(_STATE_KEY, json.dumps(_overrides))
 
 

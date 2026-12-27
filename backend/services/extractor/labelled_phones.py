@@ -16,9 +16,12 @@ import re
 
 from .names_in_text import fold
 
+# Chinese, Japanese and Korean glue the label to the word before it (联系电话,
+# 대표전화): no edge on its left.
 _LABEL_RE = re.compile(
-    r"(?<!\w)(?:t[eé]l[eé]?(?:phones?|fono|fon|fax|foon|copie(?:ur)?|f)?|tlf|tfno|tfn|ph|phones?|fon|fax|mobile?|mobiltelefon|m[oó]vil"
-    r"|handy|gsm|cell|hotline|whatsapp|portable|rufnummer|durchwahl)(?!\w)"
+    r"(?:(?:電話|电话|전화)(?:番号|번호)?|(?<!\w)(?:t[eé]l[eé]?(?:phones?|fono|fon|fax|foon|copie(?:ur)?|f)?|tlf|tfno|tfn|ph"
+    r"|phones?|fon|fax|mobile?|mobiltelefon|m[oó]vil|handy|gsm|cell|hotline|whatsapp|portable|rufnummer|durchwahl"
+    r"|тел(?:ефоны?)?|факс|τηλ(?:έφωνο)?|هاتف))(?!\w)"
     r"(?:\.|\s{0,2}n[°ºo]\.?)?[^\d+(\n\t]{0,20}[\n\t]?\s{0,2}$", re.IGNORECASE)
 _RUN_RE = re.compile(r"\d[\d ./()\-–]{5,40}")
 _NUMBER_RE = re.compile(r"[+(]{0,2}\d[\d ./()\-–]{5,40}")

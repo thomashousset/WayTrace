@@ -1,4 +1,6 @@
 """Tests for HTTP response header extraction."""
+import pytest
+
 from services.extractor.http_headers_extract import (
     extract_http_headers,
     _parse_cookie_names,
@@ -49,36 +51,29 @@ def test_via_header():
     assert any(r["type"] == "via" for r in results)
 
 
-def test_cloudflare_fingerprint():
-    results = extract_http_headers({
-        "server": "cloudflare",
-        "cf-ray": "8abc12345def-SJC",
-        "cf-cache-status": "HIT",
-    })
-    types = {r["type"] for r in results}
-    assert "server" in types
-    assert "cf_ray" in types
-    assert "cf_cache" in types
+@pytest.mark.parametrize("headers,provider", [
+    ({"server": "cloudflare", "cf-ray": "8abc12345def-SJC", "cf-cache-status": "HIT"}, "Cloudflare"),
+    ({"x-vercel-id": "sfo1::iad1::abc", "x-vercel-cache": "HIT"}, "Vercel"),
+    ({"x-nf-request-id": "01HZABC123"}, "Netlify"),
+    ({"x-github-request-id": "ABCD:1234"}, "GitHub Pages"),
+    ({"x-amz-cf-id": "abcDEF123==", "x-runtime": "0.034512"}, "AWS CloudFront"),
+])
+def test_the_number_of_a_request_is_no_finding_but_names_the_host(headers, provider):
+    """A new one on every answer: forty captures were forty lines, each
+    "removed" at the next one. The host is still told by it."""
+    from services.extractor.hosting_extract import detect_hosting
+    assert {r["header"] for r in extract_http_headers(headers)} <= {"server"}
+    assert provider in [h["provider"] for h in detect_hosting("<html></html>", headers=headers)]
 
 
-def test_vercel_fingerprint():
-    results = extract_http_headers({
-        "x-vercel-id": "sfo1::iad1::abc",
-        "x-vercel-cache": "HIT",
-    })
-    types = {r["type"] for r in results}
-    assert "vercel_id" in types
-    assert "vercel_cache" in types
-
-
-def test_netlify_fingerprint():
-    results = extract_http_headers({"x-nf-request-id": "01HZABC123"})
-    assert any(r["type"] == "netlify_id" for r in results)
-
-
-def test_github_pages_fingerprint():
-    results = extract_http_headers({"x-github-request-id": "ABCD:1234"})
-    assert any(r["type"] == "github_req" for r in results)
+@pytest.mark.parametrize("header,value,kept", [
+    ("x-cache", "MISS from 123456", None), ("x-cache", "HIT", None), ("x-cache", "Hit from cloudfront", None),
+    ("x-cache", "MISS from proxy01.interne.acme.example", "MISS from proxy01.interne.acme.example"),
+    ("x-served-by", "cache-fra19156-FRA", None), ("x-served-by", "web03.acme.lan", "web03.acme.lan"),
+    ("content-security-policy", "script-src 'self' 'nonce-r4nd0mN0nc3=='", "script-src 'self' 'nonce-*'"),
+])
+def test_a_cache_header_is_kept_when_it_names_a_machine(header, value, kept):
+    assert [r["value"] for r in extract_http_headers({header: value})] == ([kept] if kept else [])
 
 
 def test_akamai_fingerprint():

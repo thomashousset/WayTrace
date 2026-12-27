@@ -6,7 +6,8 @@ Waiting = queued, will be promoted to active by the queue worker
 
 On crash/restart this in-memory state is lost. Completed jobs persist
 to SQLite (see db.save_job) so /s/{url_id} lookups survive across
-restarts. Running scans at restart time die and need to be re-submitted.
+restarts. Queued and running scans are persisted too and re-queued at
+startup (restore_pending_jobs).
 """
 from __future__ import annotations
 
@@ -88,7 +89,15 @@ class JobStore:
         publish_on_complete: bool = False,
         user_id: int | None = None,
         notify_email: str | None = None,
+        held: bool = False,
+        not_before: float | None = None,
     ) -> dict:
+        """Queue a scan. `held`: archive.org is left alone right now, and the
+        scan waits in the queue even with a slot free, for the worker to start
+        it once the pause is over (services/background_tasks.py). Started at
+        once it could not send a request, and every page would end blocked.
+        `not_before`: the time.monotonic() instant before which it does not
+        start."""
         async with self._lock:
             # Counted per /64 for IPv6 (see rate_key): one subscriber, one cap.
             ip_key = rate_key(client_ip)
@@ -132,23 +141,33 @@ class JobStore:
                 "publish_on_complete": publish_on_complete,
                 "user_id": user_id,
                 "notify_email": notify_email,
+                # In memory only, as the failure of the index it waits out:
+                # after a restart the index may be asked at once.
+                "not_before": not_before,
             }
             self._url_id_to_job[url_id] = job_id
             self.per_ip_count[ip_key] = self.per_ip_count.get(ip_key, 0) + 1
             self.total_scans_run += 1
 
-            if len(self.active) < settings.max_active_total:
+            # A free slot goes to a newcomer only when nobody waits for it: the
+            # worker holds the queue during an archive.org pause, and between
+            # its passes, and the slot is theirs then (take_next).
+            if (not held and len(self.active) < settings.max_active_total
+                    and not self.waiting):
                 self.active.append(job_id)
                 position = 0
             else:
                 self.waiting.append(job_id)
                 position = len(self.waiting)
+            free = max(settings.max_active_total - len(self.active), 0)
             res = {
                 "job_id": job_id,
                 "url_id": url_id,
                 "status": "queued",
                 "position": position,
-                "eta_seconds": int(self.avg_scan_seconds * max(position - 1, 0)),
+                # The same estimate as get_eta_seconds, so the first poll
+                # does not contradict the answer to the submission.
+                "eta_seconds": int(self.avg_scan_seconds * max(position - free, 0)),
             }
 
         # Best-effort persistence so a restart re-enqueues this job instead of
@@ -260,6 +279,7 @@ class JobStore:
                 "publish_on_complete": bool(row.get("publish_on_complete")),
                 "user_id": row.get("user_id"),
                 "notify_email": row.get("notify_email"),
+                "not_before": None,
             }
             self._url_id_to_job[row["url_id"]] = job_id
             ip_key = rate_key(ip)
@@ -314,7 +334,8 @@ class JobStore:
     # ------------------------------------------------------------------
 
     async def find_live_job_for_domain(self, domain: str, owner_id: int | None,
-                                       source: str | None = None) -> dict | None:
+                                       source: str | None = None,
+                                       config=None) -> dict | None:
         """The OWNER's oldest queued/running job for this domain, or None.
 
         Guardrail against the same person submitting the same domain twice: the
@@ -327,7 +348,9 @@ class JobStore:
         owner_id=None is the anonymous owner (self-hosted build), not a
         wildcard. With `source`, only a job reading that archive matches
         (services/sources.py): a Common Crawl scan in flight is not what
-        someone asking for a Wayback one is waiting for."""
+        someone asking for a Wayback one is waiting for. With `config` (a
+        ScanConfig), only one made with those very options from the index,
+        not handed its captures, as db.find_recent_scan_for_domain."""
         async with self._lock:
             candidates = [
                 j for j in self._jobs.values()
@@ -336,6 +359,8 @@ class JobStore:
                 and j.get("status") in ("queued", "running")
                 and (source is None
                      or (getattr(j.get("config"), "source", None) or "wayback") == source)
+                and (config is None
+                     or (j.get("config") == config and not j.get("selected_snapshots")))
             ]
             if not candidates:
                 return None
@@ -486,9 +511,11 @@ class JobStore:
         pos = self.get_position(job_id)
         if pos is None:
             return 0
-        # Slots ahead of us = max(0, pos - free_slots). For simplicity
-        # we assume all active slots are full when we're waiting.
-        return int(self.avg_scan_seconds * pos)
+        # Scans ahead of us = max(0, pos - free_slots). A scan held by a
+        # pause of archive.org waits with a slot free, and starts as soon as
+        # the pause is over: the pause itself is said apart (held).
+        free = max(settings.max_active_total - len(self.active), 0)
+        return int(self.avg_scan_seconds * max(pos - free, 0))
 
     async def active_count(self) -> int:
         """Total in-flight count (active + waiting). Kept for /api/health."""

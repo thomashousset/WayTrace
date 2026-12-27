@@ -48,6 +48,7 @@ async def hostile_values(p):
         await p.press("Escape", keeps_place=False)
         await p.hover("#r2-main .r2-val-text", nth=0)
     await p.fill("#r2-filter", "<img")
+    await p.pause(0.25)     # the report is drawn again once the typing pauses
     p.check(await p.count("#r2-main .r2-row"), "a value with a tag is found by its text")
     await p.click("#r2-main .r2-copy")
     p.check((await p.clipboard()) in _HOSTILE, "and copied as it is")
@@ -73,6 +74,7 @@ async def six_thousand_lines(p):
     late = await p.js("Math.round(window.__late)")
     p.check(late < 2500, f"the page never stops answering for long ({late} ms)")
     await p.fill("#r2-filter", "/path/000")
+    await p.pause(0.25)     # the report is drawn again once the typing pauses
     p.check(await p.count("#r2-main .r2-row") == 100, "the search follows")
 
 

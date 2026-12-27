@@ -20,6 +20,37 @@ def test_an_address_of_each_country(html, street, code, town):
     assert (item["street"], item["postal_code"], item["city"]) == (street, code, town)
 
 
+@pytest.mark.parametrize("html,street,code,town", [
+    ("10-12 rue Haute, 35000 Rennes", "10-12 rue Haute", "35000", "Rennes"),
+    ("10/12 rue Haute, 35000 Rennes", "10/12 rue Haute", "35000", "Rennes"),
+    ("Siège social -12 rue Haute, 35000 Rennes", "12 rue Haute", "35000", "Rennes"),
+    ("Tél 02 - 12 rue Haute, 35000 Rennes", "12 rue Haute", "35000", "Rennes"),
+    ("12 rue du 8 mai 1945, 44000 Nantes", "12 rue du 8 mai 1945", "44000", "Nantes"),
+    ("45 avenue du 11 novembre 1918 69160 Tassin", "45 avenue du 11 novembre 1918", "69160", "Tassin"),
+    ("12 Grande Rue, 25000 Besançon", "12 Grande Rue", "25000", "Besançon"),
+    ("Bahnhofstrasse 45, CH-8001 Zürich", "Bahnhofstrasse 45", "8001", "Zürich"),
+    ("Kärntner Straße 12, A-1010 Wien", "Kärntner Straße 12", "1010", "Wien"),
+])
+def test_a_range_a_date_a_grande_rue_and_four_digits(html, street, code, town):
+    item, = found("addresses", f"<p>{html}</p>")
+    assert (item["street"], item["postal_code"], item["city"]) == (street, code, town)
+
+
+def test_four_digits_alone_are_a_postcode_on_a_site_of_their_country():
+    assert [i["postal_code"] for i in found("addresses", "<p>Kärntner Straße 12, 1010 Wien</p>", domain="acme.at")] == ["1010"]
+    assert found("addresses", "<p>Kärntner Straße 12, 1010 Wien</p>", domain="acme.de") == []
+
+
+@pytest.mark.parametrize("html,value", [
+    ("<p>12 rue de la Paix 75002 Paris</p>", "12 rue de la Paix, 75002, Paris"),
+    ('<script type="application/ld+json">{"@type":"Organization","name":"Acme","address":{"@type":"PostalAddress",'
+     '"streetAddress":"12 bis Quai François Truffaut","postalCode":"78180","addressLocality":"Montigny-le-Bretonneux",'
+     '"addressCountry":"FR"}}</script>', "12 bis Quai François Truffaut, 78180, Montigny-le-Bretonneux, FR"),
+])
+def test_the_address_keeps_the_case_the_page_writes(html, value):
+    assert [i["value"] for i in found("addresses", html)] == [value]
+
+
 def test_the_text_and_the_json_ld_say_one_address():
     ld = ('<script type="application/ld+json">{"@type":"Organization","name":"Acme","address":{"@type":"PostalAddress",'
           '"streetAddress":"12 rue de la Paix","postalCode":"75002","addressLocality":"Paris","addressCountry":"FR"}}</script>')

@@ -145,7 +145,12 @@ async def test_a_running_scan_can_be_drawn_and_a_finished_one_keeps_its_outline(
     assert done["status"] == "completed"
     kept = done["meta"]["strata"]
     assert sum(n for _, _, n in kept["rows"]) == done["meta"]["total_findings"]
-    row = next(s for s in (await client.get("/api/local-scans")).json()["scans"] if s["url_id"] == url_id)
+    # "completed" is said before the row is written: wait for the row.
+    for _ in range(400):
+        row = next(s for s in (await client.get("/api/local-scans")).json()["scans"] if s["url_id"] == url_id)
+        if row["status"] == "completed":
+            break
+        await asyncio.sleep(0.02)
     assert row["strata"] == kept and (row["first"], row["last"]) == ("2010-03", "2024-03")
 
 

@@ -83,7 +83,7 @@ REFUSED = {
     "a date that is none": (_set(scan_archive.RECORD, exported_at="2026-02-31T00:00:00Z"), "invalid"),
     "a version with markup": (_set(scan_archive.RECORD, written_by="<b>3</b>"), "invalid"),
     # formats
-    "a format to come": (_set(scan_archive.RECORD, format=2, more={"x": 1}), "newer_format"),
+    "a format to come": (_set(scan_archive.RECORD, format=scan_archive.FORMAT + 1, more={"x": 1}), "newer_format"),
     "a format gone by": (_set(scan_archive.RECORD, format=0), "older_format"),
     "a format that is text": (_set(scan_archive.RECORD, format="1"), "not_an_archive"),
     "a format that is true": (_set(scan_archive.RECORD, format=True), "not_an_archive"),

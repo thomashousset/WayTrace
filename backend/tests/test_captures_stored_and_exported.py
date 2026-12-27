@@ -95,7 +95,7 @@ async def test_the_exports_carry_the_captures(client):
     last = f"https://web.archive.org/web/20180000000000/https://www.{D}/contact"
     assert jane["pages"] == "1,3" and jane["last_source_url"] == last and "pages" not in jane["attrs"]
     text = (await client.get("/api/s/new/export.csv")).text
-    assert text.splitlines()[0].split(",")[-5:] == ["last_source", "captures", "presence", "presence_at", "proof"]
+    assert text.splitlines()[0].split(",")[6:12] == ["last_source", "captures", "presence", "presence_at", "proof", "property"]
     rows = {r["value"]: r for r in csv.DictReader(io.StringIO(text))}
     assert (rows[JANE]["last_source"], rows[JANE]["captures"]) == (last, "2")
     assert (rows[f"vieux.{D}"]["last_source"], rows[f"vieux.{D}"]["captures"]) == ("", "0")
@@ -110,7 +110,8 @@ async def test_the_command_line_writes_the_same_files(client):
     await _store("new", results, table)
     report = (await client.get("/api/s/new/export.json")).json()
     written = b"".join(waytrace.render(report, "csv")).decode("utf-8")
-    assert written == (await client.get("/api/s/new/export.csv")).text
+    # The file a browser downloads opens with the mark of UTF-8; a pipe does not.
+    assert "\ufeff" + written == (await client.get("/api/s/new/export.csv")).text
     assert json.loads(b"".join(waytrace.render(report, "json")))["pages"] == table
     assert json.loads(next(iter(waytrace.render(report, "jsonl"))))["pages"] == table
     assert '"pages": [["2012' in b"".join(waytrace.render(report, "html")).decode("utf-8")

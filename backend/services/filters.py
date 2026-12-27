@@ -17,17 +17,11 @@ HIGH_PRIORITY_KEYWORDS = {
     "jobs", "press", "partners", "investors", "security",
 }
 
-# Depth preset multipliers. 'max' is the completeness-first mode:
-# skip the content-digest dedup and lift the cap to whatever the domain
-# actually has (bounded at 10000 to protect memory). Intended for
-# incident response / deep-dive investigations where missing a
-# snapshot has real cost.
-DEPTH_PRESETS = {
-    "quick":    {"cap_mult": 0.15, "min_cap": 200},
-    "standard": {"cap_mult": 1.0, "min_cap": 1},
-    "full":     {"cap_mult": 2.0, "max_cap": 30000},
-    "max":      {"cap_mult": 50.0, "min_cap": 5000, "max_cap": 10000},
-}
+# The cap of the 'max' depth, the completeness-first mode: it skips the
+# content-digest dedup and keeps whatever the domain actually has, up to
+# this bound, which protects memory. Intended for incident response and
+# deep-dive investigations where missing a snapshot has real cost.
+_MAX_DEPTH_CAP = 10_000
 
 
 def _compute_cap(unique_paths: int, html_count: int = 0) -> int:
@@ -459,9 +453,8 @@ def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None,
     elif config and config.depth == "quick":
         cap = 500
     elif is_max_mode:
-        # 'max' preset: keep everything up to the upper bound set by the
-        # preset (DEPTH_PRESETS['max']['max_cap']).
-        cap = DEPTH_PRESETS["max"]["max_cap"]
+        # 'max' depth: keep everything up to its upper bound.
+        cap = _MAX_DEPTH_CAP
 
     # The instance's snapshot ceiling bounds every depth, and only bounds it:
     # it used to stand in for a missing cap, so a 'quick' scan on an instance

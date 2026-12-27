@@ -25,6 +25,7 @@ from itertools import chain
 from . import prefilter
 from .patterns import (
     QUALIOPI_RE,
+    RCS_AFTER_RE,
     RCS_DOTTED_RE,
     RCS_RE,
     RNCP_BARE_RE,
@@ -42,7 +43,7 @@ from .patterns import (
 # legal-context keyword somewhere in the same document.
 _FR_CONTEXT_RE = re.compile(
     r"\b(?:siren|siret|kbis|insee|pappers|infogreffe|qualiopi"
-    r"|tva\s+intra(?:communautaire)?|rcs\s+[a-zà-ÿ]"
+    r"|tva\s+intra(?:communautaire)?|rcs\s+[a-zà-ÿ]|registre\s+du\s+commerce"
     r"|num[ée]ro\s+(?:de\s+)?si(?:ren|ret|rene)t?"
     r"|raison\s+sociale|si[èe]ge\s+social|immatricul(?:e|é|ée|ation)"
     r"|micro[\s\-]?entrepreneur|auto[\s\-]?entrepreneur)\b",
@@ -52,8 +53,27 @@ _FR_CONTEXT_RE = re.compile(
 
 # What each of its alternatives holds.
 _FR_CONTEXT_NEEDLES = prefilter.needles((
-    "siren", "siret", "kbis", "insee", "pappers", "infogreffe", "qualiopi", "tva", "rcs", "raison", "social", "immatricul",
-    "entrepreneur"))
+    "siren", "siret", "kbis", "insee", "pappers", "infogreffe", "qualiopi", "tva", "rcs", "registre", "raison", "social",
+    "immatricul", "entrepreneur"))
+
+# The company numbers a French legal notice gives for its host, and the names
+# of the host's own domains: OVH, Gandi, Scaleway (Online), IONOS (1&1),
+# o2switch and LWS. On any other site they are the host's, not the site's.
+HOSTS_BY_SIREN = {
+    "424761419": ("ovh", "ovhcloud"), "423093459": ("gandi",), "433115904": ("scaleway", "online"),
+    "431303775": ("ionos", "1and1"), "510909807": ("o2switch",), "450453881": ("lws",), "851993683": ("lws",),
+}
+HOST_SIRENS = frozenset(HOSTS_BY_SIREN)
+
+
+def siren_of(entity: dict) -> str:
+    """The nine digits of the company in any French business number: a SIRET
+    starts with them, a VAT number ends with them."""
+    if str(entity.get("siren") or "").isdigit():
+        return str(entity["siren"])
+    digits = _norm(str(entity.get("value") or ""))
+    return digits[:9] if len(digits) == 14 else digits[-9:] if len(digits) >= 9 else ""
+
 
 _TVA_CONTEXT_RE = re.compile(r"TVA|VAT|intra[\s\-]?com|USt", re.IGNORECASE)
 _TVA_CONTEXT_WINDOW = 40
@@ -267,6 +287,20 @@ def extract_french_business_ids(html: str) -> list[dict]:
         out.append({
             "type": "rcs", "value": value, "raw": m.group(0),
             "validated": validated, "city": city, "siren": siren_digits,
+        })
+    for m in RCS_AFTER_RE.finditer(html):
+        siren_digits = _norm(m.group(1))
+        if not _luhn_ok(siren_digits) or _looks_like_placeholder(siren_digits):
+            continue
+        city = m.group(2)
+        value = f"RCS {city} {siren_digits}"
+        key = ("rcs", value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "type": "rcs", "value": value, "raw": m.group(0),
+            "validated": True, "city": city, "siren": siren_digits,
         })
 
     for m in QUALIOPI_RE.finditer(html):

@@ -88,3 +88,87 @@ def test_a_highlight_opened_is_in_the_address_and_leaves_with_it():
 def test_all_findings_lifts_the_tier_too():
     out = page(SAY + """page.run("report2OpenTier('LEAK')"); page.run("report2OpenCat('__all__', true)"); out = say();""", JOB)
     assert out["tokens"] == [] and len(out["rows"]) == 7 and out["url"] == "", "the line was pressed and nothing changed"
+
+
+# The rail as drawn: the category lines before the fold and in it, the fold
+# itself, the heading of each tier with its count, the states.
+RAIL = r"""const rail = () => { const h = page.el('r2-rail').innerHTML, cut = h.indexOf('data-fk="rail-unmatched"');
+  const cats = (part) => [...part.matchAll(/data-fk="cat:(\w+)"/g)].map(m => m[1]);
+  const fold = cut < 0 ? null : h.slice(cut).match(/^data-fk="rail-unmatched"[^>]*aria-expanded="(\w+)"[^>]*>([\s\S]*?)<\/div>/);
+  return { shown: cats(cut < 0 ? h : h.slice(0, cut)), folded: cut < 0 ? [] : cats(h.slice(cut)),
+    fold: fold && fold[2].replace(/<[^>]+>/g, '').trim(), open: fold && fold[1],
+    faint: cut < 0 ? [] : [...h.slice(cut).matchAll(/class="r2-rlink scrub-empty" [^>]*data-fk="cat:(\w+)"/g)].map(m => m[1]),
+    tiers: Object.fromEntries([...h.matchAll(/data-fk="tier:(\w+)"[\s\S]*?class="r2-rgn">([^<]*)</g)].map(m => [m[1], m[2]])),
+    states: [...h.matchAll(/data-fk="pres:(\w+)"/g)].map(m => m[1]),
+    matching: page.run("_r2.found.filter(c => _r2CatRows(c).length > 0)"), found: page.run('_r2.found') }; };
+"""
+
+
+@needs_node
+def test_during_a_search_the_categories_without_a_match_fold_into_one_line():
+    out = page(RAIL + """
+      out.tier = page.run("_r2Tier('outgoing_links')"); out.alone = page.run("_r2.found.filter(c => _r2Tier(c) === _r2Tier('outgoing_links')).length");
+      out.before = rail();
+      page.run("report2Filter('staging')"); out.staging = rail();
+      page.run("report2ToggleUnmatched()"); out.open = rail();
+      page.run("report2Filter('bob')"); out.bob = rail();
+      page.run("report2Filter('')"); out.none = rail();
+      page.run("report2Filter('staging')"); out.again = rail();""", JOB)
+    before, staging = out["before"], out["staging"]
+    # Without a filter, every category has its line, as before.
+    assert before["shown"] == before["found"] and before["fold"] is None and before["folded"] == []
+    # During one, the lines are the categories with a match, the rest counted in the fold.
+    assert staging["shown"] == staging["matching"] == ["api_keys", "emails"]
+    assert staging["fold"] == "1 without a match" and staging["open"] == "false" and staging["folded"] == []
+    assert len(staging["shown"]) + 1 == len(staging["found"])
+    # A tier left with no line keeps its heading, at 0; the states stay as they are.
+    assert out["alone"] == 1 and staging["tiers"][out["tier"]] == "0"
+    assert staging["states"] == before["states"]
+    # Opened, the fold lists them, faint; it stays open through the next search.
+    assert out["open"]["open"] == "true" and out["open"]["folded"] == out["open"]["faint"] == ["outgoing_links"]
+    bob = out["bob"]
+    assert bob["shown"] == bob["matching"] == ["emails"] and bob["fold"] == "2 without a match"
+    assert sorted(bob["folded"]) == ["api_keys", "outgoing_links"] and len(bob["shown"]) + len(bob["folded"]) == len(bob["found"])
+    assert out["none"]["shown"] == before["found"] and out["none"]["fold"] is None
+    assert out["again"]["open"] == "true"
+
+
+@needs_node
+def test_the_fold_says_its_number_and_keeps_the_category_searched_in():
+    out = page(RAIL + """
+      page.run("report2Filter('staging')"); out.one = rail();
+      page.run("report2Filter('bob')"); out.two = rail();
+      page.run("report2Filter('staging'); report2OpenCat('api_keys'); report2Filter('bob')"); out.kept = rail();
+      const empty = (cats) => { page.win.__e = cats; page.run('report2Filter(""); _r2.empty = __e; _r2.info.scanMeta.categories_searched = _r2.found.concat(__e); report2RenderRail()');
+        return page.el('r2-rail').innerHTML.match(/data-fk="rail-empty"[^>]*>([\\s\\S]*?)<\\/div>/)[1].replace(/<[^>]+>/g, '').trim(); };
+      out.empty1 = empty(['html_comments']); out.empty2 = empty(['html_comments', 'phones']);""", JOB, lang="fr")
+    # "Searched" is said by a scan that recorded what it searched (_r2EmptyCatsText).
+    assert out["empty1"] == "1 catégorie vide (cherchée)" and out["empty2"] == "2 catégories vides (cherchées)"
+    assert out["one"]["fold"] == "1 sans correspondance" and out["two"]["fold"] == "2 sans correspondance"
+    # The category the search is narrowed to stays in its place at 0.
+    assert out["kept"]["shown"] == ["api_keys", "emails"] and out["kept"]["fold"] == "1 sans correspondance"
+
+
+@needs_node
+def test_the_focus_on_a_line_that_folds_goes_to_the_fold():
+    # A focus that follows the rail as drawn: an element for each key in it.
+    out = page("""const doc = page.win.document, q = doc.querySelector.bind(doc), rail = page.el('r2-rail');
+      doc.querySelector = (sel) => { const m = /^\\[data-fk="([^"]+)"\\]$/.exec(sel); if (!m) return q(sel);
+        if (!rail.innerHTML.includes(`data-fk="${m[1]}"`)) return null;
+        return { fk: m[1], disabled: false, tabIndex: 0, isConnected: true, closest: () => ({ getAttribute: () => m[1] }), matches: () => true, focus() { doc.activeElement = this; } }; };
+      const on = (fk) => { doc.activeElement = { isConnected: false, closest: () => ({ getAttribute: () => fk }) }; };
+      const after = (fk, filter) => { page.run("report2Filter('')"); on(fk); page.win.__f = filter; page.run('report2State.filter = __f; report2RenderRail()'); return doc.activeElement.fk || null; };
+      out.folded = after('cat:outgoing_links', 'staging'); out.sub = after('cat:outgoing_links:domains', 'staging');
+      out.kept = after('cat:emails', 'staging'); out.other = after('pres:unread', 'staging');""", JOB)
+    assert out["folded"] == out["sub"] == "rail-unmatched"
+    assert out["kept"] == "cat:emails" and out["other"] is None
+
+
+@needs_node
+def test_the_fold_holds_on_one_line_of_the_rail():
+    """It is the last line the rail shows at 1440x900 during a search of the
+    sample: "N catégories sans correspondance" took two, and the second went
+    under the window. Some 26 characters fit; three digits leave a margin."""
+    out = page("""for (const lang of ['en', 'fr']) { page.run(`LANG = '${lang}'`); out[lang] = page.run("t('rp.rail.unmatched').replace('{n}', nfmt(999))"); }""")
+    assert out == {"en": "999 without a match", "fr": "999 sans correspondance"}
+    assert all(len(w) <= 24 for w in out.values())

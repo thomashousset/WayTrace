@@ -23,6 +23,26 @@ def test_a_number_and_its_country(html, country, expected):
     assert (item["country"], item["value"]) == (country, expected)
 
 
+# One company, one register entry, however the Impressum is laid out.
+@pytest.mark.parametrize("html", [
+    "Handelsregister: HRB 41877<br>Registergericht: Amtsgericht Köln",
+    "Amtsgericht Köln, HRB 41877",
+    "HRB 41877 Amtsgericht Köln Umsatzsteuer-ID: folgt",
+    "HRB 41877 AG Köln Geschäftsführer Rainer Kranz",
+    "Registergericht: Köln Registernummer: HRB 41877",
+    "HRB 41877, Amtsgericht Köln Kontakt",
+    "HRB 41877 AG Köln Fax 0221",
+    "HRB 41877 Amtsgericht Köln Telefax: 0221 555",
+    "HRB 41877 Amtsgericht Köln Steuer-Nr. 123",
+    "HRB 41877 Amtsgericht Köln Bankverbindung Sparkasse",
+    "HRB 41877 Amtsgericht Köln Datenschutz",
+    "HRB 41877 Amtsgericht Köln Impressum",
+    "HRB 41877 Amtsgericht Köln Internet www.acme.example",
+])
+def test_the_court_is_read_without_the_words_around_it(html):
+    assert values("company_registrations", f"<p>{html}</p>") == ["HRB 41877 Köln"]
+
+
 @pytest.mark.parametrize("html", [
     "USt-IdNr.: DE994120587",                      # a wrong check digit
     "NIF 12345678Z",                               # a person's

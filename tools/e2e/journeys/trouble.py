@@ -75,6 +75,7 @@ async def server_cut_under_a_report(p):
     await p.see("#view-results.active #r2-main .r2-row")
     await p.instance.cut()
     await p.fill("#r2-filter", "cat:emails")
+    await p.pause(0.25)     # the report is drawn again once the typing pauses
     p.check(await p.count("#r2-main .r2-row"), "the search needs no server")
     await p.click("#r2-vbtn-activity")
     await p.see("#r2-main .r2-tl")

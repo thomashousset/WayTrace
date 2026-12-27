@@ -35,9 +35,14 @@ NGINX = """<html><head><title>Index of /files/</title></head><body><h1>Index of 
 <a href="report.pdf">report.pdf</a>                                         02-May-2019 10:11    1M
 </pre><hr></body></html>"""
 
+# IIS writes the whole path of each entry, and nothing above the root.
 IIS = """<html><head><title>www.example.fr - /uploads/</title></head><body><H1>www.example.fr - /uploads/</H1><hr>
 <pre><A HREF="/">[To Parent Directory]</A><br><br> 5/2/2019 10:11 AM  12345 <A HREF="/uploads/clients.xlsx">clients.xlsx</A><br>
- 5/2/2019 10:12 AM  678 <A HREF="notes.txt">notes.txt</A><br></pre><hr></body></html>"""
+ 5/2/2019 10:12 AM  678 <A HREF="/uploads/notes.txt">notes.txt</A><br>
+ 5/2/2019 10:13 AM  &lt;dir&gt; <A HREF="/uploads/Mes%20Factures/">Mes Factures</A><br></pre><hr></body></html>"""
+IIS_ROOT = """<html><head><title>www.example.fr - /</title></head><body><H1>www.example.fr - /</H1><hr>
+<pre> 5/2/2019 10:11 AM  &lt;dir&gt; <A HREF="/docs/">docs</A><br>
+ 5/2/2019 10:12 AM  21345 <A HREF="/sauvegarde.zip">sauvegarde.zip</A><br></pre><hr></body></html>"""
 
 LIGHTTPD = """<html><head><title>Index of /pub/</title></head><body><h2>Index of /pub/</h2>
 <div class="list"><table summary="Directory Listing" cellpadding="0" cellspacing="0">
@@ -53,6 +58,8 @@ PYTHON = """<html><head><title>Directory listing for /</title></head><body><h1>D
     (APACHE, "http://www.example.fr/backup/", "apache"),
     (NGINX, "http://www.example.fr/files/", "apache"),
     (IIS, "http://www.example.fr/uploads/", "iis"),
+    (IIS, "http://www.example.fr/Uploads/", "iis"),
+    (IIS_ROOT, "http://www.example.fr/", "iis"),
     (LIGHTTPD, "http://www.example.fr/pub/", "lighttpd"),
     (PYTHON, "http://www.example.fr/", "python"),
     # The h1 with attributes, as some themes write it, naming the page's path.
@@ -70,6 +77,11 @@ def test_the_listed_files_are_kept_and_the_sensitive_ones_named():
     result = detect_directory_listing(APACHE, "http://www.example.fr/backup/", TS)
     assert result["entries"] == ["db-2019.sql.gz", "site.zip", "logo.png"]
     assert result["sensitive_entries"] == ["db-2019.sql.gz", "site.zip"]
+    iis = detect_directory_listing(IIS, "http://www.example.fr/uploads/", TS)
+    assert iis["entries"] == ["clients.xlsx", "notes.txt", "Mes Factures/"]
+    assert iis["sensitive_entries"] == ["clients.xlsx"]
+    root = detect_directory_listing(IIS_ROOT, "http://www.example.fr/", TS)
+    assert root["entries"] == ["docs/", "sauvegarde.zip"] and root["sensitive_entries"] == ["sauvegarde.zip"]
 
 
 @pytest.mark.parametrize("html,url", [
@@ -86,6 +98,15 @@ def test_the_listed_files_are_kept_and_the_sensitive_ones_named():
      "&quot;Index of /&quot; with a Parent Directory link.</p>", "http://www.example.fr/blog/apache"),
     # IIS text quoted without its link.
     ("<p>IIS shows [To Parent Directory] at the top.</p>", "http://www.example.fr/blog/iis"),
+    # An article that shows the header of IIS for another folder, and links its own.
+    ("<H1>www.example.fr - /uploads/</H1><hr><pre><A HREF=\"/\">[To Parent Directory]</A> "
+     '<A HREF="/blog/a.html">a</A></pre>', "http://www.example.fr/blog/"),
+    # The title of an article about listings, over three links of the blog.
+    ('<h1>Index of / : comment le désactiver</h1><a href="a.html">a</a><a href="b.html">b</a><a href="c.html">c</a>',
+     "http://www.example.fr/blog/"),
+    # "Index of /my-favorite-movies" on /blog/, with the blog's own links.
+    ('<h1>Index of /my-favorite-movies</h1><a href="/blog/a">a</a><a href="/blog/b">b</a><a href="/blog/c">c</a>',
+     "http://www.example.fr/blog/"),
 ])
 def test_what_only_looks_like_a_listing(html, url):
     assert detect_directory_listing(html, url, TS) is None

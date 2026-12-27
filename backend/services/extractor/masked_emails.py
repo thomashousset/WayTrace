@@ -67,6 +67,11 @@ _ARCHIVE_RE = re.compile(
     r"(?:>|&lt;)\s{0,3}([" + _L + r"]{1,64}) at (" + _LABEL + r"(?:\." + _LABEL + r"){1,4})\s{0,3}(?:</[Aa]|&gt;)")
 _ARCHIVE_MARK_RE = re.compile(r"pipermail|listinfo|mailman|hypermail|mhonarc|mail-archive|mailto:", re.IGNORECASE)
 
+# "contact arobase acme point fr", "contact AT acme DOT fr": a word that only
+# names the sign, or both in capitals, cannot be a sentence ("contact at").
+_SIGN_ONLY = ("arobase", "arroba")
+_CAPITAL_DOT_RE = re.compile(r"\sDOT\s")
+
 _BRACKET_MARK_RE = re.compile(r"[\[({<]\s{0,2}(?:" + _AT_WORDS + r")\s{0,2}[\])}>]", re.IGNORECASE)
 _WORD_MARK_RE = re.compile(r"_AT_|\s(?:AT|CHEZ|AROBASE|ARROBA|arobase|arroba)\s")
 # A word put in the address for the reader to take out: jean@NOSPAM.acme.fr.
@@ -261,7 +266,9 @@ def masked_emails(ctx, known: set[str], is_password):
                 yield found
     if _WORD_MARK_RE.search(text):
         for m in _WORD_RE.finditer(text):
-            found = _address(m.group(1), m.group(2), True)
+            strict = (text[m.end(1):m.start(2)].strip().lower() not in _SIGN_ONLY
+                      and not _CAPITAL_DOT_RE.search(m.group(2)))
+            found = _address(m.group(1), m.group(2), strict)
             if found:
                 yield found
     if holds(low, (" dot ", " point ", " punkt ")) and holds(low, (" at ", " chez ")):

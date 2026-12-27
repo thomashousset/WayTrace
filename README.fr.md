@@ -23,8 +23,8 @@ une archive simulée : toutes les valeurs y sont inventées. Les images de cette
 page sont prises hors ligne par [`tools/capture`](tools/capture).</sub>
 
 Pour voir un rapport avant de scanner quoi que ce soit, ouvrez celui d'exemple
-depuis l'accueil : un site fictif, des données inventées, toutes les vues et tous
-les exports.
+depuis l'accueil : un site fictif, des données inventées, toutes les vues, et tous
+les exports sauf l'archive `.waytrace`.
 
 ## À quoi ressemble une trouvaille
 
@@ -80,7 +80,9 @@ sur le code, ajoutez `--reload`, ou lancez
 page Réglages ne marche pas dans ce mode.
 
 Hébergé sur [waytrace.org](https://waytrace.org) si vous préférez ne rien
-installer. La version auto-hébergée n'a pas de comptes ; elle a un plafond de
+installer : un scan y demande un compte gratuit, et les noms de personnes n'y
+sont pas listés. Le rapport d'exemple s'ouvre sans compte. La version
+auto-hébergée n'a pas de comptes ; elle a un plafond de
 pages par scan que vous réglez ou retirez, et une page Réglages pour les
 options de scan et d'archive.org.
 
@@ -88,7 +90,7 @@ Elle n'a pas de mot de passe non plus. Lancée comme ci-dessus, elle n'est
 joignable que sur `127.0.0.1`, et ne répond qu'à `localhost` et aux adresses
 IP. La joindre par un nom, derrière un proxy inverse ou depuis une autre
 origine demande une ligne de `.env` à chaque fois, voir
-[Mise à niveau](#mise-à-niveau) et
+[docs/UPGRADING.md](docs/UPGRADING.md) et
 [SECURITY.md](SECURITY.md#running-your-own-instance).
 
 ## Utilisation
@@ -99,18 +101,26 @@ profondeur, la période, les sous-domaines, les pages à écarter et les
 catégories. Aucune page n'est téléchargée avant que vous lanciez le scan.
 
 Un scan lit des pages HTML. Sur cette page, « Fichiers du site » (désactivé par
-défaut) lui fait lire aussi les scripts, le `robots.txt` et les sitemaps gardés
-par l'archive, où l'on trouve souvent des routes d'API et des hôtes internes.
-Ils prennent la place de pages, une sur cinq au plus : archive.org ne reçoit pas
-une requête de plus. Les bibliothèques connues et les paquets de tiers sont
-écartés. Dans le rapport, `read_in:script` liste les valeurs données par un
-script. En ligne de commande : `--site-files`.
+défaut) lui fait lire aussi les scripts, le `robots.txt`, les sitemaps, le
+`security.txt` et le `ads.txt` gardés par l'archive, où l'on trouve souvent des
+routes d'API, des hôtes internes, un contact sécurité et des comptes
+publicitaires. Ils prennent la place de pages, une sur cinq au plus :
+archive.org ne reçoit pas une requête de plus. Les bibliothèques connues et les
+paquets de tiers sont écartés. Dans le rapport, `read_in:script` liste les
+valeurs données par un script. En ligne de commande : `--site-files`.
 
 | Profondeur | Captures lues |
 |---|---|
 | Rapide | 12 par an au plus, réparties régulièrement |
 | Standard, par défaut | 50 par an au plus, réparties régulièrement |
 | Complet | toutes celles que l'index liste : une par page et par mois |
+
+Ce sont les profondeurs de l'interface. En ligne de commande et dans l'API,
+`quick` lit 500 captures au plus, `standard` et `full` toutes les captures
+distinctes jusqu'au plafond de l'instance (`HOSTED_SNAPSHOT_CEILING`) ; `--cap`
+(`cap` dans l'API) fixe une taille à vous. Au rythme par défaut, 500 pages
+prennent environ 8 minutes et 3 000 environ 40, davantage quand les requêtes à
+archive.org sont en pause.
 
 Une profondeur qui demande plus que le plafond de l'instance ne peut pas être
 choisie. Deux captures identiques à l'octet près, à la même adresse, ne sont
@@ -277,10 +287,10 @@ capture qui le montrent :
 
 | État | Ce qu'il veut dire |
 |---|---|
-| Encore là | La dernière capture connue de sa page la montre, moins d'un an avant la dernière capture du domaine |
-| Pas recapturée | De même, mais personne n'a capturé cette page depuis plus longtemps : la valeur y était ce jour-là |
+| Encore là | La dernière capture de sa page listée en réponse 200 la montre, moins d'un an avant la dernière capture du domaine |
+| Pas recapturée | De même, mais cette capture est plus ancienne, ou une redirection a été listée après elle : la valeur y était ce jour-là |
 | Retirée | Sa page a été relue plus tard sans elle, et rien de plus récent n'est resté non lu |
-| Page disparue | Sa page répond depuis par 404 ou 410, ou redirige ailleurs |
+| Page disparue | Sa page répond depuis par 404 ou 410 |
 | Non relue | Des captures plus récentes de sa page existent, et ce scan ne les a pas lues |
 | Sans preuve | Rien dans l'archive ne permet de trancher |
 
@@ -289,8 +299,9 @@ de sa dernière capture.
 
 ![La chronologie](docs/screenshots/activity.png)
 
-La chronologie met les catégories côte à côte, année par année, et tient le
-journal de chaque apparition et de chaque retrait, avec sa capture. Le dossier
+La chronologie met les catégories côte à côte, année par année. Son journal
+donne une ligne aux valeurs parties ou apparues avec une même capture, pages
+disparues comprises, avec les dates des captures. Le dossier
 garde dans votre navigateur ce que vous avez décidé de chaque trouvaille (à
 vérifier, retenue, écartée, une note).
 
@@ -378,8 +389,8 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
 - **À votre instance** : le domaine, dès que vous cliquez sur Analyser, avant
   même qu'un scan soit lancé ; puis les choix du scan.
 - **À archive.org** : le domaine, pour lister ses captures, puis les pages
-  choisies (ou des scripts, robots.txt et sitemaps à la place de certaines, si
-  vous le demandez) et 16 icônes au plus. archive.org voit l'adresse de la machine où
+  choisies (ou des scripts, robots.txt, sitemaps, security.txt et ads.txt à la
+  place de certaines, si vous le demandez) et 16 icônes au plus. archive.org voit l'adresse de la machine où
   tourne WayTrace et un User-Agent : la version de WayTrace, `OPERATOR_CONTACT`
   ou l'adresse de ce projet, et un identifiant de l'instance qui ne change
   jamais. Common Crawl voit la même chose quand un scan le lit.
@@ -437,7 +448,9 @@ Les réglages sont dans `.env`. Ceux qui comptent :
 Liste complète dans [`.env.example`](.env.example), une ligne par réglage.
 
 La page Réglages (`#/config`) modifie la plupart d'entre eux pendant que le
-serveur tourne et conserve le changement d'un redémarrage à l'autre. Les autres
+serveur tourne et conserve le changement d'un redémarrage à l'autre. Une
+valeur enregistrée là l'emporte sur `.env` jusqu'à ce que vous la
+réinitialisiez sur cette page. Les autres
 se règlent dans `.env` et demandent un redémarrage, dont `ALLOWED_HOSTS`,
 `TRUST_PROXY_HEADERS`, `TRUST_CLOUDFLARE`, `CORS_ORIGINS`, `MAX_ACTIVE_PER_IP`,
 `URL_INVENTORY_MAX`, `CDX_CACHE_MAX_MB`, `EXPOSE_API_DOCS`,
@@ -445,77 +458,23 @@ se règlent dans `.env` et demandent un redémarrage, dont `ALLOWED_HOSTS`,
 
 ## Mise à niveau
 
-### Depuis la 3.0
+Avec Docker, depuis le dossier du dépôt :
 
-Rien n'est à changer dans `.env`. À savoir :
-
-- Si vous lancez uvicorn avec votre propre commande, ajoutez
-  `--no-proxy-headers` : sans cela, uvicorn croit le `X-Forwarded-For` d'une
-  requête venue de la même machine, quoi que dise `TRUST_PROXY_HEADERS`.
-- Un débit de plus de 120 requêtes par minute, dans `.env` ou enregistré sur la
-  page Réglages, est ramené à 120 au démarrage, avec une ligne dans le journal.
-  `SNAPSHOT_CAP_MULTIPLIER`, qui ne changeait rien, a disparu et est ignoré.
-- Face à un scan fait par la 3.0, certaines valeurs paraissent nouvelles sans
-  l'être : les jetons JWT, écrits autrement, et une partie des liens et des
-  documents, désormais connus par l'adresse où ils mènent. Le détail est dans
-  [CHANGELOG.md](CHANGELOG.md), en anglais.
-
-### Depuis la 2.4.1 ou une version antérieure
-
-Une instance ouverte sur `http://localhost:8000`, ou sur une adresse IP,
-fonctionne comme avant. Trois autres installations demandent chacune une ligne
-dans `.env`, puis un redémarrage. Les messages ci-dessous sont ceux du serveur,
-en anglais.
-
-**Vous joignez l'instance par un nom** (`waytrace.lan`, un domaine à vous).
-Posez `ALLOWED_HOSTS=waytrace.lan`. D'ici là, toute requête vers ce nom reçoit
-un `400`, en texte brut :
-
-```
-Invalid Host header: this WayTrace instance does not answer to "waytrace.lan". If that is the address you reach it at (reverse proxy, custom domain), set ALLOWED_HOSTS=waytrace.lan in .env and restart.
+```bash
+git pull
+docker compose up -d --build
 ```
 
-**Un proxy inverse est placé devant.** Posez `TRUST_PROXY_HEADERS=1`, et
-`ALLOWED_HOSTS` au nom que vous tapez dans le navigateur. L'adresse du client
-est alors lue dans la dernière entrée de `X-Forwarded-For`, que le proxy doit
-compléter (nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`),
-et dans `X-Real-IP` seulement en son absence. Sans le premier,
-rien n'échoue tout de suite : `X-Real-IP` et `X-Forwarded-For` sont ignorés,
-donc chaque visiteur compte pour l'adresse du proxy, et dès que
-`MAX_ACTIVE_PER_IP` scans (2) sont en cours, le suivant, d'où qu'il vienne,
-reçoit un `429` :
+Après un changement de `.env`, relancez `docker compose up -d` : un
+redémarrage (`docker compose restart`, ou le bouton de la page Réglages) ne
+relit pas le fichier. Sans Docker : `git pull`, puis dans `backend/`, avec
+l'environnement virtuel activé, `pip install --upgrade -r requirements.txt`, et
+relancez uvicorn. Ne recopiez pas `.env.example` sur `.env`, ce qui effacerait
+vos réglages ; la base reste en place.
 
-```json
-{"detail": {"error": "per_ip_limit", "limit": 2, "message": "You already have the maximum number of scans in flight from this connection."}}
-```
-
-Le journal dit pourquoi, une fois, au premier scan soumis à travers le proxy :
-
-```
-A request carries X-Real-IP / X-Forwarded-For but TRUST_PROXY_HEADERS is off, so the header is ignored. If a reverse proxy you control sets it, set TRUST_PROXY_HEADERS=1: until then every visitor shares the proxy's address and the per-IP scan cap with it.
-```
-
-**L'interface est servie depuis une autre origine que l'API** (votre propre
-interface, un serveur de développement sur un autre port). Posez
-`CORS_ORIGINS=http://localhost:5173`, avec l'origine de cette page. D'ici là,
-le navigateur refuse de remettre à la page les réponses de l'API, et une
-requête qui modifie quelque chose (`POST`, `PUT`, `DELETE`) reçoit un `403` :
-
-```json
-{"detail": {"error": "cross_origin", "message": "Cross-origin request refused. If the page you are on is this instance's own address, add its host name to ALLOWED_HOSTS. For any other address that may call the API (another site, a non-standard port), add its origin to CORS_ORIGINS."}}
-```
-
-Une origine listée peut scanner, lire et supprimer. Elle ne peut pas enregistrer
-un changement de la page Réglages (`PUT`) : ouvrez pour cela l'instance à sa
-propre adresse.
-
-`curl` et les scripts ne sont pas concernés : une requête sans en-tête
-`Origin` ni `Sec-Fetch-Site` ne vient pas d'une page web.
-
-Un `.env` copié d'un ancien `.env.example` contient encore
-`ARCHIVE_RATE_MIN=60`. Il continue de fonctionner, avec un plancher de
-40 requêtes par minute (la moitié du plafond) au lieu de 20 : passez la ligne
-à `20` pour avoir la nouvelle valeur par défaut.
+Depuis la 3.0 ou une version antérieure, et pour les installations qui
+demandent une ligne de `.env` (un nom, un proxy inverse, une autre origine) :
+[docs/UPGRADING.md](docs/UPGRADING.md), en anglais.
 
 ## Tests
 

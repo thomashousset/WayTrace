@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import codecs
+import errno
 import random
 import re
 import time
@@ -70,6 +71,21 @@ _THROTTLE_ERRORS = (
 )
 
 
+# The longest header line and header field read from an answer. aiohttp's
+# 8190 bytes are less than what a memento can carry: the Content-Security-Policy
+# of the archived site, a Link header that repeats a long address. Past them,
+# the answer was lost.
+HEADER_LINE_MAX = 65536
+
+
+def _unreadable(exc: BaseException) -> bool:
+    """An answer this client could not parse: too many or malformed headers,
+    or a body whose Content-Encoding is not what it says. Not a cut."""
+    if isinstance(exc, aiohttp.ClientResponseError):
+        return True
+    return isinstance(exc, aiohttp.ClientPayloadError) and "content-encoding" in str(exc).lower()
+
+
 # A scan stops asking for pages once archive.org has cut the connection on at
 # least _CUTS_TO_GIVE_UP of its requests, and on at least _CUTS_PER_PAGE_TO_GIVE_UP
 # requests for every page it downloaded. archive.org once reset 312 requests
@@ -80,7 +96,8 @@ _THROTTLE_ERRORS = (
 # against hundreds of pages already downloaded.
 # The same rule ends a scan whose pages archive.org says it does not serve
 # (services/refusals.py): nothing is wrong with this server, but the pages left
-# would get the same answer.
+# would get the same answer. And one whose requests do not leave this machine
+# (not_reached): its DNS or its network is down.
 _CUTS_TO_GIVE_UP = 10
 _CUTS_PER_PAGE_TO_GIVE_UP = 10
 
@@ -135,7 +152,7 @@ async def drain_body(content, cap: int = _DRAIN_MAX_BYTES) -> None:
 # codecs, and the label comes from the archived page: "idna" or
 # "unicode_escape" on ten megabytes is not something to run on request.
 _PAGE_ENCODINGS = frozenset({
-    "utf-8", "ascii", "cp1252", "mac-roman",
+    "utf-8", "ascii", "cp1252", "mac-roman", "mac-cyrillic",
     "iso8859-1", "iso8859-2", "iso8859-3", "iso8859-4", "iso8859-5",
     "iso8859-6", "iso8859-7", "iso8859-8", "iso8859-9", "iso8859-10",
     "iso8859-13", "iso8859-14", "iso8859-15", "iso8859-16",
@@ -157,6 +174,19 @@ _META_CHARSET_RE = re.compile(
 )
 _META_SCAN_BYTES = 4096
 _HIGH_BYTES = bytes(range(0x80, 0x100))
+_HIGH_RUN_RE = re.compile(rb"[\x80-\xff]{3,}")
+# Labels browsers accept and Python does not.
+_OLD_LABELS = {
+    "windows-31j": "cp932", "windows-874": "cp874", "dos-874": "cp874", "windows-949": "cp949", "ksc_5601": "cp949",
+    "ks_c_5601-1989": "cp949", "x-mac-cyrillic": "mac-cyrillic", "x-mac-ukrainian": "mac-cyrillic",
+    "mac": "mac-roman", "csmacintosh": "mac-roman", "koi": "koi8-r", "koi8": "koi8-r", "koi8-ru": "koi8-u",
+    "iso-8859-8-i": "iso8859-8", "gb_2312-80": "gb18030", "x-x-big5": "big5", "cn-big5": "big5",
+}
+# The encoding browsers use for a label narrower than what the pages hold: ㈱
+# and ① are in Windows' Shift_JIS and not in the standard one.
+_WIDER = {"shift_jis": "cp932", "gb2312": "gb18030", "gbk": "gb18030", "euc_kr": "cp949", "iso8859-9": "cp1254",
+          "tis-620": "cp874", "iso8859-11": "cp874"}
+_UNDECLARED_BYTES = 200_000
 
 
 def _page_encoding(label: str | None) -> str | None:
@@ -164,11 +194,45 @@ def _page_encoding(label: str | None) -> str | None:
     missing, unknown, or not one a page is decoded with."""
     if not label:
         return None
-    try:
-        name = codecs.lookup(label.strip().lower()).name
-    except (LookupError, ValueError):
+    label = label.strip().lower()
+    # "x-sjis", "x-euc-jp", "x-mac-roman": the names of the years before the
+    # registered ones, that browsers still know.
+    for known in (_OLD_LABELS.get(label, label), label.removeprefix("x-")):
+        try:
+            name = codecs.lookup(known).name
+        except (LookupError, ValueError):
+            continue
+        name = _WIDER.get(name, name)
+        if name in _PAGE_ENCODINGS:
+            return name
+    return None
+
+
+def _undeclared(raw) -> str | None:
+    """The encoding of a page that declares none (or UTF-8, which its bytes
+    belie) and is not UTF-8, when its bytes say it is not a Western one:
+    there, an accent stands alone between two unaccented letters; elsewhere
+    whole words are made of high bytes. Japanese is told by five different
+    hiragana, Russian by eight different Cyrillic letters, one of them a
+    capital (Hebrew's letters fall where Russian has its small ones), and
+    the vowels and common consonants a Russian text is made of."""
+    raw = bytes(raw[:_UNDECLARED_BYTES])
+    high = len(raw) - len(raw.translate(None, _HIGH_BYTES))
+    if high < 20 or sum(map(len, _HIGH_RUN_RE.findall(raw))) * 2 < high:
         return None
-    return name if name in _PAGE_ENCODINGS else None
+    for name in ("euc_jp", "cp932"):
+        text = raw.decode(name, "replace")
+        found = [c for c in text if "\u3041" <= c <= "\u3096"]
+        if (len(set(found)) >= 5 and len(found) * 10 >= sum(1 for c in text if c > "\x7f")
+                and text.count("\ufffd") * 50 <= len(text)):
+            return name
+    share = {}
+    for name in ("cp1251", "koi8-r"):
+        letters = [c for c in raw.decode(name, "replace") if "\u0410" <= c <= "\u044f"]
+        russian = len(set(letters)) >= 8 and any(c <= "\u042f" for c in letters)
+        share[name] = sum(1 for c in letters if c in "оеаинтсрвл") / high if russian else 0
+    best = max(share, key=share.get)
+    return best if share[best] >= 0.4 else None
 
 
 def _mostly_utf8(raw) -> str | None:
@@ -194,7 +258,8 @@ def decode_html(raw, content_type: str | None = None) -> tuple[str, str]:
 
     In order: a byte-order mark; the charset of the original Content-Type
     header; the charset the document declares in its first bytes; then UTF-8
-    if the bytes are UTF-8, and Windows-1252 otherwise. A declaration is not
+    if the bytes are UTF-8, Japanese or Russian when the bytes leave no doubt
+    (_undeclared), and Windows-1252 otherwise. A declaration is not
     believed against the bytes: a body that is well-formed UTF-8 with
     multi-byte characters is UTF-8 whatever was declared (a server-wide
     "charset=ISO-8859-1" on UTF-8 pages is a classic), and a page declared
@@ -216,9 +281,8 @@ def decode_html(raw, content_type: str | None = None) -> tuple[str, str]:
         if text.isascii():
             # Seven-bit bytes only: UTF-8 reads them right, unless they are an
             # escape-based encoding such as ISO-2022-JP.
-            for name in declared:
-                if name == "iso2022_jp":
-                    return raw.decode(name, "replace"), name
+            if "iso2022_jp" in declared or b"\x1b$B" in raw or b"\x1b$@" in raw:
+                return raw.decode("iso2022_jp", "replace"), "iso2022_jp"
         return text, "utf-8"
     for name in declared:
         if name is None:
@@ -237,6 +301,9 @@ def decode_html(raw, content_type: str | None = None) -> tuple[str, str]:
     text = _mostly_utf8(raw)
     if text is not None:
         return text, "utf-8"
+    name = _undeclared(raw) if all(d in (None, "utf-8") for d in declared) else None
+    if name is not None:
+        return raw.decode(name, "replace"), name
     return raw.decode("cp1252", "replace"), "windows-1252"
 
 
@@ -363,6 +430,17 @@ def _is_connection_refused(exc: BaseException) -> bool:
     drop. aiohttp wraps the OS error on ClientConnectorError.os_error."""
     err = getattr(exc, "os_error", None) or exc
     return isinstance(err, ConnectionRefusedError) or getattr(err, "errno", None) == 111
+
+def not_reached(exc: BaseException) -> bool:
+    """True when the request never reached archive.org from this machine: the
+    name did not resolve, or there is no network here (errno 101). Neither is
+    an answer of archive.org, nor a sign of a block. "No route to host" (113)
+    is left out: a firewall on the way can answer it too."""
+    if isinstance(exc, aiohttp.ClientConnectorDNSError):
+        return True
+    err = getattr(exc, "os_error", None) or exc
+    return getattr(err, "errno", None) == errno.ENETUNREACH
+
 
 class _Limiter:
     """A semaphore whose size can change while it is held.
@@ -522,7 +600,7 @@ async def _collect(tasks: list, deadline: float | None, stats: dict | None,
 
 async def scrape_snapshots(
     snapshots: list[dict], job_id: str, on_page=None, stats: dict | None = None,
-    deadline: float | None = None,
+    deadline: float | None = None, already: int = 0,
 ) -> list[dict]:
     """Scrape the selected archived pages.
 
@@ -551,7 +629,11 @@ async def scrape_snapshots(
     `deadline`, if given, is a time.monotonic() instant past which the scrape
     stops the same way the budget does. The pipeline derives it from the scan
     timeout, so a long scan keeps what it fetched instead of being killed by
-    that timeout with nothing saved. The earlier of the two wins."""
+    that timeout with nothing saved. The earlier of the two wins.
+
+    `already`: pages the scan asked for in an earlier round of the same
+    download (services/same_content.py), counted in the step it publishes,
+    which went back from "9/9" to "1/1" otherwise."""
     if stats is not None:
         stats.update({"budget_exhausted": False, "dropped": 0, "requested": len(snapshots),
                       "requests": 0, "connections": 0, "redated": 0})
@@ -586,7 +668,7 @@ async def scrape_snapshots(
     # the scan stopped asking (see _CUTS_TO_GIVE_UP). Per scan: another scan
     # running at the same time keeps its own count.
     # "why" is the error of the pages it did not ask for.
-    _cuts = {"cut": 0, "excluded": 0, "ok": 0, "given_up": False, "why": "abandoned"}
+    _cuts = {"cut": 0, "excluded": 0, "unreachable": 0, "ok": 0, "given_up": False, "why": "abandoned"}
 
     def _abandoned(snap: dict) -> dict:
         return {"timestamp": snap["timestamp"], "url": snap["url"],
@@ -597,11 +679,12 @@ async def scrape_snapshots(
         if (not _cuts["given_up"] and _cuts[kind] >= _CUTS_TO_GIVE_UP
                 and _cuts[kind] >= _CUTS_PER_PAGE_TO_GIVE_UP * _cuts["ok"]):
             _cuts["given_up"] = True
-            _cuts["why"] = "excluded" if kind == "excluded" else "abandoned"
+            _cuts["why"] = kind if kind in ("excluded", "unreachable") else "abandoned"
             logger.warning(
                 "archive.org {} {} requests of job {} for {} pages "
                 "downloaded: not asking for the pages left",
-                "answered 'excluded' to" if kind == "excluded" else "cut or refused",
+                {"excluded": "answered 'excluded' to",
+                 "unreachable": "could not be reached for"}.get(kind, "cut or refused"),
                 _cuts[kind], job_ref(job_id), _cuts["ok"],
             )
 
@@ -655,11 +738,12 @@ async def scrape_snapshots(
         if remaining > 0:
             await asyncio.sleep(remaining)
 
-    def _set_global_pause(seconds: float) -> None:
+    def _set_global_pause(seconds: float, reason: str = "own") -> None:
         # Kept by the rate governor, where every request takes its token: a
         # pause kept here was seen once by each page, before it queued for a
-        # slot, and the pages already queued left during it.
-        archive_rate.hold(seconds)
+        # slot, and the pages already queued left during it. `reason`: see
+        # archive_rate.hold.
+        archive_rate.hold(seconds, reason)
 
     async def _wait_for_go() -> None:
         """Hold a page back, its scan slot taken, until a request may be sent:
@@ -704,7 +788,9 @@ async def scrape_snapshots(
         a shared Retry-After wait.
         """
         jittered = wait + random.uniform(0, wait * 0.2)
-        _set_global_pause(jittered)
+        # Most often the pause a 429 has just set, a little longer: still
+        # the one archive.org asked for.
+        _set_global_pause(jittered, archive_rate.hold_reason() or "own")
         await asyncio.sleep(jittered)
 
     async def fetch_one(
@@ -841,7 +927,7 @@ async def scrape_snapshots(
                             # The pause starts now, not once this task has
                             # left its slot, and the rate comes down as on a
                             # refusal: a 429 used to leave it climbing.
-                            _set_global_pause(wait)
+                            _set_global_pause(wait, "asked")
                             archive_rate.report_refusal()
                         elif status in (404, 410):
                             archive_health.record_response()
@@ -854,7 +940,7 @@ async def scrape_snapshots(
                                 wait = min(wait, _RETRY_AFTER_CAP_SECONDS)
                                 # Asked to wait: same as a 429, and on the
                                 # last try too, which used to pause nothing.
-                                _set_global_pause(wait)
+                                _set_global_pause(wait, "asked")
                                 archive_rate.report_refusal()
                             else:
                                 wait = 3 * (attempt + 1)
@@ -976,57 +1062,94 @@ async def scrape_snapshots(
                     }
                     break
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-                    is_throttle = isinstance(exc, _THROTTLE_ERRORS)
-                    kind = archive_events.classify_exception(exc)
-                    # A refusal and a mid-flight drop are counted apart: only the
-                    # first says this IP is being rejected, and it is the number
-                    # a rollback decision reads.
-                    await archive_events.record(
-                        kind, endpoint="replay",
-                        elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
-                        rate_at_event=archive_rate.current_rate_per_minute(),
-                    )
-                    logger.debug(
-                        "Scrape failed for {} (attempt {}/{}): {}",
-                        url, attempt + 1, 1 + max_retries, exc,
-                    )
-                    if _is_connection_refused(exc):
-                        logger.warning(
-                            "archive.org REFUSED the connection for {} (errno 111) "
-                            "- adaptive_rate={}/min. Backing off + feeding the breaker.",
-                            url, archive_rate.current_rate_per_minute(),
+                    if _unreadable(exc):
+                        # archive.org answered, with what this client cannot
+                        # read: the same on every try, and no sign of a
+                        # throttle. It was asked four times, fed the breaker
+                        # and the pauses, and counted as a cut connection.
+                        await archive_events.record(
+                            "unreadable", endpoint="replay",
+                            elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
+                            rate_at_event=archive_rate.current_rate_per_minute(),
                         )
-                        # Our IP is being refused: this is a block, not a blip.
-                        # Halve the adaptive rate at once, feed the hard-block
-                        # breaker, and stop immediately - retrying only confirms
-                        # the block and deepens it.
-                        archive_rate.report_refusal()
-                        archive_health.record_hard_block()
+                        archive_health.record_response()
+                        logger.debug("Answer for {} could not be read: {}", url, exc)
                         result = {
                             "timestamp": snap["timestamp"], "url": snap["url"],
-                            "html": None, "error": "blocked",
+                            "html": None, "error": "unreadable",
                         }
                         break
-                    if is_throttle:
-                        # Connection drop / stall = archive.org throttling us.
-                        # Feed the breaker and back off hard + globally so every
-                        # worker slows down together, exactly like a 429.
-                        archive_health.record_failure()
-                        _rate_limit_hits["count"] += 1
-                        _delay_state["min"] = min(_delay_state["min"] * 2, 2.0)
-                        _delay_state["max"] = min(_delay_state["max"] * 2, 4.0)
-                        # Now, and on the last try too: the pause is for
-                        # every page, not only for this one's next try.
-                        _set_global_pause(8 * (attempt + 1))
-                        if kind == "conn_reset":
-                            _count_cut()
-                    if attempt >= max_retries:
-                        result = {
-                            "timestamp": snap["timestamp"], "url": snap["url"],
-                            "html": None, "error": "conn" if is_throttle else "client",
-                        }
-                        break
-                    wait = (8 * (attempt + 1)) if is_throttle else (3 * (attempt + 1))
+                    if not_reached(exc):
+                        # Nothing reached archive.org: no incident and no
+                        # breaker. Tried again after the same wait, a pause of
+                        # every page like the others, a name that failed to
+                        # resolve for a moment comes back. Every try counts,
+                        # as a cut does (_CUTS_TO_GIVE_UP): counted on its
+                        # last one only, it came after the first three tries
+                        # of every page, and a machine without DNS kept its
+                        # scan until the deadline. Said apart from cuts.
+                        logger.debug("archive.org not reached for {} (attempt {}/{}): {}",
+                                     url, attempt + 1, 1 + max_retries, exc)
+                        _count_cut("unreachable")
+                        if attempt >= max_retries:
+                            result = {
+                                "timestamp": snap["timestamp"], "url": snap["url"],
+                                "html": None, "error": "unreachable",
+                            }
+                            break
+                        wait = 8 * (attempt + 1)
+                    else:
+                        is_throttle = isinstance(exc, _THROTTLE_ERRORS)
+                        kind = archive_events.classify_exception(exc)
+                        # A refusal and a mid-flight drop are counted apart: only the
+                        # first says this IP is being rejected, and it is the number
+                        # a rollback decision reads.
+                        await archive_events.record(
+                            kind, endpoint="replay",
+                            elapsed_ms=int((time.monotonic() - _attempt_start) * 1000),
+                            rate_at_event=archive_rate.current_rate_per_minute(),
+                        )
+                        logger.debug(
+                            "Scrape failed for {} (attempt {}/{}): {}",
+                            url, attempt + 1, 1 + max_retries, exc,
+                        )
+                        if _is_connection_refused(exc):
+                            logger.warning(
+                                "archive.org REFUSED the connection for {} (errno 111) "
+                                "- adaptive_rate={}/min. Backing off + feeding the breaker.",
+                                url, archive_rate.current_rate_per_minute(),
+                            )
+                            # Our IP is being refused: this is a block, not a blip.
+                            # Halve the adaptive rate at once, feed the hard-block
+                            # breaker, and stop immediately - retrying only confirms
+                            # the block and deepens it.
+                            archive_rate.report_refusal()
+                            archive_health.record_hard_block()
+                            result = {
+                                "timestamp": snap["timestamp"], "url": snap["url"],
+                                "html": None, "error": "blocked",
+                            }
+                            break
+                        if is_throttle:
+                            # Connection drop / stall = archive.org throttling us.
+                            # Feed the breaker and back off hard + globally so every
+                            # worker slows down together, exactly like a 429.
+                            archive_health.record_failure()
+                            _rate_limit_hits["count"] += 1
+                            _delay_state["min"] = min(_delay_state["min"] * 2, 2.0)
+                            _delay_state["max"] = min(_delay_state["max"] * 2, 4.0)
+                            # Now, and on the last try too: the pause is for
+                            # every page, not only for this one's next try.
+                            _set_global_pause(8 * (attempt + 1))
+                            if kind == "conn_reset":
+                                _count_cut()
+                        if attempt >= max_retries:
+                            result = {
+                                "timestamp": snap["timestamp"], "url": snap["url"],
+                                "html": None, "error": "conn" if is_throttle else "client",
+                            }
+                            break
+                        wait = (8 * (attempt + 1)) if is_throttle else (3 * (attempt + 1))
 
             # Slot released. do the back-off outside so others can progress.
             # No back-off for a retry that will not be sent.
@@ -1059,7 +1182,7 @@ async def scrape_snapshots(
             # With the count, how much of it cost no request: the pace of the
             # pages from disk says nothing of that of the pages still to ask for.
             await store.update_job(
-                job_id, progress=progress, step=f"Scraping page {completed}/{total}",
+                job_id, progress=progress, step=f"Scraping page {already + completed}/{already + total}",
                 **({} if kept is None else {"pages_from_cache": _from_cache["n"]}),
             )
 
@@ -1109,7 +1232,8 @@ async def scrape_snapshots(
     trace.on_connection_create_end.append(_count_connection)
 
     async with aiohttp.ClientSession(timeout=timeout, connector=connector, headers=headers,
-                                     trace_configs=[trace]) as session:
+                                     trace_configs=[trace], max_line_size=HEADER_LINE_MAX,
+                                     max_field_size=HEADER_LINE_MAX) as session:
         no_silent_retry(session)
         # Started in spread order (pages queue at the semaphore in the order
         # their tasks start), kept in snapshot order for _collect.

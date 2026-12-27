@@ -10,7 +10,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from config import settings
-from db import init_db, save_job, set_published
+from db import init_db, save_job
 from main import app
 from store import store
 
@@ -200,19 +200,17 @@ async def test_export_json_404_unknown(client):
 
 
 @pytest.mark.anyio
-async def test_local_scans_lists_all_published_and_private():
-    # Solo/self-hosted "My scans" must list EVERY scan, not just published ones.
+async def test_local_scans_lists_every_scan():
+    # Solo/self-hosted "My scans" must list EVERY scan.
     from db import list_recent_scans, save_job
     now = datetime.now(timezone.utc)
     await save_job(url_id="pubd", domain="a.com", client_ip="1.1.1.1", created_at=now,
                    expires_at=now + timedelta(days=7), status="completed", meta={}, results={})
     await save_job(url_id="priv", domain="b.com", client_ip="1.1.1.1", created_at=now,
                    expires_at=now + timedelta(days=7), status="completed", meta={}, results={})
-    from db import set_published
-    await set_published("pubd", True)
     scans = await list_recent_scans()
     ids = {s["url_id"] for s in scans}
-    assert {"pubd", "priv"} <= ids          # both, published or not
+    assert {"pubd", "priv"} <= ids
     # The My-scans list carries the timing fields the history page renders.
     assert all("created_at" in s and "completed_at" in s for s in scans)
 
@@ -366,7 +364,6 @@ async def test_index_defaults_blob_escapes_script_breakout(client, monkeypatch):
     monkeypatch.setattr(settings, "instance_name", "</script><img src=x onerror=alert(1)>")
     html = (await client.get("/")).text
     assert "</script><img" not in html
-    assert "onerror=alert(1)" not in html.split("__WT_DEFAULTS__=")[1].split("</script>")[0] or True
     assert "\\u003c/script\\u003e" in html
 
 

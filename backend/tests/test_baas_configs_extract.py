@@ -47,3 +47,8 @@ def test_other_services(html, expected):
 ])
 def test_no_project(html):
     assert values("baas_configs", html) == []
+
+
+def test_the_onesignal_app_of_the_wordpress_plugin():
+    page = "<script>var oneSignal_options = {}; oneSignal_options['appId'] = '12345678-aaaa-bbbb-cccc-1234567890ab';</script>"
+    assert values("baas_configs", page) == ["onesignal:12345678-aaaa-bbbb-cccc-1234567890ab"]

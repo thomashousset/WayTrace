@@ -172,11 +172,19 @@ class TestTrackerPatterns:
     def test_ga4(self):
         # Real GA4 IDs are always exactly 10 base36 chars after "G-".
         assert TRACKER_PATTERNS["GA4"].search("G-1JG9C4QQK8")
-        assert TRACKER_PATTERNS["GA4"].search("G-ABCDEFGHIJ")
+        # Letters only: after a quote or "=", not as a word of a text.
+        assert TRACKER_PATTERNS["GA4"].search("gtag('config', 'G-ABCDEFGHIJ')")
+        assert TRACKER_PATTERNS["GA4"].search("?id=G-ABCDEFGHIJ")
+        assert not TRACKER_PATTERNS["GA4"].search("G-ABCDEFGHIJ")
+        assert not TRACKER_PATTERNS["GA4"].search("Disque G-TECHNOLOGY 4 To")
         assert not TRACKER_PATTERNS["GA4"].search("G-short")
         # 8 chars too short, 11 chars too long under the tightened bound.
         assert not TRACKER_PATTERNS["GA4"].search("G-12345678")
         assert not TRACKER_PATTERNS["GA4"].search("G-12345678901")
+
+    def test_google_ads_is_not_the_end_of_a_word(self):
+        assert TRACKER_PATTERNS["Google_Ads"].search("gtag('config','AW-934712658')")
+        assert not TRACKER_PATTERNS["Google_Ads"].search("ref RAW-123456789")
 
     def test_hotjar(self):
         # Hotjar site IDs are 5-8 digits; bound aligns with analytics_ids.

@@ -242,3 +242,44 @@ async def no_english_in_french(p):
         await p.run("() => document.querySelectorAll('#wt-main details').forEach(d => { d.open = true; })")
         left = await p.run(_ENGLISH)
         p.check(not left, f"{route}: in English: {left[:5]}")
+
+
+@journey(langs=("en", "fr"))
+async def page_text_addresses(p):
+    """A word of the text of the pages: every page counted, each address dated, one opened on its captures."""
+    await p.open("/s/{report}?view=text")
+    await p.fill("#pagesearch-input", "Partenaires")
+    await p.press("Enter")
+    await p.see("#pagesearch-results .ps-row")
+    rows = await p.run("() => [...document.querySelectorAll('#pagesearch-results .ps-row')].map(r => [...r.cells].map(c => c.textContent.trim()))")
+    total = sum(int(r[1]) for r in rows)
+    said = await p.text("#pagesearch-results .ps-count")
+    p.check(said == p.say(f"{total} pages, {len(rows)} addresses", f"{total} pages, {len(rows)} adresses"), f"every page and every address is counted: {said}")
+    p.check(total > 50, f"more pages than the 50 excerpts of the answer ({total})")
+    p.check([r[2] for r in rows] == sorted(r[2] for r in rows), "the oldest address first")
+    p.check(all(r[2] <= r[3] for r in rows), "each address from its first capture to its last")
+    labels = [r[0] for r in rows]
+    p.check(len(set(labels)) == len(labels), f"one line per address, whatever its forms: {sorted(x for x in labels if labels.count(x) > 1)[:5]}")
+    await p.covered("#r2-pagesearch")
+    await p.shot("addresses")
+    at = max(range(len(rows)), key=lambda i: int(rows[i][1]))
+    await p.click("#pagesearch-results .ps-open", nth=at)
+    await p.see("#pagesearch-results .ps-caps .ps-hit mark")
+    dates = await p.texts("#pagesearch-results .ps-caps .ps-hit-date")
+    p.check(len(dates) == int(rows[at][1]), f"the address opens on each of its captures ({len(dates)} of {rows[at][1]})")
+    p.check(dates == sorted(dates) and dates[:1] == [rows[at][2]] and dates[-1:] == [rows[at][3]], "by date, from the first of the table to the last")
+    links = await p.run("() => [...document.querySelectorAll('#pagesearch-results .ps-caps .ps-hit')].map(a => a.href)")
+    p.check(links and all(h.startswith("https://web.archive.org/web/") for h in links), "each opens its capture")
+    p.check(await p.run("i => document.querySelectorAll('#pagesearch-results .ps-open')[i].getAttribute('aria-expanded')", at) == "true", "the line says it is open")
+    await p.shot("opened")
+    await p.run("i => document.querySelectorAll('#pagesearch-results .ps-open')[i].focus()", at)
+    await p.press("Enter")
+    p.check(not await p.count("#pagesearch-results .ps-caps .ps-hit"), "the keyboard folds it again")
+    await p.press("Enter")
+    asked = await p.js("performance.getEntriesByType('resource').filter(e => /\\/search\\?.*&url=/.test(e.name)).length")
+    p.check(await p.count("#pagesearch-results .ps-caps .ps-hit") == len(dates) and asked == 1, f"and opens it, without asking twice ({asked})")
+    # Another report opened in the page: the words and the table of this one
+    # are not about it.
+    await p.open("/s/{report2}?view=text")
+    p.check(await p.value("#pagesearch-input") == "" and not await p.count("#pagesearch-results .ps-row"),
+            "another report starts with no search of the last one")

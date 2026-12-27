@@ -16,6 +16,7 @@ from selectolax.parser import HTMLParser
 from .helpers import update_entity
 from .patterns import (
     CMS_CLASS_INDICATORS,
+    CMS_OWN_PATHS,
     SCRIPT_TECH_PATTERNS,
     TECH_COMMENT_RE,
 )
@@ -57,18 +58,48 @@ def _foreign_link(node, href: str, domain: str) -> bool:
     lower = href.lower()
     if not any(ind in lower for ind in CMS_CLASS_INDICATORS):
         return False                      # nothing in it to count anyway
-    parsed = urlparse(href.strip())
-    host = (parsed.hostname or "").lower()
-    if not host:
+    return foreign_host(href, domain) and not _POWERED_BY_RE.search(_text_before(node))
+
+
+def foreign_host(url: str, domain: str) -> bool:
+    """``url`` is on another site than the target: not relative, not on its
+    hosts, nor one of theirs under another name (above)."""
+    try:
+        parsed = urlparse(url.strip())
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    if not host or not domain:
         return False                      # relative: the target itself
     if _is_target_host(host, domain):
         return False
     first_segment = parsed.path.lstrip("/").split("/", 1)[0].lower()
     if first_segment and _is_target_host(first_segment, domain):
         return False
-    if host.split(".", 1)[0] == domain.split(".", 1)[0]:
-        return False
-    return not _POWERED_BY_RE.search(_text_before(node))
+    return host.split(".", 1)[0] != domain.split(".", 1)[0]
+
+
+def _names_cms(indicator: str, attrs: dict, href: str | None, blob: str, domain: str = "") -> bool:
+    """Whether the attributes of a node say the page runs this CMS. "drupal"
+    and "joomla" are words: only at the start of a class or an id
+    (joomla-script-options, not the icon fa-joomla), in the host of a link
+    (a credit to joomla.org), or in a path of their own on the target (the
+    PDF of another Drupal site, linked or shown, is that site's)."""
+    own = CMS_OWN_PATHS.get(indicator)
+    if own is None:
+        return indicator in blob
+    names = (attrs.get("class") or "").lower().split() + [(attrs.get("id") or "").lower()]
+    if any(name.startswith(indicator) for name in names):
+        return True
+    for url in (href, attrs.get("src")):
+        if url:
+            try:
+                host = (urlparse(url.strip()).hostname or "").lower()
+            except ValueError:
+                host = ""
+            if indicator in host or (own.search(url.lower()) and not foreign_host(url, domain)):
+                return True
+    return False
 
 
 def _text_before(node, limit: int = 60) -> str:
@@ -97,10 +128,14 @@ def extract_technologies(
         # ("(?<!\s)") and is not shared between two repeats: written as
         # \s*(?:[,;]|\s+and\s+)\s*, a generator tag holding a long run of
         # spaces took cubic time (3 s for 2000 spaces, minutes for 8000).
+        # "Joomla! 1.5 - Open Source Content Management", "Powered by Slider
+        # Revolution 6.5.8 - responsive, Mobile-Friendly Slider Plugin for
+        # WordPress with comfortable drag and drop interface.": the tagline
+        # after " - " is not a list of names, nor is "Powered by" one.
+        content = re.sub(r"^(?:powered|generated) by\s+", "", content.split(" - ", 1)[0], flags=re.I)
         for chunk in re.split(r"(?:(?<!\s)\s+)?[,;]\s*|(?<!\s)\s+and(?=\s)\s*", content):
-            # "Joomla! 1.5 - Open Source Content Management": the brand's "!"
-            # and the tagline after " - " are not part of the name.
-            chunk = re.sub(r"(?<=\w)!", "", chunk.split(" - ", 1)[0]).strip()
+            # The brand's "!" is not part of the name.
+            chunk = re.sub(r"(?<=\w)!", "", chunk).strip()
             if not chunk:
                 continue
             # Split off trailing semver-ish version: "WP Rocket 3.17.1.4".
@@ -130,12 +165,13 @@ def extract_technologies(
             # URL/UA punctuation.
             if not re.match(r"^[A-Za-z][A-Za-z0-9.+\- ]*$", tech):
                 continue
-            if version is not None and not re.match(r"^v?\d", version):
-                version = None
             tech = _TECH_ALIASES.get(tech.lower(), tech)
+            # No version: the first page read gave its own to the whole
+            # period. Each version of a CMS and of its known extensions is a
+            # finding of cms_components, with a period of its own.
             update_entity(
                 accum["technologies"], tech.lower(), month,
-                {"technology": tech, "version": version},
+                {"technology": tech, "version": None},
             )
 
     for match in TECH_COMMENT_RE.finditer(raw_text):
@@ -168,7 +204,7 @@ def extract_technologies(
             tech_key = tech.lower()
             if tech_key in seen_cms:
                 continue
-            if indicator in blob:
+            if _names_cms(indicator, attrs, href, blob, domain):
                 seen_cms.add(tech_key)
                 update_entity(
                     accum["technologies"], tech_key, month,

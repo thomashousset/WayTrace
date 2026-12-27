@@ -10,6 +10,7 @@ Three keyboard defects of the shell, each invisible to a mouse user:
   did not know and showed "Page not found".
 - The Scan button of the bar styled keyboard focus exactly like no focus.
 """
+import json
 import re
 from pathlib import Path
 
@@ -84,3 +85,31 @@ def test_the_scan_button_shows_keyboard_focus():
     for rule in re.findall(r"[^{}]*\.nav-scan-btn[^{}]*:focus[^{}]*\{[^}]*\}", CSS):
         assert "outline: none" not in rule and "outline: 0" not in rule, rule
     assert not re.search(r"\.nav-scan-btn:focus,\s*\.nav-scan-btn:focus-visible", CSS)
+
+
+# The page itself, under Node: the dialog guard of navigate().
+from tests.node_page import needs_node, page  # noqa: E402
+
+_FOCUS_SETUP = (
+    "window.__focused = 0;"
+    " document.querySelector('.home-search-input').focus = () => { window.__focused++; };"
+    # As in the real page: no element carries the classes the guard once looked for.
+    " const _qs = document.querySelector; document.querySelector = s => /auth/.test(s) ? null : _qs(s);"
+)
+
+
+@needs_node
+def test_home_takes_the_focus_when_no_dialog_is_open():
+    out = page(f"page.run({json.dumps(_FOCUS_SETUP)}); page.run(\"navigate('#/')\");"
+               " out.focused = page.run('window.__focused');")
+    assert out["focused"] == 1
+
+
+@needs_node
+def test_an_open_dialog_keeps_the_focus_when_the_page_goes_home():
+    # The sign-in wall opens and sends the visitor home at the same time: the
+    # letters of the address went into the search field behind the dialog.
+    out = page(f"page.run({json.dumps(_FOCUS_SETUP)});"
+               " page.run(\"wtDialogOpened(document.getElementById('auth-overlay'), () => {}, '#auth-email'); navigate('#/')\");"
+               " out.focused = page.run('window.__focused');")
+    assert out["focused"] == 0

@@ -9,7 +9,6 @@
 
 # Local state / dev artefacts
 backend/data/
-!backend/data/extensions.txt
 *.db
 *.db-journal
 *.db-wal

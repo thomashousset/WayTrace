@@ -9,7 +9,8 @@ unprocessed.
 
 Code shown on purpose is not a leak: a tutorial escapes it (``&lt;?php``,
 which never matches), and code inside ``<textarea>``, ``<xmp>``,
-``<script>`` or ``<style>`` is skipped. A short ``<?`` tag counts only with a
+``<script>``, ``<style>``, ``<pre>``, ``<code>`` or ``<blockquote>`` is
+skipped: a browser shows ``<%`` as it is, so a tutorial need not escape it. A short ``<?`` tag counts only with a
 code token after it, so ``<?xml`` and prose do not. A literal assigned to a
 variable named like a password is masked in the snippet kept.
 """
@@ -23,7 +24,7 @@ from .helpers import update_entity
 from .registry import KEY, CategorySpec, Rule
 
 # Where code is shown on purpose: the content of these elements is skipped.
-_RAW_ELEMENTS = ("textarea", "xmp", "script", "style")
+_RAW_ELEMENTS = ("textarea", "xmp", "script", "style", "pre", "code", "blockquote")
 # How much code after an opening tag is read, at most.
 _MAX_CODE = 2000
 _SNIPPET = 300
@@ -89,8 +90,14 @@ def _raw_spans(text: str) -> list[tuple[int, int]]:
                 break
             spans.append((i, end))
             i = low.find(opening, end)
-    spans.sort()
-    return spans
+    # One span per passage: a <code> in a <pre> would hide the <pre> from _inside.
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 def _inside(spans: list[tuple[int, int]], starts: list[int], pos: int) -> bool:
@@ -200,8 +207,8 @@ CATEGORY = CategorySpec(
     extract=extract_source_code_leaks,
     rules=(
         Rule("LEAK", "{count} block(s) of server code served unprocessed",
-             "The server sent its source instead of running it: read the archived copy for credentials, paths "
-             "and data sources, and check whether they still work", where=_is_leak,
+             "The server sent its source instead of running it: the archived copy shows its credentials, paths "
+             "and data sources", where=_is_leak,
              key="leak.source_code_leaks"),
         Rule("PIVOT", "{count} server-side include(s) left unprocessed",
              "Each names a file on the server; its path shows the layout of the site",

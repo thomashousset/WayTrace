@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable
 
-from services.extractor.finalize import ALL_CATEGORIES
+from services.extractor.finalize import ALL_CATEGORIES, live_view
 
 # Rows at most in the answer of a running scan, asked for every second, and
 # in the meta of a stored one, listed fifty at a time: about 12 KB and 2 KB.
@@ -83,7 +83,11 @@ def _span(entry: object) -> tuple[object, object]:
     return (entry.get("first_seen"), entry.get("last_seen")) if isinstance(entry, dict) else (None, None)
 
 
-def _live_spans(accum: dict, other: dict | None):
+def _live_spans(accum: dict, other: dict | None, categories: list[str] | None = None):
+    # The values the report will have (live_view), not those it folds into
+    # others: the drawing and the count beside it agree.
+    accum = live_view(accum, categories)
+    other = live_view(other, categories) if other is not None else None
     for cat in ALL_CATEGORIES:
         mine = accum.get(cat) or {}
         theirs = (other or {}).get(cat) or {}
@@ -101,10 +105,12 @@ def _live_spans(accum: dict, other: dict | None):
 
 
 def live(accum: dict, other: dict | None = None,
-         bounds: tuple[object, object] = (None, None)) -> dict | None:
+         bounds: tuple[object, object] = (None, None),
+         categories: list[str] | None = None) -> dict | None:
     """The summary of a running scan, from its accumulator (and from the one
-    of the second archive, when the scan reads two)."""
-    return summary(_live_spans(accum, other), LIVE_ROWS, bounds)
+    of the second archive, when the scan reads two), limited to the
+    categories it asked for (None: all)."""
+    return summary(_live_spans(accum, other, categories), LIVE_ROWS, bounds)
 
 
 def stored(results: dict) -> dict | None:

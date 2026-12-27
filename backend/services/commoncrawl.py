@@ -638,22 +638,3 @@ async def read_index_shared(domain: str, **kwargs) -> dict:
 def reset_state_for_tests() -> None:
     _inflight.clear()
 
-
-def forget_files_sync(domain: str) -> int:
-    """Delete what is kept of this domain's Common Crawl index. cdx's
-    forget_domain does it already through the shared name prefix; here for
-    the tests and for a caller that wants Common Crawl's part only."""
-    removed = 0
-    prefix = f"{_safe(domain)}~cc-"
-    try:
-        for p in _cache_dir().iterdir():
-            if p.name.startswith(prefix):
-                try:
-                    p.unlink()
-                    removed += 1
-                except OSError:
-                    pass
-    except OSError:
-        pass
-    return removed
-

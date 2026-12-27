@@ -131,8 +131,14 @@ def read_report(text: str | bytes) -> dict:
 # Levels and presence
 # ---------------------------------------------------------------------------
 
-def finding_levels(results: dict) -> Callable[[str, str], str]:
-    """level(category, value) for the findings of one report.
+# The field that was the value of these categories, which the highlights of
+# a report saved before still name (_v2ValueBefore in frontend/app.js).
+_VALUE_BEFORE = {"endpoints": "path", "linked_documents": "url", "auth_providers": "pivot_url"}
+
+
+def finding_levels(results: dict) -> Callable[..., str]:
+    """level(category, value, before=None) for the findings of one report,
+    before being the value the finding had in an earlier version.
 
     The level a finding is shown with on the report page, by the same rule
     (v2BuildLegacyFindings in frontend/app.js): a highlight that lists values
@@ -160,8 +166,9 @@ def finding_levels(results: dict) -> Callable[[str, str], str]:
         elif cat not in blanket:
             blanket[cat] = level
 
-    def level(category: str, value: str) -> str:
-        found = by_value.get((category, value)) or blanket.get(category)
+    def level(category: str, value: str, before: str | None = None) -> str:
+        found = (by_value.get((category, value)) or (before is not None and by_value.get((category, before)))
+                 or blanket.get(category))
         return found if found in LEVELS else "BACKGROUND"
 
     return level
@@ -216,6 +223,13 @@ def proof_url(item: dict, table) -> str | None:
     scan gives its number when it read it, its address otherwise."""
     proof = item.get("proof")
     return proof if isinstance(proof, str) else capture_address(table, proof)
+
+
+def absent_before(item: dict, table) -> tuple[str | None, str | None]:
+    """(instant, address) of the last capture of its page read without the
+    value, when the scan proves where it appeared (appeared_after)."""
+    url = capture_address(table, item.get("appeared_after"))
+    return capture_time(url), url
 
 
 def capture_time(source_url) -> str | None:
@@ -283,15 +297,17 @@ def iter_findings(report: dict) -> Iterator[dict]:
             if value is None or value == "":
                 continue
             value = str(value)
+            before = item.get(_VALUE_BEFORE[cat]) if cat in _VALUE_BEFORE else None
             attrs = {k: v for k, v in item.items()
                      if k not in _ENVELOPE_FIELDS and v != value}
             source_url = item.get("source_url") or None
             occurrences = item.get("occurrences")
+            before_at, before_url = absent_before(item, table)
             yield {
                 "record": "finding",
                 "domain": domain,
                 "category": cat,
-                "level": level(cat, value),
+                "level": level(cat, value, str(before) if before else None),
                 "value": str(written_value(cat, item)),
                 "first_seen": _month(item.get("first_seen")),
                 "last_seen": _month(item.get("last_seen")),
@@ -314,6 +330,9 @@ def iter_findings(report: dict) -> Iterator[dict]:
                 # Common Crawl too; null on a Wayback-only scan.
                 "sources": item.get("sources") if isinstance(item.get("sources"), dict) else None,
                 "attrs": attrs,
+                # The capture of its page just before it appeared, without it.
+                "absent_before_at": before_at,
+                "absent_before_url": before_url,
             }
 
 

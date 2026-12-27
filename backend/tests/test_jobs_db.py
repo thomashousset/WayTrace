@@ -11,7 +11,6 @@ from db import (
     init_db,
     save_job,
     get_job_by_url_id,
-    set_published,
     delete_expired_jobs,
     expire_job_now,
 )
@@ -61,31 +60,6 @@ async def test_get_unknown_url_id_returns_none(db_ready):
 
 
 @pytest.mark.asyncio
-async def test_set_published_flips_flag(db_ready):
-    now = datetime.now(timezone.utc)
-    await save_job(
-        url_id="pub1", domain="x.com", client_ip="1.1.1.1",
-        created_at=now, expires_at=now + timedelta(days=7),
-        status="completed", meta={}, results={},
-    )
-    ok = await set_published("pub1", True)
-    assert ok is True
-    job = await get_job_by_url_id("pub1")
-    assert job["is_published"] == 1
-    assert job["published_at"] is not None
-
-    await set_published("pub1", False)
-    job = await get_job_by_url_id("pub1")
-    assert job["is_published"] == 0
-    assert job["published_at"] is None
-
-
-@pytest.mark.asyncio
-async def test_set_published_unknown_returns_false(db_ready):
-    assert await set_published("nope", True) is False
-
-
-@pytest.mark.asyncio
 async def test_delete_expired_only_removes_expired(db_ready):
     now = datetime.now(timezone.utc)
     await save_job(
@@ -121,23 +95,19 @@ async def test_expire_job_now_works(db_ready):
 
 
 @pytest.mark.asyncio
-async def test_save_overwrite_preserves_published_flag(db_ready):
+async def test_save_overwrite_updates_the_row(db_ready):
     now = datetime.now(timezone.utc)
     await save_job(
         url_id="x1", domain="x.com", client_ip="1.1.1.1",
         created_at=now, expires_at=now + timedelta(days=7),
         status="completed", meta={}, results={},
     )
-    await set_published("x1", True)
-    # Overwrite, published flag must NOT be reset
     await save_job(
         url_id="x1", domain="x.com", client_ip="2.2.2.2",
         created_at=now, expires_at=now + timedelta(days=7),
         status="completed", meta={"new": True}, results={"emails": []},
     )
     job = await get_job_by_url_id("x1")
-    assert job["is_published"] == 1
-    assert job["published_at"] is not None
     assert job["client_ip"] == "2.2.2.2"
     assert job["meta"]["new"] is True
 

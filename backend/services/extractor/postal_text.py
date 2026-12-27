@@ -27,15 +27,21 @@ _CITY = rf"([{UP}][{UP}{LOW}'’]{{1,30}}(?:[ \-](?:(?:sur|sous|en|de|du|des|la|
 # Between the street and the postcode: a line, a comma, a dash, a cell.
 _GAP = r"[ ,;\n\t\-–—|]{1,5}"
 
+# A word of a street name: also the day and the year of a date, "rue du 8 mai
+# 1945", "avenue du 11 novembre 1918".
+_STREET_W = rf"(?:{_W}|\d{{1,2}}(?:er)?|(?:1[789]|20)\d{{2}})"
+# "10-12 rue Haute": a range of numbers, written without spaces; "02 - 12 rue
+# Haute" after a phone is no range.
 _FRENCH_RE = re.compile(
-    rf"(?<![\w,.])(\d{{1,4}}(?:[ ,]{{0,2}}(?:bis|ter|quater|[A-D])\b)?,? (?:rue|avenue|av\.|boulevard|bd\.?|blvd|place|pl\.|chemin|ch\.|impasse|all[ée]es?|quai"
+    rf"(?<![\w,.])(?<!\d[\-/])(\d{{1,4}}(?:[\-/]\d{{1,4}})?(?:[ ,]{{0,2}}(?:bis|ter|quater|[A-D])\b)?,? (?:(?:rue|avenue|av\.|boulevard|bd\.?|blvd|place|pl\.|chemin|ch\.|impasse|all[ée]es?|quai"
     rf"|route|rte|cours|square|passage|faubourg|fbg|esplanade|rond-point|sentier|voie|ruelle|promenade|villa|cit[ée]|r[ée]sidence|hameau|lotissement"
-    rf"|parvis|mail|venelle|traverse|mont[ée]e)(?: {_W}){{1,8}}|(?:ZA|ZI|ZAC|Zone (?:artisanale|industrielle)|Lieu-dit|Lieudit)(?: {_W}){{1,6}}){_GAP}"
+    rf"|parvis|mail|venelle|traverse|mont[ée]e)(?: {_STREET_W}){{1,8}}|grande?[ \-]rue(?: {_W}){{0,6}})"
+    rf"|(?:ZA|ZI|ZAC|Zone (?:artisanale|industrielle)|Lieu-dit|Lieudit)(?: {_W}){{1,6}}){_GAP}"
     rf"(?:(?:BP|CS) ?\d{{1,6}}{_GAP})?(?:F-)?(\d{{5}}) {_CITY}", re.IGNORECASE)
 _GERMAN_RE = re.compile(
     rf"(?<![\w.])((?:{_CAP}[ \-]){{0,3}}(?:[{UP}][{LOW}{UP}]{{0,30}}(?:straße|strasse|str\.|weg|platz|allee|gasse|ring|damm|ufer|steig|markt|chaussee)"
     rf"|(?:Am|Im|An der|An den|Auf der|Auf dem|In der|Zum|Zur|Unter den)(?: {_W}){{1,3}}|(?:[{UP}][{LOW}]{{1,20}}[ \-])?(?:Straße|Strasse|Str\.|Weg|Platz|Allee))"
-    rf" \d{{1,4}}(?: ?[a-z]\b)?(?:[ \-–]{{1,3}}\d{{1,4}})?){_GAP}(?:DE?-|A-|CH-)?(\d{{5}}) {_CITY}")
+    rf" \d{{1,4}}(?: ?[a-z]\b)?(?:[ \-–]{{1,3}}\d{{1,4}})?){_GAP}(?:DE?-|A-|CH-)?(\d{{4,5}}) {_CITY}")
 _SPANISH_RE = re.compile(
     rf"(?<!\w)((?:calle|c/|avenida|avda\.?|av\.|plaza|pza\.?|paseo|p[ºo]\.?|camino|carretera|ctra\.?|ronda|traves[ií]a|glorieta|rambla|pol[ií]gono(?: industrial)?)"
     rf"(?: {_W}){{1,7}},? (?:n[º°.o]{{1,2}} ?|nave )?\d{{1,4}})(?:, [^\n\t,\d]{{0,12}}\d{{0,3}}[^\n\t,\d]{{0,8}}){{0,3}}{_GAP}(?:E-)?(\d{{5}}) {_CITY}", re.IGNORECASE)
@@ -50,6 +56,11 @@ _AMERICAN_RE = re.compile(
 # the patterns are tried around those only, on a text that ends shortly after.
 _POSTCODE_RE = re.compile(rf"\d(?<!\d\d)\d{{4}}(?!\d)(?: (?=[{UP}])|(?<= [A-Z]{{2}} \d{{5}}))")
 _BRITISH_CODE_RE = re.compile(r"[A-Z]{1,2}\d[\dA-Z]? \d[A-Z]{2}(?!\w)")
+# Austria and Switzerland have four digits: with A- or CH- in front anywhere,
+# alone on a site of theirs.
+_PREFIXED_CODE_RE = re.compile(rf"(?:(?<=\bA-)|(?<=\bCH-))\d{{4}}(?!\d)(?= [{UP}])")
+_FOUR_DIGIT_CODE_RE = re.compile(rf"(?:(?<=\bA-)|(?<=\bCH-)|(?<![\w\-]))\d{{4}}(?!\d)(?= [{UP}])")
+_FOUR_DIGIT_TLDS = ("at", "ch", "li")
 _BEFORE, _AFTER = 170, 90
 # Of one page: a listing of ten thousand shops keeps the first ones.
 _MAX_CODES = 3_000
@@ -75,11 +86,12 @@ def _clean(text: str) -> str:
     return " ".join(text.replace("\n", " ").replace("\t", " ").split()).strip(" ,;-–—|")
 
 
-def addresses_in_text(text: str):
+def addresses_in_text(text: str, domain: str = ""):
     """``(street, postcode, town)``."""
     seen = set()
+    four = _FOUR_DIGIT_CODE_RE if domain.rpartition(".")[2].lower() in _FOUR_DIGIT_TLDS else _PREFIXED_CODE_RE
     for codes, patterns in ((_POSTCODE_RE, ((_FRENCH_RE, 2, 3), (_GERMAN_RE, 2, 3), (_SPANISH_RE, 2, 3), (_AMERICAN_RE, 3, 2))),
-                            (_BRITISH_CODE_RE, ((_BRITISH_RE, 3, 2),))):
+                            (_BRITISH_CODE_RE, ((_BRITISH_RE, 3, 2),)), (four, ((_GERMAN_RE, 2, 3),))):
         for near in islice(codes.finditer(text), _MAX_CODES):
             start = max(0, near.start() - _BEFORE)
             window = text[start:near.end() + _AFTER]
@@ -161,14 +173,15 @@ def _plain(text) -> str:
     return " ".join(re.findall(r"\w+", fold(str(text or ""))))
 
 
-def extract_postal_text(page, month: str, accum: dict, categories: set[str] | None) -> None:
+def extract_postal_text(page, month: str, accum: dict, categories: set[str] | None, domain: str = "") -> None:
     text, low = page.text, page.low
     if categories is None or "addresses" in categories:
         store = accum.setdefault("addresses", {})
-        for street, code, town in addresses_in_text(text):
-            key = (_same(store, ("street", "postal_code"), (_plain(street), _plain(code)))
-                   or f"{street}, {code}, {town}".lower())
-            update_entity(store, key, month, {"street": street, "city": town, "postal_code": code, "country": ""})
+        for street, code, town in addresses_in_text(text, domain):
+            # The address as the page writes it; the key alone is in lower case.
+            value = f"{street}, {code}, {town}"
+            key = _same(store, ("street", "postal_code"), (_plain(street), _plain(code))) or value.lower()
+            update_entity(store, key, month, {"value": value, "street": street, "city": town, "postal_code": code, "country": ""})
     if categories is None or "organizations" in categories:
         store = accum.setdefault("organizations", {})
         for name, form in companies_in_text(text, low):

@@ -27,6 +27,17 @@ def test_a_label_settles_it(html, expected):
     assert _numbers(html) == expected
 
 
+# A label in another script; in Chinese and Korean glued to the word before.
+@pytest.mark.parametrize("html,expected", [
+    ("Тел.: +7 (49231) 2-01-23", {"74923120123"}),
+    ("联系电话：010-55550123", {"01055550123"}),
+    ("대표전화: 02-555-0123", {"025550123"}),
+    ("Τηλ.: 210 555 0123", {"2105550123"}),
+])
+def test_a_label_in_another_script_settles_it(html, expected):
+    assert _numbers(html) == expected
+
+
 def test_no_country_is_claimed_for_a_national_number():
     item, = found("phones", "<p>Telefon: 02 21 / 47 10-18</p>")
     assert item["value"] == "0221471018"

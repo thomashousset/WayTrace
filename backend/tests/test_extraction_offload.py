@@ -54,9 +54,16 @@ async def test_extraction_runs_off_the_event_loop(fresh_db, monkeypatch):
     monkeypatch.setattr(scan_module, "scrape_snapshots", _fake_scrape)
 
     # Deliberately slow, BLOCKING per-page extraction (the streamed path calls
-    # process_page in batches via asyncio.to_thread). Two pages * 0.2s = ~0.4s.
+    # process_page in batches via asyncio.to_thread). Each page lasts until the
+    # loop has answered ten more times: a fixed sleep counted on the speed of
+    # the machine.
+    ticks = {"n": 0, "during": []}
+
     def _slow_process(page, domain, accum, cat_set, page_seq=None):
-        time.sleep(0.2)
+        before, give_up = ticks["n"], time.monotonic() + 5
+        while ticks["n"] < before + 10 and time.monotonic() < give_up:
+            time.sleep(0.01)
+        ticks["during"].append(ticks["n"] - before)
         return True
     monkeypatch.setattr(scan_module, "process_page", _slow_process)
     monkeypatch.setattr(scan_module, "mine_subdomains", lambda pages, d, a, c: None)
@@ -80,7 +87,6 @@ async def test_extraction_runs_off_the_event_loop(fresh_db, monkeypatch):
     ]
 
     # Heartbeat: counts how many times the loop got control (every ~10ms).
-    ticks = {"n": 0}
     stop = asyncio.Event()
 
     async def _heartbeat():
@@ -96,7 +102,7 @@ async def test_extraction_runs_off_the_event_loop(fresh_db, monkeypatch):
     # If extraction had run inline, the loop would have been frozen for ~0.4s and
     # the heartbeat would have missed ~40 ticks. Offloaded, it keeps ticking, so we
     # must see clearly more than a handful of ticks across the run.
-    assert ticks["n"] > 15, f"event loop looked blocked during extraction (ticks={ticks['n']})"
+    assert len(ticks["during"]) == 2 and min(ticks["during"]) >= 10, ticks
 
     # The scan still finishes correctly (completed job persisted to the DB; the
     # live in-memory record is dropped on finish, so read from the DB).
@@ -170,6 +176,7 @@ async def test_extraction_overlaps_download(fresh_db, monkeypatch):
     monkeypatch.setattr(scan_module, "store", fresh)
 
     emitted = {"n": 0}
+    pushed = asyncio.Event()
 
     async def _slow_scrape(selected, job_id, on_page=None, stats=None, deadline=None):
         out = []
@@ -179,7 +186,9 @@ async def test_extraction_overlaps_download(fresh_db, monkeypatch):
             emitted["n"] += 1
             if on_page:
                 await on_page(p)
-            await asyncio.sleep(0.003)   # simulate per-page download latency
+            await asyncio.sleep(0)
+            if i == 40:                  # the rest waits for the first batch to be extracted
+                await asyncio.wait_for(pushed.wait(), 20)
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _slow_scrape)
 
@@ -199,6 +208,7 @@ async def test_extraction_overlaps_download(fresh_db, monkeypatch):
     async def _spy(job_id, **kw):
         if "live_counts" in kw and first_push_emitted["v"] is None:
             first_push_emitted["v"] = emitted["n"]
+            pushed.set()
         return await orig_update(job_id, **kw)
     monkeypatch.setattr(fresh, "update_job", _spy)
 
@@ -252,7 +262,10 @@ async def test_scan_timeout_cancels_the_scrape_task(fresh_db, monkeypatch):
     # override to a small value via monkeypatching asyncio.wait_for is fragile, so
     # instead assert the task is cancelled by cancelling run_scan after a moment.
     task = asyncio.create_task(scan_module.run_scan(job_id=res["job_id"], config=ScanConfig(), selected_snapshots=selected))
-    await asyncio.sleep(0.15)
+    for _ in range(1000):
+        if emitted["n"] or task.done():
+            break
+        await asyncio.sleep(0.01)
     n_at_cancel = emitted["n"]
     task.cancel()
     try:
@@ -283,7 +296,9 @@ async def test_the_selection_of_the_pages_runs_off_the_event_loop(fresh_db, monk
 
     def _slow_filter(snapshots, config):
         before = beats["n"]
-        time.sleep(0.3)
+        give_up = time.monotonic() + 10
+        while beats["n"] < before + 10 and time.monotonic() < give_up:
+            time.sleep(0.01)
         beats["during"] = beats["n"] - before
         return real_filter(snapshots, config)
     monkeypatch.setattr(scan_module, "filter_snapshots", _slow_filter)

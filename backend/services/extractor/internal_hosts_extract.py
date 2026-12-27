@@ -38,6 +38,7 @@ _SHARE_RE = re.compile(
     r"\\\\(?<![\\\w:]\\\\)\\{0,2}([A-Za-z0-9][A-Za-z0-9._\-]{2,62})\\{1,2}[A-Za-z0-9$][\w$.\-]")
 _FILE_RE = re.compile(r"file:(?:/{2}|/{4,5}|\\\\)([A-Za-z0-9][A-Za-z0-9._\-]{2,62})[/\\]", re.IGNORECASE)
 _SCRIPT_RE = re.compile(r"<(/?)script", re.IGNORECASE)
+_XITI_HOST_RE = re.compile(r"log[a-z]\d{1,5}", re.IGNORECASE)
 
 # Names servers are given when they have neither a digit nor a hyphen.
 _SERVER_NAMES = frozenset("""
@@ -48,10 +49,18 @@ _SERVER_NAMES = frozenset("""
 """.split())
 # What a documentation or a template writes where the name goes.
 _NOBODY = frozenset("""
-    localhost host hostname your-host yourhost your-server yourserver your-domain yourdomain server servername server-name
-    my-server myserver my-host myhost server1 server2 host1 host2 domain domain-name example your-site yoursite my-site
-    mysite ip-address some-host site-url base-url api-url
+    localhost host hostname myhostname your-host yourhost your-server yourserver your-domain yourdomain server servername
+    server-name my-server myserver my-host myhost server1 server2 host1 host2 domain domain-name example your-site
+    yoursite my-site mysite ip-address some-host site-url base-url api-url
+    serveur monserveur mon-serveur votre-serveur nomserveur nom-serveur nomduserveur nom-du-serveur
+    raspberrypi.local homeassistant.local octopi.local kubernetes.default.svc.cluster.local
+    my-svc.my-namespace.svc.cluster.local
 """.split())
+# The companies of Microsoft's documentation, and the domain of a template.
+_NO_COMPANY = frozenset(("contoso", "fabrikam", "northwind", "adatum", "example", "exemple", "mydomain", "yourdomain",
+                         "mondomaine", "votredomaine"))
+# The first word of a package or a namespace: io.netty.util.internal.
+_NAMESPACES = frozenset(("io", "java", "javax", "jdk", "sun", "kotlin", "scala", "microsoft", "system", "windows"))
 # The first word of a chain of properties, in a script.
 _CODE_WORDS = frozenset("""
     this self window document module exports config options settings props state data event console process env app
@@ -60,15 +69,33 @@ _CODE_WORDS = frozenset("""
 _FILE_NAMES = frozenset(("env", "docker-compose", "settings", "config", "application", "appsettings", "conf", "php"))
 
 
-def _in_script(ctx, at: int) -> bool:
-    if ctx.file is not None:
-        return ctx.file == "script"
+def _script_marks(ctx) -> tuple[list[int], list[bool]]:
     marks = ctx.cache.get("script_marks")
     if marks is None:
         found = [(m.start(), not m.group(1)) for m in _SCRIPT_RE.finditer(ctx.raw_text)]
         marks = ctx.cache["script_marks"] = ([a for a, _ in found], [b for _, b in found])
-    i = bisect.bisect_right(marks[0], at) - 1
-    return i >= 0 and marks[1][i]
+    return marks
+
+
+def _in_script(ctx, at: int) -> bool:
+    if ctx.file is not None:
+        return ctx.file == "script"
+    starts, opens = _script_marks(ctx)
+    i = bisect.bisect_right(starts, at) - 1
+    return i >= 0 and opens[i]
+
+
+def _xiti_collector(ctx, m) -> bool:
+    """xtsd = "http://logc5" in a Xiti tag: the start of a host of the
+    service, which the script completes with ".xiti.com"."""
+    text = ctx.raw_text
+    if m.group(2) or text[m.end():m.end() + 1] not in ("'", '"') or not _XITI_HOST_RE.fullmatch(m.group(1)):
+        return False
+    if ctx.file is not None:
+        return ctx.file == "script" and "xtsite" in text
+    starts, opens = _script_marks(ctx)
+    i = bisect.bisect_right(starts, m.start()) - 1
+    return i >= 0 and opens[i] and "xtsite" in text[starts[i]:starts[i + 1] if i + 1 < len(starts) else len(text)]
 
 
 def _record(ctx, name: str, kind: str) -> None:
@@ -82,15 +109,20 @@ def _is_host(ctx, name: str, start: int) -> bool:
     labels = name.lower().split(".")
     if labels[0] in _CODE_WORDS or labels[0] in _FILE_NAMES or labels[0] in ("www", "example", "domain", "org", "com", "net"):
         return False
-    # A service announced on the local network (_ipp._tcp.local), not a machine.
-    if any(label in ("_tcp", "_udp", "tcp", "udp") for label in labels):
+    if len(labels) > 1 and labels[-2] in _NO_COMPANY:
+        return False
+    # A service announced on the local network (_ipp._tcp.local), not a
+    # machine; nor is the id of an element (opt-networking.sits._name_.local).
+    if any(label.startswith("_") or label in ("tcp", "udp") for label in labels):
         return False
     text = ctx.raw_text
     before = text[max(0, start - 2):start]
     if before == "//" or before[-1:] in ("@", "\\"):
         return True
+    if labels[0] in _NAMESPACES:
+        return False
     named = any(c.isdigit() or c == "-" for c in labels[0]) or len(labels) > 3
-    if before[-1:] in ("'", '"'):
+    if before[-1:] in ("'", '"', "`"):
         # A quoted string of a script may be a key ("app.settings.local").
         return len(labels) > 2 and named
     return len(labels) > 2 and named and not _in_script(ctx, start)
@@ -107,7 +139,7 @@ def extract_internal_hosts(ctx) -> None:
         if text[max(0, m.start() - 6):m.start()].lower().rpartition("http")[2] not in (":", "s:"):
             continue
         name = m.group(1).lower()
-        if name in _NOBODY or not any(c.isalpha() for c in name):
+        if name in _NOBODY or not any(c.isalpha() for c in name) or _xiti_collector(ctx, m):
             continue
         if name in _SERVER_NAMES or any(c.isdigit() or c == "-" for c in name) or m.group(2):
             _record(ctx, m.group(1), "url")

@@ -60,7 +60,7 @@ def test_french_says_chosen_why_and_what_next():
     out = _run("fr")
     assert out["cut"] == ("Scan partiel\u00a0: <b>187</b> pages lues sur les <b>514</b> choisies. "
                           "archive.org a ralenti (18 min de pause sur 25), et un scan s'arrête au bout de 25 min. "
-                          "Les <b>327</b> autres n'ont pas été lues. «\u00a0Scanner plus\u00a0» lance un nouveau scan\u00a0: "
+                          "Pages non lues\u00a0: <b>327</b>. «\u00a0Relancer un scan\u00a0» lance un nouveau scan\u00a0: "
                           "une période plus courte lui donne moins de pages à lire.")
     assert out["full"] == ""
     # Few pauses: archive.org is not blamed.
@@ -72,5 +72,5 @@ def test_english_too():
     out = _run("en")
     assert out["cut"].startswith("Partial scan: <b>187</b> of the <b>514</b> chosen pages read. archive.org slowed down (18 min")
     # A new scan, not the rest of this one: it asks for its own pages.
-    assert out["cut"].endswith('The other <b>327</b> were not read. "Scan more" starts a new scan: '
+    assert out["cut"].endswith('Pages not read: <b>327</b>. "Scan again" starts a new scan: '
                                'a shorter period gives it fewer pages to read.')

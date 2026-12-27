@@ -11,7 +11,9 @@ DOMAIN = "acme-atelier.fr"
 SITE = f"www.{DOMAIN}"
 LINKED = ("linked_documents", "outgoing_links", "iframe_sources", "rss_feeds", "meta_info", "cloud_buckets", "js_urls",
           "favicons")
-BEFORE = ('<link rel="canonical" href="http://www.acme-atelier.fr/"><meta property="og:url" content="http://www.acme-atelier.fr/">'
+# The canonical address of another page: that of the page itself says nothing more.
+BEFORE = ('<link rel="canonical" href="http://www.acme-atelier.fr/accueil">'
+          '<meta property="og:url" content="http://www.acme-atelier.fr/accueil">'
           '<link rel="alternate" type="application/rss+xml" href="http://www.acme-atelier.fr/feed/">'
           '<a href="/docs/tarifs.pdf">t</a><a href="http://partenaire-bois.fr">p</a><a href="http://www.ademe.fr/guide">g</a>'
           '<iframe src="http://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'

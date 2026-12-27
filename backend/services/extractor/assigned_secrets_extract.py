@@ -169,8 +169,26 @@ _CELL_VALUE_RE = re.compile(r"((?:&(?!quot;|#0?39;|nbsp;)|[^<>\"'\s&]){4,400}+)\
 _CELLS = frozenset(("td", "th", "dd", "tr"))
 _MAX_CELL_STEPS = 24
 
+# The class names a build gives a style: Next.js' CSS Modules
+# ("Status_pass__9xK2a") and Vite's ("_pass_12d9k_7"). {pass:"..."} is then
+# the table of a stylesheet, not a login.
+_CSS_CLASS_RE = re.compile(
+    r"[A-Za-z][\w-]{0,60}_(?:secret|pass|password|pwd)__[A-Za-z0-9+_-]{5,8}|_(?:secret|pass|password|pwd)_[A-Za-z0-9]{5}_\d{1,4}")
+# "pass" alone is also a ticket, a state, a step: a password when a user or a
+# server is given next to it.
+_LOGIN_NEAR_RE = re.compile(
+    r"(?<![A-Za-z])(?:user(?:name)?|login|host(?:name)?|server|smtp|imap|pop3?|ftp|e?mail|db|database|account|auth)"
+    r"(?![a-z])", re.IGNORECASE)
+_LOGIN_NEAR = 200
+
 _BASIC_RE = re.compile(
     r"\b[Bb]asic(?:\s|[\"'`+]|%20){1,12}([A-Za-z0-9+/]{8,400}={0,2})(?![A-Za-z0-9+/=])")
+# The key of an Azure storage account (64 bytes) or of a Service Bus, Event Hub
+# or IoT Hub policy (32 bytes), in base64, as its connection string writes it:
+# "...;AccountKey=...==;EndpointSuffix=...", or as a setting.
+_AZURE_KEY_RE = re.compile(
+    r"(?<![A-Za-z0-9_])((?:Account|SharedAccess)Key)(?:\s{0,3}=\s{0,3}|[\"']?\s{0,3}[:=]\s{0,3}[\"'])"
+    r"([A-Za-z0-9+/]{86}==|[A-Za-z0-9+/]{43}=)(?![A-Za-z0-9+/=])", re.IGNORECASE)
 _BTOA_RE = re.compile(r"\bbtoa\(\s{0,3}([\"'`])([^\"'`:\s]{1,64}):([^\"'`\s]{1,128})\1\s{0,3}\)")
 
 # A connection opened with its password in the arguments, as a stack trace
@@ -258,6 +276,10 @@ def _assigned(text: str) -> Iterator[Secret]:
             continue
         raw = value.group(group)
         secret = _html.unescape(raw).rstrip(".,;") if kind == "environment" else _html.unescape(raw)
+        if kind == "assigned" and not env and (
+                _CSS_CLASS_RE.fullmatch(secret) or name.lower() == "pass" and text[lo - 1:lo] != "$"
+                and not _LOGIN_NEAR_RE.search(text, max(0, lo - _LOGIN_NEAR), hi + _LOGIN_NEAR)):
+            continue
         if not _plausible(name, secret, env):
             if env and _is_password_name(name) and clear_secrets.may_be_one(secret):
                 yield Secret(value.start(group), value.end(group), kind, name, "", f"{name}=****", secret, False)
@@ -290,6 +312,12 @@ def _basic(text: str) -> Iterator[Secret]:
         yield from _login(m.start(1), m.end(1), user, password)
     for m in _BTOA_RE.finditer(text):
         yield from _login(m.start(3), m.end(3), m.group(2), m.group(3))
+
+
+def _azure_keys(text: str) -> Iterator[Secret]:
+    for m in _AZURE_KEY_RE.finditer(text):
+        if plausible_token(m.group(2), 40):
+            yield Secret(m.start(2), m.end(2), "setting", m.group(1), "", f"{m.group(1)}=****", m.group(2))
 
 
 def _login(start: int, end: int, user: str, password: str) -> Iterator[Secret]:
@@ -332,13 +360,14 @@ def _call_arguments(text: str) -> Iterator[Secret]:
 
 # Texts one of which is in every secret this module can find.
 _TRIGGERS = ("secret", "pass", "pwd", "mdp", "private", "auth", "encryption", "signing", "app_key", "basic", "btoa(",
-             "pdo", "mysql", "ftp_login", "ldap_bind", "imap_open", "kennwort", "contrase", "senha", "wachtwoord")
+             "pdo", "mysql", "ftp_login", "ldap_bind", "imap_open", "kennwort", "contrase", "senha", "wachtwoord",
+             "accountkey", "sharedaccesskey")
 
 
 def find_all(text: str) -> list[Secret]:
     """Every secret of ``text`` and what may be one (``sure`` is False), in
     the order they stand."""
-    found = [*_assigned(text), *_said_elsewhere(text), *_basic(text), *_call_arguments(text)]
+    found = [*_assigned(text), *_said_elsewhere(text), *_basic(text), *_call_arguments(text), *_azure_keys(text)]
     found.sort(key=lambda s: s.start)
     return found
 
@@ -369,7 +398,7 @@ def mask_secrets(text: str) -> str:
     find_secrets, what may be one, and the passwords of the connection
     strings. For the categories that quote a piece of the page."""
     text = mask_at(text, find_all(text))
-    if "://" in text:
+    if "://" in text or "jdbc:" in text.lower():
         text = mask_connection_strings(text)
     return _KEYED_PASSWORD_RE.sub(r"\1****", text)
 
@@ -415,13 +444,13 @@ CATEGORY = CategorySpec(
     name="assigned_secrets", level="LEAK", group="sensitive",
     label={"en": "Passwords and secrets", "fr": "Mots de passe et secrets"},
     description={
-        "en": "Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in a "
-              "configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: ...), in a "
-              "stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells when the same "
-              "one comes back.",
+        "en": "Passwords and secrets the page gives next to their name: in a script (clientSecret, JWT_SECRET), in "
+              "a configuration file or the variables a debug page prints (DB_PASSWORD), in a sentence (Password: "
+              "…), in a stack trace, in an Authorization: Basic header. The value is masked; its fingerprint tells "
+              "when the same one comes back.",
         "fr": "Mots de passe et secrets que la page donne à côté de leur nom : dans un script (clientSecret, "
               "JWT_SECRET), dans un fichier de configuration ou les variables qu'imprime une page de débogage "
-              "(DB_PASSWORD), dans une phrase (Mot de passe : ...), dans une trace d'erreur, dans un en-tête "
+              "(DB_PASSWORD), dans une phrase (Mot de passe : …), dans une trace d'erreur, dans un en-tête "
               "Authorization: Basic. La valeur est masquée ; son empreinte montre quand la même revient.",
     },
     fields=(("value", KEY), ("kind", ""), ("name", ""), ("user", ""), ("secret_sha8", "")),
@@ -429,7 +458,7 @@ CATEGORY = CategorySpec(
     extract=extract_assigned_secrets,
     rules=(
         Rule("LEAK", "{count} password(s) or secret(s) readable in the pages",
-             "Read the archived copy for the value: assume it was seen, change it wherever it still works",
+             "Read the archived copy for the value: assume it was seen, change it wherever it is still used",
              key="leak.assigned_secrets"),
     ),
     triggers=_TRIGGERS,

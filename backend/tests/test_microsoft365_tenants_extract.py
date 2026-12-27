@@ -42,6 +42,10 @@ def test_other_forms(html, expected):
     "<p>Microsoft 365 et SharePoint sont des services.</p>",
     '<iframe src="https://app.powerbi.com/view?r=eyJub3RhbnlvbmUiOiJ4eHh4eHh4eHh4In0"></iframe>',
     "<p>tenant_id: unknown</p>",
+    # The tenants of Microsoft's documentation, and the null id.
+    '<a href="https://contoso.sharepoint.com/sites/x">x</a> contoso.onmicrosoft.com yourtenant.onmicrosoft.com',
+    '<a href="https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2">x</a>',
+    "<script>var cfg = {tenantId: '00000000-0000-0000-0000-000000000000'};</script>",
 ])
 def test_no_tenant(html):
     assert values("microsoft365_tenants", html) == []

@@ -33,6 +33,23 @@ const Crossscan = (() => {
     const a = String(s.first_seen || '').slice(0, 7), b = String(s.last_seen || '').slice(0, 7);
     return !a || a === b ? a || b : !b ? a : a + ' – ' + b;
   }
+  /* Where the period of the value there stands against its period here, by
+     the month: both at once, from when to when ('both'), in one month only
+     ('month'), there after it was last seen here ('after'), there before it
+     was first seen here ('before'). Of two periods that do not meet, the
+     bound here: the one there is written beside it. Bounds only, never a
+     move from one site to the other. null when one is missing: a scan saved
+     before they were. -> [key, month, month] */
+  function relation(f, s) {
+    const month = (v) => { const m = String(v || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(m) ? m : ''; };
+    const a = month(f.first_seen), b = month(f.last_seen), c = month(s.first_seen), d = month(s.last_seen);
+    if (!a || !b || !c || !d || a > b || c > d) return null;
+    if (c > b) return ['after', b];
+    if (d < a) return ['before', a];
+    const from = a > c ? a : c, to = b < d ? b : d;
+    return from === to ? ['month', from] : ['both', from, to];
+  }
+  const relationSay = (f, s) => { const r = relation(f, s); return r ? t('xs.rel.' + r[0]).replace('{a}', () => r[1]).replace('{b}', () => r[2] || '') : ''; };
   // The other report, opened on the value: its category and its place there.
   const link = (s) => `#/s/${encodeURIComponent(s.url_id)}?at=${encodeURIComponent(s.category + '.' + s.at)}`;
 
@@ -86,9 +103,9 @@ const Crossscan = (() => {
     const x = of(f);
     if (!x) return '';
     const list = all ? x.scans : x.scans.slice(0, SHOWN);
-    const row = (s) => { const k = R2_STATE[state(s.presence)], piece = Query.term('scan', s.domain, true), say = t('xs.common').replace('{d}', () => s.domain);
+    const row = (s) => { const k = R2_STATE[state(s.presence)], piece = Query.term('scan', s.domain, true), say = t('xs.common').replace('{d}', () => s.domain), when = relationSay(f, s);
       return `<tr><td><a href="${escAttr(link(s))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${s.imported ? `<span class="fd-why">${esc(t('arc.imported_l'))}</span>` : ''}${s.category !== f.category ? `<span class="fd-why">${esc(catLabel(s.category))}</span>` : ''}</td>`
-        + `<td class="t-date">${esc(period(s) || '·')}</td><td><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
+        + `<td class="t-date">${esc(period(s) || '·')}${when ? `<span class="fd-why">${esc(when)}</span>` : ''}</td><td><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
         + `<td><button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(say)}" aria-label="${escAttr(say)}">${esc(t('pv.filter'))}</button></td></tr>`; };
     // Domain and filter on a line, period and state under them: a domain is
     // long, and cut in a narrow column it reads as another.
@@ -109,7 +126,7 @@ const Crossscan = (() => {
     const has = (report2State.filter || '').trim().split(/\s+/), list = data().domains;
     const line = (piece, label, k, key) => { const on = has.includes(piece);
       return `<button type="button" class="r2-rlink${on ? ' on' : ''}${k ? '' : ' scrub-empty'}" data-fk="scan:${key}" aria-pressed="${on}" title="${escAttr(label)}" onclick="report2AddQuery(${jsArg(piece)})"><span class="r2-rname">${esc(label)}</span><span class="r2-c">${nfmt(k)}</span></button>`; };
-    return `<div class="r2-rgroup" role="group" aria-label="${escAttr(t('xs.title'))}"><div class="r2-rgt">${esc(t('xs.title'))}</div>`
+    return `<div class="r2-rgroup r2-rscan" role="group" aria-label="${escAttr(t('xs.title'))}"><div class="r2-rgt">${esc(t('xs.title'))}</div>`
       + (list.length > 1 ? line('scan:*', t('xs.any'), all, 'any') : '')
       + (railAll ? list : list.slice(0, RAIL)).map((d, i) => line(Query.term('scan', d.domain, true), d.domain, n.get(d.domain) || 0, i)).join('')
       + (!railAll && list.length > RAIL ? `<button type="button" class="r2-rlink" data-fk="scan:more" onclick="Crossscan.railMore()"><span class="r2-rname">${esc(t('fd.all').replace('{n}', nfmt(list.length)))}</span></button>` : '')
@@ -191,6 +208,6 @@ const Crossscan = (() => {
       + `<tbody role="rowgroup">${d.values.map(v => v.scans.map((s, i) => row(v, s, i)).join('')).join('')}</tbody></table>` + notes;
   }
 
-  return { read, state, period, link, load, of, domains, known, any, mark, section, rail, railMore, groups, openAt, find, html };
+  return { read, state, period, relation, link, load, of, domains, known, any, mark, section, rail, railMore, groups, openAt, find, html };
 })();
 if (typeof module !== 'undefined') module.exports = Crossscan;

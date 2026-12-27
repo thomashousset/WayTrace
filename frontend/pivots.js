@@ -65,7 +65,7 @@ const Pivots = (() => {
       const m = f.metadata || {}, v = text(f.value);
       if (f.category === 'emails') return v.includes('@') ? [v.split('@').pop().toLowerCase()] : [];
       const h = [m.host, m.domain, hostOf(m.url), hostOf(v), hostOf(m.sample_url)].map(x => text(x).toLowerCase().replace(/^www\./, '')).filter(Boolean);
-      return [...new Set(f.category === 'subdomains' ? [v.toLowerCase(), ...h] : h)];
+      return [...new Set(f.category === 'subdomains' ? [v.toLowerCase().replace(/^www\./, ''), ...h] : h)];
     },
     net: (f) => { const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(text(f.value)); return m ? [m[1]] : []; },
     range: (f) => (f.category === 'phones' ? [text((f.metadata || {}).normalized || (f.metadata || {}).value || f.value).replace(/[^\d+]/g, '').slice(0, 6)] : []),
@@ -76,19 +76,25 @@ const Pivots = (() => {
   const KINDS = [
     ['ip', /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g],
     ['email', /(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,80}@(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}/gi],
-    ['host', /(?<![\w@.-])(?<!(?<!\/)\/)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,8}[a-z]{2,24}(?![\w-])/gi],
+    // Not the beginning of an address: "ines.fontaine" of ines.fontaine@...
+    ['host', /(?<![\w@.-])(?<!(?<!\/)\/)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,8}[a-z]{2,24}(?![\w-]|[\w.%+-]{0,80}@)/gi],
     ['ident', /(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[a-z])[a-z0-9][\w-]{5,}(?![\w-])/gi],
-    ['account', /(?<![\w-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w-])/gi],
+    // A name in snake_case is a variable, a field or a cookie of whoever built
+    // the site: an identifier, not an account.
+    ['ident', /(?<![\w-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w-])/gi],
     ['number', /(?<![\w.-])\d{8,}(?![\w.-])/g],
     ['file', /(?<![\w.-])[\w.-]+\.(?:sql|gz|zip|bak|xlsx?|docx?|csv|pdf|php|env|log|pem|key|tar|pptx?|exe|apk)(?!\w)/gi],
   ];
   // Fields that say nothing of the value: where it was seen, how it was read.
   const ASIDE = new Set(['first_seen', 'last_seen', 'occurrences', 'presence', 'presence_at', 'proof', 'unread', 'pages', 'source_url', 'source_page_id', 'sources',
-    'pivot_url', 'image', 'sizes', 'signal', 'source', 'validation_method', 'tier', 'md5', 'secret_sha8', 'property', 'server_type', 'feed_type', 'rendering',
+    'index_answer', 'copy_url', 'copy_at', 'pivot_url', 'image', 'sizes', 'signal', 'source', 'validation_method', 'tier', 'md5', 'secret_sha8', 'property', 'server_type', 'feed_type', 'rendering',
     // The extractor's own vocabulary: rows gather by it, it links nothing.
     'type', 'kind', 'platform', 'vendor', 'service', 'provider', 'label', 'extension', 'header', 'directive', 'relation', 'os', 'panel', 'cms', 'language', 'alg', 'algo', 'network', 'sensitive_claims', 'doc_type', 'processor', 'store']);
   const REGION = /^(?:eu|us|ap|sa|ca|me|af|il)-(?:[a-z]+-)?[a-z]+-\d$/;
-  const COMMON = new Set(['public_html', 'google_analytics', 'x_powered_by', 'index.php', 'robots.txt', 'favicon.ico', 'utf-8', 'x-ua-compatible', 'user_agent', 'http_user_agent', 'remote_host']);
+  const COMMON = new Set(['public_html', 'google_analytics', 'x_powered_by', 'index.php', 'robots.txt', 'favicon.ico', 'utf-8', 'x-ua-compatible', 'user_agent', 'http_user_agent', 'remote_host',
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']);
+  // A font weight in the address of a stylesheet: "100italic".
+  const WEIGHT = /^\d{3}italic$/;
   const FILENAME = /\.(?:php|js|css|png|jpe?g|gif|svg|ico|html?|xml|json|txt|pdf|gz|sql|bak|zip|csv|xlsx?|docx?|webp|woff2?|ttf)$/;
   // A short word is an account only where the extractor says it is one.
   const ACCOUNTS = new Set(['db_user', 'user', 'os_user', 'handle', 'tenant', 'slug', 'owner', 'workspace', 'account_id', 'tenant_id', 'merchant_id', 'claims.sub', 'bucket']);
@@ -98,23 +104,58 @@ const Pivots = (() => {
     const m = f.metadata || {}, d = text(f.value).replace(/\D/g, '');
     return text(m.siren) || (d.length === 14 ? d.slice(0, 9) : d.length >= 9 ? d.slice(-9) : '');
   }
+  /* What an identifier says of the project, the organisation, the workspace
+     or the bot it belongs to: the Google project before an OAuth client id,
+     in a Firebase app id and as its sender id; the organisation of a Sentry
+     DSN; the workspace of a Slack webhook; the bot of a Telegram token. The
+     rules of derived() in services/value_keys.py, which gives the same keys
+     (tests/derived_vectors.json): [kind, key, its name, as written]. */
+  const DERIVED = new Map([
+    ['Google_OAuth_Client', ['cloud', 'gcp_project:', 'gcp_project', /^([0-9]{8,14})-[a-z0-9]{32}\.apps\.googleusercontent\.com$/]],
+    ['firebase_app_id', ['cloud', 'gcp_project:', 'gcp_project', /^1:([0-9]{8,14}):(?:web|android|ios):[0-9a-f]{10,40}$/]],
+    ['firebase_sender', ['cloud', 'gcp_project:', 'gcp_project', /^([0-9]{8,14})$/]],
+    ['Sentry_DSN', ['account', 'sentry:', 'sentry_org', /^https?:\/\/[0-9a-f]{32}(?::[0-9a-f]{32})?@(o[0-9]{1,12})\.ingest(?:\.[a-z]{2})?\.sentry\.io\/[0-9]{1,20}$/i]],
+    ['Slack_Webhook', ['account', 'slack:', 'slack_team', /^(?:https:\/\/)?hooks\.slack\.com\/services\/(T[A-Z0-9]{8,12})\/B[A-Z0-9]{8,12}\/[A-Za-z0-9]{20,40}$/]],
+    ['Telegram_Bot', ['account', 'telegram_bot:', 'telegram_bot', /^([0-9]{8,10}):[A-Za-z0-9_-]{35}$/]],
+  ]);
+  const DERIVED_NAMES = new Set([...DERIVED.values()].map(r => r[2]));
+  // 123456789012, T00000000: what a manual writes in place of a number.
+  const COUNTED = '0123456789'.repeat(3), DOWN = [...COUNTED].reverse().join('');
+  // The sender id of the push of Firebase and of OneSignal: every site has it.
+  const SENDERS = new Set(['103953800507', '482941778795']);
+  // The first of these fields that holds a text, as value_keys._said() reads it.
+  const said = (m, ...ks) => ks.map(k => m[k]).find(v => typeof v === 'string' && v) || '';
+  function derived(f) {
+    const m = f.metadata || {};
+    if (f.category !== 'api_keys' && f.category !== 'baas_configs') return [];
+    const rule = DERIVED.get(said(m, 'type', 'service')), hit = rule && rule[3].exec(said(m, 'resource_id', 'value'));
+    if (!hit) return [];
+    const id = hit[1].toLowerCase(), body = /^[a-z]/.test(id) ? id.slice(1) : id;
+    if (!body || SENDERS.has(id) || new Set(body).size === 1 || COUNTED.includes(body) || DOWN.includes(body)) return [];
+    return [[rule[0], rule[1] + id, rule[2], hit[1]]];
+  }
   // The identifiers of a finding: key -> { kind, say }, say as it is written.
   // A key that starts with "~" is a name without its spaces and dots.
   function idsOf(f, ctx) {
-    const out = new Map(), v = text(f.value);
+    // A header is read by its value: "x_cache: HIT" names the header first.
+    const m0 = f.metadata || {}, out = new Map(), v = text(f.category === 'http_headers' && m0.value != null ? m0.value : f.value);
     const put = (k, kind, say) => { if (out.size < FIND_MAX && !out.has(k)) out.set(k, { kind, say: say || k.replace(/^~/, '') }); };
+    // The owner it names, under its number or id alone: another finding may hold it bare.
+    for (const [, , name, say] of derived(f)) put(say.toLowerCase(), name, say);
     if (f.category === 'french_business_ids') { const s = sirenOf(f); if (s) put(s, 'siren'); }
     { const m = /^(ua-\d+)-\d+$/i.exec(v); if (m) put(m[1].toLowerCase(), 'account', m[1]); }
     const fields = [['', v, [v]], ...ctx.notes(f).filter(([k]) => !ASIDE.has(k))];
     for (const [name, , parts] of fields) for (const part of parts) {
       if (name && part === v) continue;
-      const s = part.slice(0, READ_MAX);
+      // "%2Fjean.dupont" is "/jean.dupont", a path, and "%2C100italic" no word.
+      const s = part.slice(0, READ_MAX).replace(/(?:%[0-9a-f]{2})+/gi, (x) => { try { return decodeURIComponent(x); } catch (_) { return ' '; } });
       for (const [kind, re] of KINDS) for (const m of s.matchAll(re)) {
         const k = m[0].toLowerCase().replace(/^www\./, '');
-        if (k === ctx.domain || COMMON.has(k) || REGION.test(k) || (kind === 'host' && FILENAME.test(k))) continue;
+        if (k === ctx.domain || COMMON.has(k) || REGION.test(k) || WEIGHT.test(k) || (kind === 'host' && FILENAME.test(k))) continue;
         put(k, kind, m[0]);
       }
-      if (ACCOUNTS.has(name)) { const n = norm(s); if (n.length >= 5) put('~' + n, 'account', s.slice(0, 80)); }
+      // The slug of a theme or a plugin names a product, not who uses it.
+      if (ACCOUNTS.has(name) && !(name === 'slug' && f.category === 'cms_components')) { const n = norm(s); if (n.length >= 5) put('~' + n, 'account', s.slice(0, 80)); }
     }
     if (f.category === 'persons') {
       const [first, ...rest] = v.slice(0, 200).split(/[\s-]+/).map(norm).filter(Boolean), last = rest.join('');
@@ -135,6 +176,8 @@ const Pivots = (() => {
       for (const [k, { kind, say }] of idsOf(f, ctx)) {
         let g = by.get(k);
         if (!g) by.set(k, g = { key: k, kind, say, idx: [] });
+        // A number is named by the project or the account it is found to be.
+        else if (DERIVED_NAMES.has(kind) && !DERIVED_NAMES.has(g.kind)) Object.assign(g, { kind, say });
         g.idx.push(i);
       }
     });
@@ -153,8 +196,10 @@ const Pivots = (() => {
     }
     const of = all.map(() => []);
     for (const g of by.values()) for (const i of g.idx) of[i].push(g);
-    // The most transversal first, then the rarest.
-    for (const l of of) l.sort((a, b) => b.cats.length - a.cats.length || a.idx.length - b.idx.length || (a.key < b.key ? -1 : 1));
+    // The most transversal first, then the rarest; of two that link the same
+    // findings, the project or the account an identifier belongs to.
+    const owner = (g) => (DERIVED_NAMES.has(g.kind) ? 1 : 0);
+    for (const l of of) l.sort((a, b) => b.cats.length - a.cats.length || a.idx.length - b.idx.length || owner(b) - owner(a) || (a.key < b.key ? -1 : 1));
     return { by, of, wide };
   }
   // An identifier as it is read and searched, without the mark of a name.
@@ -198,8 +243,9 @@ const Pivots = (() => {
     publicwww: ['PublicWWW', 'string'], builtwith: ['BuiltWith', 'domain'], dnslytics: ['DNSlytics', 'ident'],
     ghcode: ['GitHub, code', 'string_account'], ghcommits: ['GitHub, commits', 'email_account'], github: ['GitHub', 'repo'],
     web: ['DuckDuckGo', 'string'], openpgp: ['keys.openpgp.org', 'pgp'], ubuntu: ['keyserver.ubuntu.com', 'pgp'], intelx: ['Intelligence X', 'string'],
-    entreprises: ['Annuaire des entreprises', 'company_state'], inpi: ['INPI', 'company'], opencorporates: ['OpenCorporates', 'name'], opensanctions: ['OpenSanctions', 'name'],
-    linkedin: ['LinkedIn', 'name_account'], osm: ['OpenStreetMap', 'place'], profile: ['', 'profile'], whatsmyname: ['WhatsMyName', 'handle'],
+    entreprises: ['Annuaire des entreprises', 'company_state'], annuaire_nom: ['Annuaire des entreprises', 'name_state'],
+    annuaire_lieu: ['Annuaire des entreprises', 'place_state'], inpi: ['INPI', 'company'], opencorporates: ['OpenCorporates', 'name'], opensanctions: ['OpenSanctions', 'name'],
+    linkedin: ['LinkedIn', 'name_account'], osm: ['OpenStreetMap', 'place'], profile: ['', 'profile'], whatsmyname: ['WhatsMyName', 'handle'], ghuser: ['GitHub', 'profile'],
     mempool: ['mempool.space', 'wallet'], etherscan: ['Etherscan', 'wallet'], buckets: ['GrayhatWarfare', 'bucket'], osv: ['OSV', 'package'],
     wporg: ['WordPress.org', 'package'], wpscan: ['WPScan', 'package'], nvd: ['NVD', 'product'], store: ['', 'visit'], gravatar: ['Gravatar', 'ident'],
     entra: ['Microsoft', 'tenant'], ahmia: ['Ahmia', 'address'], target: ['', 'target', 'target'],
@@ -225,23 +271,26 @@ const Pivots = (() => {
     directory_listings: { inside: ['page'], outside: [['wayback', WB('{url}*')], ['target', '{url}']] },
     internal_hosts: { inside: ['page', 'kind'], outside: [], none: 'host' },
     internal_ips: { inside: ['net', 'page'], outside: [], none: 'private' },
-    html_comments: { inside: ['page'], outside: [['ghcode', GH('{excerpt}'), 'harmless']], none: 'comment' },
+    // A comment is a note left by whoever built the site: a password or an
+    // account in it has no word to tell it by, and a search would hand it over.
+    html_comments: { inside: ['page'], outside: [], none: 'comment' },
     hidden_fields: { inside: ['form_action', 'page', 'name'], outside: [], none: 'local' },
     bank_details: { inside: ['page'], outside: [], none: 'bank' },
     // --- people
     emails: { inside: ['mail', 'page'], outside: [['ghcommits', 'https://github.com/search?type=commits&q=author-email%3A{v}'],
       ['openpgp', 'https://keys.openpgp.org/search?q={v}'], ['intelx', 'https://intelx.io/?s={v}'], ['web', DDG('{v}')]] },
     persons: { inside: ['page', 'context'], outside: [['linkedin', 'https://www.linkedin.com/search/results/people/?keywords=%22{v}%22%20{org}'],
-      ['entreprises', AE + 'rechercher?terme={v}'], ['web', DDG('{v}') + '%20%22{org}%22']] },
+      ['annuaire_nom', AE + 'rechercher?terme={v}'], ['web', DDG('{v}') + '%20%22{org}%22']] },
     phones: { inside: ['range', 'page'], outside: [['web', DDG('{raw}') + '%20OR%20%22{e164}%22'], ['publicwww', PW('{raw}')]] },
-    usernames: { inside: ['page'], outside: [['whatsmyname', 'https://whatsmyname.app/?q={v}'], ['github', 'https://github.com/{v}']] },
+    usernames: { inside: ['page'], outside: [['whatsmyname', 'https://whatsmyname.app/?q={v}'], ['ghuser', 'https://github.com/{v}']] },
     organizations: { inside: ['page'], outside: [['entreprises', AE + 'rechercher?terme={v}'], ['opencorporates', 'https://opencorporates.com/companies?q={v}'],
       ['opensanctions', 'https://www.opensanctions.org/search/?q={v}']] },
-    addresses: { inside: ['postal_code', 'page'], outside: [['osm', 'https://www.openstreetmap.org/search?query={v}'], ['entreprises', AE + 'rechercher?terme={street}&cp_dep={postal_code}']] },
+    addresses: { inside: ['postal_code', 'page'], outside: [['osm', 'https://www.openstreetmap.org/search?query={v}'], ['annuaire_lieu', AE + 'rechercher?terme={street}&cp_dep={postal_code}']] },
     company_registrations: { inside: ['page'], outside: [['opencorporates', 'https://opencorporates.com/companies?q={v}'], ['web', DDG('{v}')]] },
     french_business_ids: { inside: ['page'], outside: [['entreprises', AE + 'entreprise/{siren}'], ['inpi', 'https://data.inpi.fr/entreprises/{siren}'], ['publicwww', PW('{raw}')]] },
     social_profiles: { inside: ['page'], outside: [['profile', '{url}'], ['wayback', WB('{url}')], ['whatsmyname', 'https://whatsmyname.app/?q={handle}']] },
-    messaging_handles: { inside: ['page'], outside: [['whatsmyname', 'https://whatsmyname.app/?q={handle}'], ['web', DDG('{handle}')]] },
+    // A number or an address is no account name.
+    messaging_handles: { inside: ['page'], outside: [['whatsmyname', 'https://whatsmyname.app/?q={handle}', 'username'], ['web', DDG('{handle}')]] },
     gravatar_hashes: { inside: ['page'], outside: [['gravatar', 'https://gravatar.com/{v}']] },
     pgp_keys: { inside: ['page'], outside: [['openpgp', 'https://keys.openpgp.org/search?q={fpr}'], ['ubuntu', 'https://keyserver.ubuntu.com/pks/lookup?op=index&search=0x{fpr}']], none: 'local' },
     github_repos: { inside: ['owner', 'page'], outside: [['github', 'https://github.com/{owner}/{repo}'], ['wayback', WB('github.com/{owner}/{repo}*')]] },
@@ -261,7 +310,8 @@ const Pivots = (() => {
     affiliate_ids: { inside: ['network'], outside: [['publicwww', PW('{affiliate_id}')]], none: 'local' },
     job_boards: { inside: ['page'], outside: [['wayback', WB('{pivot_url}*')], ['target', '{pivot_url}']] },
     bug_bounty_programs: { inside: ['page'], outside: [['profile', '{pivot_url}'], ['wayback', WB('{pivot_url}*')]] },
-    auth_providers: { inside: ['page'], outside: [['wayback', WB('{tenant}.{platform}.com/*')]], none: 'console' },
+    // The host the page linked to: a tenant's own name differs by provider and region.
+    auth_providers: { inside: ['page'], outside: [['wayback', WB('{host}/*')]], none: 'console' },
     microsoft365_tenants: { inside: ['page'], outside: [['entra', 'https://login.microsoftonline.com/{tenant_id}/v2.0/.well-known/openid-configuration']] },
     status_pages: { inside: ['page'], outside: [['wayback', WB('{pivot_url}*')], ['target', '{pivot_url}']] },
     mobile_apps: { inside: ['page'], outside: [['store', '{pivot_url}'], ['web', DDG('{app_id}')]] },
@@ -270,7 +320,8 @@ const Pivots = (() => {
     cloud_buckets: { inside: ['bucket', 'page'], outside: [['buckets', 'https://buckets.grayhatwarfare.com/files?keywords={seau}'], ['ghcode', GH('{seau}')], ['target', 'https://{v}']] },
     invite_links: { inside: ['page'], outside: [['wayback', WB('{invitation}*')]], none: 'invite' },
     shared_documents: { inside: ['page'], outside: [], none: 'document' },
-    paste_and_file_hosting: { inside: ['page'], outside: [['web', DDG('{id}')]], none: 'document' },
+    // A public paste can be looked up; the identifier of a file drop or a share opens it.
+    paste_and_file_hosting: { inside: ['page'], outside: [['web', DDG('{id}'), 'paste']], none: 'document' },
     darknet_addresses: { inside: ['page'], outside: [['ahmia', 'https://ahmia.fi/search/?q={v}']] },
     // --- surface
     subdomains: { inside: ['pages', 'arrived'], outside: [...DOMAIN('v'), ['shodan', 'https://www.shodan.io/search?query=hostname%3A{v}'],
@@ -356,28 +407,33 @@ const Pivots = (() => {
      What never leaves: a secret, wherever it stands. */
   const SECRET = /AKIA[0-9A-Z]{12}|[sr]k_(?:live|test)_|gh[pousr]_[A-Za-z0-9]{10}|xox[abeprs]-|\bSG\.[\w-]{10}|eyJ[\w-]{8,}\.|-----BEGIN|hooks\.slack\.com\/services|\/\/[^/\s@]{1,200}:[^/\s@]{1,200}@/;
   const SECRET_FIELD = /[?&;#][\w.-]*(?:pass|pwd|mdp|token|secret|api_?key|access_?key|signature|auth|session|jwt|credential)[\w.-]*=[^&\s]|[?&;#](?:key|sig|sid)=[^&\s]/i;
-  const HARMLESS = /pass|mdp|mot\s+de|pwd|token|jeton|secret|key|cl[eé]\b|identifiant|compte|account|credential|login|@|:\/\/|\d+\.\d+\.\d+\.\d+/i;
-  const ORDINARY = ['server', 'x_powered_by', 'hsts', 'cf_ray', 'aws_cf_id', 'via', 'pingback'];
+  // Set the same way on most servers, or written anew for each answer.
+  const ORDINARY = ['server', 'x_powered_by', 'hsts', 'cf_ray', 'aws_cf_id', 'via', 'pingback', 'x_content_type', 'x_xss', 'referrer', 'x_cache', 'cf_cache',
+    'github_req', 'vercel_id', 'vercel_cache', 'netlify_id', 'runtime', 'drupal_cache', 'drupal_dynamic'];
   const CONDITIONS = {
-    harmless: (d) => !HARMLESS.test(d.v), public: (d) => d.tier === 'public', btc: (d) => d.type === 'btc', eth: (d) => d.type === 'eth', ua: (d) => /^UA-/i.test(d.v),
+    public: (d) => d.tier === 'public', paste: (d) => ['pastebin', 'gist', 'jsfiddle', 'codepen'].includes(d.service), username: (d) => d.kind === 'username', btc: (d) => d.type === 'btc', eth: (d) => d.type === 'eth', ua: (d) => /^UA-/i.test(d.v),
     publisher: (d) => d.type === 'adsense_publisher', wp_theme: (d) => d.cms === 'wordpress' && d.kind === 'theme', wp_plugin: (d) => d.cms === 'wordpress' && d.kind === 'plugin',
     // "7" or "1234567" designates nobody.
     distinctive: (d) => d.v !== d.domain && (/[a-z]/i.test(d.v) || d.v.length >= 9),
     sentence: (d) => /description|title|author|copyright|site_name/.test(d.property || '') && d.v.length >= 12,
-    rare_header: (d) => !ORDINARY.includes(d.type), versioned: (d) => ['server', 'x_powered_by'].includes(d.type) && /\d/.test(d.value),
+    // "ALLOW-FROM https://..." names a host; SAMEORIGIN and DENY are everywhere.
+    rare_header: (d) => !ORDINARY.includes(d.type) && !(d.type === 'x_frame' && /^\s*(?:sameorigin|deny)\s*$/i.test(d.value)), versioned: (d) => ['server', 'x_powered_by'].includes(d.type) && /\d/.test(d.value),
   };
   function facts(f, ctx) {
     const m = f.metadata || {}, v = text(f.value), page = ctx.page || null, d = Object.create(null);
     for (const [k, x] of Object.entries(m)) if (typeof x === 'string' || typeof x === 'number') d[k] = String(x);
     let url = /^https?:/i.test(text(m.url)) ? text(m.url) : (/^https?:\/\//i.test(v) ? v : '');
     if (!url && /^\/(?!\/)/.test(v) && (page || m.host)) url = `http://${m.host || page.host}${v}`;
+    // Off the main host, a path is written after its host: "intranet.example/backup/db.sql".
+    if (!url && m.host && v.startsWith(m.host + '/')) url = 'http://' + v;
     return Object.assign(d, {
       v, url, domain: ctx.domain || '', org: ctx.org || ctx.domain || '', site: facet(f, 'site')[0] || '',
       base: text(m.file || url.split(/[?#]/)[0]).split('/').filter(Boolean).pop() || '',
-      excerpt: v.replace(/["\n]/g, ' ').slice(0, 60).trim(), e164: f.category === 'phones' ? text(m.normalized || m.value) : '', value: text(m.value),
+      e164: f.category === 'phones' ? text(m.normalized || m.value) : '', value: text(m.value),
       account: v.replace(/^(UA-\d+)-\d+$/i, '$1'), seau: text(m.bucket).split(':').pop(), siren: f.category === 'french_business_ids' ? sirenOf(f) : '',
       fpr: /^[0-9A-F]{16,40}$/i.test(text(m.identifier)) ? m.identifier : text(m.key_id),
-      product: text(m.value).split(/[\s(]/)[0].replace('/', ' '),
+      // "PHP/7.0.33-0+deb9u1" is PHP 7.0.33 to NVD: a packager's suffix matches nothing.
+      product: text(m.value).split(/[\s(]/)[0].replace('/', ' ').replace(/( \d[\w.]*)[-+~].*$/, '$1'),
       invitation: f.category === 'invite_links' && m.platform === 'slack' && m.code ? `join.slack.com/t/${m.code}` : '',
     });
   }
@@ -434,6 +490,6 @@ const Pivots = (() => {
   }
   const why = (category) => (TABLE[category] || {}).none || '';
 
-  return { notes, index, crossings, inside, outside, facet, hostOf, named, secretsOf, why, idsOf, TABLE, SERVICES, COLUMN, BRICKS, RARE, WIDE };
+  return { notes, index, crossings, inside, outside, facet, hostOf, named, secretsOf, why, idsOf, derived, TABLE, SERVICES, COLUMN, BRICKS, RARE, WIDE };
 })();
 if (typeof module !== 'undefined') module.exports = Pivots;

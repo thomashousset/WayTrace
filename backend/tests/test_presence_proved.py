@@ -20,9 +20,9 @@ import pytest
 from models import ScanConfig
 from routers import scan as scan_module
 from services import cdx, scraper, site_files, url_inventory
-from services.extractor.captures import capture_address
+from services.extractor.captures import Capture, capture_address
 from services.extractor.finalize import extract_all, merge_analytics_ids
-from services.extractor.presence import merge_presence
+from services.extractor.presence import Judge, merge_presence
 from tests.fake_archive import FakeArchive, FakeResponse, quiet_scraper, run_virtual
 
 D = "acme-atelier.fr"
@@ -243,7 +243,7 @@ def test_a_capture_the_archive_does_not_give_is_unread(scan, answer):
 
 # --- pages that are gone -------------------------------------------------------------
 
-@pytest.mark.parametrize("status", ["404", "410", "301"])
+@pytest.mark.parametrize("status", ["404", "410"])
 def test_a_page_that_answers_otherwise_since_is_gone(scan, status):
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", status=status),
             cap("20200101", W + "/contact", status=status), OTHER]
@@ -258,6 +258,30 @@ def test_a_page_moved_to_the_same_address_with_a_slash_is_not_gone(scan):
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", status="301"),
             cap("20190101", W + "/contact/", JANE + " toujours"), OTHER]
     assert _said(_jane(scan(caps)[0])) == ("quiet", "2019-01-01")
+
+
+def test_a_redirect_from_its_own_address_is_no_proof_it_went(scan):
+    """The index keeps one capture a month: the redirect of /contact to
+    /contact/, not the page it leads to, captured the same second."""
+    caps = [cap("20150101", W + "/contact", JANE),
+            *(cap(f"{y}0101", W + "/contact", status="301") for y in (2018, 2020, 2024)), OTHER]
+    assert _said(_jane(scan(caps)[0])) == ("quiet", "2015-01-01")
+
+
+def test_a_page_moved_to_https_whose_https_captures_the_index_left_out_is_not_gone(scan):
+    http = f"http://www.{D}/contact"
+    caps = [*(cap(f"{y}0601", http, JANE) for y in (2014, 2015, 2016)),
+            *(cap(f"{y}0601", http, status="301") for y in range(2018, 2025)), OTHER]
+    jane = _jane(scan(caps)[0])
+    assert _said(jane) == ("quiet", "2016-06-01") and jane["last_seen"] == "2016-06"
+
+
+def test_a_page_redirected_then_not_found_is_gone_from_the_not_found(scan):
+    caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", status="301"),
+            cap("20200101", W + "/contact", status="404"), OTHER]
+    jane = _jane(scan(caps)[0])
+    assert _said(jane) == ("page_gone", "2020-01-01")
+    assert jane["proof"] == f"https://web.archive.org/web/20200101120000/{W}/contact"
 
 
 def test_a_repeated_capture_of_the_address_with_a_slash_is_a_page_still_there(scan):
@@ -315,6 +339,24 @@ def test_the_page_that_keeps_the_question_open_decides(scan, caps, presence, at,
     assert (*_said(jane), jane.get("unread")) == (presence, at, unread)
 
 
+def test_a_page_read_without_it_after_the_others_went_dates_its_removal(scan):
+    """/contact went in 2017, but /equipe showed the value until 2020 and was
+    read without it in 2021: not "gone since 2017", last seen in 2020."""
+    team = [cap("20200101", TEAM, JANE), cap("20210101", TEAM, "rien")]
+    jane = _jane(scan([*GONE, *team, OTHER])[0])
+    assert (*_said(jane), jane["last_seen"]) == ("removed", "2021-01-01", "2020-01")
+
+
+def test_a_page_captured_once_does_not_keep_alive_what_the_others_dropped_later(scan):
+    once = cap("20240110", W + "/?ref=blog", JANE)
+    later = [p for page in ("/a", "/b") for p in (cap("20240301", W + page, JANE), cap("20240901", W + page, "rien"))]
+    jane = _jane(scan([once, *later, OTHER])[0])
+    assert (*_said(jane), jane["quiet_pages"]) == ("removed", "2024-09-01", 1)
+    # Dropped from a page before it was last seen there, it is still there.
+    earlier = [cap("20240110", W + "/", JANE), cap("20240901", W + "/", "rien")]
+    assert _said(_jane(scan([cap("20240301", CONTACT, JANE), *earlier, OTHER])[0])) == ("present", "2024-03-01")
+
+
 def test_a_page_nothing_can_be_said_of_forbids_removed(scan):
     closed = [cap("20160101", W + "/prive", JANE), cap("20190101", W + "/prive", status="403")]
     assert "presence" not in _jane(scan([*REMOVED, *closed, OTHER])[0])
@@ -370,7 +412,69 @@ def test_the_first_reading_of_a_page_proves_no_appearance(scan):
 def test_a_page_cut_short_proves_no_appearance():
     pages = [{"timestamp": "20120101000000", "url": W + "/contact", "html": "<p>x", "truncated": "transfer"},
              {"timestamp": "20160101000000", "url": W + "/contact", "html": f"<p>{JANE}</p>"}]
-    assert "appeared" not in _jane(extract_all(pages, D))
+    jane = _jane(extract_all(pages, D))
+    assert "appeared" not in jane and "appeared_after" not in jane
+
+
+# --- after which reading it appeared ------------------------------------------------------
+
+def _window(results: dict, job: dict) -> tuple:
+    """(appeared_after, its capture, the first capture that shows it)."""
+    jane = _jane(results)
+    after = jane.get("appeared_after")
+    return after, after and job["pages"][after - 1][:2], job["pages"][jane["source_page_id"] - 1][:2]
+
+
+def test_the_reading_before_it_is_the_one_it_appeared_after(scan):
+    results, job, _ = scan([cap("20110302", W + "/contact", "rien"), cap("20120823", W + "/contact", JANE), OTHER])
+    assert _jane(results)["appeared"] == "proved"
+    assert _window(results, job) == (1, ["20110302120000", W + "/contact"], ["20120823120000", W + "/contact"])
+
+
+def test_of_several_readings_without_it_the_latest_and_of_its_own_page(scan):
+    caps = [cap("20100101", W + "/contact", "a"), cap("20110101", W + "/contact", "b"), cap("20110601", W + "/actu", "c"),
+            cap("20120101", W + "/contact", "d"), cap("20111201", W + "/equipe", "e"), cap("20140101", W + "/contact", JANE), OTHER]
+    results, job, _ = scan(caps)
+    assert _window(results, job) == (5, ["20120101120000", W + "/contact"], ["20140101120000", W + "/contact"])
+
+
+def test_a_value_on_the_first_reading_of_its_page_has_no_window(scan):
+    jane = _jane(scan([cap("20120101", W + "/contact", JANE), cap("20140101", W + "/contact", JANE + " bis"), OTHER])[0])
+    assert "appeared" not in jane and "appeared_after" not in jane
+
+
+def test_the_bare_domain_read_before_the_site_moved_to_www_counts(scan):
+    caps = [cap("20150101", f"http://{D}/contact", "rien"), cap("20200101", W + "/contact", JANE), OTHER]
+    results, job, _ = scan(caps)
+    assert _window(results, job) == (1, ["20150101120000", f"http://{D}/contact"], ["20200101120000", W + "/contact"])
+
+
+def test_a_parking_page_on_the_bare_domain_is_no_reading_of_www(scan):
+    caps = [cap("20120101", W + "/a", "une page"), cap("20140101", f"https://{D}/", "domaine à vendre"),
+            cap("20160101", W + "/", JANE), OTHER]
+    jane = _jane(scan(caps)[0])
+    assert "appeared" not in jane and "appeared_after" not in jane
+
+
+def test_only_a_reading_of_the_wayback_machine_is_the_one_before():
+    """On a scan of both archives, as for presence: what Common Crawl read
+    proves nothing of what a page lacked, what the Wayback Machine read does,
+    a value first seen by Common Crawl included."""
+    def judge(*archives):
+        rows = [Capture(f"201{i}0101000000", W + "/contact", archive=name, whole=True,
+                        address=None if name == "wayback" else f"https://index.commoncrawl.org/x?from=201{i}0101000000")
+                for i, name in enumerate(archives)]
+        return Judge(rows, None)("01")
+    assert judge("wayback", "commoncrawl") == {"appeared": "proved", "appeared_after": 1}
+    assert judge("commoncrawl", "wayback") == {}
+
+
+def test_a_screen_of_an_anti_robot_service_is_not_the_reading_before(scan):
+    caps = [cap("20100101", W + "/contact", "rien"), cap("20120101", W + "/contact", "Just a moment..."),
+            cap("20140101", W + "/contact", JANE), OTHER]
+    results, job, _ = scan(caps)
+    assert job["meta"]["pages_inconclusive"]
+    assert _window(results, job)[:2] == (1, ["20100101120000", W + "/contact"])
 
 
 # --- two entries that are one value ----------------------------------------------------------
@@ -395,6 +499,13 @@ def _state(name, at, proof=1, **more):
     (_state("removed", "2018-01-01"), {}, {}),
     ({}, _state("page_gone", "2018-01-01"), {}),
     ({"presence": "removed"}, {"presence": "removed"}, {"presence": "removed"}),
+    # Unless the other saw it later.
+    (_state("present", "2016-01-01", 5, last_seen="2016-01"), _state("removed", "2019-01-01", 7, last_seen="2018-11"),
+     _state("removed", "2019-01-01", 7, last_seen="2016-01")),
+    (_state("page_gone", "2013-03-16", last_seen="2012-09"), _state("removed", "2019-01-15", 7, last_seen="2018-11"),
+     _state("removed", "2019-01-15", 7, last_seen="2012-09")),
+    (_state("page_gone", "2013-03-16", last_seen="2018-11"), _state("removed", "2019-01-15", 7, last_seen="2012-09"),
+     _state("page_gone", "2013-03-16", last_seen="2018-11")),
 ])
 def test_two_judgements_of_one_value_make_one(mine, theirs, said):
     merge_presence(mine, theirs)
@@ -423,11 +534,23 @@ def test_a_tracker_two_extractors_read_keeps_the_state_of_both():
     def item(**k):
         return {"first_seen": "2014-01", "last_seen": "2015-01", "occurrences": 2, **k}
     results = {"analytics_trackers": [item(type="GTM", id="GTM-AB12", pages="4-5", source_page_id=4,
-                                           appeared="proved", **_state("removed", "2016-01-01", 8))],
+                                           appeared="proved", appeared_after=2, **_state("removed", "2016-01-01", 8))],
                "analytics_ids": [item(platform="gtm", id_value="GTM-AB12", pages="3,9", source_page_id=3,
                                       **_state("present", "2017-01-01", 9))]}
     merge_analytics_ids(results)
     one, = results["analytics_trackers"]
     assert _said(one) == ("present", "2017-01-01") and one["proof"] == 9 and one["pages"] == "3-5,9"
     # First seen on a capture where its appearance is not proved.
-    assert "appeared" not in one
+    assert "appeared" not in one and "appeared_after" not in one
+
+
+@pytest.mark.parametrize("ours_first", [True, False])
+def test_a_tracker_two_extractors_read_keeps_the_window_of_its_first_capture(ours_first):
+    def item(page, **k):
+        return {"first_seen": "2014-01", "last_seen": "2015-01", "occurrences": 1, "pages": str(page), "source_page_id": page,
+                "appeared": "proved", "appeared_after": page - 1, **k}
+    results = {"analytics_trackers": [item(4 if ours_first else 6, type="GTM", id="GTM-AB12")],
+               "analytics_ids": [item(6 if ours_first else 4, platform="gtm", id_value="GTM-AB12")]}
+    merge_analytics_ids(results)
+    one, = results["analytics_trackers"]
+    assert (one["source_page_id"], one["appeared"], one["appeared_after"]) == (4, "proved", 3)

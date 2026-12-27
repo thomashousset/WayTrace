@@ -44,3 +44,10 @@ def test_a_sentry_report_endpoint_names_the_project():
 ])
 def test_no_policy_no_source(headers, html):
     assert found("csp_sources", html, headers=headers) == []
+
+
+def test_the_values_of_a_flag_or_a_type_are_no_sources():
+    policy = ("default-src 'self'; sandbox allow-forms allow-scripts; trusted-types dompurify; "
+              "require-trusted-types-for 'script'; plugin-types application/pdf")
+    found_ = found("csp_sources", "<p>x</p>", headers={"content-security-policy": policy})
+    assert [i["value"] for i in found_] == ["default-src 'self'"]

@@ -18,7 +18,7 @@ import pytest
 
 from config import settings
 from services import scraper
-from tests.fake_archive import ChunkedBody
+from tests.fake_archive import ChunkedBody, quiet_scraper, run_virtual
 
 
 @pytest.fixture
@@ -105,16 +105,19 @@ def _fast_and_fake(monkeypatch):
         _ah._open_until = 0.0; _ah._tripped_hard = False
 
 
-@pytest.mark.anyio
-async def test_a_cut_scrape_keeps_the_last_years():
+def test_a_cut_scrape_keeps_the_last_years(monkeypatch):
     # One page a year from 2000 to 2039, one download at a time, and a deadline
-    # that lets roughly a third of them through.
+    # that lets roughly a third of them through. On the virtual clock of
+    # fake_archive: a real 0.3 s let fewer pages through on a slow machine.
     snaps = [{"url": f"http://x.test/{y}", "timestamp": f"{y}0101000000"}
              for y in range(2000, 2040)]
     stats: dict = {}
-    results = await scraper.scrape_snapshots(
-        snaps, "job-spread", stats=stats, deadline=time.monotonic() + 0.3,
-    )
+    quiet_scraper(monkeypatch)
+
+    async def main(loop):
+        return await scraper.scrape_snapshots(
+            snaps, "job-spread", stats=stats, deadline=loop.time() + 0.3)
+    results = run_virtual(monkeypatch, main)
     years = [int(r["timestamp"][:4]) for r in results if r.get("html")]
     assert stats["budget_exhausted"] and 0 < len(years) < 40
     # Before: 2000 to about 2013, and nothing after.

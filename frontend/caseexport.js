@@ -15,6 +15,7 @@
 
      const made = await CaseExport.build('stix', x);
      new Blob(made.parts)
+     CaseExport.cite(findings, x)       // the proof of each one, as plain text
 
    x: { scan, list, total, pick, by, tlp, notes, review(f), value(f), label(cat),
         state(f), word(f), say(f), proof(f), cats, skipped, aside, failed,
@@ -130,7 +131,18 @@ const CaseExport = (() => {
     const a = String(f.first_seen || ''), b = String(f.last_seen || '');
     if (s.whole) return s.n === 1 ? say(x, 'ce.seen1', { a: readable(s.first.at) }) : say(x, 'ce.seen', { a: readable(s.first.at), b: readable(s.last.at), n: x.num(s.n) });
     if (!a) return x.t('ce.undated');
+    // Up to 3.0, a scan counted occurrences: no number of captures to give.
+    if (!Array.isArray(x.scan.pages) && !(x.scan.meta || {}).last_read) return say(x, b && b !== a ? 'ce.seen_mo' : 'ce.seen_m1o', { a, b });
     return say(x, b && b !== a ? 'ce.seen_m' : 'ce.seen_m1', { a, b, n: x.num(s.n) });
+  }
+  // Between which two days it came: the last capture of its page read without
+  // it, and the first with it. Each day a link to its capture, an archive's.
+  function appeared(f, x) {
+    const n = (f.metadata || {}).appeared_after, without = Number.isInteger(n) && f.metadata.appeared === 'proved' && Array.isArray(x.scan.pages) ? _capture(x, n) : null;
+    const s = without && seen(f, x);
+    if (!without || !without.at || !s.whole || without.at >= s.first.at) return null;
+    const day = (c) => (x.invented ? c.href : LINKED.test(c.href)) ? { a: c.href, s: c.at.slice(0, 10) } : c.at.slice(0, 10);
+    return x.t('ce.appeared').split(/(\{[ab]\})/).map(p => (p === '{a}' ? day(without) : p === '{b}' ? day(s.first) : p)).filter(p => p !== '');
   }
   // The page's own sentence, after its word where the sentence does not say it.
   function stateSay(f, x) {
@@ -240,11 +252,11 @@ const CaseExport = (() => {
     if (done) out.push([say(x, 'ce.scan', { d: readable(done) })]);
     if (m.imported) out.push([say(x, 'ce.imported', { d: _day(m.imported.at), s: clean(m.imported.sha256) })]);
     out.push([x.t(src.length > 1 ? 'ce.src.both' : src[0] === 'commoncrawl' ? 'ce.src.commoncrawl' : 'ce.src.wayback')]);
-    const read = _read(x);
-    if (read != null) out.push([m.total_snapshots_found ? say(x, 'ce.read_of', { a: x.num(read), b: x.num(m.total_snapshots_found) }) : say(x, 'ce.read_n', { a: x.num(read) })]);
-    const files = Object.values((m.site_files || {}).read || {}).reduce((k, v) => k + (Number(v) || 0), 0);
-    if (files) out.push([say(x, 'ce.read_files', { n: x.num(files) })]);
-    if (pages && m.pages_same_content) out.push([say(x, 'ce.read_same', { n: x.num(m.pages_same_content) })]);
+    const read = _read(x), files = _files(m), apart = files && (m.site_files || {}).captures != null;
+    if (read != null) out.push([m.total_snapshots_found && _pagesOnly(x) ? say(x, 'ce.read_of', { a: x.num(read), b: x.num(m.total_snapshots_found) }) : say(x, 'ce.read_n', { a: x.num(read) })]);
+    // Counted apart, the captures of the files are no longer "among them".
+    if (files) out.push([apart ? say(x, 'ce.read_files_c', { n: x.num(m.site_files.captures) }) : say(x, 'ce.read_files', { n: x.num(files) })]);
+    if (pages && m.pages_same_content) out.push([say(x, apart ? (m.pages_same_content === 1 ? 'ce.read_same_n1' : 'ce.read_same_n') : 'ce.read_same', { n: x.num(m.pages_same_content) })]);
     const a = pages && pages.length ? _day(instant(pages[0][0])) : m.date_first_seen, b = pages && pages.length ? _day(instant(pages[pages.length - 1][0])) : m.last_read || m.date_last_seen;
     if (a && b) out.push([say(x, 'ce.span', { a, b })]);
     out.push([say(x, 'ce.pick.' + x.pick, { n: x.num(x.list.length), m: x.num(x.total) })]);
@@ -252,17 +264,23 @@ const CaseExport = (() => {
     if ((x.skipped || []).length) out.push([say(x, 'ce.skipped', { c: x.skipped.map(x.label).join(', ') })]);
     return out;
   }
+  const _files = (m) => Object.values((m.site_files || {}).read || {}).reduce((k, v) => k + (Number(v) || 0), 0);
+  // The table of the captures read holds those of the files of the site too
+  // (meta.site_files.captures), which the total of the index does not count.
   function _read(x) {
     const m = x.scan.meta || {};
-    if (Array.isArray(x.scan.pages)) return x.scan.pages.length;
+    if (Array.isArray(x.scan.pages)) return x.scan.pages.length - (Number((m.site_files || {}).captures) || 0);
     return m.pages_scraped != null ? m.pages_scraped - (m.pages_unextracted || 0) : null;
   }
+  // Whether that is the captures of pages alone: not when files were read and
+  // the scan does not say how many captures they took.
+  const _pagesOnly = (x) => { const m = x.scan.meta || {}; return !_files(m) || (m.site_files || {}).captures != null; };
   function unread(x) {
     const m = x.scan.meta || {}, e = m.extraction || {}, out = [];
     const add = (n, key) => { if (n > 0) out.push([say(x, key, { n: x.num(n) })]); };
     const sum = (o) => Object.values(o || {}).reduce((k, v) => k + (Number(v) || 0), 0);
     const chosen = m.snapshots_analyzed || 0, asked = m.pages_attempted != null ? m.pages_attempted : chosen;
-    if (m.total_snapshots_found) add(m.total_snapshots_found - (_read(x) || 0), 'ce.un.index');
+    if (m.total_snapshots_found && _pagesOnly(x)) add(m.total_snapshots_found - (_read(x) || 0), 'ce.un.index');
     add((m.pages_failed || 0) - (m.pages_blocked || 0) - (m.pages_abandoned || 0), 'ce.un.gaps');
     add(m.pages_blocked, 'ce.un.blocked');
     add(m.pages_abandoned, 'ce.un.abandoned');
@@ -285,7 +303,10 @@ const CaseExport = (() => {
   const plain = (line) => line.map(p => (typeof p === 'string' ? p : p.c != null ? p.c : `${p.s}: ${p.a}`)).join('');
   // Among the events of a platform, the title is all one sees of it.
   const titled = (x, key, when) => (x.invented ? x.t('demo.tag') + ' ' : '') + say(x, key, { d: x.scan.domain, s: _day(when) });
-  const scopeText = (x) => [...(x.invented ? [x.t('demo.note')] : []), x.t('ce.what'), ...scope(x).map(plain), ...unread(x).map(plain)].join('\n');
+  // What was not read under its own title, as in the report: else its first
+  // line reads as one more of what was.
+  const scopeText = (x) => { const not = unread(x).map(plain);
+    return [...(x.invented ? [x.t('demo.note')] : []), x.t('ce.what'), ...scope(x).map(plain), ...(not.length ? [x.t('ce.h.unread'), ...not] : [])].join('\n'); };
 
   /* ===== The report =====
      Blocks: [heading, level, line], [list, lines], [text, line], [value, text]
@@ -333,7 +354,10 @@ const CaseExport = (() => {
     const short = v.replace(LINE_BREAKS, ' ').replace(/^[\s$=]+/, '').slice(0, HEADING_MAX - 20).replace(/[\ud800-\udbff]$/, '').trim() + '…';
     yield ['heading', 4, [`${k}. `, { c: own ? short : v }]];
     if (own) yield ['value', v];
-    lines.push([seenSay(f, x, s)], [stateSay(f, x)]);
+    lines.push([seenSay(f, x, s)]);
+    const came = appeared(f, x);
+    if (came) lines.push(came);
+    lines.push([stateSay(f, x)]);
     if (s.first && s.first.url) {
       const more = s.whole && s.last.url !== s.first.url;
       lines.push([x.t('ce.on') + ' ', { c: visible(s.first.url) }, ...(more ? [x.t('ce.on_last') + ' ', { c: visible(s.last.url) }] : [])]);
@@ -539,6 +563,24 @@ const CaseExport = (() => {
     return { head: `{"Event":${JSON.stringify({ uuid, timestamp: stamp, ...event }).slice(0, -1)},"Attribute":[\n`, tail: '\n]}}\n' };
   }
 
+  /* ===== A proof, as plain text =====
+     For a note or a ticket: each value whole, what it is and on which domain,
+     when the archive showed it, what became of it, the captures to open, and
+     what wrote it down. One value a block, a blank line between two, in the
+     words of the report. */
+  const _CITED = ['first', 'last', 'only', 'dated'];   // any other role settles the state
+  function cite(list, x) {
+    const done = moment(x.scan.completed_at || x.scan.created_at);
+    const by = say(x, done ? 'cp.by_scan' : 'cp.by', { v: x.version ? 'WayTrace ' + x.version : 'WayTrace', d: _day(moment(x.now)), s: done ? readable(done) : '' });
+    const blocks = list.map((f) => {
+      const s = seen(f, x), state = stateSay(f, x);
+      const lines = [visible(x.value(f)), x.t('cp.cat') + ' ' + x.label(f.category), x.t('ce.domain') + ' ' + x.scan.domain, seenSay(f, x, s), ...(state ? [state] : [])];
+      for (const c of captures(f, x, s)) lines.push(x.t('cp.c.' + (_CITED.includes(c.role) ? c.role : 'state')) + ' ' + encoded(c.href));
+      return lines.concat(by).join('\n');
+    });
+    return (x.invented ? x.t('demo.tag') + '\n\n' : '') + blocks.join('\n\n') + '\n';
+  }
+
   /* ---- Building a file ----
      A few milliseconds at a time: twenty thousand values take a second or two,
      and the tab answers meanwhile. */
@@ -560,6 +602,6 @@ const CaseExport = (() => {
     }
   }
 
-  return { build, mdCode, mdText, uuid5, canonical, things, seen, TLP, FORMATS, OBSERVABLE_NS, OWN_NS };
+  return { build, cite, mdCode, mdText, uuid5, canonical, things, seen, visible, TLP, FORMATS, OBSERVABLE_NS, OWN_NS };
 })();
 if (typeof module !== 'undefined') module.exports = CaseExport;

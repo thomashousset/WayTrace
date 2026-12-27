@@ -228,10 +228,10 @@ def test_a_late_answer_does_not_write_over_the_search_made_after_it():
     # second one.
     out = _later("""
 const waiting = {}; page.run("publicScanUrlId = 'r'");
-page.win.fetch = (u) => new Promise(done => { waiting[/q=(.*)$/.exec(u)[1]] = (n) => done({ ok: true, json: async () => ({ results: Array(n).fill({ url: 'http://a.example/', timestamp: '20120101000000', snippet: 'x' }) }) }); });
+page.win.fetch = (u) => new Promise(done => { waiting[/q=(.*)$/.exec(u)[1]] = (n) => done({ ok: true, json: async () => ({ total: n, address_count: n, addresses: Array(n).fill({ url: 'http://a.example/', captures: 1, first: '20120101000000', last: '20120101000000' }) }) }); });
 const field = page.el('pagesearch-input'), box = page.el('pagesearch-results');
 field.value = 'first'; const one = page.run('runPageSearch()'); field.value = 'second'; const two = page.run('runPageSearch()');
-waiting.second(1); await two; out.shown = (box.innerHTML.match(/ps-hit"/g) || []).length;
-waiting.first(3); await one; out.after = (box.innerHTML.match(/ps-hit"/g) || []).length;
+waiting.second(1); await two; out.shown = (box.innerHTML.match(/ps-row"/g) || []).length;
+waiting.first(3); await one; out.after = (box.innerHTML.match(/ps-row"/g) || []).length;
 """)
     assert out == {"shown": 1, "after": 1}

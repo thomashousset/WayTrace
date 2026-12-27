@@ -31,6 +31,8 @@ _REPORT_ACCOUNTS = (
     (re.compile(r"https?://([a-z0-9\-]{2,60})\.uriports\.com/"), "uriports"),
     (re.compile(r"https?://csp\.withgoogle\.com/csp/([A-Za-z0-9_\-]{2,80})"), "google"),
 )
+# Directives whose values are no sources: flags, policy names, MIME types.
+_NOT_SOURCES = frozenset(("sandbox", "trusted-types", "require-trusted-types-for", "plugin-types"))
 _MAX_POLICY = 20_000
 _MAX_SOURCES = 400
 
@@ -53,6 +55,8 @@ def _read(ctx, policy: str, mode: str, origin: str) -> None:
         if not parts:
             continue
         directive = parts[0].lower()
+        if directive in _NOT_SOURCES:
+            continue
         for source in parts[1:]:
             if _SKIP_RE.match(source):
                 continue
@@ -88,11 +92,11 @@ CATEGORY = CategorySpec(
     label={"en": "Content security policy", "fr": "Politique de sécurité du contenu"},
     description={
         "en": "Each source the content security policy allowed, by directive (script-src, connect-src, "
-              "frame-ancestors, form-action...), and its report endpoint: the third parties the operator trusted, "
+              "frame-ancestors, form-action…), and its report endpoint: the third parties the operator trusted, "
               "dated.",
         "fr": "Chaque source autorisée par la politique de sécurité du contenu, par directive (script-src, "
               "connect-src, frame-ancestors, form-action…), et son point de rapport : les tiers auxquels "
-              "l'exploitant faisait confiance, datés.",
+              "l'opérateur faisait confiance, datés.",
     },
     fields=(("value", KEY), ("directive", ""), ("source", ""), ("kind", ""), ("mode", ""), ("origin", "")),
     value=("value",),

@@ -5,6 +5,8 @@ from urllib.parse import urlparse
 
 from selectolax.parser import HTMLParser
 
+from .helpers import is_on_domain
+
 # (hostname_suffix, service) pairs. Matching is host-suffix based to avoid
 # the "fake-youtube.com.evil.tld" substring false-positive. Path-specific
 # classifications (google_maps) check the URL path after hostname match.
@@ -72,7 +74,7 @@ def _is_ad_domain(hostname: str) -> bool:
     return False
 
 
-def extract_iframe_sources(html: str, tree: HTMLParser | None = None) -> list[dict]:
+def extract_iframe_sources(html: str, tree: HTMLParser | None = None, domain: str = "") -> list[dict]:
     """Parse *html* and return a deduplicated list of iframe source dicts.
 
     Pass *tree* to reuse an already-parsed document and skip a redundant
@@ -88,18 +90,27 @@ def extract_iframe_sources(html: str, tree: HTMLParser | None = None) -> list[di
     seen: set[str] = set()
     results: list[dict] = []
 
-    for node in tree.css("iframe"):
+    # The frames of a page of frames too: those of another site (a partner, an
+    # advertiser) are embedded; those of the site are its own pages. When every
+    # frame shows one other site, the page masks it: related_domains has it.
+    frames = {(urlparse(src).hostname or "").lower() for node in tree.css("frame[src]")
+              if (src := (node.attributes.get("src") or "").strip()) and src.lower() != "about:blank"}
+    masked = len(frames) == 1 and "" not in frames and not is_on_domain(next(iter(frames)), domain)
+    for node in tree.css("iframe, frame"):
         src = node.attributes.get("src", "") or ""
         src = src.strip()
 
         if not src:
             continue
 
-        if any(src.startswith(prefix) for prefix in _SKIP_PREFIXES):
+        # "JavaScript:false", "About:Blank": a scheme has no case.
+        if src.lower().startswith(_SKIP_PREFIXES):
             continue
 
         parsed = urlparse(src)
         hostname = parsed.hostname or ""
+        if node.tag == "frame" and (masked or not hostname or (domain and is_on_domain(hostname, domain))):
+            continue
 
         if _is_ad_domain(hostname):
             continue

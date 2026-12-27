@@ -19,6 +19,14 @@ from services.extractor import extract_all  # noqa: E402
 from tests.fake_secrets import BASE62, HEX, token  # noqa: E402
 
 
+_AWS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+
+def _guid(seed: str) -> str:
+    h = token(32, HEX, seed)
+    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+
+
 def _keys(html: str) -> list[tuple[str, str]]:
     page = {"url": "https://www.example.fr/", "timestamp": "20220101000000", "html": html, "response_headers": None}
     return [(k["type"], k["tier"]) for k in extract_all([page], "example.fr")["api_keys"]]
@@ -43,6 +51,25 @@ def _keys(html: str) -> list[tuple[str, str]]:
     ("<pre>xox" + "e.xoxp-1-" + token(140, BASE62, "xoxe") + "</pre>", [("Slack_Token", "secret")]),
     # Mailgun with its vendor word.
     ("<pre>MAILGUN_API_KEY=key-" + token(32, BASE62, "mg") + "</pre>", [("Mailgun", "secret")]),
+    # AWS: the id of an IAM user or role names, an access key opens.
+    ('<script>var e={"principalId":"AIDA' + token(16, _AWS, "aida") + '"}</script>', [("AWS", "public")]),
+    ('<script>var e={"roleId":"AROA' + token(16, _AWS, "aroa") + '"}</script>', [("AWS", "public")]),
+    ("<pre>aws_access_key_id = AKIA" + token(16, _AWS, "akia") + "</pre>", [("AWS", "secret")]),
+    ("<pre>AWS_BEARER=ABIA" + token(16, _AWS, "abia") + "</pre>", [("AWS", "secret")]),
+    # Twilio: what is read is a SID, never the auth token.
+    ('<script>var twilioAccountSid = "AC' + token(32, HEX, "tw") + '";</script>', [("Twilio", "public")]),
+    # Whoever reads an incoming webhook posts to the channel; the catch hook of
+    # Zapier or Make is most often the action of a form.
+    ('<script>fetch("https://outlook.office.com/webhook/' + _guid("o1") + "@" + _guid("o2") + "/IncomingWebhook/"
+     + token(32, HEX, "o3") + "/" + _guid("o4") + '")</script>', [("Teams_Webhook", "secret")]),
+    ('<script>u="https://chat.googleapis.com/v1/spaces/AAAA' + token(7, BASE62, "c1") + "/messages?key=AIza"
+     + token(35, BASE62, "c2") + "&token=" + token(43, BASE62, "c3") + '"</script>',
+     [("Google_API", "public"), ("Google_Chat_Webhook", "secret")]),
+    ('<script>u="https://hooks.slack' + '.com/triggers/T' + token(8, _AWS, "t1") + "/" + token(13, "123456789", "t2") + "/"
+     + token(32, HEX, "t3") + '"</script>', [("Slack_Workflow", "secret")]),
+    ('<form action="https://hooks.zapier.com/hooks/catch/' + token(7, "123456789", "z") + "/" + token(6, HEX, "z")
+     + '/"></form>', [("Zapier_Webhook", "public")]),
+    ('<form action="https://hook.eu1.make.com/' + token(32, HEX, "mk") + '"></form>', [("Make_Webhook", "public")]),
 ])
 def test_the_family_and_its_tier(html, expected):
     assert _keys(html) == expected
@@ -62,6 +89,10 @@ def test_the_family_and_its_tier(html, expected):
     "<pre>pypi-" + token(80, BASE62, "nopypi") + "</pre>",
     # A Vault token is longer than this.
     "<p>hvs.short-token</p>",
+    # Webhooks of a documentation, without their ids.
+    "<pre>https://outlook.office.com/webhook/{group-id}@{tenant-id}/IncomingWebhook/{id}/{connector-id}</pre>",
+    "<pre>https://hooks.slack" ".com/workflows/T00000000/A00000000/000000000000000000/XXXXXXXXXXXXXXXXXXXXXXXX</pre>",
+    "<p>https://hooks.zapier.com/hooks/catch/ and https://hook.eu1.make.com/</p>",
 ])
 def test_shapes_that_are_not_keys(html):
     assert _keys(html) == []

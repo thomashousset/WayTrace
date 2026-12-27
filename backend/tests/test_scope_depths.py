@@ -75,3 +75,23 @@ def test_every_new_label_exists_in_both_languages():
                 "scope.years.h", "scope.sum.h", "scope.sum.read", "scope.thin", "scope.prev.h", "est.span"):
         assert f"'{key}':" in en[:en.index("\n};")], key
         assert f"'{key}':" in fr[:fr.index("\n};")], key
+
+
+def test_on_a_phone_the_warning_on_few_pages_is_under_the_depths():
+    # In the launch bar it took six lines of a narrow column and covered the
+    # depths it advises to change.
+    depth = INDEX[INDEX.index('id="scope-depth"'):]
+    depth = depth[:depth.index("</section>")]
+    assert re.search(r'<p class="sc-note is-narrow" id="scope-thin" data-i18n="scope.thin" hidden>', depth)
+    phone = [m.group(1) for m in re.finditer(r"@media \(max-width: 639px\) \{(.*?)\n    \}", CSS, re.S)]
+    assert any(re.search(r"\.scope-output \.sum-warn \{ display: none; \}", b) for b in phone)
+    est = _fn("updateScopeEstimate")
+    assert "thin.hidden = over || n >= 25" in est
+    # Hidden first, so an early return never leaves it from a former state.
+    assert est.index("thin.hidden = true") < est.index("if (scopeFallback)")
+
+
+def test_the_filters_of_the_lists_do_not_follow_to_the_next_domain():
+    body = _fn("loadScope")
+    reset = body[body.index("scopeFallback = false;"):body.index("$('scope-domain').textContent")]
+    assert "'scope-sub-filter', 'scope-path-filter'" in reset and ".value = ''" in reset

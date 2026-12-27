@@ -99,7 +99,7 @@ async def test_a_scan_records_what_it_sent_and_what_came_back(base, pipeline, mo
         return out
     monkeypatch.setattr(scan_module, "scrape_snapshots", _counted)
     # The hold of the 429 is real time in the governor: make it instant.
-    monkeypatch.setattr(archive_rate, "hold", lambda seconds, _real=archive_rate.hold: _real(0.01))
+    monkeypatch.setattr(archive_rate, "hold", lambda seconds, reason="own", _real=archive_rate.hold: _real(0.01, reason))
 
     lines, sink = _capture()
     try:

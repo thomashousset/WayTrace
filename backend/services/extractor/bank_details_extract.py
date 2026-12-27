@@ -71,11 +71,12 @@ CATEGORY = CategorySpec(
     name="bank_details", level="PIVOT", group="identity",
     label={"en": "Bank details", "fr": "Coordonnées bancaires"},
     description={
-        "en": "Bank account numbers published on pages: IBANs whose check holds, BICs written after BIC or SWIFT. "
-              "The same account on two sites is the same beneficiary. Off unless the instance turns on personal data.",
-        "fr": "Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé est juste, BIC écrits après "
-              "BIC ou SWIFT. Le même compte sur deux sites désigne le même bénéficiaire. Désactivé sauf si "
-              "l'instance active les données personnelles.",
+        "en": "Bank account numbers published on pages: IBANs with a valid check digit, BICs written after BIC or "
+              "SWIFT. The same account on two domains points to the same beneficiary. Off unless this instance "
+              "collects personal data.",
+        "fr": "Numéros de comptes bancaires publiés dans les pages : IBAN dont la clé de contrôle est valide, BIC "
+              "écrits après BIC ou SWIFT. Le même compte sur deux domaines désigne le même bénéficiaire. "
+              "Désactivée, sauf si cette instance collecte les données personnelles.",
     },
     fields=(("value", KEY), ("kind", ""), ("country", "")),
     value=("value",),

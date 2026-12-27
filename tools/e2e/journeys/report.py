@@ -16,6 +16,12 @@ async def _listed(p) -> int:
     return _n(await p.text("#r2-main .r2-cnt"))
 
 
+async def _search(p, text):
+    """Type in the search, and wait for the report drawn again once the typing pauses."""
+    await p.fill("#r2-filter", text)
+    await p.pause(0.25)
+
+
 async def _open(p, query=""):
     await p.open("/s/{report}" + query)
     await p.see("#view-results.active #r2-main")
@@ -111,7 +117,7 @@ async def report_filters(p):
     both = await agree("e-mails removed")
     p.check(both <= emails, "a second filter never adds")
     # A word is searched in every category; the rail narrows it again.
-    await p.fill("#r2-filter", "acme")
+    await _search(p, "acme")
     await _rail(p, "#r2-rail [data-fk='cat:emails']")
     three = await agree("e-mails removed with a word")
     p.check(three <= both, "a third filter never adds")
@@ -162,7 +168,7 @@ async def report_search(p):
     kept = {}
     for query in ("staging", "cat:emails", "-cat:assets", "host:staging", "before:2012", "after:2015 cat:emails", "state:removed", '"acme"',
                   "level:leak", "cat:emails|subdomains", "zzz-nothing", "nofield:x", "cat:", "((", "before:abcd", "émail"):
-        await p.fill("#r2-filter", query)
+        await _search(p, query)
         kept[query] = await _listed(p)
         said = _n(await p.js("document.getElementById('r2-summary').textContent"))
         p.check(said == kept[query], f"“{query}”: {kept[query]} listed, {said} said")
@@ -170,13 +176,13 @@ async def report_search(p):
     p.check(kept["cat:emails|subdomains"] > kept["cat:emails"] > 0, "one of two categories is more than one of them")
     p.check(kept["zzz-nothing"] == 0, "a word that is nowhere lists nothing")
     # Nothing found: a way out in the page.
-    await p.fill("#r2-filter", "zzz-nothing")
+    await _search(p, "zzz-nothing")
     await p.see("#r2-main .r2-emptystate, #r2-main .r2-noresults")
     await p.covered("#r2-main")
     await p.click("#r2-main .r2-emptystate .btn-link")
     p.check(await _listed(p) == total, "the way out brings everything back")
     # Written character by character, the last answer is the one shown.
-    await p.fill("#r2-filter", "staging")
+    await _search(p, "staging")
     p.check(await p.count("#r2-main mark"), "the word found is marked")
     await p.press("Escape", keeps_place=False)
     # The syntax menu starts a field.
@@ -251,6 +257,23 @@ async def report_long_lists(p):
     await _rail(p, "#r2-rail [data-fk='cat:emails']")
     p.check(await p.js("(() => { const r = document.querySelector('#r2-main .r2-name').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; })()"),
             "the category opened from the end of another one is seen from its title")
+
+
+@journey(sizes=("desktop",))
+async def report_detail_keeps_the_row(p):
+    """A row opened in the middle of the list beside its detail stays where it was, and once closed too."""
+    await _open(p, "?cat=assets")
+    k = 60
+    where = f"() => document.querySelectorAll('{_ROWS}')[{k}].getBoundingClientRect().top"
+    await p.run(f"() => document.querySelectorAll('{_ROWS}')[{k}].scrollIntoView({{ block: 'center', behavior: 'instant' }})")
+    before = await p.run(where)
+    await p.open_row(k)
+    await p.see("#finding-drawer.open")
+    opened = await p.run(where)
+    p.check(abs(opened - before) <= 2, f"the row opened stays in place ({before:.0f}, then {opened:.0f})")
+    await p.click("#finding-drawer .tl-close-btn")
+    closed = await p.run(where)
+    p.check(abs(closed - before) <= 2, f"and once the detail is closed ({closed:.0f})")
 
 
 @journey(langs=("en", "fr"))
@@ -370,7 +393,13 @@ async def report_timeline(p):
     events = _n(await p.text("#tl-log .r2-cnt"))
     await p.click("#r2-main .tl-bar", nth=2)
     p.check(0 < _n(await p.text("#tl-log .r2-cnt")) < events, "a bar of the years narrows the log")
-    await p.click("#tl-log .r2-ev .r2-val-text")
+    # An event opens on its values, its button keeps the focus, a value its detail.
+    await p.click("#tl-log .tl-evbtn")
+    await p.see("#tl-log .tl-evvals .r2-row")
+    p.check(await p.attr("#tl-log .tl-evbtn", "aria-expanded") == "true", "an event of the log says it is open")
+    p.check(await p.run("() => !!(document.activeElement && document.activeElement.closest('#tl-log .tl-evrow.is-unfolded'))"),
+            "the button of an event keeps the focus")
+    await p.click("#tl-log .tl-evvals .r2-row .r2-val-text")
     await p.see("#finding-drawer.open .fd-val")
     if p.phone:
         await p.click("#finding-drawer .tl-close-btn")
@@ -426,6 +455,7 @@ async def report_page_text(p):
     await p.click("#r2-vbtn-text")
     await p.fill("#pagesearch-input", "backoffice")
     await p.press("Enter")
+    await p.click("#pagesearch-results .ps-open")
     await p.see("#pagesearch-results mark")
     p.check((await p.attr("#pagesearch-results a", "href")).startswith("https://web.archive.org/"), "a result opens its capture")
     await p.covered("#r2-pagesearch")
@@ -464,6 +494,7 @@ async def report_keys(p):
     await p.write("jkvrxtehn?")
     p.check(await p.value("#r2-filter") == "jkvrxtehn?", "in a field the shortcuts are letters")
     await p.tab.keys("Control+a", "Backspace")
+    await p.pause(0.25)     # the report is drawn again once the typing pauses
     await p.run("() => document.activeElement.blur()")
     await p.press("j", keeps_place=False)
     await p.see("#finding-drawer.open")
@@ -481,6 +512,19 @@ async def report_keys(p):
     await p.press("Escape")
     await p.press("Escape", keeps_place=False)
     p.check(not await p.count("#finding-drawer.open"), "Escape closes the detail")
+    # Opened from the keyboard, the detail beside the list takes the focus,
+    # j and k still go from value to value, and Escape gives it back.
+    await p.run("() => document.querySelector('#r2-main .r2-row .r2-open').focus()")
+    await p.press("Enter", keeps_place=False)
+    await p.see("#finding-drawer.open")
+    p.check(await p.js("document.getElementById('finding-drawer').contains(document.activeElement)"), "Enter on a row puts the keyboard in its detail")
+    one = await p.text("#fd-body .fd-hero-value")
+    await p.press("j", keeps_place=False)
+    p.check(await p.text("#fd-body .fd-hero-value") != one, "j goes on from the head of the detail")
+    said = await p.js("document.getElementById('r2-live').textContent")
+    p.check(said and (await p.text("#fd-body .fd-hero-value"))[:12] in said, f"and says which value it is (“{said}”)")
+    await p.press("Escape", keeps_place=False)
+    p.check(not await p.count("#finding-drawer.open") and "r2-open" in await p.focus(), "Escape leads back to the row")
     await p.press("t", keeps_place=False)
     p.check("view=activity" in await p.hash(), "t shows the timeline")
     await p.press("e", keeps_place=False)
@@ -515,7 +559,7 @@ async def report_language_and_theme(p):
     await p.covered("#report2")
     await p.click("#lang-btn")
     p.check(await p.text("#r2-main .r2-name") == title, "the first language is back")
-    await p.fill("#r2-filter", "pk")
+    await _search(p, "pk")
     n = await _listed(p)
     await p.click("#lang-btn")
     p.check(await _listed(p) == n and await p.value("#r2-filter") == "pk", "a search survives a change of language")
@@ -561,7 +605,7 @@ async def answers_out_of_order(p):
     await p.tab.keys("Control+a", *"zzzznowhere", "Enter")
     await p.pause(1.6)
     p.check(await p.value("#pagesearch-input") == "zzzznowhere", "the second word is in the field")
-    p.check(not await p.count("#pagesearch-results mark"), "the results shown are those of the word in the field")
+    p.check(not await p.count("#pagesearch-results .ps-row"), "the results shown are those of the word in the field")
 
 
 @journey(langs=("en", "fr"))

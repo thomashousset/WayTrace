@@ -39,8 +39,9 @@ from collections import Counter
 _PLACE_RE = re.compile(r"(https?)://([^/?#]*)", re.IGNORECASE)
 _DEFAULT_PORT = {"http": ":80", "https": ":443"}
 
-# Errors after which nothing more is asked for: archive.org refuses this server.
-_STOPPED = ("blocked", "abandoned")
+# Errors after which nothing more is asked for: archive.org refuses this server,
+# or this machine cannot reach it.
+_STOPPED = ("blocked", "abandoned", "unreachable")
 # An answer about the address, whichever capture of it is asked for.
 _FINAL = ("excluded",)
 
@@ -117,7 +118,8 @@ async def download(scrape, asked: list[dict], groups: list[list[dict]], job_id: 
         if not again:
             break
         more: dict = {}
-        latest = await scrape(again, job_id, on_page=on_page, stats=more, deadline=deadline)
+        latest = await scrape(again, job_id, on_page=on_page, stats=more, deadline=deadline,
+                              already=len(asked))
         for name, value in more.items():
             stats[name] = stats.get(name, 0) + value if type(value) is int else value
         asked += again

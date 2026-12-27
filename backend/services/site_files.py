@@ -1,9 +1,12 @@
-"""The scripts, the robots.txt and the sitemaps of a site, read in place of
-some of its pages (``ScanConfig.site_files``, off unless asked for).
+"""The scripts, the robots.txt, the sitemaps, the security.txt and the ads.txt
+of a site, read in place of some of its pages (``ScanConfig.site_files``, off
+unless asked for).
 
 A scan reads HTML. The archive also keeps the JavaScript a site served, its
 robots.txt and its sitemaps, where API routes, internal hosts and keys are
-often written.
+often written; its security.txt, which gives a security contact, a key and the
+other addresses of the file; its ads.txt and app-ads.txt, which list the
+advertising accounts allowed to sell its space and name its owner.
 
 What it costs archive.org: nothing more
 ---------------------------------------
@@ -12,7 +15,8 @@ What it costs archive.org: nothing more
   were dropped on arrival: they are kept now, beside the pages
   (``rows_of``). No request is added to find them. An index kept in the cache
   from before that has none, and this module says so (``old_index``) rather
-  than ask again.
+  than ask again; one kept from before a kind was listed has none of that
+  kind, and this module says which (``unlisted``).
 * A file takes the place of a page. ``choose`` is handed the captures an
   ordinary scan would ask for, all its rules applied, and gives back as many:
   one in SHARE at most are files, and as many pages leave. The pages kept are
@@ -28,9 +32,9 @@ What is read
 One capture of each content, whatever the addresses that served it. Not the
 known libraries, nor what is named or filed as somebody else's code: they say
 nothing of the site. Of what is left, the names that promise most come first
-(a configuration, robots.txt, the main bundle), and the versions of a file in
-the order that shows most of its life: the last, the first, then the middle of
-what is left.
+(security.txt and ads.txt, a configuration, robots.txt, the main bundle), and
+the versions of a file in the order that shows most of its life: the last, the
+first, then the middle of what is left.
 """
 from __future__ import annotations
 
@@ -45,7 +49,15 @@ from services.filters import _normalize_path, _score_path, in_scope, is_usable_c
 from services.same_content import page_of
 from services.url_inventory import address_of
 
-SCRIPT, ROBOTS, SITEMAP = KINDS = ("script", "robots", "sitemap")
+SCRIPT, ROBOTS, SITEMAP, SECURITY, ADS = KINDS = ("script", "robots", "sitemap", "security", "ads")
+# The version of the rows rows_of keeps, written on each, and the one each
+# kind is listed from: an index written before has none of that kind, whatever
+# the site had. A new kind takes the next version.
+LISTING = 2
+_LISTED_FROM = {SECURITY: 2, ADS: 2}
+# Read at the address their standards give them (RFC 9116, IAB ads.txt).
+_DISCLOSURES = {"/.well-known/security.txt": SECURITY, "/security.txt": SECURITY,
+                "/ads.txt": ADS, "/app-ads.txt": ADS}
 
 # One request in this many, at most, goes to a file.
 SHARE = 5
@@ -86,6 +98,8 @@ def kind_of(url: str, mimetype: str | None) -> str | None:
     path = _path(url)
     if path == "/robots.txt":
         return ROBOTS if mime in _PLAIN_MIMES else None
+    if path in _DISCLOSURES:
+        return _DISCLOSURES[path] if mime in _PLAIN_MIMES else None
     name = path.rsplit("/", 1)[-1]
     if _SITEMAP_RE.search(name):
         return SITEMAP if mime in _XML_MIMES else None
@@ -95,12 +109,21 @@ def kind_of(url: str, mimetype: str | None) -> str | None:
 
 
 def rows_of(rows: list[dict]) -> list[dict]:
-    """The rows of the capture index that are such a file, answered 200."""
+    """The rows of the capture index that are such a file, answered 200, each
+    with the version of this list (``unlisted``)."""
     return [{"timestamp": r["timestamp"], "url": r["url"], "digest": r.get("digest"),
-             "mimetype": r.get("mimetype")}
+             "mimetype": r.get("mimetype"), "v": LISTING}
             for r in rows
             if r.get("mimetype") != "text/html" and str(r.get("status")) == "200"
             and kind_of(r["url"], r.get("mimetype"))]
+
+
+def unlisted(index: dict) -> list[str]:
+    """The kinds of file an index was written too early to list. One without
+    any file says nothing of its age: it lists all of them."""
+    files = index.get("files") or ()
+    version = (files[0].get("v") or 1) if files else LISTING
+    return [k for k in KINDS if _LISTED_FROM.get(k, 1) > version]
 
 
 # ---------------------------------------------------------------------------
@@ -157,7 +180,10 @@ _VENDOR_PATH_RE = re.compile(
     r"|cdn-cgi|sites/all/modules/contrib|modules/contrib|core/(?:misc|assets/vendor)|media/(?:jui|system|vendor)"
     r"|typo3|ckeditor|tiny_?mce|fckeditor)/")
 _VENDOR_NAME_RE = re.compile(
-    r"^(?:(?:chunk|npm|bundle)[.\-_~])?(?:vendors?|polyfills?|runtime|webpack-runtime|webpack|framework|third[-_]?party"
+    # runtime-config.js is the site's own: where a deployed application keeps
+    # its addresses and its keys.
+    r"^(?!(?:runtime|webpack|framework|libs?|plugins?)[.\-_](?:config|env|settings?|constants?)(?:[.\-_]|$))"
+    r"(?:(?:chunk|npm|bundle)[.\-_~])?(?:vendors?|polyfills?|runtime|webpack-runtime|webpack|framework|third[-_]?party"
     r"|libs?|libraries|plugins?|common-?vendor|commons-vendor)(?:[.\-_~].*)?\.m?js$|^npm[.~]|^vendors?~")
 
 
@@ -182,23 +208,30 @@ def third_party(url: str) -> str | None:
 _PROMISING = (
     (6, re.compile(r"config|(?:^|[^a-z])env(?:[^a-z]|$)|settings?|constants?|credential|secret|param")),
     (5, re.compile(r"(?:^|[^a-z])api|endpoint|services?[.\-]|client|auth|admin|login|account|dashboard|intranet|internal|staging")),
-    (4, re.compile(r"^(?:main|app|application|bundle|index|global|site|scripts?|custom|init|start|common|functions?)(?:[^a-z]|$)")),
+    (4, re.compile(r"^_?(?:main|app|application|bundle|index|global|site|scripts?|custom|init|start|common|functions?)(?:[^a-z]|$)")),
 )
 _NUMBERED_CHUNK_RE = re.compile(r"^(?:chunk[-_.])?#?(?:[.\-_]#)*(?:\.chunk)?\.m?js$")
-_HASH_RE = re.compile(r"(?<=[.\-_~])(?=[a-z_\-]*\d)[a-z0-9_\-]{8,64}(?=\.)|(?<=[.\-_~/])(?=[a-f]*\d)[a-f0-9]{6,64}(?=[.\-_~])")
+# Not the name of a file that begins with "_" (_app-0a1b2c3d.js is _app).
+_HASH_RE = re.compile(r"(?<=[.\-_~])(?<!/_)(?=[a-z_\-]*\d)[a-z0-9_\-]{8,64}(?=\.)"
+                      r"|(?<=[.\-_~/])(?=[a-f]*\d)[a-f0-9]{6,64}(?=[.\-_~])")
 _DIGITS_RE = re.compile(r"\d+")
+# The folder each build of a Next.js site writes its manifests in.
+_BUILD_DIR_RE = re.compile(r"(/_next/static/)(?!chunks/|css/|media/|webpack/)[^/]+/")
 
 
 def family_of(url: str) -> str:
     """What the versions of one file share: its host and path without the
-    content hash, the version or the number a build writes in its name."""
-    path = _DIGITS_RE.sub("#", _HASH_RE.sub("#", _path(url)))
+    content hash, the version or the number a build writes in its name or
+    in the name of its folder."""
+    path = _DIGITS_RE.sub("#", _HASH_RE.sub("#", _BUILD_DIR_RE.sub(r"\1#/", _path(url))))
     return _host(url) + path
 
 
 def _score(kind: str, family: str) -> int:
     if kind != SCRIPT:
-        return 5 if kind == ROBOTS else 2
+        # security.txt and ads.txt are rare and dense: with the most telling
+        # scripts, before robots.txt.
+        return {ROBOTS: 5, SITEMAP: 2}.get(kind, 6)
     name = family.rsplit("/", 1)[-1]
     if _NUMBERED_CHUNK_RE.match(name):
         return 1
@@ -231,6 +264,7 @@ class Choice:
     candidates: int = 0                                # distinct contents worth a request
     left_out: Counter = field(default_factory=Counter)  # why others are not, by content
     reason: str | None = None                          # why no file is read
+    unlisted: list[str] = field(default_factory=list)  # kinds the index was written too early to list
 
     def kinds(self) -> dict[str, str]:
         """address -> the kind of the file read there (see reader_of)."""
@@ -241,7 +275,8 @@ class Choice:
 
     def summary(self) -> dict:
         return {"files": len(self.files), "by_kind": self.by_kind(), "pages_left_out": self.pages_left_out,
-                "candidates": self.candidates, "left_out": dict(self.left_out), "reason": self.reason}
+                "candidates": self.candidates, "left_out": dict(self.left_out), "reason": self.reason,
+                **({"unlisted": self.unlisted} if self.unlisted else {})}
 
 
 def _hosts_left_out(index: dict, pages: list[dict]) -> set[str]:
@@ -331,7 +366,7 @@ def choose(pages: list[dict], index: dict | None, config, *, handed: bool = Fals
     if "files" not in index:
         return Choice(pages, reason="old_index")
     found, left_out = candidates(index, config, pages, handed)
-    choice = Choice(pages, candidates=len(found), left_out=left_out)
+    choice = Choice(pages, candidates=len(found), left_out=left_out, unlisted=unlisted(index))
     costly = [p for p in pages if (p["timestamp"], p["url"]) not in free] if free else pages
     room = min(len(pages) // SHARE, len(costly))
     if not found:

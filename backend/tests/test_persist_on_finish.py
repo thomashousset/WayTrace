@@ -5,6 +5,7 @@ import asyncio
 
 import pytest
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 
 from config import settings
 from db import init_db, get_job_by_url_id
@@ -144,6 +145,47 @@ async def test_a_scan_deleted_while_running_stays_deleted(fresh_db, monkeypatch)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("at", ["between two tries", "during a try"])
+async def test_a_scan_deleted_while_it_waits_to_be_saved_stays_deleted(fresh_db, monkeypatch, at):
+    """A scan that is over cannot be cancelled: deleted while its save waited
+    for a locked database, it was written by the next try, after the answer
+    that said it was deleted."""
+    import routers.public as public_module
+    import routers.scan as scan_module
+    import store as store_module
+    from main import app
+    fresh = JobStore()
+    for module in (store_module, scan_module, public_module):
+        monkeypatch.setattr(module, "store", fresh)
+    res = await fresh.create_job("example.com", "1.1.1.1")
+    await fresh.update_job(res["job_id"], status="completed", meta={"x": 1}, results={"emails": []})
+    save, tries, read = scan_module._save_job_to_db, [], []
+
+    async def _delete():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.delete(f"/api/s/{res['url_id']}")).json()["deleted"] is True
+            read.append((await client.get(f"/api/s/{res['url_id']}")).status_code)
+
+    async def _held(**kw):
+        tries.append(1)
+        if at == "during a try":
+            await _delete()
+            return await save(**kw)
+        if len(tries) == 1:
+            await _delete()
+            raise RuntimeError("database is locked")
+        await save(**kw)
+    monkeypatch.setattr(scan_module, "_save_job_to_db", _held)
+    monkeypatch.setattr(scan_module, "_SAVE_RETRY_PAUSES", (0, 0.01, 0.01))
+    await scan_module._persist_and_finish(res["job_id"], 0.0)
+
+    assert len(tries) == 1
+    assert read == [404]               # nor from memory while its save waits
+    assert await get_job_by_url_id(res["url_id"]) is None
+    assert res["job_id"] not in fresh.active and fresh.per_ip_count.get("1.1.1.1", 0) == 0
+
+
+@pytest.mark.asyncio
 async def test_cancelled_is_final_but_other_fields_still_move():
     s = JobStore()
     res = await s.create_job("example.com", "1.1.1.1")
@@ -152,3 +194,31 @@ async def test_cancelled_is_final_but_other_fields_still_move():
     await s.update_job(res["job_id"], status="completed", step="Done", progress=100)
     job = await s.get_job(res["job_id"])
     assert (job["status"], job["step"], job["progress"]) == ("cancelled", "Cancelled", 100)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,meta,counted", [
+    ("completed", {"pages_attempted": 40}, True),
+    ("failed", {"pages_attempted": 40}, False),           # the index failed, say
+    ("completed", {"pages_attempted": 0}, False),          # nothing archived to read
+    ("completed", None, False),
+    ("cancelled", {"pages_attempted": 40}, False),         # stopped part way
+])
+async def test_only_a_scan_that_read_pages_sets_the_wait_announced(fresh_db, monkeypatch,
+                                                                    status, meta, counted):
+    # Ten scans failing in a second brought an average of 1800 s down to 628:
+    # the queue announced a third of the wait.
+    import store as store_module
+    import routers.scan as scan_module
+    fresh = JobStore()
+    monkeypatch.setattr(store_module, "store", fresh)
+    monkeypatch.setattr(scan_module, "store", fresh)
+    fresh.avg_scan_seconds = 1800.0
+
+    res = await fresh.create_job("avg.example", "3.3.3.3")
+    await fresh.update_job(res["job_id"], status=status, meta=meta)
+    import time
+    await scan_module._persist_and_finish(res["job_id"], time.time() - 1.0)
+
+    assert (fresh.avg_scan_seconds != 1800.0) is counted
+    assert res["job_id"] not in fresh.active

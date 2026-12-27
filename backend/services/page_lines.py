@@ -17,9 +17,8 @@ from __future__ import annotations
 
 import re
 
-from selectolax.parser import HTMLParser
-
-from services.extractor.helpers import limit_nesting, remove_nodes
+from services.extractor.helpers import remove_nodes
+from services.extractor.page_text import frameless
 
 # Stands for a line break while the text is being read and masked: white space
 # to every pattern, and nothing a page writes (it is dropped from its text).
@@ -49,7 +48,9 @@ def with_breaks(html: str | None) -> str:
     if not html:
         return ""
     try:
-        tree = HTMLParser(limit_nesting(html))
+        # A page of frames is read as its <noframes>, not as the markup the
+        # parser takes it for.
+        tree = frameless(html)
         # Not node.decompose() in a loop: on a tag left open the engine frees
         # tens of thousands of attributes one at a time and rescans the list
         # each time (28 s for a 2 MB page). remove_nodes bounds that case.

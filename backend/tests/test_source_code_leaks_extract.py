@@ -52,6 +52,15 @@ def test_one_code_block_repeated_is_one_finding():
     "<?mso-application progid=\"Word.Document\"?>",
     "<p>Write <code>&lt;% Response.Write %&gt;</code> to print</p>",
     "<? this is not code, just a question mark ?>",
+    # code a tutorial shows unescaped: a browser prints "<%" as it is
+    '<p>Write <code><% Response.Write("a") %></code> then</p>',
+    "<pre><?php echo $x; ?></pre>",
+    '<pre><%@ page contentType="text/html" import="java.util.*" %></pre>',
+    '<pre><cfquery datasource="mydsn">select 1</cfquery></pre>',
+    '<blockquote><!--#exec cmd="ls" --></blockquote>',
+    # after a <code> of its own, closed first
+    '<blockquote>Utilisez <code>Response.Write</code> ainsi : <% Response.Write("a") %></blockquote>',
+    '<pre><code>$ cat index.asp</code>\n<% Response.Write("a") %></pre>',
 ])
 def test_code_shown_on_purpose_or_no_code_at_all_is_not_found(html):
     assert found("source_code_leaks", html) == []

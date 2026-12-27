@@ -168,9 +168,11 @@ def build() -> dict[str, bytes]:
     both = [light[f"--st-{t}"] for t in LAYERS]
     on_dark = [dark[f"--st-{t}"] for t in LAYERS]
     out = {"icon.svg": svg().encode()}
-    for size in (16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024):
+    # The sizes index.html and the manifest name, and no other: six more were
+    # drawn and served that nothing asked for.
+    for size in (16, 32, 48, 192, 512):
         out[f"icon-{size}.png"] = png(size, both)
-    out["favicon.ico"] = ico({s: out[f"icon-{s}.png"] for s in (16, 32, 48, 64)})
+    out["favicon.ico"] = ico({**{s: out[f"icon-{s}.png"] for s in (16, 32, 48)}, 64: png(64, both)})
     # Opaque by their platform's rule, the mark inside the safe zone.
     out["apple-touch-icon.png"] = png(180, on_dark, dark[GROUND], .62)
     for size in (192, 512):

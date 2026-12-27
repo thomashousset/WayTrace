@@ -11,7 +11,10 @@ anyone:
   common.
 * ``search``: which scans have this value, or a value holding this text.
 
-**Whose scans.** Both take an ``owner_id``, required, as
+And it gives, with ``mine_keys``, the keys of an owner's latest scans to the
+page of the watched terms, which compares its list with them in the browser.
+
+**Whose scans.** All three take an ``owner_id``, required, as
 db.list_domain_scans does: None is the anonymous owner of an instance without
 accounts, never "any owner". ``_MINE`` is the only place where the scans
 that may be read are chosen, and every query of this module goes through it:
@@ -45,7 +48,7 @@ from loguru import logger
 import db
 from services import value_keys
 
-VERSION = 1
+VERSION = 3
 # Keys kept of one scan. A forum has as many names as it has members: past
 # this, those that say the most are kept first (_KIND_ORDER).
 MAX_VALUES = 5000
@@ -54,13 +57,17 @@ MAX_DOMAINS = 50
 # Rows a search answers, and the most it can be asked for.
 SEARCH_ROWS = 200
 SEARCH_ROWS_MAX = 1000
+# What the page of the watched terms is given at once: the latest scans, and
+# their keys.
+MINE_SCANS = 200
+MINE_ROWS = 50_000
 
 # An owner no scan has: for a caller who may read none.
 NO_ONE = -1
 
 _KIND_ORDER = {kind: i for i, kind in enumerate((
     "secret", "account", "company", "bank", "wallet", "pgp", "database", "email", "phone", "icon", "domain", "host", "bucket",
-    "cloud", "document", "darknet", "app", "login", "organization", "address", "avatar", "person"))}
+    "cloud", "document", "darknet", "app", "counter", "login", "organization", "address", "avatar", "person"))}
 
 
 def _now() -> str:
@@ -309,5 +316,45 @@ async def search(text: str, owner_id: int | None, limit: int = SEARCH_ROWS) -> d
         values.sort(key=lambda v: v[:3])
         return {"values": [v[3] for v in values], "count": min(len(rows), limit), "truncated": len(rows) > limit,
                 "searched": searched, "waiting": waiting, "cut": cut}
+    finally:
+        await conn.close()
+
+
+async def mine_keys(owner_id: int | None) -> dict:
+    """The keys of the owner's latest scans, the newest first, for the page of
+    the watched terms: it compares its list with them in the browser, and so
+    asks for no term.
+
+    {"scans": [{"url_id", "domain", "completed_at", "imported", "keys": [...]}], "truncated"}
+    A key is [kind, norm, category, at, first_seen, last_seen, presence]. The
+    MINE_SCANS latest scans, MINE_ROWS keys in all: ``truncated`` says there
+    were more. Neither a fingerprint nor a hash (value_keys.HASHES), and not
+    the value as a report writes it: a term is compared with the key."""
+    hashes = ", ".join(f"'{k}'" for k in sorted(value_keys.HASHES))
+    conn = await db.get_db()
+    try:
+        args = {"owner": owner_id, "now": _now(), "scans": MINE_SCANS + 1, "rows": MINE_ROWS + MINE_SCANS + 1}
+        imported = await _from_files(conn, args)
+        # A scan that has no key is one line, of NULLs: it was compared too.
+        cur = await conn.execute(
+            f"{_MINE} SELECT m.scan, m.url_id, m.domain, m.completed_at, v.kind, v.norm, v.category, v.at,"
+            " v.first_seen, v.last_seen, v.presence"
+            " FROM (SELECT * FROM mine ORDER BY created_at DESC, scan DESC LIMIT :scans) m"
+            f" LEFT JOIN scan_values v ON v.scan = m.scan AND v.kind NOT IN ({hashes})"
+            " ORDER BY m.created_at DESC, m.scan DESC, v.n LIMIT :rows", args)
+        scans: dict[int, dict] = {}
+        kept, truncated = 0, False
+        for r in await cur.fetchall():
+            s = scans.get(r[0])
+            if s is None and len(scans) == MINE_SCANS or r[4] is not None and kept == MINE_ROWS:
+                truncated = True
+                break
+            if s is None:
+                s = scans[r[0]] = {"url_id": r[1], "domain": r[2], "completed_at": r[3],
+                                   "imported": r[0] in imported, "keys": []}
+            if r[4] is not None:
+                s["keys"].append(list(r[4:]))
+                kept += 1
+        return {"scans": list(scans.values()), "truncated": truncated}
     finally:
         await conn.close()

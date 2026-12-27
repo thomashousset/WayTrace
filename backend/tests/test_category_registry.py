@@ -176,7 +176,10 @@ def _old_item_value(category: str, item: dict):
         return item.get("name") or item.get("value")
     if category == "addresses":
         return item.get("value") or ", ".join(filter(None, [item.get("street"), item.get("city")]))
-    if category in ("linked_documents", "iframe_sources", "js_urls", "favicons", "outgoing_links",
+    if category == "linked_documents":
+        # The address when the link alone does not tell which file it is.
+        return item.get("address") or item.get("url") or item.get("value")
+    if category in ("iframe_sources", "js_urls", "favicons", "outgoing_links",
                     "rss_feeds", "sitemaps_and_robots"):
         return item.get("url") or item.get("value")
     if category in ("html_comments",):
@@ -211,7 +214,8 @@ def _old_item_value(category: str, item: dict):
     if category == "job_boards":
         return item.get("pivot_url") or f"{item.get('platform','')}/{item.get('slug','')}"
     if category == "auth_providers":
-        return item.get("pivot_url") or f"{item.get('platform','')}/{item.get('tenant','')}"
+        # Since a console address is no longer made up: no "/" without a tenant.
+        return item.get("pivot_url") or "/".join(filter(None, (item.get("platform", ""), item.get("tenant", ""))))
     if category == "support_chat":
         tid = item.get("tenant_id") or ""
         return f"{item.get('vendor','')}:{tid}" if tid else item.get("vendor")

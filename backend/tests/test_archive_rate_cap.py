@@ -48,7 +48,7 @@ def _busiest_minute(monkeypatch, n=700, **values):
 
 
 def test_the_worst_the_settings_allow_stays_under_the_cap(monkeypatch):
-    assert _busiest_minute(monkeypatch, max_concurrent_scrapes=50, **WORST) <= ARCHIVE_RATE_HARD_CAP == 120
+    assert _busiest_minute(monkeypatch, **WORST) <= ARCHIVE_RATE_HARD_CAP == 120
 
 
 def test_a_value_that_got_past_the_checks_does_not_get_past_the_governor(monkeypatch):
@@ -68,6 +68,7 @@ def test_the_defaults_do_not_feel_the_cap(monkeypatch):
     ("ARCHIVE_RATE_DECREASE_FACTOR", "2", 0.95), ("ARCHIVE_RATE_DECREASE_FACTOR", "nan", 0.05),
     ("ARCHIVE_HARD_COOLDOWN_BASE", "0", 10), ("ARCHIVE_HARD_COOLDOWN_MAX", "0", 60),
     ("ARCHIVE_GLOBAL_CONCURRENCY", "500", 50), ("SCRAPE_DELAY_MIN", "-5", 0.0),
+    ("ARCHIVE_RETRY_COUNT", "10", 3),
 ])
 def test_a_value_out_of_bounds_in_env_is_brought_back(monkeypatch, name, value, used):
     monkeypatch.setattr(config, "adjusted_settings", {})
@@ -75,6 +76,28 @@ def test_a_value_out_of_bounds_in_env_is_brought_back(monkeypatch, name, value, 
     s = Settings(_env_file=None)
     assert getattr(s, name.lower()) == used
     assert config.adjusted_settings[name.lower()][1] == used
+
+
+@pytest.mark.parametrize("name,value,used", [
+    # Refused with a traceback: the server, and the command line, did not start.
+    ("MAX_CONCURRENT_SCRAPES", "60", 50), ("ARCHIVE_REQUEST_TIMEOUT", "180", 120),
+    # Accepted as they were: no scan ran, or the cleanup never paused.
+    ("MAX_ACTIVE_TOTAL", "0", 1), ("MAX_QUEUE_TOTAL", "0", 1),
+    ("SCAN_TIMEOUT_SECONDS", "0", 60), ("CLEANUP_INTERVAL_SECONDS", "0", 60),
+])
+def test_a_value_that_cannot_work_is_brought_back_too(monkeypatch, name, value, used):
+    monkeypatch.setattr(config, "adjusted_settings", {})
+    monkeypatch.setenv(name, value)
+    s = Settings(_env_file=None)
+    assert getattr(s, name.lower()) == used
+    assert config.adjusted_settings == {name.lower(): (int(value), used)}
+
+
+def test_a_floor_keeps_a_value_above_what_the_page_offers(monkeypatch):
+    monkeypatch.setattr(config, "adjusted_settings", {})
+    monkeypatch.setenv("SCAN_TIMEOUT_SECONDS", "172800")
+    assert Settings(_env_file=None).scan_timeout_seconds == 172800
+    assert config.adjusted_settings == {}
 
 
 def test_the_defaults_are_within_the_bounds_and_the_page_has_the_same(monkeypatch):

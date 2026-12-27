@@ -56,7 +56,8 @@ def test_every_finding_line_has_the_same_keys():
     assert next(iter(keys)) == ("record", "domain", "category", "level", "value", "first_seen", "last_seen",
                                 "occurrences", "presence", "presence_at", "proof_url", "unread", "quiet_pages", "appeared",
                                 "source_url", "source_captured_at",
-                                "source_page_id", "pages", "last_source_url", "sources", "attrs")
+                                "source_page_id", "pages", "last_source_url", "sources", "attrs",
+                                "absent_before_at", "absent_before_url")
     email, endpoint, phone = findings
     assert email["source_captured_at"] == "2010-01-05T12:00:00Z" and email["attrs"] == {}
     assert endpoint["value"] == "/admin" and endpoint["source_url"] is None
@@ -96,6 +97,16 @@ def test_levels_follow_the_report_page():
     assert level("hosting", "Cloudflare") == "BACKGROUND"
     assert level("phones", "0199001234") == "BACKGROUND"
     assert level("persons", "Jane") == "PIVOT"
+
+
+def test_a_report_saved_before_keeps_the_level_of_its_documents():
+    """A linked document is known by its address now; the highlights of a
+    report saved before name it by its link, and still give it its level."""
+    doc = {"url": "/x.pdf", "address": "http://h.example/x.pdf", "extension": "pdf", "first_seen": "2012-01", "last_seen": "2012-01", "occurrences": 1}
+    other = {**doc, "url": "/y.pdf", "address": "http://h.example/y.pdf"}
+    report = _report({"linked_documents": [doc, other], "highlights": [{"severity": "PIVOT", "category": "linked_documents", "values": ["/x.pdf"]}]})
+    _, *findings = _jsonl(report)
+    assert [(f["value"], f["level"]) for f in findings] == [("http://h.example/x.pdf", "PIVOT"), ("http://h.example/y.pdf", "BACKGROUND")]
 
 
 def test_presence_claims_no_more_than_the_scan():

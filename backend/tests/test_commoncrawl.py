@@ -249,8 +249,9 @@ async def test_a_short_deadline_leaves_the_rest_for_the_next_reading(monkeypatch
                                   page_record(f"https://{DOMAIN}/{y}", f"{y}0310000000", _html(y)))]
              for y in range(2014, 2022)}
     crawls, files = _archive(items)
-    # Each page count "takes" a second: the clock the deadline is read on
-    # jumps, so the test does not depend on how fast this machine is.
+    # Each page count "takes" a hundred seconds: the clock the deadline is
+    # read on jumps, and the real time it adds, a second jump made it count on
+    # the speed of the machine, is nothing beside it.
     jump = [0.0]
     clock = lambda: time.monotonic() + jump[0]  # noqa: E731
     monkeypatch.setattr(polite, "_now", clock)
@@ -258,19 +259,19 @@ async def test_a_short_deadline_leaves_the_rest_for_the_next_reading(monkeypatch
 
     def slow(kind, n, request):
         if kind == "count":
-            jump[0] += 1.0
+            jump[0] += 100.0
         return None
     async with LocalCommonCrawl(crawls, files, script=slow) as server:
         _point_at(monkeypatch, server)
         # No attempt leaves with under two seconds to go: the fifth count
-        # ends at 5 s of 6.5, and nothing more is sent.
-        quick = await commoncrawl.read_index(DOMAIN, deadline_seconds=6.5)
+        # ends at 500 s of 501, and nothing more is sent.
+        quick = await commoncrawl.read_index(DOMAIN, deadline_seconds=501)
         assert quick["partial"] is True and quick["stopped"] == "cc_deadline"
         assert server.counts["count"] == 5 and server.counts["page"] == 4
         # The years read are spread over the span, not the first ones only.
         years = sorted(int(s["timestamp"][:4]) for s in quick["snapshots"])
         assert years == [2014, 2016, 2018, 2020]
-        full = await commoncrawl.read_index(DOMAIN, deadline_seconds=600)
+        full = await commoncrawl.read_index(DOMAIN, deadline_seconds=6000)
         assert full["partial"] is False and len(full["snapshots"]) == 8
         assert server.counts["count"] == 8 and server.counts["page"] == 8   # none asked twice
 
@@ -328,6 +329,31 @@ async def test_a_503_without_retry_after_backs_off_and_doubles(monkeypatch):
             await commoncrawl.read_index(DOMAIN, deadline_seconds=30)
     assert len(times) == 3
     assert times[1] - times[0] >= 0.2 and times[2] - times[1] >= 0.4
+
+
+def test_a_common_crawl_block_escalates_and_keeps_a_longer_pause_like_archive_org(monkeypatch):
+    """Counted from the refusal and not from the end of the pause, the fifth
+    block of a host that went on refusing paused for two minutes again; and
+    two refused connections cut a pause of 180 s down to 120."""
+    breaker = polite.Breaker("test", "Common Crawl")
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(polite.time, "time", lambda: clock["now"])
+    pauses = []
+    for _ in range(7):
+        for _ in range(archive_health._HARD_FAIL_THRESHOLD):
+            breaker.record_hard_block()
+        pauses.append(breaker._open_until - clock["now"])
+        clock["now"] = breaker._open_until + 2
+    assert pauses == [120, 240, 480, 960, 1800, 1800, 1800]
+
+    breaker.reset()
+    clock["now"] = 100000.0
+    for _ in range(5):
+        breaker.record_failure()
+    assert breaker.seconds_remaining() == archive_health._COOLDOWN
+    for _ in range(archive_health._HARD_FAIL_THRESHOLD):
+        breaker.record_hard_block()
+    assert breaker.seconds_remaining() == archive_health._COOLDOWN and breaker.is_hard_block()
 
 
 def test_the_common_crawl_breakers_and_archive_org_are_apart():

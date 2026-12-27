@@ -33,7 +33,7 @@ def test_the_personal_categories_stay_out_while_the_setting_is_off():
     assert "flat.personal_data_categories" in _fn("_initScopeCats")
     assert "_cfgFlat.personal_data_categories" in APP
     # In a report, one only counts when it has findings.
-    assert "CAT_META[c].personal && !(has.get(c) || []).length" in _fn("_r2ScopeCats")
+    assert "CAT_META[c].personal && !(has.get(c) || []).length" in _fn("_r2AllCats")
 
 
 def test_the_registry_order_breaks_the_ties():

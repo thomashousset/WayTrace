@@ -104,10 +104,13 @@ const Eras = (() => {
       for (let y = Math.floor(m / 12) - 1; total && y > Math.floor(lo / 12) && !years.get(y); y--) n += 12;
       return n + (n > 2 * slack ? 22 : 0);
     };
+    // A server keeps its version in its name: "nginx 1.18" after "nginx 1.14"
+    // is the same server brought up to date, and replaces nothing.
+    const same = (x, s) => s.family === 'server' && x.name.split(' ')[0].toLowerCase() === s.name.split(' ')[0].toLowerCase();
     const pairs = [];                         // a signal that arrives as another of its family leaves
     for (const s of all) {
       if (s.a <= lo + 5) continue;
-      const back = s.a - reach(s.a), left = all.filter(x => x !== s && x.family === s.family && x.a < s.a - 2 && x.b < hi - 5 && x.b >= back && x.b <= s.a + 2);
+      const back = s.a - reach(s.a), left = all.filter(x => x !== s && x.family === s.family && !same(x, s) && x.a < s.a - 2 && x.b < hi - 5 && x.b >= back && x.b <= s.a + 2);
       if (left.length) pairs.push({ m: s.a, family: s.family, left });
     }
     const found = [];

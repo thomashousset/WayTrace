@@ -151,6 +151,38 @@ def test_additional_drivers_detected_and_masked(scheme):
     assert "****" in r["value"]
 
 
+@pytest.mark.parametrize("scheme", ["mysql+pymysql", "postgresql+psycopg2", "mysql2", "mssql+pyodbc"])
+def test_a_driver_named_after_the_database_is_detected_and_masked(scheme):
+    results = extract_connection_strings(f"<pre>{scheme}://app:Tilleul2019x@db.acme-shop.example/prod</pre>")
+    assert [r["type"] for r in results] == [scheme]
+    assert results[0]["value"] == f"{scheme}://app:****@db.acme-shop.example/prod"
+
+
+def test_an_oracle_thin_login_is_detected_and_masked():
+    from tests.category_cases import scan
+    html = "<pre>url=jdbc:oracle:thin:crm/Tilleul2019x@db.acme-shop.example:1521:ORCL</pre>"
+    r, = extract_connection_strings(html)
+    assert r["type"] == "oracle" and r["has_credentials"] is True
+    assert r["value"] == "jdbc:oracle:thin:crm/****@db.acme-shop.example:1521:ORCL"
+    results = scan(html + "<!-- jdbc:oracle:thin:crm/Tilleul2019x@//db.acme-shop.example:1521/crm -->"
+                   '<form><input type="hidden" name="dsn" value="jdbc:oracle:thin:crm/Tilleul2019x@db.acme-shop.example'
+                   ':1521:ORCL"></form>')
+    assert [f["value"] for f in results["hidden_fields"]] == ["jdbc:oracle:thin:crm/****@db.acme-shop.example:1521:ORCL"]
+    assert results["emails"] == []
+    assert "illeul2019x" not in str(results)
+
+
+@pytest.mark.parametrize("password", ["Pa$$w0rd2019", "Tilleul#2019", "Til~leul2019", "Til=leul2019", "Tr0ub4dor&3x",
+                                      "S3c!ret#9x", "Kx(9)pq7", "Zq9+Wm2=k"])
+@pytest.mark.parametrize("page", ["<pre>url=%s</pre>", "<script>var u='%s';</script>"])
+def test_the_end_of_an_oracle_password_is_no_address(password, page):
+    """A character an address does not have, and the end of the password read as a mailbox."""
+    from tests.category_cases import scan
+    results = scan(page % f"jdbc:oracle:thin:crm/{password}@db.acme-shop.example:1521:ORCL", domain="acme-shop.example")
+    assert results["emails"] == []
+    assert [r["value"] for r in results["connection_strings"]] == ["jdbc:oracle:thin:crm/****@db.acme-shop.example:1521:ORCL"]
+
+
 def test_unknown_scheme_not_detected():
     # A scheme we don't track must not be picked up as a connection string.
     html = 'see https://example.com/redis://not-a-real-conn'
@@ -228,3 +260,15 @@ def test_a_real_login_on_localhost_is_a_lead(url):
 ])
 def test_a_login_to_a_real_host_is_a_leak(url):
     assert _levels(f"<pre>{url}</pre>") == {"LEAK": "leak.connection_strings.credentials"}
+
+
+def test_a_template_literal_ends_the_connection_string():
+    from tests.category_cases import scan
+    html = ("<script>const c={cache:`redis://cache01.acme-shop.example:6379/0`,dbPassword:`Zk8!vQ2pLr7xW`,"
+            "ldap:`ldap://ldap.acme-shop.example/dc=acme`,db:`postgres://app:Zk8vQ2pLr7@db1.acme-shop.example/prod`}"
+            "</script>")
+    results = scan(html)
+    assert sorted(r["value"] for r in results["connection_strings"]) == [
+        "ldap://ldap.acme-shop.example/dc=acme", "postgres://app:****@db1.acme-shop.example/prod",
+        "redis://cache01.acme-shop.example:6379/0"]
+    assert "Zk8!vQ2pLr7xW" not in str(results) and "Zk8vQ2pLr7" not in str(results)

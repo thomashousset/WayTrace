@@ -63,6 +63,7 @@ const Query = (() => {
   const ALIAS = {};
   for (const [k, names] of Object.entries(FIELDS)) for (const n of names) ALIAS[n] = k;
   const DATES = new Set(['before', 'after', 'in', 'new', 'gone']);
+  const ADDRESSED = new Set(['host', 'page', 'site', 'id']);
 
   // Lower case, without accents: "retirée" and "retiree" are the same word.
   const fold = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -362,6 +363,9 @@ const Query = (() => {
         continue;
       }
       t.field = field;
+      // An address pasted from a browser: pages, hosts and identifiers are
+      // kept without the scheme and the "www." the address bar shows.
+      if (ADDRESSED.has(field)) t.any = any.map(v => { const a = v.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, ''); return field === 'host' ? a.split('/')[0] : a; }).filter(Boolean);
       const unknown = (list) => list && !re ? any.find(v => !_named(list, v)) : undefined;
       if (DATES.has(field)) {
         const months = (field === 'before' || field === 'after') ? _months(k.value) : _span(k.value);
@@ -394,8 +398,9 @@ const Query = (() => {
      terms it holds and their cases, pages(f) hosts(f) the folded addresses and hosts it was seen on, first(f) last(f)
      its months or null, captures(f) their number, numbers(f) the captures it
      was seen on, facet(f, name) what is worked out from the value (id, shape,
-     ext, folder, site, net, range), sharing(words) the set of the captures
-     that show a value holding one of these words.
+     ext, folder, site, net, range), sharing(words, whole, re) the set of
+     the captures that show a value holding one of these words, being one of
+     them when whole, or matching the expression re.
 
      The function it returns answers null, or, for a finding that fits, the
      fields that brought it when its value alone does not say why:
@@ -441,7 +446,7 @@ const Query = (() => {
         case 'host': return (f) => read.hosts(f).some(h => host(t, h));
         case 'page': return (f) => among(t, read.pages(f));
         case 'id': case 'shape': case 'ext': case 'folder': case 'site': case 'net': case 'range': return (f) => among(t, read.facet(f, t.field));
-        case 'with': { const on = read.sharing(t.any); return (f) => read.numbers(f).some(n => on.has(n)); }
+        case 'with': { const on = read.sharing(t.any, t.exact, t.re); return (f) => read.numbers(f).some(n => on.has(n)); }
         case 'has': return (f) => t.any.every(v => read.notes(f).some(n => _noted(n[0], v)));
         case 'before': return (f) => { const a = read.first(f); return a != null && a < t.months[0]; };
         case 'after': return (f) => { const b = read.last(f); return b != null && b > t.months[1]; };

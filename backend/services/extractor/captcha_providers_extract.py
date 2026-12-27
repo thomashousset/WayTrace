@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .helpers import update_entity
+from .helpers import is_cited, update_account, update_entity
 from .patterns import (
     ARKOSE_PUBKEY_RE,
     FRIENDLY_CAPTCHA_SITEKEY_RE,
@@ -26,14 +26,19 @@ _HCAPTCHA_WINDOW = 80
 # Context keywords for the bare-token providers (GeeTest 32-hex id, Friendly
 # Captcha sitekey). Same precaution as hCaptcha: a bare token is only accepted
 # when its provider name appears within the preceding window.
-_GEETEST_KEYWORD_RE = re.compile(r"geetest|initgeetest|\bgt\b", re.IGNORECASE)
+# "gt" only as a key, gt: or gt= (\"gt\": in escaped JSON): &gt; is a sign.
+_GEETEST_KEYWORD_RE = re.compile(r"geetest|\bgt(?:\\?[\"'])?\s*[:=]", re.IGNORECASE)
 _FRIENDLY_KEYWORD_RE = re.compile(r"friendly\s*captcha|friendlycaptcha|frc-captcha", re.IGNORECASE)
 _CTX_WINDOW = 80
+# The keys the providers publish for tests: on any number of sites.
+_TEST_KEY_RE = re.compile(r"6LeIxAcTAAAAA|[123]0000000-ffff-ffff-ffff-", re.IGNORECASE)
 
 
-def _emit(accum: dict, provider: str, sitekey: str, month: str) -> None:
+def _emit(accum: dict, provider: str, sitekey: str, month: str, cited: bool = False) -> None:
+    if _TEST_KEY_RE.match(sitekey):
+        return
     key = f"{provider}:{sitekey}"
-    update_entity(
+    update_account(
         accum["captcha_providers"],
         key,
         month,
@@ -42,6 +47,7 @@ def _emit(accum: dict, provider: str, sitekey: str, month: str) -> None:
             "sitekey": sitekey,
             "pivot_url": "",
         },
+        cited,
     )
 
 
@@ -64,14 +70,17 @@ _PROVIDER_SCRIPT_PATTERNS = (
 
 
 def extract_captcha_providers(
-    raw_text: str, month: str, accum: dict
+    raw_text: str, month: str, accum: dict, domain: str | None = ""
 ) -> None:
     """Populate ``accum['captcha_providers']`` with detected providers."""
+    def cited(m) -> bool:
+        return is_cited(raw_text, m.start(), "", domain)
+
     for m in RECAPTCHA_SITEKEY_RE.finditer(raw_text):
-        _emit(accum, "recaptcha", m.group(0), month)
+        _emit(accum, "recaptcha", m.group(0), month, cited(m))
 
     for m in TURNSTILE_SITEKEY_RE.finditer(raw_text):
-        _emit(accum, "turnstile", m.group(0), month)
+        _emit(accum, "turnstile", m.group(0), month, cited(m))
 
     # hCaptcha keys are bare UUIDs, so require an "hcaptcha" hint within
     # the preceding 80 characters to avoid matching unrelated UUIDs.
@@ -80,24 +89,24 @@ def extract_captcha_providers(
     for m in HCAPTCHA_UUID_RE.finditer(raw_text) if _HCAPTCHA_KEYWORD_RE.search(raw_text) else ():
         start = max(0, m.start() - _HCAPTCHA_WINDOW)
         if _HCAPTCHA_KEYWORD_RE.search(raw_text[start:m.start()]):
-            _emit(accum, "hcaptcha", m.group(0), month)
+            _emit(accum, "hcaptcha", m.group(0), month, cited(m))
 
     # Arkose Labs / FunCaptcha: public key sits inside the script URL, so
     # it's unambiguous and needs no context window.
     for m in ARKOSE_PUBKEY_RE.finditer(raw_text):
-        _emit(accum, "arkose", m.group(1), month)
+        _emit(accum, "arkose", m.group(1), month, cited(m))
 
     # GeeTest id (32 hex) and Friendly Captcha sitekey (FC...) are bare
     # tokens; accept only with the provider keyword in the preceding window.
     for m in GEETEST_ID_RE.finditer(raw_text):
         start = max(0, m.start() - _CTX_WINDOW)
         if _GEETEST_KEYWORD_RE.search(raw_text[start:m.start()]):
-            _emit(accum, "geetest", m.group(0), month)
+            _emit(accum, "geetest", m.group(0), month, cited(m))
 
     for m in FRIENDLY_CAPTCHA_SITEKEY_RE.finditer(raw_text) if _FRIENDLY_KEYWORD_RE.search(raw_text) else ():
         start = max(0, m.start() - _CTX_WINDOW)
         if _FRIENDLY_KEYWORD_RE.search(raw_text[start:m.start()]):
-            _emit(accum, "friendly_captcha", m.group(0), month)
+            _emit(accum, "friendly_captcha", m.group(0), month, cited(m))
 
     # If we already have a keyed entry for a provider, skip the script
     # fallback. Otherwise record a sitekey-less entry so the provider

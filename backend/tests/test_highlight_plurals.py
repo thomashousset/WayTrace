@@ -59,3 +59,64 @@ def test_every_title_agrees():
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout.strip().splitlines()[-1])["out"]
     assert got == [want for _l, _s, want in CASES]
+
+
+TITLES = [
+    # key, params, French title, English title of the server
+    ("pivot.external_resources.scripts", {"count": 1}, "1 site tiers d'où viennent des scripts", None),
+    ("context.external_resources", {"count": 1}, "1 site tiers d'où viennent images, styles ou médias", None),
+    ("context.js_libraries", {"count": 1}, "1 version de bibliothèques JavaScript", None),
+    ("pivot.cms_components", {"count": 1}, "1 version de modules de CMS", None),
+    ("pivot.microsoft365_tenants", {"count": 1}, "1 compte Microsoft 365", "1 tenant identifier(s) of Microsoft 365"),
+    ("leak.url_credentials", {"count": 2}, "2 mots de passe ou jetons écrits dans une adresse web", None),
+    ("pivot.pgp_keys", {"count": 3, "kinds": ["fingerprint", "keyid"]}, "3 références PGP (fingerprint, keyid)", None),
+    ("pivot.sitemaps_and_robots.disclosures", {"count": 1, "kinds": ["ads"]}, "1 fichier security.txt ou ads.txt (ads)", None),
+]
+
+
+@needs_node
+def test_a_title_of_one_agrees_in_both_languages():
+    cases = [{"key": k, "params": p, "title": en or "x"} for k, p, _fr, en in TITLES]
+    script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
+              f"page.win.__h = {json.dumps(cases)};\n"
+              "page.run(`LANG = 'fr'`); const fr = page.run('__h.map(h => _r2HlText(h, \"title\"))');\n"
+              "const more = page.run(\"_plural(t('rp.hl.others').replace('{n}', '1'))\");\n"
+              "page.run(`LANG = 'en'`); const en = page.run('__h.map(h => _r2HlText(h, \"title\"))');\n"
+              "page.done({fr, en, more});")
+    out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout.strip().splitlines()[-1])
+    assert got["fr"] == [fr for _k, _p, fr, _en in TITLES]
+    assert got["en"][4] == "1 tenant identifier of Microsoft 365"
+    assert got["more"] == "et 1 de plus"
+
+
+@needs_node
+def test_a_technology_removed_is_dated_by_the_period_it_went_in():
+    """`month` is the last month it was seen, `by` the first read without it."""
+    h = {"key": "pivot.technologies.changes", "title": "x", "params": {"count": 3, "changes": [
+        {"technology": "WordPress", "change": "removed", "month": "2015-06", "by": "2021-03"},
+        {"technology": "jQuery", "change": "removed", "month": "2015-06"},
+        {"technology": "React", "change": "appeared", "month": "2020-05"}]}}
+    script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
+              f"page.win.__h = {json.dumps(h)}; page.run(`LANG = 'fr'`);\n"
+              "page.done({fr: page.run('_r2HlText(__h, \"title\")')});")
+    out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert json.loads(out.stdout.strip().splitlines()[-1])["fr"] == (
+        "3 changements de technologie (WordPress retiré entre 2015-06 et 2021-03, jQuery vu jusqu'en 2015-06, React apparu 2020-05)")
+
+
+@needs_node
+def test_a_line_of_older_scans_keeps_its_french():
+    """Its rule is gone; the reports that have the line still show it."""
+    h = {"key": "background.outreach", "params": {"profiles": 3, "links": 1},
+         "title": "Public-web presence: 3 social profile(s) + 1 external link(s)",
+         "pivot_tip": "Useful for profile confirmation and content-timing checks"}
+    script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
+              f"page.win.__h = {json.dumps(h)}; page.run(`LANG = 'fr'`);\n"
+              "page.done({title: page.run('_r2HlText(__h, \"title\")'), tip: page.run('_r2HlText(__h, \"tip\")')});")
+    out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert json.loads(out.stdout.strip().splitlines()[-1]) == {
+        "title": "Sur le web\u00a0: 3 profils sociaux, 1 lien externe", "tip": "Utile pour confirmer un profil et dater des contenus"}

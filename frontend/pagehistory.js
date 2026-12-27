@@ -332,7 +332,7 @@ const PageHistory = (() => {
   function _linesHTML(x) {
     const line = (r) => {
       const del = r.op === 'removed', aside = r.set_aside, tag = del ? 'del' : 'ins';
-      const text = r.parts ? r.parts.map(([d, s]) => (d ? `<${tag}>${esc(s)}</${tag}>` : esc(s))).join('') : esc(r.text);
+      const text = r.parts ? r.parts.map(([d, s]) => (d ? `<${tag}>${esc(CaseExport.visible(s))}</${tag}>` : esc(CaseExport.visible(s)))).join('') : esc(CaseExport.visible(r.text));
       return `<div class="ph-l ${aside ? 'is-aside' : del ? 'is-del' : 'is-add'}"><span class="ph-s" aria-hidden="true">${del ? '−' : '+'}</span><span class="sr-only">${esc(t(del ? 'ph.sr.removed' : 'ph.sr.added'))} </span>`
         + `<span class="ph-t">${text}</span>${aside ? `<span class="ph-why">${esc(t('ph.l.' + aside))}</span>` : ''}</div>`;
     };

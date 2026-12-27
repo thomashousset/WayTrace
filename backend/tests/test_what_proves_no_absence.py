@@ -8,7 +8,7 @@ said "removed" of a value the page still carried.
 import pytest
 
 from services.extractor.finalize import extract_all
-from services.extractor.not_the_page import CHALLENGE, OUTAGE, SHELL, not_the_page
+from services.extractor.not_the_page import CHALLENGE, EMPTY, OUTAGE, SHELL, not_the_page
 
 D = "acme-atelier.fr"
 URL = f"https://www.{D}/contact"
@@ -51,6 +51,13 @@ NOT_PAGES = [
      SHELL),
     ("<html><body><noscript>You need to enable JavaScript to run this app.</noscript><div class=x id=app></div>"
      "</body></html>", SHELL),
+    ("<html><body><b>Fatal error</b>: Uncaught Error: Call to undefined function mysql_connect() in "
+     "/var/www/inc/db.php:12</body></html>", OUTAGE),
+    # Nothing at all: an empty body, a blank page, a redirection to another address.
+    ("", EMPTY),
+    ("<html><head><title>Acme</title></head><body>\n</body></html>", EMPTY),
+    ('<html><head><meta http-equiv="refresh" content="0; url=/fr/contact"></head><body></body></html>', EMPTY),
+    ("<html><head><script>window.location.href='/fr/contact';</script></head><body></body></html>", EMPTY),
 ]
 
 
@@ -73,7 +80,11 @@ PAGES = [
     # Cloudflare's script on an ordinary page.
     f'<html><body><p>{PROSE}</p><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>',
     '<html><body><div id="application">Acme</div></body></html>',
-    "",
+    # No text, but something to show.
+    '<html><body><img src="/plan.png"></body></html>',
+    '<html><body><a href="/fr/"><img src="/fr.gif"></a></body></html>',
+    "<html><frameset><frame src=/menu.html><frame src=/accueil.html></frameset></html>",
+    "<html><body><p>Fatal error ou pas, on répare.</p></body></html>",
 ]
 
 

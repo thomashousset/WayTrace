@@ -176,6 +176,10 @@ def merge_accums(wb: dict, cc: dict) -> dict:
                 continue
             merge_marks(base, entry)
             merge_kept(cat, base, entry)
+            # An account stays cited only if both archives saw it only cited
+            # (helpers.update_account).
+            if not entry.get("cited"):
+                base.pop("cited", None)
     return wb
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from selectolax.parser import HTMLParser
 
 from . import guards
+from .helpers import json_unescaped
 from .patterns import JS_API_ASSIGNMENT_RE, JS_URL_RE
 
 _STRIP_TRAILING = ".,;:)}]'\"`"
@@ -87,7 +88,7 @@ def extract_js_urls(html: str, tree: HTMLParser | None = None) -> list[dict]:
         if node.attributes.get("src") is not None:
             continue
 
-        text = guards.regex_text(node.text(deep=True) or "")
+        text = json_unescaped(guards.regex_text(node.text(deep=True) or ""))
         if not text:
             continue
 

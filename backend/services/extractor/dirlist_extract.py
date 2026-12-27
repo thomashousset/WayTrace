@@ -4,16 +4,9 @@ from __future__ import annotations
 import re
 from urllib.parse import unquote, urlparse
 
-# A tag is read up to the next tag of the same name at most ("(?!<a)"): an
-# unclosed "<a" or "<th" repeated was otherwise read to the end of the page
-# from each occurrence.
-DIRLIST_PATTERNS = [
-    (re.compile(r"<h1>\s*Index of\s+/", re.IGNORECASE), "apache"),
-    (re.compile(r"<title>\s*Index of\s+/", re.IGNORECASE), "apache"),
-    (re.compile(r"Directory listing for\s+/", re.IGNORECASE), "python"),
-    (re.compile(r'<a(?:(?!<a)[^>])*>\s*Parent Directory\s*</a>', re.IGNORECASE), "generic"),
-]
-
+# A tag is read up to the next tag of the same name at most ("(?!<th)"): an
+# unclosed "<th" repeated was otherwise read to the end of the page from each
+# occurrence.
 SECONDARY_PATTERNS = [
     re.compile(r"<th(?:(?!<th)[^>])*>\s*Name\s*</th>\s*<th[^>]*>\s*Last modified", re.IGNORECASE),
     re.compile(r"<th(?:(?!<th)[^>])*>\s*Name</a>\s*</th>", re.IGNORECASE),
@@ -34,7 +27,9 @@ _HEADER_RE = re.compile(
 )
 _PARENT_LINK_RE = re.compile(
     r"<a\s[^<>]{0,300}>\s*(?:Parent Directory|\.\./?)\s*</a>", re.IGNORECASE)
-_IIS_PARENT_RE = re.compile(r"<a\s[^<>]{0,300}>\s*\[To Parent Directory\]\s*</a>", re.IGNORECASE)
+# IIS heads its page "host - /path/", then a rule and the <pre> of the entries.
+# The parent link is not asked for: a site's root has none.
+_IIS_RE = re.compile(r"<h1>\s*[^<>]{1,200} - (/[^<>]{0,300}?)\s*</h1>\s*<hr\s?/?>\s*<pre>", re.IGNORECASE)
 _LIGHTTPD_RE = re.compile(r"<table\s[^<>]{0,200}summary=\"Directory Listing\"", re.IGNORECASE)
 _HREF_RE = re.compile(r"<a\s[^<>]{0,500}?href\s*=\s*[\"']([^\"'<>]{1,500})[\"']", re.IGNORECASE)
 
@@ -55,13 +50,16 @@ def _same_path(header_path: str, page_path: str) -> bool:
     return norm(header_path) == norm(page_path)
 
 
-def _entries(html: str) -> list[str]:
+def _entries(html: str, folder: str = "") -> list[str]:
     """The relative links of the listing: its files and folders, without the
-    parent link, the sort links (?C=N;O=D) and absolute or rooted paths."""
+    parent link, the sort links (?C=N;O=D) and absolute or rooted paths.
+    `folder`, for IIS, which writes the whole path of each entry."""
     out: list[str] = []
     seen: set[str] = set()
     for m in _HREF_RE.finditer(html):
         href = m.group(1).strip()
+        if folder and unquote(href).lower().startswith(folder):
+            href = unquote(href)[len(folder):]
         if (not href or href[0] in "?#/." or "://" in href
                 or href.lower().startswith(("mailto:", "javascript:", "data:"))):
             continue
@@ -77,16 +75,20 @@ def detect_directory_listing(html: str, page_url: str, timestamp: str) -> dict |
     path = urlparse(page_url).path or "/"
     # Most pages carry none of these words: stop before any regex.
     low = html.lower()
-    if not ("index of" in low or "directory listing" in low or "parent directory" in low):
+    if not ("index of" in low or "directory listing" in low or "parent directory" in low or " - /" in low):
         return None
 
     header = _HEADER_RE.search(html)
-    iis = _IIS_PARENT_RE.search(html) is not None
+    iis_header = _IIS_RE.search(html)
+    iis = iis_header is not None and _same_path(iis_header.group(1).lower(), path.lower())
     lighttpd = _LIGHTTPD_RE.search(html) is not None
     parent = iis or _PARENT_LINK_RE.search(html) is not None
     columns = any(p.search(html) for p in SECONDARY_PATTERNS)
-    entries = _entries(html) if (header or parent or columns or lighttpd) else []
-    structure = parent or columns or len(entries) >= 3
+    folder = unquote(path).rstrip("/").lower() + "/" if iis else ""
+    entries = _entries(html, folder) if (header or parent or columns or lighttpd) else []
+    # "Index of / : how to turn it off" is the title of an article.
+    titled = header is not None and re.search(r"\s[:|–—-]\s", header.group(3)) is None
+    structure = parent or columns or (titled and len(entries) >= 3)
 
     if header and (_same_path(header.group(3), path) or structure):
         server_type = "python" if header.group(2).lower().startswith("directory") else "apache"

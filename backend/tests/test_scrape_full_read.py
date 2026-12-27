@@ -162,7 +162,7 @@ async def test_a_transfer_that_fails_before_any_byte_is_retried_as_before(monkey
     async def no_wait(_s=0):
         await real_sleep(0)
     monkeypatch.setattr(asyncio, "sleep", no_wait)
-    monkeypatch.setattr(archive_rate, "hold", lambda seconds: None)
+    monkeypatch.setattr(archive_rate, "hold", lambda seconds, reason="own": None)
 
     def plan(n, url):
         if n == 1:

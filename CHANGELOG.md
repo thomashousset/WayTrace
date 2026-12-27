@@ -1,5 +1,80 @@
 # Changelog
 
+## v3.3.0
+
+A report now dates a value between two captures, hands over its proof in one
+copy, and links further: identifiers worked out from what the pages give, your
+watched terms against every scan you kept, accounts of networks long gone,
+audience tools from before 2015, security.txt and ads.txt. It is also more
+often right: a review of the whole tool corrected some two hundred results that
+were said with more certainty than the pages give.
+
+**If you run your own instance, read this before updating.**
+
+- Nothing has to change in `.env`, and there is no database migration. Some
+  settings now refuse a value out of their bounds instead of starting with it
+  (the bounds are in `.env.example`). `ARCHIVE_RETRY_COUNT` goes to 3 at most:
+  a higher value did nothing.
+- A `.waytrace` file is now written in format 3. This version reads formats 1
+  to 3; an earlier version refuses a format 3 file as newer.
+- The extraction changed: a scan records extractor 3. Against a scan made
+  before, a value only one of the two has, on a page both read, is said to be
+  possibly WayTrace's doing and not the site's.
+
+**Dates.** A value whose appearance is proved now says between which two
+captures it came: the last reading of its page without it, and the first with
+it, each a link to its capture. The CSV and JSON Lines exports carry it
+(`absent_before_at`, `absent_before_url`), and so does the case file.
+
+**Proof.** "Copy the proof" in the detail of a finding, or for a selection,
+gives the value whole, its category, its period to the second, its state and
+the captures that show it, ready to paste in a note. "Copy the table" gives the
+rows on screen, in their order, ready for a spreadsheet, with the same
+protection against formulas as the CSV.
+
+**Links.** Identifiers worked out without asking anything of anyone (the
+project of an OAuth client, a Sentry organisation, a Slack workspace, a
+Telegram bot) join "Same identifier" and the search across scans. Your watched
+terms can be looked for in every scan you kept, without the list leaving your
+browser. Nine networks long gone or recent are read, with decoys for what only
+looks like an account. Xiti, StatCounter, Chartbeat, Quantcast, AddThis and
+Disqus give their account and site numbers.
+
+**Files of the site.** security.txt, ads.txt and app-ads.txt are read from the
+archive, field by field: contacts, policies, the sellers a site declared.
+
+**Journal.** The timeline groups what left or came with the same capture, pages
+gone included, one line per event, opened in place.
+
+**Page text.** A search in the text of the pages gives the exact count, and
+each address with its dates.
+
+**Reading.** While a filter is on, the categories with nothing that matches
+fold. "Sort by" is shown at every width. On a phone, each line of a mixed list
+says its category.
+
+**Results that were wrong.** Among others: a page moved to https, an empty
+capture or a page without a declared encoding no longer makes values
+"Removed"; phone numbers of other countries are no longer written in +33, and
+French ones are no longer cut; company numbers with non-breaking spaces are
+found; a library's version is no longer taken for its plugin's, nor the first
+page's version spread over the whole period; a CDN, an avatar or a word in an
+article no longer makes a host; links, widgets and examples are no longer the
+site's own accounts; public keys and documentation examples are no longer
+leaks; escaped text in scripts is read, and no longer invents subdomains and
+e-mails; five sizes of one logo are no longer five changes of icon. A scan
+stopped by refusals or cuts says it is partial, and an index read in part says
+so.
+
+**Exports.** The CSV opens with its accents in Excel, and a semicolon no longer
+gets past the protection against formulas. STIX and MISP keep what was read
+apart from what was not. The printed sheet no longer carries the private link
+of the scan nor the other domains of the person.
+
+**Command line and settings.** Asking for a category that is off or misspelt
+stops with a message instead of a scan that finds nothing; Ctrl-C, an
+unreadable database or a full disk say so in a sentence.
+
 ## v3.2.1
 
 The capture index is read where it used to fail.

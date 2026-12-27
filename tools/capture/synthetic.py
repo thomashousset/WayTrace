@@ -516,7 +516,13 @@ def _head(ts: str, title: str, host: str, path: str, *, description: str = "") -
             '<script type="text/javascript" src="/js/swfobject.js"></script>',
         ]
     elif e == 2:
-        wp = {2010: "2.9.2", 2011: "3.1.3", 2012: "3.4.2", 2013: "3.5.1", 2014: "3.9.1", 2015: "4.2.2", 2016: "4.7.2"}[year]
+        # The WordPress out before the first capture of the year, as for jQuery:
+        # each year showed from January a release of later on (4.7.2 in 2016).
+        wp = {2010: "2.9", 2011: "3.0.4", 2012: "3.3", 2013: "3.5", 2014: "3.8", 2015: "4.1", 2016: "4.4"}[year]
+        # The jQuery out before the first capture of the year: 1.{year - 2003}.2
+        # gave versions never published (1.9.2, 1.13.2), or not yet (1.7.2 in 2010).
+        jquery = {2010: "1.3.2", 2011: "1.4.4", 2012: "1.7.1", 2013: "1.8.3", 2014: "1.10.2", 2015: "1.11.1",
+                  2016: "1.11.3"}[year]
         out += [
             '<meta charset="UTF-8">',
             f'<meta name="generator" content="WordPress {wp}">',
@@ -532,7 +538,7 @@ def _head(ts: str, title: str, host: str, path: str, *, description: str = "") -
             f'<link rel="stylesheet" href="/wp-content/themes/acme2012/style.css?ver={wp}">',
             '<link rel="stylesheet" href="/wp-content/plugins/contact-form-7/includes/css/styles.css?ver=3.3.2">',
             '<link rel="stylesheet" href="//fonts.googleapis.com/css?family=Open+Sans:400,700">',
-            f'<script src="/wp-includes/js/jquery/jquery.js?ver=1.{year - 2003}.2"></script>',
+            f'<script src="/wp-includes/js/jquery/jquery.js?ver={jquery}"></script>',
             '<script src="/wp-content/themes/acme2012/js/slider.min.js"></script>',
             '<script src="//s7.addthis.com/js/300/addthis_widget.js#pubid=ra-fake0000fake0000"></script>',
         ]
@@ -835,8 +841,7 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
                 f'<meta name="author" content="{author[0]}">'
                 f'<img src="/wp-content/uploads{published}/{slug}.jpg" alt="">'
                 f'<img src="/wp-content/uploads{published}/{slug}-2.jpg" alt="">'
-                f'<p>Voir aussi <a href="https://www.{ext}.example/news/{slug}">{ext}</a> et '
-                f'<a href="https://github.com/acme-industries/{slug.rsplit("-", 2)[0]}">le dépôt</a>.</p>'
+                f'<p>Voir aussi <a href="https://www.{ext}.example/news/{slug}">{ext}</a>.</p>'
                 f'<script type="application/ld+json">{ld}</script>{gift}'
                 f'<div id="disqus_thread"></div><script>var disqus_shortname = "acmeindustries";</script>')
 
@@ -932,7 +937,8 @@ def _body(kind: str, host: str, path: str, ts: str) -> tuple[str, str, str]:
                 f'<h1>Support</h1><a href="mailto:support@{DOMAIN}">support@{DOMAIN}</a> {PHONES_FR[2]}{chat}')
 
     if kind == "developers":
-        token = f"<pre>curl -H 'Authorization: token {KEYS['github']}' https://api.{DOMAIN}/v2/ping</pre>" if year == 2021 else ""
+        # In the capture of January 2022: tokens took the ghp_ prefix in April 2021.
+        token = f"<pre>curl -H 'Authorization: token {KEYS['github']}' https://api.{DOMAIN}/v2/ping</pre>" if year == 2022 else ""
         return (f"Developers · {brand}", "API and SDKs",
                 f'<h1>Developers</h1><a href="https://github.com/acme-industries/acme-sdk-python">Python SDK</a> '
                 f'<a href="https://github.com/acme-industries/acme-sdk-js">JavaScript SDK</a> '

@@ -13,11 +13,13 @@ Public surface:
 """
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
 from selectolax.parser import HTMLParser
 
 from .helpers import update_entity
+from .link_keys import resolve
 
 
 # ---------------------------------------------------------------------------
@@ -119,17 +121,40 @@ def is_asset_path(path: str) -> bool:
     return any(sub in lower for sub in ASSET_SUBTREES)
 
 
-def _internal_path(url: str, allow_relative: bool = True) -> str | None:
-    """Normalize a src/href into an internal path, or None if external/junk."""
+# A path of the Wayback Machine's own: /web/<timestamp>[im_]/...
+_WAYBACK_PATH_RE = re.compile(r"/web/\d{1,14}[a-z_]{0,3}/")
+
+
+def _internal_path(url: str, allow_relative: bool = True, base: str = "",
+                   domain: str = "") -> tuple[str, str] | None:
+    """Normalize a src/href into (internal path, host), or None if
+    external/junk. With the address of the page (``base``), a relative one is
+    read from there, and one written with the host of the domain is the
+    site's. The host is "", or another host of the domain the page is on:
+    "js/app.js" on a page of blog. is blog.'s."""
     if not url:
         return None
     url = url.strip()
-    if not url or url.startswith(("#", "data:", "javascript:", "mailto:", "tel:")):
+    if not url or url.lower().startswith(("#", "data:", "javascript:", "mailto:", "tel:", "about:")):
         return None
     try:
         parsed = urlparse(url)
     except ValueError:
         return None
+    host, where = (parsed.hostname or "").lower(), ""
+    if base and not url.startswith("//") and (not host or (domain and host in (domain, f"www.{domain}"))):
+        # Read from where the page is: "images/logo.gif", "/images/logo.gif"
+        # and "../images/logo.gif" are one file there.
+        try:
+            parsed = urlparse(resolve(base, url))
+            where = (parsed.hostname or "").lower()
+        except ValueError:
+            return None
+        if not domain or where in ("", domain, f"www.{domain}"):
+            where = ""
+        elif not where.endswith("." + domain):
+            return None     # a <base href> on another site
+        parsed = parsed._replace(netloc="")
     # External host (we do not know the domain here, so we accept host-less
     # URLs and same-relative paths; cross-origin asset URLs are skipped to
     # avoid counting third-party CDN junk). The caller already filtered in
@@ -143,15 +168,23 @@ def _internal_path(url: str, allow_relative: bool = True) -> str | None:
         return None
     if not path:
         return None
-    if path.startswith("/web/"):  # Wayback artifact
+    if _WAYBACK_PATH_RE.match(path):  # Wayback artifact
         return None
     if not allow_relative and not path.startswith("/"):
         return None
     # Drop fragments / query. We only key on the path.
-    return path.rstrip("/") or path
+    return (path.rstrip("/") or path), where
 
 
-def extract_assets(tree: HTMLParser, month: str, accum: dict) -> None:
+def _add(accum: dict, month: str, place: tuple[str, str], atype: str) -> None:
+    """One file, known by its host too on another host of the domain, as a
+    route is (extract._record_endpoint)."""
+    path, host = place
+    update_entity(accum["assets"], f"{host}{path}", month,
+                  {"path": path, "type": atype, **({"host": host} if host else {})})
+
+
+def extract_assets(tree: HTMLParser, month: str, accum: dict, base: str = "", domain: str = "") -> None:
     """Collect stylesheet/script/image/font/media paths into accum['assets'].
 
     Looks at:
@@ -164,9 +197,10 @@ def extract_assets(tree: HTMLParser, month: str, accum: dict) -> None:
     # Stylesheets + generic <link href> that point to assets
     for node in tree.css("link[href]"):
         href = node.attributes.get("href", "")
-        path = _internal_path(href)
-        if not path:
+        place = _internal_path(href, base=base, domain=domain)
+        if not place:
             continue
+        path = place[0]
         rel = (node.attributes.get("rel") or "").lower()
         atype = classify_asset_path(path)
         if atype is None and "stylesheet" in rel:
@@ -175,42 +209,36 @@ def extract_assets(tree: HTMLParser, month: str, accum: dict) -> None:
             atype = "other"
         if atype is None:
             continue
-        update_entity(
-            accum["assets"], path, month,
-            {"path": path, "type": atype},
-        )
+        _add(accum, month, place, atype)
 
     # Scripts
     for node in tree.css("script[src]"):
         src = node.attributes.get("src", "")
-        path = _internal_path(src)
-        if not path:
+        place = _internal_path(src, base=base, domain=domain)
+        if not place:
             continue
+        path = place[0]
         atype = classify_asset_path(path) or "script"
-        update_entity(
-            accum["assets"], path, month,
-            {"path": path, "type": atype},
-        )
+        _add(accum, month, place, atype)
 
     # Images
     for node in tree.css("img[src]"):
         src = node.attributes.get("src", "")
-        path = _internal_path(src)
-        if not path:
+        place = _internal_path(src, base=base, domain=domain)
+        if not place:
             continue
+        path = place[0]
         atype = classify_asset_path(path) or "image"
-        update_entity(
-            accum["assets"], path, month,
-            {"path": path, "type": atype},
-        )
+        _add(accum, month, place, atype)
 
     # Media sources
     for selector in ("source[src]", "video[src]", "audio[src]"):
         for node in tree.css(selector):
             src = node.attributes.get("src", "")
-            path = _internal_path(src)
-            if not path:
+            place = _internal_path(src, base=base, domain=domain)
+            if not place:
                 continue
+            path = place[0]
             atype = classify_asset_path(path)
             if atype is None:
                 # Fall back by tag name.
@@ -218,7 +246,4 @@ def extract_assets(tree: HTMLParser, month: str, accum: dict) -> None:
                 atype = "video" if tag == "video" else (
                     "audio" if tag == "audio" else "other"
                 )
-            update_entity(
-                accum["assets"], path, month,
-                {"path": path, "type": atype},
-            )
+            _add(accum, month, place, atype)

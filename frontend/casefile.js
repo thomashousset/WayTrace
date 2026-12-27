@@ -6,15 +6,19 @@
    Nothing of it is ever sent.
 
    The storage holds no value: a finding is known there by a fingerprint of
-   its category and value. Only a note says what its author wrote in it.
+   its category and of the writing it is known by (known()). Only a note says
+   what its author wrote in it.
 
      const c = CaseFile.open('acme.example', localStorage);
-     c.set(category, value, { state: 'kept', note: '…' });   false: refused
+     c.set(category, value, { state: 'kept', note: '…' });   false: refused, and
+         c.full() when the limit of entries or links is the cause
      c.get(category, value);                                 { s, n, t } or null
      c.link([[a, b, 1]]);                                    two findings, by their
          fingerprints: 1 the reader says they are one (cards.js), -1 they are
-         not, 0 forgets it
+         not (b taken out of the card of a), 0 forgets it
      c.links();                                              [[a, b, 1 or -1]]
+     c.lost(findings);                                       [{ s, n, t }] of none of them
+     c.damaged();                                            what was stored could not be read
      CaseFile.annotate(text, 'csv', c, findings);            an export with it */
 const CaseFile = (() => {
   const STATES = ['check', 'kept', 'aside'];
@@ -29,6 +33,41 @@ const CaseFile = (() => {
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
     b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  /* The writing a value is known by from one scan to the next, which may read
+     it otherwise: "DUPONT Jean", "02 98…" for "+33 2 98…", http for https.
+     The rules of the server (scan_compare._known_by), the case of a path
+     kept: short.example/3aBcD is not short.example/3abcd. */
+  const ADDRESSES = new Set(['linked_documents', 'outgoing_links', 'iframe_sources', 'js_urls', 'rss_feeds', 'meta_info']);
+  const fold = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function known(category, value) {
+    const v = String(value);
+    if (category === 'phones') {
+      const d = v.replace(/\D/g, '');
+      return d.length === 11 && d.startsWith('33') ? d : d.length === 13 && d.startsWith('0033') ? d.slice(2) : /^0[1-79]\d{8}$/.test(d) ? '33' + d.slice(1) : d || v;
+    }
+    if (category === 'persons') {
+      // The family name first only when its capitals say so: "Martin Pierre" stays.
+      let words = v.replace(/’/g, "'").split(/\s+/).filter(Boolean);
+      const caps = words.map(w => { const x = /^d'/i.test(w) ? w.slice(2) : w; return w.length > 1 && x === x.toUpperCase() && x !== x.toLowerCase(); });
+      const n = Math.max(caps.indexOf(false), 0);
+      if (n && !caps.slice(n).some(Boolean)) words = words.slice(n).concat(words.slice(0, n));
+      return fold(words.join(' '));
+    }
+    if (ADDRESSES.has(category)) {
+      const cut = v.indexOf('://');
+      if (cut < 1 || !/^[a-z0-9]+$/i.test(v.slice(0, cut))) return v;
+      const rest = v.slice(cut + 3).split('#')[0], end = rest.search(/[/?]/), at = end < 0 ? rest.length : end;
+      const host = rest.slice(0, at).toLowerCase().replace(/:(?:80|443)$/, '').replace(/^www\./, ''), path = rest.slice(at);
+      return host + (path.startsWith('/') ? path : '/' + path);
+    }
+    return v;
+  }
+  // The fingerprints of a finding: that of the writing it is known by, then,
+  // when it differs, that of its own writing, under which up to 3.2.1 kept it.
+  function prints(category, value) {
+    const v = String(value), k = known(category, v), a = fingerprint(category, k);
+    return k === v ? [a] : [a, fingerprint(category, v)];
   }
   // Whatever was stored, only entries of the right shape are read.
   function _clean(o) {
@@ -54,11 +93,13 @@ const CaseFile = (() => {
   /* given: the case file an exported report carries; it is then read only. */
   function open(domain, storage, given) {
     const key = 'wt_case:' + String(domain || '').toLowerCase();
-    let e = {}, l = {};
+    let e = {}, l = {}, damaged = '', full = false;
     const read = () => {
       if (given) { e = _clean(given); l = _cleanLinks(given); return; }
-      let o = null;
-      try { o = JSON.parse(storage.getItem(key) || 'null'); } catch (_) {}
+      let o = null, raw = null;
+      try { raw = storage.getItem(key); o = JSON.parse(raw || 'null'); } catch (_) {}
+      // Unreadable, or written by another version: kept as it is (write()).
+      damaged = raw && !(o && o.v === 1) ? String(raw) : '';
       e = _clean(o); l = _cleanLinks(o);
     };
     const data = () => (Object.keys(l).length ? { v: 1, e, l } : { v: 1, e });
@@ -66,16 +107,22 @@ const CaseFile = (() => {
     // page says so rather than pretend.
     const write = () => {
       try {
+        // What could not be read is copied first, out of the keys of the case files.
+        if (damaged) storage.setItem('wt_case_damaged:' + key.slice(8), damaged);
         if (Object.keys(e).length || Object.keys(l).length) storage.setItem(key, JSON.stringify(data())); else storage.removeItem(key);
+        damaged = '';
         return true;
       } catch (_) { return false; }
     };
-    const put = (k, change) => {
-      const x = { ...(e[k] || {}) };
+    // Under the fingerprint of the writing it is known by, what was kept under
+    // that of its own writing included.
+    const put = ([k, old], change) => {
+      const was = e[k] || (old && e[old]), x = { ...(was || {}) };
       if (change.state !== undefined) { if (STATES.includes(change.state)) x.s = change.state; else delete x.s; }
       if (change.note !== undefined) { const n = String(change.note || '').slice(0, NOTE_MAX).trim(); if (n) x.n = n; else delete x.n; }
+      if (old) delete e[old];
       if (!x.s && !x.n) { delete e[k]; return true; }
-      if (!e[k] && Object.keys(e).length >= ENTRIES_MAX) return false;
+      if (!was && Object.keys(e).length >= ENTRIES_MAX) { full = true; return false; }
       x.t = new Date().toISOString();
       e[k] = x;
       return true;
@@ -83,12 +130,17 @@ const CaseFile = (() => {
     read();
     return {
       key, readOnly: !!given, reload: read,
-      get: (category, value) => e[fingerprint(category, value)] || null,
+      get: (category, value) => { const [k, old] = prints(category, value); return e[k] || (old && e[old]) || null; },
       // Several at once: [{ category, value }], one change for all of them.
       set: (category, value, change) => setAll([{ category, value }], change),
       setAll: (list, change) => setAll(list, change),
       size: () => Object.keys(e).length,
       whole: () => Object.keys(e).length + Object.keys(l).length,      // with what was decided of the cards
+      // What was decided of values none of these findings has: another scan,
+      // or another writing of a value.
+      lost: (findings) => { const mine = new Set(findings.flatMap(f => prints(f.category, f.value))); return Object.entries(e).filter(([k]) => !mine.has(k)).map(([, x]) => x); },
+      damaged: () => !!damaged,
+      full: () => full,
       data,
       links: () => Object.entries(l).map(([k, x]) => [...k.split('.'), x]),
       link,
@@ -112,13 +164,18 @@ const CaseFile = (() => {
     function link(list) {
       if (given) return false;
       read();
+      full = false;
       const before = JSON.stringify(l);
       for (const [a, b, x] of list) {
-        const k = a < b ? a + '.' + b : b + '.' + a;
+        // Two kept apart stay in their order: the second was taken out of
+        // the card of the first (cards.js), whichever is the older next time.
+        const k = x === -1 || a < b ? a + '.' + b : b + '.' + a;
         if (a === b || !_PAIR.test(k)) continue;
-        if (x === 1 || x === -1) l[k] = x; else delete l[k];
+        delete l[a + '.' + b]; delete l[b + '.' + a];
+        if (x === 1 || x === -1) l[k] = x;
       }
-      const ok = Object.keys(l).length <= LINKS_MAX && write();
+      full = Object.keys(l).length > LINKS_MAX;
+      const ok = !full && write();
       if (!ok) l = JSON.parse(before);
       return ok;
     }
@@ -126,7 +183,8 @@ const CaseFile = (() => {
       if (given) return false;
       const before = JSON.stringify(e);
       read();                          // another tab may have written since
-      const ok = list.every(f => put(fingerprint(f.category, f.value), change)) && write();
+      full = false;
+      const ok = list.every(f => put(prints(f.category, f.value), change)) && write();
       if (!ok) e = JSON.parse(before);
       return ok;
     }
@@ -135,8 +193,15 @@ const CaseFile = (() => {
   /* ---- An export of the server, with the case file written in it ----
      The server knows nothing of it: the page downloads the export and adds
      the state and the note of each finding that has one. */
-  const _FORMULA = /^[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/;
-  const _cell = (v) => { let s = String(v == null ? '' : v); if (_FORMULA.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const _FORMULA = /^[=+\-@\t\r\uff1d\uff0b\uff0d\uff20]/, _SIGN = /^[=+\-@\uff1d\uff0b\uff0d\uff20]/, _SEP = /[;\t\n\r]/;
+  /* A cell that a separator splits off: ";" for a spreadsheet in French, a
+     tab, a line break once the quotes of the cell are lost. What it opens
+     with gets the apostrophe of a formula too (_csv_safe in
+     routers/public.py), and loses it again in splitBack. Read run by run,
+     which no value can make slow. */
+  const splitFormulas = (s) => s.replace(/[; \t\n\v\f\r]+/g, (run, at, all) => (_SEP.test(run) && _SIGN.test(all.charAt(at + run.length)) ? run + "'" : run));
+  const splitBack = (s) => s.replace(/[; \t\n\v\f\r]+'?/g, (run, at, all) => (run.endsWith("'") && _SEP.test(run) && _SIGN.test(all.charAt(at + run.length)) ? run.slice(0, -1) : run));
+  const _cell = (v) => { let s = splitFormulas(String(v == null ? '' : v)); if (_FORMULA.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function rows(text) {                // a quoted cell may hold line breaks
     const out = [];
     let row = [], c = '', quoted = false;
@@ -172,8 +237,8 @@ const CaseFile = (() => {
     }
     if (format === 'csv') {
       const [head, ...body] = rows(text);
-      // A cell the server neutralised is the value behind one apostrophe.
-      const own = (v) => (v[0] === "'" && _FORMULA.test(v.slice(1)) ? v.slice(1) : v);
+      // A cell the server neutralised is the value behind its apostrophes.
+      const own = (v) => splitBack(v[0] === "'" && _FORMULA.test(v.slice(1)) ? v.slice(1) : v);
       return [[...head, 'review', 'review_note'], ...body.map(r => { const x = of(r[0], own(r[1] || '')) || {}; return [...r, x.s || '', x.n || '']; })]
         .map(r => r.map(_cell).join(',')).join('\r\n') + '\r\n';
     }
@@ -185,6 +250,6 @@ const CaseFile = (() => {
     return text;
   }
 
-  return { open, annotate, fingerprint, rows, count: (o) => Object.keys(_clean(o)).length + Object.keys(_cleanLinks(o)).length, STATES, NOTE_MAX };
+  return { open, annotate, fingerprint, known, prints, rows, splitFormulas, count: (o) => Object.keys(_clean(o)).length + Object.keys(_cleanLinks(o)).length, STATES, NOTE_MAX, ENTRIES_MAX, LINKS_MAX };
 })();
 if (typeof module !== 'undefined') module.exports = CaseFile;

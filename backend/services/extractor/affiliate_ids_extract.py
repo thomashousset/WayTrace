@@ -43,12 +43,19 @@ TABLE: dict[str, tuple[re.Pattern, ...]] = {
 }
 
 
+# What Booking writes in a link copied from its site, and the id its WordPress
+# plugin uses when the site has none: nobody's commission.
+_NO_PARTNER = frozenset({("booking", "304142"), ("booking", "382821")})
+
+
 def extract_affiliate_ids(ctx) -> None:
     store = ctx.accum["affiliate_ids"]
     for network, patterns in TABLE.items():
         for pattern in patterns:
             for m in pattern.finditer(ctx.raw_text):
                 ident = first_group(m)
+                if (network, ident) in _NO_PARTNER:
+                    continue
                 value = f"{network}:{ident}"
                 update_entity(store, value, ctx.month, {"value": value, "network": network, "affiliate_id": ident,
                                                         "sample_url": m.group(0)[:300]})
@@ -56,13 +63,13 @@ def extract_affiliate_ids(ctx) -> None:
 
 CATEGORY = CategorySpec(
     name="affiliate_ids", level="PIVOT", group="analytics",
-    label={"en": "Affiliate ids", "fr": "Identifiants d'affiliation"},
+    label={"en": "Affiliate IDs", "fr": "Identifiants d'affiliation"},
     description={
-        "en": "Affiliate ids in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, "
-              "Skimlinks...): who earns the commission. The same id on another site is the same beneficiary.",
-        "fr": "Identifiants d'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, "
-              "ClickBank, Booking, eBay, Skimlinks…) : qui touche la commission. Le même identifiant ailleurs "
-              "désigne le même bénéficiaire.",
+        "en": "Affiliate IDs in links (Amazon tag, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, Booking, eBay, "
+              "Skimlinks…): who earns the commission. The same ID on another domain points to the same beneficiary.",
+        "fr": "ID d'affiliation dans les liens (tag Amazon, AWIN, CJ, Rakuten, ShareASale, Impact, ClickBank, "
+              "Booking, eBay, Skimlinks…) : qui touche la commission. Le même ID sur un autre domaine désigne le "
+              "même bénéficiaire.",
     },
     fields=(("value", KEY), ("network", ""), ("affiliate_id", "")),
     value=("value",),

@@ -88,7 +88,7 @@ def test_rows_gather_by_the_identifiers_they_share():
     assert heads[-1].startswith("No identifier shared") and "jane@a.example" in groups[heads[-1]]
     html = page("""page.run("report2SetGroup('id')"); out.html = page.el('r2-main').innerHTML; page.run("report2AddQuery('id:=app_ro')"); out.n = page.run('_r2List().rows.length');
       page.run("report2SetGroup('id'); report2Filter('cat:internal_ips')"); out.part = page.el('r2-main').innerHTML;""", job)
-    assert "report2AddQuery(&quot;id:=10.12.4.17&quot;)" in html["html"] and html["n"] == 3
+    assert "report2OnlyGroup(&quot;id:=10.12.4.17&quot;)" in html["html"] and html["n"] == 3
     # A filter leaves part of a group: the heading says of how many.
     assert "1 of its 3 values" in html["part"]
 
@@ -113,10 +113,25 @@ def test_rows_gather_by_the_year_last_seen_the_form_the_extension_and_any_field(
 @needs_node
 def test_the_filter_of_a_heading_lists_its_rows():
     out = page("""for (const by of ['cat', 'page', 'host', 'new', 'gone', 'state', 'shape', 'f:type', 'f:version']) { page.win.__by = by; page.run('report2State.filter = ""; report2SetGroup(__by)');
-        const all = page.run('[...new Set(_r2.groupAt)].map(g => [g.query && Query.term(...g.query), g.n])');
+        const all = page.run('[...new Set(_r2.groupAt)].map(g => [g.query && Query.term(...g.query), g.of || g.n])');
         for (const [q, n] of all) if (q) { page.win.__q = q; page.run('report2State.filter = __q'); const got = page.run('_r2List().rows.length'), bad = page.run('_r2Q.errors.length'); if (got !== n || bad) (out.bad = out.bad || []).push([by, q, n, got]); out.n = (out.n || 0) + 1; } }""",
-               _indexed())
+               _on_two_pages())
     assert out["n"] > 20 and "bad" not in out, out
+
+
+def _on_two_pages():
+    """A value first seen on the contact page, which two others were seen on later."""
+    import copy
+    job = copy.deepcopy(_indexed())
+    job["results"]["emails"].append({"value": "contact@a.example", "first_seen": "2006-01", "last_seen": "2006-01", "occurrences": 1, "pages": "2"})
+    return job
+
+
+@needs_node
+def test_a_page_heading_says_how_many_values_were_seen_there():
+    out = page("""page.run("report2SetGroup('page')"); out.html = page.el('r2-main').innerHTML;""", _on_two_pages())
+    head = out["html"][out["html"].index("a.example/contact</span>"):]
+    assert "1 of its 3 values" in head[:head.index("</tr>")]
 
 
 @needs_node
@@ -198,3 +213,14 @@ def test_an_address_noted_beside_a_value_is_copied_not_opened():
     out = page("""page.run("openFindingDrawer(_r2.findings.find(f => f.category === 'auth_providers').id)"); out = page.el('fd-body').innerHTML;""", job)
     assert 'data-copy="https://www.a.example/login"' in out
     assert not re.search(r'href="https://(?!web\.archive\.org/)', out)
+
+
+@needs_node
+def test_a_short_list_grouped_is_drawn_whole():
+    import copy
+    job = copy.deepcopy(_indexed())
+    job["results"]["directory_listings"] = [{"path": f"/d{k}/", "entries": [f"f{k}{j}.sql" for j in range(5)], "first_seen": "2012-09",
+                                             "last_seen": "2012-09", "occurrences": 1} for k in range(3)]
+    out = page("""page.run("report2OpenCat('directory_listings')"); page.run("report2SetGroup('f:entries')"); out.html = page.el('r2-main').innerHTML;""", job)
+    # Three values, each under its five files.
+    assert len(_rows(out["html"])) == 15 and "r2-more" not in out["html"]

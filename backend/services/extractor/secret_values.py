@@ -56,6 +56,20 @@ _THE_VERY_WORD = frozenset("""
 """.split())
 
 
+# The examples of well-known documentations, as SHA-256 so that no file here
+# holds them: the password of HTTP Basic's tutorials (aladdin), the client of
+# the OAuth 2.0 RFC, the Secret of Kubernetes' manual, in base64 and in clear,
+# the key every Azure Storage emulator has (account devstoreaccount1).
+_PUBLISHED_EXAMPLES = frozenset({
+    "d9fb92e3bbe65be1f1aad4a82eef4567f7a1ebe2cd110c8049b9698be7a70c88",
+    "53f5da0aaa93d64cd5772c554cbf940f0539e689dddbeb8f923eec3f72c02ea9",
+    "e9974c507d2a802143f614c878fcbb622a3800e05e6e0d329fee2c5b6b243329",
+    "a7b580d711ef2807c7f11d881a1e7ff8a68c7e7d4e7c14e217bc9c522e3678ba",
+    "13fe7a38a57c46053ee3a4716358619ff37ebc5674976f1a09fc189be5a3e5dd",
+    "0011cc25eb4320717494d2703e8cba85743e71b500283c21c8b88147992f9059",
+})
+
+
 def sha8(secret: str) -> str:
     """The first 8 hex digits of the SHA-256 of a secret: enough to tell the
     same one coming back, not to recover it."""
@@ -63,8 +77,11 @@ def sha8(secret: str) -> str:
 
 
 def is_example(value: str) -> bool:
-    """A placeholder, a template or a masked value, not a secret."""
+    """A placeholder, a template, a masked value or a published example, not
+    a secret."""
     if len(value) < 3 or _TEMPLATE_RE.search(value) or len(set(value)) < 3:
+        return True
+    if hashlib.sha256(value.encode("utf-8", "replace")).hexdigest() in _PUBLISHED_EXAMPLES:
         return True
     for text in (value, value.translate(_LEET)):
         left = _COUNTING_RE.sub("", _EXAMPLE_WORDS_RE.sub("", text))

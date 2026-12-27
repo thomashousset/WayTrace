@@ -73,6 +73,13 @@ WHOLE = {
     "a shop and a blog on other grounds": [gen("Drupal 7"), server("Apache/2.4", share=.7), gen("Shopify", (2012, 1), (2018, 1), .12), host("Shopify", (2012, 1), (2018, 1), .12), gen("Ghost 2.1", a=(2016, 1), share=.15)],
     "a new front page only": [gen("WordPress 4"), server("Apache/2.4"), title("Before", b=(2014, 1)), title("After", a=(2014, 2)), icon("/a.ico", b=(2014, 1)), icon("/b.ico", a=(2014, 2))],
     "two servers in turn": [gen("WordPress 4"), server("Apache/2.4", share=.5), server("nginx/1.18", share=.5)],
+    # A version brought up to date as something else changes beside it.
+    "PHP brought up to date, the title retouched": [gen("WordPress 4"), title("Dupont", b=(2017, 1)), title("Dupont & sons", a=(2017, 2)),
+                                                    *[("http_headers", {"type": "x_powered_by", "value": f"PHP/{v}"}, a, b, .95) for v, a, b in (("5.6", A, (2017, 1)), ("7.4", (2017, 2), Z))]],
+    "nginx brought up to date, another tracker": [gen("WordPress 4"), server("nginx/1.14", b=(2022, 3)), server("nginx/1.18", a=(2022, 4)), tracker("UA-1", b=(2022, 5)), tracker("G-1", a=(2022, 6))],
+    "nginx brought up to date, another chat": [gen("WordPress 4"), server("nginx/1.14", b=(2019, 3)), server("nginx/1.18", a=(2019, 4)),
+                                               ("support_chat", {"vendor": "crisp", "label": "Crisp"}, A, (2019, 5), .95), ("support_chat", {"vendor": "tawk", "label": "Tawk"}, (2019, 6), Z, .95)],
+    "Apache brought up to date, another icon": [gen("WordPress 4"), server("Apache/2.2", b=(2016, 3)), server("Apache/2.4", a=(2016, 4)), icon("/a.ico", b=(2016, 4)), icon("/b.ico", a=(2016, 5))],
 }
 
 

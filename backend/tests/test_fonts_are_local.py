@@ -15,6 +15,8 @@ export turns them on.
 import re
 from pathlib import Path
 
+import pytest
+
 from services.html_export import build_standalone_html
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -75,7 +77,8 @@ def test_the_main_font_is_preloaded():
     tag = " ".join(m.group(0).split())
     assert 'as="font"' in tag and 'type="font/woff2"' in tag
     assert "crossorigin" in tag        # a font fetch is anonymous; without it the file is fetched twice
-    assert 'data-href="/fonts/InterVariable.woff2"' in tag
+    # The Latin face: the whole file is a third of a first visit.
+    assert 'data-href="/fonts/InterLatin.woff2"' in tag
 
 
 def test_the_declarations_start_switched_off():
@@ -117,3 +120,34 @@ def test_each_stack_ends_on_fonts_every_system_has():
     assert "system-ui" in font
     assert mono.startswith("'Geist Mono',") and mono.rstrip().endswith("monospace")
     assert "Menlo" in mono and "Consolas" in mono      # macOS and Windows, by name
+
+
+# --- The Latin face: the interface in a fifth of the whole file ---------------
+
+def _ranges(text: str) -> list[str]:
+    return [r.strip() for r in text.replace('"', "").split(",") if r.strip()]
+
+
+def test_the_latin_face_follows_the_whole_one_with_its_own_range():
+    inter = [f for f in _faces() if f["font-family"].strip("'\"") == "Inter"]
+    assert [f["src"] for f in inter] == ["url('/fonts/InterVariable.woff2') format('woff2')",
+                                         "url('/fonts/InterLatin.woff2') format('woff2')"]
+    assert "unicode-range" not in inter[0]          # every other character still has its face
+    assert inter[1]["font-weight"] == "100 900" and inter[1]["font-display"] == "swap"
+    # The range declared is the one the file was made with.
+    note = (FRONTEND / "fonts" / "InterLatin.txt").read_text(encoding="utf-8")
+    made = re.search(r'--unicodes="([^"]+)"', note).group(1)
+    assert _ranges(inter[1]["unicode-range"]) == _ranges(made)
+    assert "--layout-features+=tnum" in note
+
+
+def test_the_latin_face_keeps_the_tabular_digits_and_both_axes():
+    # styles.css asks for tabular-nums in its columns of figures: without the
+    # tnum feature, "1111111111" and "0000000000" stop having one width.
+    tt = pytest.importorskip("fontTools.ttLib")
+    pytest.importorskip("brotli")
+    font = tt.TTFont(FRONTEND / "fonts" / "InterLatin.woff2")
+    assert "tnum" in {r.FeatureTag for r in font["GSUB"].table.FeatureList.FeatureRecord}
+    assert {a.axisTag for a in font["fvar"].axes} == {"wght", "opsz"}
+    cmap = font.getBestCmap()
+    assert all(ord(c) in cmap for c in "Aéçœ€«»–—’…→✓0123456789")

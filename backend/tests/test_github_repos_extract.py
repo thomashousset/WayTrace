@@ -115,3 +115,20 @@ def test_ignores_plain_text_without_url():
 def test_ignores_non_github_domain():
     html = '<a href="https://gitlab.com/acme/widget">gitlab</a>'
     assert _run(html) == []
+
+
+
+def test_the_banner_of_a_library_in_a_script_is_not_the_sites():
+    html = ("<script>/*! WOW - v1.1.3 https://github.com/matthieua/WOW */ var x = 1;</script>"
+            "<script>// https://github.com/verlok/lazyload\nlazy();</script>")
+    pages = [{"html": html, "url": "https://example.com/", "timestamp": "20220601120000"}]
+    results = extract_all(pages, "example.com")
+    assert results["github_repos"] == []
+    assert [p for p in results["social_profiles"] if p["platform"] == "github"] == []
+
+
+def test_a_link_a_comment_and_the_data_of_a_json_script_are_read():
+    html = ('<a href="https://github.com/acme-team/site">code</a>'
+            "<!-- source: https://github.com/acme-team/theme -->"
+            '<script id="__NEXT_DATA__" type="application/json">{"repo":"https://github.com/acme-team/app"}</script>')
+    assert _pairs(_run(html)) == {"acme-team/app", "acme-team/site", "acme-team/theme"}

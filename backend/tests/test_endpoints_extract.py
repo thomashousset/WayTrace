@@ -123,3 +123,49 @@ def test_excludes_dedicated_extractor_paths():
 def test_excludes_form_action_anchor_only():
     # A form action of "#" is not a real endpoint.
     assert _paths('<form action="#"><input></form>') == set()
+
+
+# ---------------------------------------------------------------------------
+# Where a route is: its host, and the page it is read from
+# ---------------------------------------------------------------------------
+
+
+def _routes(html: str, url: str = "http://www.example.com/") -> set[tuple]:
+    pages = [{"html": html, "url": url, "timestamp": "20030101000000"}]
+    return {(it["path"], it.get("host")) for it in extract_all(pages, "example.com")["endpoints"]}
+
+
+def test_a_route_on_another_host_of_the_domain_keeps_its_host():
+    html = '<a href="https://extranet.example.com/login">x</a><a href="/login">y</a><a href="https://www.example.com/a">z</a>'
+    assert _routes(html) == {("/login", "extranet.example.com"), ("/login", None), ("/a", None)}
+    # And so does one read on a page of that host.
+    assert _routes('<a href="/admin">a</a>', "https://extranet.example.com/") == {("/admin", "extranet.example.com")}
+
+
+def test_the_links_of_an_old_site_are_read_from_its_page():
+    html = ('<a href="index.htm">a</a><a href="produits/catalogue.htm">b</a><a href="admin/login.asp">c</a>'
+            '<a href="extranet/">d</a><a href="../contact.asp">e</a><form action="cgi-bin/formmail.pl"></form>')
+    assert {p for p, _ in _routes(html, "http://www.example.com/site/accueil.htm")} == {
+        "/site/index.htm", "/site/produits/catalogue.htm", "/site/admin/login.asp", "/site/extranet", "/contact.asp",
+        "/site/cgi-bin/formmail.pl"}
+    frames = '<html><frameset><frame src="menu.htm"><frame src="accueil.htm"></frameset></html>'
+    assert {p for p, _ in _routes(frames, "http://www.example.com/site/")} == {"/site/menu.htm", "/site/accueil.htm"}
+
+
+def test_a_path_under_web_is_the_archive_s_only_with_a_timestamp():
+    html = ('<a href="/web/guest/intranet">a</a><a href="/web/app_dev.php/login">b</a>'
+            '<a href="/web/20150101000000/http://www.example.com/x">c</a><a href="/web/20150101000000im_/y.png">d</a>')
+    assert {p for p, _ in _routes(html)} == {"/web/guest/intranet", "/web/app_dev.php/login"}
+
+
+def test_a_data_attribute_is_not_read_from_the_page():
+    assert _routes('<button data-url="toggle" data-action="open">t</button>') == set()
+
+
+def test_the_zones_of_an_image_map_are_links():
+    html = ('<img src="/menu.gif" usemap="#m"><map name="m"><area href="/cadres/realisations.html">'
+            '<area href="/tarifs/tarifs2000.pdf"><area href="http://www.chez-durand.example/"></map>')
+    found = extract_all([{"html": html, "url": "http://www.example.com/", "timestamp": "20030101000000"}], "example.com")
+    assert {e["path"] for e in found["endpoints"]} == {"/cadres/realisations.html", "/tarifs/tarifs2000.pdf"}
+    assert [d["url"] for d in found["linked_documents"]] == ["/tarifs/tarifs2000.pdf"]
+    assert "http://www.chez-durand.example/" in {o.get("url") for o in found["outgoing_links"]}

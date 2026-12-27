@@ -169,7 +169,7 @@ def _walk_jsonld_authors(data, month: str, accum: dict, domain: str = "") -> Non
                     accum["persons"], person_key(name), month,
                     {"name": name, "context": "json-ld:Person"},
                 )
-                note_person(accum["persons"][person_key(name)], data)
+                note_person(accum["persons"][person_key(name)], data, domain)
         author = data.get("author")
         if isinstance(author, str) and author.strip():
             text = _name_before_role(author.strip(), domain)

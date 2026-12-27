@@ -148,6 +148,64 @@ def test_other_declared_encodings_are_used():
     assert "こんにちは" in decode_html("<p>こんにちは</p>".encode("iso2022_jp"), "text/html; charset=ISO-2022-JP")[0]
 
 
+RUSSIAN = ("Избушка, гостиница в Суздале. Директор: Иванов Пётр Сергеевич. Добро пожаловать в нашу гостиницу, "
+           "номера с видом на реку, завтрак включён.")
+JAPANESE = "わさび屋へようこそ。こんにちは、私たちのお店は東京にあります。ありがとうございます。"
+
+
+@pytest.mark.parametrize("encoding", ["cp1251", "koi8-r"])
+def test_a_russian_page_that_declares_nothing_is_read_in_russian(encoding):
+    raw = ("<html><head><title>Избушка</title></head><body>" + RUSSIAN + "</body></html>").encode(encoding)
+    assert decode_html(raw) == (raw.decode(encoding), encoding)
+
+
+@pytest.mark.parametrize("encoding,expected", [("euc_jp", "euc_jp"), ("cp932", "cp932")])
+def test_a_japanese_page_that_declares_nothing_is_read_in_japanese(encoding, expected):
+    raw = ("<html><body><p>" + JAPANESE + "</p></body></html>").encode(encoding)
+    text, used = decode_html(raw)
+    assert JAPANESE in text and used == expected
+
+
+def test_a_russian_page_under_a_server_wide_utf8_label_is_read_in_russian():
+    raw = ("<html><body>" + RUSSIAN + "</body></html>").encode("cp1251")
+    assert decode_html(raw, "text/html; charset=utf-8") == (raw.decode("cp1251"), "cp1251")
+
+
+@pytest.mark.parametrize("body,encoding", [
+    # decorations of a personal page, in Windows-1252
+    ("¤¤¤¤¤¤ Menu ¤¤¤¤¤¤ <p>Réalisation de sites, Jérôme Lefèvre, Hélène</p> ¤¤¤¤¤¤ Contact ¤¤¤¤¤¤", "cp1252"),
+    ("îîîîîîîîîîîî <p>Réalisation de sites, Jérôme Lefèvre</p> îîîîîîîîîîîî", "cp1252"),
+    ("¤º°`°º¤ø,¸¸,ø¤º°`°º¤ø,¸¸,ø¤º°`°º¤ Bienvenue chez Jérôme ¤º°`°º¤ø,¸¸,ø¤º°`°º¤ø,¸¸,ø¤º°`°º¤", "cp1252"),
+    # Hebrew, whose letters stand where Russian has its small ones
+    ("שלום עולם, ברוכים הבאים לאתר שלנו. אנחנו מציעים שירותי עיצוב ובניית אתרים לעסקים קטנים", "cp1255"),
+    # Russian in capitals only: too little to tell
+    ("ГОСТИНИЦА ИЗБУШКА — СУЗДАЛЬ — НОМЕРА И ЗАВТРАК — ДИРЕКТОР ИВАНОВ", "cp1251"),
+])
+def test_a_page_that_is_not_clearly_russian_nor_japanese_stays_windows_1252(body, encoding):
+    raw = ("<html><body>" + body + "</body></html>").encode(encoding)
+    assert decode_html(raw) == (raw.decode("cp1252", "replace"), "windows-1252")
+
+
+@pytest.mark.parametrize("label,text,encoding", [
+    ("x-sjis", "有限会社わさび屋", "cp932"),
+    ("Windows-31J", "有限会社わさび屋", "cp932"),
+    ("x-euc-jp", "有限会社わさび屋", "euc_jp"),
+    ("x-mac-roman", "École Élysée, Hélène", "mac-roman"),
+    ("x-cp1251", RUSSIAN, "cp1251"),
+    ("windows-949", "주식회사 서울", "cp949"),
+    ("windows-874", "สวัสดีครับ", "cp874"),
+    ("iso-8859-8-i", "שלום עולם", "iso8859-8"),
+    # wider than the label: ㈱, ① and 髙 are in Windows' Shift_JIS only
+    ("Shift_JIS", "㈱わさび屋 ①11時 髙橋", "cp932"),
+    ("gb2312", "朱镕基", "gb18030"),
+    ("iso-8859-9", "“İstanbul” – 15 €", "cp1254"),
+])
+def test_an_old_or_narrow_label_is_read_as_browsers_do(label, text, encoding):
+    raw = (f'<html><head><meta charset="{label}"></head><body><p>{text}</p></body></html>').encode(encoding)
+    decoded, used = decode_html(raw)
+    assert text in decoded and used == encoding
+
+
 def test_decoding_accepts_the_buffer_the_reader_returns():
     raw = bytearray((HEAD_LATIN1 + TEXT).encode("iso-8859-1"))
     assert TEXT in decode_html(raw)[0]

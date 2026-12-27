@@ -31,6 +31,7 @@ failed counter must cost a counter, never a scan.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import math
 import sqlite3
 import time
@@ -53,6 +54,7 @@ KINDS = frozenset({
     "conn_reset",     # connection dropped or stalled mid-flight
     "http_refused",   # an answer that refuses: 401, 403, 451, a block page
     "http_block",     # the refusal that opened the breaker (a run of them)
+    "unreadable",     # an answer this client could not parse (headers, encoding)
 })
 
 # Where the request went. Kept coarse on purpose: the useful split is index
@@ -73,6 +75,19 @@ _incidents: Counter = Counter()       # "endpoint/kind" -> abnormal answers
 _last_incident: dict = {}             # the most recent one: kind, endpoint, at
 _recent_scans: deque = deque(maxlen=10)   # summaries of the last scans
 
+# The same two counts for the scan this code runs for, when there is one:
+# run_scan sets it (count_for), and the tasks and threads the scan starts
+# inherit it, the scraper's and the favicons' included. A scan's details used
+# to be the difference of two readings of the tallies above, so they counted
+# the requests sent meanwhile for anybody: another account's look at the
+# index of another domain, or of the same one. Those run in their caller's
+# context and are not counted here. An index read made for several callers at
+# once (cdx._inflight) is counted apart and then whole in each of them, as if
+# each had sent it: a scan that waited for a read somebody else had started
+# showed no request beside the time the index took, which said that somebody
+# else was reading the same index at that moment.
+_scan_tally: contextvars.ContextVar[dict | None] = contextvars.ContextVar("archive_scan_tally", default=None)
+
 # Where record() writes when it is not the database the process works in: a
 # command run with --no-save works in a scratch database deleted at its end,
 # and an incident written there was lost to every process that came after it
@@ -88,10 +103,49 @@ def log_to(path: str | None) -> None:
     _log_target["path"] = path
 
 
+def new_tally() -> dict:
+    """An empty count of one scan's requests and incidents (count_for)."""
+    return {"requests": Counter(), "incidents": Counter()}
+
+
+def count_for(tally: dict) -> contextvars.Token:
+    """From here on, in this task and in what it starts, count the requests
+    and the incidents into `tally` too, until stop_counting(token)."""
+    return _scan_tally.set(tally)
+
+
+def stop_counting(token: contextvars.Token) -> None:
+    _scan_tally.reset(token)
+
+
+def apart(tally: dict) -> contextvars.Context:
+    """The context of a task whose requests and incidents go into `tally`
+    and not into those of the caller that starts it. Each caller of that
+    task then adds the whole of it to its own with count_shared."""
+    context = contextvars.copy_context()
+    context.run(_scan_tally.set, tally)
+    return context
+
+
+def count_shared(tally: dict) -> None:
+    """Count what a request made for several callers cost as this caller's."""
+    own = _scan_tally.get()
+    if own is not None:
+        for family in ("requests", "incidents"):
+            own[family].update(tally[family])
+
+
+def _tally(family: str, key: str, count: int = 1) -> None:
+    tally = _scan_tally.get()
+    if tally is not None:
+        tally[family][key] += count
+
+
 def note_request(endpoint: str, count: int = 1) -> None:
     """Count requests sent to archive.org on an endpoint (see ENDPOINTS)."""
     if count:
         _requests[endpoint] += count
+        _tally("requests", endpoint, count)
 
 
 def totals() -> dict:
@@ -226,6 +280,7 @@ async def record(
     if kind not in KINDS:
         raise ValueError(f"unknown archive event kind {kind!r}; expected one of {sorted(KINDS)}")
     _incidents[f"{endpoint}/{kind}"] += 1
+    _tally("incidents", f"{endpoint}/{kind}")
     _last_incident.update(kind=kind, endpoint=endpoint, http_status=http_status,
                           at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     target = _log_target["path"]
@@ -370,8 +425,9 @@ async def forget_domain(domain: str) -> int:
 _RESUME_LOOKBACK_SECONDS = 6 * 3600
 _RESUME_MAX_ROWS = 5000
 # The incidents that slowed the process that met them down. A 503 without
-# Retry-After is their outage and changed nothing; a timeout is ours.
-_RESUMED_KINDS = ("conn_refused", "http_429", "http_503", "http_block")
+# Retry-After is their outage and changed nothing; a timeout is ours. A 403
+# counts only for the pause its Retry-After asked for (refusals.met).
+_RESUMED_KINDS = ("conn_refused", "http_429", "http_503", "http_refused", "http_block")
 # A 429's pause is never shorter than this, as on the index (services/cdx.py).
 _MIN_429_PAUSE_SECONDS = 30.0
 
@@ -434,7 +490,7 @@ def implied_state(rows: list[tuple[float, str, int | None]], now: float) -> dict
             asked = min(max(float(retry_after), _BACKOFF_MIN_SECONDS), _RETRY_AFTER_CAP_SECONDS)
         if kind == "http_429":
             pause_until = max(pause_until, t + max(asked or 0.0, _MIN_429_PAUSE_SECONDS))
-        elif kind == "http_503" and asked is not None:
+        elif kind in ("http_503", "http_refused", "http_block") and asked is not None:
             pause_until = max(pause_until, t + asked)
     return {
         "hard": archive_health.replay_refusals(refusals, blocks),

@@ -189,13 +189,15 @@ def is_tree(value, depth: int = 6, room: list | None = None) -> bool:
 
 # What an extractor adds to the fields its category declares (registry.py).
 EXTRA_FIELDS: dict[str, tuple[str, ...]] = {
-    "emails": ("named",),
+    "emails": ("cited", "named"),
     "persons": ("declared",),
-    "subdomains": ("source",),
+    "subdomains": ("index_only", "source"),
     "api_keys": ("encrypted", "fingerprint", "kind", "service_account", "tier"),
     "cloud_buckets": ("bucket",),
     "analytics_trackers": ("pivot_url", "platform"),
-    "endpoints": ("index_answer", "index_codes"),
+    "endpoints": ("host", "index_answer", "index_codes"),
+    # The host of a link off the main one, a path being known by its host too.
+    "assets": ("host",),
     "phones": ("value",),
     "organizations": ("logo",),
     "linked_documents": ("address", "copy_at", "copy_kind", "copy_url", "index_answer", "index_codes"),
@@ -209,10 +211,10 @@ EXTRA_FIELDS: dict[str, tuple[str, ...]] = {
     "connection_strings": ("sample",),
     "favicons": ("image", "md5", "sha256", "shodan"),
     "french_business_ids": ("city", "pivot_url", "siren"),
-    "pgp_keys": ("armor", "key_id"),
-    "support_chat": ("label",),
-    "email_marketing": ("label",),
-    "payment_processors": ("label",),
+    "pgp_keys": ("armor", "cited", "key_id"),
+    "support_chat": ("cited", "label"),
+    "email_marketing": ("cited", "label"),
+    "payment_processors": ("cited", "label"),
     "mobile_apps": ("kind",),
     "cdn_accounts": ("label",),
     "source_code_leaks": ("datasource", "included_files", "ssi_directive", "ssi_target"),
@@ -223,7 +225,13 @@ EXTRA_FIELDS: dict[str, tuple[str, ...]] = {
     "csp_sources": ("report_account", "report_vendor"),
     "related_domains": ("evidence_url",),
     "microsoft365_tenants": ("tenant_id", "tenant_name"),
-    "baas_configs": ("region",),
+    "baas_configs": ("cited", "region"),
+    # An account a page only cites: a link, a text, an example of code.
+    "bug_bounty_programs": ("cited",),
+    "captcha_providers": ("cited",),
+    "job_boards": ("cited",),
+    "status_pages": ("cited",),
+    "auth_providers": ("host",),
     "cloud_resource_ids": ("region",),
     "affiliate_ids": ("sample_url",),
     "usernames": ("date", "file", "revision"),
@@ -232,20 +240,25 @@ EXTRA_FIELDS: dict[str, tuple[str, ...]] = {
     "shared_documents": ("doc_type", "tenant", "workspace_domain"),
     "paste_and_file_hosting": ("has_key",),
     "darknet_addresses": ("validated",),
+    # What the files of the site add (file_reader.py): a value only the file
+    # of a host gave, a record of an ads.txt, the files themselves.
+    "adsense_ids": ("relationship",),
+    "sitemaps_and_robots": ("expires", "sellers"),
 }
 # The older names of a category hold what the category does.
 _RENAMED = {"jwt": "jwt_tokens", "bug_bounty": "bug_bounty_programs", "crypto": "crypto_addresses",
             "dirlist": "directory_listings"}
 
-_FLAGS = frozenset({"encrypted", "example", "has_credentials", "has_key", "has_password", "insecure",
+_FLAGS = frozenset({"cited", "encrypted", "example", "has_credentials", "has_key", "has_password", "index_only", "insecure",
                     "known_cdn", "leak", "sri", "validated"})
-_COUNTS = frozenset({"full_length", "variants_left_out"})
+_COUNTS = frozenset({"full_length", "sellers", "variants_left_out"})
 _LISTS = frozenset({"contexts", "entries", "form_actions", "included_files", "named", "sensitive_claims", "sensitive_entries"})
 # Addresses WayTrace writes itself, and shows as links.
 _LINKS = frozenset({"pivot_url", "raw_url"})
 
 _EVERYWHERE = frozenset({"first_seen", "last_seen", "occurrences", "pages", "presence", "presence_at", "proof",
-                         "unread", "quiet_pages", "appeared", "source_url", "source_page_id", "sources", "read_in"})
+                         "unread", "quiet_pages", "appeared", "appeared_after", "source_url", "source_page_id", "sources",
+                         "read_in"})
 
 
 def fields_of(category: str) -> frozenset[str]:
@@ -314,6 +327,8 @@ def _field_fits(category: str, field: str, value, captures: int | None) -> bool:
         if field == "source_page_id":
             # Without a table of captures the number points at nothing.
             return is_count(value, captures or MAX_CAPTURES) and value > 0
+        if field == "appeared_after":
+            return captures is not None and is_count(value, captures) and value > 0
         if field == "proof":
             return is_evidence(value) if isinstance(value, str) else (
                 captures is not None and is_count(value, captures) and value > 0)
@@ -527,7 +542,7 @@ def reading_fits(row) -> bool:
 
 
 # What page_history.notes_of writes of a capture.
-_NOTES = frozenset({"challenge", "outage", "shell", "truncated", "empty"})
+_NOTES = frozenset({"challenge", "outage", "shell", "truncated", "empty", "file"})
 
 
 def note_fits(row) -> bool:
@@ -599,9 +614,15 @@ def _is_site_files(value) -> bool:
     """What the scan read of the scripts and other files of the site, and why
     not the others (services/site_files.py, meta_of)."""
     return isinstance(value, dict) and set(value) <= {
-        "files", "by_kind", "pages_left_out", "candidates", "left_out", "reason", "read"} and all(
+        "files", "by_kind", "pages_left_out", "candidates", "left_out", "reason", "read", "unlisted", "captures"} and all(
         _is_tally(v, site_files.KINDS) if k in ("by_kind", "read") else _is_counts(v) if k == "left_out"
-        else v is None or is_slug(v) if k == "reason" else is_count(v) for k, v in value.items())
+        else v is None or is_slug(v) if k == "reason" else _is_kinds(v) if k == "unlisted"
+        else is_count(v) for k, v in value.items())
+
+
+def _is_kinds(value) -> bool:
+    return (isinstance(value, list) and all(isinstance(k, str) for k in value)
+            and len(set(value)) == len(value) and set(value) <= set(site_files.KINDS))
 
 
 # meta, field by field (docs/SCHEMA.md). Not in it because the import works
@@ -612,9 +633,11 @@ _META: dict[str, Callable] = {
         "total_snapshots_found", "snapshots_analyzed", "pages_attempted", "pages_scraped", "pages_failed",
         "pages_blocked", "pages_abandoned", "pages_truncated", "pages_unextracted", "pages_deduped",
         "pages_same_content", "requests_sent", "connections_opened", "pages_redated", "pages_from_cache",
-        "unique_paths", "index_age_seconds")},
+        "unique_paths", "index_age_seconds", "pages_missing", "pages_unreachable")},
     **{k: _maybe(_is_flag) for k in ("search_partial", "text_lines", "truncated", "narrow_sample", "index_stale")},
     "truncation_reason": _maybe(is_slug),
+    # Why the index was read in part: "interrupted", or "limit".
+    "index_partial": _maybe(is_slug),
     "last_read": _maybe(is_day),
     "date_first_seen": _maybe(is_month),
     "date_last_seen": _maybe(is_month),

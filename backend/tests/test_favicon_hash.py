@@ -185,3 +185,39 @@ def test_no_favicon_is_requested_once_the_breaker_has_opened(favicon_archive, mo
     assert archive_health.is_open()
     # Five failures open it. Before, all twelve left.
     assert len(archive.sent) <= 5 + settings.archive_global_concurrency
+
+
+# --- icons written in the page, and those too large to show ---
+
+def _png(width: int, height: int) -> bytes:
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\0")) + chunk(b"IEND", b""))
+
+
+def test_an_icon_written_in_the_page_is_hashed_without_a_request(monkeypatch):
+    import base64 as b64
+
+    from services.favicon_hash import keeping
+    monkeypatch.setattr(archive_health, "is_open", lambda: True)
+    icon = _png(32, 32)
+    favs = [{"url": "data:image/png;base64," + b64.b64encode(icon).decode(), "first_seen": "2015-01"},
+            {"url": "data:image/png;base64,!!!", "first_seen": "2015-01"}]
+    kept: list = []
+    with keeping(kept):
+        assert asyncio.run(hash_favicons(favs, "s")) == 1
+    assert favs[0]["sha256"] == hashlib.sha256(icon).hexdigest() and "sha256" not in favs[1]
+    assert [data for _item, _kind, data in kept] == [icon]
+
+
+def test_an_icon_too_large_to_show_is_not_kept():
+    from services.favicon_hash import keep_icon, keeping
+    kept: list = []
+    with keeping(kept):
+        assert keep_icon({"url": "x"}, _png(64, 64)) is True
+        assert keep_icon({"url": "y"}, _png(30000, 30000)) is False
+    assert len(kept) == 1

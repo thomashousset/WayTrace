@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from services.extractor.highlights import _PERSONAL_EMAIL_DOMAINS, _ROLE_LOCAL_PARTS
+from services.extractor.highlights import _PERSONAL_EMAIL_DOMAINS, _ROLE_LOCAL_PARTS, _email_role
 from tests.node_page import FRONTEND, module, needs_node
 
 pytestmark = needs_node
@@ -76,6 +76,25 @@ def test_the_same_account_under_two_findings_is_one_card():
     assert len(cards["acme.s3.amazonaws.com/a"]["on"]) == 2 and len(cards["123456782"]["on"]) == 2
 
 
+@pytest.mark.parametrize("platform,url,kind", [
+    ("linkedin", "https://linkedin.com/company/acme-industries", "org"),
+    ("viadeo", "https://www.viadeo.com/fr/company/acme-industries", "org"),
+    ("viadeo", "https://fr.viadeo.com/company/acme-industries", "org"),
+    ("xing", "https://www.xing.com/companies/acme-industries", "org"),
+    ("gitlab", "https://gitlab.com/acme-industries", "account"),
+])
+def test_the_page_of_a_company_on_a_network_is_an_organisation(platform, url, kind):
+    cards = _build([_f("social_profiles", url, platform=platform, handle="acme-industries", url=url)])
+    assert [c["kind"] for c in cards] == [kind]
+
+
+def test_an_account_only_an_ads_txt_names_is_no_card_of_the_site():
+    cards = _by(_build([_f("adsense_ids", "ca-pub-1234567890123456", type="adsense_publisher", read_in=["page", "ads"], relationship="DIRECT"),
+                        _f("adsense_ids", "ca-pub-7300000000000000", type="adsense_publisher", read_in=["ads"], relationship="RESELLER"),
+                        _f("adsense_ids", "ca-app-pub-7300000000007919", type="admob", read_in=["ads"], relationship="DIRECT")]))
+    assert list(cards) == ["ca-pub-1234567890123456"]
+
+
 # --- people with the same name --------------------------------------------------
 
 def test_a_machine_and_a_company_of_europe_have_their_card():
@@ -142,9 +161,12 @@ def test_a_shared_mailbox_belongs_to_a_domain_and_never_to_a_person():
 
 @pytest.mark.parametrize("local, shared", [
     ("info", 1), ("contact", 1), ("support2", 1), ("sales-emea", 1), ("contact.presse", 1), ("no-reply", 1), ("info+tag", 1), ("comptabilité", 1),
+    ("vae", 1), ("scolarité", 1), ("root", 1), ("press.office", 1),
     ("p.lefebvre", 0), ("jdupont", 0), ("it.rossi", 0), ("infante", 0), ("marie-claire", 0)])
 def test_what_a_shared_mailbox_is(local, shared):
     assert module("cards.js", f"out = M.sharedMailbox({json.dumps(local)});") is bool(shared)
+    # The highlights say the same of it.
+    assert _email_role(f"{local}@acme.example") is bool(shared)
 
 
 def test_the_lists_are_those_of_the_server():
@@ -225,6 +247,32 @@ def test_taking_one_mailbox_out_leaves_the_others():
         out = _build([_f("organizations", "Acme SA", url="https://acme.example/"), _mail("contact@acme.example"), _mail("info@acme.example"), _mail("sales@acme.example")],
                      body=f"keep(M.separate(card('Acme SA'), at('{one}@acme.example'), links, print)); out = show();")
         assert sorted(len(c["on"]) for c in out) == [1, 3]
+
+
+def test_taking_one_out_leaves_what_holds_without_it():
+    """What is linked to the card without the one taken out stays, by its own
+    reason: not the reader's, who decided nothing about it."""
+    cases = [([_person("Jeanne Martin", email=["jeanne@acme.example"]), _mail("jeanne@acme.example"),
+               _f("messaging_handles", "xmpp:jeanne@acme.example", platform="xmpp", handle="jeanne@acme.example", kind="email")], "Jeanne Martin", "xmpp:jeanne@acme.example"),
+             ([_f("server_paths", "/home/jmartin/a.php", os_user="jmartin"), _f("usernames", "jmartin"),
+               _f("server_paths", "/home/jmartin/b.php", os_user="jmartin"), _f("server_paths", "/home/jmartin/c.php", os_user="jmartin")], "jmartin", "/home/jmartin/a.php")]
+    for findings, anchor, one in cases:
+        out = _build(findings, body=f"keep(M.separate(card('{anchor}'), at('{one}'), links, print)); out = show();")
+        card = next(c for c in out if anchor in c["on"])
+        assert sorted(card["on"]) == sorted(f["value"] for f in findings if f["value"] != one), out
+        assert "reader:reader" not in card["why"]
+
+
+def test_what_was_taken_out_stays_out_when_a_later_scan_sees_it_first():
+    """A deeper scan may find the one taken out before the others: it is still
+    the one taken out, and the card it was taken from keeps the rest."""
+    cases = [("/home/jmartin/b.php", [_f("server_paths", f"/home/jmartin/{n}.php", os_user="jmartin") for n in "abc"]),
+             ("UA-1234-2", [_f("analytics_trackers", f"UA-1234-{n}", type="GA") for n in "123"])]
+    for one, findings in cases:
+        links = _build(findings, body=f"keep(M.separate(r.of.get(0), at('{one}'), links, print)); out = links;")
+        later = [dict(f, first_seen="2010-01") if f["value"] == one else f for f in findings]
+        out = _build(later, links=links)
+        assert sorted(sorted(c["on"]) for c in out) == [sorted(f["value"] for f in findings if f["value"] != one), [one]], out
 
 
 def test_a_comment_is_taken_off_one_card_only():

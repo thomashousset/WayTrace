@@ -89,6 +89,18 @@ async def test_a_restored_job_holds_everything_a_new_one_does(tmp_db):
 
 
 @pytest.mark.asyncio
+async def test_a_scan_kept_during_a_pause_waits_again_after_a_restart(tmp_db):
+    from services import archive_rate
+    from services.background_tasks import held_for
+    archive_rate.hold(1800, "asked")
+    job = await JobStore().create_job("held.example", "1.1.1.1", held=True)
+    s2 = JobStore()
+    assert await s2.restore_pending_jobs() == 1
+    assert list(s2.waiting) == [job["job_id"]] and s2.active == []
+    assert held_for(await s2.get_job(job["job_id"]))["by"] == "asked"
+
+
+@pytest.mark.asyncio
 async def test_migration_v7_idempotent_after_partial_apply(tmp_path):
     """A crash between v7's ALTERs and the version bump must not crash-loop:
     re-running init_db on a DB already carrying the new columns is a no-op."""

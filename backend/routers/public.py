@@ -10,6 +10,7 @@ import asyncio
 import csv
 import gzip
 import io
+import itertools
 import json
 import re
 from datetime import datetime, timezone
@@ -20,6 +21,7 @@ from loguru import logger
 from config import settings
 from db import (
     FTS_MAX_PAGES,
+    count_scan_pages,
     delete_job,
     domain_has_jobs,
     find_public_demo_scan,
@@ -36,7 +38,8 @@ from db import (
     list_recent_scans,
 )
 from services import demo, scan_compare, url_inventory
-from services.export_formats import iter_jsonl, make_report, proof_url
+from services.background_tasks import held_for
+from services.export_formats import absent_before, iter_jsonl, make_report, proof_url
 from services.favicon_hash import IMAGE_TYPES, image_type
 from services.extractor.captures import capture_address, count_pages, last_page, table_json
 from services.extractor.finalize import ALL_CATEGORIES
@@ -155,6 +158,9 @@ def _live_to_payload(live: dict) -> dict:
         "position": store.get_position(live["id"]),
         "eta_seconds": store.get_eta_seconds(live["id"]),
         "total_in_queue": len(store.waiting),
+        # Queued and held back by a pause of archive.org: for how long at
+        # least, and who asked for it (background_tasks.held_for).
+        "held": held_for(live),
         # Live per-category counts pushed during the extraction phase so findings
         # appear on the loading page as they're extracted (no refresh).
         "live_counts": live.get("live_counts"),
@@ -189,7 +195,9 @@ async def get_scan_public(url_id: str, request: Request):
     """
     user = None
     live = await store.get_job_by_url_id(url_id)
-    if live is not None:
+    # One that was over when it was deleted stays in memory while its save
+    # waits: it is gone. One stopped by the deletion says that it was.
+    if live is not None and (live["status"] == "cancelled" or not live.get("deleted")):
         payload = _live_to_payload(live)
         payload["owned"] = live.get("user_id") is not None
         payload["can_publish"] = _owner_ok(live, user)
@@ -264,7 +272,9 @@ async def delete_scan(url_id: str, request: Request):
         raise HTTPException(status_code=403, detail="This scan belongs to another account.")
     if live is not None:
         # Marks the live job cancelled; _persist_and_finish then skips re-saving
-        # it, so a running scan cannot resurrect itself after deletion.
+        # it, so a running scan cannot resurrect itself after deletion. One that
+        # is over cannot be cancelled, and may still be waiting to be saved.
+        live["deleted"] = True
         await store.cancel_job(live["id"])
     await delete_job(url_id)
     await _forget_domain_if_last((live or persisted).get("domain"))
@@ -290,11 +300,14 @@ async def _forget_domain_if_last(domain: str | None) -> None:
 
 
 @router.get("/s/{url_id}/search")
-async def search_scan(url_id: str, q: str = "", limit: int = 50):
+async def search_scan(url_id: str, request: Request, q: str = "", limit: int = 50, url: str | None = None):
     """Full-text search within a scan's archived page content.
 
     Returns matching snapshots (url + timestamp) with a highlighted excerpt,
-    ranked by relevance. The url_id is the capability token, same as viewing.
+    ranked by relevance, and how many pages match on which addresses, each
+    with its first and last capture. With `url`, the captures of its address
+    only, in any of its forms, by date. The url_id is the capability token,
+    same as viewing.
     """
     # Only the head of the scan: this runs on every keystroke.
     persisted = await get_job_head(url_id)
@@ -302,8 +315,9 @@ async def search_scan(url_id: str, q: str = "", limit: int = 50):
         raise HTTPException(status_code=404, detail="Scan not found")
     if _is_expired(persisted.get("expires_at")):
         raise HTTPException(status_code=410, detail="Scan expired")
-    results = await search_scan_pages(url_id, q, limit=limit)
-    return {"query": q, "count": len(results), "results": results,
+    results = await search_scan_pages(url_id, q, limit=limit, url=url)
+    found = {"url": url} if url is not None else await count_scan_pages(url_id, q)
+    return {"query": q, "count": len(results), **found, "results": results,
             **_search_coverage(persisted.get("meta") or {})}
 
 
@@ -506,11 +520,26 @@ async def scan_favicon(url_id: str, n: int):
 # The four full-width forms are there because some East Asian spreadsheet
 # setups fold them to their ASCII twin before deciding what a cell is.
 _FORMULA_LEAD = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+# A cell that a separator splits off: ";" for a spreadsheet in French, a tab,
+# a line break once the quotes of the cell are lost. What it opens with gets
+# the apostrophe too. Read run by run, which no value can make slow.
+_SPLIT = re.compile(r"[; \t\n\v\f\r]+")
+_SIGNS = frozenset("=+-@\uff1d\uff0b\uff0d\uff20")
+
+
+def _split_off(m: re.Match) -> str:
+    run, after = m.group(), m.string[m.end():m.end() + 1]
+    return run + "'" if after and after in _SIGNS and any(c in ";\t\n\r" for c in run) else run
 
 
 def _csv_safe(value) -> str:
-    text = "" if value is None else str(value)
+    text = _SPLIT.sub(_split_off, "" if value is None else str(value))
     return "'" + text if text[:1] in _FORMULA_LEAD else text
+
+
+# Excel takes a CSV for the code page of Windows unless it opens with this
+# mark: the files a browser downloads have it, not what the command line writes.
+_BOM = "\ufeff"
 
 
 def _parsed(raw_job: dict):
@@ -630,22 +659,26 @@ async def export_scan_csv(url_id: str):
         raise HTTPException(status_code=410, detail="Scan expired")
     # Streamed from a thread, like the JSON export.
     return StreamingResponse(
-        _csv_export(persisted.get("results"), table_json(persisted.get("captures"))), media_type="text/csv; charset=utf-8",
+        itertools.chain((_BOM,), _csv_export(persisted.get("results"), table_json(persisted.get("captures")))), media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_export_name(persisted, "csv")}"'},
     )
 
 
 def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
     """`pages_raw` is the table of the captures, as JSON text: without it, on
-    an old scan, `last_source` and `captures` are empty."""
+    an old scan, `last_source`, `captures` and the two `absent_before`
+    columns are empty."""
     # Imported here to avoid a circular import at module load.
     from services.extractor.item_values import written_value
     results = (json.loads(results_raw) if results_raw else None) or {}
     table = json.loads(pages_raw) if pages_raw else None
     output = io.StringIO()
     writer = csv.writer(output)
+    # property: the tag a meta_info or html_titles value was read in, which
+    # tells apart a canonical link and an og:url of the same address.
     writer.writerow(["category", "value", "first_seen", "last_seen", "occurrences", "source",
-                     "last_source", "captures", "presence", "presence_at", "proof"])
+                     "last_source", "captures", "presence", "presence_at", "proof", "property",
+                     "absent_before_at", "absent_before_url"])
     written = 0
     for cat in sorted(results):
         items = results[cat]
@@ -664,7 +697,8 @@ def _csv_export(results_raw: bytes | None, pages_raw: bytes | None = None):
                 item.get("source_url", ""),
                 capture_address(table, last_page(item.get("pages"))),
                 None if table is None else count_pages(item.get("pages")),
-                item.get("presence"), item.get("presence_at"), proof_url(item, table),
+                item.get("presence"), item.get("presence_at"), proof_url(item, table), item.get("property"),
+                *absent_before(item, table),
             )])
             written += 1
             if written % _CSV_ROWS_PER_PIECE == 0:
@@ -822,8 +856,9 @@ def _urls_txt(inventory: dict, filters: dict):
     lines: list[str] = []
     for entry in url_inventory.select(inventory, **filters):
         url = entry[url_inventory.COL["urls"]][0]
+        # Written as it is: it opens with "http", and a tool reads it whole.
         if _PLAIN_URL.match(url):
-            lines.append(_csv_safe(url))
+            lines.append(url)
         if len(lines) >= _CSV_ROWS_PER_PIECE:
             yield "\n".join(lines) + "\n"
             lines = []
@@ -853,7 +888,7 @@ async def scan_urls_csv(
     """The inventory as CSV, every address the filters keep, with the same
     neutralisation of spreadsheet formulas as export.csv."""
     filters = _url_filters(state, kind, status, q, date_from, date_to, sensitive, downloaded, sort)
-    return await _urls_export(url_id, "urls.csv", "text/csv; charset=utf-8", _urls_csv, filters)
+    return await _urls_export(url_id, "urls.csv", "text/csv; charset=utf-8", lambda i, f: itertools.chain((_BOM,), _urls_csv(i, f)), filters)
 
 
 @router.get("/s/{url_id}/urls.txt")

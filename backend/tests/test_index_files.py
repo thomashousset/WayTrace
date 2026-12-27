@@ -78,6 +78,47 @@ def test_a_dump_served_as_a_page_is_no_leak(scan):  # noqa: F811
     assert (file["copy_kind"], file["tier"]) == ("page", "PIVOT") and _levels(results) == {"/backup.sql": "PIVOT"}
 
 
+def test_a_leak_the_site_later_answers_with_its_home_page_is_still_a_leak(scan):  # noqa: F811
+    """An application that serves its home for every address: /.env and the
+    dump answer it in 2021, with its bytes. The archive kept them in 2013."""
+    home = cap("20210601", W + "/", "accueil")
+    served = [cap("20210601", W + path, "accueil", digest=home["digest"]) for path in ("/.env", "/backup/site.sql")]
+    caps = [cap("20130101", W + "/.env", mime="text/plain"), cap("20130101", W + "/backup/site.sql", mime="application/sql"),
+            home, *served]
+    files = _files(scan(caps)[0])
+    for path in ("/.env", "/backup/site.sql"):
+        copy = f"https://web.archive.org/web/20130101120000/{W}{path}"
+        assert (files[path]["tier"], files[path]["copy_url"], files[path]["last_seen"]) == ("LEAK", copy, "2013-01")
+        assert files[path].get("presence") != "present"
+
+
+def test_a_key_of_no_given_type_then_not_found_is_a_leak_that_went(scan):  # noqa: F811
+    caps = [HOME, cap("20130101", W + "/.env", mime="application/octet-stream"),
+            cap("20160601", W + "/.env", status="404")]
+    env = _files(scan(caps)[0])["/.env"]
+    assert (env["tier"], env["copy_kind"], env["presence"], env["presence_at"]) == ("LEAK", "other", "page_gone", "2016-06-01")
+
+
+def test_a_leak_redirected_since_is_not_said_gone(scan):  # noqa: F811
+    """Moved to https, with one capture a month: the index kept the 301s of
+    its old address, and not the file at the new one."""
+    old = f"http://www.{D}/backup/site.sql"
+    copy = f"https://web.archive.org/web/20130101120000/{old}"
+    caps = [HOME, cap("20130101", old, mime="application/sql"), *(cap(f"{y}0101", old, status="301") for y in (2016, 2018))]
+    dump = _files(scan(caps)[0])["/backup/site.sql"]
+    assert (dump["tier"], dump["presence"], dump["presence_at"], dump["proof"]) == ("LEAK", "quiet", "2013-01-01", copy)
+    # A 404 after the redirect: gone, since then.
+    dump = _files(scan([*caps, cap("20200101", old, status="404")])[0])["/backup/site.sql"]
+    assert (dump["presence"], dump["presence_at"]) == ("page_gone", "2020-01-01")
+
+
+def test_a_named_dump_the_index_only_has_as_a_page_is_no_leak(scan):  # noqa: F811
+    caps = [cap("20160101", W + "/debug", '<a href="/backup.sql">b</a>'),
+            cap("20150101", W + "/backup.sql", "Page introuvable")]
+    file = _files(scan(caps)[0])["/backup.sql"]
+    assert (file["index_answer"], file["copy_kind"], file["tier"]) == ("copy", "page", "PIVOT")
+
+
 def test_the_password_of_an_address_is_masked_in_its_copy(scan):  # noqa: F811
     results, _, _ = scan([HOME, cap("20110312", f"http://admin:hunter2secret@www.{D}/dump.sql", mime="text/plain")])
     assert _files(results)["/dump.sql"]["copy_url"].count("admin:****@") == 1
@@ -126,6 +167,58 @@ def test_a_link_from_the_folder_of_a_page_or_from_another_host_leads_where_it_sa
     assert files[f"dev.{D}/copies/base.sql"]["copy_at"] == "2016-01-02"
     # The .env the index knows is that of www.
     assert "index_answer" not in files[f"dev.{D}/.env"] and "/.env" not in files
+
+
+def test_a_route_on_another_host_says_what_the_index_answers_there(scan):  # noqa: F811
+    caps = [cap("20160101", W + "/", f'<a href="https://dev.{D}/admin/">a</a><a href="/admin/">b</a>'),
+            cap("20160102", f"https://dev.{D}/admin/", status="404"), cap("20160102", W + "/admin/", "admin")]
+    routes = {(e["path"], e.get("host")): e for e in scan(caps)[0]["endpoints"]}
+    assert routes["/admin", f"dev.{D}"]["index_answer"] == "never_ok"
+    assert "index_answer" not in routes["/admin", None]
+
+
+# --- subdomains the index alone names -----------------------------------------------
+
+INDEX_ONLY = [cap("20150101", f"https://dev.{D}/", status="301"),
+              cap("20170101", f"https://dev.{D}/app.js", mime="application/javascript")]
+
+
+def _subdomains(results: dict) -> dict:
+    return {s["value"]: s for s in results["subdomains"]}
+
+
+def test_a_subdomain_only_the_index_names_is_listed_with_its_index_dates(scan):  # noqa: F811
+    page = cap("20160101", f"https://blog.{D}/", f'<a href="https://shop.{D}/">boutique</a>')
+    results, _, sent = scan([HOME, page, *INDEX_ONLY, cap("20180101", f"https://shop.{D}/", status="404")])
+    found = _subdomains(results)
+    dev = found[f"dev.{D}"]
+    assert (dev["index_only"], dev["first_seen"], dev["last_seen"], dev["occurrences"]) == (True, "2015-01", "2017-01", 2)
+    assert not {"pages", "presence", "source_url"} & set(dev)
+    # And so it stays in a .waytrace file.
+    from services import scan_archive_schema
+    assert scan_archive_schema.clean_finding("subdomains", dev, 2, lambda _p: None) == dev
+    # Named by a page, or a page of its own was read: as it was.
+    assert "index_only" not in found[f"shop.{D}"] and "index_only" not in found[f"blog.{D}"]
+    assert len(sent) == 2
+
+
+def test_a_subdomain_of_the_index_is_listed_within_what_was_asked(scan):  # noqa: F811
+    assert _subdomains(scan([HOME, *INDEX_ONLY], date_from="2016-01")[0])[f"dev.{D}"]["first_seen"] == "2017-01"
+    assert f"dev.{D}" not in _subdomains(scan([HOME, *INDEX_ONLY], exclude_keywords=["dev."])[0])
+    assert _subdomains(scan([HOME, *INDEX_ONLY], selected=[HOME])[0])[f"dev.{D}"]["index_only"] is True
+    assert scan([HOME, *INDEX_ONLY], categories=["emails"])[0]["subdomains"] == []
+    assert f"www.{D}" not in _subdomains(scan([HOME, cap("20170101", f"https://www.www.{D}/", status="301")])[0])
+
+
+@pytest.mark.parametrize("since,until,seen", [
+    ("2016-01", "2016-12", ("2016-06", "2016-06", 1)), ("2016-01", "2017-12", ("2016-06", "2017-06", 2)),
+])
+def test_a_subdomain_of_the_index_has_the_dates_of_its_captures_within_those_asked(scan, since, until, seen):  # noqa: F811
+    """Its captures across the dates asked for are one run of answers in the
+    inventory: its ends are not its dates there."""
+    dev = [cap(f"{year}0601", f"https://dev.{D}/", "dev") for year in (2015, 2016, 2017)]
+    found = _subdomains(scan([HOME, *dev], selected=[HOME], date_from=since, date_to=until)[0])[f"dev.{D}"]
+    assert (found["index_only"], found["first_seen"], found["last_seen"], found["occurrences"]) == (True, *seen)
 
 
 def _inventory(rows, sampling="monthly") -> dict:

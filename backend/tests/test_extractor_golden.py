@@ -136,14 +136,14 @@ def current() -> dict[str, str]:
 # commit that says which result it changes and why.
 DECOYS_AT_RECORD = 65
 GOLDEN = {
-    "addresses": "467e437852390fd4",
+    "addresses": "447d5d643138fadf",  # the address in the case the page writes it
     "adsense_ids": "b15498e987141e84",
     "analytics_ids": "d1967c48514127e4",
     "analytics_trackers": "7e902a47e99d2dbf",
     "api_keys": "b258fad7f8b45b75",
-    "assets": "a9c926eca1b61841",
-    "auth_providers": "97ee4a7605e27ddd",
-    "bug_bounty_programs": "38ecdae789723349",
+    "assets": "8f8251a0dc944f3c",  # a file keeps its host, read from where the page is; a linked document is not one
+    "auth_providers": "8b0aa61b302177a2",
+    "bug_bounty_programs": "059ba81cd59d1902",
     "captcha_providers": "75362f98d4acc409",
     "cdn_accounts": "0cbeca69214b2f9b",
     "cloud_buckets": "3a116f671800872a",
@@ -153,82 +153,82 @@ GOLDEN = {
     "directory_listings": "d686947cd5554cb0",
     "email_marketing": "ad713ba9b674e426",
     "emails": "dde19fc9d746ea3f",
-    "endpoints": "bfc8cc536bc72bd7",
+    "endpoints": "071a332b47409d98",  # a route keeps its host, read from where the page is
     "favicons": "dd125e5703c3cda6",
     "french_business_ids": "bdae5ad012f2ad59",
     "github_repos": "d0cdeee432a45aef",
-    "hidden_fields": "3e7a87f35be3955b",
-    "highlights:addresses": "5e5e7bc481303743",
-    "highlights:adsense_ids": "7275facb0f13be8c",
-    "highlights:analytics_trackers": "00c5e75f63533a06",
-    "highlights:api_keys": "d53d8932c6c58dd9",
+    "hidden_fields": "7511ca008a5e87e2",
+    "highlights:addresses": "f490ed827736c6a1",
+    "highlights:adsense_ids": "c3de75a7c907cad2",
+    "highlights:analytics_trackers": "023fe304d7bdf312",
+    "highlights:api_keys": "79556f9921251160",
     "highlights:api_keys_public": "37f66ac018a368d1",
-    "highlights:assets": None,  # an archive is a leak by its name: none left in these pages
-    "highlights:auth_providers": "770da5fa6613f09e",
-    "highlights:bug_bounty_programs": "8cd4f7c3f9e1d840",
+    "highlights:assets": "be58cc051720cb84",  # the files a listing of /backup/ links to, read from where it is
+    "highlights:auth_providers": "6dd54f3e4abceed5",
+    "highlights:bug_bounty_programs": "d35839872def66a8",
     "highlights:captcha_providers": "45a3e84ab95eb6eb",
     "highlights:cdn_accounts": "210d844c13529960",
-    "highlights:cloud_buckets": "181e9aa94796df27",
-    "highlights:connection_strings": "85a80b700b2ab140",
+    "highlights:cloud_buckets": "99f3f34133bb68e2",
+    "highlights:connection_strings": "00258c64583fd1df",
     "highlights:cookie_consent": "34d257b43f6969b1",
     "highlights:crypto_addresses": "cc29b7134b5d4012",
-    "highlights:directory_listings": "1ca19bf73252229d",
+    "highlights:directory_listings": "ab19e483eaf742b3",
     "highlights:email_marketing": "9b32183e703db2a3",
     "highlights:emails": "0871139a4b929e15",
-    "highlights:endpoints": "edd57865a06cff8e",  # "linked": nothing here proves the archive holds them
+    "highlights:endpoints": "f97995fa7ad67f28",  # "linked": nothing here proves the archive holds them
     "highlights:french_business_ids": "de0099bfc86c8d67",
-    "highlights:github_repos": "8fa4295a816bdc5d",
-    "highlights:hidden_fields": "c7ec09b786e4488c",
-    "highlights:hosting": "9990b06236f2413f",
+    "highlights:github_repos": "888648092f63bb75",
+    "highlights:hidden_fields": "4a3e6b9f187e7f74",
+    "highlights:hosting": "4c54698ec552ee19",
     "highlights:html_comments": "98907af93f2fdd5e",
     "highlights:html_titles": "bd6d09dea5a44907",
-    "highlights:http_headers": "7c09328486278e84",
+    "highlights:http_headers": "36948cfae62175bf",  # what changes on every answer is not kept
     "highlights:iframe_sources": "95c750b7ecbd90cc",
-    "highlights:internal_ips": "aa07c9b2b512bec2",
-    "highlights:job_boards": "93f7a302d1b40938",
-    "highlights:js_urls": "d3ea1f2936194a61",
+    "highlights:internal_ips": "6c1a8194895028e9",
+    "highlights:job_boards": "aae872f8b35de046",
+    "highlights:js_urls": "b6cea2104aa9f3b6",
     "highlights:jwt_tokens": "375015b75b231cf9",
     "highlights:linked_documents": "9617bb552523157d",  # a telling name (exports/2023.csv) is a lead
     "highlights:mobile_apps": "0730c5559aa471f6",
-    "highlights:organizations": "26f3cc14b6435c9d",
-    "highlights:outreach": "02ed8ff405fec145",
+    "highlights:organizations": "eb5397d624657ee8",
+    "highlights:outreach": None,  # profiles and links have no line at the level never put forward
     "highlights:payment_processors": "1ae1bfb08d49c383",
     "highlights:persons": "5da107e4eaaeaa86",
-    "highlights:pgp_keys": "822c19ca87bedb7a",
-    "highlights:phones": "02e7da4b7743ca50",
+    "highlights:pgp_keys": "48ffb221e095e41f",
+    "highlights:phones": "516099c1f4b4ffd1",
     "highlights:rss_feeds": "26ead6c4067126da",
     "highlights:sitemaps_and_robots": "ec8795b6fd1e17fd",
-    "highlights:social_profiles": "a366cd7e44a07501",
+    "highlights:social_profiles": "da373d77447706b0",
     "highlights:status_pages": "f87d11ef6a4cfa3c",
-    "highlights:subdomains": "27fbdb99a0dd1d27",
+    "highlights:subdomains": "0fae731defd33162",
     "highlights:support_chat": "fc45a8bc78bff7d5",
     "highlights:verification_tags": "1214931b583e3957",
-    "hosting": "8f03ec113488e870",
+    "hosting": "215b7137a4f7518a",  # said by the site, not by a CDN or a page it links to
     "html_comments": "6a50a661104e5599",
     "html_titles": "e52032d2c134c49d",
-    "http_headers": "8f7f8ba97d20fd65",
+    "http_headers": "f48c25bbbc1e2f88",  # what changes on every answer is not kept
     "iframe_sources": "685bb22dcc51b170",
     "internal_ips": "24bed71250bac3b3",
-    "job_boards": "2bd5a7c7b7df1e81",
+    "job_boards": "b13ad5e52bc5806b",  # an account a link only cites is marked cited
     "js_urls": "3b46b5fc8b241f99",
     "jwt_tokens": "c8a0233e331c7813",
     "linked_documents": "5f9c56cf2136e334",
-    "meta_info": "f5b460bd7a312f4e",
+    "meta_info": "393f15ac25870e0a",  # a feed the head lists is not said again
     "mobile_apps": "7ff9ac7507b8cf2c",
     "order": "84be4548918d0173",
     "organizations": "c5a58e6353328fce",  # and the company the legal notice names
     "outgoing_links": "bb52713e464266d5",  # the password of a URL login masked (url_credentials)
-    "payment_processors": "2886baec37d9529c",
+    "payment_processors": "8e54c7e92000d0e5",  # every merchant of the page; one a link only cites marked cited; a host has no case
     "persons": "247dcbc848ef3b97",  # what the JSON-LD of a person gives beside the name (declared)
     "pgp_keys": "e3f976910c97df0f",
     "phones": "8dc0e0bc158b6ed4",
     "rss_feeds": "8e8e8055c816afe3",
     "sitemaps_and_robots": "b4fe09bf311f834e",
     "social_profiles": "a4b74ca3a988924e",
-    "status_pages": "e30272bb9941d01e",
+    "status_pages": "dd8d62ccb7abb660",  # an account a link only cites is marked cited
     "subdomains": "9afecbc48152af3a",
     "support_chat": "ac9908451377d6c8",
-    "technologies": "96bed89f1e716665",
+    "technologies": "7ccc6284bca5f56e",  # no version: each is one of cms_components, dated
     "verification_tags": "c2f7515ca0ad6a6f",
 }
 

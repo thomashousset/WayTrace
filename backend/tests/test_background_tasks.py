@@ -102,7 +102,7 @@ async def test_worker_loop_swallows_errors_and_keeps_running():
     # loop that really does die still fails the test rather than hanging.
     reached = asyncio.Event()
 
-    async def fake_take_next_raises_and_signal():
+    async def fake_take_next_raises_and_signal(ready=None):
         calls.append(1)
         if len(calls) >= 3:
             reached.set()

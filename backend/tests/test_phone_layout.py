@@ -6,6 +6,7 @@ French marks that no line cuts, facts that fold instead of going away, and an
 order of the rows that is the one the page names.
 """
 import copy
+import json
 import re
 
 from tests.node_page import FRONTEND, module, needs_node, page
@@ -13,6 +14,29 @@ from tests.test_report_query_language import JOB
 
 CSS = (FRONTEND / "styles.css").read_text(encoding="utf-8")
 LABEL = 32          # a year in the 12px of an axis
+
+
+def css_rules(css=CSS):
+    """Each rule of a stylesheet with the at-rules around it: (at-rules, selector, declarations)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, stack, last = [], [], 0
+    for m in re.finditer(r"[{}]", css):
+        if m.group() == "{":
+            stack.append((css[last:m.start()].strip(), m.end()))
+        else:
+            head, start = stack.pop()
+            if not head.startswith("@"):
+                out.append((tuple(h for h, _ in stack), head, css[start:m.start()]))
+        last = m.end()
+    return out
+
+
+def _hidden_under_640(name):
+    """The selectors that hide *name* in a report table on a screen under 640px:
+    the cell they end on, not one they only look for."""
+    return [part.strip() for at, sel, body in css_rules() if re.search(r"display:\s*none", body)
+            and not any("print" in a or "min-width" in a for a in at)
+            for part in sel.split(",") if re.search(rf"\b{name}\b", part.split()[-1]) and ("findings" in part or ".dt" in part)]
 
 
 def _clear(boxes, least=4):
@@ -79,8 +103,8 @@ def test_the_facts_a_phone_folds_are_in_the_scan_details():
     assert len(second) == 4 and any("Kept until" in x for x in second)
     for fact in second:
         assert fact in fold, f"{fact!r} is hidden on a phone and nowhere else"
-    note = re.search(r'<div class="rm-explain rm-2">(.*?)</div>', head).group(1)
-    assert "45" in note and note in fold
+    # What a finding shows less of is in the details, on any screen.
+    assert "45" not in head and re.search(r'<p class="rm-explain">45 [^<]*</p>', details)
     # What the report stands on stays in view.
     assert "rm-2" not in head[:head.index("10 of 100")]
 
@@ -128,3 +152,42 @@ def test_no_button_opens_the_filters_where_there_are_none():
     rule = re.search(r"^ *(#report2\.is-alone \.r2-rail,[^{]*)\{ display: none; \}", CSS, re.M).group(1)
     # The sheet would open out of sight, and keep the keyboard.
     assert "#report2.is-alone #r2-catbtn" in rule
+
+
+def test_a_phone_says_the_category_of_each_row_of_a_list_of_several():
+    """Under 640px a list of every category said what each value was only
+    by its look: the category and the count were hidden in every list."""
+    assert _hidden_under_640("c-cat") and all("is-onecat" in sel for sel in _hidden_under_640("c-cat"))
+    # A row without its category (one category, or grouped by category) keeps no count.
+    assert _hidden_under_640("c-occ") and all(":not(:has(> td.c-cat))" in sel for sel in _hidden_under_640("c-occ"))
+    phone = [(sel, body) for at, sel, body in css_rules() if "(max-width: 639px)" in " ".join(at)]
+    # Dim beside the shape of its level, whose colour stays a fact; the count at the end of its line,
+    # and only there: with no category before it, it opened the second line.
+    assert any(sel.endswith("td.c-cat .lvl") and "color: var(--text-dim)" in body for sel, body in phone)
+    moved = [sel for sel, body in phone if sel.endswith("td.c-occ") and "order: 3" in body]
+    assert moved and all(":where(:has(> td.c-cat))" in sel for sel in moved), moved
+    # The width of the English state column is the table's: on a line of words
+    # it sent the dates of "Page gone" to a line of their own.
+    widths = [at for at, sel, body in css_rules() if sel.startswith(":lang(en)") and "c-state" in sel and "width" in body]
+    assert widths and all("(min-width: 1200px)" in " ".join(at) for at in widths)
+
+
+# The history of the page: what is pushed, and each step back.
+HISTORY = """const pushed = [], backs = []; page.win.history.state = null;
+  page.win.history.pushState = (s) => { pushed.push(s); page.win.history.state = s; };
+  page.win.history.back = () => { backs.push(page.win.history.state); };
+  const width = (phone) => { page.win.matchMedia = (q) => ({ matches: phone && q === '(max-width: 639px)', addEventListener() {}, addListener() {} }); };"""
+
+
+@needs_node
+def test_only_on_a_phone_an_open_detail_is_a_step_back():
+    for phone in (False, True):
+        out = page(HISTORY + f"""width({str(phone).lower()}); page.run("openFindingDrawer(_r2.findings[0].id)"); out.pushed = pushed;""", JOB)
+        assert out["pushed"] == ([{"wtOver": 1}] if phone else []), phone
+
+
+@needs_node
+def test_the_step_of_a_detail_open_before_a_reload_is_taken_back():
+    out = page(HISTORY + f"""width(true); page.win.history.state = {{ wtOver: 1 }}; page.win.__job = {json.dumps(JOB)};
+      page.run('renderV2InLegacyView(__job)'); out.backs = backs.length;""")
+    assert out["backs"] == 1
