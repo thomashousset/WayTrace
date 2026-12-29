@@ -69,23 +69,25 @@ def test_a_scan_stopped_by_archive_org_says_so_in_view():
     tag, head, _ = _head(_job(snapshots_analyzed=60, pages_attempted=60, pages_scraped=6, pages_blocked=54, pages_failed=54,
                               truncated=False))
     assert tag == "Partial"
-    assert "6 of 60 chosen pages read" in head
-    assert "54 of the 60 chosen pages were not read: archive.org was refusing requests." in head
+    assert "54 of the 60 chosen captures were not read: archive.org was refusing requests." in head
     tag, head, _ = _head(_job(snapshots_analyzed=60, pages_attempted=60, pages_scraped=0, pages_abandoned=60, pages_failed=60,
                               truncated=False), "fr")
     assert tag == "Partiel"
-    assert "60 des 60 pages choisies n'ont pas été lues : archive.org coupait la connexion." in head
+    assert "60 des 60 captures choisies n'ont pas été lues : archive.org coupait la connexion." in head
     tag, head, _ = _head(_job())
     assert tag == "" and "not read" not in head
 
 
 @needs_node
 def test_a_page_that_could_not_be_downloaded_is_no_gap_of_the_archive():
-    _, _, details = _head(_job(snapshots_analyzed=10, pages_scraped=8, pages_failed=2))
-    assert "<b>2</b> pages could not be downloaded (error or timeout)" in details and "archive gap" not in details
+    _, _, details = _head(_job(snapshots_analyzed=10, pages_scraped=8, pages_failed=2, pages_missing=0))
+    assert "<li>2 captures not downloaded: error or timeout</li>" in details and "did not serve" not in details
     _, _, details = _head(_job(snapshots_analyzed=10, pages_scraped=7, pages_failed=3, pages_missing=1), "fr")
-    assert "<b>1</b> n'était plus disponible côté archive (lacune d'archive)" in details
-    assert "<b>2</b> pages n'ont pas pu être téléchargées (erreur ou délai)" in details
+    assert "<li>1 capture choisie pour le scan, que l'archive n'a pas donnée</li>" in details
+    assert "<li>2 captures non téléchargées : erreur ou délai</li>" in details
+    # A scan from before pages_missing was recorded says what it can.
+    _, _, details = _head(_job(snapshots_analyzed=10, pages_scraped=8, pages_failed=2))
+    assert "<li>2 captures chosen for the scan that the archive did not serve</li>" in details
 
 
 @needs_node

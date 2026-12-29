@@ -109,10 +109,19 @@ def test_a_list_of_urls_on_paper_says_the_filters_it_is_cut_to():
     # years would pass for the whole inventory: the filters in force stay, as
     # words, and the fields left empty, the order and the buttons go.
     assert not _hidden_on_paper(".u-row2")
-    for sel in ('.u-row2:not(:has([data-fk="uclear"]))', ".u-row2 .u-q:has(input:placeholder-shown)",
+    # The words and the years are those of the bar, whose field and tokens print.
+    for sel in ('.u-row2:not(:has([data-fk="uclear"]))',
                 '.u-row2 .u-sel:has(option[value=""]:checked)', ".u-row2 .u-sort", '.u-row2 [data-fk="uclear"]'):
         assert _hidden_on_paper(sel), f"{sel} is printed"
     assert any(".u-row2 .input" in sels and "appearance: none" in body for sels, body in _print_rules())
     # The button that clears them is there only when a filter is in force.
     js = (_FRONTEND / "app.js").read_text(encoding="utf-8")
     assert 'data-fk="uclear"' in js
+
+
+def test_the_mark_of_the_bar_heads_the_paper():
+    # The page printed and the report of the drawer printed carry the mark of
+    # the tool that made them, and nothing else of the bar.
+    assert not _hidden_on_paper(".navbar")
+    assert _hidden_on_paper(".navbar > :not(.nav-brand)")
+    assert _hidden_on_paper("body.is-sheet > :not(#print-sheet, .navbar)")

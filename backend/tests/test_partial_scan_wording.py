@@ -1,12 +1,12 @@
-"""A scan cut short says how much of the chosen pages it read, and why.
+"""A scan cut short says how many of the chosen captures it did not request, and why.
 
 A domain scanned twice with the same 514 pages: the first read all of
 them in 7 min; an hour later archive.org answered 503 to 111 requests, the
 scan spent 18 of its 25 min of download in pauses and stopped at 187. The
 report said "187 pages lues sur 514 archivées" (514 is the selection, not
 the archive) and, above it, "le budget de téléchargement a été atteint
-avant la fin de la sélection". It now says which pages, why, and what
-can be done about the rest.
+avant la fin de la sélection". It now says how many of those chosen it
+did not request, as its details do, and why.
 
 The page's own code runs under Node, on tests/fake_page.js.
 """
@@ -58,10 +58,9 @@ def _run(lang):
 @needs_node
 def test_french_says_chosen_why_and_what_next():
     out = _run("fr")
-    assert out["cut"] == ("Scan partiel\u00a0: <b>187</b> pages lues sur les <b>514</b> choisies. "
-                          "archive.org a ralenti (18 min de pause sur 25), et un scan s'arrête au bout de 25 min. "
-                          "Pages non lues\u00a0: <b>327</b>. «\u00a0Relancer un scan\u00a0» lance un nouveau scan\u00a0: "
-                          "une période plus courte lui donne moins de pages à lire.")
+    # The fact and its cause, and no advice after them.
+    assert out["cut"] == ("Scan partiel\u00a0: <b>327</b> captures non demandées sur les <b>514</b> choisies. "
+                          "archive.org a ralenti (18 min de pause sur 25), et un scan s'arrête au bout de 25 min.")
     assert out["full"] == ""
     # Few pauses: archive.org is not blamed.
     assert "ralenti" not in out["quiet"] and "Un scan s'arrête au bout de 25 min." in out["quiet"]
@@ -70,7 +69,5 @@ def test_french_says_chosen_why_and_what_next():
 @needs_node
 def test_english_too():
     out = _run("en")
-    assert out["cut"].startswith("Partial scan: <b>187</b> of the <b>514</b> chosen pages read. archive.org slowed down (18 min")
-    # A new scan, not the rest of this one: it asks for its own pages.
-    assert out["cut"].endswith('Pages not read: <b>327</b>. "Scan again" starts a new scan: '
-                               'a shorter period gives it fewer pages to read.')
+    assert out["cut"].startswith("Partial scan: <b>327</b> captures not requested out of the <b>514</b> chosen. archive.org slowed down (18 min")
+    assert out["cut"].endswith("and a scan stops after 25 min.")

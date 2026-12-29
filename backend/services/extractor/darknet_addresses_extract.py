@@ -82,10 +82,8 @@ CATEGORY = CategorySpec(
     extract=extract_darknet_addresses,
     rules=(
         Rule("PIVOT", "{count} onion service(s) the site declares as its own",
-             "The site states this hidden service is its own: same operator, other audience",
              where=lambda item: item.get("relation") == "declared", key="pivot.darknet_addresses.declared"),
         Rule("PIVOT", "{count} darknet address(es) or content id(s) linked",
-             "Onion and I2P links, IPFS ids and magnet hashes outlive the page: search them",
              where=lambda item: item.get("relation") != "declared", key="pivot.darknet_addresses"),
     ),
     other_fields="`validated`",

@@ -53,9 +53,11 @@ def test_the_view_tabs_are_words_at_every_width():
     for tab in tabs:
         assert 'role="tab"' in tab and 'aria-controls="r2-main"' in tab
         assert re.search(r'data-i18n="[^"]+">[\w ]+<', tab) and "<svg" not in tab
-    # Where they do not fit, the seven of them scroll in their line, none is hidden.
+    # Where they do not fit, the seven of them go on to another line, none is
+    # hidden and none runs past the edge.
+    assert re.search(r"^ *\.r2-views \{ display: flex; flex-wrap: wrap;", CSS, re.M)
     narrow = re.search(r"@media \(max-width: 767px\) \{\s*\.r2-views \{([^}]*)\}", CSS)
-    assert narrow and "flex: 1 1 100%;" in narrow.group(1) and "overflow-x: auto" in narrow.group(1)
+    assert narrow and "flex: 1 1 100%;" in narrow.group(1) and "overflow-x" not in narrow.group(1)
     assert 'id="r2-main" role="tabpanel"' in INDEX
     # One tab in the Tab order, the arrows for the others.
     assert 'onkeydown="report2ViewKey(event)"' in INDEX
@@ -90,12 +92,11 @@ def test_a_renderer_gives_the_focus_back_to_the_control_it_drew_again(name):
 
 def test_the_controls_drawn_inside_the_panels_carry_a_key():
     assert 'data-fk="hl:' in _fn("report2MarksHTML")
-    assert 'data-fk="group"' in _fn("_r2ListHead")
+    assert 'data-fk="group"' in _fn("_r2OrderHTML") and 'data-fk="copym"' in _fn("_r2ListHead")
     assert 'data-fk="uchip:' in _fn("_urlsChips")
     assert 'data-fk="uchip:${name}"' in _fn("_urlsRail") and 'data-fk="uth:' in _fn("_urlTh")
     urls = _fn("report2UrlsHTML")
-    for key in ('data-fk="usel:status"', 'data-fk="usel:from"',
-                'data-fk="usel:to"', 'data-fk="usel:sort"', 'data-fk="uclear"', 'id="u-q"'):
+    for key in ('data-fk="usel:status"', 'data-fk="usel:sort"', 'data-fk="uclear"'):
         assert key in urls, key
     assert 'data-fk="uproof:' in _fn("_urlRow")
     assert 'data-fk="outmode:links"' in _fn("report2CatBlock")
@@ -105,10 +106,9 @@ def test_the_controls_drawn_inside_the_panels_carry_a_key():
     ("report2FeedAll", ".r2-ev')[R2_LOG]"),
     ("report2FavAll", ".r2-favico')[6]"),
     ("report2PeriodReset", "'#r2-period-from'"),
-    ("urlsClear", "'#u-q'"),
+    ("urlsClear", "'[data-fk=\"usel:status\"]'"),
     ("urlsMore", "#u-list > tr.u-row"),
     ("report2DropToken", "'#r2-filter'"),
-    ("report2FilterWiden", "'#r2-filter'"),
     ("report2AddQuery", "'#r2-main .r2-name'"),
     ("report2Follow", "'#fd-body .fd-hero-value'"),
     ("report2Back", "'#fd-body .fd-hero-value'"),
@@ -252,6 +252,33 @@ def test_the_values_seen_with_one_are_buttons():
 def test_the_detail_is_a_dialog_and_the_menus_are_lists_of_links():
     assert re.search(r'<aside id="finding-drawer"[^>]*role="dialog"', INDEX)
     assert 'role="menu"' not in APP and 'role="menuitem"' not in APP
+
+
+def test_the_detail_opened_puts_the_keyboard_on_the_value_not_on_all_of_it():
+    # a11y: the focus fell on Close, and the next Tab on the scrolling body,
+    # whose name is every word of the detail.
+    assert '<div class="fd-body" id="fd-body" tabindex="-1">' in INDEX
+    assert '<code class="fd-hero-value" tabindex="-1">' in _fn("renderFindingDrawer")
+    assert "querySelector('.fd-hero-value')?.focus()" in _fn("openFindingDrawer")
+    assert "querySelector('#fd-body .fd-hero-value')?.focus()" in _fn("report2Open")
+    assert "tl-close-btn')?.focus()" not in _fn("openFindingDrawer") + _fn("report2Open")
+    # From the value, as from Close before, j and k go on; from the body too,
+    # which a click on its text now gives the keyboard to (review-click-then-j).
+    # Drawn again, the detail keeps the keyboard on its value.
+    assert "&& !document.activeElement.matches('.fd-hero-value, #fd-body'))) {" in APP
+    assert "if (held) _r2Focus(body.querySelector('.fd-hero-value'));" in _fn("renderFindingDrawer")
+    # The value shows the ring the keyboard put there: a [tabindex="-1"] has
+    # none (review-keyboard).
+    assert CSS.index('[tabindex="-1"]:focus { outline: none; }') < CSS.index(".fd-hero-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }")
+
+
+def test_a_filter_of_the_detail_is_named_by_the_word_it_shows():
+    # WCAG 2.5.3: "filter" on screen, "List them in the table: …" to a voice.
+    assert "aria-label=\"${escAttr(t('pv.filter.t')" in _fn("_fdGroupsHTML")
+    assert "'pv.filter.t': \"Filter: {q}\"" in APP and "'pv.filter.t': \"Filtrer : {q}\"" in APP
+    # The one of the watched terms too, beside the others of the same detail.
+    assert "'tm.only': \"Filter: holds {t}\"" in APP and "'tm.only': \"Filtrer : contient {t}\"" in APP
+    assert "'pv.filter': \"filter\"" in APP and "'pv.filter': \"filtrer\"" in APP
 
 
 def test_the_last_three_texts_have_their_french():

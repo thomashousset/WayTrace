@@ -5,17 +5,20 @@ them after they last did: the captures the scan read, and the index it chose
 them from, which it already holds and which lists many more. Nothing here
 sends a request. For one page:
 
-* ``removed``    it was read again later without the value, and no capture
-                 more recent than the last reading is left unread. Dated by
-                 the first reading without it.
+* ``removed``    it was read again later without the value, and every
+                 reading since says the same. Dated by the first reading
+                 without it. Captures after that reading that nobody read
+                 are counted beside it: the value was missing then, whatever
+                 they hold.
 * ``page_gone``  it answers 404 or 410 since (url_inventory's rule). Dated by
                  the first such answer. A redirect from its own address is no
                  proof: the index does not say where to, and keeps one capture
                  a month, often the redirect of a page moved to https or to a
                  final slash, and not the page itself.
-* ``unread``     more recent captures of it exist that say nothing: not
-                 downloaded, cut short, or not the page (not_the_page.py).
-                 Dated by the last reading, with or without the value.
+* ``unread``     it showed the value when last read, and more recent
+                 captures of it exist that say nothing: not downloaded, cut
+                 short, or not the page (not_the_page.py). Dated by that
+                 reading.
 * ``present``    the last capture known of it shows the value, and is recent
                  as the index goes (url_inventory's rule, which calls the
                  address live). Dated by it.
@@ -276,10 +279,11 @@ class Judge:
         after = bisect_right(page.whole, (read_at, len(self._captures) + 1))
         absent = page.whole[after] if after < len(page.whole) else None
         if absent is not None:
-            read_at, reading = page.whole[-1]
+            # Read again without it, the captures nobody read since that day
+            # beside it: called "not read again", it said the opposite of its
+            # sentence. Counted from the day said, not from the last reading.
+            return REMOVED, absent[0], absent[1], len(page.unread) - bisect_right(page.unread, absent[0]), seen_at
         unread = len(page.unread) - bisect_right(page.unread, read_at)
-        if absent is not None and not unread:
-            return REMOVED, absent[0], absent[1], 0, seen_at
         if page.gone is not None and page.gone[0] > read_at:
             before = bisect_right(page.unread, page.gone[0]) - bisect_right(page.unread, read_at)
             return PAGE_GONE, page.gone[0], mask_url_passwords(page.gone[1]), before, seen_at

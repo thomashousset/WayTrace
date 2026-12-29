@@ -84,7 +84,6 @@ CATEGORY = CategorySpec(
     personal=True,
     rules=(
         Rule("PIVOT", "{count} bank account number(s) (IBAN, BIC)",
-             "The same account elsewhere is the same beneficiary; the bank code names the bank",
              key="pivot.bank_details"),
     ),
     other_fields="`bank_code`",

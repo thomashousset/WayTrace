@@ -3,8 +3,9 @@
    What cards.js brings together, on screen. Two screens in one, told by the
    address of the report:
 
-     view=cards&ct=TYPE&cf=WORDS     the cards, or (ct=like) the pairs of names
-                                     that look alike
+     view=cards&ct=TYPE              the cards, or (ct=like) the pairs of names
+                                     that look alike; the words of the field
+                                     of the bar (q=) narrow them
      view=cards&card=FINGERPRINT     one card: what is on it and why, the names
                                      that look like its own, the cards it is
                                      linked to, its pages
@@ -21,14 +22,13 @@ const CardView = (() => {
   const TYPES = ['', 'person', 'org', 'infra', 'like'];
   const SORTS = ['ids', 'name', 'first', 'last', 'captures', 'like'];
   const ROWS = 200, PART = 20, CHOICES = 8;      // cards drawn at once; lines of a card before "show all"; cards offered to be put together
-  const at = { card: '', type: '', words: '', sort: 'ids', dir: 'desc' };
+  const at = { card: '', type: '', sort: 'ids', dir: 'desc' };
   let limit = ROWS, whole = new Set(), refused = false, words = '';
 
   /* ---- The address ---- */
   function read(p) {
     at.card = /^[a-z0-9]{1,12}$/.test(p.get('card') || '') ? p.get('card') : '';
     at.type = TYPES.includes(p.get('ct')) ? p.get('ct') : '';
-    at.words = (p.get('cf') || '').slice(0, 200);
     const s = /^(-?)([a-z]{3,8})$/.exec(p.get('co') || '');
     at.sort = s && SORTS.includes(s[2]) ? s[2] : 'ids';
     at.dir = s && !s[1] && at.sort !== 'ids' ? 'asc' : 'desc';
@@ -37,7 +37,6 @@ const CardView = (() => {
   function write(p) {
     if (at.card) p.set('card', at.card);
     if (at.type) p.set('ct', at.type);
-    if (at.words.trim()) p.set('cf', at.words.trim());
     if (at.sort !== 'ids') p.set('co', (at.dir === 'desc' ? '-' : '') + at.sort);
   }
   function toList() { at.card = ''; whole = new Set(); refused = false; words = ''; }
@@ -122,7 +121,7 @@ const CardView = (() => {
   };
   function _rows() {
     const k = _by[at.sort], dir = at.dir === 'desc' ? -1 : 1;
-    const cards = _cards().list.filter(c => (!at.type || at.type === 'like' || c.type === at.type) && _inPeriod(c) && _fits(c, at.words));
+    const words = _r2Words(), cards = _cards().list.filter(c => (!at.type || at.type === 'like' || c.type === at.type) && _inPeriod(c) && _fits(c, words));
     return cards.map(c => [k(c), c]).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : 0) * dir || y.captures - x.captures || x.id - y.id).map(x => x[1]);
   }
   // Each pair once, the ones seen together most often first.
@@ -135,10 +134,6 @@ const CardView = (() => {
     }
     return out.sort((x, y) => y.n - x.n || x.a.id - y.a.id);
   }
-  function _periodHTML() {
-    const p = report2State.period;
-    return p ? `<span class="cd-years">${esc(p.from === p.to ? String(p.from) : p.from + '–' + p.to)} <button type="button" class="btn-link" data-fk="cdperiod" onclick="report2SetPeriod()">${esc(t('rp.period.reset'))}</button></span>` : '';
-  }
   function _listHTML() {
     const all = _cards().list;
     const head = `<section class="cd" aria-labelledby="cd-h"><div class="r2-dhead"><h2 class="r2-name" id="cd-h">${esc(t('cd.h'))}</h2><span class="r2-cnt" id="cd-n"></span></div>`;
@@ -149,8 +144,7 @@ const CardView = (() => {
     const sorts = SORTS.map(v => `<option value="${v}"${at.sort === v ? ' selected' : ''}>${esc(t('cd.sort.' + v))}</option>`).join('');
     return head + `<p class="r2-ddesc">${esc(t('cd.desc'))}</p><div class="u-row2 cd-tools">`
       + `<label class="u-sel">${esc(t('cd.show'))}<select class="input" data-fk="cdtype" onchange="CardView.setType(this.value)">${kinds}</select></label>`
-      + `<label class="cd-find"><span class="sr-only">${esc(t('cd.find'))}</span><input class="input" type="search" data-fk="cdfind" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escAttr(t('cd.find_ph'))}" value="${escAttr(at.words)}" oninput="CardView.find(this.value)"></label>`
-      + _periodHTML() + (at.type === 'like' ? '' : `<label class="u-sel u-sort">${esc(t('Sort'))}<select class="input" data-fk="cdsort" onchange="CardView.sortTo(this.value)">${sorts}</select></label>`)
+      + (at.type === 'like' ? '' : `<label class="u-sel u-sort">${esc(t('Sort'))}<select class="input" data-fk="cdsort" onchange="CardView.sortTo(this.value)">${sorts}</select></label>`)
       + `</div><div id="cd-list">${at.type === 'like' ? _pairsHTML() : _tableHTML()}</div></section>`;
   }
   const _more = (shown, total) => (shown < total ? `<p class="cd-more"><span>${esc(_r2MoreText(shown, total))}</span> <button type="button" class="btn btn-sm" data-fk="cdmore" onclick="CardView.more()">${esc(t('cd.next').replace('{n}', nfmt(Math.min(ROWS, total - shown))))}</button></p>` : '');
@@ -165,7 +159,7 @@ const CardView = (() => {
     };
     const plain = (label, cls) => `<th scope="col" class="${cls}">${esc(label)}</th>`;
     return `<table class="dt cd-dt cd-all"><caption class="sr-only">${esc(t('cd.h'))}</caption><thead><tr>`
-      + th('name', t('cd.c.card'), 'cd-c-name') + plain(t('cd.c.kind'), 'cd-c-kind') + th('ids', t('cd.c.ids'), 'cd-c-ids') + th('first', t('cd.c.first'), 'cd-c-date') + th('last', t('cd.c.last'), 'cd-c-date')
+      + th('name', t('cd.c.card'), 'cd-c-name', t('cd.c.card_t')) + plain(t('cd.c.kind'), 'cd-c-kind') + th('ids', t('cd.c.ids'), 'cd-c-ids') + th('first', t('cd.c.first'), 'cd-c-date') + th('last', t('cd.c.last'), 'cd-c-date')
       + plain(t('cd.c.pages'), 't-right cd-c-num') + th('captures', t('cd.c.captures'), 't-right cd-c-num') + th('like', t('cd.c.like'), 't-right cd-c-like', t('cd.c.like_t'))
       + `</tr></thead><tbody>${rows.slice(0, limit).map(_rowHTML).join('')}</tbody></table>` + _more(Math.min(limit, rows.length), rows.length);
   }
@@ -308,6 +302,7 @@ const CardView = (() => {
     const fk = _r2FocusKey();
     main.innerHTML = at.card ? _cardHTML() : _listHTML();
     _counted();
+    if (!at.card && _r2Words()) _r2Announce(`${t('cd.h')}: ${nfmt(_total)}`);
     _r2Refocus(fk);
   }
   function _counted() { const n = document.getElementById('cd-n'); if (n) n.textContent = nfmt(_total); }
@@ -332,12 +327,6 @@ const CardView = (() => {
   function setType(v) { at.type = TYPES.includes(v) ? v : ''; limit = ROWS; render(); _r2SyncUrl(true); }
   function sortTo(v) { at.sort = SORTS.includes(v) ? v : 'ids'; at.dir = v === 'name' || v === 'first' ? 'asc' : 'desc'; render(); _r2SyncUrl(true); }
   function sort(col) { if (at.sort === col) { at.dir = at.dir === 'desc' ? 'asc' : 'desc'; render(); _r2SyncUrl(true); } else sortTo(col); }
-  let _timer = null;
-  function find(v) {
-    at.words = String(v).slice(0, 200); limit = ROWS;
-    clearTimeout(_timer);
-    _timer = setTimeout(() => { if (at.card || report2State.view !== 'cards') return; _again(); _r2SyncUrl(false); _r2Announce(`${t('cd.h')}: ${nfmt(_total)}`); }, 200);
-  }
   function more() {
     const from = limit;
     limit += ROWS;
@@ -354,7 +343,6 @@ const CardView = (() => {
     refused = !_r2.case.link(changes);
     if (!refused) words = '';
     render();
-    _caseExportLine();
     if (!refused) _r2Announce(said);
     // The button pressed went with its line.
     _r2Refocus(null, '#cd-h');
@@ -385,6 +373,6 @@ const CardView = (() => {
   }
   function openFrom(print) { if (!_fdDocked()) closeFindingDrawer(); open(print); }
 
-  return { read, write, toList, render, open, openFrom, setType, sort, sortTo, find, more, showAll, offer, unite, apart, takeOut, undo, linkOf };
+  return { read, write, toList, render, open, openFrom, setType, sort, sortTo, more, showAll, offer, unite, apart, takeOut, undo, linkOf };
 })();
 if (typeof module !== 'undefined') module.exports = CardView;

@@ -33,7 +33,9 @@ def test_opening_a_category_no_longer_empties_the_filter():
 def test_the_filtered_view_can_be_narrowed_and_widened_again():
     main = _fn("report2RenderMain")
     assert "report2State.filterCat" in main
-    assert "filter.in" in main and "filter.widen" in main
+    # Narrowed to a category, the search is said once, by the token of the
+    # category, which widens it again: no line under the bar repeats it.
+    assert "filter.in" in main and "filter.widen" not in APP and "r2-filterall" not in APP
     # The cross of the field empties it, wherever the list is.
     index = (Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text(encoding="utf-8")
     assert re.search(r'id="r2-filterx" onclick="report2FilterClear\(\)"[^>]*data-i18n-aria="filter.clear"', index)
@@ -107,7 +109,7 @@ def test_every_new_label_exists_in_both_languages():
     en = en[:en.index("\n};")]
     fr = APP[APP.index("const I18N = {"):]
     fr = fr[:fr.index("\n};")]
-    for key in ("filter.in", "filter.widen", "filter.clear"):
+    for key in ("filter.in", "filter.clear"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key
 
 

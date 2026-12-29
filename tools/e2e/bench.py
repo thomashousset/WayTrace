@@ -570,8 +570,8 @@ class Lane:
             one = await self.instance(journey)
             session = one.sessions.get(self.options.visitor)      # none before the instance has accounts
             cookies = {one.cookie: session} if session else {}
-            tab = await firefox.tab(one.base, size=SIZES[self.size], lang=turn.lang, cookies=cookies,
-                                    storage={"wt_theme": journey.theme, "wt_lang": turn.lang, **journey.storage})
+            storage = {"wt_theme": journey.theme, "wt_lang": turn.lang, **journey.storage}
+            tab = await firefox.tab(one.base, size=SIZES[self.size], lang=turn.lang, cookies=cookies, storage=storage)
             page = Page(tab, one, journey, turn.lang, self.size)
             page.out = self.options.out
             await asyncio.wait_for(journey.walk(page), self.options.timeout)

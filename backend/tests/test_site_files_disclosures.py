@@ -76,7 +76,6 @@ def test_the_highlights_say_what_the_files_hold(scan):  # noqa: F811
     assert set(said["pivot.related_domains"]["values"]) == {
         "security_canonical: www.groupe-acme.example", "ads_owner: groupe-acme.example"}
     assert "context.related_domains.redirects" not in said
-    assert not any("Fetch" in h["pivot_tip"] for h in said.values() if h["category"] == "sitemaps_and_robots")
 
 
 def test_the_file_a_host_serves_for_every_site_is_said_nothing_of(scan):  # noqa: F811

@@ -66,10 +66,11 @@ def test_a_running_scan_does_not_guess_levels():
 
 def test_highlights_are_written_from_their_key():
     table = _fn("report2MarksHTML")
-    assert "_r2HlText(h, 'title')" in table and "_r2HlText(h, 'tip')" in table
+    assert "_r2HlText(h)" in table
     # The detail stands in for the values a highlight does not list.
     assert "esc(h.detail || '')" in table
     text = _fn("_r2HlText")
     # An unknown key, or a scan from before keys, keeps the server's English
     # (its plurals made to agree, _plural).
-    assert "if (LANG === 'en' || !h.key) return _plural(" in text and "if (tpl === k) return _plural(english);" in text
+    assert "if (tpl !== k) return _plural(_r2HlFill(tpl, h.params));" in text
+    assert "return _plural((h.title || '')" in text

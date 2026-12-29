@@ -333,3 +333,83 @@ def test_a_resume_page_that_fails_feeds_the_breaker(monkeypatch, answer, counted
     else:
         assert len(archive_health._hard_fails) == 1
         assert archive_rate.current_rate_per_minute() == settings.archive_rate_per_minute / 2
+
+
+# --- a resume page answered 503 ----------------------------------------------
+
+def _then(*answers):
+    """The first page names a second one, which gets `answers` in order, then its rows."""
+    left = list(answers)
+
+    def plan(n, url):
+        if n == 1:
+            return IndexResponse(rows=[_HEADER, _ROW, *_KEY])
+        return left.pop(0)() if left else IndexResponse(rows=[_HEADER, _WWW])
+    return plan
+
+
+def _sent(archive):
+    return [when for when, _ in archive.sent]
+
+
+def test_a_resume_page_answered_503_is_asked_again_as_the_first_page_is(monkeypatch):
+    """Their front door answers 503 when it has no room, whatever the
+    question: the walk stopped there, and the index was read in part."""
+    archive = FakeArchive(_then(lambda: IndexResponse(503), lambda: IndexResponse(503)))
+
+    async def body(loop):
+        return await cdx.fetch_cdx_snapshots("partial.example", use_cache=False, retries=3)
+    out = _run(monkeypatch, archive, body)
+    assert out["total_found"] == 2 and "partial" not in out
+    when = _sent(archive)
+    # 5 s after the first 503, 10 s after the second, as for the first page.
+    assert len(when) == 4 and [round(b - a) for a, b in zip(when[1:], when[2:])] == [5, 10]
+
+
+def test_a_resume_page_is_asked_again_no_more_than_the_first_page(monkeypatch):
+    archive = FakeArchive(_then(*[lambda: IndexResponse(503)] * 10))
+
+    async def body(loop):
+        return await cdx.fetch_cdx_snapshots("partial.example", use_cache=False, retries=2)
+    out = _run(monkeypatch, archive, body)
+    assert len(archive.sent) == 1 + 1 + 2
+    assert out["total_found"] == 1 and out["partial"] == "interrupted"
+
+
+@pytest.mark.parametrize("latency,sent", [(10, 3), (13, 2)])
+def test_a_resume_page_is_asked_again_only_with_the_time_to_answer(monkeypatch, latency, sent):
+    # A 60 s call: a request leaves with 30 s at least. Two answers of 13 s
+    # and the wait of 5 s leave 29.
+    archive = FakeArchive(_then(lambda: IndexResponse(503)), latency=latency)
+
+    async def body(loop):
+        return await cdx.fetch_cdx_snapshots("partial.example", use_cache=False, retries=3,
+                                             deadline_seconds=60, request_timeout=60)
+    out = _run(monkeypatch, archive, body)
+    assert len(archive.sent) == sent
+    assert out.get("partial") == (None if sent == 3 else "interrupted")
+
+
+@pytest.mark.parametrize("answer", [
+    lambda: IndexResponse(403),
+    lambda: IndexResponse(503, {"Retry-After": "600"}),     # a pause longer than the call
+    lambda: refused(),
+], ids=["refused", "pause-too-long", "connection-refused"])
+def test_a_resume_page_refused_is_not_asked_again(monkeypatch, answer):
+    archive = FakeArchive(_then(answer, answer))
+
+    async def body(loop):
+        return await cdx.fetch_cdx_snapshots("partial.example", use_cache=False, retries=3)
+    out = _run(monkeypatch, archive, body)
+    assert len(archive.sent) == 2 and out["partial"] == "interrupted"
+
+
+def test_a_503_that_opens_the_breaker_is_not_asked_again(monkeypatch):
+    archive = FakeArchive(_then(lambda: IndexResponse(503)))
+
+    async def body(loop):
+        for _ in range(4):              # another scan's failures, one short of the pause
+            archive_health.record_failure()
+        return await cdx.fetch_cdx_snapshots("partial.example", use_cache=False, retries=3)
+    out = _run(monkeypatch, archive, body)
+    assert len(archive.sent) == 2 and out["partial"] == "interrupted"

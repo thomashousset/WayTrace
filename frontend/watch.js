@@ -128,7 +128,7 @@ const Watch = (() => {
       return `<tr><td>${esc(k.text)}${g ? `<span class="fd-why">${esc(g)}</span>` : ''}</td><td>${esc(x.where.map(whereSaid).join(', '))}</td>`
         + `<td><button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(piece(k.text))}, true)" title="${say}" aria-label="${say}">${esc(t('pv.filter'))}</button></td></tr>`; };
     return `<section class="fd-watch"><h3>${esc(t('tm.title'))}</h3><table class="fd-out"><thead><tr><th scope="col">${esc(t('tm.term'))}</th><th scope="col">${esc(t('tm.where'))}</th><th scope="col"><span class="sr-only">${esc(t('pv.filter'))}</span></th></tr></thead><tbody>${some.map(row).join('')}</tbody></table>`
-      + (some.length < h.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(h.length)))}</button>` : '') + `</section>`;
+      + (some.length < h.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll('watch')">${esc(t('fd.all').replace('{n}', nfmt(h.length)))}</button>` : '') + `</section>`;
   }
   // In the detail, a value becomes a term. Not a leak: the storage of a
   // browser is no place for a password.
@@ -189,7 +189,7 @@ const Watch = (() => {
       + `<a class="r2-rlink" data-fk="tm:list" href="#/terms"><span class="r2-rname">${esc(t('tm.edit'))}</span></a></div>`;
   }
   function railMore() { railAll = true; report2RenderRail(); _r2Refocus('tm:any'); }
-  function toTexts() { report2Sheet(false); report2SetView('text'); _r2Refocus('tm-read', '#pagesearch-input'); document.getElementById('watch-texts')?.scrollIntoView({ block: 'nearest' }); }
+  function toTexts() { report2Sheet(false); report2SetView('text'); _r2Refocus('tm-read', '#r2-filter'); document.getElementById('watch-texts')?.scrollIntoView({ block: 'nearest' }); }
   function groups(f) {
     const h = of(f), d = data();
     return h ? h.map(x => { const v = d.set.terms[x.i].text; return { key: v, label: v, query: ['term', v, true] }; }) : [{ key: '~', label: t('tm.none'), last: true }];
@@ -299,18 +299,19 @@ const Watch = (() => {
   function textAll() { txt.all = true; drawTexts(); _r2Refocus(null, '#watch-texts .sec-h'); }
 
   /* ---- The searches made again ----
-     A menu of the query bar: those kept, and the one in the field, to keep. */
+     In the Searches menu of the query bar: those kept, the one in the field
+     to keep once there is one, and the way to the watched terms. */
   function menu() {
     const host = document.getElementById('r2-saved-pop');
     if (!host || IS_EXPORT) return;
     const s = list().searches, q = (report2State.filter || '').trim();
-    host.innerHTML = s.map((x, i) => `<button type="button" class="wt-menu-b" data-fk="tm-run:${i}" onclick="Watch.run(${Number(i)})"><b>${esc(x.name)}</b><span>${esc(_r2Short(x.q, 120))}</span></button>`).join('') + (s.length ? `<span class="wt-menu-sep"></span>` : '')
-      + (q ? `<form class="tm-keep" onsubmit="Watch.keep(event)"><label class="label" for="tm-keep-n">${esc(t('tm.s_keep_l'))}</label><code>${esc(_r2Short(q, 160))}</code><span class="tm-row"><input class="input" id="tm-keep-n" type="text" maxlength="${Terms.NAME_MAX}" autocomplete="off" placeholder="${escAttr(t('tm.s_name'))}"><button type="submit" class="btn">${esc(t('tm.s_keep'))}</button></span></form>`
-        : `<p class="tm-menu-p">${esc(t('tm.s_none'))}</p>`)
-      + `<span class="wt-menu-sep"></span><a href="#/terms"><b>${esc(t('tm.title'))}</b><span>${esc(t('tm.menu_d'))}</span></a>`;
+    host.innerHTML = (s.length ? `<h3>${esc(t('tm.s'))}</h3>` : '')
+      + s.map((x, i) => `<button type="button" class="wt-menu-b" data-fk="tm-run:${i}" onclick="Watch.run(${Number(i)})"><b>${esc(x.name)}</b><span>${esc(_r2Short(x.q, 120))}</span></button>`).join('')
+      + (q ? `<form class="tm-keep" onsubmit="Watch.keep(event)"><label class="label" for="tm-keep-n">${esc(t('tm.s_keep_l'))}</label><code>${esc(_r2Short(q, 160))}</code><span class="tm-row"><input class="input" id="tm-keep-n" type="text" maxlength="${Terms.NAME_MAX}" autocomplete="off" placeholder="${escAttr(t('tm.s_name'))}"><button type="submit" class="btn">${esc(t('tm.s_keep'))}</button></span></form>` : '')
+      + `<a href="#/terms"><b>${esc(t('tm.title'))}</b><span>${esc(t('tm.menu_d'))}</span></a>`;
   }
   function closeMenu() {
-    const d = document.getElementById('r2-saved');
+    const d = document.getElementById('r2-qmenu');
     if (!d) return;
     d.open = false;
     d.querySelector('summary')?.focus();
@@ -453,21 +454,22 @@ const Watch = (() => {
     const host = document.getElementById('watch-page');
     if (!host) return;
     const fk = _r2FocusKey(), l = list(), n = Terms.count(l), some = n + l.searches.length > 0;
-    // The form is drawn once: what is being typed is not lost to a list that
-    // changes under it.
+    // The list first, which is what one comes back to; the form under it, of
+    // two lines that grow with what is typed. The form is drawn once: what is
+    // being typed is not lost to a list that changes over it.
     if (whole || !document.getElementById('tm-body')) {
-      host.innerHTML = `<p class="page-lead">${esc(t('tm.lead'))}</p><p class="page-lead">${esc(t('tm.kept'))}</p>`
-        + `<form class="tm-form" onsubmit="Watch.add(event)"><label class="label" for="tm-in">${esc(t('tm.in'))}</label><textarea class="input" id="tm-in" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="tm-in-d"></textarea><p class="tm-hint" id="tm-in-d">${esc(t('tm.in_d'))}</p>`
+      host.innerHTML = `<p class="page-lead">${esc(t('tm.lead'))}</p><p class="page-lead">${esc(t('tm.kept'))}</p><div id="tm-body"></div>`
+        + `<form class="tm-form" onsubmit="Watch.add(event)"><label class="label" for="tm-in">${esc(t('tm.in'))}</label><textarea class="input" id="tm-in" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="tm-in-d" oninput="Watch.grow(this)"></textarea><p class="tm-hint" id="tm-in-d">${esc(t('tm.in_d'))}</p>`
         + `<label class="label" for="tm-g">${esc(t('tm.group'))}</label><span class="tm-row"><input class="input" id="tm-g" type="text" list="tm-gs" maxlength="${Terms.NAME_MAX}" autocomplete="off" placeholder="${escAttr(t('tm.group_ph'))}"><button type="submit" class="btn btn-primary">${esc(t('tm.add'))}</button></span></form>`
-        + `<p class="tm-said" id="tm-said" role="status"></p><div id="tm-body"></div>`;
+        + `<p class="tm-said" id="tm-said" role="status"></p><div id="tm-more"></div>`;
     }
-    const say = document.getElementById('tm-said'), body = document.getElementById('tm-body');
+    const say = document.getElementById('tm-said'), body = document.getElementById('tm-body'), more = document.getElementById('tm-more');
     if (say) { say.textContent = said ? said.text : ''; say.classList.toggle('is-bad', !!(said && said.bad)); }
-    if (!body) return;
+    if (!body || !more) return;
     body.innerHTML = (box().damaged ? `<p class="tm-said is-bad" role="alert">${esc(t('tm.damaged'))}</p>` : '')
       + `<datalist id="tm-gs">${l.groups.filter(g => g.name).map(g => `<option value="${escAttr(g.name)}"></option>`).join('')}</datalist>`
-      + `<h2 class="sec-h">${esc(t('tm.list'))}</h2>` + (n ? l.groups.map(groupHTML).join('') : `<p class="find-note">${esc(t('tm.empty'))}</p>`)
-      + `<h2 class="sec-h">${esc(t('tm.s'))}</h2>`
+      + `<h2 class="sec-h">${esc(t('tm.list'))}</h2>` + (n ? l.groups.map(groupHTML).join('') : `<p class="find-note">${esc(t('tm.empty'))}</p>`);
+    more.innerHTML = `<h2 class="sec-h">${esc(t('tm.s'))}</h2>`
       + (l.searches.length ? `<table role="table" class="tbl tm-list">${headHTML('tm.s_name', 'tm.s_q')}<tbody role="rowgroup">`
         + l.searches.map((v, i) => `<tr role="row"><td role="cell" class="tm-v">${esc(v.name)}</td><td role="cell" class="tm-v"><code>${esc(v.q)}</code></td>${dropHTML(v.name, -1, i)}</tr>`).join('') + `</tbody></table>` : '')
       + `<p class="find-note">${esc(t('tm.s_how'))}</p>`
@@ -479,13 +481,15 @@ const Watch = (() => {
     _r2Refocus(fk);
   }
   const done = (s) => { said = s; asking = ''; draw(); };
+  // The field takes the height of what is in it, from two lines up.
+  function grow(el) { el.style.height = ''; if (el.value) el.style.height = el.scrollHeight + 2 + 'px'; }
   function add(ev) {
     ev.preventDefault();
     const el = document.getElementById('tm-in'), g = document.getElementById('tm-g');
     if (!el || !el.value.trim()) { el?.focus(); return; }
     const s = change(l => Terms.read(l, el.value, g ? g.value : ''));
     // Refused by the browser, or not understood: what was typed stays.
-    if (s && (s.added || s.had || s.searches)) el.value = '';
+    if (s && (s.added || s.had || s.searches)) { el.value = ''; grow(el); }
     done(s ? addSaid(s) : s === null ? { text: t('tm.imp_bad'), bad: true } : said);
     el.focus();
   }
@@ -566,6 +570,6 @@ const Watch = (() => {
   }
 
   return { load, of, names, known, any, mark, section, button, follow, rail, railMore, toTexts, groups, drawTexts, readTexts, stopTexts, textRows, textAll, lookMine,
-    menu, run, keep, page, add, ask, yes, drop, use, renameAsk, rename, showAll, save, importFile };
+    menu, run, keep, page, add, grow, ask, yes, drop, use, renameAsk, rename, showAll, save, importFile };
 })();
 if (typeof module !== 'undefined') module.exports = Watch;

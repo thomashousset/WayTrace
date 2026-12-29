@@ -594,10 +594,10 @@ async def scan_domain(domain: str, *, depth: str | None = None, cap: int | None 
                       stop: asyncio.Event | None = None) -> dict:
     """Scan a domain and return its report (the export.json document).
 
-    depth: "quick" (500 pages at most), "standard" (the default) or "full"
-    (the same thing: every distinct capture, up to the instance ceiling),
-    "max" (identical captures too). The interface picks its pages itself, so
-    its depths read fewer. cap: most pages to download. date_from, date_to: "YYYY-MM".
+    depth: "quick" (500 pages at most), "standard" (the default: 50 captures a
+    year at most, as in the interface), "full" (every distinct capture), "max"
+    (identical captures too), each up to the instance ceiling. cap: most pages
+    to download. date_from, date_to: "YYYY-MM".
     categories: names from ALL_CATEGORIES, all of them by default (or the
     instance default). exclude_keywords: drop capture URLs containing one of
     these. include_subdomains, exclude_subdomains: host names ("*.name" for
@@ -1371,9 +1371,9 @@ def _parser() -> argparse.ArgumentParser:
     selection = argparse.ArgumentParser(add_help=False)
     group = selection.add_argument_group("what to scan")
     group.add_argument("--depth", choices=("quick", "standard", "full", "max"),
-                       help="how many pages to read. quick: 500 at most; standard (the default) and full: "
-                            "every distinct capture, up to HOSTED_SNAPSHOT_CEILING; max: identical captures too. "
-                            "The depths of the interface read fewer: use --cap for a size of your own")
+                       help="how many pages to read. quick: 500 at most; standard (the default): 50 captures "
+                            "a year at most, as in the interface; full: every distinct capture; max: identical "
+                            "captures too; each up to HOSTED_SNAPSHOT_CEILING. Use --cap for a size of your own")
     group.add_argument("--from", dest="date_from", metavar="YYYY-MM",
                        help="only captures from this month on")
     group.add_argument("--to", dest="date_to", metavar="YYYY-MM",
@@ -1906,7 +1906,7 @@ async def _cmd_search(args, out, progress: Progress) -> int:
             seen = f"{(s['first_seen'] or '?')[:7]} to {(s['last_seen'] or '?')[:7]}"
             other = f"  as {s['category']}" if s["category"] != v["category"] else ""
             other += "  (imported from a file)" if s["imported"] else ""
-            lines.append(f"  {s['domain']:<{width}}  {seen:<18}  {_PRESENCE_WORDS.get(s['presence'], 'no proof'):<18}"
+            lines.append(f"  {s['domain']:<{width}}  {seen:<18}  {_PRESENCE_WORDS.get(s['presence'], 'undetermined'):<18}"
                          f"  {s['url_id']}{other}")
     if found["truncated"]:
         lines.append(f"... more than {found['count']} lines: type more of the value, or raise --limit")

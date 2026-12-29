@@ -64,13 +64,24 @@ async def scope_choices(p):
     await p.click("#scope-paths-list input", nth=0)
     while await p.count("#scope-excl-chips button"):
         await p.click("#scope-excl-chips button")
-    # Categories.
+    # Categories: never none. Every group but the last is unticked, then the
+    # boxes of the last one but its first, which stays ticked.
     if not await p.count("#scope-cats"):
         await p.click("#scope-cats-head")
-    await p.click("#scope-cats [data-catnone]")
-    p.check(await p.js("document.getElementById('scope-launch-btn').disabled"), "no category: the launch is off")
+    p.check(not await p.count("#scope-cats [data-catnone]"), "no button empties the categories")
+    groups = await p.count("#scope-cats input[data-catgroup]")
+    for i in range(groups - 1):
+        await p.click("#scope-cats input[data-catgroup]", nth=i)
+    p.check(await p.js("document.querySelector('#scope-cats .catpick-group:last-child input[data-catgroup]').disabled"),
+            "the only group ticked cannot be unticked")
+    await p.run("() => [...document.querySelectorAll('#scope-cats .catpick-group:last-child input[data-cat]')].slice(1).forEach(b => b.click())")
+    p.check(await p.js("document.querySelector('#scope-cats .catpick-group:last-child input[data-cat]').disabled"),
+            "the last category ticked cannot be unticked")
+    p.check(not await p.js("document.getElementById('scope-launch-btn').disabled"), "one category: the launch is on")
+    await p.pause(0.3)          # the boxes fade out
+    await p.shot("one-category")
     await p.click("#scope-cats [data-catall]")
-    p.check(not await p.js("document.getElementById('scope-launch-btn').disabled"), "every category: the launch is on")
+    p.check(not await p.js("document.querySelector('#scope-cats input[data-cat]:disabled')"), "every category: none is held")
     await p.shot("open")
     await p.covered("#view-scope")
     # Years.
@@ -84,6 +95,46 @@ async def scope_choices(p):
     await p.see("#view-results.active #r2-main", seconds=60)
     stamps = {s["timestamp"][:4] for s in (asked or {}).get("selected_snapshots", [])}
     p.check(stamps == {year}, f"only {year} is asked for: {sorted(stamps)}")
+
+
+@journey(sizes=("desktop",), langs=("en", "fr"))
+async def scope_enter_then_enter(p):
+    """A domain typed in the bar or on the home page, Enter, then Enter again: the scan is launched."""
+    await p.instance.order("pace", seconds=0.02)
+    await p.open("/legal")
+    await p.fill("#domain-input", "lumen-press.example")
+    await p.tab.keys("Enter")      # an index read for the first time takes more than a step may
+    await p.see("#scope-depth-rows tr", seconds=60)
+    await p.look()
+    on = await p.focus()
+    p.check("scope-launch-btn" in on, f"the launch has the focus, not {on or 'nothing'}")
+    await p.tab.keys("Enter")      # the page of the scan moves while it runs
+    await p.see("#view-results.active #r2-main", seconds=60)
+    await p.look()
+    await p.instance.order("pace", seconds=0)
+    # The field of the home page as well.
+    await p.open("/")
+    await p.fill(".home-search-input", ACME)
+    await p.tab.keys("Enter")
+    await p.see("#scope-depth-rows tr", seconds=60)
+    on = await p.focus()
+    p.check("scope-launch-btn" in on, f"from the home page too, not {on or 'nothing'}")
+
+
+@journey(sizes=("desktop",), langs=("en", "fr"))
+async def scope_link_then_space(p):
+    """The scope page reached by a link, then Space to scroll: no scan is launched."""
+    await p.instance.order("pace", seconds=0.02)
+    await p.open("/legal")
+    await p.run("() => { document.activeElement.blur(); location.hash = '#/scope/lumen-press.example'; }")
+    await p.see("#scope-depth-rows tr", seconds=60)
+    on = await p.focus()
+    p.check("scope-launch-btn" not in on, f"reached by a link, the launch has the focus: {on}")
+    await p.tab.keys("Space")
+    await p.pause(1.5)
+    p.check(await p.view() == "view-scope", f"Space left the scope page for {await p.view()} ({await p.hash()})")
+    await p.shot("after-space")
+    await p.instance.order("pace", seconds=0)
 
 
 @journey(langs=("en", "fr"))
@@ -116,6 +167,24 @@ async def scope_period(p):
     await p.press("Escape")
     p.check(not await p.count("#scal-pop"), "Escape closes the calendar")
     p.check("scal-field" in await p.focus(), "the focus is back on its button")
+
+
+@journey(langs=("en", "fr"))
+async def scope_wait_says_how_long(p):
+    """While archive.org lists the captures: one line says what is going on and how long it can take, and nothing moves."""
+    await p.open("/legal")
+    # The index takes its time: its answer is held back.
+    await p.run("""() => { const real = window.fetch; window.fetch = (u, o) =>
+        String(u).endsWith('/api/scan/preflight') ? new Promise(() => {}) : real(u, o); }""")
+    await p.run("() => { location.hash = '#/scope/" + ACME + "'; }")
+    await p.see("#scope-loading")
+    await p.pause(4)
+    line = await p.text("#scope-loading")
+    p.check(p.say("two minutes", "deux minutes") in line, f"the line says how long it can take: {line}")
+    p.check(await p.count("#view-scope .skel, #scope-patience") == 0, "no placeholder and no second line")
+    moving = await p.js("document.getAnimations().filter(a => a.playState === 'running').length")
+    p.check(moving == 0, f"nothing on the page moves ({moving} animations)")
+    await p.shot("waiting")
 
 
 @journey(langs=("en", "fr"))
@@ -163,15 +232,25 @@ async def scope_archive_pauses(p):
     p.check(asked == len([r for r in p.tab.requests if r["url"].endswith("/api/scan")]), "no scan starts from another page")
 
 
-@journey(state="commoncrawl")
+@journey(state="commoncrawl", langs=("en", "fr"))
 async def scope_two_archives(p):
-    """An instance that offers Common Crawl: the choice, and the report made of both."""
+    """An instance that offers Common Crawl: the choice, the wait, and the report made of both."""
     await p.open("/scope/" + ACME)
     await p.see("#scope-src .seg-opt")
     for source in ("both", "commoncrawl", "wayback"):
         await p.click(f"#scope-src .seg-opt[data-src={source}]")
         await p.see("#scope-launch-btn")
     await p.covered("#view-scope")
+    # Common Crawl alone asks archive.org nothing: the wait names the archive asked.
+    await p.run("""() => { const real = window.__realFetch = window.fetch; window.fetch = (u, o) =>
+        String(u).endsWith('/api/scan/preflight') && /"commoncrawl"/.test(o.body) ? new Promise(() => {}) : real(u, o); }""")
+    await p.click("#scope-src .seg-opt[data-src=commoncrawl]")
+    await p.see("#scope-loading")
+    line = await p.text("#scope-loading")
+    p.check("Common Crawl" in line and "archive.org" not in line.lower(), f"the wait names Common Crawl: {line}")
+    await p.shot("cc-wait")
+    await p.run("() => { window.fetch = window.__realFetch; scopeSetSource('wayback'); }")
+    await p.see("#scope-src .seg-opt")
     await p.open("/s/{merged}")
     await p.see("#r2-main .src-b")
     await p.open_row()

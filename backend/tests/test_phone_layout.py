@@ -91,29 +91,29 @@ def test_both_dates_of_a_row_are_one_piece_and_a_value_seen_once_has_one():
 
 
 @needs_node
-def test_the_facts_a_phone_folds_are_in_the_scan_details():
+def test_a_phone_says_every_fact_of_the_head():
     job = copy.deepcopy(JOB)
     job["expires_at"] = "2027-01-07T10:00:00"
     job["meta"] = {**(job.get("meta") or {}), "snapshots_analyzed": 10, "pages_scraped": 10, "total_snapshots_found": 100,
                    "unique_paths": 7, "extraction": {"favicons_not_hashed": 45}}
     out = page("out.meta = page.el('res-meta').innerHTML;", job)["meta"]
     head, details = out.split('<details class="r2-scandetails">')
-    fold = details[details.index('<div class="rm-fold">'):details.index('<div class="rm-explain">')]
-    second = re.findall(r'<span class="[^"]*\brm-2"[^>]*>(.*?)</span>', head)
-    assert len(second) == 4 and any("Kept until" in x for x in second)
-    for fact in second:
-        assert fact in fold, f"{fact!r} is hidden on a phone and nowhere else"
+    # The archive, the day of the scan and the day it expires: nothing of the
+    # line is left to a fold, nor hidden under 640px.
+    assert "Wayback Machine" in head and "Scanned " in head and "expires 7 Jan 2027" in head
+    assert "rm-fold" not in out and "rm-2" not in out
+    assert not re.search(r"\.rm-(2|fold)\b", CSS)
+    # The counts that took the line are in the details.
+    assert "<dt>Distinct pages archived</dt><dd>7</dd>" in details and "distinct" not in head
     # What a finding shows less of is in the details, on any screen.
     assert "45" not in head and re.search(r'<p class="rm-explain">45 [^<]*</p>', details)
-    # What the report stands on stays in view.
-    assert "rm-2" not in head[:head.index("10 of 100")]
 
 
 @needs_node
 def test_the_default_order_is_named_and_a_column_sorts_for_real():
     out = page("""const n = () => page.run("_r2List().rows.map(f => [_r2Rank(f), _r2Captures(f)])");
       const head = () => (page.el('r2-main').innerHTML.match(/aria-sort="(ascending|descending)"/g) || []).length;
-      out.first = { sort: page.run("report2State.sort"), rows: n(), arrows: head(), by: /<option value="level" selected>/.test(page.el('r2-main').innerHTML) };
+      out.first = { sort: page.run("report2State.sort"), rows: n(), arrows: head(), by: /<option value="level" selected>/.test(page.run('_r2OrderHTML()')) };
       page.run("report2Sort('occ')"); out.occ = { rows: n(), arrows: head(), url: page.run("_r2UrlQuery()") };""", JOB)
     first, occ = out["first"], out["occ"]
     assert first["sort"] == {"col": "level", "dir": "asc"} and first["by"]
@@ -148,10 +148,14 @@ def test_a_touch_screen_is_not_shown_a_key_to_press():
     assert ".field > .kbd, .r2-kbhint { display: none; }" in block[:block.index("\n    }\n")]
 
 
+@needs_node
 def test_no_button_opens_the_filters_where_there_are_none():
-    rule = re.search(r"^ *(#report2\.is-alone \.r2-rail,[^{]*)\{ display: none; \}", CSS, re.M).group(1)
-    # The sheet would open out of sight, and keep the keyboard.
-    assert "#report2.is-alone #r2-catbtn" in rule
+    # The sheet would open out of sight, and keep the keyboard: the button
+    # stays in its place, out of reach.
+    out = page("""out.views = {}; for (const v of ['cats', 'cards', 'text', 'changes', 'urls', 'activity', 'marks']) {
+      page.run(`report2SetView('${v}')`); out.views[v] = page.run("document.querySelector('#r2-catbtn').inert"); }""", JOB)
+    assert out["views"] == {"cats": False, "cards": True, "text": True, "changes": True, "urls": True, "activity": False, "marks": True}
+    assert re.search(r"^ *#report2\.is-alone \.r2-rail \{ display: none; \}", CSS, re.M)
 
 
 def test_a_phone_says_the_category_of_each_row_of_a_list_of_several():
@@ -175,15 +179,18 @@ def test_a_phone_says_the_category_of_each_row_of_a_list_of_several():
 # The history of the page: what is pushed, and each step back.
 HISTORY = """const pushed = [], backs = []; page.win.history.state = null;
   page.win.history.pushState = (s) => { pushed.push(s); page.win.history.state = s; };
-  page.win.history.back = () => { backs.push(page.win.history.state); };
+  page.win.history.back = page.win.history.go = () => { backs.push(page.win.history.state); };
   const width = (phone) => { page.win.matchMedia = (q) => ({ matches: phone && q === '(max-width: 639px)', addEventListener() {}, addListener() {} }); };"""
 
 
 @needs_node
-def test_only_on_a_phone_an_open_detail_is_a_step_back():
-    for phone in (False, True):
-        out = page(HISTORY + f"""width({str(phone).lower()}); page.run("openFindingDrawer(_r2.findings[0].id)"); out.pushed = pushed;""", JOB)
-        assert out["pushed"] == ([{"wtOver": 1}] if phone else []), phone
+def test_only_a_detail_over_the_page_is_a_step_back():
+    # Docked beside the list from 1180 px (_fdDocked), it leaves the report in view.
+    for px, step in ((390, True), (768, True), (1024, True), (1440, False)):
+        out = page(HISTORY + f"""page.win.matchMedia = (q) => {{ const m = /\\((min|max)-width: (\\d+)px\\)/.exec(q);
+            return {{ matches: !!m && (m[1] === 'min' ? {px} >= +m[2] : {px} <= +m[2]), addEventListener() {{}}, addListener() {{}} }}; }};
+          page.run("openFindingDrawer(_r2.findings[0].id)"); out.pushed = pushed;""", JOB)
+        assert out["pushed"] == ([{"wtOver": 1}] if step else []), px
 
 
 @needs_node

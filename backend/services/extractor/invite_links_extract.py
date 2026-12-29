@@ -68,8 +68,7 @@ CATEGORY = CategorySpec(
     extract=extract_invite_links,
     rules=(
         Rule("PIVOT", "{count} invitation link(s) to a workspace, a group or a meeting",
-             "A permanent invitation may still open the space: its members and history are the lead (an "
-             "authorised check only)", key="pivot.invite_links"),
+             key="pivot.invite_links"),
     ),
     other_fields="`workspace`, `tenant_id`, `has_password`",
 )

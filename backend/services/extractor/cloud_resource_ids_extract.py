@@ -84,11 +84,9 @@ CATEGORY = CategorySpec(
     extract=extract_cloud_resource_ids,
     rules=(
         Rule("LEAK", "{count} AWS account number(s) or developer tunnel(s)",
-             "An account number scopes every AWS resource of the owner; a tunnel pointed at a developer's "
-             "machine", where=lambda item: item.get("service") in _LEAKS and item.get("resource_id") not in _DOC_ACCOUNTS,
+             where=lambda item: item.get("service") in _LEAKS and item.get("resource_id") not in _DOC_ACCOUNTS,
              key="leak.cloud_resource_ids"),
         Rule("PIVOT", "{count} cloud resource identifier(s)",
-             "The exact resource and its region; the same id on another site is the same account",
              where=lambda item: item.get("service") not in _LEAKS, key="pivot.cloud_resource_ids"),
     ),
     other_fields="`region`",

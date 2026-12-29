@@ -30,11 +30,33 @@ def test_a_value_unread_where_the_proof_does_not_show_it_is_said_missing_there()
 
 
 @needs_node
+def test_a_value_removed_says_the_captures_since_that_nobody_read():
+    """Called "not read again" while its sentence said it was missing when its
+    page was last read; removed now, the captures since are said beside it."""
+    item = {"first_seen": "2015-01", "last_seen": "2015-01", "pages": "1", "presence": "removed", "presence_at": "2018-01-01", "proof": 2, "unread": 1}
+    assert _say(item) == "Last seen in 2015-01, missing on 2018-01-01. 1 later capture not read."
+    assert _say(item, "fr") == "Vue pour la dernière fois en 2015-01, absente le 2018-01-01. 1 capture plus récente non lue."
+    assert _say({**item, "unread": 3}, "fr").endswith(" 3 captures plus récentes non lues.")
+    item.pop("unread")
+    assert _say(item) == "Last seen in 2015-01, missing on 2018-01-01."
+
+
+@needs_node
+def test_not_read_again_is_said_of_a_value_on_its_page_when_last_read():
+    """Its definition, "later captures of its page exist, this scan did not
+    read them", fitted a value removed beside captures nobody read as well."""
+    for lang, said in (("en", "Not read again: On its page when it was last read; later captures exist"),
+                       ("fr", "Non relue : Sur sa page à sa dernière lecture ; des captures plus récentes existent")):
+        out = page("page.run(\"report2State.presence = 'unread'; report2RenderRail()\"); out.over = page.run('Hints.state()');", JOB, lang)
+        assert said in html.unescape(out["over"]).replace("\xa0", " "), out["over"]
+
+
+@needs_node
 def test_a_value_still_there_and_seen_later_elsewhere_says_on_which_page():
     item = {"first_seen": "2015-01", "last_seen": "2020-01", "pages": "1,3", "presence": "present", "presence_at": "2015-01-01", "proof": 1}
-    assert _say(item) == "Still on one of its pages on 2015-01-01, the last capture of that page listed with a 200 answer."
+    assert _say(item) == "Still on one of its pages on 2015-01-01, the last capture of that page where the page showed normally."
     item = {**item, "presence_at": "2020-01-01", "proof": 3}
-    assert _say(item) == "Still there on 2020-01-01, the last capture of its page listed with a 200 answer."
+    assert _say(item) == "Still there on 2020-01-01, the last capture of its page where the page showed normally."
 
 
 @needs_node

@@ -95,3 +95,22 @@ def test_the_filters_of_the_lists_do_not_follow_to_the_next_domain():
     body = _fn("loadScope")
     reset = body[body.index("scopeFallback = false;"):body.index("$('scope-domain').textContent")]
     assert "'scope-sub-filter', 'scope-path-filter'" in reset and ".value = ''" in reset
+
+
+def test_the_options_of_a_scan_are_not_called_settings_and_open_in_one_gesture():
+    """"Settings" also names the page of the server, and each line of the
+    block had a chevron and a "Change" link that did the same thing."""
+    assert 'data-i18n="scope.opts.h">Scan options</h2>' in re.search(r'<h2 id="scope-what-h"[^>]*>[^<]*</h2>', INDEX).group(0)
+    assert "'scope.opts.h': \"Options du scan\"" in APP
+    lines = INDEX[INDEX.index('id="scope-custom"'):INDEX.index('id="scope-output"')]
+    assert "set-edit" not in lines and "scope.set.change" not in APP and ".set-edit" not in CSS
+
+
+def test_the_note_on_few_pages_states_the_fact_and_gives_no_advice():
+    # The levers are on the page: the note says when it shows, not what to do.
+    en = APP[APP.index("const I18N_EN"):]
+    fr = APP[APP.index("const I18N = {"):]
+    assert "'scope.thin': \"Fewer than 25 pages: the report will be thin.\"," in en[:en.index("\n};")]
+    assert "'scope.thin': \"Moins de 25 pages : le rapport sera maigre.\"," in fr
+    est = _fn("updateScopeEstimate")
+    assert "n >= 25" in est and "n < 25" in est

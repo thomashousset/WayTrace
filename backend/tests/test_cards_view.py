@@ -53,22 +53,37 @@ def test_the_list_has_a_line_per_card_and_says_what_it_does_not_know():
     text = _text(out["html"])
     assert "All (5)" in text and "People and accounts (3)" in text and "Infrastructure (1)" in text and "Names to compare (2)" in text
     assert "Pierre Lefebvre Person 2 pierre@home.example First seen" in text
-    assert "One name makes one card, even if two people share it." in text
+    # One line at the head; what one name makes is said by its column.
+    assert "One name makes one card, even if two people share it." not in text
+    assert 'title="One name makes one card, even if two people share it."' in out["html"]
     # Days, not months, once the captures are known.
     assert "First seen 2012-03-04" in text and "Last seen 2014-01-01" in text
 
 
 def test_the_choices_are_in_the_address_and_checked():
-    out = _open("view=cards&ct=person&cf=lefeb&co=name")
+    out = _open("view=cards&ct=person&q=lefeb&co=name")
     assert "Paul Lefebvre" in out["html"] and "Acme SA" not in _text(out["html"]).split("Kind", 1)[1]
-    assert out["url"] == "view=cards&ct=person&cf=lefeb&co=name"
+    assert out["url"] == "view=cards&ct=person&co=name&q=lefeb"
     assert _open("view=cards&ct=%3Cimg%3E&co=nope&card=%22%3E%3Cimg%3E")["url"] == "view=cards"
-    assert "No card fits" in _text(_open("view=cards&cf=zzzz")["html"])
+    assert "No card fits" in _text(_open("view=cards&q=zzzz")["html"])
+    # The link of a card list made before the field of the bar keeps its words.
+    assert _open("view=cards&cf=lefeb")["url"] == "view=cards&q=lefeb"
+
+
+def test_the_words_of_the_bar_find_the_cards_and_its_fields_do_not():
+    # The field of the bar, without its fields: a name, an address, a login.
+    out = _open("view=cards&q=lefebvre%20cat%3Aemails")
+    text = _text(out["html"])
+    assert "Pierre Lefebvre" in text and "Paul Lefebvre" in text and "Acme SA" not in text.split("Kind", 1)[1]
+    assert "cd-find" not in out["html"] and "CardView.find" not in out["html"]
 
 
 def test_the_years_chosen_on_the_strata_narrow_the_list():
-    text = _text(_open("view=cards&ct=infra&from=2013&to=2014")["html"])
-    assert "10.0.0.7" not in text and "2013–2014" in text
+    # Said once, by the Period of the bar; the list keeps no line of its own.
+    out = _open("view=cards&ct=infra&from=2013&to=2014", "out.tokens = page.el('r2-tokens').innerHTML;")
+    text = _text(out["html"])
+    assert "10.0.0.7" not in text and "2013–2014" not in text
+    assert _text(out["tokens"]) == "Period 2013–2014" and 'data-fk="tok:period"' in out["tokens"]
 
 
 def test_a_card_says_why_each_finding_is_on_it():

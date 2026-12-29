@@ -52,21 +52,19 @@ def test_a_lost_connection_is_no_maintenance():
 def test_a_queue_is_said_as_it_is():
     busy = ("async () => ({ ok: true, status: 200, json: async () => "
             "({ service: { state: 'busy', active: 1, waiting: 4 }, archive: { state: 'ok' } }) })")
-    for lang, want in (("en", "4 scans are waiting. A new scan starts in its turn."),
-                       ("fr", "4 scans en attente. Un nouveau scan démarre à son tour.")):
+    # "3 scans waiting" read to somebody in position 3 as their own three.
+    for lang, want in (("en", "Busy service: 4 scans are waiting their turn."),
+                       ("fr", "Service chargé : 4 scans attendent leur tour.")):
         out = _banner(busy, lang)
-        assert out["text"] == want, out
+        assert out["text"].replace("\u00a0", " ") == want, out
+    css = (FRONTEND / "styles.css").read_text(encoding="utf-8")
+    assert "body:has(:is(#view-history, #view-scan-public, #view-results).active) .archive-banner.busy { display: none; }" in css
 
 
 @needs_node
 def test_refusals_give_the_limit_not_a_chat():
-    keys = ["api.feature_rate", "api.feature_short", "api.feature_full", "auth.rate_signup", "fab.bug_d",
-            "scope.col.what", *(f"pv.none.{k}" for k in ("secret", "token", "internal", "code", "local", "host",
-                                                         "private", "comment", "bank", "console", "invite",
-                                                         "document", "ordinary"))]
+    keys = ["api.feature_rate", "api.feature_short", "api.feature_full", "auth.rate_signup", "fab.bug_d", "scope.col.what"]
     en, fr = _say(keys, "en"), _say(keys, "fr")
-    assert all(s.startswith("No external lookup: ") for s in en[6:]), en[6:]
-    assert all(s.startswith("Aucun service proposé\u00a0: ") for s in fr[6:]), fr[6:]
     said = " ".join(en + fr)
     for chat in ("Give it an hour", "Come back tomorrow", "they all get read", "Nothing is wrong", "Say a little more",
                  "knocking", "Laissez passer", "Revenez demain", "rien d'anormal", "Dites-en", "se présenter à la porte",
@@ -83,7 +81,8 @@ def test_the_analysis_views_say_their_rule_plainly():
             "cmp.col.why", "cmp.note", "exp.pick.listed", "exp.opts", "tm.lead", "tm.kept", "xs.what",
             "arc.open_trust", "arc.sum", "api.invalid", "ph.fd.change", "ph.why.challenge"]
     en = dict(zip(keys, _say(keys, "en")))
-    assert en["cd.desc"].startswith("Two findings go on one card when they share an identifier, or when a page states")
+    # One line at the head of the view; the rest is said by its columns.
+    assert en["cd.desc"] == "Findings that share an identifier, or that a page states belong together, go on one card."
     assert en["cd.unite_t"] == "Merge {a} and {b} into one card"
     said = " ".join(en.values())
     for calque in ("word of a page", "put together", "Not the same", "is made from it", "of their own", "Also in common",
@@ -131,29 +130,27 @@ def test_one_page_one_name():
 
 @needs_node
 def test_one_thing_one_word():
-    keys = ["nav.history", "home.scans.h", "home.scans.all", "menu.myscans", "Scan again", "rp.tok.tier",
+    keys = ["nav.history", "home.scans.h", "home.scans.all", "menu.myscans", "rp.again", "rp.tok.tier",
             "Searched across every capture, found nothing in this category."]
     en, fr = _say(keys, "en"), _say(keys, "fr")
     assert fr[:4] == ["Mes scans", "Mes scans", "Tout afficher", "Mes scans"] and en[1] == "My scans"
-    assert fr[4] == "Relancer un scan" and en[5] == "Level" and fr[6].startswith("Cherché sur toutes les captures")
+    assert fr[4] == "Nouveau scan de {d}" and en[5] == "Level" and fr[6].startswith("Cherché sur toutes les captures")
 
 
 @needs_node
 def test_a_page_has_one_name():
-    # "What's new" on its badge, "What is new" over the page, "Changelog" at
-    # the foot of the home page; "Palettes", "Themes" and "Appearance" for the
-    # page of the themes.
+    # "What is new" over the page, "Changelog" at the foot of the home page;
+    # "Palettes", "Themes" and "Appearance" for the page of the themes.
     import re
 
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
-    news = re.findall(r'data-i18n="(?:ver\.badge|ver\.page_h|home\.foot\.changelog)">([^<]+)<', html)
+    news = re.findall(r'data-i18n="(?:ver\.page_h|home\.foot\.changelog)">([^<]+)<', html)
     themes = re.findall(r'data-i18n="(?:themes\.title|home\.foot\.themes)">([^<]+)<', html)
-    assert news == ["What's new"] * 3 and themes == ["Themes"] * 2, (news, themes)
+    assert news == ["What's new"] * 2 and themes == ["Themes"] * 2, (news, themes)
     button = re.search(r'<button[^>]*id="theme-btn"[^>]*>', html).group(0)
     assert 'aria-label="Themes" title="Themes" data-i18n-aria="home.foot.themes" data-i18n-title="home.foot.themes"' in button
-    keys = ["ver.badge", "ver.pop", "ver.page_h", "home.foot.changelog", "themes.title", "home.foot.themes"]
-    assert _say(keys, "fr") == ["Nouveautés"] * 4 + ["Thèmes"] * 2
-    assert _say(["ver.all"], "en") == ["All changes"]
+    keys = ["ver.page_h", "home.foot.changelog", "themes.title", "home.foot.themes"]
+    assert _say(keys, "fr") == ["Nouveautés"] * 2 + ["Thèmes"] * 2
 
 
 @needs_node
@@ -161,15 +158,15 @@ def test_a_count_of_one_agrees():
     # "1 pages arrivées incomplètes", "Afficher les 1 autres", "et 1 autres":
     # each key with a count now agrees through _plural, or has no word left
     # to agree with it.
-    keys = ["rp.cut.download", "rp.cut.dropped", "exp.no_aside", "ver.more_n", "Downloaded {n} findings",
+    keys = ["rp.cut.download", "rp.cut.dropped", "exp.no_aside", "Downloaded {n} findings",
             "rp.hl.others", "cmp.others", "ph.also", "arc.n.left"]
     for lang, want in (("fr", ["1 page arrivée incomplète", "1 valeur écartée par le plafond par page",
-                               "Laisser de côté 1 trouvaille écartée", "1 autre nouveauté", "1 trouvaille téléchargée",
+                               "Laisser de côté 1 trouvaille écartée", "1 trouvaille téléchargée",
                                "et 1 de plus", "En afficher 1 de plus",
                                "Montrer aussi 1 page où seuls des dates, des compteurs ou l'ordre diffèrent",
                                "Valeurs du scan qui n'ont pas pu être écrites dans le fichier\u00a0: 1."]),
                        ("en", ["1 page arrived incomplete", "1 value left out by the per-page ceiling",
-                               "Leave out 1 finding set aside", "1 more change", "Downloaded 1 finding", "and 1 more",
+                               "Leave out 1 finding set aside", "Downloaded 1 finding", "and 1 more",
                                "Show 1 more", "Also show 1 page where only dates, counters or the order differ",
                                "1 value of the scan could not be written in the file."])):
         said = page(f"out = page.run({repr('(' + repr(keys) + ').map(k => _plural(t(k).replace(/[{]n[}]/, 1)))')});", lang=lang)
@@ -183,10 +180,8 @@ page.run(`var __said = [], __n = 0;
   showToast = (m) => __said.push(m);
   _exportBusy = async (ev, work) => work();
   _exportFile = async () => ({ parts: ['x'], mime: 'text/plain', name: 'a.example.md', n: __n });
-  _r2Selected = () => Array.from({ length: __n }, () => ({}));
-  formatExport = () => '';
   URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => {};`);
-page.run(`(async () => { for (const n of [12, 1]) { __n = n; await downloadExport({}); report2ExportSelection('csv'); } return __said; })()`)
+page.run(`(async () => { for (const n of [12, 1]) { __n = n; await downloadExport({}); } return __said; })()`)
   .then(v => page.done(v));
 """
 
@@ -194,15 +189,15 @@ page.run(`(async () => { for (const n of [12, 1]) { __n = n; await downloadExpor
 @needs_node
 def test_a_download_says_its_count_in_agreement():
     # The toast of the export drawer showed "12 trouvaille(s) téléchargée(s)",
-    # and the English said "Downloaded 1 findings": both downloads, the drawer
-    # and the selection, as the page runs them.
+    # and the English said "Downloaded 1 findings": the download of the
+    # drawer, which the selection uses too, as the page runs it.
     import json
 
     from tests.node_page import PAGE, run_node
     for lang, many, one in (("en", "Downloaded 12 findings", "Downloaded 1 finding"),
                             ("fr", "12 trouvailles téléchargées", "1 trouvaille téléchargée")):
         said = run_node(_DOWNLOAD % {"page": json.dumps(str(PAGE)), "app": json.dumps(str(FRONTEND / "app.js")), "lang": lang})
-        assert said == [many, many, one, one], (lang, said)
+        assert said == [many, one], (lang, said)
 
 
 @needs_node
@@ -383,3 +378,13 @@ def test_the_security_policy_says_where_the_accounts_are():
         assert personal not in text, personal
 
 
+def test_a_brief_message_is_said_at_the_top_and_covers_nothing_read():
+    # At the foot of the window, "Signed in." covered the switch of the launch
+    # bar and "Scan complete" the first line of a report on a phone.
+    css = (FRONTEND / "styles.css").read_text(encoding="utf-8")
+    rule = css[css.index("    .toast {"):]
+    rule = rule[:rule.index("}")]
+    # Under the bar, it covered the bar of a report and the first line of a
+    # page scrolled: it is on the bar, and as wide as its words.
+    assert "top: var(--sp-1);" in rule and "bottom:" not in rule and "pointer-events: none" in rule
+    assert "width: max-content;" in rule

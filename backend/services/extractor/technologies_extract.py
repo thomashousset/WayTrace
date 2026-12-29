@@ -5,6 +5,13 @@ Writes to ``accum["technologies"]`` from three sources:
 2. HTML comments matching ``TECH_COMMENT_RE`` (e.g. ``<!-- Powered by Drupal -->``).
 3. ``<script src>`` and ``<link href>`` URLs matched against ``SCRIPT_TECH_PATTERNS``.
 4. CMS fingerprints from ``CMS_CLASS_INDICATORS`` on ``class``/``id`` attributes.
+
+A version no other category gives is one more finding of its technology,
+with a period of its own ("Microsoft FrontPage 6.0" beside "Microsoft
+FrontPage"): from the generator tag, and from the Server and X-Powered-By
+headers, the only place where Apache, PHP or nginx give theirs. Those of a CMS
+and of its extensions are in cms_components, those of a library in
+js_libraries: written here too, each version was in the report twice.
 """
 from __future__ import annotations
 
@@ -36,6 +43,48 @@ _POWERED_BY_RE = re.compile(
     r"made\s+with|fait\s+avec|motoris[ée]\s+par|runs\s+on|running\s+on)\s*$",
     re.IGNORECASE,
 )
+
+
+# A version as it is written: digits first, three at most before the first
+# dot (a year or a time is no version), then what the vendor adds (1.0.1t,
+# 5.4.45-0+deb7u2).
+_VERSION_RE = re.compile(r"v?(\d{1,3}(?:\.\d{1,5}){0,3}(?:[-+~.a-z][a-z0-9.+~\-]{0,30})?)", re.I)
+_PRODUCT_RE = re.compile(r"[A-Za-z][A-Za-z0-9._+\-]{0,40}")
+# "Apache/2.2.22 (Debian)": the comments of a Server header are not products.
+_COMMENT_RE = re.compile(r"\([^()]{0,300}\)")
+# The headers that give a version alone, and of what.
+_VERSION_HEADERS = {"x-aspnet-version": "ASP.NET", "x-aspnetmvc-version": "ASP.NET MVC"}
+
+
+def _versioned(accum: dict, month: str, tech: str, version: str | None, source: str | None = None) -> None:
+    """The finding of ``tech`` at ``version``, keyed by both: the first page
+    read gave its version to the whole period of the technology. ``source``
+    names the header it was read in: a capture with the body of another does
+    not share its headers (captures._from_headers)."""
+    m = _VERSION_RE.fullmatch(version or "")
+    if m:
+        update_entity(accum["technologies"], f"{tech.lower()} {m.group(1).lower()}", month,
+                      {"technology": tech, "version": m.group(1), **({"source": source} if source else {})})
+
+
+def _server_versions(headers: dict | None) -> list[tuple[str, str, str]]:
+    """(product, version, header) the Server and X-Powered-By headers name,
+    as "Apache/2.2.22 (Debian) PHP/5.4.45" writes them. A product just after a
+    word without a version is left out: "W3 Total Cache/0.9.4.1" is not
+    Cache 0.9.4.1, and which words make its name cannot be told. Two headers
+    of one name come joined by a comma, which starts a name again."""
+    lower = {k.lower(): v for k, v in (headers or {}).items() if isinstance(k, str) and isinstance(v, str)}
+    out = []
+    for name in ("server", "x-powered-by"):
+        for part in _COMMENT_RE.sub(" ", lower.get(name, "")).split(","):
+            loose = False
+            for token in part.split():
+                product, _, version = token.partition("/")
+                if version and not loose and _PRODUCT_RE.fullmatch(product):
+                    out.append((product, version, name))
+                loose = not version
+    out += [(product, lower[name].strip(), name) for name, product in _VERSION_HEADERS.items() if lower.get(name)]
+    return out
 
 
 def _is_target_host(host: str, domain: str) -> bool:
@@ -115,7 +164,13 @@ def _text_before(node, limit: int = 60) -> str:
 
 def extract_technologies(
     tree: HTMLParser, raw_text: str, month: str, accum: dict, domain: str = "",
+    headers: dict | None = None,
 ) -> None:
+    for product, version, name in _server_versions(headers):
+        _versioned(accum, month, product, version, "header:" + name)
+    # Imported here: cms_components imports this module.
+    from .cms_components_extract import _GENERATORS
+
     for node in tree.css('meta[name="generator"], meta[name="powered-by"]'):
         content = (node.attributes.get("content") or "").strip()
         if not content:
@@ -166,13 +221,12 @@ def extract_technologies(
             if not re.match(r"^[A-Za-z][A-Za-z0-9.+\- ]*$", tech):
                 continue
             tech = _TECH_ALIASES.get(tech.lower(), tech)
-            # No version: the first page read gave its own to the whole
-            # period. Each version of a CMS and of its known extensions is a
-            # finding of cms_components, with a period of its own.
             update_entity(
                 accum["technologies"], tech.lower(), month,
                 {"technology": tech, "version": None},
             )
+            if tech.lower() not in _GENERATORS:      # cms_components dates those
+                _versioned(accum, month, tech, version)
 
     for match in TECH_COMMENT_RE.finditer(raw_text):
         tech = match.group(1)

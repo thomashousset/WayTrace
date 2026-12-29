@@ -231,10 +231,8 @@ CATEGORY = CategorySpec(
     extract=extract_error_messages,
     rules=(
         Rule("LEAK", "{count} error message(s) shown by the site's own pages",
-             "The message names files, accounts and versions of the server at that date",
              where=lambda item: bool(item.get("leak")), key="leak.error_messages"),
         Rule("CONTEXT", "{count} error message(s) quoted in a page",
-             "Quoted in a post or a documentation page: about the software, not necessarily this server",
              where=lambda item: not item.get("leak"), key="context.error_messages.quoted"),
     ),
     run_first=True,

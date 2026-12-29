@@ -1429,7 +1429,8 @@ def _cat_persons(ctx: ExtractionContext) -> None:
 
 
 def _cat_technologies(ctx: ExtractionContext) -> None:
-    extract_technologies(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain)
+    extract_technologies(ctx.tree, ctx.raw_text, ctx.month, ctx.accum, domain=ctx.domain,
+                         headers=ctx.response_headers)
 
 
 # Punctuation the URL pattern takes from the sentence around the URL.

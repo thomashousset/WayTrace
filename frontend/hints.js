@@ -8,14 +8,27 @@
    Loaded before app.js, whose helpers are called once a report is shown. */
 const Hints = (() => {
   /* ---- The states ---- */
-  // Under the states of the rail, those this report has, folded.
-  let open = false;
-  function states() {
+  // The lines of the states of the rail, folded under one line that says
+  // none is chosen, then what they mean, folded too. Each stays as it was
+  // left from one report to the next; a state chosen opens the first.
+  let open = false, listed = false;
+  function states(lines) {
+    const chosen = report2State.presence !== 'all';
     const line = (k) => `<dt><span class="glyph glyph-${R2_STATE[k].cls}" aria-hidden="true"></span>${esc(t(R2_STATE[k].label))}</dt><dd>${esc(t(R2_STATE[k].tip))}</dd>`;
-    return `<details class="r2-means"${open ? ' open' : ''} ontoggle="Hints.keep(this.open)"><summary data-fk="means">${esc(t('hint.states'))}</summary><dl>`
-      + Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(line).join('') + `</dl></details>`;
+    return `<details class="r2-rgroup r2-states"${listed || chosen ? ' open' : ''} ontoggle="Hints.keep(this.open, true)">`
+      + `<summary class="r2-rfold" data-fk="states">${icon('chevron-right', 'ic-sm')}<span class="r2-rname">${esc(t('rp.st.title'))}</span>${chosen ? '' : `<span class="r2-c">${esc(t('rp.st.any'))}</span>`}</summary>`
+      + lines
+      + `<details class="r2-means"${open ? ' open' : ''} ontoggle="Hints.keep(this.open)"><summary data-fk="means">${esc(t('hint.states'))}</summary><dl>`
+      + Object.keys(R2_STATE).filter(k => _r2.states.has(k)).map(line).join('') + `</dl></details></details>`;
   }
-  function keep(on) { open = !!on; }
+  // The lines of the states closed by hand over the one that held the stop
+  // of Tab: the stop goes where the keyboard is, or to a line in sight.
+  function keep(on, list) {
+    if (!list) { open = !!on; return; }
+    listed = !!on;
+    const rail = document.getElementById('r2-rail');
+    if (rail) _r2RailRove(rail);
+  }
   // Over the list, once one is chosen.
   function state() {
     const p = report2State.presence;
@@ -78,7 +91,9 @@ const Hints = (() => {
   }
 
   /* ---- A list with nothing in it ----
-     Each filter in force, with what the list would hold without it. */
+     The words searched in the text of the pages first: a name the extractor
+     did not keep, or was not asked to, may stand there. Then each filter in
+     force, with what the list would hold without it. */
   let offers = [];
   function _with(change) {
     const s = report2State, had = {}, q = _r2Q;
@@ -98,15 +113,25 @@ const Hints = (() => {
     if (on.tier) tries.push({ said: _tierName(on.tier), change: { filterTier: null, tier: null } });
     if (on.pick) tries.push({ said: t('rp.tok.pick'), change: { pick: null } });
     offers = [];
-    if (tries.length < 2) return '';     // one filter: the button beside clears it
-    for (const x of tries.slice(0, 8)) {
+    // One filter: the button beside clears it.
+    for (const x of tries.length > 1 ? tries.slice(0, 8) : []) {
       if (performance.now() - t0 > BUDGET) break;
       const n = _with(x.change);
       if (n) offers.push({ ...x, n });
     }
-    const [a, b] = t('hint.without').split('{f}');
-    return offers.length ? `<ul class="r2-loosen">` + offers.map((x, i) =>
-      `<li><button type="button" class="btn-link" data-fk="loosen:${i}" onclick="Hints.drop(${i})">${esc(a)}${x.code ? `<code>${esc(x.said)}</code>` : esc(x.said)}</button>${esc(b || '')} ${nfmt(x.n)}</li>`).join('') + `</ul>` : '';
+    // The words of this query: _r2Q is of the last one counted, and outlives
+    // a field emptied.
+    if (words.length) _r2Matcher();
+    const said = !IS_EXPORT && words.length && _r2Q.words.length ? _r2Q.words.join(' ') : '';
+    const text = said ? `<li><button type="button" class="btn btn-sm" data-fk="loosen:text" onclick="report2SearchPages(${jsArg(said)})">${esc(t('hint.text_q').replace('{q}', () => said))}</button></li>` : '';
+    // A word is said as a word, a field or an exclusion as it is written.
+    const line = (x, i) => {
+      const word = x.code && !/^-|^\/|^[\p{L}_][\p{L}\p{N}_.-]{1,40}:/u.test(x.said);
+      const [a, b] = t(word ? 'hint.without_w' : 'hint.without').split('{f}');
+      const said = x.code && !word ? `<code>${esc(x.said)}</code>` : esc(word ? x.said.replace(/^"(.*)"$/, '$1') : x.said);
+      return `<li><button type="button" class="btn-link" data-fk="loosen:${i}" onclick="Hints.drop(${i})">${esc(a)}${said}${esc(b || '')}</button>${LANG === 'fr' ? ' :' : ':'} ${nfmt(x.n)}</li>`;
+    };
+    return text || offers.length ? `<ul class="r2-loosen">${text}${offers.map(line).join('')}</ul>` : '';
   }
   function drop(i) {
     const x = offers[i];
@@ -120,7 +145,7 @@ const Hints = (() => {
   /* ---- The text of the pages ---- */
   function pageText() {
     const m = (_r2.info && _r2.info.scanMeta) || {}, n = m.pages_indexed;
-    return `<div class="ps-say"><p>${esc(t('hint.text'))}</p>${n ? `<p>${esc(_plural(t('hint.text_n').replace('{n}', nfmt(n))))}</p>` : ''}</div>`;
+    return `<div class="ps-say"><p>${esc(n ? _plural(t('hint.text_n').replace('{n}', nfmt(n))) : t('hint.text'))}</p></div>`;
   }
 
   return { states, keep, state, searches, count, examples, run, loosen, drop, pageText };

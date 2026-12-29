@@ -2,8 +2,9 @@
 
 - Nothing ticked meant everything: with no subdomain selected the counter
   read "0/6 selected" and the scan took all six; with no category selected it
-  ran all of them under "0 of 48 categories". An empty selection is now empty
-  and the launch is refused with the reason.
+  ran all of them under "0 of 48 categories". An empty selection of
+  subdomains is now empty and the launch is refused with the reason; the list
+  of categories cannot be emptied (tests/test_category_picker_never_empty.py).
 - The snapshot ceiling was a constant of the page, 5,000, while the server
   applies the operator's own (3,000 by default). In between, the page promised
   a number of pages and a duration the server then quietly cut. The page now
@@ -49,7 +50,6 @@ def test_no_subdomain_ticked_no_longer_means_every_subdomain():
 def test_an_empty_selection_has_a_reason_for_each_list():
     body = _fn("_scopeNothingTicked")
     assert "scopeCheckedSubs.size === 0" in body and "scope.need_sub" in body
-    assert "_scopeCatState.set.size === 0" in body and "scope.need_cat" in body
     # No subdomain list at all (the index could not be read) is not "none ticked".
     assert "!scopeFallback" in body
 
@@ -97,7 +97,7 @@ def test_the_ceiling_is_read_from_the_server():
     assert "Math.min(ceiling, bound)" in body and "Math.min(SCOPE_CAP" in body
     # Known before the first count is shown.
     load = _fn("loadScope")
-    assert load.index("await _loadScopeCap();") < load.index("_applyBestDensity();")
+    assert load.index("await _loadScopeCap();") < load.index("_applyBestDensity(true);")
 
 
 def test_a_slow_answer_for_another_domain_is_dropped():
@@ -108,7 +108,7 @@ def test_a_slow_answer_for_another_domain_is_dropped():
     guard = "if (scopeDomain !== domain) return;"
     assert load.count(guard) == 2
     assert load.index("fetch(API + '/api/scan/preflight'") < load.index(guard) < load.index("scopeSubdomains = subs;")
-    assert load.index("await _loadScopeCap();") < load.rindex(guard) < load.index("_applyBestDensity();")
+    assert load.index("await _loadScopeCap();") < load.rindex(guard) < load.index("_applyBestDensity(true);")
 
 
 def test_the_settings_api_still_lists_the_ceiling_under_that_name():
@@ -126,6 +126,6 @@ def test_an_instance_of_ones_own_is_not_told_to_install_waytrace():
 
 
 def test_every_new_label_exists_in_both_languages():
-    for key in ("scope.need_sub", "scope.need_cat", "cap.self_over", "cap.self_near",
+    for key in ("scope.need_sub", "cap.self_over", "cap.self_near",
                 "cap.self_settings", "cap.self_api"):
         assert _text(key, "const I18N_EN") and _text(key, "const I18N = {")

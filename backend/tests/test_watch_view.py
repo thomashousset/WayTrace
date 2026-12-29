@@ -28,7 +28,8 @@ def _opened(body, *, stored=LIST, keys=(), texts=TEXTS, lang="en", hash_="#/s/q1
       const wait = (ms) => new Promise(r => setTimeout(r, ms)), T = 'wt_terms', store = page.win.localStorage, addresses = [];
       if ({json.dumps(raw)} !== null) store.setItem(T, {json.dumps(raw)});
       if ({json.dumps(refuse)}) store.setItem = () => {{ throw new Error('full'); }};
-      page.win.history.pushState = page.win.history.replaceState = (a, b, u) => {{ addresses.push(u); page.win.location.hash = u; }};
+      // An entry rewritten without an address keeps the one it has (_r2KeepY).
+      page.win.history.pushState = page.win.history.replaceState = (a, b, u) => {{ if (u === undefined) return; addresses.push(u); page.win.location.hash = u; }};
       const html = (id) => page.el(id).innerHTML, kept = () => JSON.parse(store.getItem(T)), type = (id, v) => {{ page.el(id).value = v; }}, ev = page.win.__ev = {{ preventDefault() {{}} }};
       const ask = (q) => {{ page.win.__q = q; page.run('report2State.filter = __q'); return page.run('_r2List().rows.map(f => f.value).sort()'); }};
       let out = {{}};
@@ -44,14 +45,15 @@ OPEN = "page.run(\"openFindingDrawer(_r2.findings.find(f => f.value === '%s').id
 def test_a_report_says_which_terms_it_holds_beside_the_value_in_its_detail_and_in_the_filters():
     out = _opened(OPEN % "jane@a.example" + "out = { main: html('r2-main'), rail: html('r2-rail'), detail: html('fd-body') };")
     marks = re.findall(r'class="r2-rev r2-watch"[^>]*>(.*?)</span>', out["main"])
-    assert marks == ["watched term"] * 3
+    # The technology is "WordPress 4.7.2" since 3.4: the term stands in it.
+    assert marks == ["watched term", "watched term", "watched: WordPress"]
     rail = out["rail"][out["rail"].index("r2-rwatch"):]
     assert re.findall(r'r2-rname">(.*?)</span><span class="r2-c">(\d+)', rail)[:6] == [("Any of them", "3"), ("Forges", "2"), ("jane@a.example", "1"), ("WordPress", "1"), ("Autre", "1"), ("staging.a.example", "1")]
     assert "3 of your 4 terms are in the findings." in rail
     detail = out["detail"][out["detail"].index("fd-watch"):]
     assert "jane@a.example" in detail and "Forges" in detail and "in the value" in detail
-    out = _opened("out = html('r2-main');", stored={"v": 1, "groups": [{"name": "", "terms": ["gmail.com", "4.7.2"]}]}, lang="fr")
-    assert sorted(re.findall(r'r2-watch"[^>]*>(.*?)</span>', out)) == ["suivi&nbsp;: 4.7.2, dans Version", "suivi&nbsp;: gmail.com"]
+    out = _opened("out = html('r2-main');", stored={"v": 1, "groups": [{"name": "", "terms": ["gmail.com", "AWS"]}]}, lang="fr")
+    assert sorted(re.findall(r'r2-watch"[^>]*>(.*?)</span>', out)) == ["suivi&nbsp;: AWS, dans Type", "suivi&nbsp;: gmail.com"]
 
 
 @needs_node
@@ -107,7 +109,7 @@ def test_a_hostile_page_or_list_writes_no_markup():
 @needs_node
 def test_the_page_opens_whatever_the_browser_stored():
     for stored in ('{"v":1,"groups":[{"na', "7", '{"v":9}'):
-        out = _opened("page.run('Watch.page()'); out = [html('tm-body'), html('r2-main'), store.getItem(T)];", stored=stored)
+        out = _opened("page.run('Watch.page()'); out = [html('tm-body') + html('tm-more'), html('r2-main'), store.getItem(T)];", stored=stored)
         assert "could not be read" in out[0] and "Erase everything" in out[0] and "jane@a.example" in out[1] and out[2] == stored
     out = _opened("""page.run('Watch.page()'); type('tm-in', 'paul durand'); page.run('Watch.add(__ev)'); out = [page.text('tm-said'), page.el('tm-in').value, html('tm-body')];""", stored=None, refuse=True)
     assert "refused" in out[0] and out[1] == "paul durand" and "No term yet." in out[2]
@@ -118,7 +120,7 @@ def test_the_list_is_added_to_sorted_by_case_and_erased():
     out = _opened("""page.run('Watch.page()'); type('tm-in', 'Paul Durand\\nab\\nPAUL DURAND\\n# Deux\\n01 99 00 12 34'); type('tm-g', 'Un'); page.run('Watch.add(__ev)');
       out.said = page.text('tm-said'); out.kept = kept(); out.field = page.el('tm-in').value;
       page.run('Watch.use(0, false)'); out.off = kept().groups[0].on; page.run('Watch.drop(0, 0)'); out.left = kept().groups.map(g => g.name);
-      page.run("Watch.ask('all')"); out.asked = /tm-yes/.test(html('tm-body')) && store.getItem(T) !== null; page.run('Watch.yes()'); out.gone = [store.getItem(T), html('tm-body')];""", stored=None)
+      page.run("Watch.ask('all')"); out.asked = /tm-yes/.test(html('tm-more')) && store.getItem(T) !== null; page.run('Watch.yes()'); out.gone = [store.getItem(T), html('tm-body')];""", stored=None)
     assert out["said"] == "2 terms added. 1 was already there. 1 left out: under three letters or digits, a term is found everywhere."
     assert [(g["name"], g["terms"]) for g in out["kept"]["groups"]] == [("Un", ["Paul Durand"]), ("Deux", ["01 99 00 12 34"])] and out["field"] == ""
     assert out["off"] is False and out["left"] == ["Deux"] and out["asked"] and out["gone"][0] is None and "No term yet." in out["gone"][1]
@@ -129,6 +131,8 @@ def test_a_search_is_kept_under_a_name_and_run_again():
     out = _opened("""ask('cat:emails -gmail'); type('tm-keep-n', 'Mails'); page.run('Watch.keep(__ev)'); out.kept = kept().searches; page.run('Watch.menu()'); out.menu = html('r2-saved-pop');
       page.run('Watch.run(0)'); out.run = [page.run('report2State.filter'), page.run('_r2List().rows.map(f => f.value)')];""")
     assert out["kept"] == [{"name": "Leaks", "q": "level:leak"}, {"name": "Mails", "q": "cat:emails -gmail"}] and "Mails" in out["menu"]
+    # Under the name the page of the watched terms gives them.
+    assert out["menu"].startswith("<h3>Saved searches</h3>")
     assert out["run"][0] == "level:leak" and "AKIAFAKEFAKE0000FAKE" in out["run"][1]
 
 
@@ -149,7 +153,8 @@ def test_a_saved_copy_holds_no_term_and_says_so():
     assert out["why"] == "a saved copy does not hold your watched terms" and "watch" not in out["html"].lower() and "Forges" not in out["html"]
     assert not [u for u in out["asked"] if "/keys" in u or "/texts" in u]
     html = build_standalone_html(JOB)
-    assert "const Watch" in html and "body.wt-export .rq-saved { display: none; }" in html
+    # The Searches menu of a saved copy has its syntax, not the searches kept.
+    assert "const Watch" in html and "if (!host || IS_EXPORT) return;" in html
 
 
 @needs_node
@@ -266,3 +271,30 @@ def test_what_my_scans_answer_writes_no_markup():
     assert "jane@a.example" in out and "<img src=x" not in out and '"><b>' not in out
 
 
+def test_the_page_shows_the_list_before_the_form_of_two_lines_that_grows():
+    # The list started some 590 px down, under a field of six lines: the page
+    # one comes back to was a form.
+    js = (FRONTEND / "watch.js").read_text(encoding="utf-8")
+    draw = js[js.index("  function draw(whole) {"):js.index("  const done = (s) =>")]
+    lead = draw[draw.index("host.innerHTML = "):draw.index("const say = ")]
+    assert lead.index('<div id="tm-body"></div>') < lead.index('<form class="tm-form"') < lead.index('<div id="tm-more"></div>')
+    assert 'rows="2"' in lead and 'oninput="Watch.grow(this)"' in lead
+    # The searches and the file come after the form; the terms before it.
+    assert "body.innerHTML" in draw and "more.innerHTML = `<h2 class=\"sec-h\">${esc(t('tm.s'))}</h2>`" in draw
+
+
+@needs_node
+def test_the_field_grows_with_what_is_typed_and_shrinks_once_added():
+    out = _opened("""page.run('Watch.page()'); const el = page.el('tm-in'); el.scrollHeight = 120; type('tm-in', 'Paul Durand\\nJeanne Martin\\nNadia Benali');
+      page.run("Watch.grow(document.getElementById('tm-in'))"); out.grown = el.style.height;
+      page.run('Watch.add(__ev)'); out.after = el.style.height;""", stored=None)
+    assert out == {"grown": "122px", "after": ""}
+
+
+def test_the_readme_names_the_page_as_its_title_does():
+    # "Watched terms" / "Termes suivis": the page is called otherwise now.
+    en, fr = re.findall(r"""'tm\.page': "([^"]+)",""", (FRONTEND / "app.js").read_text(encoding="utf-8"))
+    for name, readme in ((en, "README.md"), (fr, "README.fr.md")):
+        text = (FRONTEND.parent / readme).read_text(encoding="utf-8")
+        assert re.search(r"(The|La) page " + name + ", ", text), readme
+        assert "Watched terms" not in text and "Termes suivis" not in text, readme

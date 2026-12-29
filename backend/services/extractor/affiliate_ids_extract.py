@@ -76,7 +76,6 @@ CATEGORY = CategorySpec(
     extract=extract_affiliate_ids,
     rules=(
         Rule("PIVOT", "{count} affiliate id(s)",
-             "Search the id on other sites (PublicWWW, archives): the sites that share it share a beneficiary",
              key="pivot.affiliate_ids"),
     ),
     other_fields="`sample_url`",

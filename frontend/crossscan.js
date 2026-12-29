@@ -96,22 +96,23 @@ const Crossscan = (() => {
     return ` <span class="r2-rev r2-across">${esc(x.n === 1 ? t('xs.mark1').replace('{d}', () => _r2Short(x.scans[0].domain, 48)) : t('xs.mark').replace('{n}', nfmt(x.n)))}</span>`;
   }
 
-  // In the detail: a line per domain, its period, its state, and the filter
-  // that lists all this report and that scan have in common.
+  // In the detail: a line per scan, its day, its period, its state, and the
+  // filter that lists all this report and that scan have in common.
   const SHOWN = 12;
   function section(f, all) {
     const x = of(f);
     if (!x) return '';
     const list = all ? x.scans : x.scans.slice(0, SHOWN);
-    const row = (s) => { const k = R2_STATE[state(s.presence)], piece = Query.term('scan', s.domain, true), say = t('xs.common').replace('{d}', () => s.domain), when = relationSay(f, s);
-      return `<tr><td><a href="${escAttr(link(s))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${s.imported ? `<span class="fd-why">${esc(t('arc.imported_l'))}</span>` : ''}${s.category !== f.category ? `<span class="fd-why">${esc(catLabel(s.category))}</span>` : ''}</td>`
+    const row = (s) => { const k = R2_STATE[state(s.presence)], piece = Query.term('scan', s.domain, true), say = t('xs.common').replace('{d}', () => s.domain), when = relationSay(f, s), day = _r2Day(s.completed_at);
+      return `<tr><td><a href="${escAttr(link(s))}" title="${escAttr(t('xs.open').replace('{d}', () => s.domain))}">${esc(s.domain)}</a>${day ? `<span class="fd-why">${esc(t('scan of'))} ${esc(day)}</span>` : ''}`
+        + `${s.imported ? `<span class="fd-why">${esc(t('arc.imported_l'))}</span>` : ''}${s.category !== f.category ? `<span class="fd-why">${esc(catLabel(s.category))}</span>` : ''}</td>`
         + `<td class="t-date">${esc(period(s) || '·')}${when ? `<span class="fd-why">${esc(when)}</span>` : ''}</td><td><span class="st-word is-${k.cls}"><span class="glyph glyph-${k.cls}" aria-hidden="true"></span>${esc(t(k.label))}</span></td>`
         + `<td><button type="button" class="btn-link" onclick="report2AddQuery(${jsArg(piece)}, true)" title="${escAttr(say)}" aria-label="${escAttr(say)}">${esc(t('pv.filter'))}</button></td></tr>`; };
     // Domain and filter on a line, period and state under them: a domain is
     // long, and cut in a narrow column it reads as another.
     return `<section><h3>${esc(t('xs.title'))}${x.n > 1 ? ` <span class="fd-n">${nfmt(x.n)}</span>` : ''}</h3>`
       + `<table class="fd-out fd-across"><thead><tr><th scope="col">${esc(t('tb.domain'))}</th><th scope="col">${esc(t('xs.seen'))}</th><th scope="col">${esc(t('tb.state'))}</th><th scope="col"><span class="sr-only">${esc(t('xs.common_h'))}</span></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`
-      + (list.length < x.scans.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll()">${esc(t('fd.all').replace('{n}', nfmt(x.scans.length)))}</button>` : '')
+      + (list.length < x.scans.length ? `<button type="button" class="btn btn-sm" onclick="report2NearAll('xs')">${esc(t('fd.all').replace('{n}', nfmt(x.scans.length)))}</button>` : '')
       + (x.scans.length < x.n ? `<p class="fd-note">${esc(t('xs.more').replace('{n}', nfmt(x.n - x.scans.length)))}</p>` : '') + `</section>`;
   }
 

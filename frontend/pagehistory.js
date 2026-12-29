@@ -3,7 +3,9 @@
    What changed on a page from one capture to the next: the view "Page changes"
    of a report. Three screens in one, told by the address of the report:
 
-     view=changes                    every page whose text changed
+     view=changes                    every page whose text changed, those
+                                     whose address holds the words of the
+                                     field of the bar (q=)
      view=changes&page=ADDRESS       the captures of one page, oldest first
      ...&va=CAPTURE&vb=CAPTURE       two of them side by side
 
@@ -142,7 +144,8 @@ const PageHistory = (() => {
     values: r => (r.step.values ? r.step.values.gone : -1), changes: r => r.n, captures: r => r.page.captures,
   };
   function _rows(d) {
-    const rows = d.pages.map(_best).filter(r => r && (r.real || at.all));
+    const words = Query.fold(_r2Words()).split(/\s+/).filter(Boolean), has = (r) => { const a = Query.fold(r.page.address); return words.every(w => a.includes(w)); };
+    const rows = d.pages.map(_best).filter(r => r && (r.real || at.all) && has(r));
     if (_by[at.sort]) {
       const k = _by[at.sort], dir = at.dir === 'desc' ? -1 : 1;
       rows.sort((x, y) => { const a = k(x), b = k(y); return (a < b ? -1 : a > b ? 1 : 0) * dir; });
@@ -159,11 +162,6 @@ const PageHistory = (() => {
   function setAll(on) { at.all = !!on; _again(); }
   function _again() { render(); _r2SyncUrl(true); }
 
-  // The years chosen on the strata, and the way back to all of them.
-  function _periodHTML() {
-    const p = report2State.period;
-    return p ? `<span class="ph-years">${esc(p.from === p.to ? String(p.from) : p.from + '–' + p.to)} <button type="button" class="btn-link" data-fk="phperiod" onclick="report2SetPeriod()">${esc(t('rp.period.reset'))}</button></span>` : '';
-  }
   function _listHTML() {
     const d = kept.list;
     const head = (n) => `<section class="ph" aria-labelledby="ph-h"><div class="r2-dhead"><h2 class="r2-name" id="ph-h">${esc(t('ph.h'))}</h2><span class="r2-cnt">${n == null ? '' : nfmt(n)}</span></div>`;
@@ -195,14 +193,13 @@ const PageHistory = (() => {
       + (d.partial ? `<p class="u-note" role="note">${esc(t('ph.partial'))}</p>` : '')
       + `<div class="u-row2 ph-tools">`
       + (c.set_aside ? `<label class="ph-tick"><input type="checkbox" data-fk="phall"${at.all ? ' checked' : ''} onchange="PageHistory.setAll(this.checked)"> <span>${esc(_n('ph.also', c.set_aside))}</span></label>` : '')
-      + _periodHTML()
       + `<label class="u-sel u-sort">${esc(t('Sort'))}<select class="input" data-fk="phsort" onchange="PageHistory.sortTo(this.value)">${SORTS.map(opt).join('')}</select></label></div>`
       + (rows.length ? `<table class="dt ph-dt"><caption class="sr-only">${esc(t('ph.h'))}</caption><thead><tr>`
         + th('page', t('ph.c.page'), 'ph-c-page') + th('when', t('ph.c.when'), 'ph-c-when', t('ph.c.when_t')) + th('removed', t('ph.c.removed'), 't-right ph-c-del', t('ph.c.removed_t'))
         + th('added', t('ph.c.added'), 't-right ph-c-add', t('ph.c.added_t')) + `<th scope="col" class="t-right ph-c-shared" title="${escAttr(t('ph.c.shared_t'))}">${esc(t('ph.c.shared'))}</th>`
         + th('values', t('ph.c.values'), 't-right ph-c-val', t('ph.c.values_t')) + th('changes', t('ph.c.changes'), 't-right ph-c-n', t('ph.c.changes_t')) + th('captures', t('ph.c.captures'), 't-right ph-c-caps', t('ph.c.captures_t'))
         + `</tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`
-        : `<p class="ph-state">${esc(t(p ? 'ph.none.period' : 'ph.none.changed'))}</p>`)
+        : `<p class="ph-state">${esc(t(_r2Words() ? 'ph.none.words' : p ? 'ph.none.period' : 'ph.none.changed'))}</p>`)
       + (rest ? `<p class="u-note ph-rest">${esc(_say('ph.rest', { l: rest }))}${c.without_text ? ' ' + esc(_n('ph.rest.captures', c.without_text)) : ''}</p>` : '')
       + `</section>`;
   }
@@ -242,7 +239,7 @@ const PageHistory = (() => {
       if (s === 'changed' || s === 'set_aside' || s === 'first') { flush(); out.push(_capHTML(c, host)); } else run.push(c);
     });
     flush();
-    return `<h3 class="ph-h3" id="ph-caps">${esc(t('ph.caps.h'))}</h3><p class="ph-note">${esc(Demo.say('ph.caps.d'))}</p>${_periodHTML()}`
+    return `<h3 class="ph-h3" id="ph-caps">${esc(t('ph.caps.h'))}</h3><p class="ph-note">${esc(Demo.say('ph.caps.d'))}</p>`
       + `<table class="dt ph-caps"><caption class="sr-only">${esc(t('ph.caps.h'))}</caption><thead><tr><th scope="col" class="ph-k-date">${esc(t('ph.k.date'))}</th><th scope="col" class="ph-k-text">${esc(t('ph.k.text'))}</th>`
       + `<th scope="col" class="ph-k-del">${esc(t('ph.c.removed'))}</th><th scope="col" class="ph-k-add">${esc(t('ph.c.added'))}</th><th scope="col" class="ph-k-val">${esc(t('ph.k.values'))}</th></tr></thead><tbody>${out.join('')}</tbody></table>`;
   }
@@ -412,10 +409,18 @@ const PageHistory = (() => {
   function linkOf(f) {
     const l = ofFinding(f);
     if (!l) return '';
-    return `<a href="${_safeHref(l.href)}" onclick="PageHistory.leave()">${esc(t(l.change ? 'ph.fd.change' : 'ph.fd.history'))}</a>`;
+    return `<a href="${_safeHref(l.href)}" onclick="PageHistory.leave(event)">${esc(t(l.change ? 'ph.fd.change' : 'ph.fd.history'))}</a>`;
   }
-  // The detail stays beside the comparison, unless it covers it.
-  function leave() { if (!_fdDocked()) closeFindingDrawer(); }
+  // The detail stays beside the comparison, unless it covers it. Over the
+  // page of a phone, the link is followed once the step back that takes the
+  // detail out of the history is over, or that step would undo it.
+  function leave(ev) {
+    if (!_fdDocked()) closeFindingDrawer();
+    if (!_r2Layer.back) { _r2KeepY(); return; }
+    const was = _r2Layer.after, to = ev.currentTarget.getAttribute('href');
+    ev.preventDefault();
+    _r2Layer.after = () => { if (was) was(); _r2KeepY(); location.hash = to; };
+  }
 
   return { read, write, toList, href, render, sort, sortTo, setAll, choose, toggle, showAll, step, linkOf, ofFinding, leave };
 })();

@@ -16,10 +16,12 @@ def _job():
 
 
 @needs_node
-def test_a_filtered_category_says_of_how_many():
+def test_a_filtered_category_counts_what_it_lists():
+    # "1 of 2 displayed" said again what the token of the state and the rail
+    # say: the count beside a list says only that it is cut (3.4).
     out = page("""page.run("report2OpenCat('emails')"); page.run("report2SetPresence('removed')"); out.html = page.el('r2-main').innerHTML;""", _job())
     head = out["html"][:out["html"].index("</div>")]
-    assert '<span class="r2-cnt">1</span><span class="r2-filtered">1 of 2 displayed</span>' in head
+    assert '<span class="r2-cnt">1</span>' in head and "r2-filtered" not in head
 
 
 @needs_node

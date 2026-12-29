@@ -62,7 +62,6 @@ CATEGORY = CategorySpec(
     extract=extract_paste_and_file_hosting,
     rules=(
         Rule("PIVOT", "{count} paste(s) or file drop(s) linked",
-             "What did not go on the site went there: the archive may hold the paste or the drop page",
              key="pivot.paste_and_file_hosting"),
     ),
     other_fields="`has_key`",

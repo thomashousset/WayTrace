@@ -51,6 +51,9 @@ def test_a_value_says_where_else_it_is_and_its_detail_leads_there():
     assert 'href="#/s/id-b?at=emails.3"' in section and 'href="#/s/id-c?at=emails.0"' in section
     assert "2009-03 – 2016-02" in section and "Removed" in section and "Still there" in section
     assert "report2AddQuery(&quot;scan:=b.example&quot;, true)" in section
+    # Which scan of the domain, by its day; a filter named by the word it shows.
+    assert section.count('</a><span class="fd-why">scan of 20 Dec 2026</span>') == 2
+    assert 'aria-label="Filter: what this report has in common with b.example">filter</button>' in section
     # Before the links that go outside.
     assert out[1].index("In your other scans") < out[1].index("Look elsewhere")
 
@@ -69,6 +72,7 @@ def test_nothing_shows_when_nothing_is_shared_or_nothing_is_known():
 def test_a_value_known_there_under_another_category_says_which():
     out = _opened(OPEN % "AKIAFAKEFAKE0000FAKE" + "out = detail();", [ANSWER], lang="fr")
     assert "Dans vos autres scans" in out and '<span class="fd-why">Mots de passe et secrets</span>' in out
+    assert '</a><span class="fd-why">scan du 20 déc. 2026</span>' in out
 
 
 @needs_node

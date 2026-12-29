@@ -458,7 +458,6 @@ CATEGORY = CategorySpec(
     extract=extract_assigned_secrets,
     rules=(
         Rule("LEAK", "{count} password(s) or secret(s) readable in the pages",
-             "Read the archived copy for the value: assume it was seen, change it wherever it is still used",
              key="leak.assigned_secrets"),
     ),
     triggers=_TRIGGERS,

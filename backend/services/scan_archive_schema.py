@@ -192,6 +192,7 @@ EXTRA_FIELDS: dict[str, tuple[str, ...]] = {
     "emails": ("cited", "named"),
     "persons": ("declared",),
     "subdomains": ("index_only", "source"),
+    "technologies": ("source",),
     "api_keys": ("encrypted", "fingerprint", "kind", "service_account", "tier"),
     "cloud_buckets": ("bucket",),
     "analytics_trackers": ("pivot_url", "platform"),

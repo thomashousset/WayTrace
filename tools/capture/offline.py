@@ -774,9 +774,11 @@ class CaptureServer:
         if self.spaced:
             # Scans are dated to the second and the history sorts on that.
             time.sleep(1.05)
-        body: dict = {"domain": domain}
+        # Every capture of the synthetic site, as the default depth read them
+        # before it read 50 a year: the same reports, pictures and sample.
+        body: dict = {"domain": domain, "config": {"depth": "full"}}
         if cap:
-            body["config"] = {"cap": cap}
+            body["config"]["cap"] = cap
         if source:
             body.setdefault("config", {})["source"] = source
         if site_files:

@@ -69,10 +69,9 @@ CATEGORY = CategorySpec(
     post=match_emails,
     rules=(
         Rule("PIVOT", "{count} avatar(s) of an address found by the scan",
-             "The avatar is that address's: its Gravatar profile may name the person and their other sites",
              where=lambda item: bool(item.get("matched_email")), key="pivot.gravatar_hashes.matched"),
         Rule("CONTEXT", "{count} avatar hash(es)",
-             "Opaque until an address is found that hashes to it", where=lambda item: not item.get("matched_email"),
+             where=lambda item: not item.get("matched_email"),
              key="context.gravatar_hashes"),
     ),
 )

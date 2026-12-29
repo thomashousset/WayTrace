@@ -174,13 +174,10 @@ CATEGORY = CategorySpec(
     extract=extract_sensitive_paths,
     rules=(
         Rule("LEAK", "{count} link(s) to a secret or backup file (repository, .env, dump, key)",
-             "Check whether the archive holds a copy of the file itself",
              where=_at("LEAK"), key="leak.sensitive_paths"),
         Rule("PIVOT", "{count} link(s) to a log, leftover or admin page",
-             "Logs, editor leftovers, phpinfo and admin tools describe the server at the dates of the captures",
              where=_at("PIVOT"), key="pivot.sensitive_paths"),
         Rule("CONTEXT", "{count} link(s) to a manifest or version file",
-             "Dependency manifests and changelogs give versions; date them with the captures",
              where=_at("CONTEXT"), key="context.sensitive_paths"),
     ),
 )

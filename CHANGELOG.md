@@ -1,5 +1,78 @@
 # Changelog
 
+## v3.4.0
+
+A report is now read the same way from its first opening to the hundredth:
+one bar and one field for its seven views, in the order of the work; the
+detail of a value from its proof to the farthest pivot; one drawer for every
+export; one word for each state and the same signs in every view. Highlights
+state a dated fact and give no advice. Technologies give their version where
+the pages and their headers do.
+
+**If you run your own instance, read this before updating.**
+
+- Nothing has to change in `.env`, and there is no database migration.
+- `--depth standard`, the default of the command line and of the API, now
+  reads what Standard reads on the scope page: 50 captures a year at most,
+  spread over the year, its first and last kept. It used to read every
+  distinct capture up to the ceiling of the instance, as `full` still does.
+- The extraction changed: a scan records extractor 4. A highlight no longer
+  carries `pivot_tip`; scans made before keep theirs. A value missing when its
+  page was last read, with later captures left unread, is now "Removed" and
+  no longer "Not read again"; the unread captures are counted beside it.
+- A `.waytrace` file can now say where the version of a technology was read
+  (`source`). WayTrace 3.3 opens such a file and leaves that field out.
+
+**The views.** Findings, Cards, Page text, Page changes, URLs, Timeline and
+Highlights sit in that order, all in sight. The same field filters each of
+them, and a line under its name says what the view shows. Filters, Period,
+Display and Searches keep their names and their place in every view.
+
+**The detail of a value.** The value, then "Copy proof", then the review (to
+check, kept, set aside, a note) as one control on its own line, then the
+dated facts, the captures that show it, the other scans, the shared
+identifiers, and the services outside last; nothing is said of what has
+nothing. Each "Show all" opens its own list. The other scan of a value is
+named by its day.
+
+**One word for a thing.** "Removed", "Not read again", "Page gone", "Not
+captured since" and "Undetermined" (which was "No proof") are said and drawn
+the same way in the findings, the URLs, the exports and the command line.
+The sorting of a report is its review everywhere: `review:kept`, and in
+French `classement:retenue` (`dossier:` still reads).
+
+**Exports.** One drawer for every format: the findings it takes first, the
+review with them, then the formats in four groups. The whole scan as JSON or
+CSV says it is the file of the server. The Copy menu copies the values, the
+table or, for ticked values, their proofs.
+
+**Colours and signs.** No yellow is left: the years are green, and only the
+last one is orange. Context, Background and Not captured since have signs of
+their own, and a choice, a 404 or a count can be seen without colour. On a
+phone the chart is reduced and leaves the values the screen.
+
+**Before a scan.** The first-run wizard asks for the contact, then the name.
+The wait on the capture index is one line that says how long it may take.
+The scope page opens on the depth you last picked there; Enter, then Enter
+again, launches the scan. In the settings, "Back to safe values" is gone (it
+could shorten the retention and lose older scans at the next clean-up): each
+line keeps its own Reset, and "No limit" waits for Save.
+
+**Back and the keyboard.** On a phone, Back closes the detail, the sheet of
+the filters or the drawer of the exports before it leaves the report, and
+finds a list where it was left. j and k go on from the detail; the h and n
+shortcuts are gone.
+
+**The mark.** favicon.ico holds the mark from 16 to 256 px, and the mark
+heads the exported HTML report, the printed sheet and the maintenance page.
+
+**Results that were wrong.** A resume page of the capture index answered 503
+is asked again, as the first page is: an index read in part lost the hosts
+at the end of the alphabet. A server version is dated by the captures whose
+headers were read, and the versions of a CMS or a library stay in their
+category. Standard spreads its captures over the year instead of taking each
+year's first fifty.
+
 ## v3.3.0
 
 A report now dates a value between two captures, hands over its proof in one

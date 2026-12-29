@@ -93,7 +93,9 @@ def test_what_stays_in_the_browser_is_what_the_legal_page_lists():
     of the things legal.p6browser names?"""
     scripts = "".join(p.read_text(encoding="utf-8") for p in sorted(FRONTEND.glob("*.js"))) + INDEX
     keys = set(re.findall(r"localStorage\.(?:set|get|remove)Item\('(\w+)'", scripts))
-    assert keys == {"wt_theme", "wt_theme_pref", "wt_theme_vars", "wt_theme_vars_v2", "wt_lang", "wt_scope_custom"}
+    assert keys == {"wt_theme", "wt_theme_pref", "wt_theme_vars", "wt_theme_vars_v2", "wt_lang", "wt_scope_custom", "wt_scope_depth"}
+    english, french = _both("legal.p6browser")
+    assert "the depth last chosen for a scan" in english and "la dernière profondeur choisie pour un scan" in french
     # And the two that name their key: the display, the case file of a domain.
     assert "const KEY = 'wt_display';" in scripts and "const key = 'wt_case:' + String(domain" in scripts
     assert "sessionStorage" not in scripts and "document.cookie" not in scripts

@@ -17,7 +17,7 @@
      id:acme_app                carries that identifier, wherever it stands
      shape:/docs/report-#.pdf   that value, whatever its numbers      forme:
      ext:sql  site:cdn.example  folder:/backup/                       repertoire:
-     review:kept                what the reader decided of it         dossier:
+     review:kept                what the reader decided of it         classement:
      scan:*  scan:acme.example  also in another scan, in that one
      term:*  term:"jane doe"    holds a watched term, that one or one of that case   terme:
      form_action:formmail       that text in a field the extractor noted
@@ -56,7 +56,7 @@ const Query = (() => {
     site: ['site'],
     net: ['net', 'reseau'],
     range: ['range', 'tranche'],
-    review: ['review', 'dossier', 'statut'],
+    review: ['review', 'classement', 'dossier', 'statut'],
     scan: ['scan', 'scans'],
     term: ['term', 'terme', 'terms', 'termes'],
   };
@@ -474,18 +474,27 @@ const Query = (() => {
     return (field ? field + ':' + (exact ? '=' : '') : '')
       + (plain ? v : '"' + v.replace(/\\(?=[\\"]|$)/g, '\\\\').replace(/"/g, '\\"') + '"');
   }
+  // A term whatever the language of its field: "hote:x" is "host:x"; and of
+  // its value, with the words of the values ({ level: { LEAK: ['leak',
+  // 'fuite'] } }): "niveau:fuite" is "level:leak".
+  const _same = (k, words) => {
+    const field = k.name && ALIAS[fold(k.name)];
+    if (!field) return k.raw;
+    const by = words && words[field], value = by && k.re === undefined ? (k.exact ? '=' : '') + k.parts.map(v => Object.keys(by).find(key => by[key].includes(fold(v))) || v).join(',') : k.raw.slice(k.raw.indexOf(':') + 1);
+    return (k.neg ? '-' : '') + field + ':' + value;
+  };
   // The query with the terms of a piece added, or without them when it has
   // them all already.
-  function toggle(text, piece) {
-    const had = _tokens(text).map(k => k.raw), want = _tokens(piece).map(k => k.raw);
-    if (want.length && want.every(w => had.includes(w))) return had.filter(r => !want.includes(r)).join(' ');
-    return [String(text || '').trim(), ...want.filter(w => !had.includes(w))].filter(Boolean).join(' ');
+  function toggle(text, piece, words) {
+    const same = (k) => _same(k, words), had = _tokens(text), own = had.map(same), want = _tokens(piece);
+    if (want.length && want.every(k => own.includes(same(k)))) return had.filter(k => !want.some(w => same(w) === same(k))).map(k => k.raw).join(' ');
+    return [String(text || '').trim(), ...want.filter(k => !own.includes(same(k))).map(k => k.raw)].filter(Boolean).join(' ');
   }
 
   // Whether the query has all the terms of a piece.
-  function has(text, piece) {
-    const own = _tokens(text).map(k => k.raw);
-    return _tokens(piece).every(k => own.includes(k.raw));
+  function has(text, piece, words) {
+    const own = _tokens(text).map(k => _same(k, words));
+    return _tokens(piece).every(k => own.includes(_same(k, words)));
   }
   // The query without what it says of a field, "*" excepted, which names nothing.
   function without(text, field) {

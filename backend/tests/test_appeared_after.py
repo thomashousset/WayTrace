@@ -192,8 +192,8 @@ def _first(job: dict, lang: str) -> dict[str, tuple[str, list[str], str]]:
 
 
 @needs_node
-@pytest.mark.parametrize("lang,absent,first", [("en", "missing on", "first reading of this page"),
-                                               ("fr", "absente le", "première lecture de cette page")])
+@pytest.mark.parametrize("lang,absent,first", [("en", "not there yet on", "earliest capture read of this page"),
+                                               ("fr", "pas encore là le", "plus ancienne capture lue de cette page")])
 def test_the_detail_gives_the_day_before_and_opens_both_captures(lang, absent, first):
     said = _first(JOB, lang)
     text, links, html = said["jane@a.example"]
@@ -231,7 +231,7 @@ def test_a_scan_that_proves_no_appearance_still_says_a_first_reading():
         item.pop("appeared", None)
         item.pop("appeared_after", None)
     said = _first(none, "en")
-    assert said["old@a.example"][0] == "2011-03-02 · first reading of this page"
+    assert said["old@a.example"][0] == "2011-03-02 · earliest capture read of this page"
     # jane's page was read in 2011, before the capture that shows her.
     assert said["jane@a.example"][0] == "2012-08-23"
 
@@ -260,10 +260,10 @@ def test_an_earlier_reading_under_another_form_of_the_address_is_one(earlier):
     assert _page_key(earlier)[1] == _page_key("https://www.a.example/contact")[1]
     said = _first(_after(earlier), "en")
     assert said["jane@a.example"][0] == "2012-01-01"
-    assert said["bob@a.example"][0] == "2014-01-01 · missing on 2013-01-01"
+    assert said["bob@a.example"][0] == "2014-01-01 · not there yet on 2013-01-01"
 
 
 @needs_node
 def test_an_earlier_reading_of_another_page_is_not_one():
     assert _first(_after("http://www.a.example/contact-us"), "en")["jane@a.example"][0] == \
-        "2012-01-01 · first reading of this page"
+        "2012-01-01 · earliest capture read of this page"

@@ -3,7 +3,8 @@
 A depth above the ceiling of the free service showed "Above the ceiling of
 3,000 pages" and nothing else: no reason, and no word that the open-source
 version reads a domain in full. A line under the depth cards now says both,
-only when a depth is over the ceiling, and only in the hosted build.
+only when a depth is over the ceiling, and only in the hosted build. It was
+a paragraph of three sentences: one line says it.
 
 The page's own code runs under Node, on tests/fake_page.js.
 """
@@ -58,4 +59,6 @@ page.done({over, under: {hidden: note.hidden, html: note.innerHTML}});
     assert out["over"]["hidden"] is False
     assert "3,000 pages" in out["over"]["html"]
     assert 'href="https://github.com/thomashousset/WayTrace"' in out["over"]["html"]
+    # One line under the depths, not a paragraph with its reasons.
+    assert out["over"]["html"].count(". ") == 0 and "so that" not in out["over"]["html"]
     assert out["under"] == {"hidden": True, "html": ""}

@@ -95,7 +95,6 @@ CATEGORY = CategorySpec(
     personal=True,
     rules=(
         Rule("PIVOT", "{count} messaging account(s)",
-             "Old handles turn up in breaches and forums of their time; a number is also a phone",
              key="pivot.messaging_handles"),
     ),
 )

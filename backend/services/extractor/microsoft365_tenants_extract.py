@@ -92,7 +92,6 @@ CATEGORY = CategorySpec(
     extract=extract_microsoft365_tenants,
     rules=(
         Rule("PIVOT", "{count} tenant identifier(s) of Microsoft 365",
-             "The tenant name and id open the organisation's Microsoft 365: sign-in realm, SharePoint, Teams",
              key="pivot.microsoft365_tenants"),
     ),
     other_fields="`tenant_name`, `tenant_id`",

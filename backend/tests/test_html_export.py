@@ -153,6 +153,22 @@ def _built():
     })
 
 
+def test_the_file_shows_the_mark_in_its_tab():
+    """The links of the page to its icons point at a server the file does not
+    have: the mark of the site is written in the file, as data its policy lets
+    an image be."""
+    import base64
+    html = _built()
+    head = html[:html.index("</head>")]
+    icons = re.findall(r"<link\b[^>]*\brel=\"icon\"[^>]*>", head)
+    assert len(icons) == 1, icons
+    written = re.fullmatch(r'<link rel="icon" href="data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)">', icons[0])
+    svg = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "icons", "icon.svg")
+    with open(svg, "rb") as fh:
+        assert written and base64.b64decode(written.group(1)) == fh.read()
+    assert "img-src data:" in head
+
+
 def test_export_references_no_external_asset():
     html = _built()
     assert 'href="/styles.css"' not in html

@@ -75,7 +75,8 @@ _PRELOAD_LINK_RE = re.compile(
     re.IGNORECASE)
 # What the page says of WayTrace and not of the report: its author, what it
 # tells search engines and link previews, its icons and its manifest, which a
-# file on a disk has nothing next to. The report is the investigator's.
+# file on a disk has nothing next to. The report is the investigator's; the
+# mark of the tool that made it is written in the file instead (_icon).
 _ABOUT_THE_SITE_RE = re.compile(
     r"""[ \t]*(?:<meta\b[^>]*\b(?:name\s*=\s*['"]?(?:author|description|twitter:[\w:.-]*)|property\s*=\s*['"]?og:[\w:.-]*)\b[^>]*>"""
     r"""|<link\b[^>]*\brel\s*=\s*['"]?(?:icon|shortcut icon|apple-touch-icon|manifest|author|canonical)\b[^>]*>"""
@@ -150,6 +151,15 @@ def _favicon_images(favicons: dict | None) -> dict[str, str]:
     return out
 
 
+def _icon(path: Path) -> str:
+    """The mark in the tab of the file, as on the site: icon.svg, written in
+    the document since nothing is next to it."""
+    svg = _read_sibling(path, "icons/icon.svg")
+    if svg is None:
+        return ""
+    return f'<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode("ascii")}">'
+
+
 def build_standalone_html(job: dict, *, frontend_path: Path | None = None,
                           favicons: dict | None = None) -> str:
     """Return a complete, self-contained HTML page with the scan data inlined.
@@ -184,7 +194,7 @@ def build_standalone_html(job: dict, *, frontend_path: Path | None = None,
                 tag, f"<script>\n{_neutralise(js, 'script')}\n</script>", 1
             )
 
-    inline = f"<script>window.__WAYTRACE_PRELOAD__ = {_safe_json(job)};</script>"
+    inline = f"{_icon(path)}<script>window.__WAYTRACE_PRELOAD__ = {_safe_json(job)};</script>"
     if "</head>" in html:
         html = html.replace("</head>", f"{inline}</head>", 1)
     else:

@@ -46,6 +46,8 @@ CASES = [
     ("fr", "3 profil(s) social(aux) + 1 lien(s)", "3 profils sociaux + 1 lien"),
     ("fr", "1 profil(s) social(aux) + 2 lien(s)", "1 profil social + 2 liens"),
     ("fr", "1 404 trouvaille(s)", "1 404 trouvailles"),
+    # A date before a count is two numbers, not one: "01. 1" read as 11.
+    ("en", "missing on 2015-01-01. 1 later capture(s) not read.", "missing on 2015-01-01. 1 later capture not read."),
     ("en", "A title without any plural", "A title without any plural"),
 ]
 
@@ -79,9 +81,9 @@ def test_a_title_of_one_agrees_in_both_languages():
     cases = [{"key": k, "params": p, "title": en or "x"} for k, p, _fr, en in TITLES]
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
               f"page.win.__h = {json.dumps(cases)};\n"
-              "page.run(`LANG = 'fr'`); const fr = page.run('__h.map(h => _r2HlText(h, \"title\"))');\n"
+              "page.run(`LANG = 'fr'`); const fr = page.run('__h.map(h => _r2HlText(h))');\n"
               "const more = page.run(\"_plural(t('rp.hl.others').replace('{n}', '1'))\");\n"
-              "page.run(`LANG = 'en'`); const en = page.run('__h.map(h => _r2HlText(h, \"title\"))');\n"
+              "page.run(`LANG = 'en'`); const en = page.run('__h.map(h => _r2HlText(h))');\n"
               "page.done({fr, en, more});")
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
@@ -100,7 +102,7 @@ def test_a_technology_removed_is_dated_by_the_period_it_went_in():
         {"technology": "React", "change": "appeared", "month": "2020-05"}]}}
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
               f"page.win.__h = {json.dumps(h)}; page.run(`LANG = 'fr'`);\n"
-              "page.done({fr: page.run('_r2HlText(__h, \"title\")')});")
+              "page.done({fr: page.run('_r2HlText(__h)')});")
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
     assert json.loads(out.stdout.strip().splitlines()[-1])["fr"] == (
@@ -111,12 +113,10 @@ def test_a_technology_removed_is_dated_by_the_period_it_went_in():
 def test_a_line_of_older_scans_keeps_its_french():
     """Its rule is gone; the reports that have the line still show it."""
     h = {"key": "background.outreach", "params": {"profiles": 3, "links": 1},
-         "title": "Public-web presence: 3 social profile(s) + 1 external link(s)",
-         "pivot_tip": "Useful for profile confirmation and content-timing checks"}
+         "title": "Public-web presence: 3 social profile(s) + 1 external link(s)"}
     script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n"
               f"page.win.__h = {json.dumps(h)}; page.run(`LANG = 'fr'`);\n"
-              "page.done({title: page.run('_r2HlText(__h, \"title\")'), tip: page.run('_r2HlText(__h, \"tip\")')});")
+              "page.done({title: page.run('_r2HlText(__h)')});")
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
-    assert json.loads(out.stdout.strip().splitlines()[-1]) == {
-        "title": "Sur le web\u00a0: 3 profils sociaux, 1 lien externe", "tip": "Utile pour confirmer un profil et dater des contenus"}
+    assert json.loads(out.stdout.strip().splitlines()[-1]) == {"title": "Sur le web\u00a0: 3 profils sociaux, 1 lien externe"}

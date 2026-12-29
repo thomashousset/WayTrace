@@ -32,7 +32,10 @@ def test_the_inventory_is_a_view_of_the_report_kept_in_the_address():
     assert "_urlsWriteParams(p)" in _fn("_r2UrlQuery")
     read = _fn("_urlsReadParams")
     # What comes from the address is checked before it reaches a handler.
-    assert "URL_STATES" in read and "URL_KINDS" in read and "URL_SORTS" in read and ".slice(0, 200)" in read
+    assert "URL_STATES" in read and "URL_KINDS" in read and "URL_SORTS" in read
+    # The words and the years are those of the bar, cut to what the API takes.
+    params = _fn("_urlsParams")
+    assert "_r2Words()" in params and "report2State.period" in params and "q.slice(0, 200)" in params
 
 
 def test_every_filter_is_asked_of_the_server_with_its_cursor():
@@ -68,10 +71,10 @@ def test_a_removed_address_shows_its_proof_side_by_side():
     assert 'rel="noopener noreferrer"' in _fn("_urlLink")
 
 
-def test_the_export_menu_carries_the_inventory_with_its_filters():
-    links = _fn("_urlsExportLinks")
-    assert "'urls.csv'" in links and "'urls.txt'" in links and "_urlsParams().toString()" in links
-    assert "export.jsonl" in APP
+def test_the_export_drawer_carries_the_inventory_with_its_filters():
+    link = _fn("_exportHref")
+    assert "'urls.csv'" in link and "'urls.txt'" in link and "_urlsParams().toString()" in link
+    assert "['jsonl', 'JSON Lines', 'export.jsonl_d']" in APP
 
 
 def test_compare_with_is_hidden_when_there_is_nothing_to_compare():

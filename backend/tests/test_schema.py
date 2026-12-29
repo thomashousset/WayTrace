@@ -209,7 +209,6 @@ HIGHLIGHT = {
     "category": F(STR),
     "title": F(STR),
     "detail": F(STR),
-    "pivot_tip": F(STR),
     "values": F(LIST, required=False),
     "key": F(STR),
     "params": F(OBJ),
@@ -357,8 +356,9 @@ def _says_when_and_why(item: dict, table: list, states: Counter) -> None:
         assert isinstance(proof, str) and state in ("present", "quiet", "page_gone"), item     # a capture nobody read
         return
     shown = isinstance(proof, int) and any(a <= proof <= b for a, b in spans_of(item["pages"]))
-    assert shown if state in ("present", "quiet") else (state == "unread" or not shown), item
-    assert (item.get("unread", 0) > 0) if state == "unread" else (state == "page_gone" or "unread" not in item), item
+    # Unread, it was on its page when that page was last read: removed otherwise.
+    assert shown if state in ("present", "quiet", "unread") else not shown, item
+    assert (item.get("unread", 0) > 0) if state == "unread" else (state in ("page_gone", "removed") or "unread" not in item), item
     assert isinstance(proof, str) == (state == "page_gone"), item
     if state == "removed":
         assert day[:7] >= item["last_seen"], item

@@ -7,8 +7,11 @@
 - The hint under the field announced a difference between Enter and the
   button that no longer exists (UX-07).
 """
+import json
 import re
 from pathlib import Path
+
+from tests.node_page import PAGE, needs_node, run_node
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 APP = (FRONTEND / "app.js").read_text(encoding="utf-8")
@@ -77,3 +80,44 @@ def test_every_new_label_exists_in_both_languages():
                 "home.st.live", "home.st.removed", "tier1.LEAK", "tier1.PIVOT", "tier1.CONTEXT", "tier1.BACKGROUND",
                 "tb.cat", "tb.value", "tb.first", "tb.last", "tb.state", "tb.domain", "tb.values", "tb.status", "tb.date"):
         assert f"'{key}':" in en and f"'{key}':" in fr, key
+
+
+CSS = (FRONTEND / "styles.css").read_text(encoding="utf-8")
+
+
+def test_once_there_are_scans_they_come_under_the_field_and_the_example_goes():
+    # The scans of the account or of the instance were at the bottom right,
+    # under a made-up chart and made-up findings, and below the fold of a
+    # phone: the page one comes back to every day showed a presentation.
+    home = _home()
+    assert home.index('id="home-try-link"') < home.index('id="home-scans"') < home.index('class="home-ex"')
+    assert home.index('id="home-scans"') < home.index('id="home-sample-h"')
+    assert re.search(r"\.home-page:has\(#home-scans:not\(\[hidden\]\)\) :is\(\.home-ex, \.home-sample\) \{ display: none; \}", CSS)
+    # The rows of the example stop taking turns where nobody sees them.
+    assert "!box.offsetParent" in _fn("_homeRotate")
+
+
+def test_on_a_phone_the_domain_keeps_its_room_and_a_long_state_takes_two_lines():
+    # At 116 px for the state, "northwind-logistics.example" was cut at 390 px
+    # in front of "Completed".
+    phone = CSS[CSS.index("      .home-scans .tbl { --cols:"):]
+    assert phone.startswith("      .home-scans .tbl { --cols: minmax(0, 1fr) 52px 88px; }")
+    assert ".home-scans .tbl .c-status { white-space: normal; }" in phone[:400]
+
+
+def test_the_version_and_what_is_new_are_at_the_foot_only():
+    # "v3.3 What's new" was the first line of the phone, and said again what
+    # the foot of the page says: the version and the link to what is new.
+    assert not re.search(r"home-ver(?!sion)", INDEX + CSS)
+    assert "showVersionMark" not in APP and "toggleVerPop" not in APP
+    foot = INDEX[INDEX.index('<p class="home-foot">'):]
+    foot = foot[:foot.index("</p>")]
+    assert 'href="#/changelog"' in foot and 'id="home-version"' in foot
+
+
+def test_the_example_waits_for_the_answer_on_the_scans():
+    # Drawn at once, then taken away when the scans came: the page jumped at
+    # each visit of an account, for up to 800 ms on a phone network.
+    assert re.search(r"\.home-page:not\(\.is-known\) :is\(\.home-ex, \.home-sample\) \{ visibility: hidden; \}", CSS)
+    # The build without accounts, once its list has come, or not.
+    assert "} catch (_) {} finally { _homeKnown(); }" in _fn("renderHomeExtras")

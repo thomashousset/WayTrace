@@ -30,6 +30,8 @@ TOP, STEP, DEPTH, MIDDLE, FLATTEN = 3, 12.6, 33, .40, .11
 RADIUS = 7
 LAYERS = (4, 3, 2, 0)           # the tokens of the layers, from the top
 GROUND = "--bg"
+# What a system may ask of favicon.ico: a tab, a shortcut, a desktop icon.
+ICO = (16, 24, 32, 48, 64, 128, 256)
 
 
 def tokens(face: str) -> dict[str, str]:
@@ -168,11 +170,11 @@ def build() -> dict[str, bytes]:
     both = [light[f"--st-{t}"] for t in LAYERS]
     on_dark = [dark[f"--st-{t}"] for t in LAYERS]
     out = {"icon.svg": svg().encode()}
-    # The sizes index.html and the manifest name, and no other: six more were
-    # drawn and served that nothing asked for.
-    for size in (16, 32, 48, 192, 512):
+    # The sizes the manifest names, and no other: the small ones are frames
+    # of favicon.ico, which holds every size from a tab to a desktop.
+    for size in (192, 512):
         out[f"icon-{size}.png"] = png(size, both)
-    out["favicon.ico"] = ico({**{s: out[f"icon-{s}.png"] for s in (16, 32, 48)}, 64: png(64, both)})
+    out["favicon.ico"] = ico({size: png(size, both) for size in ICO})
     # Opaque by their platform's rule, the mark inside the safe zone.
     out["apple-touch-icon.png"] = png(180, on_dark, dark[GROUND], .62)
     for size in (192, 512):
