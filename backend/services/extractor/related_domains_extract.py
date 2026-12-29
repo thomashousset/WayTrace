@@ -259,15 +259,11 @@ CATEGORY = CategorySpec(
     extract=extract_related_domains,
     rules=(
         Rule("PIVOT", "{count} other domain(s) the site declares as its own",
-             "Its other names, its country sites, the brand it moved to: scan them too",
              where=lambda item: item.get("strength") == "declared" and not _cited(item),
              key="pivot.related_domains"),
         Rule("CONTEXT", "{count} domain(s) a script redirected to",
-             "A redirect in a script may be conditional (a share button, a campaign): confirm with the captures",
              where=lambda item: item.get("relation") == "js_redirect", key="context.related_domains.redirects"),
         Rule("CONTEXT", "{count} domain(s) cited or allowed by the site",
-             "Cited, not claimed: a directory, a federation or a provider the site allows, sometimes a sister site. "
-             "Confirm with the captures",
              where=_cited, key="context.related_domains.cited"),
     ),
     other_fields="`evidence_url`",

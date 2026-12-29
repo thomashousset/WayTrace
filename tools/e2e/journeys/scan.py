@@ -92,7 +92,8 @@ async def scan_in_front_of_the_reader(p):
     # Scanned already: the report that exists, or a fresh scan if it is asked for.
     await p.see("#view-results.active #r2-main", seconds=60)
     p.check(await p.hash() == "#/s/" + p.ids["report2"] or (await p.hash()).startswith("#/s/"), "the scan already made is opened")
-    await p.click("#view-results .results-actions .btn", p.say("Scan again", "Relancer un scan"))
+    await p.click(".r2-scandetails > summary")
+    await p.click(".r2-scandetails .rm-again", p.say("New scan of acme-industries.example", "Nouveau scan de acme-industries.example"))
     await p.see("#scope-adv")
     await p.click("#scope-launch-btn", budget=15)
     await p.see(".pub-run-live")
@@ -121,6 +122,16 @@ async def scans_that_did_not_end_well(p):
         p.check(len(await p.text(".pub-end p")) > 20, f"{name}: the reason is said")
         await p.shot(name)
         await p.covered("#view-scan-public")
+        if await p.text("#public-scan-domain") == p.say("This scan has expired", "Ce scan a expiré"):
+            # Gone: a new scan starts in the field of the bar, the only place it is.
+            p.check(not await p.count(".pub-end-acts a"), f"{name}: no second way to scan")
+            if p.phone:
+                await p.click("#nav-find")
+            await p.click("#domain-input")
+            await p.write("lumen-press.example")
+            await p.press("Enter", keeps_place=False)
+            await p.see("#view-scope.active")
+            continue
         await p.click(".pub-end-acts a")
         p.check(await p.view() in ("view-scope", "view-home"), f"{name}: the way out leads somewhere")
     # From one state to the next, nothing of the previous one is left.

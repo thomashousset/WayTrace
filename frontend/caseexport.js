@@ -252,6 +252,16 @@ const CaseExport = (() => {
     if (done) out.push([say(x, 'ce.scan', { d: readable(done) })]);
     if (m.imported) out.push([say(x, 'ce.imported', { d: _day(m.imported.at), s: clean(m.imported.sha256) })]);
     out.push([x.t(src.length > 1 ? 'ce.src.both' : src[0] === 'commoncrawl' ? 'ce.src.commoncrawl' : 'ce.src.wayback')]);
+    out.push(...reading(x));
+    out.push([say(x, 'ce.pick.' + x.pick, { n: x.num(x.list.length), m: x.num(x.total) })]);
+    if (x.aside) out.push([say(x, 'ce.aside', { n: x.num(x.aside) })]);
+    if ((x.skipped || []).length) out.push([say(x, 'ce.skipped', { c: x.skipped.map(x.label).join(', ') })]);
+    return out;
+  }
+  // What was read, in the same words here and in the details of the scan on
+  // screen (x needs only scan, t, plural and num).
+  function reading(x) {
+    const s = x.scan, m = s.meta || {}, out = [], pages = Array.isArray(s.pages) ? s.pages : null;
     const read = _read(x), files = _files(m), apart = files && (m.site_files || {}).captures != null;
     if (read != null) out.push([m.total_snapshots_found && _pagesOnly(x) ? say(x, 'ce.read_of', { a: x.num(read), b: x.num(m.total_snapshots_found) }) : say(x, 'ce.read_n', { a: x.num(read) })]);
     // Counted apart, the captures of the files are no longer "among them".
@@ -259,9 +269,6 @@ const CaseExport = (() => {
     if (pages && m.pages_same_content) out.push([say(x, apart ? (m.pages_same_content === 1 ? 'ce.read_same_n1' : 'ce.read_same_n') : 'ce.read_same', { n: x.num(m.pages_same_content) })]);
     const a = pages && pages.length ? _day(instant(pages[0][0])) : m.date_first_seen, b = pages && pages.length ? _day(instant(pages[pages.length - 1][0])) : m.last_read || m.date_last_seen;
     if (a && b) out.push([say(x, 'ce.span', { a, b })]);
-    out.push([say(x, 'ce.pick.' + x.pick, { n: x.num(x.list.length), m: x.num(x.total) })]);
-    if (x.aside) out.push([say(x, 'ce.aside', { n: x.num(x.aside) })]);
-    if ((x.skipped || []).length) out.push([say(x, 'ce.skipped', { c: x.skipped.map(x.label).join(', ') })]);
     return out;
   }
   const _files = (m) => Object.values((m.site_files || {}).read || {}).reduce((k, v) => k + (Number(v) || 0), 0);
@@ -275,13 +282,19 @@ const CaseExport = (() => {
   // Whether that is the captures of pages alone: not when files were read and
   // the scan does not say how many captures they took.
   const _pagesOnly = (x) => { const m = x.scan.meta || {}; return !_files(m) || (m.site_files || {}).captures != null; };
+  // x.said: the lines the head of the report on screen says already, in its
+  // own words (renderResultsHeader); its details leave them out, a file says all.
   function unread(x) {
-    const m = x.scan.meta || {}, e = m.extraction || {}, out = [];
-    const add = (n, key) => { if (n > 0) out.push([say(x, key, { n: x.num(n) })]); };
+    const m = x.scan.meta || {}, e = m.extraction || {}, out = [], said = x.said || [];
+    const add = (n, key) => { if (n > 0 && !said.includes(key)) out.push([say(x, key, { n: x.num(n) })]); };
     const sum = (o) => Object.values(o || {}).reduce((k, v) => k + (Number(v) || 0), 0);
     const chosen = m.snapshots_analyzed || 0, asked = m.pages_attempted != null ? m.pages_attempted : chosen;
     if (m.total_snapshots_found && _pagesOnly(x)) add(m.total_snapshots_found - (_read(x) || 0), 'ce.un.index');
-    add((m.pages_failed || 0) - (m.pages_blocked || 0) - (m.pages_abandoned || 0), 'ce.un.gaps');
+    // Of the rest, those the archive answered it does not have (meta.pages_missing,
+    // absent from older scans) apart from an error or a timeout of the download.
+    const own = (m.pages_failed || 0) - (m.pages_blocked || 0) - (m.pages_abandoned || 0), gaps = m.pages_missing != null ? Math.min(m.pages_missing, own) : own;
+    add(gaps, 'ce.un.gaps');
+    add(own - gaps, 'ce.un.failed');
     add(m.pages_blocked, 'ce.un.blocked');
     add(m.pages_abandoned, 'ce.un.abandoned');
     add(chosen - asked, 'ce.un.time');
@@ -291,8 +304,8 @@ const CaseExport = (() => {
     add(e.pages_truncated, 'rp.cut.truncated');
     add(e.pages_partial, 'rp.cut.partial');
     add(sum(e.dropped_values), 'rp.cut.dropped');
-    if (m.narrow_sample) out.push([x.t('ce.un.narrow')]);
-    if (m.index_stale) out.push([x.t('rp.stale_noage')]);
+    if (m.narrow_sample && !said.includes('ce.un.narrow')) out.push([x.t('ce.un.narrow')]);
+    if (m.index_stale && !said.includes('rp.stale_noage')) out.push([x.t('rp.stale_noage')]);
     if (x.failed) out.push([x.failed]);
     if (Array.isArray(m.categories_searched)) {
       const on = new Set(m.categories_searched), left = x.cats.filter(c => !on.has(c));
@@ -602,6 +615,9 @@ const CaseExport = (() => {
     }
   }
 
-  return { build, cite, mdCode, mdText, uuid5, canonical, things, seen, visible, TLP, FORMATS, OBSERVABLE_NS, OWN_NS };
+  // The captures read, as the report counts them, and whether that is out of
+  // the usable captures of the index: the header of the report on screen says it.
+  const read = (scan) => ({ n: _read({ scan }), of: !!((scan.meta || {}).total_snapshots_found && _pagesOnly({ scan })) });
+  return { build, cite, mdCode, mdText, uuid5, canonical, things, seen, visible, TLP, FORMATS, OBSERVABLE_NS, OWN_NS, reading, unread, plain, read };
 })();
 if (typeof module !== 'undefined') module.exports = CaseExport;

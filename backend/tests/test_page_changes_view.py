@@ -99,6 +99,15 @@ def test_the_list_shows_the_pages_and_says_where_the_others_went():
     assert f"view=changes&amp;page=acme.example%2Fteam&amp;va={A}&amp;vb={B}" in out["html"]
 
 
+def test_the_words_of_the_bar_find_a_page_by_its_address():
+    # Its fields left out: a page that changed is found by its address.
+    out = _open("view=changes&q=team%20cat%3Aemails")
+    text = _text(out["html"])
+    assert "/team" in text and "/news" not in text and out["asked"] == [f"/api/s/{SCAN}/changes"]
+    assert "No page that changed has these words in its address." in _text(_open("view=changes&q=legal")["html"])
+    assert "Aucune page modifiée n'a ces mots dans son adresse." in _text(_open("view=changes&q=legal", lang="fr")["html"]).replace("&#39;", "'")
+
+
 def test_the_years_chosen_on_the_strata_narrow_the_list():
     out = _open("view=changes&from=2012&to=2013")
     assert "/team" in _text(out["html"]) and "/news" not in _text(out["html"])
@@ -217,7 +226,7 @@ def test_every_text_exists_in_both_languages_and_every_reason_has_its_words():
 
 def test_in_french_too():
     text = _text(_open(f"view=changes&page={TEAM}&va={A}&vb={B}", lang="fr")["html"])
-    assert "5 lignes retirées, 1 ajoutée" in text and "17 lignes inchangées" in text and "1 partie, 1 nouvelle" in text
+    assert "5 lignes retirées, 1 ajoutée" in text and "17 lignes inchangées" in text and "1 disparue, 1 nouvelle" in text
 
 
 # --- read under every theme ---------------------------------------------------------

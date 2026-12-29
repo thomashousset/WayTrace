@@ -38,7 +38,7 @@ def test_a_word_is_looked_for_in_the_value_and_in_what_was_noted_beside_it():
     out = _found("jane", "aws", "4.7.2", "STAGING", '"nothing like it"')
     assert out["jane"] == ["jane@a.example"]
     assert out["aws"] == ["AKIAFAKEFAKE0000FAKE"]
-    assert out["4.7.2"] == ["WordPress"]
+    assert out["4.7.2"] == ["WordPress 4.7.2"]
     assert out["STAGING"] == ["staging.a.example"]
     assert out['"nothing like it"'] == []
 
@@ -48,15 +48,15 @@ def test_fields_narrow_and_a_minus_leaves_out():
     out = _found("cat:emails -gmail", "cat:email,technologies", "-cat:emails example", "level:leak",
                  "state:removed", "host:staging", "page:/debug.php", "with:AKIAFAKE", "has:version", "captures:>10")
     assert out["cat:emails -gmail"] == ["jane@a.example"]
-    assert out["cat:email,technologies"] == ["WordPress", "jane@a.example", "old@gmail.com"]
+    assert out["cat:email,technologies"] == ["WordPress 4.7.2", "jane@a.example", "old@gmail.com"]
     assert out["-cat:emails example"] == ["/home/web/a.example", "staging.a.example"]
     assert out["level:leak"] == ["AKIAFAKEFAKE0000FAKE"]
     assert out["state:removed"] == ["old@gmail.com"]
     assert out["host:staging"] == ["staging.a.example"]
     # What shares a capture with a value: the pivot of the report.
     assert out["page:/debug.php"] == out["with:AKIAFAKE"] == ["/home/web/a.example", "AKIAFAKEFAKE0000FAKE"]
-    assert out["has:version"] == ["WordPress"]
-    assert out["captures:>10"] == ["WordPress", "jane@a.example"]
+    assert out["has:version"] == ["WordPress 4.7.2"]
+    assert out["captures:>10"] == ["WordPress 4.7.2", "jane@a.example"]
 
 
 @needs_node
@@ -64,9 +64,9 @@ def test_dates_are_read_as_years_or_months():
     out = _found("before:2005", "after:2016", "in:2012", "new:2012-09", "new:2010")
     assert out["before:2005"] == ["jane@a.example", "old@gmail.com"]
     assert out["after:2016"] == ["jane@a.example", "staging.a.example"]
-    assert out["in:2012"] == ["/home/web/a.example", "AKIAFAKEFAKE0000FAKE", "WordPress", "jane@a.example"]
+    assert out["in:2012"] == ["/home/web/a.example", "AKIAFAKEFAKE0000FAKE", "WordPress 4.7.2", "jane@a.example"]
     assert out["new:2012-09"] == ["/home/web/a.example", "AKIAFAKEFAKE0000FAKE"]
-    assert out["new:2010"] == ["WordPress"]
+    assert out["new:2010"] == ["WordPress 4.7.2"]
 
 
 @needs_node
@@ -212,14 +212,14 @@ def test_a_row_says_which_field_brought_it():
 def test_last_seen_ranges_and_alternatives():
     out = _ask("gone:2016", "fin:2016", "gone:..2009", "new:2010..2012", "new:>2016", "new:>=2017-02", "gone:<2010", "in:2007..2008", "captures:2..15", "captures:..1 cat:emails",
                "jane|gmail", '"wordpress 4"|cart_id', "before:2010..2012 jane", "in:2014..2010 jane")
-    assert out["gone:2016"] == out["fin:2016"] and out["gone:2016"][0] == ["The WordPress people", "WordPress", "WordPress 4.7"]
+    assert out["gone:2016"] == out["fin:2016"] and out["gone:2016"][0] == ["The WordPress people", "WordPress 4.7", "WordPress 4.7.2"]
     assert "old@gmail.com" in out["gone:..2009"][0] and out["gone:..2009"][0] == out["gone:<2010"][0]
     assert "AKIAFAKEFAKE0000FAKE" in out["new:2010..2012"][0] and "jane@a.example" not in out["new:2010..2012"][0]
     assert out["new:>2016"][0] == out["new:>=2017-02"][0]
     assert "jane@a.example" in out["in:2007..2008"][0] and "staging.a.example" not in out["in:2007..2008"][0]
-    assert out["captures:2..15"][0] == ["WordPress"] and out["captures:..1 cat:emails"][0] == ["old@gmail.com"]
+    assert out["captures:2..15"][0] == ["WordPress 4.7.2"] and out["captures:..1 cat:emails"][0] == ["old@gmail.com"]
     assert out["jane|gmail"][0] == ["jane@a.example", "old@gmail.com"]
-    assert len(out['"wordpress 4"|cart_id'][0]) == 2
+    assert out['"wordpress 4"|cart_id'][0] == ["WordPress 4.7", "WordPress 4.7.2", "cart_id:c-000042"]
     # "before" has one meaning, first seen before: a range of it means nothing.
     assert out["before:2010..2012 jane"][1] == out["in:2014..2010 jane"][1] == ["date"]
 
@@ -303,9 +303,17 @@ def test_with_the_whole_value_is_what_was_seen_beside_that_value():
       out[q] = [page.run("_r2List().rows.map(f => f.value).sort()"), page.run('_r2Q.errors.length')]; }}
       page.run("openFindingDrawer(_r2.findings.find(f => f.value === '/api').id)"); out.drawer = page.el('fd-body').innerHTML;"""
     out = page(body, _beside())
-    assert out["with:=/api"] == [["/api", "WordPress", "jane@a.example", "old@gmail.com"], 0]
+    assert out["with:=/api"] == [["/api", "WordPress 4.7.2", "jane@a.example", "old@gmail.com"], 0]
     assert out["with:/api"][0] == sorted(out["with:=/api"][0] + ["/api/v2", "staging.a.example"])
     # An expression is the value it matches, not nothing.
     assert out[queries[2]] == [["/api/v2", "staging.a.example"], 0]
     # The detail's filter of the values seen with it.
     assert "report2AddQuery(&quot;with:=/api&quot;, true)" in out["drawer"]
+
+
+@needs_node
+def test_the_review_is_classement_in_french_and_dossier_still_reads():
+    """3.4 calls the sorting of a report « classement » everywhere; a search
+    saved before, with « dossier: », still asks for the same thing."""
+    out = module("query.js", """out = ['classement:retenue', 'dossier:retenue', 'review:kept'].map(q => M.parse(q).terms.map(x => [x.kind, x.field]))""")
+    assert out == [[["field", "review"]]] * 3

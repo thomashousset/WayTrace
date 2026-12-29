@@ -306,7 +306,8 @@ def test_a_list_with_nothing_says_which_filter_hides_what(job):
     offers = re.findall(r"<code>([^<]+)</code></button>: (\d+)", out["html"])
     assert [o[0] for o in offers] == ["cat:api_keys", "host:staging"]
     assert out["after"] == ["host:staging", "removed", int(offers[0][1])]
-    assert "r2-loosen" not in out["one"]
+    # A word alone: no other filter to drop, the text of the pages to search.
+    assert "Hints.drop(" not in out["one"] and 'onclick="report2SearchPages(&quot;zzz&quot;)"' in out["one"] and "Search “zzz” in the text of the pages" in out["one"]
 
 
 @needs_node

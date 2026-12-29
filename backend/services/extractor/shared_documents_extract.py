@@ -75,8 +75,7 @@ CATEGORY = CategorySpec(
     extract=extract_shared_documents,
     rules=(
         Rule("PIVOT", "{count} document(s) or workspace(s) shared by link",
-             "The page is gone, the document often is not: check whether the link still opens it (an authorised "
-             "check only)", key="pivot.shared_documents"),
+             key="pivot.shared_documents"),
     ),
     other_fields="`doc_type`, `workspace_domain`, `tenant`",
 )

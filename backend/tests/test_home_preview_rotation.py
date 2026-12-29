@@ -36,8 +36,8 @@ def _node():
 needs_node = pytest.mark.skipif(not _node(), reason="no node binary (set WT_NODE to run the page's own code)")
 
 
-def _run(body: str) -> dict:
-    script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{}});\n" + body)
+def _run(body: str, app: Path = APP_PATH) -> dict:
+    script = (f"const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(app))}, {{}});\n" + body)
     out = subprocess.run([_node(), "-e", script], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
@@ -60,6 +60,24 @@ page.done({
     for host in re.findall(r"[a-z0-9-]+\.(?:example|com|org|net|io)\b", out["values"]):
         assert host.endswith(".example") or host in ("x.com", "github.com", "linkedin.com", "youtube.com", "onmicrosoft.com") \
             or host.endswith(".onmicrosoft.com"), host
+
+
+_SHOWN = """
+page.run('_lastSvc = {persons: false}; HOME_SAMPLE = null');
+page.done({cats: page.run("[...new Set(_homeSample().map(r => r.cat))].sort().join()")});
+"""
+
+
+@needs_node
+def test_the_pool_holds_only_what_the_instance_reads(tmp_path):
+    """waytrace.org showed "Named persons" among its examples, which a scan
+    there does not read, and "Analytics IDs", which a report shows as part of
+    "Analytics & trackers". The software reads the names of people."""
+    shown = set(_run(_SHOWN)["cats"].split(","))
+    assert "analytics_ids" not in shown and "analytics_trackers" in shown
+    assert not {c for c in shown if c in ("usernames", "bank_details", "messaging_handles")}
+    public = shown
+    assert "persons" in public
 
 
 @needs_node

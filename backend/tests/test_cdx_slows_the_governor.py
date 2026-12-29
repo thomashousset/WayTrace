@@ -243,9 +243,9 @@ def test_a_429_on_a_resume_page_pauses_everything_too(monkeypatch):
     assert index["total_found"] == 2
 
 
-def test_a_503_with_retry_after_on_a_resume_page_leaves_its_pause_behind(monkeypatch):
-    # The walk stops on that page, as before: no request is added. What it
-    # was asked still holds for whatever the process sends next.
+def test_a_503_with_retry_after_on_a_resume_page_is_waited_out_then_asked_again(monkeypatch):
+    # As on the first page: what it was asked holds for every request, and
+    # the page is asked again once it is over, not before.
     first_page = IndexResponse(rows=[_HEADER, _ROW, _RESUME_KEY])
     archive = FakeArchive(_index_plan(first_page, IndexResponse(503, {"Retry-After": "20"})))
     seen = {}
@@ -253,14 +253,14 @@ def test_a_503_with_retry_after_on_a_resume_page_leaves_its_pause_behind(monkeyp
     async def body(loop):
         out = await cdx.fetch_cdx_snapshots("ex.com", use_cache=False)
         seen["rate"] = archive_rate.current_rate_per_minute()
-        seen["hold"] = archive_rate.hold_remaining()
         return out
 
     index = _run(monkeypatch, archive, body)
-    assert index["total_found"] == 1
-    assert len(_index_requests(archive)) == 2
+    decided = _answer(archive, 503)
+    assert archive.sent_between(decided, decided + 20) == []
+    assert len(_index_requests(archive)) == 3
+    assert index["total_found"] == 2
     assert seen["rate"] == 37.5
-    assert seen["hold"] == pytest.approx(20, abs=0.01)
 
 
 def test_a_long_retry_after_is_waited_out_and_costs_no_request(monkeypatch):

@@ -4,6 +4,8 @@ over it, the rail and the address (_r2InForce in frontend/app.js).
 The search covers the whole report: a category, a tier or a highlight that was
 open is put aside while the field holds text. The tokens went on naming them
 over rows of every category, and dropping one did nothing."""
+import re
+
 from tests.node_page import needs_node, page
 
 
@@ -172,3 +174,57 @@ def test_the_fold_holds_on_one_line_of_the_rail():
     out = page("""for (const lang of ['en', 'fr']) { page.run(`LANG = '${lang}'`); out[lang] = page.run("t('rp.rail.unmatched').replace('{n}', nfmt(999))"); }""")
     assert out == {"en": "999 without a match", "fr": "999 sans correspondance"}
     assert all(len(w) <= 24 for w in out.values())
+
+
+@needs_node
+def test_a_category_of_the_rail_gives_its_total_alone():
+    # "API keys 5 of 9" read as a page or a filter in force: the line says 9,
+    # the part at the level of its group is said on hover.
+    for lang in ("en", "fr"):
+        out = page("""out.rail = page.el('r2-rail').innerHTML;
+          out.mixed = page.run("_r2.found.filter(c => _r2.byCat.get(c).some(f => !_r2RowAtGroup(f)))");
+          out.n = page.run("Object.fromEntries(_r2.found.map(c => [c, _r2.byCat.get(c).length]))");""", JOB, lang=lang)
+        for c, n in out["n"].items():
+            attrs, said = re.search(rf'data-fk="cat:{c}"[^>]*>\s*<span class="r2-rname">[^<]*</span><span class="r2-c"([^>]*)>([^<]*)</span>', out["rail"]).groups()
+            assert said == str(n), (lang, c, said)
+            assert ("title=" in attrs) == (c in out["mixed"]), (lang, c)
+        assert out["mixed"]
+        assert not re.search(r"\d\s*(of|sur)\s*\d", re.sub(r"<[^>]+>", " ", out["rail"])) and "<b " not in out["rail"]
+
+
+@needs_node
+def test_the_routes_meta_tags_and_static_files_fold_into_one_line():
+    # Hundreds of values of context each, listed among the leaks for two of
+    # them: one line after the levels says which, the one open unfolds it.
+    job = {**JOB, "results": {**JOB["results"], "assets": [_i(f"/img/{n}.png") for n in range(30)],
+                              "endpoints": [_i(f"/api/v1/{n}") for n in range(20)]}}
+    out = page(RAIL + """
+      const line = () => { const m = /data-fk="rail-heavy"[^>]*aria-expanded="(\\w+)"[^>]*>([\\s\\S]*?)<\\/div>/.exec(page.el('r2-rail').innerHTML); return m && [m[1], m[2].replace(/<[^>]+>/g, '').trim()]; };
+      out.closed = [rail(), line()];
+      page.run("report2OpenCat('assets', true)"); out.chosen = [rail(), line()];
+      page.run("report2ToggleHeavy(true)"); out.shut = [rail(), line()];
+      page.run("report2OpenCat('emails', true); report2ToggleHeavy(false)"); out.open = [rail(), line()];
+      page.run("report2ToggleHeavy(true); report2Filter('api')"); out.search = [rail(), line()];""", job)
+    closed, chosen, shut, opened = out["closed"], out["chosen"], out["shut"], out["open"]
+    assert closed[1][0] == "false" and sorted(closed[1][1].split(", ")) == ["Asset files", "Endpoints"] and not {"assets", "endpoints"} & set(closed[0]["shown"])
+    assert {"api_keys", "emails"} <= set(closed[0]["shown"])
+    # The one open is shown in it, the fold open; closed by hand, it stays closed.
+    assert chosen[1][0] == "true" and chosen[0]["shown"].count("assets") == 1
+    assert shut[1][0] == "false" and "assets" not in shut[0]["shown"]
+    assert opened[1][0] == "true" and {"assets", "endpoints"} <= set(opened[0]["shown"])
+    # During a search the rail says where the matches are: none is folded away.
+    assert out["search"][1] is None and "endpoints" in out["search"][0]["shown"]
+    # A route that leaks stays under the leaks, whose count holds it: the
+    # heading of a level is the sum of the lines under it.
+    job["results"]["highlights"] = JOB["results"]["highlights"] + [
+        {"category": "endpoints", "severity": "LEAK", "title": "1 route", "values": ["/api/v1/3"]}]
+    out = page(RAIL + """
+      const line = () => { const m = /data-fk="rail-heavy"[^>]*aria-expanded="(\\w+)"[^>]*>([\\s\\S]*?)<\\/div>/.exec(page.el('r2-rail').innerHTML); return m && [m[1], m[2].replace(/<[^>]+>/g, '').trim()]; };
+      out.leak = [rail(), line(), page.run("_r2Tier('endpoints')"), page.el('r2-rail').innerHTML];""", job)
+    shown, folded, tier, html = out["leak"]
+    assert tier == "LEAK" and "endpoints" in shown["shown"] and folded == ["false", "Asset files"]
+    # The fold is the last line of the background, whose count holds it.
+    assert shown["tiers"]["LEAK"] == "3" and shown["tiers"]["BACKGROUND"] == str(30 + 2), shown["tiers"]
+    assert re.search(r'class="r2-rgroup tier-background">(?:(?!class="r2-rgroup).)*data-fk="rail-heavy"', html, re.S)
+    # Its names hold on one line, cut short as those of the categories are.
+    assert re.search(r'data-fk="rail-heavy"[^>]*>(?:(?!</div>).)*<span class="r2-rname">Asset files</span>', html)

@@ -61,8 +61,10 @@ archive.org (CDX API + Wayback Machine)
    counted into the URL inventory (see [URL inventory](#url-inventory)).
 2. **Smart filter** (`services/filters.py`): score each path by OSINT value,
    apply the depth and date range, and select a diverse, year-proportional set
-   of snapshots within the cap (`quick`: 500 pages; `standard` and `full`: the
-   instance ceiling; `max`: the same, identical captures kept). A scan started
+   of snapshots within the cap (`quick`: 500 pages; `standard`: 50 captures a
+   year at most, evenly spread, as the interface's Standard; `full`: every
+   distinct capture up to the instance ceiling; `max`: the same, identical
+   captures kept). A scan started
    from the interface skips this step: the scope page picks a number of
    captures per year and hands them over (`selected_snapshots`). The index that
    page read, still in the cache, tells which are the same bytes at the same

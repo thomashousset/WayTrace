@@ -35,4 +35,4 @@ def test_a_turning_mark_is_shown_as_its_code_and_copied_as_it_is():
 def test_the_comparison_shows_a_turning_mark_as_its_code_and_links_the_value_as_it_is():
     out = page("""page.win.__v = %r; out.plain = page.run('_cmpVal(__v, null, false)'); out.link = page.run("_cmpVal(__v, 'q1', true)");""" % VALUE)
     assert out["plain"] == '<code class="cmp-v">https://partner.example/[U+202E]gpj.exe</code>'
-    assert "‮" not in out["link"] and "uq=https%3A%2F%2Fpartner.example%2F%E2%80%AEgpj.exe" in out["link"]
+    assert "‮" not in out["link"] and "view=urls&q=%22https%3A%2F%2Fpartner.example%2F%E2%80%AEgpj.exe%22" in out["link"]

@@ -109,6 +109,17 @@ async def settings(p):
     await p.run("c => document.querySelector(c + ' .config-reset').focus()", row)
     await p.press("Enter")
     p.check(await p.value(row + " input") == before, "the reset brings the first value back")
+    # "No limit" fills the field, and Save confirms it: nothing is saved before.
+    # Under the settings, no button: none writes every recommended value, and
+    # none opens the wizard, whose two settings are on this page.
+    p.check(not await p.count("#view-config .themes-actions"), "no button under the settings")
+    await p.run("c => { let d = document.querySelector(c).closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }", other)
+    kept = await p.value(other + " input")
+    await p.click(other + " .config-inf")
+    p.check(await p.value(other + " input") == "0" and await p.count(other + " .config-save"), "No limit fills the field and waits for Save")
+    await p.reload()
+    await p.see("#config-groups .config-row")
+    p.check(await p.value(other + " input") == kept, "nothing was saved without Save")
     await p.fill("#config-find", p.say("queue", "file"))
     p.check(await p.count("#config-groups .config-row"), "a setting is found by a word")
     await p.fill("#config-find", "zzzz")
@@ -122,16 +133,17 @@ async def settings(p):
 async def first_run(p):
     """The wizard of a new instance, filled in then saved."""
     await p.open("/")
-    await p.see("#view-setup.active #setup-cats input")
+    await p.see("#view-setup.active #setup-contact")
     await p.covered("#view-setup")
-    await p.fill("#setup-name", "Atelier <b>5</b>")
-    p.check("Atelier <b>5</b>" in await p.text("#setup-brand-preview"), "the name is shown as it was typed")
-    await p.click(".setup-mode-btn[data-mode=light]")
-    p.check(await p.attr("html", "data-theme") == "light", "the light version is shown at once")
-    await p.click("#setup-themes .theme-card, #setup-themes button", nth=3)
+    # The contact comes first, and the two buttons are in view without scrolling.
+    p.check(await p.js("document.querySelector('#view-setup input').id") == "setup-contact", "the contact is the first field")
+    p.check(await p.js("document.querySelector('.setup-footer .btn-primary').getBoundingClientRect().bottom <= innerHeight"),
+            "Save is in view without scrolling")
+    p.check(await p.count(".setup-footer button") == 2 and not await p.count("#view-setup .setup-head button"), "one way out beside the save")
     await p.fill("#setup-contact", "ops@atelier.example")
     p.check("ops@atelier.example" in await p.text("#setup-ua-preview"), "the signature sent to the archive names the contact")
-    await p.click("#setup-cats input", nth=2)
+    await p.fill("#setup-name", "Atelier <b>5</b>")
+    p.check("Atelier <b>5</b>" in await p.text("#setup-brand-preview"), "the name is shown as it was typed")
     await p.shot("filled")
     await p.click(".setup-footer .btn-primary")
     await p.see("#view-home.active")
@@ -141,6 +153,7 @@ async def first_run(p):
     p.check("Atelier" in await p.js("document.title"), "the tab wears the name")
     await p.open("/setup")
     p.check(await p.value("#setup-name") == "Atelier <b>5</b>", "opened again, the wizard has what was saved")
+    p.check(await p.value("#setup-contact") == "ops@atelier.example", "and the contact")
 
 
 @journey(state="fresh", sizes=("desktop",))
@@ -148,12 +161,15 @@ async def first_run_skipped(p):
     """The wizard put off, then the first page of an instance with no scan."""
     await p.open("/")
     await p.see("#view-setup.active")
-    await p.click(".setup-skip")
+    await p.click(".setup-footer .btn-ghost")
     await p.see("#view-home.active")
     await p.open("/history")
     await p.see("#my-scans .hist-empty")
-    await p.click("#my-scans .hist-empty a")
-    p.check(await p.view() == "view-home", "an empty history leads to the first scan")
+    p.check(not await p.count("#my-scans .hist-empty :is(a, button), .history-header .hist-new"), "an empty history is one line, with no second way to scan")
+    await p.click("#domain-input")
+    await p.write("lumen-press.example")
+    await p.press("Enter", keeps_place=False)
+    await p.see("#view-scope.active")
 
 
 @journey(essential=True, langs=("en",))
@@ -248,9 +264,9 @@ async def no_english_in_french(p):
 async def page_text_addresses(p):
     """A word of the text of the pages: every page counted, each address dated, one opened on its captures."""
     await p.open("/s/{report}?view=text")
-    await p.fill("#pagesearch-input", "Partenaires")
-    await p.press("Enter")
+    await p.fill("#r2-filter", "Partenaires")
     await p.see("#pagesearch-results .ps-row")
+    await p.until("location.hash.includes('q=Partenaires')", "the words are in the address")
     rows = await p.run("() => [...document.querySelectorAll('#pagesearch-results .ps-row')].map(r => [...r.cells].map(c => c.textContent.trim()))")
     total = sum(int(r[1]) for r in rows)
     said = await p.text("#pagesearch-results .ps-count")
@@ -281,5 +297,5 @@ async def page_text_addresses(p):
     # Another report opened in the page: the words and the table of this one
     # are not about it.
     await p.open("/s/{report2}?view=text")
-    p.check(await p.value("#pagesearch-input") == "" and not await p.count("#pagesearch-results .ps-row"),
+    p.check(await p.value("#r2-filter") == "" and not await p.count("#pagesearch-results .ps-row"),
             "another report starts with no search of the last one")

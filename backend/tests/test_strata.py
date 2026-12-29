@@ -118,3 +118,26 @@ def test_the_marks_are_one_stop_of_the_keyboard():
       out = { stops: [...html.matchAll(/class="st-mark"[^>]*tabindex="(-?\\d)"/g)].map(x => x[1]), group: html.includes('role="group" aria-label="Leaks &quot;x&quot;"'),
               right, end, left: at, tab: marks.map(b => b.tabIndex) };""")
     assert out == {"stops": ["0", "-1", "-1"], "group": True, "right": 2, "end": 3, "left": 3, "tab": [-1, -1, 0]}
+
+
+@needs_node
+def test_only_the_last_year_is_orange_and_no_year_mixes_it_with_green():
+    """A mix of --st-3 and --st-4 tinted the years before the last mustard
+    and olive: in the bars of the period, of the addresses and in the layers."""
+    out = module("strata.js", "out = { many: Array.from({ length: 22 }, (_, k) => M.hue(k, 22)), two: [M.hue(0, 2), M.hue(1, 2)], one: M.hue(0, 1) };")
+    many = out["many"]
+    assert many[-1] == "var(--st-4)" and not any("st-4" in h for h in many[:-1])
+    assert many[0] == "var(--st-0)" and many[-2] == "var(--st-3)"
+    # Neighbours still differ: the layers are told apart.
+    assert len(set(many)) == len(many)
+    assert out["two"] == ["var(--st-0)", "var(--st-4)"] and out["one"] == "var(--st-4)"
+
+
+@needs_node
+def test_the_marks_are_named_in_a_word_before_them():
+    """Red strokes under the drawing said nothing without a pointer over them."""
+    out = module("strata.js", ROWS + """const m = M.compute(rows);
+      out = [M.html(m, { lane: [{ m: m.lo, n: 1, title: 'a' }], laneTitle: 'Leaks, by month', laneName: '<Leaks>' }), M.html(m, { lane: [{ m: m.lo, n: 1, title: 'a' }] })];""")
+    lane = re.search(r'<div class="st-lane"[^>]*>(.*?)</div>', out[0]).group(1)
+    assert lane.startswith('<span class="st-lane-h" aria-hidden="true">&lt;Leaks&gt;</span><button')
+    assert "st-lane-h" not in out[1]

@@ -76,8 +76,7 @@ CATEGORY = CategorySpec(
     extract=extract_baas_configs,
     rules=(
         Rule("PIVOT", "{count} backend-as-a-service project identifier(s)",
-             "An authorised audit checks the access rules of the project's database and storage; the same id on "
-             "another site is the same owner", where=lambda item: not item.get("cited"), key="pivot.baas_configs"),
+             where=lambda item: not item.get("cited"), key="pivot.baas_configs"),
     ),
     other_fields="`region`, `cited` (the pages only link to it or name it in their text)",
 )

@@ -57,6 +57,10 @@ def test_the_pages_live_in_the_account_menu() -> None:
     menu = _HTML[_HTML.index('id="account-menu"'):_HTML.index("</nav>")]
     assert "#/history" in menu, "History belongs in the account menu"
     assert "#/config" in menu, "Settings belongs in the account menu"
+    # The page of the terms, used every day, was reached by a small link only;
+    # writing to us is the line at the end of every page, not an entry here.
+    assert menu.index("#/history") < menu.index("#/terms") < menu.index("menu.password")
+    assert "openBugReport" not in menu
 
 
 def test_history_is_reachable_in_both_builds() -> None:

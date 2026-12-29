@@ -45,7 +45,7 @@ def test_a_technology_that_appears_or_goes_is_a_change():
         {"technology": "jQuery", **_seen("2017-01", "2018-06", presence="removed", presence_at="2019-02-11")},
     ]}
     [h] = _hl(results, "technologies")
-    assert h["title"] == "2 technology change(s) over time"
+    assert h["title"] == "2 technology change(s)"
     assert h["values"] == ["React", "jQuery"]
     assert "React (appeared 2020-05)" in h["detail"]
     # Last seen, then read without: it went somewhere in between.
@@ -119,7 +119,7 @@ def test_one_replacement_is_one_change_whatever_the_sizes():
     favicons = [_icon("data:image/png;base64,AAAA", "2011-03", "2013-09")]
     favicons += [_icon(f"https://www.example.fr/logo-{n}.png", "2021-02", "2023-05", str(n) * 64) for n in (1, 2, 3)]
     [h] = _hl({"favicons": favicons}, "favicons")
-    assert (h["title"], h["params"]["count"]) == ("1 favicon change(s) detected", 1)
+    assert (h["title"], h["params"]["count"]) == ("1 favicon change(s)", 1)
     assert h["values"][0] == "data:image/png;base64,AAAA" and len(h["values"]) == 4
 
 
@@ -341,8 +341,6 @@ def test_two_sales_years_apart_are_two_periods():
              if h["key"] == "pivot.external_resources.parking"]
     assert found == [({"from": "2009-02", "to": "2011-06"}, ["script:img.sedoparking.com"]),
                      ({"from": "2019-04", "to": "2022-09"}, ["script:www.bodis.com", "script:cdn.bodiscdn.com"])]
-    [tip] = {h["pivot_tip"] for h in _hl(results, "external_resources") if h["key"] == "pivot.external_resources.parking"}
-    assert "period" not in tip
 
 
 def test_only_a_cms_component_with_its_version_is_counted_as_one():
@@ -410,14 +408,13 @@ def test_an_account_the_page_only_cites_is_no_lead(category, item):
 
 
 # ---------------------------------------------------------------------------
-# Titles and tips that said more than the finding
+# Titles that said more than the finding
 # ---------------------------------------------------------------------------
 
 def test_the_adsense_detail_writes_the_id_once():
     results = {"adsense_ids": [{"type": "adsense_publisher", "id": "ca-pub-1234567890123456", **_seen("2020-01", "2020-01")}]}
     [h] = _hl(results, "adsense_ids")
     assert h["detail"] == "ca-pub-1234567890123456"
-    assert "unless the host or the site builder" in h["pivot_tip"]
 
 
 def test_an_address_read_in_the_text_is_not_said_to_be_structured_data():
@@ -426,12 +423,6 @@ def test_an_address_read_in_the_text_is_not_said_to_be_structured_data():
     titles = {h["key"]: h["title"] for h in compute_highlights(results, DOMAIN)}
     assert titles["pivot.addresses"] == "1 postal address(es)"
     assert titles["pivot.organizations"] == "1 organisation(s) named by the site"
-
-
-def test_a_personal_address_may_be_a_visitor_s():
-    results = {"emails": [{"value": "jerome.visiteur@gmail.com", **_seen("2000-03", "2000-03")}]}
-    [h] = _hl(results, "emails")
-    assert "a visitor's" in h["pivot_tip"] and "often" not in h["pivot_tip"]
 
 
 def test_profiles_and_links_have_no_line_at_the_level_never_put_forward():

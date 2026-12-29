@@ -1,4 +1,4 @@
-# WayTrace
+# <img src="frontend/icons/icon.svg" width="32" height="32" alt=""> WayTrace
 
 **English** · [Français](README.fr.md)
 
@@ -111,12 +111,12 @@ libraries and third-party packages are left out. In the report,
 | Standard, the default | 50 a year at most, evenly spread |
 | Full | every one the index lists: one per page and per month |
 
-These are the depths of the interface. On the command line and in the API,
-`quick` reads 500 captures at most, `standard` and `full` every distinct one up
-to the ceiling of the instance (`HOSTED_SNAPSHOT_CEILING`); `--cap` (`cap` in
-the API) sets a size of your own. At the default pace, 500 pages take about 8
-minutes and 3,000 about 40, longer when the requests to archive.org are
-paused.
+On the command line and in the API, `quick` reads 500 captures at most,
+`standard`, the default, 50 a year at most, as the interface does (it used to
+read every one), and `full` every distinct one, none above the ceiling of the
+instance (`HOSTED_SNAPSHOT_CEILING`); `--cap` (`cap` in the API) sets a size of
+your own. At the default pace, 500 pages take about 8 minutes and 3,000 about
+40, longer when the requests to archive.org are paused.
 
 A depth that asks for more than the ceiling of the instance cannot be picked.
 Two captures that are the same bytes at the same address are downloaded once:
@@ -271,19 +271,19 @@ The drawing at the top has one layer per year: what the site published that
 year, and how much of it was left afterwards. Click a year, or drag over
 several, to filter everything under it. The search field takes words, fields
 and expressions (`cat:email`, `host:staging`, `before:2012`, `-excluded`), and
-the Syntax button lists them.
+the Searches menu lists them.
 
 Each value has a state and, when the archive settles it, the day and the capture
 that show it:
 
 | State | What it means |
 |---|---|
-| Still there | The last capture of its page listed with a 200 answer shows it, less than a year before the last capture of the domain |
+| Still there | The last capture of its page where the page showed normally shows it, less than a year before the last capture of the domain |
 | Not captured since | The same, but that capture is older, or a redirection was listed after it: the value was there that day |
-| Removed | Its page was read again later without it, and nothing more recent was left unread |
+| Removed | Its page was read again later without it; when more recent captures were not read, their number is given beside it |
 | Page gone | Its page has answered 404 or 410 since |
-| Not read again | More recent captures of its page exist, and this scan did not read them |
-| No proof | Nothing in the archive settles it |
+| Not read again | It was on its page when that page was last read, and more recent captures exist that this scan did not read |
+| Undetermined | Nothing in the archive settles it |
 
 None of them says what is online today: the archive only knows the day of its
 last capture.
@@ -292,7 +292,7 @@ last capture.
 
 The timeline sets the categories side by side, year by year. Its log gives a
 line to the values that left or appeared with the same capture, pages gone
-included, with the dates of the captures. The case file keeps what you
+included, with the dates of the captures. The review keeps what you
 decided of each finding (to check, kept, set aside, a note) in your browser.
 
 A value that another of your scans has too, under another domain, says so: an
@@ -302,8 +302,8 @@ gives the domain, the period and the state there, and opens that report on it;
 in every scan. What is compared, and what is not, is in
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans).
 
-The page Watched terms, reached from My scans, holds the names, e-mails, phone
-numbers, domains and identifiers you follow, by case. Each report marks the
+The page Terms and searches, reached from My scans, holds the names, e-mails,
+phone numbers, domains and identifiers you follow, by case. Each report marks the
 findings that hold one and says which; `term:*` lists them, and a button of the
 view Page text looks for all of them in the text of the archived pages. The list
 stays in your browser, which does the comparing: no term is sent to the server.
@@ -320,7 +320,7 @@ bucket, a host), with its dates, its pages and its captures. Each finding on a
 card says why it is there: the same identifier, or the word of a page (the
 structured data of a person, the text of a mail link). Two names that look
 alike are only shown side by side: you put them together or not, and that stays
-in your case file.
+in your review.
 
 ## How it works
 
@@ -395,8 +395,8 @@ with this instance's address and User-Agent.
 - **Imported from a file**: what the file holds is kept like a scan made here,
   and goes the same way. A file you save is yours to delete.
 - **In the browser**: the theme, the language, how you like a report laid out,
-  your case file, your watched terms and your saved searches. None of it is sent;
-  the page can add the case file to a `.waytrace` file it saves, in your browser,
+  your review, your watched terms and your saved searches. None of it is sent;
+  the page can add the review to a `.waytrace` file it saves, in your browser,
   if you tick the box.
 
 Unless you move it, all of it is in the folder of the database (`/data` in

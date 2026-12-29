@@ -45,7 +45,8 @@ without the capture that shows it:
 
 This mirrors what the report does for findings (extractor/presence.py): a
 value is "removed" only when every page that carried it was captured again and
-read without it, with nothing more recent left unread.
+read without it, every reading since saying the same; the captures nobody read
+after that day are counted beside it.
 
 The index is a window: a capped number of rows, sorted by address, with one
 capture per address and per month (``sampling: "monthly"``), or one capture

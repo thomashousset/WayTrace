@@ -40,7 +40,7 @@ def test_another_archive_sends_its_source_and_no_list_of_captures():
     assert "why === 'commoncrawl_disabled' || why === 'selection_unsupported'" in load
     launch = _fn("launchScopedScan")
     assert "const selected = (scopeFallback || other) ? [] : _scopeAssembleSelected();" in launch
-    assert "if (other) cfg.source = scopeSource;" in launch
+    assert "if (other) { cfg.source = scopeSource; cfg.depth = 'full'; }" in launch
     # The settings that build a list of captures are put away.
     mode = _fn("_scopeSourceMode")
     for el in ("'scope-depth'", "'scope-set-period'", "'scope-card-subs'", "'scope-card-paths'"):

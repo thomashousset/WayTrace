@@ -191,18 +191,23 @@ JANE = "_r2.findings.find(f => f.value === 'jane@a.example')"
 @needs_node
 def test_nothing_shows_until_it_is_used_then_the_row_the_rail_and_the_search_know():
     out = page(f"""const all = () => page.el('r2-main').innerHTML + page.el('r2-rail').innerHTML; page.run('report2Render()');
-      out.before = [/class="r2-rev"/.test(all()), /Case file/.test(page.el('r2-rail').innerHTML)];
+      out.before = [/class="r2-rev"/.test(all()), /Review/.test(page.el('r2-rail').innerHTML)];
       page.run("openFindingDrawer({JANE}.id)"); out.quiet = page.el('fd-body').innerHTML.match(/<div class="fd-case".*?<\\/div><\\/div>/)[0];
-      page.run("report2Case('kept')"); page.run('report2Render()'); out.row = /<span class="r2-rev">kept<\\/span>/.test(page.el('r2-main').innerHTML); out.rail = /Case file/.test(page.el('r2-rail').innerHTML);
+      page.run("report2Case('kept')"); page.run('report2Render()'); out.row = /<span class="r2-rev">kept<\\/span>/.test(page.el('r2-main').innerHTML); out.rail = /Review/.test(page.el('r2-rail').innerHTML);
       out.detail = page.el('fd-case').innerHTML;
       const ask = (q) => {{ page.win.__q = q; page.run('report2State.filter = __q'); return [page.run('_r2List().rows.length'), page.run('_r2Q.errors.length')]; }};
       out.q = ['review:kept', 'dossier:retenue', '-review:kept', 'review:none', 'review:*', 'review:nope'].map(ask); page.run("report2State.filter = ''");
       page.run("report2Case('kept')"); out.back = page.run('_r2.case.size()');""", JOB)
     assert out["before"] == [False, False]
-    # The buttons are there, and not a word more.
-    assert "To check" in out["quiet"] and "browser only" not in out["quiet"] and "textarea" not in out["quiet"]
+    # One control of three states, then the note, each key in its title; and
+    # not a word more, no way of use before the first decision.
+    quiet = out["quiet"]
+    assert "browser only" not in quiet and "textarea" not in quiet and "Sort the findings" not in quiet and "Keys:" not in quiet
+    seg = quiet[quiet.index('<div class="seg" role="group" aria-label="Review">'):quiet.index('data-fk="case:note"')]
+    assert [re.search(r'title="([^"]*)"', b).group(1) for b in re.findall(r'<button[^>]*class="seg-opt"[^>]*>', seg)] == ["To check (v)", "Kept (r)", "Set aside (x)"]
+    assert 'title="Note (c)"' in quiet
     assert out["row"] and out["rail"]
-    assert 'aria-pressed="true" onclick="report2Case(&quot;kept&quot;)"' in out["detail"]
+    assert 'aria-pressed="true" title="Kept (r)" onclick="report2Case(&quot;kept&quot;)"' in out["detail"]
     assert "Kept in this browser only" in out["detail"]
     assert out["q"] == [[1, 0], [1, 0], [5, 0], [5, 0], [1, 0], [6, 1]]
     assert out["back"] == 0

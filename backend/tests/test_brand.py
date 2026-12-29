@@ -58,3 +58,9 @@ def test_every_icon_is_one_the_page_or_the_manifest_names():
                     for name in ("index.html", "manifest.webmanifest"))
     unused = [p.name for p in (ROOT / "frontend" / "icons").glob("icon-*.png") if f"icons/{p.name}" not in named]
     assert not unused
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.fr.md"])
+def test_the_readme_opens_with_the_mark(name):
+    first = (ROOT / name).read_text(encoding="utf-8").split("\n", 1)[0]
+    assert first == '# <img src="frontend/icons/icon.svg" width="32" height="32" alt=""> WayTrace'

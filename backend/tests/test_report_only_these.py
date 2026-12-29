@@ -11,7 +11,8 @@ from tests.test_report_query_language import JOB, SEEN, _i
 # Every address the report writes in the history, pushed or rewritten.
 PUSHED = """page.run("publicScanUrlId = 'q1'"); page.win.location.hash = '#/s/q1'; const pushed = [];
   page.win.history.pushState = (a, b, u) => { pushed.push(u); page.win.location.hash = u; };
-  page.win.history.replaceState = (a, b, u) => { page.win.location.hash = u; };"""
+  // Without an address, the entry keeps its own (_r2KeepY writes the place of the list so).
+  page.win.history.replaceState = (a, b, u) => { if (u !== undefined) page.win.location.hash = u; };"""
 
 
 def _job():
@@ -100,3 +101,18 @@ def test_no_mark_of_leaks_under_a_highlight_open():
     out = page("""out.all = page.el('r2-strata').innerHTML; page.run("report2Pick(0)"); out.pick = page.el('r2-strata').innerHTML;""", job)
     assert "2 leaks first seen in September 2012" in out["all"]
     assert "st-mark" not in out["pick"] and "st-lane" not in out["pick"]
+
+
+@needs_node
+def test_the_drawing_says_what_a_layer_is_and_names_its_marks():
+    """The report lacked the sentence of the home page, and the red marks had
+    no name without a pointer over them."""
+    out = page("""const at = () => ({ head: (page.el('r2-strata').innerHTML.match(/class="st-head">.*?<p>([^<]*)</) || [])[1], word: (page.el('r2-strata').innerHTML.match(/class="st-lane-h"[^>]*>([^<]*)</) || [])[1],
+        form: page.run('Display.form(t)').match(/<legend>([^<]*)<\\/legend>/g), years: page.run("[t('dsp.col.trace'), t('rp.col.trace')]") });
+      out.en = at(); page.run("LANG = 'fr'; report2RenderStrata()"); out.fr = at(); out.home = page.run("t('home.ex.p')");""", _job())
+    assert out["en"]["head"] == "One layer per year: what the site published that year, and how much of it was left afterwards."
+    assert html.unescape(out["fr"]["head"]) == out["home"]
+    assert (out["en"]["word"], out["fr"]["word"]) == ("Leaks", "Fuites")
+    assert "<legend>Chart</legend>" in out["en"]["form"] and "<legend>Graphique</legend>" in out["fr"]["form"]
+    # The column has one name, in Display as for a screen reader on its head.
+    assert (out["en"]["years"], out["fr"]["years"]) == (["Years"] * 2, ["Années"] * 2)

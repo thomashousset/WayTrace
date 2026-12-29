@@ -86,11 +86,8 @@ CATEGORY = CategorySpec(
     extract=extract_external_resources,
     rules=(
         Rule("PIVOT", "{count} third-party host(s) serving scripts",
-             "A script runs with the page's rights: check that each host still belongs to the provider "
-             "(an expired domain can be bought), and when each arrived and left",
              where=lambda item: item.get("kind") == "script", key="pivot.external_resources.scripts"),
         Rule("CONTEXT", "{count} third-party host(s) serving styles, images or media",
-             "Providers the site relied on: fonts, images, players",
              where=lambda item: item.get("kind") != "script", key="context.external_resources"),
     ),
     other_fields="`sri`, `insecure`, `known_cdn`",

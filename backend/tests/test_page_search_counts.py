@@ -205,7 +205,8 @@ const answers = { list: { total: 120, address_count: 2, results: hits('http://sh
 page.win.fetch = async (u) => { asked.push(String(u)); const one = /[?&]url=([^&]*)/.exec(String(u));
   return { ok: true, json: async () => (one ? { url: decodeURIComponent(one[1]), results: hits(decodeURIComponent(one[1]), 3, 2009) } : answers.list) }; };
 page.run("publicScanUrlId = 'r'");
-page.el('pagesearch-input').value = 'wholesale';
+// The words of the field of the bar.
+page.run("report2State.filter = 'wholesale'");
 """
 
 
@@ -279,7 +280,7 @@ page.win.fetch = async (u) => { await late; return real(u); };
 const row = page.el('ps-c0'); row.hidden = true;
 const opening = page.run("pageSearchOpen(document.getElementById('btn'), 0)");
 page.win.fetch = real;
-page.el('pagesearch-input').value = 'other';
+page.run("report2State.filter = 'other'");
 await page.run('runPageSearch()');
 const before = row.innerHTML;
 release(); await opening;
@@ -309,14 +310,14 @@ out.asked = asked.slice(1);
 page.run("publicScanUrlId = 'r'");
 // The same report opened again keeps its search; another one clears it.
 page.run("navigate('#/s/r')");
-out.same = [page.el('pagesearch-input').value, /ps-row/.test(page.el('pagesearch-results').innerHTML)];
+out.same = [page.run('_pageSearch.q'), /ps-row/.test(page.el('pagesearch-results').innerHTML)];
 let release; const late = new Promise(r => { release = r; });
 const real = page.win.fetch;
 page.win.fetch = async (u) => { if (/[?&]url=/.test(String(u))) await late; return real(u); };
 const row0 = page.el('ps-c0'); row0.hidden = true;
 const opening = page.run("pageSearchOpen(document.getElementById('btn'), 0)");
 page.run("navigate('#/s/s')");
-out.other = [page.el('pagesearch-input').value, page.el('pagesearch-results').innerHTML];
+out.other = [page.run('_pageSearch.q'), page.el('pagesearch-results').innerHTML];
 const before = row0.innerHTML;
 release(); await opening;
 out.kept = row0.innerHTML === before;

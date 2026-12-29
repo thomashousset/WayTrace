@@ -239,7 +239,6 @@ CATEGORY = CategorySpec(
     extract=extract_url_credentials,
     rules=(
         Rule("LEAK", "{count} password(s) or token(s) written in URLs",
-             "Anyone who read the page could log in: note the host and the period, and change the login if it is yours",
              key="leak.url_credentials"),
     ),
     run_first=True,

@@ -68,6 +68,12 @@ def _value_http_headers(item: dict):
     return f"{t}: {v}" if t else v
 
 
+def _value_technologies(item: dict):
+    # One finding per version: "WordPress 4.4" is not "WordPress".
+    tech, version = item.get("technology"), item.get("version")
+    return f"{tech} {version}" if tech and version else tech or item.get("value")
+
+
 def _value_analytics_ids(item: dict):
     plat = item.get("platform", "")
     idv = item.get("id_value") or ""
@@ -201,7 +207,7 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="assets", level="LEAK", group="tech",
-        label={"en": "Asset files", "fr": "Fichiers du site"},
+        label={"en": "Asset files", "fr": "Fichiers statiques"},
         description={
             "en": "Static files (JS, CSS, images) the site refers to.",
             "fr": "Fichiers statiques (JS, CSS, images) cités par le site.",
@@ -232,9 +238,10 @@ CORE: tuple[CategorySpec, ...] = (
             "fr": "CMS, frameworks et bibliothèques détectés, et leur évolution dans le temps.",
         },
         fields=(("technology", KEY), ("version", None)),
-        value=lambda item: item.get("technology") or item.get("value"),
+        value=_value_technologies,
         extract="extract:_cat_technologies",
-        rules=LEGACY, value_doc="`technology`",
+        rules=LEGACY, value_doc="`technology`, then its `version` when there is one",
+        other_fields="`source` (the header a version was read in: `header:server`, `header:x-powered-by`...)",
     ),
     CategorySpec(
         name="persons", level="PIVOT", group="identity",
@@ -520,10 +527,10 @@ CORE: tuple[CategorySpec, ...] = (
     ),
     CategorySpec(
         name="french_business_ids", level="PIVOT", group="identity",
-        label={"en": "French business IDs", "fr": "Identifiants d'entreprise (FR)"},
+        label={"en": "Company numbers (France)", "fr": "Numéros d'entreprise (FR)"},
         description={
-            "en": "French business IDs (SIREN, SIRET, VAT, RCS, RNCP). They tie the site to a legal entity.",
-            "fr": "Identifiants d'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Ils relient le site à une entité juridique.",
+            "en": "French company numbers (SIREN, SIRET, VAT, RCS, RNCP). They tie the site to a legal entity.",
+            "fr": "Numéros d'entreprise français (SIREN, SIRET, TVA, RCS, RNCP). Ils relient le site à une entité juridique.",
         },
         fields=(("type", ""), ("value", KEY), ("raw", ""), ("validated", False)),
         value=lambda item: item.get("value"),

@@ -51,7 +51,7 @@ def test_four_objects_of_one_bucket_are_one_bucket():
     [h] = [h for h in res["highlights"] if h["category"] == "cloud_buckets"]
     # Four images are a bucket in use, not an exposure: a lead since EXT-35.
     assert h["severity"] == "PIVOT"
-    assert h["title"] == "1 cloud bucket(s) referenced"
+    assert h["title"] == "1 cloud bucket(s)"
     assert h["detail"] == "mybucket"
 
 
@@ -59,4 +59,4 @@ def test_scans_saved_before_the_field_still_count_right():
     results = {"cloud_buckets": [{"value": "a.s3.amazonaws.com/x"}, {"value": "a.s3.amazonaws.com/y"},
                                  {"value": "storage.googleapis.com/b"}]}
     [h] = [h for h in compute_highlights(results, "acme.fr") if h["category"] == "cloud_buckets"]
-    assert h["title"] == "2 cloud bucket(s) referenced"
+    assert h["title"] == "2 cloud bucket(s)"

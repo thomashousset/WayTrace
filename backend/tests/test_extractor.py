@@ -710,7 +710,8 @@ class TestComputeHighlights:
         assert "category" in h
         assert "title" in h
         assert "detail" in h
-        assert "pivot_tip" in h
+        # What was found, not what to do with it.
+        assert "pivot_tip" not in h
 
     def test_github_repos_are_pivot(self):
         results = {cat: [] for cat in ALL_CATEGORIES}

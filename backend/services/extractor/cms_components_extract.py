@@ -181,10 +181,8 @@ CATEGORY = CategorySpec(
     rules=(
         # The title counted the components without a version too: most of them.
         Rule("PIVOT", "{count} CMS component version(s)",
-             "Look each version up in the vendor's changelog and in the advisories published for it: the dates "
-             "say how long it was exposed", where=lambda item: bool(item.get("version")), key="pivot.cms_components"),
+             where=lambda item: bool(item.get("version")), key="pivot.cms_components"),
         Rule("CONTEXT", "{count} CMS component(s) without a version",
-             "The plugins and themes the site ran: the dates say when each came and went",
              where=lambda item: not item.get("version"), key="context.cms_components"),
     ),
 )

@@ -140,16 +140,15 @@ def test_dynamic_cap_large_domain():
 
 
 def test_cap_enforced_large_site():
-    """Without explicit cap or quick depth, all snapshots are returned."""
+    """Without explicit cap, full returns all snapshots, standard 50 a year."""
     snaps = []
     # 600 unique URL paths x 3 timestamps each = 1800 snapshots
     for i in range(600):
         for year in (2019, 2020, 2021):
             ts = f"{year}0601120000"
             snaps.append(_make_snapshot(ts, f"https://example.com/page{i}"))
-    result = filter_snapshots(snaps)
-    # No cap applied for standard depth → all 1800 returned
-    assert result["snapshots_selected"] == 1800
+    assert filter_snapshots(snaps, ScanConfig(depth="full"))["snapshots_selected"] == 1800
+    assert filter_snapshots(snaps)["snapshots_selected"] == 150
 
 
 def test_small_domain_scanned_fully():
@@ -331,7 +330,8 @@ def test_config_date_range():
 
 
 def test_depth_quick_fewer_snapshots():
-    """Quick depth should cap at 500; standard returns all."""
+    """Quick depth should cap at 500; standard returns all of these, twelve a
+    year being under its fifty."""
     snaps = []
     # 600 unique snapshots, each with a unique URL and timestamp
     for i in range(600):
@@ -348,7 +348,8 @@ def test_depth_quick_fewer_snapshots():
 
 
 def test_depth_full_more_snapshots():
-    """Full and standard depth both return all unique content."""
+    """Under fifty captures a year, standard and full both return all unique
+    content."""
     snaps = []
     for i in range(10):
         for year in range(2018, 2024):
@@ -365,6 +366,41 @@ def test_depth_full_more_snapshots():
     result_full = filter_snapshots(snaps, ScanConfig(depth="full"))
     # Both depths return all unique content
     assert result_full["snapshots_selected"] == result_std["snapshots_selected"]
+
+
+def test_standard_reads_fifty_captures_a_year_as_the_interface_does():
+    """The same word gave two scans: Standard read 50 captures a year at most
+    in the interface, every capture up to the ceiling on the command line and
+    in the API."""
+    snaps = [_make_snapshot(f"{year}{month:02d}{day:02d}120000", f"https://example.com/p{month}-{day}")
+             for year in (2019, 2020) for month in range(1, 13) for day in range(1, 11)]
+    snaps += [_make_snapshot(f"2021{month:02d}01120000", "https://example.com/") for month in (1, 6, 12)]
+
+    standard = filter_snapshots(snaps, ScanConfig(depth="standard"))["selected"]
+    by_year = {}
+    for s in standard:
+        by_year[s["timestamp"][:4]] = by_year.get(s["timestamp"][:4], 0) + 1
+    assert by_year == {"2019": 50, "2020": 50, "2021": 3}
+    # The period the site was archived stays the period read.
+    assert (standard[0]["timestamp"], standard[-1]["timestamp"]) == (snaps[0]["timestamp"], snaps[-1]["timestamp"])
+    assert filter_snapshots(snaps, ScanConfig())["snapshots_selected"] == 103      # the default
+    assert filter_snapshots(snaps)["snapshots_selected"] == 103                    # a scan sent without options
+    assert filter_snapshots(snaps, ScanConfig(depth="full"))["snapshots_selected"] == 243
+    # A size asked for is the size read, as before.
+    assert filter_snapshots(snaps, ScanConfig(depth="standard", cap=200))["snapshots_selected"] == 200
+
+
+def test_standard_spreads_its_fifty_captures_over_the_year():
+    """Picked by path score, the fifty captures of a year with more than fifty
+    pages were the first of each page: all of them in January."""
+    snaps = [_make_snapshot(f"{year}{month:02d}{1 + i % 28:02d}120000", f"https://example.com/p{i}")
+             for year in (2019, 2020) for month in range(1, 13) for i in range(80)]
+    snaps.sort(key=lambda s: s["timestamp"])
+    by_month = {}
+    for s in filter_snapshots(snaps, ScanConfig())["selected"]:
+        by_month[s["timestamp"][:6]] = by_month.get(s["timestamp"][:6], 0) + 1
+    assert sorted(by_month) == [f"{year}{month:02d}" for year in (2019, 2020) for month in range(1, 13)]
+    assert sum(by_month.values()) == 100 and max(by_month.values()) <= 5
 
 
 def test_config_none_backward_compatible():

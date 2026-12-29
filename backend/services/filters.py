@@ -274,6 +274,21 @@ def _with_both_ends(selected: list[dict], picked: list[dict]) -> list[dict]:
     return picked
 
 
+# The captures a year the 'standard' depth reads at most, as the Standard of
+# the interface does (SCOPE_DEPTHS in frontend/app.js).
+_STANDARD_PER_YEAR = 50
+
+
+def _by_year_at_most(selected: list[dict], most: int) -> list[dict]:
+    """At most *most* snapshots of each calendar year, evenly spaced through
+    the year as the interface spaces them (_scopeEvenlySpaced), its first and
+    last kept. By path score, fifty pages of a year all came from January."""
+    years: dict[str, list[dict]] = {}
+    for snap in selected:                 # in time order
+        years.setdefault(snap["timestamp"][:4], []).append(snap)
+    return [s for y in sorted(years) for s in _evenly_spaced(years[y], most)]
+
+
 def _allocate_budget_by_year(
     selected: list[dict], cap: int, floor: int = _YEAR_FLOOR
 ) -> list[dict]:
@@ -448,10 +463,15 @@ def filter_snapshots(snapshots: list[dict], config: ScanConfig | None = None,
         selected = deduped
 
     cap = None
+    depth = config.depth if config is not None else "standard"
     if config and config.cap is not None:
         cap = config.cap
-    elif config and config.depth == "quick":
+    elif depth == "quick":
         cap = 500
+    elif depth == "standard":
+        # What Standard reads in the interface. The same word read every
+        # capture up to the ceiling here, on the command line and in the API.
+        selected = _by_year_at_most(selected, _STANDARD_PER_YEAR)
     elif is_max_mode:
         # 'max' depth: keep everything up to its upper bound.
         cap = _MAX_DEPTH_CAP

@@ -96,13 +96,13 @@ _TEMPLATE_FIELD_RE = re.compile(r"\{([a-z_]+)\}")
 class Rule:
     """One highlight of a category: the findings it covers (``where``), the
     level it gives them, an English title (``{count}`` is their number), a
-    few values as detail, what to do with them, and its key: stable from one
-    version to the next, ``<level>.<category>[.<what>]``, what an interface
-    translates the highlight by (its one param is ``count``)."""
+    few values as detail, and its key: stable from one version to the next,
+    ``<level>.<category>[.<what>]``, what an interface translates the
+    highlight by (its one param is ``count``). It says what was found, not
+    what to do with it."""
 
     level: str
     title: str
-    tip: str
     where: Callable[[dict], bool] | None = None
     detail: Callable[[list[dict]], str] | None = None
     key: str = ""

@@ -1406,7 +1406,8 @@ async def list_recent_scans(limit: int = 50, before: str | None = None,
         # are purged every hour), so the index on expires_at selects nothing
         # and costs a sort. The plus keeps the planner off it: the listing
         # then walks idx_jobs_created, newest first, and stops at `limit`.
-        sql = ("SELECT url_id, domain, status, is_published, created_at, completed_at"
+        # expires_at: My scans says the day each one is deleted.
+        sql = ("SELECT url_id, domain, status, is_published, created_at, completed_at, expires_at"
                " FROM jobs WHERE +expires_at > ?")
         params: list = [now]
         if before and before_id:

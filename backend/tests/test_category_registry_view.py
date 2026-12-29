@@ -28,8 +28,9 @@ def _fr() -> str:
 def test_the_personal_categories_stay_out_while_the_setting_is_off():
     shown = _fn("_catChoicesShown")
     assert "CAT_META[c] && CAT_META[c].personal" in shown
-    # The scope page, the first-run wizard and the settings page all filter.
-    assert APP.count("_catChoicesShown(") >= 4
+    # The scope page and the settings page both filter (the first-run wizard
+    # no longer lists the categories).
+    assert APP.count("_catChoicesShown(") >= 3
     assert "flat.personal_data_categories" in _fn("_initScopeCats")
     assert "_cfgFlat.personal_data_categories" in APP
     # In a report, one only counts when it has findings.
@@ -40,7 +41,7 @@ def test_the_registry_order_breaks_the_ties():
     assert "REPORT2_SCOPE.indexOf(a) - REPORT2_SCOPE.indexOf(b)" in _fn("renderReport2")
 
 
-def test_every_highlight_key_has_its_french_title_and_tip():
+def test_every_highlight_key_has_its_french_title():
     sys.path.insert(0, str(ROOT / "backend"))
     from services.extractor.highlights import HIGHLIGHT_KEYS
     from services.extractor.registry import REGISTRY
@@ -54,7 +55,6 @@ def test_every_highlight_key_has_its_french_title_and_tip():
         m = re.search(r"'hl\." + re.escape(key) + r"':\s*\"((?:[^\"\\]|\\.)*)\"", fr)
         assert m, key
         assert set(re.findall(r"\{(\w+)\}", m.group(1))) == set(re.findall(r"\{(\w+)\}", english)), key
-        assert f"'hl.{key}.tip':" in fr, key
 
 
 def test_the_common_crawl_banner_is_for_a_scan_that_reads_it():

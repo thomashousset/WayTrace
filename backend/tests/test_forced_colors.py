@@ -37,7 +37,7 @@ def test_the_bars_and_the_marks_keep_their_drawing():
     _, block = _forced()
     kept = re.search(r"([^{}]*\.glyph[^{}]*)\{\s*forced-color-adjust: none;\s*\}", block)
     assert kept
-    for part in (".yr i", ".glyph", ".shape", ".trace", ".tl-bar i", ".r2-density i", ".sc-key i"):
+    for part in (".yr i", ".glyph", ".shape", ".trace", ".tl-bar i", ".r2-density i", ".sc-key i", ".st-mark::before"):
         assert part in kept.group(1), part
     # The marks of the states in colours of the system, whatever the theme.
     for token in ("--state-present", "--state-absent", "--state-removed"):
@@ -51,3 +51,23 @@ def test_the_end_of_a_removed_trace_stays_a_ring():
     assert re.search(r"\.trace\.is-removed \.trace-b \{[^}]*background: var\(--row-bg, var\(--bg\)\)", CSS)
     _, block = _forced()
     assert re.search(r"\.trace\.is-removed \.trace-b \{\s*background: Canvas;\s*\}", block)
+
+
+def test_what_is_chosen_or_open_is_outlined_in_forced_colours():
+    """The tint of a category chosen, of a classement pressed and of the line
+    a detail is open on is painted over with the page."""
+    _, block = _forced()
+    rule = re.search(r"([^{}]*\.r2-rlink\.on[^{}]*)\{([^}]*)\}", block)
+    assert rule, "the rule of what is chosen"
+    for part in (".r2-rall.on", '.btn[aria-pressed="true"]', ".r2-row:is(.is-open, .was-open) > td"):
+        assert part in rule.group(1), part
+    assert "outline: 2px solid Highlight" in rule.group(2)
+
+
+def test_a_404_is_hollow_and_the_cells_of_the_timeline_take_one_hue():
+    """A 200 and a 404 differed by their lightness alone; the cells of the
+    timeline by the colour of their year and their count at once."""
+    gone = re.search(r"\.sfz \.trace-in > \.sf-gone, \.u-key \.sf-gone \{([^}]*)\}", CSS).group(1)
+    assert "background: none" in gone and "inset 0 0 0 1.5px var(--state-removed)" in gone
+    cell = re.search(r"\n\s*\.r2-density i \{([^}]*)\}", CSS).group(1)
+    assert "var(--trace) var(--o)" in cell and "var(--f)" not in cell

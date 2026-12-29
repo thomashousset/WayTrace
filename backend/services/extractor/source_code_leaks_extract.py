@@ -207,11 +207,9 @@ CATEGORY = CategorySpec(
     extract=extract_source_code_leaks,
     rules=(
         Rule("LEAK", "{count} block(s) of server code served unprocessed",
-             "The server sent its source instead of running it: the archived copy shows its credentials, paths "
-             "and data sources", where=_is_leak,
+             where=_is_leak,
              key="leak.source_code_leaks"),
         Rule("PIVOT", "{count} server-side include(s) left unprocessed",
-             "Each names a file on the server; its path shows the layout of the site",
              where=lambda item: not _is_leak(item), key="pivot.source_code_leaks.includes"),
     ),
     run_first=True,

@@ -64,31 +64,60 @@ async def home_what_is_typed(p):
     p.check(ACME in await p.hash(), "an address pasted whole gives its domain")
 
 
+# What the home page shows, each time it changes, from its first frame: 1 the
+# example of a report, 2 the scans, 3 both.
+_FRAMES = r"""() => { const rec = window.__frames = [], t0 = performance.now(), seen = e => !!e && e.checkVisibility({ visibilityProperty: true });
+  const tick = () => { const s = (seen(document.querySelector('.home-ex')) && !!document.querySelector('#home-strata .strata') ? 1 : 0) + (seen(document.getElementById('home-scans')) ? 2 : 0);
+    if (rec[rec.length - 1] !== s) rec.push(s); if (performance.now() - t0 < 5000) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); }"""
+
+
+async def frames(p, route: str, ready: str) -> list[int]:
+    """Open *route* afresh and say what the home page showed until *ready* was there."""
+    added = await p.tab.firefox.send("script.addPreloadScript", {"functionDeclaration": _FRAMES, "contexts": [p.tab.context]})
+    try:
+        await p.type_address(route)
+        await p.see(ready)
+        await p.pause(0.5)
+        return await p.js("window.__frames")
+    finally:
+        await p.tab.firefox.send("script.removePreloadScript", {"script": added["script"]})
+
+
 @journey(langs=("en", "fr"))
-async def home_version(p):
-    """What is new opens from its badge, by any means, and closes."""
-    await p.open("/")
-    await p.click(".home-ver-btn")
-    p.check(await p.count("#home-ver-pop li"), "a press on the badge shows what is new")
-    p.check(await p.attr(".home-ver-btn", "aria-expanded") == "true", "the badge says it is open")
-    await p.click("#home-sample-h")
-    p.check(not await p.count("#home-ver-pop li"), "a press elsewhere closes it")
-    p.check(await p.attr(".home-ver-btn", "aria-expanded") == "false", "the badge says it is closed")
-    if not p.phone:
-        await p.hover(".home-ver-btn")
-        p.check(await p.count("#home-ver-pop li"), "the mouse over the badge shows what is new")
-        await p.hover(".home-title")
-        p.check(not await p.count("#home-ver-pop li"), "and hides it when it leaves")
-    await p.run("() => document.querySelector('.home-ver-btn').focus()")
-    await p.press("Enter")
-    p.check(await p.count("#home-ver-pop li"), "Enter on the badge shows what is new")
-    await p.press("Escape")
-    p.check(not await p.count("#home-ver-pop li"), "Escape hides it")
-    await p.click(".home-ver-btn")
-    if not await p.count(".hv-all"):
-        await p.click(".home-ver-btn")
-    await p.click(".hv-all")
-    p.check(await p.view() == "view-changelog", "the last line leads to the whole list")
+async def home_with_scans_shows_them(p):
+    """An instance that has scanned: its scans under the field, on the first screen of a phone too, and no example, not even before they came."""
+    seen = await frames(p, "/", "#home-scans .home-scan")
+    p.check(1 not in seen and 3 not in seen, f"the example of a report was shown before the scans came: {seen}")
+    p.check(not await p.count("#home-strata .strata, #home-sample-rows tr"), "no example of a report")
+    await ends_above_the_foot(p)
+    p.check(await p.count("#home-try-link"), "the sample report is still offered")
+    p.check(not await p.count(".home-ver-btn"), "the version is at the foot of the page only")
+    bottom = await p.js("Math.round(document.querySelector('#home-scans .home-scan').getBoundingClientRect().bottom)")
+    p.check(bottom <= await p.js("innerHeight"), f"the first scan is on the first screen, not at {bottom}px")
+    await p.shot("scans")
+    await p.click("#home-scans .home-sec-link")
+    await p.see("#view-history.active #my-scans .hist-row")
+
+
+@journey(langs=("en", "fr"), state="empty")
+async def home_without_scans_shows_the_example(p):
+    """An instance that has not scanned yet: the example of a report, once it is known that there is no scan, and no empty list."""
+    seen = await frames(p, "/", "#home-sample-rows tr")
+    p.check(seen[-1] == 1 and 2 not in seen, f"what the page showed: {seen}")
+    await p.see("#home-strata .strata")
+    p.check(not await p.count("#home-scans"), "no list of scans")
+    await ends_above_the_foot(p)
+    await p.click(".home-foot a[href='#/changelog']")
+    p.check(await p.view() == "view-changelog", "what is new is reached from the foot of the page")
+
+
+async def ends_above_the_foot(p) -> None:
+    """The line at the end of every page, above the foot of the home page, which does not say it again."""
+    order = await p.js("(a => a ? a.getBoundingClientRect().bottom <= document.querySelector('.home-foot').getBoundingClientRect().top : null)(document.getElementById('wt-ask'))")
+    p.check(order is True, f"the line at the end comes above the foot: {order}")
+    p.check(await p.count("#wt-ask a[href*='github.com']"), "the star is asked on the home page too")
+    p.check(not await p.count(".home-foot [onclick]"), "the foot does not ask again what the line asks")
 
 
 @journey(sizes=("phone",), langs=("en", "fr"))
@@ -157,3 +186,64 @@ async def quick_second_navigation(p):
     await p.until("document.querySelector('.view.active').id === 'view-home'", "the home page")
     await p.look()
     p.check(not await p.count("#toast.show"), "no message")
+
+
+# Where a brief message is, in the window, against what is read: the bar of a
+# report, and each line of it that shows under the bar of the site.
+_TOAST = """() => { const box = e => e.getBoundingClientRect(), t = box(document.getElementById('toast')), nav = box(document.querySelector('.navbar'));
+  const under = e => { const r = box(e), top = Math.max(r.top, nav.bottom); return top < r.bottom && top < t.bottom && t.top < r.bottom && r.left < t.right && t.left < r.right; };
+  return { shown: document.getElementById('toast').classList.contains('show'), box: [t.left, t.top, t.right, t.bottom].map(Math.round), nav: Math.round(nav.bottom),
+    covered: [...document.querySelectorAll('.rp-query, #r2-main .r2-row')].filter(__bench.shown).filter(under).map(__bench.name).slice(0, 2) }; }"""
+
+
+async def brief_message(p, said: str) -> None:
+    """A value copied in the middle of a report scrolled: the message says it on the bar of the site, over nothing read."""
+    await p.run("() => window.scrollTo(0, 700)")
+    await p.pause(0.3)
+    await p.run("""() => [...document.querySelectorAll('#r2-main .r2-row button.r2-copy')].find(b => { const r = b.getBoundingClientRect(); return r.top > innerHeight / 3 && r.bottom < innerHeight * 2 / 3; }).click()""")
+    await p.until("document.getElementById('toast').classList.contains('show')", "the message")
+    where = await p.run(_TOAST)
+    await p.pause(0.4)              # its fade in, for the picture
+    await p.shot(f"message-{said}")
+    p.check(where["shown"] and not where["covered"] and where["box"][3] <= where["nav"] and where["box"][0] >= 0, f"{said}: the message at {where['box']} covers {where['covered']}")
+
+
+_WIDTHS = (360, 390, 768, 1024, 1280, 1440)
+_RIGHT = "c => Math.max(0, ...[...document.querySelectorAll(c)].filter(__bench.shown).map(e => Math.round(e.getBoundingClientRect().right)))"
+# The lines of My scans where the day of the deletion runs under the drawing of the scan.
+_UNDER = """() => { const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return [...document.querySelectorAll('#my-scans .hist-t tr')].filter(tr => { const e = tr.querySelector('.hist-exp'), o = tr.querySelector('td.c-outline > *');
+    return e && o && hit(e.getBoundingClientRect(), o.getBoundingClientRect()); }).length; }"""
+
+
+@journey(langs=("en", "fr"), sizes=("desktop",))
+async def home_and_my_scans_at_every_width(p):
+    """At 360, 390, 768, 1024, 1280 and 1440px: the scans under the field on the first screen, the day each scan is deleted, the list of the terms before its form, a brief message over nothing read, the line at the end of a page."""
+    for width in _WIDTHS:
+        await p.tab.firefox.send("browsingContext.setViewport", {"context": p.tab.context, "viewport": {"width": width, "height": 800}})
+        await p.type_address("/")
+        await p.see("#home-scans .home-scan")
+        bottom = await p.js("Math.round(document.querySelector('#home-scans .home-scan').getBoundingClientRect().bottom)")
+        p.check(bottom <= 800, f"{width}px: the first scan ends at {bottom}px, under the first screen")
+        if width < 640:
+            # The domain names the line: a long state takes two lines, not its room.
+            room = await p.js("Math.round(document.querySelector('#home-scans td.c-dom').getBoundingClientRect().width)")
+            p.check(room >= width - 210, f"{width}px: the domain has {room}px")
+        await p.shot(f"home-{width}")
+        await p.type_address("/history")
+        await p.see("#my-scans .hist-t .hist-exp")
+        right = await p.run(_RIGHT, "#my-scans .hist-exp, #my-scans .myscans-del")
+        p.check(right <= width, f"{width}px: the day of the deletion or its button ends at {right}px")
+        under = await p.run(_UNDER)
+        p.check(not under, f"{width}px: on {under} lines the day of the deletion runs under the drawing")
+        await p.shot(f"history-{width}")
+        await p.type_address("/terms")
+        await p.see("#view-terms.active #tm-in")
+        await p.type_address("/s/{report}")
+        await p.see("#r2-main .r2-row")
+        await brief_message(p, f"{width}px")
+        await p.run("() => window.scrollTo(0, document.body.scrollHeight)")
+        await p.see("#wt-ask .btn-link")
+        right = await p.run(_RIGHT, "#wt-ask > *")
+        p.check(right <= width, f"{width}px: the line at the end of the report ends at {right}px")
+        await p.shot(f"report-end-{width}")

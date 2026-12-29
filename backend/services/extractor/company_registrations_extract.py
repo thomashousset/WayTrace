@@ -167,7 +167,6 @@ CATEGORY = CategorySpec(
     extract=extract_company_registrations,
     rules=(
         Rule("PIVOT", "{count} company number(s) in a European register",
-             "Look the company up in the register of its country: directors, address, former names",
              key="pivot.company_registrations"),
     ),
 )

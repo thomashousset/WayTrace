@@ -8,6 +8,7 @@ Nothing caught either, because contrast is invisible until someone measures it.
 These read the real stylesheet, so a future palette edit is checked by the same
 numbers rather than by eye.
 """
+import colorsys
 import re
 from pathlib import Path
 
@@ -232,3 +233,31 @@ def test_the_toast_label_is_readable_on_the_toast(palette, name):
     assert fg, "the toast label must follow the palette, not a fixed colour"
     r = contrast(palette[fg.group(1)], palette[bg])
     assert r >= AA_NORMAL, f"{name}: toast label {fg.group(1)} on {bg} = {r:.2f}"
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_no_colour_of_the_palette_is_yellow(palette, name):
+    """The scale goes from violet to orange by way of green, and the rest has
+    no hue of its own. The mark of a word found, the callouts and the banner
+    of a long queue were yellow, and olive or mustard in the dark face."""
+    yellow = []
+    for token, value in palette.items():
+        r, g, b = (int(value[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        h, _, s = colorsys.rgb_to_hls(r, g, b)
+        if s > .15 and 38 <= h * 360 <= 75:
+            yellow.append(f"{token} {value}")
+    assert not yellow, f"{name}: " + ", ".join(yellow)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_a_word_found_reads_on_its_mark(palette, name):
+    _check(palette, name, [("--text", "--mark")], AA_NORMAL)
+
+
+@pytest.mark.parametrize("palette,name", BOTH)
+def test_a_warning_is_never_paler_than_the_text_it_stands_for(palette, name):
+    """Without a hue, the line that says why a scan cannot start took the ink
+    of secondary text: paler than the ordinary line it replaces, and the same
+    as the legal notice under it."""
+    for bg in SURFACES + ("--warn-soft",):
+        assert contrast(palette["--warn"], palette[bg]) >= contrast(palette["--text"], palette[bg]), f"{name}: --warn on {bg}"

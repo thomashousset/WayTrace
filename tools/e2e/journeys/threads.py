@@ -23,8 +23,11 @@ async def cards_from_the_list_to_one(p):
     p.check(await p.count("#r2-main .cd-row") > 20, "the cards of the report")
     await p.covered("#r2-main")
     await _type_of(p, "person")
-    await p.fill("#r2-main input[type=search]", "grant")
+    # The field of the bar: the same one in every view.
+    p.check(not await p.count("#r2-main input[type=search]"), "no field of their own")
+    await p.fill("#r2-filter", "grant")
     await p.until("document.querySelectorAll('#cd-list .cd-row').length === 1", "one card has these words")
+    await p.until("location.hash.includes('q=grant')", "the words are in the address")
     await p.click("#cd-list .cd-name")
     await p.see("#r2-main .cd-mem .cd-row")
     p.check("Oliver Grant" in await p.text("#cd-h"), "the card of Oliver Grant")
@@ -58,7 +61,7 @@ async def cards_the_reader_decides(p):
     await p.reload()
     p.check(await p.count("#cd-list .cd-pairs .cd-row") < n, "the decision is kept")
     # The two are on one card, found by the name of either.
-    await p.open("/s/{report}?view=cards&cf=" + quote(name))
+    await p.open("/s/{report}?view=cards&q=" + quote(name))
     await p.click("#cd-list .cd-name")
     await p.see("#r2-main .cd-mem .cd-how", p.say("Your decision", "Votre décision"))
     await p.click("#r2-main .cd-mem [data-fk^='cds:']")
@@ -127,17 +130,17 @@ async def watched_terms_in_a_file(p):
     name, body = await p.download(p.click("#view-terms button", p.say("Export", "Exporter")))
     p.check("Jeanne Martin" in body.decode(), f"{name} has the term")
     await p.click("[data-fk='tm-ask:all']")
-    await p.click("#tm-body .tm-ask button")
+    await p.click("#tm-more .tm-ask button")
     await p.gone("#tm-body .tm-list tbody tr", "Jeanne Martin")
     await p.give_file("#view-terms input[type=file]", p.tab.firefox.downloads / name)
     await p.see("#tm-body .tm-list tbody tr", "Jeanne Martin")
     await p.open("/s/{report}?q=level%3Aleak")
-    await p.click("#r2-saved > summary")
-    await p.see("#r2-saved[open] .tm-keep")
-    await p.fill("#r2-saved .tm-keep input", "Leaks")
-    await p.click("#r2-saved .tm-keep button")
+    await p.click("#r2-qmenu > summary")
+    await p.see("#r2-qmenu[open] .tm-keep")
+    await p.fill("#r2-qmenu .tm-keep input", "Leaks")
+    await p.click("#r2-qmenu .tm-keep button")
     await p.open("/terms")
-    await p.see("#tm-body", "Leaks")
+    await p.see("#tm-more .tm-list", "Leaks")
 
 
 @journey(essential=True, langs=("en", "fr"), own=True)
@@ -191,7 +194,8 @@ async def a_scan_saved_then_opened(p):
         await p.click("#finding-drawer .tl-close-btn")
     total = await p.js("allFindings.length")
     await p.click("#v2-download-btn")
-    await p.click("#v2-export-menu button[onclick*='ScanArchive.save']")
+    await p.click("#exp-format-group label:has(input[value=archive])")
+    await p.click("#export-drawer .exp-footer .btn-primary")
     await p.see("#archive-drawer.open #arc-case")
     p.check(not await p.js("document.getElementById('arc-case').checked"), "the case file is not taken by itself")
     await p.covered("#archive-drawer")
@@ -248,9 +252,12 @@ async def the_sample(p):
     for tab in ("cards", "activity", "urls", "text", "changes", "marks", "cats"):
         await p.click(f"#r2-vbtn-{tab}")
         p.check(await p.count("#res-meta .demo-note"), f"{tab}: said to be invented")
-        links = await p.run("() => [...document.querySelectorAll('#view-results a[href]')].map(a => a.getAttribute('href')).filter(h => /web\\.archive\\.org\\/web\\/\\d/.test(h)).slice(0, 3)")
+        # Not a capture, and not the archive itself at the head of the report.
+        links = await p.run("() => [...document.querySelectorAll('#view-results a[href]')].filter(a => /web\\.archive\\.org\\/web\\/\\d/.test(a.getAttribute('href')) || (a.closest('#res-meta') && /web\\.archive\\.org/.test(a.getAttribute('href')))).map(a => a.getAttribute('href')).slice(0, 3)")
         p.check(not links, f"{tab}: no link to an archive that never had it: {links}")
-    p.check(await p.run("() => !document.querySelector(\"#v2-export-menu [onclick*='ScanArchive']\")"), "the sample is not offered as an archive")
+    await p.click("#v2-download-btn")
+    p.check(await p.count("#exp-format-group input[value=html]") and not await p.count("#exp-format-group input[value=archive]"), "the sample is not offered as an archive")
+    await p.click("#export-drawer .tl-close-btn")
     # A capture opens here, and says that it is one of the sample.
     await p.open("/s/demo?q=cat%3Aconnection_strings")
     await p.open_row()
@@ -260,16 +267,37 @@ async def the_sample(p):
 
 @journey(langs=("en", "fr"), sizes=("desktop",))
 async def the_tabs_and_the_bar_at_every_width(p):
-    """The views of the report and the bar at the top, from a phone to a wide screen: nothing over another, the open view on screen."""
-    for width in (390, 640, 820, 1024, 1280, 1440):
+    """The views of the report and the bar at the top, from a phone to a wide screen: nothing over another, every view on screen, one field."""
+    for width in (360, 390, 768, 1024, 1280, 1440):
         await p.tab.firefox.send("browsingContext.setViewport", {"context": p.tab.context, "viewport": {"width": width, "height": 900}})
         await p.type_address("/s/{report}?view=marks".replace("{report}", p.ids["report"]))
         await p.see("#r2-vbtn-marks.active")
-        at = await p.run("""() => { const r = document.getElementById('r2-vbtn-marks').getBoundingClientRect(), q = document.querySelector('.nav-search'), s = q && q.checkVisibility() ? document.querySelector('#domain-input') : null;
+        at = await p.run("""() => { const q = document.querySelector('.nav-search'), s = q && q.checkVisibility() ? document.querySelector('#domain-input') : null;
           const over = []; const all = [...document.querySelectorAll('.navbar a, .navbar button, .navbar input, .r2-views button')].filter(e => __bench.shown(e)).map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width > 2);
           for (const [a, x] of all) for (const [b, y] of all) if (a !== b && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 && a.closest('.navbar') === b.closest('.navbar')) over.push(a.id + ' ' + b.id);
-          return { on: r.left >= -1 && r.right <= innerWidth + 1, over, cut: s ? s.clientWidth < 130 : false }; }""")
-        p.check(at["on"], f"{width}px: the open view is on screen")
+          const off = [...document.querySelectorAll('.r2-views .r2-vbtn')].filter(b => { const r = b.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || !__bench.shown(b); }).map(b => b.id);
+          return { off, over, cut: s ? s.clientWidth < 130 : false, field: !!s, find: __bench.words(document.getElementById('nav-find')) }; }""")
+        p.check(not at["off"], f"{width}px: every view is on screen: {at['off']} is not")
         p.check(not at["over"], f"{width}px: one over the other: {at['over'][:3]}")
         p.check(not at["cut"], f"{width}px: no room in the search field")
+        # The report has its field: the one to scan a domain waits behind a button that says so.
+        p.check(not at["field"] and at["find"] == p.say("Scan", "Analyser"), f"{width}px: the bar at the top shows {at}")
+        right = await p.js("Math.max(...[...document.querySelectorAll('.navbar a, .navbar button')].filter(e => __bench.shown(e)).map(e => Math.round(e.getBoundingClientRect().right)))")
+        p.check(right <= width, f"{width}px: the bar at the top ends at {right}px")
         await p.shot(str(width))
+        # Every view at that width: the same bar, in the same place, within the screen.
+        where = None
+        for view in ("cats", "cards", "text", "changes", "urls", "activity"):
+            await p.click(f"#r2-vbtn-{view}")
+            await p.see(f"#r2-vbtn-{view}.active")
+            bar = await p.run("""() => ['#r2-filter', '#r2-qmenu', '#r2-saved', '#r2-period', '#r2-display'].map(c => { const r = document.querySelector(c).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - document.getElementById('r2-query').getBoundingClientRect().top), Math.round(r.right)]; })""")
+            p.check(all(r <= width for _, _, r in bar), f"{width}px, {view}: the bar ends within the screen: {bar}")
+            p.check(where is None or bar == where, f"{width}px, {view}: the bar moved: {bar} after {where}")
+            where = bar
+            if width in (360, 1024) and view in ("cards", "urls"):
+                await p.shot(f"{width}-{view}")
+    await p.click("#nav-find")
+    await p.see(".navbar.is-finding .nav-input")
+    p.check(await p.js("document.activeElement.id") == "domain-input", "its button opens the field to scan a domain")
+    await p.press("Escape")
+    p.check(not await p.count(".navbar.is-finding") and await p.js("document.activeElement.id") == "nav-find", "Escape folds it again")

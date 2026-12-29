@@ -171,14 +171,115 @@ page.done({ line: page.text('scope-estimate'), off: page.el('scope-launch-btn').
 
 
 @needs_node
-def test_the_waiting_sentence_goes_when_the_archive_has_answered():
+def test_recommended_is_said_of_the_most_complete_depth_within_reach():
+    """Under a ceiling that Standard passes, "recommended" stayed on Standard,
+    greyed out, while Quick was ticked and said nothing."""
     out = _page("""
-page.run("patienceStart(document.getElementById('scope-patience'), 'scope', () => true)");
-const before = page.el('scope-patience').hidden;
-page.run('_scopeLoadingOff()');
-page.done({ before, after: page.el('scope-patience').hidden });
+const reco = () => [...page.el('scope-depth-rows').children].map(r => r.querySelector('.d-reco').hidden ? 0 : 1).join('');
+const out = {};
+for (const cap of [3000, 100, 10]) { page.run('_scopeCap = ' + cap + '; _applyBestDensity()'); out[cap] = [reco(), page.run('scopeDensityIdx')]; }
+page.done(out);
 """)
-    assert out["after"] is True
+    assert out == {"3000": ["010", 4], "100": ["100", 2], "10": ["000", 0]}
+
+
+@needs_node
+def test_the_page_opens_on_the_depth_last_launched_when_it_fits():
+    """An analyst who always wants Full ticked it again on every scan. The
+    depth of the last launch is kept in this browser; above the ceiling, the
+    page opens on the recommended one."""
+    out = _page("""
+const out = {};
+page.run("localStorage.setItem('wt_scope_depth', 'quick'); _applyBestDensity(true)"); out.kept = page.run('scopeDensityIdx');
+page.run("localStorage.setItem('wt_scope_depth', 'full'); _scopeCap = 300; _applyBestDensity(true)"); out.over = page.run('scopeDensityIdx');
+page.run("_scopeCap = 3000; _applyBestDensity()"); out.button = page.run('scopeDensityIdx');
+page.done(out);
+""")
+    assert out == {"kept": 2, "over": 4, "button": 4}
+
+
+@needs_node
+@pytest.mark.parametrize("fallback,kept", [(False, "full"), (True, None)])
+def test_a_launch_keeps_its_depth(fallback, kept):
+    # A page that could not read the index chose no depth: nothing is kept.
+    out = _run(f"""(async () => {{
+const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{ fetch: async () => ({{ ok: true, status: 200, json: async () => ({{ url_id: 'u1' }}) }}) }});
+{SETUP}
+page.run('scopePickDepth(5); scopeFallback = {str(fallback).lower()}');
+await page.run('launchScopedScan()');
+page.done({{ kept: page.win.localStorage.getItem('wt_scope_depth') }});
+}})();""")
+    assert out == {"kept": kept}
+
+
+@needs_node
+def test_a_depth_the_ceiling_imposed_is_not_kept():
+    """A site above the ceiling opens on Quick, which nobody picked. Kept at
+    its launch, it opened every domain after it on Quick, where Standard fit
+    and was recommended: only a depth picked on the page is kept."""
+    out = _run(f"""(async () => {{
+const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(APP_PATH))}, {{ fetch: async () => ({{ ok: true, status: 200, json: async () => ({{ url_id: 'u1' }}) }}) }});
+{SETUP}
+const out = {{}};
+page.run("localStorage.setItem('wt_scope_depth', 'full'); _scopeCap = 100; _applyBestDensity(true)");
+out.big_opens_on = page.run('scopeDensityIdx');
+await page.run('launchScopedScan()');
+out.kept = page.win.localStorage.getItem('wt_scope_depth');
+page.run("_scopeCap = 3000; _applyBestDensity(true)");
+out.next_opens_on = page.run('scopeDensityIdx');
+page.done(out);
+}})();""")
+    assert out == {"big_opens_on": 2, "kept": "full", "next_opens_on": 5}
+
+
+@needs_node
+def test_the_waiting_line_goes_when_the_archive_has_answered():
+    out = _page("""
+page.run("_scopeWaitStart('a.example')");
+page.el('scope-elapsed').textContent = '12 s';
+page.run('_scopeLoadingOff()');
+page.done({ shown: page.el('scope-loading').style.display, seconds: page.text('scope-elapsed'), timer: page.run('_scopeWaitTimer') });
+""")
+    assert out == {"shown": "none", "seconds": "", "timer": None}
+
+
+@needs_node
+@pytest.mark.parametrize("source,lang,said", [
+    ("wayback", "en", "Archive.org is listing the captures of this domain: from a few seconds to two minutes at most."),
+    ("both", "fr", "Archive.org dresse la liste des captures de ce domaine : de quelques secondes à deux minutes au plus."),
+    ("commoncrawl", "en", "Common Crawl is listing the captures of this domain."),
+    ("commoncrawl", "fr", "Common Crawl dresse la liste des captures de ce domaine."),
+])
+def test_the_wait_names_the_archive_asked(source, lang, said):
+    """Common Crawl alone asks archive.org nothing, and reads its index for
+    a time of its own: the line named archive.org, and its two minutes."""
+    out = _page(f"""
+page.run("LANG = '{lang}'; _lastSvc = {{ sources: ['wayback', 'commoncrawl'] }}; _scopeSrcDomain = 'a.example'; scopeSource = '{source}'");
+page.run("if (typeof authState !== 'undefined') Object.assign(authState, {{ loaded: true, requireAccount: false }})");
+page.run("fetch = () => new Promise(() => {{}}); loadScope('a.example')");
+setTimeout(() => page.done({{ said: page.text('scope-wait-l') }}), 20);
+""")
+    assert out["said"].replace("\xa0", " ") == said
+
+
+def test_the_wait_on_the_index_is_one_line_that_says_how_long_and_holds_still():
+    """While archive.org lists the captures, up to two minutes, the page
+    showed a spinning ring, a sliding bar, three shimmering placeholders
+    and a second line. One line says what is going on and how long it can
+    take, the seconds spent follow it, and nothing moves."""
+    line = re.search(r'<p class="scope-loading" id="scope-loading">(.*?)</p>', INDEX, re.S)
+    assert line, "the wait is one paragraph"
+    assert 'data-wait="scope.wait"' in line.group(1) and "two minutes at most" in line.group(1)
+    assert 'id="scope-elapsed" aria-hidden="true"' in line.group(1)
+    for gone in ('id="scope-skel"', 'id="scope-patience"'):
+        assert gone not in INDEX
+    app = APP_PATH.read_text(encoding="utf-8")
+    fr = app[app.index("const I18N = {"):]
+    assert "deux minutes au plus" in re.search(r"'scope\.wait': \"([^\"]+)\"", fr).group(1)
+    assert "scope:" not in re.search(r"const PATIENCE_LINES = \{(.*?)\};", app, re.S).group(1)
+    css = (ROOT / "frontend" / "styles.css").read_text(encoding="utf-8")
+    rules = " ".join(m.group(0) for m in re.finditer(r"[^{}]*\.scope-(?:loading|elapsed)[^{}]*\{[^}]*\}", css))
+    assert rules and "animation" not in rules and "transition" not in rules and "::before" not in rules
 
 
 @needs_node

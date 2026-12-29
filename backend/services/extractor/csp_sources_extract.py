@@ -103,11 +103,9 @@ CATEGORY = CategorySpec(
     extract=extract_csp_sources,
     rules=(
         Rule("PIVOT", "{count} host(s) or report endpoint(s) allowed by the security policy",
-             "The policy names APIs, embedding sites, payment and login providers no page may show; a report "
-             "endpoint names an account", where=lambda item: item.get("kind") in ("host", "report_endpoint"),
+             where=lambda item: item.get("kind") in ("host", "report_endpoint"),
              key="pivot.csp_sources"),
         Rule("CONTEXT", "{count} keyword(s) and scheme(s) of the security policy",
-             "'unsafe-inline' and wildcards say how strict the policy was",
              where=lambda item: item.get("kind") in ("keyword", "scheme"), key="context.csp_sources"),
     ),
     other_fields="`report_vendor`, `report_account`",

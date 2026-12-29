@@ -195,16 +195,39 @@ def test_what_was_not_asked_for_does_not_count_as_read(scan):
 
 # --- captures nobody read ----------------------------------------------------------
 
-def test_a_more_recent_unread_capture_forbids_removed(scan):
+def test_a_value_missing_when_its_page_was_last_read_is_removed_the_captures_since_beside_it(scan):
+    """It was "not read again", and its sentence said it was missing when its
+    page was last read: removed, with the captures nobody read since."""
     caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", "rien"),
             cap("20210101", W + "/contact", "x"), cap("20240101", W + "/contact", "y"), OTHER]
     jane = _jane(scan(caps)[0])
     assert _said(jane) == ("removed", "2018-01-01") and "unread" not in jane
     results, job, _ = scan(caps, selected=[caps[0], caps[1], OTHER])
     jane = _jane(results)
-    # Absent at the last reading, and two captures since say something.
-    assert _said(jane) == ("unread", "2018-01-01") and jane["unread"] == 2
+    # Absent at the last reading, and two captures since were not read.
+    assert _said(jane) == ("removed", "2018-01-01") and jane["unread"] == 2
     assert capture_address(job["pages"], jane["proof"]).endswith(f"/20180101120000/{W}/contact")
+    # Read again later and missing then too: dated by the first reading without it.
+    results, _, _ = scan(caps, selected=[caps[0], caps[1], caps[2], OTHER])
+    jane = _jane(results)
+    assert _said(jane) == ("removed", "2018-01-01") and jane["unread"] == 1
+
+
+def test_the_captures_said_not_read_beside_a_removal_are_those_after_its_day(scan):
+    """"Missing on 2018-01-01. 1 later capture not read.": two after that day
+    were not, one of them before the last reading. Either may show it back."""
+    caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", "rien"),
+            cap("20200101", W + "/contact", "x"), cap("20220101", W + "/contact", "y"),
+            cap("20240101", W + "/contact", "z"), OTHER]
+    jane = _jane(scan(caps, selected=[caps[0], caps[1], caps[3], OTHER])[0])
+    assert _said(jane) == ("removed", "2018-01-01") and jane["unread"] == 2
+
+
+def test_a_value_shown_when_its_page_was_last_read_stays_unread(scan):
+    caps = [cap("20150101", W + "/contact", JANE), cap("20180101", W + "/contact", JANE + " bis"),
+            cap("20210101", W + "/contact", "x"), OTHER]
+    jane = _jane(scan(caps, selected=[caps[0], caps[1], OTHER])[0])
+    assert _said(jane) == ("unread", "2018-01-01") and jane["unread"] == 1
 
 
 def test_a_scan_handed_its_captures_uses_the_index_the_scope_page_read(scan):
@@ -287,12 +310,13 @@ def test_a_page_redirected_then_not_found_is_gone_from_the_not_found(scan):
 def test_a_repeated_capture_of_the_address_with_a_slash_is_a_page_still_there(scan):
     """The index gives no status for a capture that repeats an earlier one.
     One of /contact/, two years after /contact answered 404, was left out of
-    the question: the value was "gone since 2016", its page archived in 2018."""
+    the question: the value was "gone since 2016", its page archived in 2018.
+    It was missing from the page read in 2014: removed then."""
     results, _, _ = scan([cap("20120601", W + "/contact", JANE), cap("20140601", W + "/contact/", "autre"),
                           cap("20160601", W + "/contact", status="404"),
                           cap("20180601", W + "/contact/", mime="warc/revisit", status="-", digest="Z" * 32), OTHER])
     jane = _jane(results)
-    assert _said(jane) == ("unread", "2014-06-01") and jane["unread"] == 1
+    assert _said(jane) == ("removed", "2014-06-01") and jane["unread"] == 1
 
 
 def test_a_captcha_known_by_its_script_alone_is_seen_each_time(scan):

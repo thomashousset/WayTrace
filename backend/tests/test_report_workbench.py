@@ -90,7 +90,7 @@ def test_rows_gather_by_the_identifiers_they_share():
       page.run("report2SetGroup('id'); report2Filter('cat:internal_ips')"); out.part = page.el('r2-main').innerHTML;""", job)
     assert "report2OnlyGroup(&quot;id:=10.12.4.17&quot;)" in html["html"] and html["n"] == 3
     # A filter leaves part of a group: the heading says of how many.
-    assert "1 of its 3 values" in html["part"]
+    assert "1 value here (3 in all)" in html["part"]
 
 
 @needs_node
@@ -131,7 +131,7 @@ def _on_two_pages():
 def test_a_page_heading_says_how_many_values_were_seen_there():
     out = page("""page.run("report2SetGroup('page')"); out.html = page.el('r2-main').innerHTML;""", _on_two_pages())
     head = out["html"][out["html"].index("a.example/contact</span>"):]
-    assert "1 of its 3 values" in head[:head.index("</tr>")]
+    assert "1 value here (3 on this page)" in head[:head.index("</tr>")]
 
 
 @needs_node
@@ -163,7 +163,7 @@ def test_the_detail_ranks_what_was_seen_with_a_value_and_lists_its_captures():
 
 @needs_node
 def test_the_detail_says_everything_the_extractor_noted():
-    out = page("""page.run("openFindingDrawer(_r2.findings.find(f => f.value === 'WordPress').id)"); out = page.el('fd-body').innerHTML;""", _indexed())
+    out = page("""page.run("openFindingDrawer(_r2.findings.find(f => f.value === 'WordPress 4.7.2').id)"); out = page.el('fd-body').innerHTML;""", _indexed())
     assert "Version" in out and "<code>4.7.2</code>" in out
 
 

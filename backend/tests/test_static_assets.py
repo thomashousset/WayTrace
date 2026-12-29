@@ -53,11 +53,11 @@ async def test_share_url_path_only_serves_shell():
 
 @pytest.mark.anyio
 async def test_favicon_ico_is_multi_resolution():
-    """favicon.ico must contain multiple frame sizes (not a lone 16x16).
+    """favicon.ico must contain every frame size, from 16 to 256.
 
     Modern browsers, Windows pinned-tab UI, and HiDPI desktops look for
     32x32+ frames; a single 16x16 ICO renders blurry everywhere except
-    the address bar.
+    the address bar, and a shortcut on a desktop asks for 256.
     """
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
@@ -67,7 +67,16 @@ async def test_favicon_ico_is_multi_resolution():
     # ICO header: reserved(2) + type(2) + count(2)
     _, ico_type, count = struct.unpack("<HHH", body[:6])
     assert ico_type == 1, "not an ICO file"
-    assert count >= 4, f"favicon.ico has only {count} frames, expected >=4"
+    # From a tab to a desktop icon: 256 is written 0. Each frame is a PNG of
+    # the size its entry says, and the mark of icon.svg (test_brand.py).
+    sizes = []
+    for i in range(count):
+        width, height, _, _, _, _, length, at = struct.unpack("<BBBBHHII", body[6 + 16 * i:22 + 16 * i])
+        frame = body[at:at + length]
+        assert frame[:8] == b"\x89PNG\r\n\x1a\n"
+        assert struct.unpack(">II", frame[16:24]) == (width or 256, height or 256)
+        sizes.append(width or 256)
+    assert sizes == [16, 24, 32, 48, 64, 128, 256]
 
 
 @pytest.mark.anyio

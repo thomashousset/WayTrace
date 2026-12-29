@@ -14,7 +14,8 @@
      Display.set({ view: 'list' }) true when it was kept
      Display.reset()
      Display.onChange(fn)          called after each change
-     Display.form(t)               the controls, as HTML; t gives the words
+     Display.form(t, more)         the controls, as HTML; t gives the words, more
+                                   what the page adds, { top, foot }, as HTML
      Display.bind(element)         makes a form written in element work */
 const Display = (() => {
   const KEY = 'wt_display';
@@ -26,7 +27,10 @@ const Display = (() => {
     detail: ['right', 'bottom', 'over'],
   };
   const COLUMNS = ['cat', 'note', 'page', 'first', 'last', 'trace', 'state', 'occ'];
-  const _defaults = () => ({ view: 'table', cols: COLUMNS.filter(c => c !== 'page'), text: 'normal', strata: 'full', rail: 'on', detail: 'right' });
+  // On a phone, or under a finger, the drawing starts as a thread: the first
+  // values of a report then fit in the first screen. A choice made is kept.
+  const _narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 639px), (pointer: coarse)').matches;
+  const _defaults = () => ({ view: 'table', cols: COLUMNS.filter(c => c !== 'page'), text: 'normal', strata: _narrow ? 'small' : 'full', rail: 'on', detail: 'right' });
 
   // Only what is known is read, from the storage as from a caller.
   function _checked(o, from) {
@@ -49,9 +53,13 @@ const Display = (() => {
     for (const k of Object.keys(CHOICES)) root.setAttribute('data-' + k, now[k]);
     root.setAttribute('data-cols', ownColumns() ? 'own' : 'default');
   }
+  // The drawing as the window starts it is no choice: left out, a wider
+  // window of the same browser starts it as its own.
   function _keep() {
     try {
-      if (JSON.stringify(now) === JSON.stringify(_defaults())) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(now));
+      const d = _defaults();
+      if (JSON.stringify(now) === JSON.stringify(d)) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, JSON.stringify({ ...now, strata: now.strata === d.strata ? undefined : now.strata }));
       return true;
     } catch (_) { return false; }
   }
@@ -62,19 +70,21 @@ const Display = (() => {
 
   /* The controls. Every word comes from t('dsp.…'), so the report and the
      page of the themes show the same form in the reader's language. What has
-     no meaning on a phone is left out there by the stylesheet (.dsp-wide). */
+     no meaning on a phone is left out there by the stylesheet (.dsp-wide).
+     The report puts the order of its list on top, and the way to its
+     shortcuts beside the reset. */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let forms = 0;
-  function form(t) {
-    const id = 'dsp' + (++forms);
+  function form(t, more) {
+    const id = 'dsp' + (++forms), m = more || {};
     const radio = (k, v, say) => `<label class="dsp-o${k === 'view' && v === 'list' ? ' dsp-wide' : ''}"><input type="radio" name="${id}-${k}" data-dsp="${k}" value="${v}"${now[k] === v ? ' checked' : ''}><span>${esc(t(`dsp.${k}.${v}`))}${say ? `<small>${esc(t(`dsp.${k}.${v}_d`))}</small>` : ''}</span></label>`;
     const group = (k, cls, say) => `<fieldset class="dsp-f${cls || ''}"><legend>${esc(t('dsp.' + k))}</legend>${CHOICES[k].map(v => radio(k, v, say)).join('')}</fieldset>`;
-    return `<form class="dsp" onsubmit="return false">`
+    return `<form class="dsp" onsubmit="return false">` + (m.top || '')
       + group('view', ' is-list', true)
       + `<fieldset class="dsp-f is-cols"${now.view === 'values' ? ' disabled' : ''}><legend>${esc(t('dsp.cols'))}</legend>`
       + COLUMNS.map(c => `<label class="dsp-o"><input type="checkbox" data-dsp="cols" value="${c}"${now.cols.includes(c) ? ' checked' : ''}><span>${esc(t('dsp.col.' + c))}</span></label>`).join('') + `</fieldset>`
       + group('text') + group('strata') + group('rail', ' dsp-wide') + group('detail', ' dsp-wide')
-      + `<div class="dsp-foot"><button type="button" class="btn btn-sm" data-dsp-reset>${esc(t('dsp.reset'))}</button></div></form>`;
+      + `<div class="dsp-foot"><button type="button" class="btn btn-sm" data-dsp-reset>${esc(t('dsp.reset'))}</button>${m.foot || ''}</div></form>`;
   }
   // The controls of a form, set to what is in force: another form, or the
   // reset, may have changed it.

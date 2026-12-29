@@ -1,4 +1,4 @@
-# WayTrace
+# <img src="frontend/icons/icon.svg" width="32" height="32" alt=""> WayTrace
 
 [English](README.md) · **Français**
 
@@ -115,12 +115,13 @@ valeurs données par un script. En ligne de commande : `--site-files`.
 | Standard, par défaut | 50 par an au plus, réparties régulièrement |
 | Complet | toutes celles que l'index liste : une par page et par mois |
 
-Ce sont les profondeurs de l'interface. En ligne de commande et dans l'API,
-`quick` lit 500 captures au plus, `standard` et `full` toutes les captures
-distinctes jusqu'au plafond de l'instance (`HOSTED_SNAPSHOT_CEILING`) ; `--cap`
-(`cap` dans l'API) fixe une taille à vous. Au rythme par défaut, 500 pages
-prennent environ 8 minutes et 3 000 environ 40, davantage quand les requêtes à
-archive.org sont en pause.
+En ligne de commande et dans l'API, `quick` lit 500 captures au plus,
+`standard`, la valeur par défaut, 50 par an au plus, comme l'interface (il les
+lisait toutes), et `full` toutes les captures distinctes, jamais au-delà du
+plafond de l'instance (`HOSTED_SNAPSHOT_CEILING`) ; `--cap` (`cap` dans l'API)
+fixe une taille à vous. Au rythme par défaut, 500 pages prennent environ
+8 minutes et 3 000 environ 40, davantage quand les requêtes à archive.org sont
+en pause.
 
 Une profondeur qui demande plus que le plafond de l'instance ne peut pas être
 choisie. Deux captures identiques à l'octet près, à la même adresse, ne sont
@@ -280,19 +281,19 @@ Le dessin du haut a une couche par année : ce que le site a publié cette
 année-là, et ce qu'il en restait ensuite. Cliquez une année, ou glissez sur
 plusieurs, pour filtrer tout ce qui est dessous. Le champ de recherche accepte
 des mots, des champs et des expressions (`cat:email`, `host:staging`,
-`before:2012`, `-exclu`), et le bouton Syntaxe les liste.
+`before:2012`, `-exclu`), et le menu Recherches les liste.
 
 Chaque valeur a un état et, quand l'archive permet de trancher, le jour et la
 capture qui le montrent :
 
 | État | Ce qu'il veut dire |
 |---|---|
-| Encore là | La dernière capture de sa page listée en réponse 200 la montre, moins d'un an avant la dernière capture du domaine |
+| Encore là | La dernière capture où sa page s'affichait normalement la montre, moins d'un an avant la dernière capture du domaine |
 | Pas recapturée | De même, mais cette capture est plus ancienne, ou une redirection a été listée après elle : la valeur y était ce jour-là |
-| Retirée | Sa page a été relue plus tard sans elle, et rien de plus récent n'est resté non lu |
+| Retirée | Sa page a été relue plus tard sans elle ; quand des captures plus récentes n'ont pas été lues, leur nombre est donné à côté |
 | Page disparue | Sa page répond depuis par 404 ou 410 |
-| Non relue | Des captures plus récentes de sa page existent, et ce scan ne les a pas lues |
-| Sans preuve | Rien dans l'archive ne permet de trancher |
+| Non relue | Elle était sur sa page à la dernière lecture de celle-ci, et des captures plus récentes existent, que ce scan n'a pas lues |
+| Indéterminée | Rien dans l'archive ne permet de trancher |
 
 Aucun ne dit ce qui est en ligne aujourd'hui : l'archive ne connaît que le jour
 de sa dernière capture.
@@ -301,7 +302,7 @@ de sa dernière capture.
 
 La chronologie met les catégories côte à côte, année par année. Son journal
 donne une ligne aux valeurs parties ou apparues avec une même capture, pages
-disparues comprises, avec les dates des captures. Le dossier
+disparues comprises, avec les dates des captures. Le classement
 garde dans votre navigateur ce que vous avez décidé de chaque trouvaille (à
 vérifier, retenue, écartée, une note).
 
@@ -313,7 +314,7 @@ scans cherche une valeur dans tous les scans. Ce qui est comparé, et ce qui ne
 l'est pas, est dans
 [docs/SCHEMA.md](docs/SCHEMA.md#values-compared-between-scans) (en anglais).
 
-La page Termes suivis, ouverte depuis Mes scans, garde les noms, e-mails,
+La page Termes et recherches, ouverte depuis Mes scans, garde les noms, e-mails,
 téléphones, domaines et identifiants qui vous intéressent, par affaire. Chaque
 rapport marque les trouvailles qui en contiennent un et dit lequel ; `terme:*`
 les liste, et un bouton de la vue Texte des pages les cherche tous dans le texte
@@ -332,7 +333,7 @@ bucket, un hôte), avec ses dates, ses pages et ses captures. Chaque trouvaille
 d'une fiche dit pourquoi elle y est : le même identifiant, ou la parole d'une
 page (les données structurées d'une personne, le texte d'un lien vers une
 adresse). Deux noms qui se ressemblent sont seulement montrés côte à côte :
-vous les réunissez ou non, et ce choix reste dans votre dossier.
+vous les réunissez ou non, et ce choix reste dans votre classement.
 
 ## Fonctionnement
 
@@ -414,8 +415,8 @@ domaines consultés, avec l'adresse et le User-Agent de l'instance.
   scan fait ici, et disparaît de même. Un fichier que vous enregistrez est à
   supprimer par vous.
 - **Dans le navigateur** : le thème, la langue, vos choix d'affichage d'un
-  rapport, votre dossier, vos termes suivis et vos recherches enregistrées. Rien
-  n'en est envoyé ; la page peut joindre le dossier à un fichier `.waytrace`
+  rapport, votre classement, vos termes suivis et vos recherches enregistrées. Rien
+  n'en est envoyé ; la page peut joindre le classement à un fichier `.waytrace`
   qu'elle enregistre, dans votre navigateur, si vous cochez la case.
 
 Sauf si vous le déplacez, tout est dans le dossier de la base (`/data` sous

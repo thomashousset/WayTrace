@@ -40,9 +40,9 @@
          last, so the order also reads without the hues. The strata, the
          years, the traces and the mark take it; the interface around them has
          no hue of its own. --trace is the scale said in one colour, --mark
-         what a search found. */
+         what a search found: --trace laid thin on the ground, never yellow. */
       --st-0: #4B3B78; --st-1: #3A5C95; --st-2: #2C868B; --st-3: #6BAA68; --st-4: #FFA95C;
-      --trace: #5BA3A8;  --mark: #5A4C16;
+      --trace: #5BA3A8;  --mark: #2E4B4F;
 
       /* The four tiers of a finding and the three states of its presence.
          They keep these values under every theme: a tier is read by its
@@ -58,7 +58,10 @@
 
       --green: #59D38C;
       --ok: #59D38C;       --ok-soft: #102F1D;
-      --warn: #EDC23E;     --warn-soft: #342908;
+      /* Something to know before going on is said in words on the second
+         surface, in the ink of the text: no hue, which belongs to the data,
+         and never paler than the line it stands for. */
+      --warn: #ECEDEF;     --warn-soft: #202225;
       --danger: #FF6367;   --danger-soft: #401A1A;
       --info: #6EBDF3;     --info-soft: #132D3E;
       --scrim: rgb(0 0 0 / .6);
@@ -95,7 +98,7 @@
       --focus: #1C6FA3;
 
       --st-0: #57467F; --st-1: #3F699F; --st-2: #2F868A; --st-3: #62A05B; --st-4: #F59A42;
-      --trace: #2F868A;  --mark: #FBE79A;
+      --trace: #2F868A;  --mark: #BED8D8;
 
       --tier-leak: #BB061E;        --tier-leak-soft: #FFE7E5;
       --tier-pivot: #6E34B3;       --tier-pivot-soft: #F1EAFF;
@@ -108,7 +111,7 @@
 
       --green: #006C35;
       --ok: #006C35;       --ok-soft: #DAF7E3;
-      --warn: #815800;     --warn-soft: #FBEEC9;
+      --warn: #16191C;     --warn-soft: #F1F2F2;
       --danger: #BB061E;   --danger-soft: #FFE7E5;
       --info: #005CA5;     --info-soft: #E0F1FE;
       --scrim: rgb(21 24 30 / .4);
@@ -151,7 +154,6 @@
       --accent-glow: var(--accent-soft);   --accent-glow2: var(--accent-soft);
       --orange: var(--accent);             --orange-dim: var(--accent-soft);
       --red: var(--danger);                --red-dim: var(--danger-soft);
-      --yellow: var(--warn);               --yellow-dim: var(--warn-soft);
       --green-dim: var(--ok-soft);
       --purple: var(--tier-pivot);         --purple-dim: var(--tier-pivot-soft);
       --pivot: var(--tier-context);        --pivot-soft: var(--tier-context-soft);
@@ -500,12 +502,14 @@
     .tier-pivot, .fd-hero-sev.PIVOT, .fd-hero-sev.HIGH               { --tier: var(--tier-pivot);      --tier-soft: var(--tier-pivot-soft); }
     .tier-context, .fd-hero-sev.CONTEXT, .fd-hero-sev.MEDIUM         { --tier: var(--tier-context);    --tier-soft: var(--tier-context-soft); }
     .tier-background, .fd-hero-sev.BACKGROUND, .fd-hero-sev.LOW      { --tier: var(--tier-background); --tier-soft: var(--tier-background-soft); }
-    /* The shape of a tier: square, diamond, disc, ring. Read before the tint. */
+    /* The shape of a tier: square, diamond, triangle, hollow triangle. Read
+       before the tint. The disc and the ring are left to the states. */
     .shape, .fd-hero-sev::before { content: ""; position: relative; display: inline-block; flex: none; width: 8px; height: 8px; background: var(--tier, currentColor); }
     .tier-leak .shape, .fd-hero-sev.LEAK::before, .fd-hero-sev.CRITICAL::before { border-radius: 1px; }
     .tier-pivot .shape, .fd-hero-sev.PIVOT::before, .fd-hero-sev.HIGH::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 10px; height: 10px; margin-inline: -1px; }
-    .tier-context .shape, .fd-hero-sev.CONTEXT::before, .fd-hero-sev.MEDIUM::before { border-radius: var(--radius-full); }
-    .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { border-radius: var(--radius-full); background: none; border: 1.5px solid var(--tier, currentColor); }
+    .tier-context .shape, .fd-hero-sev.CONTEXT::before, .fd-hero-sev.MEDIUM::before,
+    .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 10px; height: 9px; margin-inline: -1px; }
+    .tier-background .shape, .fd-hero-sev.BACKGROUND::before, .fd-hero-sev.LOW::before { clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 37%, 27% 82%, 73% 82%, 50% 37%); }
     /* Presence: still there, removed (the strongest fact of a report: it gets
        an outline and no tint, so it survives black and white), not seen again. */
     .glyph { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); }
@@ -557,7 +561,7 @@
     /* Progress bar, and the ring of something that is running. */
     .progress, .pub-run-bar, .scope-wait-bar { display: block; height: 4px; border-radius: var(--radius-full); background: var(--surface3); overflow: hidden; }
     .progress > i, .pub-run-bar-fill { display: block; height: 100%; border-radius: var(--radius-full); background: var(--accent); }
-    .ring, .pub-run-spinner, .scope-loading::before {
+    .ring, .pub-run-spinner {
       content: ""; display: inline-block; width: 16px; height: 16px; flex: none;
       border: 2px solid var(--surface3); border-top-color: var(--accent); border-radius: var(--radius-full);
       animation: wt-spin var(--dur-spin) linear infinite;
@@ -565,11 +569,11 @@
     @keyframes wt-spin { to { transform: rotate(360deg); } }
     /* Still, it is a ring with a quarter of it lit: it must not look done. */
     @media (prefers-reduced-motion: reduce) {
-      .ring, .pub-run-spinner, .scope-loading::before { border-right-color: var(--accent); }
+      .ring, .pub-run-spinner { border-right-color: var(--accent); }
     }
 
     /* Surfaces that float: menu, tooltip, toast. Bordered, lit by one shadow. */
-    .menu, .wt-menu-pop, .nav-drop, .mrp-pop, .home-ver-pop {
+    .menu, .wt-menu-pop, .nav-drop, .mrp-pop {
       z-index: var(--z-pop); padding: var(--sp-1);
       border: 1px solid var(--border-hover); border-radius: var(--radius-lg);
       background: var(--surface2); box-shadow: var(--shadow-pop);
@@ -584,10 +588,8 @@
     @starting-style {
       .menu:not([hidden]), .wt-menu-pop:not([hidden]), .nav-drop:not([hidden]), .mrp-pop:not([hidden]) { opacity: 0; transform: scale(.97) translateY(-4px); }
     }
-    .home-ver-pop { transform: translateY(-4px); transition: opacity var(--dur-2), visibility var(--dur-2), transform var(--dur-2) var(--ease-out); }
-    .home-ver.open .home-ver-pop { transform: none; }
     @media (prefers-reduced-motion: reduce) {
-      .menu, .wt-menu-pop, .nav-drop, .mrp-pop, .home-ver-pop { transition: none; transform: none; }
+      .menu, .wt-menu-pop, .nav-drop, .mrp-pop { transition: none; transform: none; }
     }
     .menu-item, .wt-menu-pop :is(a, .wt-menu-b), .nav-drop-item {
       display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--h-md); padding: var(--sp-1-5) var(--sp-2);
@@ -598,9 +600,13 @@
     .menu-item:hover, .wt-menu-pop :is(a, .wt-menu-b):hover, .nav-drop-item:hover { background: var(--surface3); }
     .menu-item:focus-visible, .wt-menu-pop :is(a, .wt-menu-b):focus-visible, .nav-drop-item:focus-visible { outline-offset: -2px; }
 
+    /* On the bar of the site, where nothing is read. At the foot it covered
+       the first line of a report on a phone and the switch of the launch bar;
+       under the bar, the bar of a report and the first line of any page
+       scrolled. Its own width: from the middle, it broke at half the window. */
     .toast {
-      position: fixed; left: 50%; bottom: var(--sp-6); z-index: var(--z-toast);
-      display: flex; align-items: center; gap: var(--sp-2); max-width: calc(100vw - 32px);
+      position: fixed; left: 50%; top: var(--sp-1); z-index: var(--z-toast);
+      display: flex; align-items: center; gap: var(--sp-2); width: max-content; max-width: calc(100vw - 32px);
       padding: 10px 14px; border: 1px solid var(--border-hover); border-radius: var(--radius);
       background: var(--surface3); color: var(--text);
       font-size: var(--fs-sm); line-height: var(--lh-snug); box-shadow: var(--shadow-pop);
@@ -745,6 +751,17 @@
       .navbar.is-finding .nav-input, .navbar.is-finding .nav-scan-btn { height: 40px; }
       body:has(#view-home.view.active) #nav-find, body.wt-export #nav-find { display: none; }
     }
+    /* A report has a field of its own, under the same magnifier: the one to
+       scan a domain folds behind its button there, at every width, and the
+       button says what it does. "staging" typed in the wrong one led to the
+       home page, then to the request for an account. On a narrow phone the
+       name of the account gives way to the word, the bar never to the screen. */
+    #nav-find .nav-find-w { display: none; }
+    body:not(.wt-export):has(#view-results.view.active) .navbar:not(.is-finding) .nav-search { display: none; }
+    body:not(.wt-export):has(#view-results.view.active) .navbar:not(.is-finding) #nav-find { display: inline-flex; width: auto; gap: var(--sp-1-5); padding: 0 var(--sp-2); }
+    body:not(.wt-export):has(#view-results.view.active) #nav-find .nav-find-w { display: inline; }
+    body:not(.wt-export):has(#view-results.view.active) .nav-search > .nav-sm { display: inline-flex; }
+    body:not(.wt-export):has(#view-results.view.active) .nav-actions { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 
     /* ===== VIEWS ===== */
     .view { display: none; }
@@ -828,30 +845,14 @@
     .tbl tr:has(.row-link:focus-visible)::before { outline: 2px solid var(--focus); }
 
     /* ===== HOME ===== */
-    #view-home.active { min-height: calc(100dvh - var(--h-nav)); display: flex; flex-direction: column; }
+    /* The page fills the first screen; the line at the end of every page, then
+       the foot of this one, close it (index.html, after the main block). */
+    body:has(#view-home.active) { display: flex; flex-direction: column; min-height: 100dvh; }
+    body:has(#view-home.active) > #wt-main { flex: 1; }
+    body:not(:has(#view-home.active)) .home-foot { display: none; }
     .home-page, .home-foot { width: min(100% - 2 * var(--gutter), var(--w-app)); margin-inline: auto; }
-    .home-page { flex: 1; padding: var(--sp-6) 0 var(--sp-6); }
-    .home-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-6); }
+    .home-page { padding: var(--sp-6) 0 var(--sp-6); }
     .home-title { font-size: 2rem; font-weight: var(--fw-medium); line-height: var(--lh-tight); color: var(--text); text-wrap: balance; }
-
-    /* The version. It is a button: hover (or a tap) opens what is new in it.
-       Still, upright, in the site's sans. */
-    .home-ver { position: relative; z-index: var(--z-sticky); flex: none; font-size: var(--fs-sm); }
-    .home-ver-btn { display: inline-flex; align-items: baseline; gap: var(--sp-1-5); padding: var(--sp-0-5) 0; border: 0; border-radius: var(--radius-sm); background: none;
-      font: inherit; color: var(--text-dim); white-space: nowrap;
-      transition: color var(--dur-1); }
-    .home-ver-n { font-variant-numeric: tabular-nums; }
-    .home-ver-new { color: var(--text-dim); }
-    .home-ver-btn:hover, .home-ver-btn:hover .home-ver-new { color: var(--text); }
-    .home-ver-pop { position: absolute; top: calc(100% + var(--sp-2)); right: 0; width: 360px; padding: var(--sp-3) var(--sp-4);
-      text-align: left; opacity: 0; visibility: hidden; transition: opacity var(--dur-2), visibility var(--dur-2); }
-    .home-ver.open .home-ver-pop { opacity: 1; visibility: visible; }
-    .home-ver-pop .hv-k { margin-bottom: var(--sp-2); font: var(--fw-medium) var(--fs-base)/var(--lh-snug) var(--font); color: var(--text); }
-    .home-ver-pop ul { padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1-5); }
-    .home-ver-pop li { font-size: var(--fs-base); line-height: var(--lh-snug); color: var(--text); }
-    .home-ver-pop .hv-all { display: inline-block; margin-top: var(--sp-3); font-size: var(--fs-base); color: var(--text);
-      text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .home-ver-pop .hv-all:hover { text-decoration-color: var(--accent); }
 
     .home-sub { max-width: 66ch; margin-top: var(--sp-2); font-size: var(--rd-text); line-height: 1.5; color: var(--text); text-wrap: pretty; }
 
@@ -893,22 +894,26 @@
     .home-ex .st-pin-l small { color: var(--text-dim); }
     .home-ex .st-pin.is-extra.is-extra .st-pin-l { display: grid; }
 
-    /* Findings, then the scans of this instance: beside each other only where
-       both keep their columns whole. */
-    .home-tables { display: grid; gap: var(--sp-8) var(--sp-12); margin-top: var(--sp-5); }
+    /* The scans of this instance or of the account, under the field. Once
+       there is one, the example of a report goes: the page is where one comes
+       back to them every day, not a presentation. */
     .home-sec { min-width: 0; }
+    .home-scans { max-width: 960px; margin-top: var(--sp-8); }
+    .home-page:has(#home-scans:not([hidden])) :is(.home-ex, .home-sample) { display: none; }
+    /* Nor before the answer on them: drawn at once, then taken away when the
+       scans came, the example made the page jump at each visit of an account. */
+    .home-page:not(.is-known) :is(.home-ex, .home-sample) { visibility: hidden; }
+    /* The crowd of the service is not said where a scan's own place is. */
+    body:has(:is(#view-history, #view-scan-public, #view-results).active) .archive-banner.busy { display: none; }
     .home-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-1); }
     .home-sec-link { font-size: var(--fs-base); color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .home-sec-link:hover { color: var(--text); text-decoration-color: var(--accent); }
     /* On its own, no wider than an eye crosses without losing the line. */
-    .home-sample { max-width: 960px; }
+    .home-sample { max-width: 960px; margin-top: var(--sp-5); }
     .home-sample .tbl { --cols: 200px minmax(0, 1fr) 92px 92px 92px; }
     .home-scans .tbl { --cols: minmax(0, 1fr) 56px 112px 84px; }
     .home-scans .tbl tr { column-gap: var(--sp-4); }
     .home-scans .tbl .c-dom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    @media (min-width: 1240px) {
-      .home-tables:has(.home-scans:not([hidden])) { grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); }
-    }
     /* The findings take turns (_homeRotate): one fades out, the next in. */
     .home-srow[data-i] { transition: opacity .25s ease; }
     .home-srow.is-out { opacity: 0; }
@@ -928,10 +933,7 @@
     /* A phone: the value first, then what it is and when it was seen. */
     @media (max-width: 639px) {
       .home-page { padding-top: var(--sp-5); }
-      .home-top { flex-direction: column-reverse; align-items: flex-start; }
       .home-title { font-size: 1.5rem; }
-      .home-ver-btn { min-height: 28px; align-items: center; }
-      .home-ver-pop { left: 0; right: auto; width: min(360px, calc(100vw - 2 * var(--gutter))); }
       .home-search { margin-top: var(--sp-5); }
       /* The marks keep their words, on the side where there is room, without
          their dates. */
@@ -946,7 +948,9 @@
       .home-sample .tbl .c-first { grid-area: dates; justify-self: end; padding-right: 78px; }
       .home-sample .tbl .c-last { grid-area: dates; justify-self: end; }
       .home-sample .tbl .c-last::before { content: "– "; }
+      /* The domain names the line and keeps its width: a long state takes two. */
       .home-scans .tbl { --cols: minmax(0, 1fr) 52px 88px; }
+      .home-scans .tbl .c-status { white-space: normal; }
       .home-scans .tbl tr { min-height: 48px; }
       .home-scans .tbl .c-when, .home-scans .tbl th:last-child { display: none; }
     }
@@ -1010,25 +1014,16 @@
        this is a normal outcome on a slow index, not an alarm. */
     .scope-fallback-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-4); }
     .scope-fb-hint { font-size: 15px; color: var(--text); }
-    /* The ring gives motion while the preflight runs: text alone reads as
-       "the page is frozen". */
-    .scope-loading { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-5) 0 var(--sp-2); font-size: 15px; color: var(--text); }
-    /* The wait on the capture index: a moving bar and the seconds so far,
-       then the years and the lines of the page to come as placeholders. */
-    .scope-skel { display: flex; flex-direction: column; gap: var(--sp-5); margin-top: var(--sp-4); }
-    .scope-skel[hidden] { display: none; }
-    .skel-head { display: flex; align-items: center; gap: var(--sp-3); }
-    .skel-track { position: relative; flex: 1; height: 2px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface3); }
-    .skel-track i { position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: inherit; background: var(--accent); animation: skel-slide 1.6s var(--ease-out) infinite; }
-    @keyframes skel-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-    .scope-elapsed { min-width: 3ch; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); text-align: right; }
-    .skel-years { height: 120px; }
-    .skel-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+    /* The wait on the capture index: one line that holds still, then the
+       seconds so far. */
+    .scope-loading { margin: 0; padding: var(--sp-5) 0 var(--sp-2); font-size: 15px; line-height: 1.5; color: var(--text); }
+    .scope-elapsed { margin-left: var(--sp-1); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    /* The placeholders of a scan page that is loading. */
     .skel { display: block; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface2) 45%, var(--surface) 90%); background-size: 220% 100%; animation: skel-shine 1.5s ease-in-out infinite; }
     .skel-line { height: 10px; }
     .skel-row { height: 36px; }
     @keyframes skel-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-    @media (prefers-reduced-motion: reduce) { .skel, .skel-track i { animation: none; } .skel-track i { width: 100%; opacity: .4; } }
+    @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
     /* The changing line under a wait (patienceStart). */
     .patience { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); min-height: 1.5em; }
     .patience.is-in { animation: patience-in .45s ease-out; }
@@ -1065,7 +1060,8 @@
     .yrs-axis span { position: absolute; transform: translateX(-50%); }
     .yrs-lane { position: relative; height: 12px; margin-top: 3px; }
     .yr-mark { position: absolute; top: 0; width: 20px; height: 12px; margin-left: -10px; padding: 0; border: 0; background: none; }
-    .yr-mark::before { content: ''; position: absolute; left: 7px; top: 3px; width: 6px; height: 6px; border: 1.5px solid var(--state-removed); border-radius: var(--radius-full); opacity: var(--n); }
+    /* The cross of a page gone (.glyph-pagegone): the state the mark opens. */
+    .yr-mark::before { content: ''; position: absolute; left: 6px; top: 2px; width: 8px; height: 8px; background: linear-gradient(45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%); opacity: var(--n); forced-color-adjust: none; }
     .yr-mark:hover::before, .yr-mark:focus-visible::before { opacity: 1; }
     .yrs .st-tip { bottom: calc(100% - var(--sp-6)); }
     @container yrs (max-width: 640px) {
@@ -1108,7 +1104,7 @@
     .sets { border-top: 1px solid var(--border); }
     .set { border-bottom: 1px solid var(--border-subtle); }
     .set-sum {
-      display: grid; grid-template-columns: 16px 184px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+      display: grid; grid-template-columns: 16px 184px minmax(0, 1fr); align-items: center; gap: var(--sp-3);
       min-height: 40px; padding: 0 var(--sp-2); list-style: none; cursor: pointer; user-select: none;
       font-size: var(--fs-base); color: var(--text); transition: background-color var(--dur-1);
     }
@@ -1118,8 +1114,6 @@
     .set-chev { color: var(--text-dim); transition: transform var(--dur-2) var(--ease-out); }
     .set[open] > .set-sum .set-chev, .set-sum[aria-expanded="true"] .set-chev { transform: rotate(90deg); }
     .set-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .set-edit { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .set[open] > .set-sum .set-edit, .set-sum[aria-expanded="true"] .set-edit { visibility: hidden; }
     .set-body { display: grid; gap: var(--sp-5); min-width: 0; max-width: 980px; padding: var(--sp-2) var(--sp-2) var(--sp-5) 36px; }
     .scope-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
     .scope-card-tools .scope-filter { width: 260px; min-width: 0; }
@@ -1231,7 +1225,6 @@
       .sc-depths .d-desc, .sc-depths .is-over .d-time { grid-column: 1 / -1; }
       .set-sum { grid-template-columns: 16px auto minmax(0, 1fr); min-height: 48px; padding-inline: 0; }
       .set-val { text-align: right; }
-      .set-edit { display: none; }
       .set-body, .scope-cats-body { padding-left: 0; padding-right: 0; }
       .scope-card-tools .scope-filter { flex: 1 1 100%; }
       .scope-card-tools .btn { flex: 1; }
@@ -1375,22 +1368,32 @@
     .results-domain-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
     .results-domain { display: flex; align-items: center; gap: var(--sp-3); font-size: 1.75rem; font-weight: var(--fw-medium); letter-spacing: -.01em; line-height: var(--lh-tight); }
     .results-domain-tag:not(:empty) { font-size: var(--fs-base); color: var(--warn); }
-    .rp-id { display: contents; }
     .results-domain-row { flex: 1 1 320px; min-width: min(100%, 240px); }
     .results-domain-tag:empty { display: none; }
     /* the site's own archived favicon, shown next to the scan name */
     .res-fav { width: 26px; height: 26px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
-    .results-meta { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-5); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
+    /* No wider than the window: open, the details ask for four columns (.r2-facts),
+       and pushed the end of the line out of a window under 1010px. */
+    .results-meta { order: 3; flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-5); font-size: var(--fs-base); line-height: var(--lh-body); color: var(--text-dim); }
     .rm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); }
     .rm-line b { font-weight: var(--fw-medium); color: var(--text); font-variant-numeric: tabular-nums; }
+    .rm-line a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .rm-explain { margin-top: var(--sp-2); max-width: 90ch; line-height: var(--lh-body); }
     /* As wide as what it says, so that what follows stands beside it. */
     .results-meta > .rm-explain { flex: 0 1 auto; }
-    .rm-fold { display: none; }
     .rm-explain b { font-weight: var(--fw-regular); color: inherit; font-variant-numeric: tabular-nums; }
     .results-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; flex-wrap: wrap; }
-    /* A star is the one thanks an open-source project can count. */
-    .gh-star { margin-top: var(--sp-10); font-size: var(--fs-sm); color: var(--text-faint); }
+    /* The line at the end of a page: what WayTrace found for people, a star,
+       a word to us. One line, in the same place on every page, the home page
+       too, above its foot; gone where a launch bar ends the page, where the
+       page is a file or on paper. */
+    .wt-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5);
+      width: min(100% - 2 * var(--gutter), var(--w-app)); margin: var(--sp-10) auto calc(var(--sp-8) + env(safe-area-inset-bottom));
+      font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
+    body:has(:is(#view-results, #view-compare).active) .wt-ask { width: min(100% - 2 * var(--gutter), var(--w-report)); }
+    body:has(#view-home.active) .wt-ask { margin-bottom: 0; }
+    body:has(:is(#view-scope, #view-setup).active) .wt-ask, body.wt-export .wt-ask { display: none; }
+    @media print { .wt-ask { display: none !important; } }
 
     /* ===== DOWNLOADED EXPORT =====
        The file has no server under it. Every control that would call one is
@@ -1406,14 +1409,6 @@
     body.wt-export #r2-vbtn-text { display: none; }
     /* Nor other scans to look a value up in. */
     body.wt-export .q-scan { display: none; }
-    body.wt-export .rq-saved { display: none; }
-
-    /* History and New scan leave the report, which a file on a disk cannot do.
-       They are inert here, so the panel must stop promising them. */
-    body.wt-export [data-i18n="kb.h"],
-    body.wt-export [data-i18n="kb.n"],
-    body.wt-export .kb-key:has(+ [data-i18n="kb.h"]),
-    body.wt-export .kb-key:has(+ [data-i18n="kb.n"]) { display: none; }
 
     /* A statement of what this file is, in the slot the actions used to hold.
        Text, not a coloured alert: nothing here went wrong. */
@@ -1448,12 +1443,9 @@
       .results-actions .wt-menu { position: static; }
       .results-actions .wt-menu-pop { left: 0; right: 0; min-width: 0; }
       .export-banner { max-width: none; text-align: left; }
-      /* The pages read and the years they cover, then the details, which hold
-         the other facts of the scan. */
+      /* The same facts as on a wide screen, the details on their line. */
       .results-meta, .rm-line { column-gap: var(--sp-4); }
       .results-meta > .rm-line { display: contents; }
-      .rm-line > .rm-2, .results-meta > .rm-2 { display: none; }
-      .rm-fold { display: grid; gap: var(--sp-1); margin-top: var(--sp-2); }
     }
 
     /* Search in the archived pages: the addresses where the words were read,
@@ -1514,8 +1506,6 @@
     .find-t mark { border-radius: 2px; background: var(--mark); color: var(--text); }
     .find-t tr:has(+ .is-again) { border-bottom-color: transparent; }
     .find-t .find-u { display: none; }
-    /* The page already says where to start: not twice. */
-    .history-page:has(.hist-empty .btn-primary) .history-header .hist-new { display: none; }
     .history-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
     @media (max-width: 639px) { .history-acts { justify-content: flex-start; } .history-acts .btn-ghost { order: 1; padding-left: 0; } }
     .hist-none { padding: var(--sp-4) 0; font-size: var(--rd-text); color: var(--text); }
@@ -1531,6 +1521,8 @@
     .hist-t .strata { --st-h: 28px; height: 28px; padding: 0; }
     .hist-t .st-l { stroke: none; }
     .hist-t .hist-h { color: var(--text-dim); }
+    /* The day it is deleted, under the day it was made. */
+    .hist-t .hist-exp { display: block; white-space: normal; font-size: var(--fs-sm); color: var(--text-dim); }
     .hist-t .hist-u { display: none; }
     .hist-t .c-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); white-space: nowrap; }
     .hist-t .c-act > * { position: relative; z-index: 1; }
@@ -1540,7 +1532,7 @@
     .hist-t .myscans-confirm-q { font-size: var(--fs-base); color: var(--text); }
     /* A narrower window drops the drawing's width first, then stacks. */
     @media (max-width: 1239px) {
-      .hist-t { --cols: minmax(0, 1fr) 120px 104px 64px 52px 116px 108px 44px; --hist-cells: 748px; }
+      .hist-t { --cols: minmax(0, 1fr) 100px 104px 64px 52px 116px 150px 44px; --hist-cells: 770px; }
       .hist-t tr { column-gap: var(--sp-4); }
       .hist-t .hist-h, .hist-t .c-act > .btn { display: none; }
     }
@@ -1556,6 +1548,9 @@
       .hist-t .c-num { text-align: left; }
       .hist-t .c-pages { display: none; }
       .hist-t .hist-u, .hist-t .hist-h { display: inline; }
+      /* Its own line, under which the drawing does not go. */
+      .hist-t .hist-exp { white-space: nowrap; }
+      .hist-t tr:has(.hist-exp) td.c-outline { bottom: 32px; }
       .hist-t .c-period:empty + .c-values { grid-column: 1 / -1; }
       .hist-t td.c-outline { position: absolute; right: var(--sp-12); bottom: 14px; width: 18vw; }
       .hist-t .c-act { position: absolute; right: 0; top: 0; }
@@ -1604,8 +1599,7 @@
     /* ===== URL INVENTORY (a view of the report) =====
        The table, the rail and the years are those of the findings; only the
        columns differ. */
-    #report2.is-urls #r2-summary, #report2.is-urls #r2-tokens, #report2.is-urls .rq-period,
-    #report2.is-urls .rq-filter, #report2.is-urls #r2-selbar, #report2.is-norail .r2-rail, #report2.is-norail #r2-catbtn { display: none; }
+    #report2.is-urls #r2-summary, #report2:is(.is-urls, .is-nosel) #r2-selbar, #report2.is-norail .r2-rail { display: none; }
     #report2.is-norail .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-norail .r2-main { padding-left: 0; }
     .u-years { padding: var(--sp-2) var(--gutter) 0; }
@@ -1613,11 +1607,9 @@
     .u-view .r2-ddesc { max-width: none; margin-bottom: var(--sp-2); }
     .u-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
     .u-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
-    .u-q { flex: 0 1 320px; }
     .u-sel { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text-dim); white-space: nowrap; }
     .u-sel select.input { width: auto; padding-left: var(--sp-2); }
     .u-sort { display: none; }
-    .u-span { display: inline-flex; gap: var(--sp-2); }
     .u-key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); }
     .u-key span { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
     .u-key i { width: 12px; height: 6px; }
@@ -1645,11 +1637,12 @@
     .u-more:empty { display: none; }
     .glyph-never { height: 0; border-radius: 0; border-top: 1.5px solid var(--text-faint); }
     /* The answers of an address on the axis of the whole index: 200 in the
-       accent like any trace, a redirect pale, a 404 or 410 in the ink of a
-       removal, anything else hatched. */
+       accent like any trace, a redirect pale, a 404 or 410 hollow in the ink
+       of a removal, anything else hatched. Told apart by their drawing, not
+       only by how light they are. */
     .sfz .trace-in > i, .u-key i { background: color-mix(in oklab, var(--row-bg, var(--bg)), var(--accent-fill) 72%); }
     .sfz .trace-in > .sf-redir, .u-key .sf-redir { background: var(--border-hover); }
-    .sfz .trace-in > .sf-gone, .u-key .sf-gone { background: var(--state-removed); }
+    .sfz .trace-in > .sf-gone, .u-key .sf-gone { background: none; box-shadow: inset 0 0 0 1.5px var(--state-removed); }
     .sfz .trace-in > .sf-err, .sfz .trace-in > .sf-none, .u-key .sf-err { background: repeating-linear-gradient(90deg, var(--text-dim) 0 1px, transparent 1px 3px); }
     @container main (max-width: 1060px) {
       .u-dt .u-kind, .u-dt .u-frieze, .u-key { display: none; }
@@ -1681,8 +1674,7 @@
       .dt.u-dt .u-row > :is(.u-first, .u-last) { font-size: var(--fs-sm); }
       .dt.u-dt .u-row > .u-first { margin-left: auto; }
       .u-row2 { gap: var(--sp-2) var(--sp-3); }
-      .u-q { flex: 1 1 100%; }
-      .u-sel, .u-span { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+      .u-sel { flex: 1 1 auto; min-width: 0; max-width: 100%; }
       .u-sel select.input { flex: 1; min-width: 0; }
     }
 
@@ -1812,7 +1804,14 @@
     .exp-opt > input { flex: none; align-self: flex-start; margin-top: 1px; }
     .exp-opt small { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
     .exp-opt-n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .exp-opt:has(> input:disabled) { color: var(--text-faint); cursor: default; }
+    /* The formats in three groups: to read, for one's tools, the whole scan. */
+    .exp-fgroup + .exp-fgroup { margin-top: var(--sp-3); }
+    .exp-fgroup-h { display: block; padding-block: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); }
     .exp-say { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
+    /* What goes with the format chosen, under its name: the radio and its gap in. */
+    .exp-sub { margin: var(--sp-1) 0 var(--sp-2) 26px; }
+    .exp-sub > .exp-say { margin: 0 0 var(--sp-3); }
     .exp-field { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
     .exp-field > span { flex: 0 0 9.5em; }
     .exp-field > .input { flex: 1; min-width: 0; }
@@ -1834,35 +1833,27 @@
     #print-sheet { display: none; }
 
     /* ===== FINDING DETAIL DRAWER ===== */
-    /* The detail of a finding: the value, what is known of it line by line,
-       the filters it opens, the values seen with it, its captures. */
-    .fd-pos { margin-left: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    /* The proof of the value, beside the steps to the next one. Narrow, it
-       takes the place of the title the steps make plain and says one word,
-       its whole name kept to be read aloud; still short of room, the word is
-       cut, never the steps. */
-    .fd-header > .fd-pos { flex: none; white-space: nowrap; }
-    .fd-cite, .fd-cite > span { min-width: 0; }
-    .fd-cite > span { overflow: hidden; text-overflow: ellipsis; }
-    .fd-cite > .fd-cite-short { display: none; }
-    @media (max-width: 479px) {
-      .fd-header { gap: var(--sp-1); } .fd-header > .fd-title { display: none; }
-      .fd-cite > span { display: none; } .fd-cite > .fd-cite-short { display: inline; }
-    }
+    /* The detail of a finding: the value and what is done with it, what is
+       known of it line by line, its captures, what it shares, where else to
+       look it up. */
+    .fd-pos { flex: none; margin-left: auto; white-space: nowrap; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    /* Under the value a line of copies, then a line of the sorting: the same
+       two lines in the same order whatever the value, and no word cut. The
+       term, for a value that can be one, under them. */
     .fd-val { display: grid; justify-items: start; gap: var(--sp-2); }
-    .fd-val { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-    .fd-val > .fd-hero-value { grid-column: 1 / -1; }
-    /* The buttons beside "Copy", the note and what is said of it across. */
+    .fd-acts, .fd-case-b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
     .fd-case { display: contents; }
-    .fd-case > * { grid-column: 1 / -1; }
-    .fd-case > .fd-case-b { grid-column: 2; }
-    .fd-case-b { display: flex; flex-wrap: wrap; gap: var(--sp-0-5); }
-    .fd-case-b .btn { padding: 0 var(--sp-2); }
-    .fd-case-b .btn[aria-pressed="true"], .fd-case-b .btn[aria-expanded="true"] { background: var(--surface3); color: var(--text); }
+    .fd-case-b .seg-opt { position: relative; height: calc(var(--h-sm) - 4px); padding-inline: var(--sp-4); }
+    /* The state chosen is said by a mark too, not by its fill alone. Drawn in
+       its margin, it moves no option under the finger. */
+    .fd-case-b .seg-opt[aria-pressed="true"]::before { content: "✓"; content: "✓" / ""; position: absolute; left: 3px; font-size: .75em; }
+    .fd-case-b .btn[aria-expanded="true"] { background: var(--surface3); color: var(--text); }
     .fd-case-n { width: 100%; height: auto; padding: var(--sp-2); resize: vertical; font: var(--fw-regular) var(--fs-base)/var(--lh-body) var(--font); }
     .fd-case .fd-note { margin: 0; }
     .fd-note.is-warn { color: var(--warn); }
     .fd-hero-value { font: var(--fw-regular) 1rem/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    /* The keyboard is put on it: the ring a [tabindex="-1"] otherwise hides. */
+    .fd-hero-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .fd-dl { margin-top: var(--sp-3); font-size: var(--fs-base); line-height: var(--lh-body); }
     .fd-dl > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); }
     .fd-dl dt { color: var(--text-dim); }
@@ -1923,27 +1914,23 @@
     .fd-near td { padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); vertical-align: top; line-height: 1.5; }
     .fd-near td:nth-child(2) { width: 112px; padding-inline: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .fd-near td:nth-child(3) { width: 1%; text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
-    .fd-near + .btn { margin-top: var(--sp-2); }
+    .fd-near th { padding: 0 0 var(--sp-1); text-align: right; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-dim); }
+    :is(.fd-near, .fd-caps, .fd-nv) + .btn { margin-top: var(--sp-2); }
     .fd-cooccur-item { padding: 0; border: 0; background: none; text-align: left; font: var(--fw-regular) var(--fs-sm)/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
     .fd-cooccur-item:hover { text-decoration: underline; text-underline-offset: 3px; }
     .fd-caps li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; font-variant-numeric: tabular-nums; }
     .fd-caps span { overflow-wrap: anywhere; color: var(--text-dim); }
-    .fd-more > summary { padding: var(--sp-2) 0; border-top: 1px solid var(--border-subtle); cursor: pointer; }
     .fd-hash-v { overflow-wrap: anywhere; user-select: all; }
     /* On a phone what is in common takes the line under its name, and a value
        seen with this one the whole width: a host name cut in a third of the
        screen reads as another. */
     @media (max-width: 639px) {
-      /* The buttons of the case file on the line of Copy; under it, from the
-         edge, when Follow takes the room. */
-      .fd-val { column-gap: 0; }
-      .fd-case > .fd-case-b { margin-right: calc(var(--sp-2) * -1); }
-      .fd-val > .btn + .btn ~ .fd-case > .fd-case-b { grid-column: 1 / -1; margin-left: calc(var(--sp-2) * -1); }
       .fd-gt { grid-template-columns: 14px minmax(0, 1fr) auto; }
       .fd-gk { grid-area: 2 / 2 / auto / -1; }
       .fd-near tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-3); padding: var(--sp-1-5) 0; border-top: 1px solid var(--border-subtle); }
-      .fd-near td { padding: 0; border: 0; }
-      .fd-near td:first-child { grid-column: 1 / -1; }
+      .fd-near thead tr { padding-top: 0; border-top: 0; }
+      .fd-near :is(td, th) { padding: 0; border: 0; }
+      .fd-near :is(td, th):first-child { grid-column: 1 / -1; }
       .fd-near td:nth-child(2) { width: auto; padding: 0; }
       .fd-near td:nth-child(3) { width: auto; }
       .fd-out th:first-child, .fd-out td:first-child { width: 138px; }
@@ -2039,8 +2026,10 @@
     /* The highest month, beside the name of the drawing: over it, the words
        fell on the layers of a history that stays full. */
     .st-peak { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-dim); }
-    /* Where leaks first appear, one mark a month. */
+    /* Where leaks first appear, one mark a month, after the word that names
+       them. A mark drawn on the word goes over it. */
     .st-lane { position: relative; height: 12px; margin-top: 3px; }
+    .st-lane-h { position: absolute; left: var(--gutter); top: 50%; transform: translateY(-50%); font: var(--fw-regular) var(--fs-2xs)/1 var(--font); color: var(--text-dim); pointer-events: none; }
     .st-mark { position: absolute; left: var(--x); top: 0; width: 14px; height: 12px; margin-left: -7px; padding: 0; border: 0; background: none; }
     .st-mark::before { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; background: var(--tier-leak); opacity: var(--n); }
     .st-mark:hover::before, .st-mark:focus-visible::before { opacity: 1; height: 10px; top: 1px; }
@@ -2105,9 +2094,8 @@
     .mk-go:hover { text-decoration-color: var(--accent); }
     .mk-v code { display: block; font-size: var(--fs-sm); overflow-wrap: anywhere; }
     .mk-n { font-size: var(--fs-sm); color: var(--text-dim); }
-    .mk-d { width: 26%; color: var(--text-dim); }
     /* On a phone a highlight is a block: its level and what it says, its
-       values, then what to check. */
+       values, then when they were seen. */
     @media (max-width: 639px) {
       .mk, .mk tbody, .mk tbody tr { display: block; }
       .mk thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -2121,9 +2109,11 @@
        (removed), a dashed stub (undetermined). */
     .glyph-present { background: var(--state-present); }
     .glyph-removed { border: 1.5px solid var(--state-removed); }
-    /* Page gone: a cross. Not read again: a half disc. */
+    /* Page gone: a cross. Not read again: a half disc. Not captured again: a
+       ring round a dot, between the disc of a value still there and the ring
+       of one removed; grey, it is not taken for the disc. */
     .glyph-pagegone { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--state-removed) 42% 58%, transparent 58%); }
-    .glyph-quiet { background: var(--state-absent); }
+    .glyph-quiet { border: 1.5px solid var(--state-absent); background: radial-gradient(circle, var(--state-absent) 0 1px, transparent 1.5px); }
     .glyph-unread { border: 1.5px solid var(--state-absent); background: linear-gradient(90deg, var(--state-absent) 50%, transparent 50%); }
     .glyph-undet { height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--state-absent) 0 3px, transparent 3px 5px, var(--state-absent) 5px); }
 
@@ -2133,30 +2123,38 @@
     .rp-query { position: sticky; top: calc(var(--h-nav) - 1px); z-index: calc(var(--z-sticky) + 2); background: var(--bg); border-block: 1px solid var(--border); }
     .rq-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
     .rq-row1 { padding: var(--sp-1-5) 0; }
+    /* Which scan, once its header is out of sight (_r2Where): beside the views,
+       or under them where they leave it no room. Out of sight, it keeps its
+       place: the rows do not move under the eye as it comes and goes. */
+    .rq-where { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font-size: var(--fs-sm); color: var(--text-dim); }
+    .rq-where:not(.is-on) { visibility: hidden; }
+    @media print { .rq-where { display: none; } }
     .rq-find { display: flex; flex: 1 1 560px; gap: var(--sp-2); min-width: 0; }
     .rq-filter { flex: 1 1 auto; min-width: 0; }
-    #report2:is(.is-urls, .is-alone) .rq-find { flex-basis: auto; justify-content: flex-end; }
     .rq-filter .field { width: 100%; }
     .rq-cat { display: none; }
     /* The views: words, the open one in full colour on a stronger ground. */
-    .r2-views { display: flex; gap: var(--sp-0-5); margin-right: var(--sp-2); }
+    .r2-views { display: flex; flex-wrap: wrap; gap: var(--sp-0-5); margin-right: var(--sp-2); }
     .r2-vbtn {
       height: var(--h-md); padding: 0 var(--sp-3); border: 0; border-radius: var(--radius); background: none;
       font: var(--fw-regular) var(--fs-base)/1 var(--font); white-space: nowrap; color: var(--text-dim); transition: background-color var(--dur-1), color var(--dur-1);
     }
     /* Seven views, and the search beside them. */
     @media (min-width: 640px) and (max-width: 1599px) { .r2-vbtn { padding: 0 var(--sp-2); } }
-    /* More views than the screen is wide: they run to its edge, and fade out
-       on the side that holds more. */
+    /* A narrow screen: the seven views on lines of their own, every one in
+       sight. They ran past its edge, cut at "Page t…", the last two unseen. */
     @media (max-width: 767px) {
-      .r2-views { flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; --ml: 0px; --mr: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--ml) calc(100% - var(--mr)), transparent); }
-      .r2-views.more-l { --ml: 56px; }
-      .r2-views.more-r { --mr: 56px; }
+      .r2-views { flex: 1 1 100%; margin-right: 0; }
     }
     .r2-vbtn:hover { background: var(--surface2); color: var(--text); }
     .r2-vbtn.active { background: var(--surface3); color: var(--text); }
     .r2-vn { font-variant-numeric: tabular-nums; color: var(--text-dim); }
     .r2-vbtn.active .r2-vn { color: inherit; }
+    /* The Searches menu is as wide as its table: it opens from the end of the
+       search and its buttons, not from its own button, or a window of 768px
+       cut its start. */
+    .rq-find { position: relative; }
+    .rq-find > .rq-help { position: static; }
     .r2-qhelp { width: min(660px, calc(100vw - 2 * var(--gutter))); padding: var(--sp-3) var(--sp-4); }
     .r2-qhelp table { width: 100%; border-collapse: collapse; }
     .r2-qhelp td { padding: var(--sp-1) 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); vertical-align: top; }
@@ -2181,17 +2179,17 @@
     .r2-rev { font: var(--fw-regular) var(--fs-sm)/1.6 var(--font); white-space: nowrap; color: var(--text); }
     .r2-across, .r2-watch, .r2-infile { color: var(--text-dim); }
     .r2-row.is-aside .r2-val-text { color: var(--text-dim); }
-    .selbar-case { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
-    .selbar-case select { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
-    .wt-menu-sep:has(+ [hidden]) { display: none; }
-    .wt-menu-sep { height: 1px; margin: var(--sp-1) var(--sp-2); background: var(--border-subtle); }
-    .wt-menu-tick { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text); }
+    .selbar-case.input { width: auto; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
     /* Why a row is there, when its value does not say so. */
     .r2-why { display: block; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-dim); }
     .r2-why code { font-size: var(--fs-sm); color: var(--text); }
     .r2-why mark { background: var(--accent-soft); color: var(--text); border-radius: 2px; }
-    /* The button of the filters goes with them: it opened a sheet nobody saw. */
-    #report2.is-alone .r2-rail, #report2.is-alone #r2-catbtn, #report2.is-alone .rq-period, #report2.is-alone .rq-filter, #report2.is-alone .rq-help, #report2.is-alone .rq-saved, #report2.is-alone #r2-tokens, #report2.is-urls :is(.rq-help, .rq-saved) { display: none; }
+    #report2.is-alone .r2-rail { display: none; }
+    /* What a view has no use for stays in its place in the bar, greyed and
+       out of reach (_r2Bar): the button of the filters opened a sheet nobody
+       saw, and the bar changed from one view to the next. */
+    .rp-query :is(.btn[inert], [inert] > .btn, [inert] .input) { background: transparent; border-color: var(--border-subtle); color: var(--text-disabled); }
+    .rp-query [inert] .input::placeholder, .rp-query [inert] :is(.ic, .kbd) { color: var(--text-disabled); }
     #report2.is-alone .r2-body { grid-template-columns: minmax(0, 1fr); }
     #report2.is-alone .r2-main { padding-left: 0; }
     .r2-pagesearch { max-width: 900px; padding-top: var(--sp-5); }
@@ -2200,7 +2198,7 @@
     .token { cursor: pointer; }
     .token-k { font-weight: var(--fw-regular); color: var(--text-dim); }
     .token:hover { background: var(--border); }
-    .r2-period-pop { right: auto; left: 0; display: grid; gap: var(--sp-3); min-width: 260px; padding: var(--sp-3); }
+    .r2-period-pop { display: grid; gap: var(--sp-3); min-width: 260px; padding: var(--sp-3); }
     .r2-period-h { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-period-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
     .r2-period-row .label { margin: 0; }
@@ -2220,27 +2218,33 @@
     /* A line of the rail. The open one is told by a stronger ground, its name
        in full text colour and weight, and its count in the accent: no bar on
        its edge. */
-    .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle {
+    .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle, .r2-rfold {
       display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 28px; padding: 0 var(--sp-2);
       border: 0; border-radius: var(--radius); background: none; font-size: var(--fs-base); text-align: left; color: var(--text); cursor: pointer;
       transition: background-color var(--dur-1), color var(--dur-1);
     }
-    .r2-rlink:hover, .r2-rall:hover, .r2-rgh:hover, .r2-emptytoggle:hover { background: var(--surface2); }
+    .r2-rlink:hover, .r2-rall:hover, .r2-rgh:hover, .r2-emptytoggle:hover, .r2-rfold:hover { background: var(--surface2); }
     .r2-rlink.on, .r2-rall.on, .r2-rgh.on { background: var(--accent-soft); }
     .r2-rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .r2-c, .r2-rgn { margin-left: auto; font: var(--fw-regular) var(--fs-sm)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-dim); }
-    /* The rows at the group's level, before the total of the category. */
-    .r2-c b { font-weight: var(--fw-regular); color: var(--text); }
     /* On the tint of a chosen line the dim ink falls under 4.5:1 in some themes. */
     :is(.r2-rlink, .r2-rall, .r2-rgh).on :is(.r2-c, .r2-rgn) { color: var(--text); }
     .r2-rlink.zero { color: var(--text-faint); }
     /* A view of the category above it, told by its indent. */
     .r2-rlink.r2-rsub { padding-left: calc(var(--sp-2) + var(--sp-4)); }
     .r2-rgroup { margin-top: var(--sp-3); }
-    .r2-rgt, .r2-rgh { font-weight: var(--fw-medium); }
+    .r2-rgt, .r2-rgh, .r2-rfold { font-weight: var(--fw-medium); }
+    /* The states under one line, its chevron turned once it is open. */
+    .r2-rfold { list-style: none; }
+    .r2-rfold::-webkit-details-marker { display: none; }
+    .r2-rfold > .ic { flex: none; margin-left: calc(-1 * var(--sp-0-5)); }
+    .r2-states[open] > .r2-rfold > .ic { transform: rotate(90deg); }
+    .r2-rfold .r2-c { font-weight: var(--fw-regular); }
     .r2-rgt { padding: 0 var(--sp-2) var(--sp-0-5); font-size: var(--fs-base); color: var(--text); }
     .r2-rgh .shape { width: 8px; height: 8px; margin-inline: 0; }
     .r2-emptytoggle { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+    /* The fold of a level is one of its lines. */
+    .r2-rgroup > .r2-emptytoggle { margin-top: 0; }
     /* A line such as "68 empty categories (searched)" may take two in a
        narrow rail: the chevron stays with the first. */
     .r2-emptytoggle { align-items: flex-start; padding-block: 5px; line-height: var(--lh-snug); }
@@ -2253,7 +2257,7 @@
     .r2-main { padding: var(--sp-1) 0 var(--sp-6) var(--sp-5); min-width: 0; container: main / inline-size; }
     /* Controls inside a list draw the focus ring inwards. */
     .r2-rlink:focus-visible, .r2-rall:focus-visible, .r2-rgh:focus-visible,
-    .r2-emptytoggle:focus-visible, .r2-vbtn:focus-visible,
+    .r2-emptytoggle:focus-visible, .r2-rfold:focus-visible, .r2-vbtn:focus-visible,
     .wt-tab:focus-visible, .ms-tab:focus-visible, .myscans-row:focus-visible, .th-sort:focus-visible {
       outline-offset: -2px;
     }
@@ -2269,9 +2273,10 @@
     /* On two lines beside an open detail, both keep to the right. */
     .r2-dtools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1) var(--sp-2); margin-left: auto; }
     .r2-filtered { font-size: var(--fs-sm); color: var(--text-dim); }
-    .r2-filterall { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-filterbtn, .r2-outlinks { font-size: var(--fs-sm); }
-    .r2-copycol.copied { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+    /* One menu to copy the list, at the end of its line. */
+    .r2-copym { margin-left: auto; }
+    .r2-copym-h { padding: var(--sp-1) var(--sp-2) var(--sp-1-5); font-size: var(--fs-sm); color: var(--text-dim); }
     /* The freshly rendered panel fades in (a category opened, a view changed). */
     .r2-anim > .r2-catblock, .r2-anim > .r2-noresults { animation: r2-fadein var(--dur-2) var(--ease-out); }
     @keyframes r2-fadein { from { opacity: 0; } }
@@ -2279,6 +2284,11 @@
     .r2-noresults { padding: var(--sp-4) 0; }
     .r2-outmode { margin: var(--sp-2) 0 var(--sp-1); }
     .r2-ddesc { margin-bottom: var(--sp-3); max-width: 75ch; font-size: var(--fs-base); color: var(--text-dim); }
+    /* What a category is, on one line under its name; the whole on hover, and
+       at a touch. A touch screen shows no title: two lines there. */
+    .r2-ddesc.is-line { max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (pointer: coarse) { .r2-ddesc.is-line { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; } }
+    .r2-ddesc.is-line.is-open { display: block; white-space: normal; }
     /* A list with nothing in it: why, no dashed frame. */
     .r2-emptystate { padding: var(--sp-3) var(--sp-2); border-block: 1px solid var(--border-subtle); font-size: var(--fs-base); color: var(--text); }
 
@@ -2302,6 +2312,8 @@
     .dt tbody tr.r2-row:hover { --row-bg: var(--surface2); cursor: pointer; }
     .dt tbody tr.is-selected { --row-bg: var(--surface2); }
     .dt tbody tr.is-open { --row-bg: var(--accent-soft); }
+    /* The line last read, once its detail is closed: half the mark of an open one. */
+    .dt tbody tr.was-open { --row-bg: color-mix(in oklab, var(--surface2), var(--accent-soft)); }
     .dt .t-date, .dt .t-num { font: inherit; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .dt .t-num, .dt th.t-right { text-align: right; }
     /* The heading of a group of rows. */
@@ -2353,21 +2365,28 @@
     /* Columns give way in a narrow list, unless the reader chose their own.
        They are made empty, not taken away: the heading of a group and the
        line that shows more span every column, and a column taken away
-       would come back as an empty one shared with the value. */
+       would come back as an empty one shared with the value. A column that
+       says the same on every line goes first (is-samenote), the State
+       last: going through the keys with the detail open beside them, the
+       reader still sees which are there. */
     @media (min-width: 1200px) {
       @container dt (max-width: 1040px) {
-        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first) { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
-        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first) > * { display: none; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first), :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings.is-samenote .c-note { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings :is(.c-trace, .c-first) > *, :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings.is-samenote .c-note > * { display: none; }
       }
       @container dt (max-width: 760px) {
-        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
-        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state > * { display: none; }
-        .dt .c-note, .dt .c-page { width: 140px; }
-      }
-      @container dt (max-width: 640px) {
         :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-cat { width: calc(104px * var(--tk)); }
         :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-occ { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
         :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-occ > * { display: none; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state .st-word { align-items: flex-start; height: auto; line-height: 1.6; white-space: normal; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state .st-word .glyph { margin-top: calc(.8em - 4px); }
+        .dt .c-note, .dt .c-page { width: 140px; }
+      }
+      @container dt (max-width: 640px) {
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-last { width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-last > * { display: none; }
+        :where(:root[data-cols="default"]:not([data-view="list"])) .dt.findings .c-state { width: calc(106px * var(--tk)); }
+        .dt .c-note, .dt .c-page { width: 120px; }
       }
     }
     .dt.is-onecat .c-cat, .findings.is-onecat > tbody > tr.r2-row > td.c-cat { display: none; }
@@ -2405,7 +2424,7 @@
 
     /* The trace: when a value was seen, on the axis of the whole scan. One
        piece per run of years it was captured in, and how it ended: a disc
-       (still there), a ring (removed), nothing (no proof). */
+       (still there), a ring (removed), nothing (undetermined). */
     .trace { position: relative; display: block; height: 16px; min-width: 56px; --b: 100%; }
     .trace-in { position: absolute; inset: 0 5px; }
     .trace-in::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--border-subtle); }
@@ -2435,13 +2454,6 @@
     }
     .selbar-n { margin-right: var(--sp-2); white-space: nowrap; }
     .selbar-n b { font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
-    /* On a narrow phone the proofs say one word, their whole name kept to be
-       read aloud: the bar keeps the three lines it had before them. */
-    .selbar-cite > .selbar-cite-short { display: none; }
-    @media (max-width: 479px) { .selbar-cite > span { display: none; } .selbar-cite > .selbar-cite-short { display: inline; } }
-    /* A table is pasted into a spreadsheet: not from a phone, nor on paper. */
-    @media (max-width: 639px) { .r2-copytable { display: none; } }
-    @media print { .r2-copytable { display: none !important; } }
 
     /* The timeline: one table whose last column is an axis of the years.
        What moved first, then a line a category, then the log. */
@@ -2469,7 +2481,8 @@
     .tl-go { max-width: 100%; padding: 0; border: 0; background: none; text-align: left; }
     .tl-go:hover .lvl-w { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
     .r2-density { height: 22px; cursor: pointer; }
-    .r2-density i { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--row-bg); background: color-mix(in oklab, var(--row-bg), var(--f) var(--o)); }
+    /* One hue, the trace's: the year is the column, the depth the count. */
+    .r2-density i { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--row-bg); background: color-mix(in oklab, var(--row-bg), var(--trace) var(--o)); }
     .r2-density i:hover { box-shadow: inset 0 0 0 1.5px var(--text); }
     .tl-sec { margin-top: var(--sp-8); }
     .tl-sec > .r2-dhead { margin-bottom: var(--sp-1); }
@@ -2550,6 +2563,10 @@
     .r2-facts dt { font-size: var(--fs-sm); color: var(--text-dim); }
     .r2-facts dd { font: var(--fw-regular) var(--fs-sm)/var(--lh-snug) var(--font); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
     .r2-scandetails .meta { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+    /* What was read and what was not, a line each, as in the written report. */
+    .rm-read { display: grid; gap: var(--sp-0-5); margin: var(--sp-2) 0 0; padding: 0; list-style: none; max-width: 90ch; }
+    .rm-h { color: var(--text); }
+    .rm-h + .rm-read { margin-top: var(--sp-1); }
     @media (max-width: 639px) {
       .r2-facts { display: block; }
       .r2-facts > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: 5px 0; border-top: 1px solid var(--border-subtle); }
@@ -2616,15 +2633,15 @@
     .dsp-o { display: flex; align-items: baseline; gap: var(--sp-2); padding: 3px 0; cursor: pointer; }
     .dsp-o input { flex: none; align-self: flex-start; margin-top: 3px; accent-color: var(--accent-fill); }
     .dsp-o small { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
-    .dsp-foot { padding-top: var(--sp-3); }
+    .dsp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-top: var(--sp-3); }
     .themes-display { max-width: 640px; margin-bottom: var(--sp-8); font-size: var(--fs-base); }
 
-    /* The sort as a choice, at every width: the order by level is in no
-       head of column, and the order in force is read in one place. */
-    .r2-sortby { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; color: var(--text-dim); }
-    .r2-sortby label { display: inline-flex; align-items: center; gap: var(--sp-2); }
-    .r2-sortby select { width: auto; max-width: 220px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); field-sizing: content; }
-    .r2-sortby .is-desc .ic { transform: rotate(180deg); }
+    /* The sort and the groups, rows of the Display menu: the order by level
+       is in no head of column, and the order in force is read in one place. */
+    .dsp-f.r2-order { align-items: center; gap: 0 var(--sp-1); }
+    .r2-order select { flex: 1 1 0; width: auto; min-width: 0; max-width: 300px; height: var(--h-sm); padding-block: 0; font-size: var(--fs-sm); }
+    .r2-order:disabled { opacity: .55; }
+    .r2-order .is-desc .ic { transform: rotate(180deg); }
 
     /* Compact: one line per value, whatever it holds. */
     :root[data-view="compact"] .dt.findings tbody td { height: 26px; padding-top: 1px; padding-bottom: 1px; }
@@ -2686,10 +2703,11 @@
     :root[data-view="values"] .findings :is(.r2-copy, .r2-chip, .r2-why, .r2-rev, .src-b), :root[data-view="values"] .r2-grow > th .btn-link { display: none; }
     :root[data-view="values"] .r2-grow { user-select: none; }
 
-    /* The strata: reduced to a thread, or not at all. */
+    /* The strata: reduced to a thread under its name, the leaks still marked,
+       or not at all. The bars of the addresses, in the same box, keep theirs. */
     :root[data-strata="off"] .rp-strata { display: none; }
     :root[data-strata="small"] .rp-strata .strata { --st-h: 32px; }
-    :root[data-strata="small"] .rp-strata :is(.st-head, .st-lane, .st-eras, .st-peak) { display: none; }
+    :root[data-strata="small"] .rp-strata:has(> .strata) :is(.st-head p, .st-eras, .st-peak) { display: none; }
 
     /* The filters behind their button, on any width: the sheet of a phone,
        as a panel from the left. */
@@ -2723,6 +2741,10 @@
       .dsp-wide { display: none !important; }
       .dsp-o { min-height: 44px; align-items: center; }
       .dsp-o input { align-self: center; margin-top: 0; }
+      /* The name over its choice, which then has the width of the menu. */
+      .dsp-f.r2-order legend { width: 100%; }
+      .r2-order select { max-width: none; height: 44px; }
+      .r2-order .btn-icon { width: 44px; height: 44px; }
     }
 
     /* From 1180px the detail of a finding is a column beside the table, not
@@ -2747,12 +2769,13 @@
       .rq-row .btn { padding: 0 10px; }
       .rq-period > summary > .ic:not(.wt-menu-caret), .rq-cat > .ic:first-child { display: none; }
       .rp-query { position: relative; top: 0; }
+      .rq-where { display: none; }
       .rq-find > .wt-menu > .wt-menu-pop { left: 0; right: 0; top: auto; width: auto; min-width: 0; margin-top: var(--sp-1-5); }
       .r2-qhelp td { display: block; width: auto; padding: var(--sp-1) 0; }
       .r2-qhelp td:first-child { width: auto; padding-bottom: 0; }
       .r2-qhelp td + td { padding-top: 0; border-top: 0; }
       .r2-qfs button { min-height: 44px; align-items: center; }
-      .r2-dtools .r2-kbhint, .st-head p { display: none; }
+      .st-head p { display: none; }
       .st-peak { margin-left: auto; }
       .r2-vbtn { padding: 0 10px; }
       .r2-body { grid-template-columns: minmax(0, 1fr); }
@@ -2766,7 +2789,7 @@
         height: 52px; margin-bottom: var(--sp-2); background: var(--bg); border-bottom: 1px solid var(--border);
       }
       .r2-sheet-h h2 { font-size: var(--fs-md); }
-      .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle { min-height: 44px; font-size: var(--fs-base); }
+      .r2-rlink, .r2-rall, .r2-rgh, .r2-emptytoggle, .r2-rfold { min-height: 44px; font-size: var(--fs-base); }
       .r2-emptytoggle { padding-block: 12px; }
       .r2-main { padding: var(--sp-2) 0 var(--sp-4); }
       /* A list of several categories says the category of each row, dim
@@ -2787,24 +2810,18 @@
       :root:not([data-view="values"]) .findings > tbody > tr.r2-row > td.c-copy.c-copy { position: absolute; top: 0; bottom: 0; right: -8px; display: flex; flex-direction: column; align-self: stretch; width: 44px; margin: 0; padding: 0; }
       .findings > tbody > tr.r2-row .r2-copy { flex: 1 1 0; width: 100%; height: auto; max-height: 48px; }
       :root[data-view] .findings > tbody > tr.r2-row > td.c-val.c-val { flex: 1 1 100%; }
-      /* The name of the list and its copy on one line, then sorting and
-         gathering side by side, each name over its choice. How many of the
-         rows are drawn is said where they stop. */
+      /* The name of the list and its copy on one line, then the choices of
+         the timeline side by side, each name over its choice. How many of
+         the rows are drawn is said where they stop. */
       .r2-dhead { position: relative; align-items: baseline; gap: 0 var(--sp-2); }
-      .r2-dhead:has(.r2-copycol) > .r2-name { max-width: calc(100% - 180px); }
       .r2-dhead > .r2-filtered { display: none; }
       .r2-dhead:has(.r2-dtools)::after { content: ""; order: 1; flex-basis: 100%; }
       .r2-dtools { display: contents; }
       .r2-dtools > label, .r2-dtools label { display: grid; flex: 1 1 0; gap: 2px; }
-      .r2-dtools > .r2-sortby, .r2-dtools > .r2-groupby { flex: 1 1 calc(50% - var(--sp-2)); order: 2; min-width: 0; }
-      /* The order takes the width of its words, gathering the width of its
-         choice beside it, or under it when the two do not fit. */
-      .r2-dtools > .r2-sortby { flex: 1 1 auto; }
-      .r2-dtools > .r2-groupby { flex: 0 1 auto; max-width: 50%; }
+      .r2-dtools > .r2-groupby { flex: 0 1 auto; order: 2; min-width: 0; max-width: 50%; }
       .r2-dtools > .r2-groupby select.input { field-sizing: content; }
-      .r2-dtools > .r2-sortby { align-items: end; }
       .r2-dtools select.input { width: 100%; max-width: none; padding-inline: var(--sp-2) 18px; }
-      .r2-dtools > .r2-copycol { position: absolute; top: calc(12px - var(--h-sm) / 2); right: 0; padding: 0; }
+      .r2-dhead > .r2-copym { align-self: center; }
       .r2-dhead + .r2-ddesc { margin-top: var(--sp-2); }
       .r2-dhead > .r2-filterbtn { order: 1; flex-basis: 100%; text-align: left; }
       /* A line of the timeline takes two: the category and its count, then
@@ -2831,9 +2848,7 @@
       .tl-sec .r2-groupby { flex: 1; }
       .tl-sec .r2-groupby select { width: 100%; }
       .selbar { width: auto; }
-      .selbar-fmt { display: none; }   /* both are in the drawer its Export button opens */
       .selbar .btn > .ic { display: none; }
-      .selbar-case select { width: 92px; }
     }
 
     /* ===== Themes page (Appearance) ===== */
@@ -2943,32 +2958,20 @@
     @media (pointer: coarse) { .catpick-item, .catpick-grouptoggle { min-height: 40px; } }
 
     /* ===== First-run setup wizard =====
-       Sections separated by a rule, like every other page. */
-    .setup-head { position: relative; margin-bottom: var(--sp-6); padding-right: 200px; }
-    .setup-skip { position: absolute; top: 0; right: 0; }
+       Sections separated by a rule, like every other page; its two buttons
+       kept in view at the foot of the window, as the launch of a scan is. */
+    .setup-head { margin-bottom: var(--sp-6); }
     .setup-section { padding: var(--sp-5) 0; border-top: 1px solid var(--border-subtle); }
     .setup-h2 { font-size: 17px; font-weight: var(--fw-medium); line-height: var(--lh-snug); }
     .setup-desc { margin: var(--sp-0-5) 0 var(--sp-3); max-width: 75ch; font-size: 15px; line-height: 1.5; color: var(--text); }
     .setup-input { width: 100%; max-width: 360px; }
     #setup-name { font-family: var(--font); font-size: var(--fs-base); }
-    .setup-field-label { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-base); color: var(--text); }
-    .setup-brand-preview, .setup-id-row, .setup-ua-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); }
-    .setup-id-row { margin: 0 0 var(--sp-3); }
+    .setup-brand-preview, .setup-ua-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); }
     .setup-brand-label, .setup-id-label { font-size: var(--fs-base); color: var(--text-dim); }
-    .setup-mode { margin-bottom: var(--sp-3); }
-    /* The themes of the wizard, a line each: a glimpse and the name. */
-    .setup-themes { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-2); margin-bottom: 0; }
-    .setup-themes .theme-card { flex-direction: row; align-items: center; gap: var(--sp-3); padding: var(--sp-1-5); }
-    .setup-themes .theme-prev { flex: none; width: 60px; height: 30px; }
-    .setup-themes .theme-prev-st { height: 12px; }
-    .setup-themes .theme-prev-dot { left: 4px; top: 5px; width: 12px; height: 7px; }
-    .setup-id-val, .setup-ua-val { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
-    .setup-hint { display: block; margin-top: var(--sp-1-5); max-width: 75ch; font-size: var(--fs-base); line-height: 1.5; color: var(--text-dim); }
-    .setup-footer { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-5); border-top: 1px solid var(--border-subtle); }
+    .setup-ua-val { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+    .setup-footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-block: var(--sp-3); background: var(--bg); border-top: 1px solid var(--border-subtle); }
+    @media (max-height: 480px) { .setup-footer { position: static; } }
     @media (max-width: 639px) {
-      .setup-head { padding-right: 0; }
-      .setup-skip { position: static; margin-top: var(--sp-3); }
-      .setup-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .setup-footer .btn-primary { flex: 1; }
     }
 
@@ -3001,8 +3004,8 @@
       .r2-sel, .r2-selall, .r2-tlcmp { position: relative; }
       .r2-sel::before, .r2-selall::before, .r2-tlcmp::before { content: ""; position: absolute; inset: -13px; }
       .r2-scandetails > summary { display: inline-block; padding-block: 10px; margin-block: -10px; }
-      .r2-sortby select, .r2-groupby select, .selbar-case select, .fd-case .fd-case-n, #setup-name { font-size: var(--fs-md); }
-      .home-ver-btn, .home-sec-link, .mk-go { min-height: 40px; }
+      .r2-order select, .r2-groupby select, .selbar-case.input, .fd-case .fd-case-n, #setup-name { font-size: var(--fs-md); }
+      .home-sec-link, .mk-go { min-height: 40px; }
       .exp-opt { min-height: 44px; padding-block: 12px; }
       .exp-cat-item { min-height: 44px; }
       .r2-grow .btn-link, .r2-filterbtn, .fd-h .btn-link, .r2-emptystate .btn-link { padding-block: 10px; margin-block: -10px; }
@@ -3010,7 +3013,9 @@
       :is(.fd-dl dd, .tl-evrow > .tl-when, .tm-t .c-dom) a, a.u-ph, .ph-open, .ph-caps .btn-link, .r2-outlinks { padding-block: 12px; margin-block: -12px; }
       .r2-filterx { right: 1px; width: 40px; }
       .field > .input:has(~ .r2-filterx:not([hidden])) { padding-right: 44px; }
-      .st-mark::after { content: ""; position: absolute; inset: -6px -3px -10px; }
+      .st-lane { height: 28px; }
+      .st-mark { top: 8px; }
+      .st-mark::after { content: ""; position: absolute; inset: -16px -5px; }
       .sc-dt label, .tl-go { min-height: 44px; }
       .u-proofbtn, .cmp-morerow .btn-link, .config-fold > summary, .r2-tlcmp-clear, .cmp-note .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
       .tl-evbtn { height: 44px; margin-block: -10px; }
@@ -3031,14 +3036,14 @@
        gets its own palette rather than the light theme's, because light-theme
        greys are tuned for a backlit screen and go faint under ink. */
     /* ===== WATCHED TERMS =====
-       The page of the list, one column: what is added, what is there, the
-       file. Then the same terms in a report: the rail, the menu of the kept
-       searches, the text of the pages. */
-    #watch-page > *, #tm-body > * { max-width: 900px; }
+       The page of the list, one column: what is there, what is added, the
+       searches and the file. Then the same terms in a report: the rail, the
+       menu of the kept searches, the text of the pages. */
+    #watch-page > *, :is(#tm-body, #tm-more) > * { max-width: 900px; }
     #watch-page > .page-lead { max-width: 75ch; }
-    #tm-body > .sec-h { margin: var(--sp-8) 0 var(--sp-2); }
-    .tm-form { margin-top: var(--sp-5); }
-    .tm-form textarea { width: 100%; height: auto; padding: var(--sp-2); resize: vertical; line-height: 1.5; }
+    :is(#tm-body, #tm-more) > .sec-h { margin: var(--sp-8) 0 var(--sp-2); }
+    .tm-form { margin-top: var(--sp-6); }
+    .tm-form textarea { width: 100%; height: auto; max-height: 60vh; padding: var(--sp-2); resize: vertical; line-height: 1.5; }
     .tm-hint { max-width: 75ch; margin: var(--sp-1) 0 var(--sp-3); font-size: var(--fs-base); line-height: 1.5; color: var(--text-dim); }
     .tm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
     .tm-row > .input { flex: 0 1 320px; min-width: 0; }
@@ -3071,14 +3076,13 @@
     .tm-nog, .tm-rnote { padding: 2px var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
     a.r2-rlink { text-decoration: none; }
     .r2-rwatch > :is([data-fk="tm:text"], [data-fk="tm:list"]) .r2-rname { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .rq-saved > summary > .ic { display: none; }
-    #r2-saved-pop { width: min(380px, calc(100vw - 2 * var(--gutter))); max-height: min(560px, calc(100vh - 220px)); overflow-y: auto; }
     #r2-saved-pop :is(b, span, code) { max-width: 100%; overflow-wrap: anywhere; }
-    .tm-keep, .tm-menu-p { padding: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
+    /* In the Searches menu, the words of a line under those of its heading. */
+    #r2-saved-pop > :is(a, .wt-menu-b, .tm-keep) { width: calc(100% + 2 * var(--sp-2)); margin-inline: calc(-1 * var(--sp-2)); }
+    .tm-keep { padding: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
     .tm-keep code { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
     .tm-keep .tm-row { flex-wrap: nowrap; }
     .tm-keep .input { flex: 1; }
-    .fd-val .btn + .btn { margin-left: var(--sp-1); }
     .fd-watch .fd-out td:first-child { overflow-wrap: anywhere; }
     .fd-watch .fd-out :is(th, td):last-child { width: 1%; text-align: right; white-space: nowrap; }
     /* In the text of the pages: the address, how many captures, when, and the
@@ -3111,11 +3115,6 @@
       .tm-t .c-num { text-align: left; }
       .tm-t .c-num, .tm-t .c-period { color: var(--text-dim); }
       .tm-u { display: inline; }
-      /* Its icon alone, so that the filters keep their place on the line. */
-      .rq-saved > summary { width: 44px; justify-content: center; }
-      .rq-saved > summary > .ic { display: block; }
-      .rq-saved > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      #r2-saved-pop { width: auto; }
       .history-header { flex-wrap: wrap; }
     }
 
@@ -3137,8 +3136,6 @@
     .ph-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
     .ph-sub { font-size: var(--fs-sm); color: var(--text-dim); }
     .ph-tools:not(:has(.ph-tick, .btn-link)) { margin: 0; }
-    .ph-years { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-    .ph-tools .ph-years { margin: 0; }
     .ph-tick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text); cursor: pointer; }
     .ph-rest { margin-top: var(--sp-4); }
     /* The pages. */
@@ -3148,7 +3145,8 @@
     .ph-dt .ph-row:hover { --row-bg: var(--surface2); }
     .ph-c-page a { color: var(--text); }
     .ph-dt .ph-c-when { width: 212px; }
-    .ph-dt :is(.ph-c-del, .ph-c-add, .ph-c-caps) { width: 104px; }
+    .ph-dt :is(.ph-c-del, .ph-c-add) { width: 140px; }
+    .ph-dt .ph-c-caps { width: 104px; }
     .ph-dt :is(.ph-c-shared, .ph-c-n) { width: 128px; }
     .ph-dt .ph-c-val { width: 164px; }
     .ph-dt th.t-right .th-sort, .u-dt th.t-right .th-sort { flex-direction: row-reverse; margin-right: -6px; }
@@ -3236,9 +3234,6 @@
     .cd-h3 { margin: var(--sp-6) 0 var(--sp-1); font-size: 17px; font-weight: var(--fw-medium); }
     .cd-note { max-width: 90ch; margin-bottom: var(--sp-2); font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
     .cd-where { margin-top: var(--sp-3); }
-    .cd-years { font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-    .cd-find { flex: 0 1 340px; }
-    .cd-find .input { width: 100%; }
     .cd-more, .cd-rest { margin-top: var(--sp-3); font-size: var(--fs-base); }
     .cd-more .btn { margin-left: var(--sp-3); }
     .dt.cd-dt { table-layout: fixed; }
@@ -3280,7 +3275,6 @@
     .cd-unite label { display: block; }
     .cd-of { margin-right: var(--sp-3); text-align: left; overflow-wrap: anywhere; }
     @container main (max-width: 1190px) {
-      .cd-find { flex: 1 1 100%; }
       .cd .u-sort { display: inline-flex; }
       .cd-dt, .cd-dt tbody { display: block; }
       .cd-dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -3321,18 +3315,25 @@
         --state-present: #005C2D !important;    --state-present-soft: #FFFFFF !important;
         --state-absent: #4A4A4A !important;     --state-removed: #000000 !important;
         --green: #005C2D !important;  --ok: #005C2D !important;  --ok-soft: #FFFFFF !important;
-        --warn: #6B4900 !important;   --warn-soft: #FFFFFF !important;
+        --warn: #141414 !important;   --warn-soft: #FFFFFF !important;
         --danger: #A30018 !important; --danger-soft: #FFFFFF !important;
         --info: #004E8C !important;   --info-soft: #FFFFFF !important;
         --shadow-pop: none !important; --shadow-modal: none !important;
       }
       @page { margin: 14mm; }
       body { background: #fff; }
+      /* The mark of the bar heads the first sheet, as it heads the page: the
+         rest of the bar does nothing on paper. */
+      .navbar { position: static; height: auto; padding-block: 0 12pt; border: 0; }
+      body.is-sheet > .navbar { padding-inline: 0; }
+      /* A marking stays the first line of the sheet: the mark takes the left
+         of that line. */
+      body.is-sheet:has(#print-sheet > .sheet-mark) > .navbar { position: absolute; inset: 0 auto auto 0; padding: 0; }
 
       /* Controls print as ink and do nothing on paper. */
-      .navbar, .results-actions, .r2-views, .rp-query :is(.wt-menu, .rq-cat, .kbd, .r2-filterx), .r2-search:has(#r2-filter:placeholder-shown),
-      .st-head p, .r2-sortby, .r2-groupby, .r2-kbhint,
-      .wt-tabs, .r2-copycol, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
+      .navbar > :not(.nav-brand), .results-actions, .r2-views, .rp-query :is(.wt-menu, .rq-cat, .kbd, .r2-filterx), .r2-search:has(#r2-filter:placeholder-shown),
+      .st-head p:has(.if-mouse), .r2-groupby, .r2-kbhint,
+      .wt-tabs, .r2-copym, .r2-copy, .r2-open, .r2-rall, .r2-emptytoggle,
       .v2-expires-badge, .toast, .kb-overlay, .selbar, .c-sel, .r2-sheet-h,
       .exp-drawer, .fd-drawer, .fd-backdrop, .r2-more, .scrub-empty, .ph-nav, .ph-tools, .cd-tools, .cd-back, .cd-unite, .cd-c-act, .cd-more,
       .u-more, .r2-feedmore, .r2-favmore, .ph-back { display: none !important; }
@@ -3343,7 +3344,7 @@
       .r2-across, .r2-rscan, .r2-watch, .r2-rwatch, #watch-texts, #view-terms { display: none !important; }
       /* The words searched and the filters in force stay: a sheet that lists
          a part of the report says which. */
-      .u-row2:not(:has([data-fk="uclear"])), .u-row2 .u-q:has(input:placeholder-shown), .u-row2 .u-sel:has(option[value=""]:checked),
+      .u-row2:not(:has([data-fk="uclear"])), .u-row2 .u-sel:has(option[value=""]:checked),
       .u-row2 .u-sort, .u-row2 .u-key, .u-row2 [data-fk="uclear"] { display: none !important; }
       .u-row2 .input { appearance: none; border: 0; background: none; }
 
@@ -3370,7 +3371,7 @@
 
       /* The report of the export drawer, printed instead of the page: text,
          and the address of each capture after its link, which paper loses. */
-      body.is-sheet > :not(#print-sheet) { display: none !important; }
+      body.is-sheet > :not(#print-sheet, .navbar) { display: none !important; }
       body.is-sheet > #print-sheet { display: block; font-size: 10.5pt; line-height: 1.45; color: #000; }
       /* A long word, a token or a hash in a note, goes to the next line
          rather than past the edge of the paper. */
@@ -3417,11 +3418,11 @@
     .r2-loosen li { padding: var(--sp-0-5) 0; overflow-wrap: anywhere; }
     .ps-say { max-width: 75ch; font-size: var(--fs-base); line-height: 1.5; color: var(--text); }
     .ps-say p + p { margin-top: var(--sp-1); }
-    #r2-qtry h3 { margin-top: 0; padding-top: 0; border-top: 0; }
+    /* The first heading of the Searches menu, whichever it is, has no rule over it. */
+    :is(#r2-qtry, #r2-qtry:empty + #r2-saved-pop, #r2-qtry:empty + #r2-saved-pop:empty + #r2-qhelp) > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     #r2-qtry:not(:empty) { margin-bottom: var(--sp-3); }
     #r2-qtry .btn-link { text-align: left; }
     #r2-qtry .t-num { width: 4em; text-align: right; }
-    @media (hover: none) and (pointer: coarse) { .fd-keys { display: none; } }
 
     /* The page that stands for a capture of the sample (routers/demo.py). */
     .dc-page { max-width: 90ch; padding: var(--sp-8) var(--gutter) var(--sp-12); font-size: 15px; line-height: 1.5; color: var(--text); }
@@ -3447,7 +3448,9 @@
       input[type="radio"]:checked::after, input[type="checkbox"]:indeterminate::after, input[type="checkbox"].switch::after {
         background: CanvasText; forced-color-adjust: none;
       }
-      .yr i, .glyph, .shape, .trace, .tl-bar i, .r2-density i, .sc-key i, .u-key i { forced-color-adjust: none; }
+      .yr i, .glyph, .shape, .trace, .tl-bar i, .r2-density i, .sc-key i, .u-key i, .st-mark::before { forced-color-adjust: none; }
+      /* What is chosen or open loses its tint: it is outlined instead. */
+      .r2-rlink.on, .r2-rall.on, .r2-rgh.on, .btn[aria-pressed="true"], .r2-row:is(.is-open, .was-open) > td { outline: 2px solid Highlight; outline-offset: -2px; }
       /* A trace keeps its colours: the ring of a value removed is filled
          with the page of the theme, which would make a dot of it. */
       .trace.is-removed .trace-b { background: Canvas; }

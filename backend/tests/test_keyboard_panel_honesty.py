@@ -29,7 +29,14 @@ def _handled_keys() -> set[str]:
 
 
 def test_panel_documents_at_least_the_core_shortcuts():
-    assert set(_documented_keys()) >= {"?", "e", "h", "n", "Esc"}
+    assert set(_documented_keys()) >= {"?", "e", "/", "Esc"}
+
+
+def test_the_panel_lists_the_keys_of_every_day_first_and_no_key_that_leaves_the_report():
+    # My scans and a new scan have their buttons: h and n were a second way
+    # there, which acted from a choice of the scan or under a dialog.
+    assert _documented_keys() == ["/", "j k", "v r x", "c", "e", "Esc", "?", "t"]
+    assert not {"h", "n"} & _handled_keys()
 
 
 def test_every_documented_shortcut_is_implemented():

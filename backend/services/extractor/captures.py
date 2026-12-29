@@ -233,7 +233,7 @@ _HEADER_RELATIONS = frozenset({"cors_origin", "csp_frame_ancestors", "csp_form_a
 def _from_headers(category: str, entry: dict) -> bool:
     if category == "http_headers":
         return True
-    said = {"hosting": "signal", "subdomains": "source", "csp_sources": "origin"}.get(category)
+    said = {"hosting": "signal", "subdomains": "source", "csp_sources": "origin", "technologies": "source"}.get(category)
     if said is not None:
         return str(entry.get(said) or "").startswith("header")
     return category in ("related_domains", "darknet_addresses") and entry.get("relation") in _HEADER_RELATIONS

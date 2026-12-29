@@ -1123,6 +1123,7 @@ async def _fetch_cdx_live(
                     remaining=max(0, max_snapshots - len(all_snapshots)),
                     collapse=collapse, server_limit=server_limit,
                     inventory=inventory, revisits=revisits, files=files,
+                    retries=retries, least_attempt=least_attempt,
                 )
                 all_snapshots.extend(extra)
                 partial = partial or stopped
@@ -1210,6 +1211,8 @@ async def _fetch_cdx_resume(
     inventory: url_inventory.Builder | None = None,
     revisits: list[dict] | None = None,
     files: list[dict] | None = None,
+    retries: int = 0,
+    least_attempt: float = 0.0,
 ) -> tuple[list[dict], str | None]:
     """Fetch remaining CDX pages, bounded by ``deadline`` and ``remaining``.
     Returns the usable captures and why the walk stopped before the end of
@@ -1226,10 +1229,17 @@ async def _fetch_cdx_resume(
     first page asked in fallback with collapse=urlkey, and no limit at all,
     that is the whole rest of the index in one answer, read into memory in
     one piece, the heaviest request this server could send.
+
+    A page answered 503 is asked again as the first page is: ``retries``
+    times at most, 5, 10 and 20 s apart or after the pause asked for, and
+    only with ``least_attempt`` seconds still left before the deadline. It
+    used to end the walk, and the index was read in part. A refusal, a pause
+    of the breaker or any other failure still ends it at once.
     """
     all_extra: list[dict] = []
     current_key = resume_key
     max_pages = 50
+    tries = 0           # how many times the current page was asked again
     # Set to None when the walk reaches the end of the index; any other way
     # out of the loop is an interruption, unless marked as the limit.
     stopped: str | None = "limit"
@@ -1268,6 +1278,7 @@ async def _fetch_cdx_resume(
 
         throttled = False
         throttle_wait = 0.0
+        least = 0.0     # what a request sent after the wait must still have
         _attempt_start = time.monotonic()
         _reached = {"connected": None}
         try:
@@ -1327,7 +1338,14 @@ async def _fetch_cdx_resume(
                             # theirs here used to reach no breaker.
                             archive_health.record_failure()
                         logger.warning("CDX resume page {} returned {}", page + 1, resp.status)
-                        break
+                        if resp.status != 503 or tries >= retries:
+                            break
+                        # Their front door answers 503 when it has no room,
+                        # whatever the question: the same page answers a few
+                        # seconds later (routers/scan._fetch_index).
+                        throttled, least = True, least_attempt
+                        throttle_wait = max(5.0 * 2 ** tries, asked or 0.0)
+                        tries += 1
                     else:
                         raw = await resp.read()
         except archive_rate.NoSlot as exc:
@@ -1358,13 +1376,13 @@ async def _fetch_cdx_resume(
             # Outside the slot: a retry wait must not hold one of the few global
             # permits. And there is no point waiting past the deadline.
             wait = throttle_wait
-            if deadline is not None and time.monotonic() + wait > deadline:
+            if deadline is not None and deadline - (time.monotonic() + wait) < least:
                 logger.warning(
-                    "CDX resume rate-limited on {} and the {}s wait would pass the "
-                    "deadline; stopping with {} extra rows", domain, wait, len(all_extra),
+                    "CDX resume asked to wait on {} and the {}s wait would leave too little "
+                    "before the deadline; stopping with {} extra rows", domain, wait, len(all_extra),
                 )
                 break
-            logger.warning("CDX resume rate-limited, waiting {}s", wait)
+            logger.warning("CDX resume asked to wait, waiting {}s", wait)
             await asyncio.sleep(wait)
             continue
 
@@ -1409,7 +1427,7 @@ async def _fetch_cdx_resume(
         if next_key is None:
             stopped = None
             break
-        current_key = next_key
+        current_key, tries = next_key, 0
         stopped = "limit"     # if this was the last page the walk may ask for
 
     return all_extra, stopped

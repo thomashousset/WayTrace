@@ -175,10 +175,8 @@ CATEGORY = CategorySpec(
     extract=extract_server_paths,
     rules=(
         Rule("LEAK", "{count} server path(s) naming an account",
-             "The account name of a hosting plan or a developer's machine: look it up with the host name, in "
-             "breaches and code history", where=lambda item: bool(item.get("os_user")), key="leak.server_paths.accounts"),
+             where=lambda item: bool(item.get("os_user")), key="leak.server_paths.accounts"),
         Rule("PIVOT", "{count} server path(s)",
-             "The layout of the server: its panel, its web root, where its files are",
              where=lambda item: not item.get("os_user") and not _EVERYWHERE_RE.match(str(item.get("value") or "")),
              key="pivot.server_paths"),
     ),

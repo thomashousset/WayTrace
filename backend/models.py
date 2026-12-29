@@ -139,10 +139,10 @@ class ScanConfig(BaseModel):
     # 'max' is the completeness-first preset: skip dedup, raise caps,
     # and do per-path coverage instead of budget allocation. Use when
     # you're investigating an incident and would rather pay wall-time
-    # than miss a snapshot. 'quick' stops at 500 pages; 'standard' and 'full'
-    # both take every distinct capture up to the instance ceiling
-    # (services/filters.py). The interface has depths of its own and sends
-    # the captures it picked.
+    # than miss a snapshot. 'quick' stops at 500 pages; 'standard' takes 50
+    # captures a year at most, as the interface's Standard does; 'full' every
+    # distinct capture; each up to the instance ceiling (services/filters.py).
+    # The interface sends the captures it picked.
     depth: Literal["quick", "standard", "full", "max"] = "standard"
     categories: list[str] | None = None
     smart_dedup: bool = True

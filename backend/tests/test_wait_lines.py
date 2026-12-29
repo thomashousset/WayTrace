@@ -1,16 +1,14 @@
 """A wait on archive.org says what is going on.
 
-Listing a large domain takes a minute or two, and the scope page showed one
-fixed sentence and a spinner all along: it looked frozen. Reading the index
-and choosing pages, on a running scan, showed nothing at all. A line now
-shows under both waits (patienceStart). Several used to come in turn, and
-most said nothing of the wait: one stays, the one that informs.
+Reading the index and choosing pages, on a running scan, showed nothing at
+all. A line now shows under that wait (patienceStart). Several used to come in
+turn, and most said nothing of the wait: one stays, the one that informs. The
+scope page says its own wait in one line of its own (test_scope_page.py).
 
 The page's own code runs under Node, on tests/fake_page.js.
 """
 import json
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,7 +17,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_PATH = ROOT / "frontend" / "app.js"
-INDEX = ROOT / "frontend" / "index.html"
 PAGE = Path(__file__).resolve().parent / "fake_page.js"
 
 
@@ -51,11 +48,11 @@ if (page.win.__lang) page.run("LANG = 'fr'");
 const el = page.run("(() => { const e = document.createElement('p'); e.hidden = true; return e; })()");
 page.win.__el = el;
 const out = {};
-page.run("patienceStart(__el, 'scope', () => true)");
+page.run("patienceStart(__el, 'run', () => true)");
 out.first = el.textContent; out.hidden = el.hidden;
 page.run("patienceStop(__el)");
 out.stopped = [el.hidden, el.textContent];
-page.run("patienceStart(__el, 'scope', () => false)");
+page.run("patienceStart(__el, 'run', () => false)");
 out.over = [el.hidden, el.textContent];
 out.sets = page.run("Object.keys(PATIENCE_LINES).join()");
 page.done(out);
@@ -70,19 +67,13 @@ def test_a_line_shows_and_stops():
     assert out["stopped"] == [True, ""]
     # A wait already over shows nothing.
     assert out["over"] == [True, ""]
-    assert out["sets"] == "scope,run"
+    assert out["sets"] == "run"
 
 
 @needs_node
 def test_the_lines_are_translated():
     out = _page("page.win.__lang = 'fr';\n" + _RUN)
     assert out["first"] == "Un grand domaine peut demander une minute ou deux."
-
-
-def test_the_scope_line_is_hidden_from_screen_readers():
-    html = INDEX.read_text(encoding="utf-8")
-    tag = re.search(r'<p[^>]*id="scope-patience"[^>]*>', html)
-    assert tag and 'aria-hidden="true"' in tag.group(0)
 
 
 @needs_node
@@ -98,7 +89,7 @@ page.win.__el = el;
 page.run("patienceStart(__el, 'run'); const again = _patienceTimers.has(__el)");
 page.done({ sets: page.run("JSON.stringify(PATIENCE_LINES)"), timers: page.win.__n, kept: page.run('again'), text: el.textContent });
 """)
-    assert json.loads(out["sets"]) == {"scope": ["wait.long"], "run": ["wait.long"]}
+    assert json.loads(out["sets"]) == {"run": ["wait.long"]}
     assert out["timers"] == 0 and out["kept"] is True
     assert out["text"] == "A large domain can take a minute or two to list."
 
@@ -116,7 +107,7 @@ page.run("LANG = '{start}'");
 const el = page.run("(() => {{ const e = document.createElement('p'); e.hidden = true; return e; }})()");
 page.win.__el = el;
 page.run("document.querySelectorAll = (s) => (s === '[data-wait]' && __el.dataset.wait ? [__el] : [])");
-page.run("patienceStart(__el, 'scope', () => true); setLang('{to}')");
+page.run("patienceStart(__el, 'run', () => true); setLang('{to}')");
 const after = el.textContent;
 page.run("patienceStop(__el)");
 page.done({{ after, stopped: 'wait' in el.dataset }});

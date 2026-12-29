@@ -104,11 +104,14 @@ const Strata = (() => {
     return out.reverse();
   }
 
-  // The colour of the k-th of n years, on the scale of the stylesheet: --st-0
-  // for the first of them, --st-4 for the last. A year has the same colour in
-  // every drawing of a page: its layer, its bar, its cells.
+  // The colour of the k-th of n years, on the scale of the stylesheet: the
+  // last one alone takes --st-4, the crest; the others go from --st-0 to
+  // --st-3. Green and orange are never mixed: the years before the last
+  // came out mustard and olive. A year has the same colour in every drawing
+  // of a page: its layer, its bar.
   function hue(k, n) {
-    const x = (n > 1 ? k / (n - 1) : 1) * 4, i = Math.min(3, Math.floor(x)), w = Math.round((x - i) * 100);
+    if (k >= n - 1) return 'var(--st-4)';
+    const x = n > 2 ? k / (n - 2) * 3 : 0, i = Math.min(2, Math.floor(x)), w = Math.round((x - i) * 100);
     return w === 0 ? `var(--st-${i})` : w === 100 ? `var(--st-${i + 1})` : `color-mix(in oklab, var(--st-${i}), var(--st-${i + 1}) ${w}%)`;
   }
   const shade = (m, k) => hue(k, m.nL);
@@ -177,8 +180,8 @@ const Strata = (() => {
      opts.period  { from, to } years in force: the rest is veiled
      opts.lane    [{ m, n, title }] marks under the drawing, one per month:
                   where the values of one kind first appeared; opts.laneTitle
-                  names them all. One stop of the Tab key, the arrows from mark
-                  to mark
+                  names them all, opts.laneName in a word written before
+                  them. One stop of the Tab key, the arrows from mark to mark
      opts.eras    [{ from, to, names, title, on }] stretches of months to name
                   under the drawing, each marked where it begins
      opts.enter   true to lay the layers down from left to right, once
@@ -201,7 +204,8 @@ const Strata = (() => {
       veil = `<i class="st-veil" style="left:0;width:${pct(Math.max(0, a))}"></i><i class="st-veil" style="left:${pct(b)};right:0"></i>`;
     }
     const most = Math.max(1, ...(o.lane || []).map(k => k.n));
-    const lane = !o.lane ? '' : `<div class="st-lane" role="group" aria-label="${esc(o.laneTitle)}">` + o.lane.filter(k => k.m >= m.lo && k.m <= m.hi).map((k, i) =>
+    const lane = !o.lane ? '' : `<div class="st-lane" role="group" aria-label="${esc(o.laneTitle)}">`
+      + (o.laneName ? `<span class="st-lane-h" aria-hidden="true">${esc(o.laneName)}</span>` : '') + o.lane.filter(k => k.m >= m.lo && k.m <= m.hi).map((k, i) =>
       `<button type="button" class="st-mark" data-m="${Number(k.m)}" data-fk="st-m:${Number(k.m)}" tabindex="${i ? -1 : 0}" style="--x:${pct(x01(m, k.m - m.lo))};--n:${(0.35 + 0.65 * k.n / most).toFixed(2)}" aria-label="${esc(k.title)}" title="${esc(k.title)}"></button>`).join('') + `</div>`;
     const eras = (o.eras || []).filter(e => e.to >= m.lo && e.from <= m.hi).map((e, i, l) => {
       const a = Math.max(0, x01(m, e.from - m.lo)), b = l[i + 1] ? Math.min(1, x01(m, l[i + 1].from - m.lo)) : 1, [first, ...more] = e.names;

@@ -50,12 +50,10 @@ def test_a_refused_list_is_asked_again():
 
 @needs_node
 def test_the_exports_follow_the_filters_back_and_an_order_is_no_filter():
-    out = _opened("""page.run("report2SetView('urls')"); await wait(20); page.run("urlsToggle('state', 'removed')");
-      out.on = [page.el('v2-exp-urlscsv').href, page.el('v2-exp-urls-filtered').hidden];
-      page.win.location.hash = '#/s/q1?v=urls'; page.run('_r2RestoreFromUrl()');
-      out.back = [page.el('v2-exp-urlscsv').href, page.el('v2-exp-urls-filtered').hidden];
-      page.run("report2State.urls.sort = 'address'; _urlsExportLinks()");
-      out.sorted = [page.el('v2-exp-urlscsv').href, page.el('v2-exp-urls-filtered').hidden];""", [{"n": 3}])
-    assert out["on"] == ["/api/s/q1/urls.csv?state=removed", False]
-    assert out["back"] == ["/api/s/q1/urls.csv", True]
-    assert out["sorted"] == ["/api/s/q1/urls.csv?sort=address", True]
+    out = _opened("""const link = () => { page.run("openExportDrawer('urlscsv')"); const r = [page.run('_exportHref()'), page.el('exp-format-group').innerHTML.includes('with the filters in force')]; page.run('closeExportDrawer()'); return r; };
+      page.run("report2SetView('urls')"); await wait(20); page.run("urlsToggle('state', 'removed')"); out.on = link();
+      page.win.location.hash = '#/s/q1?v=urls'; page.run('_r2RestoreFromUrl()'); out.back = link();
+      page.run("report2State.urls.sort = 'address'"); out.sorted = link();""", [{"n": 3}])
+    assert out["on"] == ["/api/s/q1/urls.csv?state=removed", True]
+    assert out["back"] == ["/api/s/q1/urls.csv", False]
+    assert out["sorted"] == ["/api/s/q1/urls.csv?sort=address", False]

@@ -127,7 +127,7 @@ def test_the_inventory_has_the_rail_and_the_years_of_the_report():
 page.run("report2SetView('urls')");
 const out = {}, rail = () => page.el('r2-rail').innerHTML, years = () => page.el('r2-strata').innerHTML;
 out.all = /class="r2-rall on"[^>]*>.*?All addresses.*?>5</.test(rail());
-out.state = /data-fk="uchip:state:gone_quiet" aria-pressed="false"[^>]*>.*?Not captured lately.*?>2</.test(rail());
+out.state = /data-fk="uchip:state:gone_quiet" aria-pressed="false"[^>]*>.*?Not captured since.*?>2</.test(rail());
 out.years = [...years().matchAll(/class="yr[^"]*" data-y="(\\d+)"/g)].map(m => m[1]);
 out.marks = [...years().matchAll(/data-mark="(\\d+)"/g)].map(m => m[1]);
 page.run("urlsToggle('state', 'gone_quiet')"); page.run("urlsSet('downloaded', 'true')"); page.run('urlsYears(2012, 2014)');
@@ -167,11 +167,45 @@ def test_an_address_not_captured_lately_reads_the_right_way_round():
 page.done({ tag: page.run("_urlStateTag({ state: 'gone_quiet', last_ok: '2009-12-17' })"),
   removed: page.run("_urlRow({ address: 'a.example/x', state: 'removed', removed_by: 'gone', last_ok: '2013-01-02', gone: { status: 404, date: '2014-03-04', capture_url: 'https://web.archive.org/web/2014/x' }, last_ok_capture_url: 'https://web.archive.org/web/2013/x', first_seen: '2012-01-01', last_seen: '2014-03-04' }, 0, null, null)") });
 """, lang="fr")
-    assert "Sans capture depuis le 2009-12-17" in out["tag"] and "Plus capturée" not in APP
+    assert "Pas recapturée depuis le 2009-12-17" in out["tag"] and "Plus capturée" not in APP
     # The dates open the captures they name.
-    assert 'data-fk="uproof:0"' in out["removed"] and "Retirée" in out["removed"]
+    assert 'data-fk="uproof:0"' in out["removed"] and "Page disparue" in out["removed"]
     # The host of the report steps back, the path is what differs.
     assert '<span class="u-host is-own">a.example</span>/x' in out["removed"]
+
+
+@needs_node
+def test_an_address_takes_the_words_and_the_signs_of_the_findings():
+    # /.git/config was “Page gone” in the findings and “Removed” here, where
+    # it meant the reverse; “··” was both “not captured lately” and undetermined.
+    for lang in ("en", "fr"):
+        out = _page("""
+const tag = (u) => page.run(`_urlStateTag(${JSON.stringify(u)})`);
+const rp = (k) => page.run(`[t(R2_STATE.${k}.label), R2_STATE.${k}.cls]`);
+const sign = (html) => (/glyph glyph-(\\w+)/.exec(html) || [])[1];
+const word = (html) => html.replace(/<[^>]*>/g, '');
+const pairs = { live: [{ state: 'live' }, 'live'], quiet: [{ state: 'gone_quiet', last_ok: '2009-12-17' }, 'quiet'],
+  gone: [{ state: 'removed', removed_by: 'gone' }, 'page_gone'] };
+const out = {};
+for (const [k, [u, st]] of Object.entries(pairs)) out[k] = [word(tag(u)), sign(tag(u)), ...rp(st)];
+out.redirect = sign(tag({ state: 'removed', removed_by: 'redirect' }));
+out.chips = page.run("_urlsChips('state', URL_STATES, { removed: 1, live: 1, gone_quiet: 1, never_ok: 1 })");
+out.marks = page.run("[t('urls.y.gone1'), t('urls.y.gone'), t('urls.exp.offline')]");
+page.done(out);
+""", lang=lang)
+        for k in ("live", "quiet", "gone"):
+            seen, sign, word, cls = out[k]
+            assert seen == word and sign == cls, (lang, k, out[k])
+        assert out["redirect"] == "pagegone" and "glyph-undet" not in out["chips"] and "glyph-removed" not in out["chips"]
+        assert "200" not in out["chips"]
+        # The marks under the years open Page gone: they say it, and of the offline copy too.
+        assert out["gone"][2].lower() in out["marks"][0], (lang, out["marks"])
+        assert not re.search(r"removed|retiré", " ".join(out["marks"]), re.I), (lang, out["marks"])
+    # ... and they draw its cross, not the ring of a value removed.
+    css = (ROOT / "frontend" / "styles.css").read_text(encoding="utf-8")
+    mark = re.search(r"\.yr-mark::before \{([^}]*)\}", css).group(1)
+    cross = re.search(r"\.glyph-pagegone \{[^}]*(background: [^;]*);", css).group(1)
+    assert cross in mark and "border" not in mark
 
 
 def test_no_list_of_the_two_views_is_a_card():

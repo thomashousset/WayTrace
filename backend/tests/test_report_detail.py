@@ -31,6 +31,9 @@ JOB = {"url_id": "d1", "domain": "a.example", "status": "completed", "created_at
        }}
 
 OPEN = "const open = (v) => { page.win.__v = v; page.run('openFindingDrawer(_r2.findings.find(f => f.value === __v).id)'); return page.el('fd-body').innerHTML; };\n"
+# Presses the "Show all n" of the detail drawn in html, and gives the detail again.
+MORE = ("const more = (html, n) => { const b = html.match(new RegExp('onclick=\"([^\"]*)\">Show all ' + n + '</button>'));"
+        " page.run(b[1].replace(/&quot;/g, '\"')); return page.el('fd-body').innerHTML; };\n")
 
 
 def _sections(html):
@@ -42,16 +45,20 @@ def _sections(html):
 
 
 @needs_node
-def test_the_same_identifier_comes_first_then_the_table_then_outside():
-    html = page(OPEN + "out = open('10.12.4.17');", JOB)
+def test_from_the_surest_to_the_farthest_and_nothing_said_of_nothing():
+    out = page(OPEN + "out.ip = open('10.12.4.17'); out.host = open('staging.a.example');", JOB)
+    html = out["ip"]
     heads = [re.sub(r" \d+$", "", h) for h in _sections(html)]
-    assert heads == ["Same identifier", "Other things in common", "Look elsewhere", "Seen with it", "Captures that show it"]
+    # Its captures, the pivots in this scan, and no section for the services a
+    # private address is not looked up in.
+    assert heads == ["Captures that show it", "Same identifier", "In common", "On the same captures"]
+    assert [re.sub(r" \d+$", "", h) for h in _sections(out["host"])][-1] == "Look elsewhere"
     same = _sections(html)["Same identifier"]
     assert "acme_prod" in same and "db host is 10.12.4.17" in same
     # Counted, with the filter that lists it.
     assert '<span class="fd-gn">2</span>' in same
     assert 'report2AddQuery(&quot;id:=10.12.4.17&quot;, true)' in same
-    assert "Same /24 network" in _sections(html)["Other things in common"]
+    assert "Same /24 network" in _sections(html)["In common"]
 
 
 @needs_node
@@ -72,7 +79,7 @@ def test_a_group_too_wide_is_counted_and_a_small_one_opens_in_place():
       const k = page.run("_r2.fdGroups.findIndex(g => g.name === 'form_action')"); const box = page.el('fd-g' + k); box.hidden = true;
       page.win.__k = k; page.run('report2Group({ setAttribute() {} }, __k)'); out.drawn = box.innerHTML; out.shown = !box.hidden;""", JOB)
     assert ["folder", True] in out["query"]
-    wide = _sections(out["html"])["Other things in common"]
+    wide = _sections(out["html"])["In common"]
     assert '<span class="fd-gn">59</span>' in wide and "<tr>" not in wide
     assert out["shown"] and "to:sales" in out["drawn"] and "report2Follow(" in out["drawn"]
 
@@ -96,8 +103,8 @@ def test_one_goes_from_value_to_value_and_back():
 @needs_node
 def test_a_secret_is_not_looked_up_and_the_target_is_copied():
     out = page(OPEN + "out.key = open('AKIAFAKEFAKE0000FAKE'); out.host = open('staging.a.example');", JOB)
-    key = _sections(out["key"])["Look elsewhere"]
-    assert "<a " not in key and "handed over" in key
+    assert "Look elsewhere" not in _sections(out["key"]) and "No external lookup" not in out["key"]
+    assert not re.search(r'href="https?://(?!web\.archive\.org/)', out["key"])
     host = _sections(out["host"])["Look elsewhere"]
     assert 'href="https://crt.sh/?q=staging.a.example" target="_blank" rel="noopener noreferrer"' in host
     assert "the domain looked up" in host
@@ -108,7 +115,7 @@ def test_a_secret_is_not_looked_up_and_the_target_is_copied():
 
 @needs_node
 def test_what_was_noted_is_shown_and_filters_on_itself():
-    out = page(OPEN + "out.jwt = open('eyJhbGciOi...'); out.dir = open('/backup/'); page.run('report2NearAll()'); out.all = page.el('fd-body').innerHTML;", JOB)
+    out = page(OPEN + MORE + "out.jwt = open('eyJhbGciOi...'); out.dir = open('/backup/'); out.all = more(out.dir, 30);", JOB)
     text = re.sub(r"<[^>]*>", " ", out["jwt"])
     assert re.search(r"role \(claims\)\s+admin", text) and "svc-reporting" in text
     assert "2029-02-05" in text                      # an expiry is a date
@@ -148,7 +155,7 @@ def test_nothing_an_archived_page_wrote_runs_in_the_report():
                     assert re.match(r"https?://|#/s/", value), value
                 if name.startswith("on"):
                     # A call of the page's own, its arguments literals.
-                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|showKbHelp|PageHistory\.leave|CardView\.openFrom|Watch\.follow|Hints\.\w+)\((.*)\)", value, re.S)
+                    call = re.fullmatch(r"(report2\w+|openFindingDrawer|openExportDrawer|showKbHelp|PageHistory\.leave|CardView\.openFrom|Watch\.follow|Hints\.\w+)\((.*)\)", value, re.S)
                     assert call, value
                     args = re.sub(r"(^|, )(?:this(?:\.value|\.open)?|event)(?=,|$)", r"\g<1>0", call.group(2))
                     args = re.sub(r"(^|, )'([\w-]*)'(?=,|$)", r'\g<1>"\g<2>"', args)      # a word written in app.js itself
@@ -165,3 +172,27 @@ def test_a_filter_pressed_in_a_detail_that_covers_the_page_shows_its_rows():
       page.run("report2AddQuery('id:=10.12.4.17', true)"); out.after = d.classList.contains('open'); out.n = page.run('_r2List().rows.length');
       page.win.matchMedia = () => ({ matches: true }); open('10.12.4.17'); page.run("report2AddQuery('id:=10.12.4.17', true)"); out.docked = d.classList.contains('open');""", JOB)
     assert out == {"before": True, "after": False, "n": 3, "docked": True}
+
+
+@needs_node
+def test_every_rest_of_a_list_is_one_button_that_opens_its_own_list_alone():
+    # review-show-all: "Show all 62" under the captures opened the 294 values of
+    # the same captures too, and took their own button away.
+    pages = [[f"2012{m:02d}01000000", "http://www.a.example/team", None] for m in range(1, 13)]
+    job = {**JOB, "pages": pages, "results": {"emails": [
+        {"value": f"{n}@a.example", "first_seen": "2012-01", "last_seen": "2012-12", "occurrences": 12, "pages": "1-12"} for n in ["jane", *(f"u{k:02d}" for k in range(14))]]}}
+    out = page(OPEN + MORE + "out.one = open('jane@a.example'); out.caps = more(out.one, 12); out.near = more(out.one, 14);", job)
+
+    def drawn(html):
+        parts = {re.sub(r" \d+$", "", k): v for k, v in _sections(html).items()}
+        return parts["Captures that show it"].count("<li>"), parts["On the same captures"].count('class="fd-cooccur-item"')
+
+    assert "<details" not in out["one"]
+    # One form of button for every rest, each naming its own list.
+    assert re.findall(r'<button type="button" class="btn btn-sm" onclick="report2NearAll\(&quot;(\w+)&quot;\)">Show all (\d+)</button>', out["one"]) == [("caps", "12"), ("near", "14")]
+    assert drawn(out["one"]) == (8, 12)
+    assert drawn(out["caps"]) == (12, 12) and "Show all 12" not in out["caps"] and "Show all 14" in out["caps"]
+    assert drawn(out["near"]) == (8, 14) and "Show all 12" in out["near"] and "Show all 14" not in out["near"]
+    # What 12/12 counts, said above it.
+    near = {re.sub(r" \d+$", "", k): v for k, v in _sections(out["one"]).items()}["On the same captures"]
+    assert '<th scope="col">Captures</th>' in near and ">12/12</td>" in near

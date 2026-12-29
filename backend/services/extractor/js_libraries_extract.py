@@ -124,7 +124,6 @@ CATEGORY = CategorySpec(
     extract=extract_js_libraries,
     rules=(
         Rule("CONTEXT", "{count} JavaScript library version(s)",
-             "The dates of each version date the site's rebuilds; look the old ones up in the advisories "
-             "published for them", key="context.js_libraries"),
+             key="context.js_libraries"),
     ),
 )

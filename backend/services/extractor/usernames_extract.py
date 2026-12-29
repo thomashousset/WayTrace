@@ -100,8 +100,7 @@ CATEGORY = CategorySpec(
     personal=True,
     rules=(
         Rule("PIVOT", "{count} account name(s) of the site",
-             "A login is not a display name: the same one on another site, in a breach or in a commit history "
-             "ties them to one person", key="pivot.usernames"),
+             key="pivot.usernames"),
     ),
     other_fields="`file`, `revision`, `date`",
 )

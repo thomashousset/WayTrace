@@ -174,7 +174,7 @@ def test_a_month_is_not_an_observation():
 
 @needs_node
 def test_the_notes_go_when_they_are_asked_for_and_only_then():
-    setup = KEEP + "page.run(\"exportOrg = ' Example CERT '\");"
+    setup = KEEP + "page.run(\"exportOrg = ' Example CERT '; exportPick = 'kept'\");"
     files = built(JOB, "stix", "misp", setup=setup)
     objects = check_stix(json.loads(files["stix"]))
     kinds = _by_type(objects)
@@ -184,7 +184,7 @@ def test_the_notes_go_when_they_are_asked_for_and_only_then():
     note, = kinds["note"]
     assert note["content"] == "Same address as the 2012 dump.\nCall her." and note["authors"] == ["Example CERT"] and "jane@a.example" in note["abstract"]
     assert {objects[r]["type"] for r in note["object_refs"]} == {"observed-data", "email-addr"}
-    # Kept findings by default, once there are some; the one set aside is not there.
+    # The kept findings chosen: the one set aside is not there.
     assert "old@a.example" not in "".join(files.values()) and "Call her." in files["misp"]
     without = built(JOB, "stix", "misp", setup=setup, notes=False)
     assert "Call her" not in "".join(without.values()) and "note" not in _by_type(check_stix(json.loads(without["stix"])))

@@ -50,7 +50,7 @@ def built(job, *formats, setup="", lang="en", tlp=None, notes=True):
     """{format: text} of the files the drawer makes, the report of *job* open."""
     script = f"""const page = require({json.dumps(str(PAGE))}).load({json.dumps(str(FRONTEND / 'app.js'))}, {{}});
       page.run("LANG = '{lang}'; WT_VERSION = '3.1.0'"); page.win.__job = {json.dumps(job)}; page.run('renderV2InLegacyView(__job)');
-      page.el('exp-notes').checked = {json.dumps(notes)}; page.el('exp-aside').checked = true; const out = {{}};
+      page.el('exp-case').checked = {json.dumps(notes)}; page.el('exp-aside').checked = true; const out = {{}};
       const mark = (cat, value, change) => {{ page.win.__m = [{{ category: cat, value }}, change]; page.run('_r2.case.setAll([__m[0]], __m[1])'); }};
       (async () => {{ {setup}
         for (const f of {json.dumps(formats)}) {{ page.win.__f = f; page.run('exportFormat = __f; exportTlp = {json.dumps(tlp)}');
@@ -246,9 +246,10 @@ def test_a_scan_before_3_1_counted_occurrences_not_captures():
 
 @needs_node
 def test_the_kept_findings_go_with_their_note_and_who_signs():
-    setup = KEEP + "page.run(\"exportOrg = ' Example CERT '\");"
+    # The kept ones are chosen: the drawer starts from what the report shows.
+    setup = KEEP + "page.run(\"exportOrg = ' Example CERT '; exportPick = 'kept'\");"
     text = built(JOB, "report", setup=setup)["report"]
-    assert "- Author: Example CERT\n" in text and "This document: the findings kept in the case file, 1 of 11" in text
+    assert "- Author: Example CERT\n" in text and "This document: the findings kept in the review, 1 of 11" in text
     assert "> Note:  \n> Same address as the 2012 dump.  \n> Call her.\n" in text and "old@a.example" not in text
     # The note goes when it is asked for, and only then.
     assert "Call her" not in built(JOB, "report", setup=setup, notes=False)["report"]
@@ -276,9 +277,9 @@ def test_what_was_noted_beside_a_value_goes_with_it():
 @needs_node
 def test_what_is_left_out_is_said():
     out = built(JOB, "report", setup=KEEP + "page.run(\"exportPick = 'all'; exportSkipCats.add('subdomains')\");")["report"]
-    assert "old@a.example" not in out and "- Findings set aside in the case file, left out: 1" in out
+    assert "old@a.example" not in out and "- Findings set aside in the review, left out: 1" in out
     assert "- Categories left out: Subdomains" in out and "### Subdomains" not in out
-    assert "- Case file: kept" in out
+    assert "- Review: kept" in out
 
 
 # --- what a page may contain ---------------------------------------------------------------
@@ -403,7 +404,7 @@ def test_a_proof_says_what_when_what_became_of_it_and_where_to_see_it():
 def test_a_proof_of_a_scan_from_before_the_list_of_captures_gives_months():
     blocks, _ = cited(OLD, "fr")
     one, other = _of(blocks, "a@a.example"), _of(blocks, "b@a.example")
-    assert one[3:] == ["Vue la première fois en 2004-03, la dernière en 2009-01, dans 7 captures", "Dans la dernière capture de sa page listée en réponse 200.",
+    assert one[3:] == ["Vue la première fois en 2004-03, la dernière en 2009-01, dans 7 captures", "Dans la dernière capture où sa page s'affichait normalement.",
                                          "Capture datée : https://web.archive.org/web/20040307041509/http://www.a.example/", one[-1]]
     assert not any("https://" in line for line in other)
     assert other[-1].startswith("Relevé par WayTrace ") and other[-1].endswith(", scan du 2026-12-20 05:18:01 UTC")

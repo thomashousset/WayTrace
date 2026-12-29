@@ -316,7 +316,7 @@ any category; the category adds its own ([Categories](#categories)).
 | `presence` | string | Whether the value is still there, as far as the archive shows: `present`, `quiet`, `unread`, `page_gone` or `removed` ([below](#presence)). Absent when nothing can be said. |
 | `presence_at` | string | The day of the capture that settles it, `YYYY-MM-DD`. |
 | `proof` | integer or string | That capture: its number when the scan read it ([the captures read](#the-captures-read)), else its address. |
-| `unread` | integer | More recent captures of its pages that exist and say nothing, when there are any (`unread`, and `page_gone` between the last reading and the end of the page). |
+| `unread` | integer | More recent captures of its pages that exist and say nothing, when there are any (`unread`, after the last reading; `removed`, after the first reading without it; `page_gone`, between the last reading and the end of the page). |
 | `quiet_pages` | integer | Pages that still showed the value when they were last captured, long ago, beside those that lost it since. Absent when there is none. |
 | `appeared` | string | Only ever `"proved"`, and absent otherwise: the page that first showed the value had been read before without it. Absent, `first_seen` may only be the first reading of that page. |
 | `appeared_after` | integer | With `appeared` only: the number of the last capture of that page read whole without the value ([the captures read](#the-captures-read)). The value appeared between that capture and `source_page_id`. Absent from scans saved before it was kept. |
@@ -345,9 +345,9 @@ the scan read and by the capture index it chose them from. For one page:
 |---|---|---|
 | `present` | The last capture of the page the index lists with a `200` shows the value, and is recent as the index goes: within a year of the last capture of the domain (`meta.urls.recent_since`). | That capture. |
 | `quiet` | The same, but that capture is older, or the index lists a redirection of the page after it: the value was there that day. | That capture. |
-| `unread` | More recent captures exist that say nothing: not downloaded, cut short, or showing something else than the page (`meta.pages_inconclusive`). `unread` counts them. | The last reading, which may show the value or not: it does when its number is in `pages`. |
+| `unread` | The page showed the value when it was last read, and more recent captures exist that say nothing: not downloaded, cut short, or showing something else than the page (`meta.pages_inconclusive`). `unread` counts them. | That last reading. In a report made before 3.4 it may not show the value: it does when its number is in `pages`. |
 | `page_gone` | The page answers 404 or 410 since. In a report whose `meta.extractor` is 2 or less, or absent, a redirection from its own address counted too. | The first such answer. |
-| `removed` | The page was read again later without the value, and nothing more recent was left unread. | The first reading without it: the value left between `last_seen` and that day. |
+| `removed` | The page was read again later without the value, and every reading since says the same. Captures after the first reading without it that nobody read are counted in `unread`: the value was missing that day, whatever they hold. Up to 3.3, such a value was `unread`. | The first reading without it: the value left between `last_seen` and that day. |
 
 When the value was on several pages, the page that leaves the question most
 open decides: `present` if one of them is, else `unread` if one is, else
@@ -356,8 +356,9 @@ page decides unless another showed the value later; it is then counted in
 `quiet_pages`, beside the state the others give. Among pages in the same state,
 the latest date is given. The reason for that order:
 a value still shown somewhere is there, whatever its other pages say; while a
-capture nobody read may show it, it cannot be called gone; and `removed`, the
-strongest claim, is the only one that needs all of them.
+capture nobody read after a page last showed it may show it still, it cannot be
+called gone; and `removed`, the strongest claim, is the only one that needs all
+of them.
 
 What none of the four says:
 
@@ -382,7 +383,9 @@ captures not being looked at.
 
 ### highlights
 
-`results.highlights` is a list of the notable findings, grouped.
+`results.highlights` is a list of the notable findings, grouped. A highlight
+says what was found; scans made before 3.4 also carry `pivot_tip`, a sentence
+on what to do with it, which nothing reads any more.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -390,7 +393,6 @@ captures not being looked at.
 | `category` | string | The category it is about. Two are not categories: `api_keys_public` (the public-by-design keys of `api_keys`) and `outreach` (social profiles and outgoing links together, in older scans only). |
 | `title` | string | One line, in English. |
 | `detail` | string | A few values, in English. |
-| `pivot_tip` | string | What to do with them, in English. |
 | `values` | list of strings | The values the highlight covers, when it covers part of its category; absent when it covers the whole category. |
 | `key` | string | Which rule gave the highlight, the same in every report and from one version to the next (`<level>.<category>[.<what>]`), listed below: what an interface translates the highlight by. Absent from scans made before it existed. |
 | `params` | object | The numbers and names the title is made of, by name, as the template of its key says: `count` (an integer) on every key but `pivot.external_resources.parking` (`from` and `to`, two months) and, in older scans, `background.outreach`, lists of strings (`types`, `kinds`, `services`, `algs`, `providers`, `platforms`), `domain`, and for `pivot.technologies.changes` a list of `{technology, change, month}` (`change`: `appeared`, in `month`, or `removed`, at some point between `month`, when it was last seen, and `by`, when its page was read without it). Absent from older scans. |
@@ -404,35 +406,35 @@ interface writes the highlight in another language from its key and its
 
 | Key | Level | Title |
 |---|---|---|
-| `leak.api_keys.secret` | LEAK | {count} secret API key(s) exposed ({types}) |
+| `leak.api_keys.secret` | LEAK | {count} secret API key(s) ({types}) |
 | `pivot.api_keys.public` | PIVOT | {count} public-by-design API key(s) ({types}) |
 | `pivot.api_keys.test` | PIVOT | {count} test-mode secret key(s) ({types}) |
 | `leak.cloud_buckets.sensitive` | LEAK | {count} sensitive cloud storage object(s) or signed URL(s) |
-| `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) referenced |
+| `pivot.cloud_buckets.referenced` | PIVOT | {count} cloud bucket(s) |
 | `leak.connection_strings.credentials` | LEAK | {count} connection string(s) with credentials ({types}) |
 | `pivot.connection_strings.local` | PIVOT | {count} connection string(s) to the server itself (localhost), with a password |
-| `leak.directory_listings` | LEAK | {count} directory listing(s) exposed in archive |
+| `leak.directory_listings` | LEAK | {count} directory listing(s) |
 | `leak.jwt_tokens.sensitive_claims` | LEAK | {count} JWT token(s) with sensitive claims |
-| `leak.internal_ips` | LEAK | {count} internal IP address(es) leaked |
-| `pivot.subdomains` | PIVOT | {count} subdomain(s) discovered |
+| `leak.internal_ips` | LEAK | {count} internal IP address(es) |
+| `pivot.subdomains` | PIVOT | {count} subdomain(s) |
 | `pivot.emails.named` | PIVOT | {count} named mailbox(es) @{domain} |
 | `pivot.emails.personal` | PIVOT | {count} personal mailbox(es) (consumer webmail) |
 | `leak.endpoints.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
 | `leak.assets.sensitive_paths` | LEAK | {count} sensitive file path(s) linked |
-| `pivot.endpoints.telling_names` | PIVOT | {count} path(s) with a telling name, to check |
-| `pivot.assets.telling_names` | PIVOT | {count} archive(s) with a telling name, to check |
+| `pivot.endpoints.telling_names` | PIVOT | {count} path(s) whose name suggests a sensitive file |
+| `pivot.assets.telling_names` | PIVOT | {count} archive(s) whose name suggests a sensitive file |
 | `pivot.endpoints.routes` | PIVOT | {count} admin / API / auth endpoint(s) linked |
 | `pivot.analytics_trackers` | PIVOT | {count} analytics tracker ID(s) ({types}) |
 | `pivot.persons` | PIVOT | {count} named person(s) |
-| `pivot.technologies.changes` | PIVOT | {count} technology change(s) over time ({changes}) |
-| `pivot.jwt_tokens` | PIVOT | {count} JWT token(s) found (alg seen: {algs}) |
-| `pivot.favicons.changes` | PIVOT | {count} favicon change(s) detected |
+| `pivot.technologies.changes` | PIVOT | {count} technology change(s) ({changes}) |
+| `pivot.jwt_tokens` | PIVOT | {count} JWT token(s) ({algs}) |
+| `pivot.favicons.changes` | PIVOT | {count} favicon change(s) |
 | `pivot.crypto_addresses` | PIVOT | {count} cryptocurrency address(es) ({types}) |
 | `pivot.verification_tags` | PIVOT | {count} domain verification tag(s) ({services}) |
 | `pivot.adsense_ids.publishers` | PIVOT | {count} Adsense publisher ID(s) |
 | `pivot.hidden_fields` | PIVOT | {count} hidden form field(s) |
 | `pivot.js_urls.routes` | PIVOT | {count} sensitive URL(s) in JavaScript |
-| `pivot.github_repos` | PIVOT | {count} GitHub repo(s) referenced |
+| `pivot.github_repos` | PIVOT | {count} GitHub repo(s) |
 | `leak.pgp_keys.private` | LEAK | {count} PGP private key block(s) published |
 | `pivot.pgp_keys` | PIVOT | {count} PGP material reference(s) ({kinds}) |
 | `pivot.support_chat` | PIVOT | {count} chat/support widget tenant id(s) |
@@ -456,19 +458,19 @@ interface writes the highlight in another language from its key and its
 | `leak.html_comments.credentials` | LEAK | {count} HTML comment(s) holding a credential |
 | `pivot.html_comments.notes` | PIVOT | {count} developer comment(s) (TODO, debug, paths, queries) |
 | `leak.linked_documents.sensitive` | LEAK | {count} sensitive document(s) linked |
-| `pivot.linked_documents.telling_names` | PIVOT | {count} document(s) with a telling name, to check |
+| `pivot.linked_documents.telling_names` | PIVOT | {count} document(s) whose name suggests a sensitive file |
 | `context.emails.generic` | CONTEXT | {count} generic mailbox(es) @{domain} |
 | `context.linked_documents` | CONTEXT | {count} document(s) linked |
-| `context.status_pages` | CONTEXT | {count} status page(s) referenced |
-| `context.http_headers` | CONTEXT | {count} response header value(s) archived |
+| `context.status_pages` | CONTEXT | {count} status page(s) |
+| `context.http_headers` | CONTEXT | {count} response header value(s) |
 | `context.iframe_sources` | CONTEXT | {count} embedded frame(s) |
 | `context.html_titles` | CONTEXT | {count} page title(s) |
 | `context.internal_ips.loopback` | CONTEXT | {count} loopback address(es) in pages |
 | `context.internal_ips.defaults` | CONTEXT | {count} default address(es) or address(es) given as an example |
 | `context.connection_strings.examples` | CONTEXT | {count} connection string(s) of a documentation (example host or password) |
-| `context.hosting` | CONTEXT | Hosting signals: {providers} |
-| `context.cookie_consent` | CONTEXT | CMP detected: {platforms} |
-| `context.rss_feeds` | CONTEXT | {count} feed(s) discovered |
+| `context.hosting` | CONTEXT | Hosting: {providers} |
+| `context.cookie_consent` | CONTEXT | Cookie consent: {platforms} |
+| `context.rss_feeds` | CONTEXT | {count} feed(s) |
 | `context.sitemaps_and_robots` | CONTEXT | {count} sitemap/robots/humans file(s) ({kinds}) |
 | `leak.source_code_leaks` | LEAK | {count} block(s) of server code served unprocessed |
 | `pivot.source_code_leaks.includes` | PIVOT | {count} server-side include(s) left unprocessed |
@@ -531,7 +533,7 @@ highlighted), as `python -m waytrace categories` lists them.
 | `endpoints` | `path` | `path` | `host` (of a route on a subdomain other than www.) | LEAK |
 | `assets` | `path` | `path`, `type` | `host` (of a file on a subdomain other than www.) | LEAK |
 | `social_profiles` | `url`, else `handle` | `platform`, `handle`, `url` | | PIVOT |
-| `technologies` | `technology` | `technology`, `version` | | PIVOT |
+| `technologies` | `technology`, then its `version` when there is one | `technology`, `version` | `source` (the header a version was read in: `header:server`, `header:x-powered-by`...) | PIVOT |
 | `persons` | `name` | `name`, `context` | `declared` (what the JSON-LD of the person gives: `email`, `phone`, `url`, `job`, `org`) | PIVOT |
 | `phones` | `normalized` | `raw`, `normalized` | `value` (display form, `+33...`) | PIVOT |
 | `organizations` | `name` | `name`, `type`, `url` | `logo` | PIVOT |
@@ -675,7 +677,7 @@ in the CSV. Months are `YYYY-MM`, instants `YYYY-MM-DDTHH:MM:SSZ` in UTC: both
 ISO 8601.
 
 ```json
-{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.3.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"demo":null,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
+{"record":"scan","schema_version":1,"tool":"WayTrace","tool_version":"3.4.0","exported_at":"2026-12-20T05:18:01Z","domain":"acme-industries.example","url_id":"sTXhNdQ-fVq4xyuzDA31UEdD","status":"completed","error":null,"completed_at":"2026-12-20T05:18:01Z","period_first":"2004-03","period_last":"2025-06","last_read":"2025-06-27","snapshots_found":2710,"snapshots_selected":80,"pages_attempted":80,"pages_scraped":75,"pages_failed":5,"coverage":1.0,"truncated":false,"truncation_reason":null,"limits":[],"duration_seconds":0.9,"findings":548,"demo":null,"pages":[["20040307041509","http://www.acme-industries.example/",null],["20040312184402","http://www.acme-industries.example/contact.html",null]]}
 {"record":"finding","domain":"acme-industries.example","category":"api_keys","level":"LEAK","value":"SG.FAKEfake0000FAKEfake00.FAKEfake0000","first_seen":"2018-02","last_seen":"2018-02","occurrences":1,"presence":"removed","presence_at":"2018-08-14","proof_url":"https://web.archive.org/web/20180814093120/https://www.acme-industries.example/careers","unread":null,"quiet_pages":null,"appeared":"proved","source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","source_captured_at":"2018-02-01T04:17:05Z","source_page_id":47,"pages":"47","last_source_url":"https://web.archive.org/web/20180201041705/https://www.acme-industries.example/careers","sources":null,"attrs":{"type":"SendGrid","tier":"secret"},"absent_before_at":"2016-07-04T09:56:20Z","absent_before_url":"https://web.archive.org/web/20160704095620/http://www.acme-industries.example/careers"}
 ```
 
@@ -811,7 +813,7 @@ scan is deleted.
 ## What the browser exports
 
 The report page makes three more files, from the findings the reader chooses
-(those kept in the case file, those ticked, those the report lists, or all): a
+(those kept in the review, those ticked, those the report lists, or all): a
 report in Markdown, a STIX 2.1 bundle and a MISP event. They are built in the
 browser (`frontend/caseexport.js`) because they carry the reader's notes, which
 never go to the server; the page saved as one HTML file makes them too. The API

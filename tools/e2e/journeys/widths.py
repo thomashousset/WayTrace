@@ -27,10 +27,10 @@ async def _report(p, route: str, opened: bool) -> None:
 
 @journey(langs=("en", "fr"), sizes=("desktop",))
 async def report_value_at_laptop_widths(p):
-    """At 1280 and 1440px, the detail closed and open, a long list and a grouped one: the value is the widest column; the List view keeps the state and the dates."""
+    """At 1280 and 1440px, the detail closed and open, a long list and a grouped one: the value is the widest column, the state stays, a column that says the same on every line goes first; the List view keeps the state and the dates."""
     for width in (1280, 1440):
         await _window(p, width)
-        for route in ("/s/{report}", "/s/{report}?cat=emails&g=page"):
+        for route in ("/s/{report}", "/s/{report}?cat=emails&g=page", "/s/{report}?cat=subdomains"):
             for opened in (False, True):
                 await _report(p, route, opened)
                 cols = await p.run(_COLUMNS)
@@ -38,6 +38,10 @@ async def report_value_at_laptop_widths(p):
                 said = f"{width}px, {route}, detail {'open' if opened else 'closed'}"
                 p.check(value >= 200, f"{said}: the value has {value}px")
                 p.check(all(value > w for w in cols.values()), f"{said}: a column is wider than the value: {cols}")
+                # Going through the keys with the detail open, which are still there.
+                p.check(cols.get("c-state", 0) >= 60, f"{said}: the state has {cols.get('c-state', 0)}px")
+                if opened and "subdomains" in route:
+                    p.check(not cols.get("c-note"), f"{said}: “html” on every line still takes {cols.get('c-note')}px")
         await _report(p, "/s/{report}", True)
         await p.click("#r2-display > summary")
         await p.click("#r2-display input[data-dsp=view][value=list]")
@@ -84,7 +88,7 @@ async def compare_and_report_on_every_width(p):
 
 @journey(langs=("en", "fr"), sizes=("phone",))
 async def phone_rows_keep_to_the_screen(p):
-    """At 360 and 390px: what a card gathers ends on screen, the lists of the URLs too, the case file of a value stays by its buttons, the bar of a selection keeps to the foot."""
+    """At 360 and 390px: what a card gathers ends on screen, the lists of the URLs too, the sorting of a value has its own line under the copies, the bar of a selection keeps to the foot."""
     report = p.ids["report"]
     for width in (360, 390):
         await p.tab.firefox.send("browsingContext.setViewport", {"context": p.tab.context, "viewport": {"width": width, "height": 740}})
@@ -101,14 +105,14 @@ async def phone_rows_keep_to_the_screen(p):
             await p.type_address(f"/s/{report}{query}")
             await p.see("#r2-main .r2-row")
             await p.open_row(0)
-            await p.see("#finding-drawer.open .fd-case-b .btn")
-            at = await p.js("""(() => { const v = document.querySelector('#finding-drawer .fd-val'), b = v.querySelectorAll('.fd-case-b .btn');
-              return { follow: v.querySelectorAll(':scope > .btn').length > 1, left: Math.round(b[0].getBoundingClientRect().left - v.getBoundingClientRect().left),
-                       lines: new Set([...b].map(e => Math.round(e.getBoundingClientRect().top))).size }; })()""")
-            if at["follow"]:
-                p.check(at["left"] <= 0, f"{width}px, {query}: the case file starts {at['left']}px from the edge, under nothing")
-            elif width >= 390:
-                p.check(at["lines"] == 1, f"{width}px, {query}: the case file takes {at['lines']} lines")
+            await p.see("#finding-drawer.open .fd-case-b .seg-opt")
+            at = await p.js("""(() => { const v = document.querySelector('#finding-drawer .fd-val'), a = v.querySelector('.fd-acts'), c = v.querySelector('.fd-case-b'), box = (e) => e.getBoundingClientRect();
+              return { left: Math.round(box(c).left - box(v).left), under: box(c).top >= box(a).bottom, lines: new Set([...c.children].map(e => Math.round(box(e).top))).size,
+                       right: Math.round(Math.max(...[...a.children, ...c.children].map(e => box(e).right))), first: a.firstElementChild.matches('.fd-cite') }; })()""")
+            p.check(at["first"], f"{width}px, {query}: the proof is the first button")
+            p.check(at["under"] and at["left"] == 0, f"{width}px, {query}: the sorting starts {at['left']}px from the edge, under the copies: {at}")
+            p.check(at["lines"] == 1, f"{width}px, {query}: the sorting takes {at['lines']} lines")
+            p.check(at["right"] <= width, f"{width}px, {query}: a button ends at {at['right']}px")
         await p.type_address(f"/s/{report}")
         await p.see("#r2-main .r2-row")
         await p.click("#r2-main .r2-row .r2-sel")
@@ -192,9 +196,9 @@ async def report_heads_and_small_words(p):
     mark = await p.js("(e => e ? [e.getBoundingClientRect().height, getComputedStyle(e).borderTopWidth] : null)(document.querySelector('#r2-main .st-word .glyph-never'))")
     p.check(mark is None or mark[0] <= 2, f"the mark of Never in 200 is a box {mark}, its line at its top")
     await p.type_address(f"/s/{report}?view=text")
-    await p.see("#r2-pagesearch:not([hidden]) .label")
-    size = await p.js("parseFloat(getComputedStyle(document.querySelector('#r2-pagesearch .label')).fontSize)")
-    p.check(size >= 13, f"the label of the search of the pages is at {size}px")
+    await p.see("#r2-pagesearch:not([hidden]) .ps-say")
+    size = await p.js("parseFloat(getComputedStyle(document.querySelector('#r2-pagesearch .ps-say')).fontSize)")
+    p.check(size >= 13, f"the line of the search of the pages is at {size}px")
     await p.type_address(f"/s/{report}?tier=LEAK")
     await p.see("#r2-main .r2-row")
     said = await p.js("""(() => { const probe = document.createElement('i'); probe.style.color = 'var(--text-dim)'; document.body.append(probe);
@@ -204,3 +208,32 @@ async def report_heads_and_small_words(p):
     await p.see("#r2-main .r2-more")
     more = await p.js("(e => [parseFloat(getComputedStyle(e).fontSize), getComputedStyle(e).color])(document.querySelector('#r2-main .r2-more'))")
     p.check(more[0] >= 13 and more[1] == said[0], f"where the list stops is said at {more[0]}px in {more[1]}")
+
+
+@journey(langs=("en", "fr"), sizes=("desktop",))
+async def highlights_states_and_home_at_every_width(p):
+    """From 360 to 1440px: the highlights keep their months on screen, a value removed with captures since that nobody read says so, and the examples of the home page keep to the window."""
+    report = p.ids["report"]
+    for width in (360, 390, 768, 1024, 1280, 1440):
+        await _window(p, width)
+        await p.type_address(f"/s/{report}?view=marks")
+        await p.see("#r2-main .mk .mk-go")
+        right = await p.js("Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#r2-main .mk-p')].map(e => Math.round(e.getBoundingClientRect().right)))")
+        p.check(right <= width, f"{width}px: the highlights end at {right}px")
+        p.check(await p.js("[...document.querySelectorAll('#r2-main .mk-p')].filter(e => e.textContent.trim()).length") > 20, f"{width}px: the highlights are dated")
+        await p.shot(f"marks-{width}")
+        await p.type_address(f"/s/{report}?cat=api_keys")
+        await p.see("#r2-main .r2-row")
+        n = await p.js("_r2CatList('api_keys').findIndex(f => _r2State(f) === 'removed' && (f.metadata || {}).unread)")
+        p.check(n >= 0, f"{width}px: a key removed with captures since that nobody read")
+        await p.open_row(max(n, 0))
+        await p.see("#finding-drawer.open .fd-why", p.say("later capture", "plus récente"))
+        if width == 360:
+            p.check(not await p.js("_r2.findings.some(f => _r2State(f) === 'unread' && /missing|absente/.test(_r2StateSay(f)))"),
+                    "no value is said not read again and missing at once")
+        await p.shot(f"removed-{width}")
+        await p.type_address("/")
+        await p.see("#home-sample-rows .home-srow")
+        right = await p.js("Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#home-sample-rows .home-srow')].map(e => Math.round(e.getBoundingClientRect().right)))")
+        p.check(right <= width, f"{width}px: the examples end at {right}px")
+        await p.shot(f"home-{width}")

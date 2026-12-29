@@ -34,25 +34,6 @@ def test_scan_pressed_on_an_empty_field_is_answered():
 
 
 @needs_node
-def test_what_is_new_opens_on_the_first_press():
-    # home-version: a finger sends "over" then "press", and the two undid each
-    # other; the mouse, already over the badge, closed the notes by pressing it.
-    out = page("""
-page.run("showVersionMark('3.1.0')");
-const open = () => page.el('home-ver').classList.contains('open');
-const over = (pointerType) => page.run(`verPopHover({ pointerType: '${pointerType}' }, true)`);
-over('touch'); page.run('toggleVerPop()'); out.finger = open();
-page.run('toggleVerPop()'); out.again = open();
-over('mouse'); out.mouse = open();
-page.run('toggleVerPop()'); out.pressed = open();
-page.run("verPopHover({ pointerType: 'mouse' }, false)"); out.left = open();
-page.run('toggleVerPop()'); out.keyboard = open();
-""")
-    assert out == {"finger": True, "again": False, "mouse": True, "pressed": True, "left": False, "keyboard": True}
-    assert "onmouseenter" not in re.search(r'<div class="home-ver"[^>]*>', INDEX).group(0)
-
-
-@needs_node
 def test_an_address_cut_short_is_an_address_no_page_has():
     # addresses-that-are-wrong: "#/s/", "#/scope/" and "#/compare/x" showed an
     # empty page, or a page waiting for an answer nobody had asked for.
@@ -111,7 +92,7 @@ for (const [tag, type] of [['INPUT', 'checkbox'], ['INPUT', 'radio'], ['BUTTON',
 out.nothing = page.run('_isTyping(null)');
 """)
     assert [k for k, typing in out.items() if typing] == ["INPUT text", "INPUT search", "TEXTAREA ", "SELECT "]
-    assert "const isTyping = _isTyping(document.activeElement);" in APP
+    assert "!_r2KeysHere(document.activeElement)) return;" in APP and "_isTyping(at)) return false;" in APP
 
 
 def test_the_rest_of_a_list_takes_the_keyboard_with_it():
@@ -229,8 +210,8 @@ def test_a_late_answer_does_not_write_over_the_search_made_after_it():
     out = _later("""
 const waiting = {}; page.run("publicScanUrlId = 'r'");
 page.win.fetch = (u) => new Promise(done => { waiting[/q=(.*)$/.exec(u)[1]] = (n) => done({ ok: true, json: async () => ({ total: n, address_count: n, addresses: Array(n).fill({ url: 'http://a.example/', captures: 1, first: '20120101000000', last: '20120101000000' }) }) }); });
-const field = page.el('pagesearch-input'), box = page.el('pagesearch-results');
-field.value = 'first'; const one = page.run('runPageSearch()'); field.value = 'second'; const two = page.run('runPageSearch()');
+const box = page.el('pagesearch-results'), words = (w) => page.run(`report2State.filter = '${w}'`);
+words('first'); const one = page.run('runPageSearch()'); words('second'); const two = page.run('runPageSearch()');
 waiting.second(1); await two; out.shown = (box.innerHTML.match(/ps-row"/g) || []).length;
 waiting.first(3); await one; out.after = (box.innerHTML.match(/ps-row"/g) || []).length;
 """)

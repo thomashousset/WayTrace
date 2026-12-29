@@ -169,8 +169,7 @@ CATEGORY = CategorySpec(
     extract=extract_internal_hosts,
     rules=(
         Rule("LEAK", "{count} internal host name(s)",
-             "The name of a machine nobody reaches from outside: its role, and the internal domain, which certificates "
-             "and other leaks may show too", key="leak.internal_hosts"),
+             key="leak.internal_hosts"),
     ),
     run_first=True,
 )

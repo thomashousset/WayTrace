@@ -218,7 +218,7 @@ page.done({ queued, place, failed, meta, refused, expired, fr: head(), left: pag
     assert "2 of 3" in out["place"] and "3 min" in out["place"]
     assert "Scan failed" in out["failed"] and "#/scope/a.example" in out["failed"] and out["meta"] == ""
     assert "#/scope/" not in out["refused"]                 # nothing to try again
-    assert out["expired"][0] == "This scan has expired" and "Run a new scan" in out["expired"][1]
+    assert out["expired"][0] == "This scan has expired" and "kept for a limited time" in out["expired"][1]
     # A change of language keeps the page it was on, and no older scan comes back.
     assert out["fr"] == "Ce scan a expiré" and out["left"] is None
 
@@ -275,7 +275,9 @@ def test_a_scan_without_an_outline_keeps_a_whole_line():
     # A failure offers to try again; its domain is text, never markup.
     assert "Try again" in rows[4] and "<b>x" not in rows[4] and "&lt;b&gt;x" in rows[4]
     assert _cells(rows[4])["c-values"] == "" and _cells(rows[5])["c-values"].startswith("0")
-    assert all('aria-label="Delete scan"' in r for r in rows)
+    # Each button names the scan it deletes, as the link of its line does.
+    labels = [re.search(r'myscans-del" title="[^"]*" aria-label="([^"]*)"', r).group(1) for r in rows]
+    assert labels[1] == "Delete the acme.example scan of 23 Dec 2026 " + labels[1][-5:] and len(set(labels)) == len(labels)
 
 
 @needs_node
