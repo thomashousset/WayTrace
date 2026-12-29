@@ -11297,7 +11297,7 @@ function report2RenderRail() {
       + `<span class="shape" aria-hidden="true"></span><span class="r2-rgw">${esc(_tierName(tier))}</span>`
       + `<span class="r2-rgn">${nfmt(n)}</span></div>`
       + cats.filter(c => !off.has(c) && !heavy.includes(c)).map(link).join('')
-      + (tier === 'BACKGROUND' && heavy.length ? `<div role="button" tabindex="0" data-fk="rail-heavy" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${heavyOpen}" onclick="report2ToggleHeavy(${jsArg(heavyOpen)})">${icon(heavyOpen ? 'chevron-down' : 'chevron-right', 'ic-sm')}<span class="r2-rname">${esc(heavy.map(catLabel).join(', '))}</span></div>`
+      + (tier === 'BACKGROUND' && heavy.length ? `<div role="button" tabindex="0" data-fk="rail-heavy" onkeydown="report2KeyActivate(event)" class="r2-emptytoggle" aria-expanded="${heavyOpen}" onclick="report2ToggleHeavy(${Number(heavyOpen)})">${icon(heavyOpen ? 'chevron-down' : 'chevron-right', 'ic-sm')}<span class="r2-rname">${esc(heavy.map(catLabel).join(', '))}</span></div>`
         + (heavyOpen ? `<div class="r2-emptylist">${heavy.map(link).join('')}</div>` : '') : '') + `</div>`;
   }).join('');
   // Words that hold on one line of the rail, the last it shows at 1440x900:

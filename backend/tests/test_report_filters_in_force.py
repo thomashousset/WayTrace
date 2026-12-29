@@ -193,6 +193,17 @@ def test_a_category_of_the_rail_gives_its_total_alone():
 
 
 @needs_node
+def test_the_fold_of_the_heavy_categories_opens_and_shuts_by_its_own_click():
+    """Its handler took its state as a string: "false" is true, and a click
+    never opened the fold (tools/capture: 57a, 57b)."""
+    job = {**JOB, "results": {**JOB["results"], "assets": [_i(f"/img/{n}.png") for n in range(30)]}}
+    out = page("""const state = () => (/data-fk="rail-heavy"[^>]*aria-expanded="(\\w+)"/.exec(page.el('r2-rail').innerHTML) || [])[1];
+      const click = () => { const h = /data-fk="rail-heavy"[^>]*onclick="([^"]*)"/.exec(page.el('r2-rail').innerHTML)[1].replace(/&quot;/g, '"'); page.win.__h = h; page.run(page.win.__h); };
+      out.seen = [state()]; click(); out.seen.push(state()); click(); out.seen.push(state());""", job)
+    assert out["seen"] == ["false", "true", "false"]
+
+
+@needs_node
 def test_the_routes_meta_tags_and_static_files_fold_into_one_line():
     # Hundreds of values of context each, listed among the leaks for two of
     # them: one line after the levels says which, the one open unfolds it.
