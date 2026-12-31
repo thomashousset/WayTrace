@@ -15,7 +15,7 @@ come from archive.org, and from Common Crawl if you turn it on.
 ![MIT License](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue)
 
-<a href="https://waytrace.org/media/waytrace-film-1-1080.mp4"><img src="docs/screenshots/film.jpg" width="440" alt="WayTrace in one minute: play the film"></a>
+<a href="https://waytrace.org/media/waytrace-film-2-1080.mp4"><img src="docs/screenshots/film.jpg" width="440" alt="WayTrace in one minute: play the film"></a>
 
 <sub>WayTrace in one minute, with sound. Every value in it is invented, as in
 the report below.</sub>
