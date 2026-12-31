@@ -2,6 +2,21 @@
 
 Thanks for your interest in WayTrace.
 
+## Where to start
+
+Three kinds of change come up most. A value read wrong, or one a capture shows
+and the report does not, starts as an issue with the address of the capture
+(the "A value read wrong" form asks for what is needed). The fix is a rule and
+a test page made from it, with its values invented: see the extraction bench
+below. A category WayTrace does not have yet is described the same way, or
+written: [Adding a new extractor](#adding-a-new-extractor) goes through it, and
+the smallest existing modules are the best models. A change to the interface
+is easiest to review with the pictures of
+[tools/capture](#screenshots-of-the-interface), before and after.
+
+If you want to take one up, say so in its issue, so that two people do not
+write the same thing.
+
 ## Getting started
 
 1. Fork the repository and clone your fork.

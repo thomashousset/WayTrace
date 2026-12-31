@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security issue
+    url: https://github.com/thomashousset/WayTrace/blob/main/SECURITY.md
+    about: Read SECURITY.md first and report it privately, not in an issue.

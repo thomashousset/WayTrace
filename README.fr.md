@@ -16,6 +16,12 @@ Les pages viennent d'archive.org, et de Common Crawl si vous l'activez.
 ![Licence MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue)
 
+<a href="https://waytrace.org/media/waytrace-film-2-1080.mp4"><img src="docs/screenshots/film.jpg" width="440" alt="WayTrace en une minute : lire le film"></a>
+
+<sub>WayTrace en une minute, avec le son (en anglais, sous-titré en français
+sur l'accueil de waytrace.org). Toutes les valeurs y sont inventées, comme
+dans le rapport ci-dessous.</sub>
+
 ![Un rapport](docs/screenshots/report.png)
 
 <sub>Un rapport sur un site qui n'existe pas, `acme-industries.example`, lu dans
@@ -488,6 +494,18 @@ python -m pytest tests -q
 La suite n'envoie rien sur le réseau. Le reste est dans
 [CONTRIBUTING.md](CONTRIBUTING.md), en anglais.
 
+## Contribuer
+
+WayTrace se construit au grand jour. Une valeur mal lue, ou une valeur
+manquée, mérite une issue avec l'adresse de la capture : c'est souvent tout ce
+qu'il faut pour corriger une règle. Une catégorie qu'il n'a pas encore peut se
+décrire dans une issue, ou s'écrire : un module et ses tests, que
+[CONTRIBUTING.md](CONTRIBUTING.md#adding-a-new-extractor) détaille, en anglais.
+Les corrections de l'interface et de ses textes français sont bienvenues aussi.
+
+Si WayTrace vous a fait gagner du temps, une étoile sur GitHub aide d'autres
+enquêteurs à le trouver.
+
 ## Cadre légal
 
 WayTrace lit des archives publiques. Il n'envoie rien au domaine que vous
@@ -504,9 +522,9 @@ profiler des personnes privées.
 
 Écrit et maintenu par [Thomas Housset](https://thomashousset.com/).
 
-Les bugs et les idées sont les bienvenus en issues. Pour tout ce qui touche à
-la sécurité, lisez d'abord [SECURITY.md](SECURITY.md) : tester waytrace.org
-lui-même mérite un mot au préalable, et les raisons y sont expliquées.
+Pour tout ce qui touche à la sécurité, lisez d'abord [SECURITY.md](SECURITY.md) :
+tester waytrace.org lui-même mérite un mot au préalable, et les raisons y sont
+expliquées.
 
 ## Licence
 
