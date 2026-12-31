@@ -15,6 +15,11 @@ come from archive.org, and from Common Crawl if you turn it on.
 ![MIT License](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue)
 
+<a href="https://waytrace.org/media/waytrace-film-1-1080.mp4"><img src="docs/screenshots/film.jpg" width="440" alt="WayTrace in one minute: play the film"></a>
+
+<sub>WayTrace in one minute, with sound. Every value in it is invented, as in
+the report below.</sub>
+
 ![A report](docs/screenshots/report.png)
 
 <sub>A report on a site that does not exist, `acme-industries.example`, read
@@ -465,6 +470,18 @@ python -m pytest tests -q
 The suite sends nothing over the network. [CONTRIBUTING.md](CONTRIBUTING.md) has
 the rest.
 
+## Contributing
+
+WayTrace is built in the open. A value it read wrong, or one it missed, is
+worth an issue with the address of the capture: that is often all a rule needs
+to be corrected. A category it does not have yet can be described in an issue,
+or written: one module and its tests, which
+[CONTRIBUTING.md](CONTRIBUTING.md#adding-a-new-extractor) walks through.
+Corrections to the interface and to its French are welcome too.
+
+If WayTrace has saved you time, a star on GitHub helps other investigators
+find it.
+
 ## Legal
 
 WayTrace reads public archives. It sends nothing to the domain you are
@@ -480,9 +497,9 @@ public interest is real. Do not use it to profile private individuals.
 
 Built and maintained by [Thomas Housset](https://thomashousset.com/).
 
-Bugs and ideas are welcome as issues. For anything security related, read
-[SECURITY.md](SECURITY.md) first: testing waytrace.org itself is worth a word
-beforehand, and the reasons are in there.
+For anything security related, read [SECURITY.md](SECURITY.md) first:
+testing waytrace.org itself is worth a word beforehand, and the reasons are in
+there.
 
 ## License
 

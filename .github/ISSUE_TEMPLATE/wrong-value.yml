@@ -1,0 +1,41 @@
+name: A value read wrong, or missed
+description: WayTrace listed something that is not what it says, or left out something a capture shows.
+labels: ["extraction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The address of the capture is what makes this fixable: with it, the page can be read again and the rule corrected.
+        Mask a secret as the report does (`AKIA****7QXZ`), and think twice before naming a domain that is not yours.
+  - type: input
+    id: category
+    attributes:
+      label: Category
+      placeholder: Emails, API keys, Company numbers...
+    validations:
+      required: true
+  - type: input
+    id: value
+    attributes:
+      label: The value, as WayTrace shows it (or the one it missed)
+    validations:
+      required: true
+  - type: input
+    id: capture
+    attributes:
+      label: Address of the capture
+      placeholder: https://web.archive.org/web/20190314000000/https://www.example.com/page
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should have been
+      description: The right category, the right value, or why it is not one at all.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the foot of the home page. Say whether it is waytrace.org or your own instance.

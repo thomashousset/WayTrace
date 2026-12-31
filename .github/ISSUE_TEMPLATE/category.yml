@@ -1,0 +1,38 @@
+name: A category to add
+description: Something archived pages show that your investigations need, and WayTrace does not read yet.
+labels: ["category"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A category is one module and its tests (CONTRIBUTING.md, "Adding a new extractor"). Describing it well is half of the work, and you are welcome to write it too.
+  - type: input
+    id: name
+    attributes:
+      label: What it is
+      placeholder: Tracking pixels, PGP fingerprints, staging hostnames...
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where it shows in a page
+      description: In the HTML, a script, a comment, an address. An invented example is best.
+      render: html
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it tells an investigator
+      description: What you would do with it once you have it.
+    validations:
+      required: true
+  - type: dropdown
+    id: write
+    attributes:
+      label: Would you like to write it?
+      options:
+        - "Yes, with some help"
+        - "Yes, on my own"
+        - "No, the description is my part"
